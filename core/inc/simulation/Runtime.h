@@ -1,0 +1,122 @@
+// @file Runtime.h
+// @brief The running simulation (03-simulation-engine, sections 4-7 and 9): stimuli, the fixed step, the electrical
+// engine, runtime diagnostics and the frames it publishes.
+#pragma once
+
+#include "simulation/Compile.h"
+#include "simulation/NetworkSolver.h"
+#include <memory>
+#include <optional>
+
+namespace CircuitSimulator
+{
+	struct SimulationState;
+
+	// A signal value: boolean, number or choice (03 section 6).
+	using SignalValue = ParameterValue;
+
+	// A timed input (03 section 5). Scripts and tests set the action by name: the input level is OR-ed into the
+	// action whatever its binding holds.
+	struct Stimulus
+	{
+		enum class Kind
+		{
+			SetInput,		// press or release (`value`)
+			ToggleInput		// flip
+		};
+
+		double time = 0.0;		// applied by the first step that starts at or after it
+		InstancePath target;	// the part
+		QString action;
+		Kind kind = Kind::SetInput;
+		bool value = false;		// SetInput only
+
+		bool operator==(const Stimulus& other) const
+		{
+			return time == other.time && target == other.target && action == other.action && kind == other.kind && value == other.value;
+		}
+	};
+
+	// One entry of the runtime log: an event, or a condition that was raised or cleared.
+	struct LogEntry
+	{
+		enum class Kind
+		{
+			Event,
+			Raised,
+			Cleared
+		};
+
+		Kind kind = Kind::Event;
+		Diagnostic diagnostic;
+	};
+
+	// One solution of the electrical engine. Immutable once published; frames share it until the next solve.
+	struct ElectricalSolution
+	{
+		std::vector<NetworkSolver::Value> nodes;	// potential per node (RuntimeModel::nodes, then internal nodes)
+		std::vector<QString> labels;				// potential label per node (L1...L3, N, PE, M); empty when none
+		// Current per element, entering at its first node. The first elements are the wire segments in
+		// RuntimeModel::segments order, so currents[segment] flows from segment.a to segment.b.
+		std::vector<NetworkSolver::Value> currents;
+		std::vector<std::vector<NetworkSolver::Value>> pinCurrents;	// per component: current into each pin
+	};
+
+	// Everything at one time (03 section 6). The only thing views read.
+	struct CIRCUIT_SIMULATOR_API Frame
+	{
+		double time = 0.0;
+		std::shared_ptr<const RuntimeModel> model;
+		std::shared_ptr<const ElectricalSolution> electrical;
+		std::vector<SignalValue> signalValues;	// per RuntimeModel::signalTable: behaviour signals, action values, device commands
+		std::vector<int> overCurrentSegments;	// wire segments marked by a short circuit, sorted
+		std::vector<Diagnostic> active;			// raised runtime conditions
+		std::vector<LogEntry> log;				// everything raised, cleared or reported so far
+
+		// Value of a signal; a potential or a pin current reads as a number (volt, ampere): the signed DC value
+		// without an AC part, otherwise the RMS of both. nullopt when the reference names nothing in the model.
+		std::optional<SignalValue> value(const SignalRef& ref) const;
+		// The same by notation (03 section 6), e.g. "H1.on", "Q1.13.i".
+		std::optional<SignalValue> value(const Project& project, const QUuid& root, const QString& notation) const;
+	};
+
+	// Mutable runtime state of one compiled model (03 section 9). Single-threaded and deterministic: the same
+	// model and stimuli give the same frames. The SimulationRunner (T-018) owns it and adds the threading.
+	// Runtime diagnostics (source Runtime, located at the part, wire or element; time = start of the step):
+	//   conditions (raised and cleared):
+	//     runtime.overvoltage     volts, rated volts         warning, at the load
+	//   events (stay in the log):
+	//     runtime.shortCircuit    amperes, limit amperes     error, at the source, then the over-current wires and contacts
+	//     runtime.singular        -                          error, at the elements of the failing equation
+	//     runtime.noConvergence   -                          error, at the element that moved most
+	class CIRCUIT_SIMULATOR_API Simulation
+	{
+	public:
+		static constexpr double defaultStep = 1e-3;	// s; becomes a project simulation setting
+
+		// `model` is a compile result without errors (not null).
+		explicit Simulation(std::shared_ptr<const RuntimeModel> model, double step = defaultStep);
+		~Simulation();
+		Simulation(const Simulation&) = delete;
+		Simulation& operator=(const Simulation&) = delete;
+
+		// Queues a stimulus; same-time stimuli apply in posting order.
+		void post(const Stimulus& stimulus);
+		// Exactly one fixed step.
+		void step();
+		// Whole steps for `seconds`, then publishes a frame.
+		void advance(double seconds);
+		double time() const;
+		std::shared_ptr<const Frame> frame() const;
+
+		// Every applied stimulus with the time it was applied at; posting them to a new simulation replays it.
+		const std::vector<Stimulus>& stimulusLog() const;
+		// Solves of the electrical engine so far.
+		int solveCount() const;
+
+	private:
+		void publish();
+
+		std::unique_ptr<SimulationState> m_state;
+	};
+}

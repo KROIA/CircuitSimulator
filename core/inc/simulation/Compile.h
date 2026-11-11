@@ -68,6 +68,7 @@ namespace CircuitSimulator
 		// Behaviour signals and action values of every component, then the command of every device.
 		// Potentials and currents are not listed: they are read by node and element.
 		std::vector<SignalRef> signalTable;
+		std::map<InstancePath, QUuid> blocks;	// block instance path -> its definition (the root is the empty path)
 
 		// Lookups; -1 when there is no such thing.
 		int component(const InstancePath& path) const;
@@ -101,7 +102,7 @@ namespace CircuitSimulator
 	//     erc.deviceWithoutDriver       tag                   warning, at the device
 	CIRCUIT_SIMULATOR_API CompileResult compile(const Project& project, const QUuid& root);
 
-	// The signal names a behaviour declares (02 section 1); nullptr for an unknown behaviour.
-	// ponytail: copied from 02 section 1; read them from the behaviours once they declare them (T-015, T-016).
+	// The signal names a behaviour declares (02 section 1); nullptr for an unknown behaviour. Defined with the
+	// behaviours (Behaviours.cpp).
 	CIRCUIT_SIMULATOR_API const QStringList* behaviourSignals(const QString& behaviour);
 }

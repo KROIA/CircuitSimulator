@@ -11,3 +11,4 @@
 #include "tests/TST_model.h"
 #include "tests/TST_networkSolver.h"
 #include "tests/TST_signalNotation.h"
+#include "tests/TST_simulation.h"

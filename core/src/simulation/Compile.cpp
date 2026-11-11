@@ -105,6 +105,7 @@ namespace CircuitSimulator
 			{
 				CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 				const Topology& topology = topologyOf(block);
+				m_model.blocks[path] = block.id();
 				const int offset = int(m_model.nodes.size());
 				for (RuntimeModel::Node node : topology.nodes)
 				{
@@ -405,20 +406,5 @@ namespace CircuitSimulator
 		if (!blocked)
 			result.model = model;
 		return result;
-	}
-
-	const QStringList* behaviourSignals(const QString& behaviour)
-	{
-		static const std::map<QString, QStringList> signalsOf = {
-			{ Keys::kSource, { Keys::kTripped } },
-			{ Keys::kEarth, {} },
-			{ Keys::kTransformer, {} },
-			{ Keys::kContact, { Keys::kClosed } },
-			{ Keys::kCoil, { Keys::kOn, Keys::kOutput, Keys::kProgress } },
-			{ Keys::kLoad, { Keys::kOn, Keys::kWarning } },
-			{ Keys::kMotor3, { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning } },
-		};
-		const auto it = signalsOf.find(behaviour);
-		return it == signalsOf.end() ? nullptr : &it->second;
 	}
 }

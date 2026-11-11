@@ -6,6 +6,7 @@
 
 #include "simulation/Compile.h"
 #include "simulation/NetworkSolver.h"
+#include "simulation/Runtime.h"
 #include "simulation/SignalNotation.h"
 
 namespace CircuitSimulator

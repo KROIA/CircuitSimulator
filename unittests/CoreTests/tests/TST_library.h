@@ -310,7 +310,7 @@ private:
 			{ "sw_no", "S" },		// S
 			{ "sw_nc", "S" },		// S
 			{ "sw3", "Q" },			// Q
-			{ "coil", "Q" },		// K; to verify (C7): Q for a power contactor (C6), K for an auxiliary relay
+			{ "coil", "K" },		// K (D-034)
 			{ "no", "" },			// K; no letter: starts unbound (02 section 5)
 			{ "nc", "" },			// K; no letter
 			{ "main3", "" },		// K; no letter

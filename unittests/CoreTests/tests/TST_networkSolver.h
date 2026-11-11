@@ -19,6 +19,7 @@ public:
 		ADD_TEST(TST_networkSolver::parallelResistors);
 		ADD_TEST(TST_networkSolver::transformerRatio);
 		ADD_TEST(TST_networkSolver::parallelTransformers);
+		ADD_TEST(TST_networkSolver::shortedTransformerSecondary);
 		ADD_TEST(TST_networkSolver::threePhaseStar);
 		ADD_TEST(TST_networkSolver::threePhaseDelta);
 		ADD_TEST(TST_networkSolver::floatingIsland);
@@ -104,6 +105,32 @@ private:
 		TEST_COMPARE_F(result.nodes[secondaryA].dc, 0.0, 1e-9);
 		TEST_COMPARE_F(result.currents[transformer].dc, 0.0, 1e-12);
 		TEST_ASSERT(result.singularElements.empty());
+	}
+
+	// A secondary shorted by three wire segments (web app R_WIRE) is not singular: the winding resistance leaves a
+	// finite, huge current, and the feeding source carries it reflected, far above its 50 A short-circuit limit.
+	TEST_FUNCTION(shortedTransformerSecondary)
+	{
+		TEST_START;
+
+		Solver net;
+		const int primary = net.addNode();
+		const int secondaryA = net.addNode();
+		const int secondaryB = net.addNode();
+		const int mid1 = net.addNode();
+		const int mid2 = net.addNode();
+		const int source = net.addVoltageSource(primary, ref, 0, polar(230, 0));
+		net.addTransformer(primary, ref, secondaryA, secondaryB, 230.0 / 24);
+		net.addResistance(secondaryB, ref, 1e7);
+		net.addResistance(secondaryA, mid1, 1e-2);
+		net.addResistance(mid1, mid2, 1e-2);
+		const int last = net.addResistance(mid2, secondaryB, 1e-2);
+		const Solver::Result result = net.solve();
+
+		TEST_ASSERT(result.singularElements.empty());
+		TEST_COMPARE_F(std::abs(result.currents[last].ac), 800.0, 0.1);					// 24 V / 30 mohm
+		TEST_COMPARE_F(std::abs(result.currents[source].ac), 800.0 * 24 / 230, 0.1);	// reflected to the primary
+		TEST_ASSERT(std::abs(result.currents[source].ac) > 50);
 	}
 
 	TEST_FUNCTION(parallelTransformers)

@@ -1,0 +1,108 @@
+// @file Behaviour.h
+// @brief Behaviour interfaces (03-simulation-engine, section 3): the step context, the electrical network a part
+// stamps into, and the factory. Internal to the core: the Simulation drives the behaviours, nothing else does.
+#pragma once
+
+#include "simulation/Runtime.h"
+#include <cmath>
+
+namespace CircuitSimulator
+{
+	// What over-current and the short-circuit limit compare: |DC| + |AC phasor|, as the web app.
+	inline double currentMagnitude(const NetworkSolver::Value& value)
+	{
+		return std::abs(value.dc) + std::abs(value.ac);
+	}
+
+	// RMS of a DC value plus an AC phasor (the phasors are RMS), as the web app's hypot(dc, re, im).
+	inline double effective(const NetworkSolver::Value& value)
+	{
+		return std::hypot(value.dc, std::abs(value.ac));
+	}
+
+	// Where an electrical part adds its elements, rebuilt on every solve. A terminal is a pin of the part
+	// (index in declared order), `ground` (the reference) or a node from internalNode(). The add functions
+	// return the element number, valid until the next rebuild.
+	class ElectricalNetwork
+	{
+	public:
+		static constexpr int ground = -1;
+		static constexpr double wireResistance = 1e-2;	// web app R_WIRE: a wire segment or a closed contact
+		static constexpr double anchorResistance = 1e7;	// web app R_ANCHOR: keeps a floating secondary near the reference
+
+		ElectricalNetwork(SimulationState& state, int component)
+			: m_state(state)
+			, m_component(component)
+		{}
+
+		int resistance(int a, int b, double ohm);
+		// A closed contact pole: a wire resistance that carries the potential labels and is checked for over-current.
+		int connection(int a, int b);
+		int voltageSource(int plus, int minus, double dc, NetworkSolver::Complex ac = {});
+		int transformer(int a, int b, int secondaryA, int secondaryB, double ratio);
+		int tie(int terminal);
+		int internalNode();
+		// Names the potential of a terminal (L1...L3, N, PE, M); it spreads through wires and connections.
+		void label(int terminal, const QString& name);
+
+	private:
+		SimulationState& m_state;
+		int m_component;
+	};
+
+	// What a behaviour sees of the simulation while it runs: its own actions, its part of the solution,
+	// its signals and its diagnostics. Created by the Simulation for one component at a time.
+	class StepContext
+	{
+	public:
+		StepContext(SimulationState& state, int component)
+			: m_state(state)
+			, m_component(component)
+		{}
+
+		double dt() const;
+		double time() const;					// start of the step
+		bool action(const QString& key) const;	// value of the action this step; false when the part has no such action
+		NetworkSolver::Value potential(int pin) const;
+		NetworkSolver::Value current(int element) const;	// of an element from stamp(); zero for -1
+		void setSignal(const QString& name, const SignalValue& value);
+		// The elements of this part changed: the electrical engine rebuilds and solves at its next turn
+		// (this step when called from applyActions()).
+		void markDirty();
+		// Runtime condition of this part: raised once, logged, active until cleared (03 section 7).
+		void raise(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
+		void clear(const QString& code);
+		// Short-circuit event (D3): an error naming this part plus the wires and contacts that carry more than
+		// `limit`; those wire segments stay marked in the frames until clearShortCircuit().
+		void reportShortCircuit(double current, double limit);
+		void clearShortCircuit();
+
+	private:
+		SimulationState& m_state;
+		int m_component;
+	};
+
+	// Every behaviour (02 section 1). One per component; all its state lives in the object.
+	class Behaviour
+	{
+	public:
+		virtual ~Behaviour() = default;
+		// Step 2, right after the actions are set and before the engines solve: react to the actions
+		// (a contact switches here, so it conducts in the same step).
+		virtual void applyActions(StepContext&) {}
+		// Step 4: read the solution and the actions, advance the own state by dt, set the signals.
+		virtual void update(StepContext& ctx) = 0;
+	};
+
+	// Behaviours with electrical pins.
+	class ElectricalPart
+	{
+	public:
+		virtual ~ElectricalPart() = default;
+		// Adds the elements for the current state.
+		virtual void stamp(ElectricalNetwork& net) = 0;
+	};
+
+	// The behaviour of a component; nullptr when its behaviour has no implementation yet (the component is inert).
+	std::unique_ptr<Behaviour> createBehaviour(const RuntimeModel::Component& component);
+}
