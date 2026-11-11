@@ -40,7 +40,19 @@ list(APPEND ADDITONAL_SOURCES ${APP_ICON})
 list(APPEND ADDITIONAL_LIBRARIES UnitTest_static) 
 
 ## USER_SECTION_START 4
-
+## Paths for TST_includeRule: the core sources, the Qt headers and the headers of the
+## widget libraries that only the ui module may include (06-ui-layout, section 6).
+get_filename_component(_coreDir "${CMAKE_CURRENT_SOURCE_DIR}/../../core" ABSOLUTE)
+set(_uiLibraryIncludeDirs)
+foreach(_lib RibbonWidget QtLLM AppSettings ScriptHost)
+    FetchContent_GetProperties(${_lib} SOURCE_DIR _libDir)
+    list(APPEND _uiLibraryIncludeDirs "${_libDir}/core/inc")
+endforeach()
+string(JOIN "|" _uiLibraryIncludeDirs ${_uiLibraryIncludeDirs})
+add_compile_definitions(
+    CS_CORE_DIR="${_coreDir}"
+    CS_QT_INCLUDE_DIR="${QT_PATH}/include"
+    CS_UI_LIBRARY_INCLUDE_DIRS="${_uiLibraryIncludeDirs}")
 ## USER_SECTION_END
 
 ## Do not change the first 2 parameters             

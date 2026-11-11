@@ -1,0 +1,9 @@
+// @file Edit.h
+// @brief Module edit: transactions, edit operations.
+//
+// Include rule (06-ui-layout, section 6): may include model; Qt Core only.
+#pragma once
+
+namespace CircuitSimulator
+{
+}

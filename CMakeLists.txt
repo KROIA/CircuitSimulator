@@ -59,7 +59,7 @@ set(STATIC_POSTFIX_STR -s)                    # <AUTO_REPLACED>
 set(PROFILING_POSTFIX_STR -p)                 # <AUTO_REPLACED>  
 
 # Langauge settings
-set(CMAKE_CXX_STANDARD 14)                      # <AUTO_REPLACED> 
+set(CMAKE_CXX_STANDARD 17)                      # <AUTO_REPLACED> 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)             # <AUTO_REPLACED> 
 
 ## USER_SECTION_START 2
@@ -291,5 +291,5 @@ include(cmake/utility.cmake)
 include(cmake/ExampleMaster.cmake)
 
 ## USER_SECTION_START 6
-
+add_subdirectory(apps)
 ## USER_SECTION_END

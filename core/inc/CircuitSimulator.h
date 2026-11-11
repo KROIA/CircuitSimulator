@@ -13,5 +13,9 @@
 #include "CircuitSimulator_info.h"
 
 /// USER_SECTION_START 2
-
+#include "model/Model.h"
+#include "file/File.h"
+#include "edit/Edit.h"
+#include "simulation/Simulation.h"
+#include "commands/Commands.h"
 /// USER_SECTION_END
