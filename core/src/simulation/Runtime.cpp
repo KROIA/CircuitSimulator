@@ -191,6 +191,7 @@ namespace CircuitSimulator
 			CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 			++solves;
 			dirty = false;
+			CS_SIM_PROFILING_NONSCOPED_BLOCK("stamp", CS_COLOR_STAGE_3);
 			NetworkSolver net;
 			solver = &net;
 			elements.clear();
@@ -214,7 +215,9 @@ namespace CircuitSimulator
 				electricalParts[c]->stamp(stampInto);
 			}
 			solver = nullptr;
+			CS_SIM_PROFILING_END_BLOCK;
 			const NetworkSolver::Result result = net.solve();
+			CS_SIM_PROFILING_NONSCOPED_BLOCK("labels and pin currents", CS_COLOR_STAGE_3);
 
 			auto next = std::make_shared<ElectricalSolution>();
 			next->nodes = result.nodes;
@@ -264,6 +267,7 @@ namespace CircuitSimulator
 				}
 			}
 			solution = next;
+			CS_SIM_PROFILING_END_BLOCK;
 
 			if (!result.singularElements.empty())
 			{
@@ -466,6 +470,7 @@ namespace CircuitSimulator
 	Simulation::Simulation(std::shared_ptr<const RuntimeModel> model, double step)
 		: m_state(std::make_unique<SimulationState>())
 	{
+		CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		SimulationState& s = *m_state;
 		s.model = std::move(model);
 		s.dt = step;
@@ -527,6 +532,7 @@ namespace CircuitSimulator
 		}
 
 		// 2. Actions from their bindings, then the behaviours react to them.
+		CS_SIM_PROFILING_NONSCOPED_BLOCK("actions", CS_COLOR_STAGE_2);
 		s.setActions();
 		for (std::size_t c = 0; c < s.behaviours.size(); ++c)
 		{
@@ -535,12 +541,14 @@ namespace CircuitSimulator
 			StepContext ctx(s, int(c));
 			s.behaviours[c]->applyActions(ctx);
 		}
+		CS_SIM_PROFILING_END_BLOCK;
 
 		// 3. The electrical engine solves only when something changed.
 		if (s.dirty)
 			s.solve();
 
 		// 4. Components read the solution and advance.
+		CS_SIM_PROFILING_NONSCOPED_BLOCK("update and commit", CS_COLOR_STAGE_2);
 		for (std::size_t c = 0; c < s.behaviours.size(); ++c)
 		{
 			if (!s.behaviours[c])
@@ -551,6 +559,7 @@ namespace CircuitSimulator
 
 		// 5. Device commands, visible from the next step (one-step rule). 6. Time.
 		s.commitCommands();
+		CS_SIM_PROFILING_END_BLOCK;
 		++s.steps;
 	}
 
@@ -584,6 +593,7 @@ namespace CircuitSimulator
 
 	void Simulation::publish()
 	{
+		CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 		const SimulationState& s = *m_state;
 		auto published = std::make_shared<Frame>();
 		published->time = s.now();
