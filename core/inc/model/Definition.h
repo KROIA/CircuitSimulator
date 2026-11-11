@@ -116,6 +116,8 @@ namespace CircuitSimulator
 
 		Id device() const { return m_device; }
 		const std::map<Id, QString>& terminalOverrides() const { return m_terminalOverrides; }	// pin id -> designation
+		// Restores saved overrides unchecked (file load); editing goes through Definition::setTerminalOverride.
+		void restoreTerminalOverrides(const std::map<Id, QString>& overrides) { m_terminalOverrides = overrides; }
 
 		// Grid point of a pin of this instance's definition.
 		QPoint pinPosition(const PinDecl& pin) const

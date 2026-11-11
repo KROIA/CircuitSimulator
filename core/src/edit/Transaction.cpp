@@ -1,0 +1,75 @@
+// @file Transaction.cpp
+// @brief Snapshots, commit with the invariant check, roll back.
+#include "edit/Transaction.h"
+#include <set>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		// `outer` places `target`, directly or through other blocks. Missing definitions are placeholders and contain nothing.
+		bool contains(const Project& project, const Definition& outer, const QUuid& target, std::set<QUuid>& visited)
+		{
+			for (const Sheet& s : outer.sheets())
+			{
+				for (const Instance& i : s.instances())
+				{
+					if (i.definition == target)
+						return true;
+					if (!visited.insert(i.definition).second)
+						continue;
+					const Definition* inner = project.definition(i.definition);
+					if (inner && contains(project, *inner, target, visited))
+						return true;
+				}
+			}
+			return false;
+		}
+	}
+
+	Definition* Transaction::edit(const QUuid& definition)
+	{
+		CS_EDIT_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		Definition* target = m_project.definition(definition);
+		if (target && !m_before.count(definition))
+			m_before.emplace(definition, *target);
+		return target;
+	}
+
+	CommitResult Transaction::commit()
+	{
+		CS_EDIT_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		CommitResult result;
+		// Ids and the device's block are refused by the model on every change; a cycle needs the whole project.
+		// A new cycle passes through a changed definition, so only those are checked.
+		for (const auto& entry : m_before)
+		{
+			const Definition& changed = *m_project.definition(entry.first);
+			std::set<QUuid> visited;
+			if (contains(m_project, changed, changed.id(), visited))
+			{
+				Diagnostic error;
+				error.code = QStringLiteral("edit.recursiveDefinition");
+				error.source = Diagnostic::Source::Edit;
+				error.locations.push_back({ changed.id() });
+				result.errors.push_back(error);
+			}
+		}
+		if (!result.errors.empty())
+		{
+			rollBack();
+			return result;
+		}
+		for (auto& [id, before] : m_before)
+			result.changes.push_back({ std::move(before), *m_project.definition(id) });
+		m_before.clear();
+		return result;
+	}
+
+	void Transaction::rollBack()
+	{
+		for (auto& [id, before] : m_before)
+			*m_project.definition(id) = std::move(before);
+		m_before.clear();
+	}
+}

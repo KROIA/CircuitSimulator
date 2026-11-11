@@ -5,6 +5,7 @@
 #pragma once
 
 #include "simulation/NetworkSolver.h"
+#include "simulation/SignalNotation.h"
 
 namespace CircuitSimulator
 {

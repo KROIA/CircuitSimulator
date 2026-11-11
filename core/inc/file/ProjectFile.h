@@ -1,0 +1,35 @@
+// @file ProjectFile.h
+// @brief Reads and writes project files (04-file-format): JSON layout, deterministic output, atomic save with backup.
+#pragma once
+
+#include "CircuitSimulator_base.h"
+#include "model/Diagnostic.h"
+#include "model/Project.h"
+#include <QByteArray>
+#include <QString>
+
+namespace CircuitSimulator
+{
+	// Format version this app reads and writes (04 section 4).
+	constexpr int kFormatVersion = 1;
+
+	// A refused file gives one Diagnostic (source File, severity Error); arguments[0] is the position:
+	// "line:column" for broken JSON, else the JSON pointer of the offending value (e.g. "/definitions/1/sheets/0/id").
+	//   file.notJson       position, parser message
+	//   file.wrongFormat   position, found format name
+	//   file.newerVersion  position, found formatVersion, writtenBy
+	//   file.invalid       position (missing or wrong value, duplicate id, broken reference)
+	//   file.unsupported   position (formula, unknown kind or enum value; comes with a later milestone)
+	//   file.readFailed    path, system message
+	//   file.writeFailed   path, system message
+	//   file.backupFailed  backup path (nothing was saved)
+
+	// Parses a project; on failure returns false, fills `error` and leaves `project` unchanged.
+	CIRCUIT_SIMULATOR_API bool readProject(const QByteArray& json, Project& project, Diagnostic& error);
+	// Deterministic JSON text: sorted keys, elements sorted by id, same bytes for the same project.
+	CIRCUIT_SIMULATOR_API QByteArray writeProject(const Project& project);
+
+	CIRCUIT_SIMULATOR_API bool loadProject(const QString& path, Project& project, Diagnostic& error);
+	// Atomic (QSaveFile); the previous file is kept as `path`.bak (one generation).
+	CIRCUIT_SIMULATOR_API bool saveProject(const QString& path, const Project& project, Diagnostic& error);
+}

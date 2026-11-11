@@ -20,7 +20,9 @@ namespace CircuitSimulator
 			Erc,
 			Compile,
 			Runtime,
-			Test
+			Test,
+			File,
+			Edit
 		};
 		struct Location
 		{

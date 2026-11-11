@@ -1,0 +1,43 @@
+// @file Operations.h
+// @brief Edit operations: functions on a transaction that commands call (05-editor-architecture section 3).
+//
+// `block` is the id of the block definition that holds the sheet. Each operation returns 0 / false when it is refused;
+// a refused operation leaves the document unchanged (the transaction may still hold an unchanged copy).
+#pragma once
+
+#include "edit/Transaction.h"
+#include <optional>
+
+namespace CircuitSimulator
+{
+	// Places an instance of a definition of the project. A part or block with a tag letter that is placed without a
+	// device gets a new device tagged with the letter and the lowest free number (K1, K2, ...) (02 section 5).
+	// Returns the new instance id.
+	CIRCUIT_SIMULATOR_API Id placeInstance(Transaction& transaction, const QUuid& block, Id sheet, const Instance& instance);
+
+	// Returns the new wire id.
+	CIRCUIT_SIMULATOR_API Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire);
+
+	// Deletes a sheet (with its content), an instance, a wire or a device. A device that instances are bound to
+	// unbinds them first (D-032); ERC then reports them.
+	CIRCUIT_SIMULATOR_API bool deleteElement(Transaction& transaction, const QUuid& block, Id element);
+
+	// Binds an instance to a device of the same block; device 0 unbinds.
+	CIRCUIT_SIMULATOR_API bool bindToDevice(Transaction& transaction, const QUuid& block, Id instance, Id device);
+
+	// Renames a device and thereby every instance bound to it. Duplicate tags are an ERC finding, not a refusal.
+	CIRCUIT_SIMULATOR_API bool setTag(Transaction& transaction, const QUuid& block, Id device, const QString& tag);
+
+	// Sets the instance's value of an editable parameter of its definition; nullopt returns to the default.
+	// Refused for an unknown or not editable parameter and for a value of another type than the default.
+	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
+											const std::optional<ParameterValue>& value);
+
+	// Replaces the binding of an editable action of the instance's definition; nullopt returns to the default binding.
+	CIRCUIT_SIMULATOR_API bool setActionBinding(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
+												const std::optional<ActionBinding>& binding);
+
+	// Overrides a pin's terminal designation; empty removes the override. Refused when the designation collides with
+	// one the device shows (D-031).
+	CIRCUIT_SIMULATOR_API bool setTerminalOverride(Transaction& transaction, const QUuid& block, PinRef pin, const QString& designation);
+}
