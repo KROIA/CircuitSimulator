@@ -5,3 +5,4 @@
 #pragma once
 
 #include "file/ProjectFile.h"
+#include "file/Resources.h"

@@ -1,0 +1,20 @@
+{
+    "stimuli": [
+        { "time": 0.1, "target": "S2.switchManual", "kind": "set", "value": true },
+        { "time": 0.15, "target": "S2.switchManual", "kind": "set", "value": false },
+        { "time": 3.4, "target": "S1.switchManual", "kind": "set", "value": true },
+        { "time": 3.45, "target": "S1.switchManual", "kind": "set", "value": false }
+    ],
+    "expectations": [
+        { "time": 0.05, "signal": "K1.output", "value": false },
+        { "time": 0.2, "signal": "K1.output", "value": true },
+        { "time": 0.2, "signal": "M1.on", "value": true },
+        { "time": 1.0, "signal": "H1.on", "value": false },
+        { "time": 1.0, "signal": "T1.progress", "value": 0.29, "tolerance": 0.001 },
+        { "time": 1.0, "signal": "G1.L+", "value": 24, "tolerance": 1e-6 },
+        { "time": 3.2, "signal": "H1.on", "value": true },
+        { "time": 3.6, "signal": "K1.output", "value": false },
+        { "time": 3.6, "signal": "M1.on", "value": false },
+        { "time": 3.6, "signal": "H1.on", "value": false }
+    ]
+}

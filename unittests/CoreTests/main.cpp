@@ -8,7 +8,7 @@
 int main(int argc, char* argv[])
 {
 	QCoreApplication app(argc, argv);
-	Q_INIT_RESOURCE(standardLibrary);	// resources of the static core library are not registered on their own
+	CircuitSimulator::initResources();
 	CircuitSimulator::LibraryInfo::printInfo();
 
 	std::cout << "Running " << UnitTest::Test::getTests().size() << " tests...\n";

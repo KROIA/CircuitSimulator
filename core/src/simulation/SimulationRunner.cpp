@@ -1,6 +1,7 @@
 // @file SimulationRunner.cpp
 // @brief SimulationRunner (03 section 8): one stepping loop, run by the worker thread or by the control calls.
 #include "simulation/SimulationRunner.h"
+#include "simulation/SignalNotation.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -281,5 +282,32 @@ namespace CircuitSimulator
 	{
 		const std::lock_guard<std::mutex> guard(m_state->mutex);
 		m_state->listener = std::move(listener);
+	}
+
+	bool signalMatches(const std::optional<SignalValue>& actual, const SignalValue& expected, double tolerance)
+	{
+		if (!actual || actual->index() != expected.index())
+			return false;
+		const double* number = std::get_if<double>(&*actual);
+		return number ? std::abs(*number - std::get<double>(expected)) <= tolerance : *actual == expected;
+	}
+
+	bool signalMatches(const Frame& frame, const Project& project, const QUuid& root, const QString& notation,
+					   const SignalValue& expected, double tolerance)
+	{
+		return signalMatches(frame.value(project, root, notation), expected, tolerance);
+	}
+
+	SimulationRunner::Condition signalCondition(const Project& project, const QUuid& root, const QString& notation,
+												const SignalValue& expected, double tolerance, std::vector<Diagnostic>* diagnostics)
+	{
+		const SignalLookup lookup = signalFromText(project, root, notation);
+		if (!lookup.ok())
+		{
+			if (diagnostics)
+				diagnostics->insert(diagnostics->end(), lookup.diagnostics.begin(), lookup.diagnostics.end());
+			return {};
+		}
+		return [ref = lookup.ref, expected, tolerance](const Frame& frame) { return signalMatches(frame.value(ref), expected, tolerance); };
 	}
 }

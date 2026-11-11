@@ -1,0 +1,466 @@
+// @file StandardCommands.cpp
+// @brief The M1 commands and queries (05-editor-architecture sections 2 and 11): file, edit, ERC, simulation, queries.
+#include "commands/CommandRegistry.h"
+#include "edit/Operations.h"
+#include "file/ProjectFile.h"
+#include "model/Keys.h"
+#include "simulation/Compile.h"
+#include "simulation/SignalNotation.h"
+#include <QPoint>
+#include <QStringList>
+#include <algorithm>
+#include <cmath>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		using Type = ArgumentInfo::Type;
+		using Args = QVariantMap;
+
+		constexpr unsigned kEdit = CommandFlag::EditMode | CommandFlag::ChangesDocument;
+		constexpr unsigned kAnyMode = CommandFlag::EditMode | CommandFlag::SimulationMode;
+		constexpr double kAdvanceTimeout = 3600.0;	// s of wall time; only a hung worker reaches it
+
+		Diagnostic error(Diagnostic::Source source, const QString& code, const QStringList& arguments)
+		{
+			Diagnostic diagnostic;
+			diagnostic.source = source;
+			diagnostic.code = code;
+			diagnostic.arguments = arguments;
+			return diagnostic;
+		}
+
+		CommandResult failure(std::vector<Diagnostic> diagnostics)
+		{
+			CommandResult result;
+			result.ok = false;
+			result.diagnostics = std::move(diagnostics);
+			return result;
+		}
+
+		CommandResult failure(const QString& code, const QStringList& arguments)
+		{
+			return failure({ error(Diagnostic::Source::Command, code, arguments) });
+		}
+
+		CommandResult success(const QVariant& data = {})
+		{
+			CommandResult result;
+			result.data = data;
+			return result;
+		}
+
+		Id idOf(const Args& args, const char* name)
+		{
+			return Id(args.value(QString::fromLatin1(name)).toULongLong());
+		}
+
+		QPoint pointOf(const QVariant& value)
+		{
+			if (value.typeId() == QMetaType::QPoint)
+				return value.toPoint();
+			const QVariantList pair = value.toList();
+			return QPoint(int(std::lround(pair[0].toDouble())), int(std::lround(pair[1].toDouble())));
+		}
+
+		// The definition of the part or block `instance` inside the block reached through `path` from the root.
+		const Definition* definitionOf(const Project& project, const std::vector<Id>& path, Id instance)
+		{
+			const Definition* block = project.definition(project.root);
+			for (Id step : path)
+			{
+				const Instance* inside = block ? block->instance(step) : nullptr;
+				block = inside ? project.definition(inside->definition) : nullptr;
+			}
+			const Instance* part = block ? block->instance(instance) : nullptr;
+			return part ? project.definition(part->definition) : nullptr;
+		}
+
+		// A definition by id text, else by English name.
+		const Definition* findDefinition(const Project& project, const QString& text)
+		{
+			if (const Definition* byId = project.definition(QUuid::fromString(text)))
+				return byId;
+			for (const auto& entry : project.definitions())
+				if (entry.second.name.count(QStringLiteral("en")) && entry.second.name.at(QStringLiteral("en")) == text)
+					return &entry.second;
+			return nullptr;
+		}
+
+		std::optional<ActionBinding> bindingOf(const QVariant& value)
+		{
+			static const std::map<QString, ActionSource::Kind> kinds = {
+				{ QStringLiteral("mouse"), ActionSource::Kind::Mouse }, { QStringLiteral("key"), ActionSource::Kind::Key }, { QStringLiteral("device"), ActionSource::Kind::Device } };
+			ActionBinding binding;
+			for (const QVariant& item : value.toList())
+			{
+				const QVariantMap map = item.toMap();
+				const auto kind = kinds.find(map.value(QStringLiteral("kind")).toString());
+				if (kind == kinds.end())
+					return std::nullopt;
+				ActionSource source;
+				source.kind = kind->second;
+				source.key = map.value(QStringLiteral("key")).toString();
+				source.mode = map.value(QStringLiteral("mode")).toString() == QLatin1String("toggle") ? ActionSource::Mode::Toggle : ActionSource::Mode::Hold;
+				binding.push_back(source);
+			}
+			return binding;
+		}
+
+		// Runs `change` in one transaction labelled with the command id. `change` returns the result data, or
+		// nullopt when the operation refused (edit.refused, argument the command id).
+		template<typename Change>
+		CommandResult commitEdit(CommandContext& context, const QString& id, Change change)
+		{
+			Transaction transaction(context.project, id);
+			const std::optional<QVariant> data = change(transaction);
+			if (!data)
+				return failure({ error(Diagnostic::Source::Edit, QStringLiteral("edit.refused"), { id }) });
+			CommitResult commit = transaction.commit();
+			if (!commit.errors.empty())
+				return failure(std::move(commit.errors));
+			return success(*data);
+		}
+
+		std::optional<QVariant> done(bool ok)
+		{
+			return ok ? std::optional<QVariant>(QVariant()) : std::nullopt;
+		}
+
+		std::optional<QVariant> newId(Id id)
+		{
+			return id != 0 ? std::optional<QVariant>(QVariant(qulonglong(id))) : std::nullopt;
+		}
+
+		QVariant toVariant(const SignalValue& value)
+		{
+			return std::visit([](const auto& v) { return QVariant::fromValue(v); }, value);
+		}
+
+		void addFileCommands(CommandRegistry& registry)
+		{
+			registry.add({ QStringLiteral("file.open"), QStringLiteral("Opens a project file or resource; the root block becomes current."),
+						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file or resource path") } },
+						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive },
+						 {}, [](CommandContext& context, const Args& args) {
+							 Project project;
+							 Diagnostic problem;
+							 const QString path = args.value(QStringLiteral("path")).toString();
+							 if (!loadProject(path, project, problem))
+								 return failure({ problem });
+							 context.runner.reset();
+							 context.findings.clear();
+							 context.project = std::move(project);
+							 context.path = path;
+							 context.block = context.project.root;
+							 const Definition* root = context.project.definition(context.block);
+							 context.sheet = root && !root->sheets().empty() ? root->sheets().front().id() : 0;
+							 return success(path);
+						 });
+
+			registry.add({ QStringLiteral("file.save"), QStringLiteral("Saves the project, to `path` when given (it becomes the project's file)."),
+						   { { QStringLiteral("path"), Type::Text, false, QStringLiteral("file path; default: the project's file") } }, kAnyMode },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QString path = args.value(QStringLiteral("path"), context.path).toString();
+							 if (path.isEmpty())
+								 return failure(QStringLiteral("file.noPath"), {});
+							 Diagnostic problem;
+							 if (!saveProject(path, context.project, problem))
+								 return failure({ problem });
+							 context.path = path;
+							 return success(path);
+						 });
+		}
+
+		void addEditCommands(CommandRegistry& registry)
+		{
+			const ArgumentInfo sheet{ QStringLiteral("sheet"), Type::Id, false, QStringLiteral("sheet id; default: the current sheet") };
+			const ArgumentInfo instance{ QStringLiteral("instance"), Type::Id, true, QStringLiteral("instance id") };
+			const ArgumentInfo key{ QStringLiteral("key"), Type::Text, true, QStringLiteral("parameter or action key") };
+			const auto sheetOf = [](const CommandContext& context, const Args& args) {
+				return args.contains(QStringLiteral("sheet")) ? idOf(args, "sheet") : context.sheet;
+			};
+
+			registry.add({ QStringLiteral("edit.place"), QStringLiteral("Places an instance of a definition (id or English name) at a grid point."),
+						   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") },
+							 { QStringLiteral("x"), Type::Number, true, {} }, { QStringLiteral("y"), Type::Number, true, {} },
+							 { QStringLiteral("rotation"), Type::Number, false, QStringLiteral("0, 90, 180 or 270") },
+							 { QStringLiteral("mirrored"), Type::Bool, false, {} }, sheet },
+						   kEdit },
+						 {}, [sheetOf](CommandContext& context, const Args& args) {
+							 const Definition* definition = findDefinition(context.project, args.value(QStringLiteral("definition")).toString());
+							 if (!definition)
+								 return failure(QStringLiteral("edit.unknownDefinition"), { args.value(QStringLiteral("definition")).toString() });
+							 Instance placed;
+							 placed.definition = definition->id();
+							 placed.position = QPoint(int(std::lround(args.value(QStringLiteral("x")).toDouble())), int(std::lround(args.value(QStringLiteral("y")).toDouble())));
+							 placed.rotation = args.value(QStringLiteral("rotation"), 0).toInt();
+							 placed.mirrored = args.value(QStringLiteral("mirrored"), false).toBool();
+							 return commitEdit(context, QStringLiteral("edit.place"), [&](Transaction& t) {
+								 return newId(placeInstance(t, context.block, sheetOf(context, args), placed));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.addWire"), QStringLiteral("Draws a wire through grid points."),
+						   { { QStringLiteral("points"), Type::Points, true, QStringLiteral("[[x, y], ...]") }, sheet }, kEdit },
+						 {}, [sheetOf](CommandContext& context, const Args& args) {
+							 Wire wire;
+							 for (const QVariant& point : args.value(QStringLiteral("points")).toList())
+								 wire.points.push_back(pointOf(point));
+							 return commitEdit(context, QStringLiteral("edit.addWire"), [&](Transaction& t) {
+								 return newId(addWire(t, context.block, sheetOf(context, args), wire));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.delete"), QStringLiteral("Deletes a sheet, instance, wire or device."),
+						   { { QStringLiteral("element"), Type::Id, true, {} } }, kEdit | CommandFlag::Destructive },
+						 {}, [](CommandContext& context, const Args& args) {
+							 return commitEdit(context, QStringLiteral("edit.delete"), [&](Transaction& t) {
+								 return done(deleteElement(t, context.block, idOf(args, "element")));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.bindDevice"), QStringLiteral("Binds an instance to a device; device 0 unbinds."),
+						   { instance, { QStringLiteral("device"), Type::Id, true, {} } }, kEdit },
+						 {}, [](CommandContext& context, const Args& args) {
+							 return commitEdit(context, QStringLiteral("edit.bindDevice"), [&](Transaction& t) {
+								 return done(bindToDevice(t, context.block, idOf(args, "instance"), idOf(args, "device")));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.setTag"), QStringLiteral("Renames a device."),
+						   { { QStringLiteral("device"), Type::Id, true, {} }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit },
+						 {}, [](CommandContext& context, const Args& args) {
+							 return commitEdit(context, QStringLiteral("edit.setTag"), [&](Transaction& t) {
+								 return done(setTag(t, context.block, idOf(args, "device"), args.value(QStringLiteral("tag")).toString()));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.setParameter"), QStringLiteral("Sets an editable parameter; without value it returns to the default."),
+						   { instance, key, { QStringLiteral("value"), Type::Value, false, {} } }, kEdit },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? toSignalValue(args.value(QStringLiteral("value"))) : std::nullopt;
+							 return commitEdit(context, QStringLiteral("edit.setParameter"), [&](Transaction& t) {
+								 return done(setParameter(t, context.block, idOf(args, "instance"), args.value(QStringLiteral("key")).toString(), value));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.setActionBinding"), QStringLiteral("Replaces an action's binding; without binding it returns to the default."),
+						   { instance, key, { QStringLiteral("binding"), Type::Binding, false, {} } }, kEdit },
+						 {}, [](CommandContext& context, const Args& args) {
+							 std::optional<ActionBinding> binding;
+							 if (args.contains(QStringLiteral("binding")))
+							 {
+								 binding = bindingOf(args.value(QStringLiteral("binding")));
+								 if (!binding)
+									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setActionBinding"), QStringLiteral("binding") });
+							 }
+							 return commitEdit(context, QStringLiteral("edit.setActionBinding"), [&](Transaction& t) {
+								 return done(setActionBinding(t, context.block, idOf(args, "instance"), args.value(QStringLiteral("key")).toString(), binding));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.setTerminal"), QStringLiteral("Overrides a pin's terminal designation; empty removes the override."),
+						   { instance, { QStringLiteral("pin"), Type::Id, true, {} }, { QStringLiteral("designation"), Type::Text, true, {} } }, kEdit },
+						 {}, [](CommandContext& context, const Args& args) {
+							 return commitEdit(context, QStringLiteral("edit.setTerminal"), [&](Transaction& t) {
+								 return done(setTerminalOverride(t, context.block, { idOf(args, "instance"), idOf(args, "pin") }, args.value(QStringLiteral("designation")).toString()));
+							 });
+						 });
+		}
+
+		void addSimulationCommands(CommandRegistry& registry)
+		{
+			registry.add({ QStringLiteral("erc.run"), QStringLiteral("Checks the current block: ERC findings and compile errors, one line each."), {},
+						   kAnyMode | CommandFlag::Query },
+						 {}, [](CommandContext& context, const Args&) {
+							 CommandResult result;
+							 result.diagnostics = compile(context.project, context.block).diagnostics;
+							 QStringList lines;
+							 for (const Diagnostic& diagnostic : result.diagnostics)
+								 lines.append(diagnosticLine(diagnostic));
+							 result.data = lines;
+							 return result;
+						 });
+
+			registry.add({ QStringLiteral("sim.start"),
+						   QStringLiteral("Compiles the project and enters simulation mode. Threaded, it runs at `speed`; unthreaded, sim.advance drives it."),
+						   { { QStringLiteral("threaded"), Type::Bool, false, QStringLiteral("default false") },
+							 { QStringLiteral("speed"), Type::Number, false, QStringLiteral("real-time factor when threaded, default 1") } },
+						   CommandFlag::EditMode },
+						 {}, [](CommandContext& context, const Args& args) {
+							 CompileResult compiled = compile(context.project, context.project.root);
+							 if (!compiled.model)
+								 return failure(std::move(compiled.diagnostics));
+							 const bool threaded = args.value(QStringLiteral("threaded"), false).toBool();
+							 context.runner = std::make_unique<SimulationRunner>(compiled.model, threaded);
+							 context.findings = std::move(compiled.diagnostics);
+							 if (threaded)
+							 {
+								 context.runner->setSpeed(args.value(QStringLiteral("speed"), 1.0).toDouble());
+								 context.runner->start();
+							 }
+							 return success();
+						 });
+
+			registry.add({ QStringLiteral("sim.stop"), QStringLiteral("Leaves simulation mode."), {}, CommandFlag::SimulationMode },
+						 {}, [](CommandContext& context, const Args&) {
+							 context.runner.reset();
+							 context.findings.clear();
+							 return success();
+						 });
+
+			registry.add({ QStringLiteral("sim.advance"),
+						   QStringLiteral("Runs as fast as possible by `seconds` or to time `to`, or until `signal` matches `value`; returns the time."),
+						   { { QStringLiteral("seconds"), Type::Number, false, {} }, { QStringLiteral("to"), Type::Number, false, QStringLiteral("absolute time") },
+							 { QStringLiteral("signal"), Type::Text, false, QStringLiteral("notation: stop when it matches `value`") },
+							 { QStringLiteral("value"), Type::Value, false, {} }, { QStringLiteral("tolerance"), Type::Number, false, QStringLiteral("default 0") } },
+						   CommandFlag::SimulationMode },
+						 {}, [](CommandContext& context, const Args& args) {
+							 SimulationRunner& runner = *context.runner;
+							 const double now = runner.frame()->time;
+							 double target = 0;
+							 if (args.contains(QStringLiteral("to")))
+								 target = args.value(QStringLiteral("to")).toDouble();
+							 else if (args.contains(QStringLiteral("seconds")))
+								 target = now + args.value(QStringLiteral("seconds")).toDouble();
+							 else
+								 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.advance"), QStringLiteral("seconds") });
+							 SimulationRunner::Condition condition;
+							 if (args.contains(QStringLiteral("signal")))
+							 {
+								 if (!args.contains(QStringLiteral("value")))
+									 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.advance"), QStringLiteral("value") });
+								 std::vector<Diagnostic> problems;
+								 condition = signalCondition(context.project, context.project.root, args.value(QStringLiteral("signal")).toString(),
+															 *toSignalValue(args.value(QStringLiteral("value"))), args.value(QStringLiteral("tolerance"), 0.0).toDouble(), &problems);
+								 if (!condition)
+									 return failure(std::move(problems));
+							 }
+							 runner.setSpeed(SimulationRunner::asFastAsPossible);
+							 runner.runUntil(target, condition);
+							 if (!runner.wait(kAdvanceTimeout))
+								 return failure(QStringLiteral("sim.timeout"), { QStringLiteral("sim.advance") });
+							 return success(runner.frame()->time);
+						 });
+
+			registry.add({ QStringLiteral("sim.input"),
+						   QStringLiteral("Sets or toggles an action of a part (`S1.switchManual`) at the next step, or at `time`."),
+						   { { QStringLiteral("target"), Type::Text, true, QStringLiteral("notation of a part's action, e.g. S1.switchManual") },
+							 { QStringLiteral("kind"), Type::Text, false, QStringLiteral("set (default) or toggle") },
+							 { QStringLiteral("value"), Type::Bool, false, QStringLiteral("set only: pressed or released") },
+							 { QStringLiteral("time"), Type::Number, false, QStringLiteral("default: the next step") } },
+						   CommandFlag::SimulationMode },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QString target = args.value(QStringLiteral("target")).toString();
+							 const QString kind = args.value(QStringLiteral("kind"), QStringLiteral("set")).toString();
+							 if (kind != QLatin1String("set") && kind != QLatin1String("toggle"))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.input"), QStringLiteral("kind") });
+							 if (kind == QLatin1String("set") && !args.contains(QStringLiteral("value")))
+								 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.input"), QStringLiteral("value") });
+							 const SignalLookup lookup = signalFromText(context.project, context.project.root, target);
+							 if (!lookup.ok())
+								 return failure(lookup.diagnostics);
+							 const Definition* part = lookup.ref.kind == SignalRef::Kind::Signal ? definitionOf(context.project, lookup.ref.path, lookup.ref.instance) : nullptr;
+							 const bool isAction = part && std::any_of(part->actions.begin(), part->actions.end(),
+																	   [&lookup](const ActionDecl& action) { return action.key == lookup.ref.name; });
+							 if (!isAction)
+								 return failure(QStringLiteral("sim.notAnAction"), { target });
+							 Stimulus stimulus;
+							 stimulus.time = args.value(QStringLiteral("time"), 0.0).toDouble();
+							 stimulus.target = lookup.ref.path;
+							 stimulus.target.push_back(lookup.ref.instance);
+							 stimulus.action = lookup.ref.name;
+							 stimulus.kind = kind == QLatin1String("set") ? Stimulus::Kind::SetInput : Stimulus::Kind::ToggleInput;
+							 stimulus.value = args.value(QStringLiteral("value"), false).toBool();
+							 context.runner->post(stimulus);
+							 return success();
+						 });
+		}
+
+		void addQueries(CommandRegistry& registry)
+		{
+			const unsigned query = kAnyMode | CommandFlag::Query;
+
+			registry.add({ QStringLiteral("query.parts"), QStringLiteral("Instances of the current block: id, sheet, definition, name, tag, x, y, rotation."), {}, query },
+						 {}, [](CommandContext& context, const Args&) {
+							 const Definition* block = context.project.definition(context.block);
+							 QVariantList parts;
+							 for (const Sheet& sheet : block ? block->sheets() : std::vector<Sheet>())
+								 for (const Instance& instance : sheet.instances())
+								 {
+									 const Definition* definition = context.project.definition(instance.definition);
+									 const Device* device = block->device(instance.device());
+									 parts.append(QVariantMap{ { QStringLiteral("id"), qulonglong(instance.id()) },
+															   { QStringLiteral("sheet"), qulonglong(sheet.id()) },
+															   { QStringLiteral("definition"), instance.definition.toString(QUuid::WithoutBraces) },
+															   { QStringLiteral("name"), definition && definition->name.count(QStringLiteral("en")) ? definition->name.at(QStringLiteral("en")) : QString() },
+															   { QStringLiteral("tag"), device ? device->tag : QString() },
+															   { QStringLiteral("x"), instance.position.x() },
+															   { QStringLiteral("y"), instance.position.y() },
+															   { QStringLiteral("rotation"), instance.rotation } });
+								 }
+							 return success(parts);
+						 });
+
+			registry.add({ QStringLiteral("query.devices"), QStringLiteral("Devices of the current block: id, tag, instance ids."), {}, query },
+						 {}, [](CommandContext& context, const Args&) {
+							 const Definition* block = context.project.definition(context.block);
+							 QVariantList devices;
+							 for (const Device& device : block ? block->devices() : std::vector<Device>())
+							 {
+								 QVariantList bound;
+								 for (const Sheet& sheet : block->sheets())
+									 for (const Instance& instance : sheet.instances())
+										 if (instance.device() == device.id())
+											 bound.append(qulonglong(instance.id()));
+								 devices.append(QVariantMap{ { QStringLiteral("id"), qulonglong(device.id()) }, { QStringLiteral("tag"), device.tag },
+															 { QStringLiteral("instances"), bound } });
+							 }
+							 return success(devices);
+						 });
+
+			registry.add({ QStringLiteral("query.diagnostics"),
+						   QStringLiteral("ERC findings, and while simulating the runtime log (event, raised, cleared), one line each."), {}, query },
+						 {}, [](CommandContext& context, const Args&) {
+							 CommandResult result;
+							 QStringList lines;
+							 result.diagnostics = context.simulating() ? context.findings : compile(context.project, context.block).diagnostics;
+							 for (const Diagnostic& diagnostic : result.diagnostics)
+								 lines.append(diagnosticLine(diagnostic));
+							 if (context.simulating())
+							 {
+								 static const char* const kinds[] = { "event ", "raised ", "cleared " };
+								 for (const LogEntry& entry : context.runner->frame()->log)
+								 {
+									 result.diagnostics.push_back(entry.diagnostic);
+									 lines.append(QString::fromLatin1(kinds[int(entry.kind)]) + diagnosticLine(entry.diagnostic));
+								 }
+							 }
+							 result.data = lines;
+							 return result;
+						 });
+
+			registry.add({ QStringLiteral("query.signal"), QStringLiteral("The value of a signal in the latest frame."),
+						   { { QStringLiteral("signal"), Type::Text, true, QStringLiteral("notation, e.g. K1.output or Q1.13.i") } },
+						   CommandFlag::SimulationMode | CommandFlag::Query },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QString notation = args.value(QStringLiteral("signal")).toString();
+							 const std::optional<SignalValue> value = context.runner->frame()->value(context.project, context.project.root, notation);
+							 if (value)
+								 return success(toVariant(*value));
+							 const SignalLookup lookup = signalFromText(context.project, context.project.root, notation);
+							 return lookup.ok() ? failure(QStringLiteral("query.noValue"), { notation }) : failure(lookup.diagnostics);
+						 });
+		}
+	}
+
+	void addStandardCommands(CommandRegistry& registry)
+	{
+		addFileCommands(registry);
+		addEditCommands(registry);
+		addSimulationCommands(registry);
+		addQueries(registry);
+	}
+}

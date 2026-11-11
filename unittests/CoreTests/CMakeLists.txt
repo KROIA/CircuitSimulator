@@ -53,6 +53,10 @@ add_compile_definitions(
     CS_CORE_DIR="${_coreDir}"
     CS_QT_INCLUDE_DIR="${QT_PATH}/include"
     CS_UI_LIBRARY_INCLUDE_DIRS="${_uiLibraryIncludeDirs}")
+## All test headers compile into main.cpp, one object file: it needs more sections than the MSVC default.
+if(MSVC)
+    add_compile_options(/bigobj)
+endif()
 ## USER_SECTION_END
 
 ## Do not change the first 2 parameters             

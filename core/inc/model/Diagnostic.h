@@ -22,7 +22,8 @@ namespace CircuitSimulator
 			Runtime,
 			Test,
 			File,
-			Edit
+			Edit,
+			Command	// a command that could not run (unknown, disabled, bad arguments)
 		};
 		struct Location
 		{

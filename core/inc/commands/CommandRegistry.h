@@ -1,0 +1,122 @@
+// @file CommandRegistry.h
+// @brief Command registry (05-editor-architecture, section 2): named commands and queries with typed arguments,
+// flags, an enabled check and a result. One registry serves every front end (section 10): CLI and tests in M1.
+#pragma once
+
+#include "CircuitSimulator_base.h"
+#include "model/Diagnostic.h"
+#include "model/Project.h"
+#include "simulation/SimulationRunner.h"
+#include <QVariant>
+#include <functional>
+#include <map>
+#include <memory>
+
+namespace CircuitSimulator
+{
+	struct ArgumentInfo
+	{
+		enum class Type
+		{
+			Bool,
+			Number,
+			Text,		// also notation (`K1.output`) and definition ids
+			Id,			// element id inside the current block
+			Value,		// bool, number or text (a parameter or signal value)
+			Points,		// list of grid points: QPoint or [x, y]
+			Binding		// list of action sources: { kind: mouse|key|device, mode: hold|toggle, key }
+		};
+
+		QString name;
+		Type type = Type::Text;
+		bool required = false;
+		QString description;
+	};
+
+	namespace CommandFlag
+	{
+		constexpr unsigned ChangesDocument = 1;
+		constexpr unsigned EditMode = 2;		// allowed while not simulating
+		constexpr unsigned SimulationMode = 4;	// allowed while simulating
+		constexpr unsigned Destructive = 8;		// the LLM asks first (I6)
+		constexpr unsigned Query = 16;			// read-only, returns data
+	}
+
+	// Ids are stable strings: the GUI (M2), ScriptHost (M6) and the LLM (M7) bind to them.
+	struct CommandInfo
+	{
+		QString id;				// "edit.place"
+		QString description;	// English; localized names come with the UI front ends (M2)
+		std::vector<ArgumentInfo> arguments;
+		unsigned flags = 0;
+	};
+
+	// What commands act on. The CLI and tests set it through commands (file.open, sim.start); the UI from the
+	// focused view (M2).
+	struct CommandContext
+	{
+		Project project;
+		QString path;		// file of the project; empty = never saved
+		QUuid block;		// the block being edited; the root after file.open
+		Id sheet = 0;		// the current sheet; the block's first after file.open
+		std::unique_ptr<SimulationRunner> runner;	// simulation mode while set (sim.start)
+		std::vector<Diagnostic> findings;			// ERC findings of the compile at sim.start
+
+		bool simulating() const { return runner != nullptr; }
+	};
+
+	struct CommandResult
+	{
+		bool ok = true;
+		std::vector<Diagnostic> diagnostics;	// why it failed, or the findings of a query
+		QVariant data;							// query result, new element id, ...
+	};
+
+	class CIRCUIT_SIMULATOR_API CommandRegistry
+	{
+	public:
+		using EnabledFn = std::function<bool(const CommandContext&)>;
+		using RunFn = std::function<CommandResult(CommandContext&, const QVariantMap&)>;
+
+		// Refused (false) when the id is taken. `enabled` may be empty: then only the mode flags decide.
+		bool add(CommandInfo info, EnabledFn enabled, RunFn run);
+		// The mode flags allow it and its enabled check passes.
+		bool isEnabled(const QString& id, const CommandContext& context) const;
+		// Checks the id, the enabled state and the arguments, then runs it. Failures (source Command, arguments
+		// command id and argument name): command.unknown, command.disabled, command.missingArgument,
+		// command.unknownArgument, command.badArgument.
+		CommandResult run(const QString& id, CommandContext& context, const QVariantMap& arguments = {}) const;
+		std::vector<CommandInfo> all() const;
+		const CommandInfo* info(const QString& id) const;
+
+	private:
+		struct Entry
+		{
+			CommandInfo info;
+			EnabledFn enabled;
+			RunFn run;
+		};
+		std::map<QString, Entry> m_commands;
+	};
+
+	// Adds the M1 commands and queries:
+	//   file.open {path}                     file.save {path?}
+	//   edit.place {definition, x, y, rotation?, mirrored?, sheet?} -> instance id
+	//   edit.addWire {points, sheet?} -> wire id
+	//   edit.delete {element}                edit.bindDevice {instance, device}
+	//   edit.setTag {device, tag}            edit.setParameter {instance, key, value?}
+	//   edit.setActionBinding {instance, key, binding?}               edit.setTerminal {instance, pin, designation}
+	//   erc.run -> finding lines
+	//   sim.start {threaded?, speed?}        sim.stop
+	//   sim.advance {seconds | to, signal?, value?, tolerance?} -> time
+	//   sim.input {target, kind?, value?, time?}
+	//   query.parts  query.devices  query.diagnostics -> lines  query.signal {signal} -> value
+	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
+
+	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".
+	CIRCUIT_SIMULATOR_API QString diagnosticLine(const Diagnostic& diagnostic);
+	// "true" / "false", a number with up to 6 significant digits, or the choice text.
+	CIRCUIT_SIMULATOR_API QString valueText(const SignalValue& value);
+	// QVariant (bool, number, string) to a signal or parameter value; nullopt for anything else.
+	CIRCUIT_SIMULATOR_API std::optional<SignalValue> toSignalValue(const QVariant& value);
+}

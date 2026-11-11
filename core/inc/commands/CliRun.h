@@ -1,0 +1,35 @@
+// @file CliRun.h
+// @brief The command-line run of CircuitSimCli (06-ui-layout section 5): open a project, replay a stimulus file,
+// check its expectations, print signals and diagnostics. Uses registry commands only.
+#pragma once
+
+#include "CircuitSimulator_base.h"
+#include <QStringList>
+#include <QTextStream>
+
+namespace CircuitSimulator
+{
+	struct CliOptions
+	{
+		QString project;		// file or resource path (":/examples/latch.csim")
+		QString stimuli;		// stimulus file (file or resource); empty = none
+		double time = 0.0;		// run at least to this time; the run also reaches the last stimulus and expectation
+		QStringList watch;		// signals printed at the end, in notation
+	};
+
+	// Stimulus file (JSON; also the format a recording is saved in):
+	//   { "stimuli":      [ { "time": 0.1, "target": "S2.switchManual", "kind": "set", "value": true }, ... ],
+	//     "expectations": [ { "time": 0.2, "signal": "K1.output", "value": true, "tolerance": 0 }, ... ] }
+	// `target` names a part's action in notation; `kind` is "set" (default) or "toggle"; `value` is for "set".
+	// `expectations` is optional; `value` is a bool, number or choice text; `tolerance` (numbers) defaults to 0.
+	//
+	// Output: plain English text, one line per item, stable and diff-able:
+	//   expect <time> <signal> <expected>: pass | FAIL got <actual>
+	//   time <end time>
+	//   signal <notation> <value>
+	//   <diagnostic line> (ERC findings, then the runtime log prefixed event / raised / cleared)
+	//   <diagnostic line> of a command that failed, e.g. "error file.readFailed (...)", then the result
+	//   result pass | result fail
+	// Returns 0 when every command ran and every expectation passed, else 1.
+	CIRCUIT_SIMULATOR_API int runCli(const CliOptions& options, QTextStream& out);
+}

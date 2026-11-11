@@ -61,4 +61,16 @@ namespace CircuitSimulator
 	private:
 		std::unique_ptr<RunnerState> m_state;
 	};
+
+	// A signal value compared with an expected one: numbers within `tolerance`, booleans and choices exactly.
+	// False when there is no value or the types differ.
+	CIRCUIT_SIMULATOR_API bool signalMatches(const std::optional<SignalValue>& actual, const SignalValue& expected, double tolerance);
+	// The value of `notation` in `frame` (Frame::value) compared with `expected`.
+	CIRCUIT_SIMULATOR_API bool signalMatches(const Frame& frame, const Project& project, const QUuid& root, const QString& notation,
+											 const SignalValue& expected, double tolerance);
+	// A runUntil condition: holds when `notation` matches `expected`. The notation is resolved once; an empty
+	// function and the lookup errors in `diagnostics` when it names nothing.
+	CIRCUIT_SIMULATOR_API SimulationRunner::Condition signalCondition(const Project& project, const QUuid& root, const QString& notation,
+																	  const SignalValue& expected, double tolerance,
+																	  std::vector<Diagnostic>* diagnostics = nullptr);
 }

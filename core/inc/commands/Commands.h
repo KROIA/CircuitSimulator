@@ -4,6 +4,9 @@
 // Include rule (06-ui-layout, section 6): may include model, file, edit, simulation; Qt Core and Gui.
 #pragma once
 
+#include "commands/CliRun.h"
+#include "commands/CommandRegistry.h"
+
 namespace CircuitSimulator
 {
 }
