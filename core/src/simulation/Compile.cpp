@@ -2,6 +2,8 @@
 // @brief Compile step: instance tree walk, point nodes and wire segments per definition, ERC, lookup tables.
 #include "simulation/Compile.h"
 #include "model/Keys.h"
+#include <cstdlib>
+#include <numeric>
 #include <set>
 
 namespace CircuitSimulator
@@ -27,15 +29,6 @@ namespace CircuitSimulator
 					sorted.push_back(&instance);
 			std::sort(sorted.begin(), sorted.end(), [](const Instance* a, const Instance* b) { return a->id() < b->id(); });
 			return sorted;
-		}
-
-		// p lies on the segment a-b (end points included); the same rule as Definition::nets().
-		bool onSegment(const QPoint& p, const QPoint& a, const QPoint& b)
-		{
-			const qint64 cross = qint64(p.x() - a.x()) * (b.y() - a.y()) - qint64(p.y() - a.y()) * (b.x() - a.x());
-			return cross == 0
-				&& p.x() >= std::min(a.x(), b.x()) && p.x() <= std::max(a.x(), b.x())
-				&& p.y() >= std::min(a.y(), b.y()) && p.y() <= std::max(a.y(), b.y());
 		}
 
 		std::map<QString, ParameterValue> resolvedParameters(const Definition& part, const Instance& instance)
@@ -198,7 +191,9 @@ namespace CircuitSimulator
 								topology.pinNodes[{ instance.id(), pin.id() }] = nodeAt.at(key(instance.pinPosition(pin)));
 
 					// Segments: each polyline segment split at every node on it (T-junction); crossings share no node.
-					// ponytail: every node against every segment, O(nodes x segments); a spatial index if sheets get large.
+					// Nodes are grid points, so the nodes on a segment are its lattice points found in nodeAt, in
+					// order from a to b (the same points as the on-segment rule of Definition::nets()).
+					// ponytail: one lookup per grid step of the segment; a per-row/column index if wires get very long.
 					for (const Wire* wire : wires)
 					{
 						int piece = 0;
@@ -206,20 +201,21 @@ namespace CircuitSimulator
 						{
 							const QPoint& a = wire->points[k - 1];
 							const QPoint& b = wire->points[k];
-							std::vector<std::pair<qint64, int>> along;
-							for (const auto& [point, node] : nodeAt)
+							const int steps = std::gcd(std::abs(b.x() - a.x()), std::abs(b.y() - a.y()));
+							if (steps == 0)
+								continue;	// a single point: no piece
+							const QPoint step((b.x() - a.x()) / steps, (b.y() - a.y()) / steps);
+							int from = -1;
+							for (int j = 0; j <= steps; ++j)
 							{
-								const QPoint p(point.first, point.second);
-								if (onSegment(p, a, b))
-									along.emplace_back(qint64(p.x() - a.x()) * (b.x() - a.x()) + qint64(p.y() - a.y()) * (b.y() - a.y()), node);
-							}
-							std::sort(along.begin(), along.end());
-							for (std::size_t j = 1; j < along.size(); ++j)
-							{
-								const int from = along[j - 1].second;
-								const int to = along[j].second;
-								topology.segments.push_back({ {}, wire->id(), piece++, from, to, topology.nodes[std::size_t(from)].point,
-															  topology.nodes[std::size_t(to)].point });
+								const auto found = nodeAt.find(key(a + step * j));
+								if (found == nodeAt.end())
+									continue;
+								const int to = found->second;
+								if (from >= 0)
+									topology.segments.push_back({ {}, wire->id(), piece++, from, to, topology.nodes[std::size_t(from)].point,
+																  topology.nodes[std::size_t(to)].point });
+								from = to;
 							}
 						}
 					}
@@ -282,6 +278,12 @@ namespace CircuitSimulator
 						driven.insert(instance->device());
 				}
 
+				std::map<std::tuple<Id, int, int>, std::size_t> nodeAt;	// (sheet, x, y) -> node
+				for (std::size_t node = 0; node < topology.nodes.size(); ++node)
+				{
+					const RuntimeModel::Node& at = topology.nodes[node];
+					nodeAt.emplace(std::make_tuple(at.sheet, at.point.x(), at.point.y()), node);
+				}
 				for (const Sheet* sheet : byId(block.sheets()))
 				{
 					for (const Wire* wire : byId(sheet->wires()))
@@ -294,11 +296,10 @@ namespace CircuitSimulator
 						for (const QPoint& end : ends)
 						{
 							// The node of the end: the one on this sheet at that point.
-							for (std::size_t node = 0; node < topology.nodes.size(); ++node)
-								if (topology.nodes[node].sheet == sheet->id() && topology.nodes[node].point == end
-									&& pinsAt[node] == 0 && segmentsAt[node] <= 1)
-									m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.danglingWireEnd"),
-																	{ QString::number(end.x()), QString::number(end.y()) }, { { block.id(), wire->id(), {} } }));
+							const auto found = nodeAt.find(std::make_tuple(sheet->id(), end.x(), end.y()));
+							if (found != nodeAt.end() && pinsAt[found->second] == 0 && segmentsAt[found->second] <= 1)
+								m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.danglingWireEnd"),
+																{ QString::number(end.x()), QString::number(end.y()) }, { { block.id(), wire->id(), {} } }));
 						}
 					}
 				}

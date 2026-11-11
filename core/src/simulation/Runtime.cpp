@@ -59,6 +59,7 @@ namespace CircuitSimulator
 		int solves = 0;
 		std::shared_ptr<const ElectricalSolution> solution = std::make_shared<ElectricalSolution>();
 		std::vector<ElementInfo> elements;
+		NetworkSolver net;										// kept across rebuilds: same stamps, no new pattern analysis
 		NetworkSolver* solver = nullptr;						// only during a rebuild
 		std::vector<std::pair<int, QString>> labelRequests;		// solver node, label; only during a rebuild
 
@@ -192,7 +193,7 @@ namespace CircuitSimulator
 			++solves;
 			dirty = false;
 			CS_SIM_PROFILING_NONSCOPED_BLOCK("stamp", CS_COLOR_STAGE_3);
-			NetworkSolver net;
+			net.clear();
 			solver = &net;
 			elements.clear();
 			labelRequests.clear();

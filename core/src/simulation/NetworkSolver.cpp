@@ -1,8 +1,11 @@
 // @file NetworkSolver.cpp
-// @brief Modified nodal analysis with dense Gauss elimination, ported from the web app (mna(), gauss()).
+// @brief Modified nodal analysis, ported from the web app (mna()), solved with a sparse LU (Eigen, T-025); the web
+// app's dense Gauss elimination (gauss()) stays for the diagnostics of a singular network.
 #include "simulation/NetworkSolver.h"
+#include <Eigen/SparseLU>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -12,13 +15,34 @@ namespace CircuitSimulator
 	namespace
 	{
 		using Complex = NetworkSolver::Complex;
+		using SparseMatrix = Eigen::SparseMatrix<Complex>;
 
 		constexpr double singularPivot = 1e-20;	// web app gauss()
+
+		// Sparse LU that also reports its smallest pivot. The diagonal of U is stored in the supernodes of L,
+		// read the same way as Eigen's absDeterminant().
+		class SparseLU : public Eigen::SparseLU<SparseMatrix, Eigen::COLAMDOrdering<int>>
+		{
+		public:
+			double smallestPivot() const
+			{
+				double smallest = std::numeric_limits<double>::infinity();
+				for (Eigen::Index j = 0; j < m_mat.cols(); ++j)
+					for (SCMatrix::InnerIterator it(m_Lstore, j); it; ++it)
+						if (it.index() == j)
+						{
+							smallest = std::min(smallest, std::abs(it.value()));
+							break;
+						}
+				return smallest;
+			}
+		};
 
 		// Gauss elimination with partial pivoting; `x` holds the right-hand side and becomes the solution.
 		// `rowElements` lists the elements stamped into each equation and follows the row operations, so a
 		// column without a usable pivot reports the elements of the equation left in its place. Its unknown is 0.
-		// ponytail: dense O(n^3), sets merged on every row operation; sparse solver when profiling shows the need (I5).
+		// Only used when the sparse LU finds the network singular.
+		// ponytail: dense O(n^3), sets merged on every row operation; a sparse diagnostic if large singular networks must report fast.
 		void gauss(size_t n, std::vector<Complex>& A, std::vector<Complex>& x, std::vector<std::set<int>>& rowElements, std::set<int>& singular)
 		{
 			CS_SOLVER_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
@@ -75,6 +99,39 @@ namespace CircuitSimulator
 		}
 	}
 
+	// Matrix and factorisation of each pass, kept across solve() and clear().
+	struct NetworkSolver::Cache
+	{
+		struct Pass
+		{
+			SparseMatrix matrix;							// compressed; pattern = union of the stamps since its analysis
+			SparseLU lu;
+			std::vector<Eigen::Triplet<Complex>> stamps;	// of the current pass
+			std::vector<int> owners;						// element of each stamp; -1 for the minimum conductance
+			std::vector<int> positions;						// value index of each stamp in `matrix`
+		};
+
+		Pass passes[2];	// DC, AC
+		int analyses = 0;
+	};
+
+	NetworkSolver::NetworkSolver()
+		: m_cache(std::make_unique<Cache>())
+	{}
+
+	NetworkSolver::~NetworkSolver() = default;
+
+	void NetworkSolver::clear()
+	{
+		m_nodeCount = 0;
+		m_elements.clear();
+	}
+
+	int NetworkSolver::patternAnalyses() const
+	{
+		return m_cache->analyses;
+	}
+
 	int NetworkSolver::addNode()
 	{
 		return m_nodeCount++;
@@ -128,42 +185,46 @@ namespace CircuitSimulator
 		auto pass = [&](bool ac)
 		{
 			CS_SOLVER_PROFILING_BLOCK("MNA pass", CS_COLOR_STAGE_2);
+			Cache::Pass& cache = m_cache->passes[ac ? 1 : 0];
 			std::vector<int> branch(elementCount, -1);	// unknown of the branch current, -1 when none
 			size_t n = nodeCount;
 			for (size_t e = 0; e < elementCount; ++e)
 				if (m_elements[e].type == Type::voltageSource || (ac && m_elements[e].type == Type::transformer))
 					branch[e] = static_cast<int>(n++);
 
-			std::vector<Complex> A(n * n);
 			std::vector<Complex> x(n);
-			std::vector<std::set<int>> rowElements(n);
-			auto stamp = [&](int row, int column, Complex value, size_t e)
+			std::vector<Eigen::Triplet<Complex>>& stamps = cache.stamps;
+			std::vector<int>& owners = cache.owners;
+			stamps.clear();
+			owners.clear();
+			auto stamp = [&](int row, int column, Complex value, int owner)
 			{
 				if (row < 0 || column < 0)
 					return;
-				A[static_cast<size_t>(row) * n + static_cast<size_t>(column)] += value;
-				rowElements[static_cast<size_t>(row)].insert(static_cast<int>(e));
+				stamps.emplace_back(row, column, value);
+				owners.push_back(owner);
 			};
 			for (size_t i = 0; i < nodeCount; ++i)
-				A[i * n + i] = minimumConductance;
+				stamp(static_cast<int>(i), static_cast<int>(i), minimumConductance, -1);
 			for (size_t e = 0; e < elementCount; ++e)
 			{
 				const Element& element = m_elements[e];
+				const int owner = static_cast<int>(e);
 				if (element.type == Type::resistance || element.type == Type::tie)
 				{
 					const double g = 1 / ohm[e];
-					stamp(element.a, element.a, g, e);
-					stamp(element.b, element.b, g, e);
-					stamp(element.a, element.b, -g, e);
-					stamp(element.b, element.a, -g, e);
+					stamp(element.a, element.a, g, owner);
+					stamp(element.b, element.b, g, owner);
+					stamp(element.a, element.b, -g, owner);
+					stamp(element.b, element.a, -g, owner);
 				}
 				else if (branch[e] >= 0)
 				{
 					const int k = branch[e];
 					auto both = [&](int node, double value)
 					{
-						stamp(node, k, value, e);
-						stamp(k, node, value, e);
+						stamp(node, k, value, owner);
+						stamp(k, node, value, owner);
 					};
 					both(element.a, 1);
 					both(element.b, -1);
@@ -171,14 +232,76 @@ namespace CircuitSimulator
 					{
 						both(element.secondaryA, -element.value);
 						both(element.secondaryB, element.value);
-						stamp(k, k, -windingResistance, e);	// ideal windings in parallel leave the current split undetermined
+						stamp(k, k, -windingResistance, owner);	// ideal windings in parallel leave the current split undetermined
 					}
 					else
 						x[static_cast<size_t>(k)] = ac ? element.ac : Complex(element.value);
 				}
 			}
 
-			gauss(n, A, x, rowElements, singular);
+			// Into the cached matrix. A stamp outside its pattern widens the pattern (the old entries stay as
+			// zeros, so toggling a switch back and forth settles on one pattern) and analyses it again; a different
+			// number of unknowns (a source added or removed) starts a new pattern.
+			const Eigen::Index size = static_cast<Eigen::Index>(n);
+			SparseMatrix& matrix = cache.matrix;
+			bool fits = matrix.rows() == size;
+			cache.positions.resize(stamps.size());
+			for (size_t s = 0; fits && s < stamps.size(); ++s)
+			{
+				const int* inner = matrix.innerIndexPtr();
+				const int* begin = inner + matrix.outerIndexPtr()[stamps[s].col()];
+				const int* end = inner + matrix.outerIndexPtr()[stamps[s].col() + 1];
+				const int* found = std::lower_bound(begin, end, stamps[s].row());
+				fits = found != end && *found == stamps[s].row();
+				cache.positions[s] = static_cast<int>(found - inner);
+			}
+			if (fits)
+			{
+				Complex* values = matrix.valuePtr();
+				std::fill(values, values + matrix.nonZeros(), Complex());
+				for (size_t s = 0; s < stamps.size(); ++s)
+					values[cache.positions[s]] += stamps[s].value();
+			}
+			else
+			{
+				CS_SOLVER_PROFILING_BLOCK("analyse pattern", CS_COLOR_STAGE_3);
+				if (matrix.rows() == size)
+					for (Eigen::Index column = 0; column < matrix.outerSize(); ++column)
+						for (SparseMatrix::InnerIterator it(matrix, column); it; ++it)
+							stamps.emplace_back(static_cast<int>(it.row()), static_cast<int>(it.col()), Complex());
+				matrix.resize(size, size);
+				matrix.setFromTriplets(stamps.begin(), stamps.end());
+				stamps.resize(owners.size());
+				cache.lu.analyzePattern(matrix);
+				++m_cache->analyses;
+			}
+
+			{
+				CS_SOLVER_PROFILING_BLOCK("factorise", CS_COLOR_STAGE_3);
+				cache.lu.factorize(matrix);
+			}
+			if (cache.lu.info() == Eigen::Success && cache.lu.smallestPivot() >= singularPivot)
+			{
+				CS_SOLVER_PROFILING_BLOCK("solve", CS_COLOR_STAGE_3);
+				Eigen::Map<Eigen::VectorXcd> solution(x.data(), size);
+				const Eigen::VectorXcd rhs = solution;
+				solution = cache.lu.solve(rhs);
+			}
+			else
+			{
+				// Singular: the dense elimination names the elements of the failing equations.
+				CS_SOLVER_PROFILING_BLOCK("singular diagnostics", CS_COLOR_STAGE_3);
+				std::vector<Complex> A(n * n);
+				std::vector<std::set<int>> rowElements(n);
+				for (size_t s = 0; s < stamps.size(); ++s)
+				{
+					const size_t row = static_cast<size_t>(stamps[s].row());
+					A[row * n + static_cast<size_t>(stamps[s].col())] += stamps[s].value();
+					if (owners[s] >= 0)
+						rowElements[row].insert(owners[s]);
+				}
+				gauss(n, A, x, rowElements, singular);
+			}
 
 			auto potential = [&](int node) { return node < 0 ? Complex() : x[static_cast<size_t>(node)]; };
 			for (size_t i = 0; i < nodeCount; ++i)

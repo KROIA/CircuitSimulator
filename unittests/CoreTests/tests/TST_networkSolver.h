@@ -25,6 +25,8 @@ public:
 		ADD_TEST(TST_networkSolver::floatingIsland);
 		ADD_TEST(TST_networkSolver::singularReportsElements);
 		ADD_TEST(TST_networkSolver::iterationLoop);
+		ADD_TEST(TST_networkSolver::toggledSwitchReusesPattern);
+		ADD_TEST(TST_networkSolver::largeLadder);
 	}
 
 private:
@@ -287,6 +289,81 @@ private:
 			TEST_COMPARE(result.iterations, 5);
 			TEST_COMPARE(result.mostMovedElement, jumpy);
 		}
+	}
+
+	// T-025: a rebuild with a contact opened and closed again only refactorises; the pattern analysis stays.
+	TEST_FUNCTION(toggledSwitchReusesPattern)
+	{
+		TEST_START;
+
+		// A 24 V feed, a contact pole (ElectricalNetwork::connection) and a 100 ohm load; the load voltage.
+		auto solveWith = [](Solver& net, bool closed)
+		{
+			net.clear();
+			const int supply = net.addNode();
+			const int load = net.addNode();
+			net.addVoltageSource(supply, ref, 24);
+			if (closed)
+				net.addResistance(supply, load, 1e-2);
+			net.addResistance(load, ref, 100);
+			return net.solve().nodes[size_t(load)].dc;
+		};
+		const double closedVoltage = 24 * 100 / 100.01;
+
+		Solver net;
+		TEST_COMPARE_F(solveWith(net, true), closedVoltage, 1e-6);
+		TEST_COMPARE(net.patternAnalyses(), 1);
+		TEST_COMPARE_F(solveWith(net, false), 0.0, 1e-12);
+		TEST_COMPARE(net.patternAnalyses(), 1);		// the open contact's entries stay in the pattern as zeros
+		TEST_COMPARE_F(solveWith(net, true), closedVoltage, 1e-6);
+		TEST_COMPARE(net.patternAnalyses(), 1);
+
+		// Starting open: the first close widens the pattern once, then toggling is free.
+		Solver opened;
+		for (bool closed : { false, true, false, true })
+			TEST_COMPARE_F(solveWith(opened, closed), closed ? closedVoltage : 0.0, 1e-6);
+		TEST_COMPARE(opened.patternAnalyses(), 2);
+	}
+
+	// A 3000-node rail (the node count of a 200-rung ladder) against the analytic chain: 24 V feed, 10 mohm wire
+	// pieces along the rail, a 10 kohm load from every node to the reference.
+	TEST_FUNCTION(largeLadder)
+	{
+		TEST_START;
+
+		constexpr int count = 3000;
+		const double rail = 1e-2;
+		const double load = 1e4;
+		Solver net;
+		std::vector<int> nodes;
+		for (int k = 0; k < count; ++k)
+			nodes.push_back(net.addNode());
+		const int source = net.addVoltageSource(nodes[0], ref, 24);
+		for (int k = 0; k < count; ++k)
+		{
+			if (k > 0)
+				net.addResistance(nodes[size_t(k - 1)], nodes[size_t(k)], rail);
+			net.addResistance(nodes[size_t(k)], ref, load);
+		}
+		const Solver::Result result = net.solve();
+		TEST_ASSERT(result.singularElements.empty());
+
+		// Impedance to the reference seen from node k away from the feed, then the voltage divider node by node.
+		const double shunt = 1 / (1 / load + net.minimumConductance);
+		std::vector<double> behind(size_t(count), shunt);
+		for (int k = count - 2; k >= 0; --k)
+			behind[size_t(k)] = 1 / (1 / shunt + 1 / (rail + behind[size_t(k + 1)]));
+		double expected = 24;
+		double worst = 0;
+		for (int k = 0; k < count; ++k)
+		{
+			worst = std::max(worst, std::abs(result.nodes[size_t(nodes[size_t(k)])].dc - expected));
+			if (k + 1 < count)
+				expected *= behind[size_t(k + 1)] / (rail + behind[size_t(k + 1)]);
+		}
+		TEST_COMPARE_F(worst, 0.0, 1e-9);
+		TEST_ASSERT(expected > 1 && expected < 23);	// the far end sags noticeably: the chain matters
+		TEST_COMPARE_F(result.currents[size_t(source)].dc, -24 / behind[0], 1e-9);
 	}
 };
 

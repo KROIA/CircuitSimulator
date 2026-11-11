@@ -5,6 +5,7 @@
 #include "CircuitSimulator_base.h"
 #include <complex>
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace CircuitSimulator
@@ -19,6 +20,8 @@ namespace CircuitSimulator
 	// - Element currents enter the element at its first pin (a): a resistance carries (V(a) - V(b)) / R,
 	//   a source delivering power has a negative current, a transformer reports its primary current
 	//   (the secondary current n * I leaves the element at secondaryA).
+	// - solve() keeps the sparse matrix and its pattern analysis in the solver: clear() and the same stamps again
+	//   (a switch toggled, a resistance changed) only refactorise. Not thread-safe, not copyable.
 	class CIRCUIT_SIMULATOR_API NetworkSolver
 	{
 	public:
@@ -47,6 +50,11 @@ namespace CircuitSimulator
 		int iterationLimit = 50;
 		double tolerance = 1e-9;			// relative change of a resistance between two iterates
 
+		NetworkSolver();
+		~NetworkSolver();
+
+		// Removes all nodes and elements; the matrix storage and its pattern analysis stay for the next solve().
+		void clear();
 		int addNode();
 
 		// `resistanceAt` is the iteration hook: when set, the resistance is re-evaluated from the DC voltage
@@ -62,7 +70,12 @@ namespace CircuitSimulator
 
 		Result solve() const;
 
+		// Pattern analyses (sparse LU symbolic step) so far. A solve whose stamps fit inside the pattern of the
+		// previous solve adds none; a new stamp position widens the pattern and adds one per pass (DC, AC).
+		int patternAnalyses() const;
+
 	private:
+		struct Cache;
 		enum class Type { resistance, voltageSource, transformer, tie };
 
 		struct Element
@@ -79,5 +92,6 @@ namespace CircuitSimulator
 
 		int m_nodeCount = 0;
 		std::vector<Element> m_elements;
+		std::unique_ptr<Cache> m_cache;	// mutated by solve(): storage, not state
 	};
 }
