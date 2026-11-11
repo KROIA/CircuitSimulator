@@ -1,0 +1,64 @@
+// @file SimulationRunner.h
+// @brief The runner that owns a Simulation (03-simulation-engine, section 8): start, pause, single step, speed, run
+// until a time or a signal condition, on a worker thread or on the caller's thread with the same interface.
+#pragma once
+
+#include "simulation/Runtime.h"
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace CircuitSimulator
+{
+	struct RunnerState;
+
+	// Owns the Simulation; nothing else calls it (tests of the engine aside). `threaded` true: the simulation runs on
+	// a worker thread and the control calls return at once. `threaded` false: the control calls run the simulation
+	// on the caller's thread and return when it stops, so start() without a stop only ends when the listener calls
+	// pause(). Frames depend only on simulated time, the stimuli and the control calls, never on wall-clock time.
+	class CIRCUIT_SIMULATOR_API SimulationRunner
+	{
+	public:
+		using Condition = std::function<bool(const Frame&)>;
+		using Listener = std::function<void(const std::shared_ptr<const Frame>&)>;
+
+		static constexpr double asFastAsPossible = 0.0;	// speed: no pacing
+
+		// `model` is a compile result without errors (not null).
+		SimulationRunner(std::shared_ptr<const RuntimeModel> model, bool threaded, double step = Simulation::defaultStep);
+		~SimulationRunner();	// stops and joins the worker
+		SimulationRunner(const SimulationRunner&) = delete;
+		SimulationRunner& operator=(const SimulationRunner&) = delete;
+
+		bool threaded() const;
+
+		// Runs until pause(), paced by the speed.
+		void start();
+		// Stops at the next step boundary and drops a pending run-until.
+		void pause();
+		// One step and a frame; only while paused.
+		void singleStep();
+		// Real-time factor (1 = real time); asFastAsPossible or less runs unpaced.
+		void setSpeed(double factor);
+		// Runs, paced by the speed, until simulated `time` is reached or `condition` holds for a frame (checked
+		// after every step while set), then pauses.
+		void runUntil(double time, Condition condition = {});
+		// True when the runner is paused and idle; waits up to `seconds` for it. Always true unthreaded.
+		bool wait(double seconds) const;
+
+		// Thread-safe. The stimulus applies at the first step boundary at or after its time; live input (time 0
+		// or any past time) at the next one, and it is logged with that step's time.
+		void post(const Stimulus& stimulus);
+		// Thread-safe: the latest published frame.
+		std::shared_ptr<const Frame> frame() const;
+		// Thread-safe copy of the applied stimuli (the recording).
+		std::vector<Stimulus> stimulusLog() const;
+
+		// "Frame published": called after every published frame on the thread that runs the simulation (the
+		// worker when threaded), with no lock held, so it may call the runner. A GUI forwards it to its own thread.
+		void setListener(Listener listener);
+
+	private:
+		std::unique_ptr<RunnerState> m_state;
+	};
+}
