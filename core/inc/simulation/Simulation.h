@@ -4,6 +4,8 @@
 // Include rule (06-ui-layout, section 6): may include model; Qt Core only.
 #pragma once
 
+#include "simulation/NetworkSolver.h"
+
 namespace CircuitSimulator
 {
 }
