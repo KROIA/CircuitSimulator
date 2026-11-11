@@ -27,6 +27,7 @@ namespace CircuitSimulator
 		inline const QString kAc3 = QStringLiteral("ac3");
 		inline const QString kVoltage = QStringLiteral("voltage");
 		inline const QString kShortCircuitLimit = QStringLiteral("shortCircuitLimit");
+		inline const QString kTripDelay = QStringLiteral("tripDelay");	// s an over-current lasts before the source trips
 		inline const QString kPrimaryVoltage = QStringLiteral("primaryVoltage");
 		inline const QString kSecondaryVoltage = QStringLiteral("secondaryVoltage");
 		inline const QString kNormallyOpen = QStringLiteral("normallyOpen");

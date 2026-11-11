@@ -242,7 +242,7 @@ namespace CircuitSimulator
 				}
 
 				std::map<Id, bool> followed;	// device -> has a follower
-				std::set<Id> driven;
+				std::map<Id, std::vector<Id>> drivers;	// device -> the instances driving it
 				for (const Instance* instance : instances)
 				{
 					const Definition* part = m_project.definition(instance->definition);
@@ -277,7 +277,7 @@ namespace CircuitSimulator
 							followed[instance->device()] = true;
 					}
 					if (instance->device() != 0 && !part->drives.isEmpty())
-						driven.insert(instance->device());
+						drivers[instance->device()].push_back(instance->id());
 				}
 
 				std::map<std::tuple<Id, int, int>, std::size_t> nodeAt;	// (sheet, x, y) -> node
@@ -306,10 +306,28 @@ namespace CircuitSimulator
 					}
 				}
 
+				// Rule 10. Per block definition, like every finding here; repeating them per block instance comes with M3.
+				std::map<QString, std::vector<Diagnostic::Location>> tagged;	// case-folded tag -> its devices
 				for (const Device* device : byId(block.devices()))
-					if (followed.count(device->id()) && !driven.count(device->id()))
+				{
+					if (!device->tag.isEmpty())
+						tagged[device->tag.toCaseFolded()].push_back({ block.id(), device->id(), {} });
+					const auto driving = drivers.find(device->id());
+					if (followed.count(device->id()) && driving == drivers.end())
 						m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.deviceWithoutDriver"), { device->tag },
 														{ { block.id(), device->id(), {} } }));
+					if (driving != drivers.end() && driving->second.size() > 1)
+					{
+						std::vector<Diagnostic::Location> where = { { block.id(), device->id(), {} } };
+						for (Id instance : driving->second)
+							where.push_back({ block.id(), instance, {} });
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Error, QStringLiteral("erc.multipleDrivers"), { device->tag }, std::move(where)));
+					}
+				}
+				for (const auto& entry : tagged)
+					if (entry.second.size() > 1)
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Error, QStringLiteral("erc.duplicateTag"),
+														{ block.device(entry.second.front().element)->tag }, entry.second));
 			}
 
 			const Project& m_project;

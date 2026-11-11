@@ -50,6 +50,8 @@ public:
 		ADD_TEST(TST_commands::editAndQueries);
 		ADD_TEST(TST_commands::latchMatchesDirect);
 		ADD_TEST(TST_commands::cliSample);
+		ADD_TEST(TST_commands::notationArgumentsAndRefusals);
+		ADD_TEST(TST_commands::valueTextRoundsNoise);
 	}
 
 private:
@@ -205,6 +207,65 @@ private:
 		const CommandResult until = registry.run(QStringLiteral("sim.advance"), context, { { "seconds", 1.0 }, { "signal", "K1.output" }, { "value", true } });
 		TEST_ASSERT_M(until.ok && std::abs(until.data.toDouble() - 1.016) < 1e-9, std::to_string(until.data.toDouble()));
 		TEST_ASSERT(registry.run(QStringLiteral("query.diagnostics"), context).ok);
+	}
+
+	// D-037: instance and device arguments take notation besides the id; refusals carry the operation's reason.
+	TEST_FUNCTION(notationArgumentsAndRefusals)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace CommandTestHelpers;
+
+		CommandRegistry registry;
+		addStandardCommands(registry);
+		CommandContext context;
+		TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", kLatchPath } }).ok);
+		const qulonglong lamp = partWithTag(registry, context, "H1");
+		TEST_ASSERT(lamp != 0);
+
+		const QString setParameter = QStringLiteral("edit.setParameter");
+		for (const QVariant& instance : { QVariant("H1"), QVariant("-h1"), QVariant("#" + QString::number(lamp)), QVariant(lamp) })
+		{
+			TEST_ASSERT_M(registry.run(setParameter, context, { { "instance", instance }, { "key", "ratedVoltage" }, { "value", 24.0 } }).ok,
+						  instance.toString().toStdString());
+		}
+		TEST_ASSERT(registry.run(QStringLiteral("edit.setActionBinding"), context, { { "instance", "s2" }, { "key", "switchManual" } }).ok);
+		// K1 has a coil and contacts: as an instance it is ambiguous; Z9 names nothing.
+		for (const char* instance : { "K1", "Z9", "#999", "" })
+		{
+			const CommandResult bad = registry.run(setParameter, context, { { "instance", instance }, { "key", "ratedVoltage" }, { "value", 24.0 } });
+			TEST_ASSERT_M(!bad.ok && firstCode(bad) == "command.badArgument" && bad.diagnostics.front().arguments == QStringList({ setParameter, "instance" }),
+						  instance);
+		}
+		TEST_ASSERT(registry.run(QStringLiteral("edit.setTag"), context, { { "device", "-h1" }, { "tag", "H7" } }).ok);
+		TEST_COMPARE(partWithTag(registry, context, "H7"), lamp);
+		TEST_COMPARE(firstCode(registry.run(QStringLiteral("edit.setTag"), context, { { "device", "H1" }, { "tag", "H8" } })), QString("command.badArgument"));
+		TEST_ASSERT(registry.run(QStringLiteral("edit.bindDevice"), context, { { "instance", "h7" }, { "device", "k1" } }).ok);
+		TEST_COMPARE(firstCode(registry.run(setParameter, context, { { "instance", "K1" }, { "key", "ratedVoltage" }, { "value", 24.0 } })),
+					 QString("command.badArgument"));
+
+		// Input checks reach the caller with their own code.
+		TEST_COMPARE(firstCode(registry.run(QStringLiteral("edit.place"), context, { { "definition", "Lamp" }, { "x", 40 }, { "y", 10 }, { "rotation", 45 } })),
+					 QString("edit.badRotation"));
+		TEST_COMPARE(firstCode(registry.run(QStringLiteral("edit.addWire"), context, { { "points", QVariantList{ QVariant(QVariantList{ 40, 8 }) } } })),
+					 QString("edit.wireTooShort"));
+		TEST_COMPARE(firstCode(registry.run(QStringLiteral("edit.addWire"), context, { { "points", QVariantList{ QVariantList{ 40, 8 }, QVariantList{ 42, 4 } } } })),
+					 QString("edit.wireNotOrthogonal"));
+	}
+
+	// GMIN noise (|v| < 1e-6) prints as 0, -0 too; everything else keeps 6 significant digits.
+	TEST_FUNCTION(valueTextRoundsNoise)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		TEST_COMPARE(valueText(SignalValue(1e-9)), QString("0"));
+		TEST_COMPARE(valueText(SignalValue(-3e-7)), QString("0"));
+		TEST_COMPARE(valueText(SignalValue(-0.0)), QString("0"));
+		TEST_COMPARE(valueText(SignalValue(2e-6)), QString("2e-06"));
+		TEST_COMPARE(valueText(SignalValue(24.0)), QString("24"));
+		TEST_COMPARE(valueText(SignalValue(0.123456789)), QString("0.123457"));
+		TEST_COMPARE(valueText(SignalValue(true)), QString("true"));
 	}
 
 	TEST_FUNCTION(cliSample)

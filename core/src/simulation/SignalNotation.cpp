@@ -8,16 +8,33 @@ namespace CircuitSimulator
 {
 	namespace
 	{
+		// Names match case-insensitively (D-037).
+		bool same(const QString& a, const QString& b)
+		{
+			return a.compare(b, Qt::CaseInsensitive) == 0;
+		}
+
+		// A leading `-` (EPLAN device prefix, `-Q1`) is accepted and ignored (D-037).
+		QString withoutPrefix(const QString& name)
+		{
+			return name.startsWith(QLatin1Char('-')) ? name.mid(1) : name;
+		}
+
 		// The signals of a part are its behaviour's signals and its action values (03 section 6).
-		bool hasSignal(const Project& project, const Instance& instance, const QString& name)
+		// Returns the declared spelling of `name`; empty when the part has no such signal.
+		QString signalName(const Project& project, const Instance& instance, const QString& name)
 		{
 			const Definition* part = project.definition(instance.definition);
 			if (!part || part->kind() != Definition::Kind::Part)
-				return false;
-			const QStringList* declared = behaviourSignals(part->behaviour);
-			if (declared && declared->contains(name))
-				return true;
-			return std::any_of(part->actions.begin(), part->actions.end(), [&name](const ActionDecl& action) { return action.key == name; });
+				return {};
+			if (const QStringList* declared = behaviourSignals(part->behaviour))
+				for (const QString& signal : *declared)
+					if (same(signal, name))
+						return signal;
+			for (const ActionDecl& action : part->actions)
+				if (same(action.key, name))
+					return action.key;
+			return {};
 		}
 
 		// `#17` -> 17; 0 when the rest is not a number.
@@ -34,9 +51,10 @@ namespace CircuitSimulator
 			return definition && definition->kind() == Definition::Kind::Block;
 		}
 
-		// The block instances inside `scope` that one level of a path (`A1` or `#5`) names.
-		std::vector<const Instance*> blockInstances(const Project& project, const Definition& scope, const QString& name)
+		// The block instances inside `scope` that one level of a path (`A1`, `-A1` or `#5`) names.
+		std::vector<const Instance*> blockInstances(const Project& project, const Definition& scope, const QString& level)
 		{
+			const QString name = withoutPrefix(level);
 			std::vector<const Instance*> found;
 			if (name.startsWith(QLatin1Char('#')))
 			{
@@ -48,7 +66,7 @@ namespace CircuitSimulator
 			for (const Sheet& sheet : scope.sheets())
 				for (const Instance& instance : sheet.instances())
 					if (const Device* device = scope.device(instance.device()))
-						if (device->tag == name && isBlock(project, instance))
+						if (same(device->tag, name) && isBlock(project, instance))
 							found.push_back(&instance);
 			return found;
 		}
@@ -111,7 +129,7 @@ namespace CircuitSimulator
 			return fail(text, {});
 
 		// The owner: a device by its tag, or a part by its number.
-		const QString& owner = names[0];
+		const QString owner = withoutPrefix(names[0]);
 		const QString& name = names[1];
 		Id device = 0;
 		std::vector<const Instance*> parts;
@@ -130,7 +148,7 @@ namespace CircuitSimulator
 		{
 			std::vector<Id> tagged;
 			for (const Device& candidate : scope->devices())
-				if (candidate.tag == owner)
+				if (same(candidate.tag, owner))
 					tagged.push_back(candidate.id());
 			if (tagged.size() != 1)
 				return fail(owner, tagged);
@@ -145,7 +163,7 @@ namespace CircuitSimulator
 		// 1. Terminal: its potential, `.u`, `.i`, or a signal of the part that owns it.
 		std::vector<PinRef> pins;
 		for (const auto& [pin, designation] : terminals)
-			if (!designation.isEmpty() && designation == name)
+			if (!designation.isEmpty() && same(designation, name))
 				pins.push_back(pin);
 		if (pins.size() > 1)
 		{
@@ -157,40 +175,48 @@ namespace CircuitSimulator
 		if (pins.size() == 1)
 		{
 			result.ref.instance = pins.front().instance;
-			if (names.size() == 2 || names[2] == QLatin1String("u") || names[2] == QLatin1String("i"))
+			if (names.size() == 2 || same(names[2], QStringLiteral("u")) || same(names[2], QStringLiteral("i")))
 			{
-				result.ref.kind = names.size() == 3 && names[2] == QLatin1String("i") ? SignalRef::Kind::Current : SignalRef::Kind::Potential;
+				result.ref.kind = names.size() == 3 && same(names[2], QStringLiteral("i")) ? SignalRef::Kind::Current : SignalRef::Kind::Potential;
 				result.ref.pin = pins.front().pin;
 				return result;
 			}
-			if (!hasSignal(project, *scope->instance(pins.front().instance), names[2]))
+			const QString signal = signalName(project, *scope->instance(pins.front().instance), names[2]);
+			if (signal.isEmpty())
 				return fail(names[2], {});
 			result.ref.kind = SignalRef::Kind::Signal;
-			result.ref.name = names[2];
+			result.ref.name = signal;
 			return result;
 		}
 		if (names.size() == 3)
 			return fail(name, {});
 
 		// 2. Device command.
-		if (device != 0 && name == Keys::kActuated)
+		if (device != 0 && same(name, Keys::kActuated))
 		{
 			result.ref.kind = SignalRef::Kind::Command;
 			result.ref.device = device;
-			result.ref.name = name;
+			result.ref.name = Keys::kActuated;
 			return result;
 		}
 
 		// 3. Signal of a part of the device.
 		std::vector<Id> owners;
+		QString signal;
 		for (const Instance* part : parts)
-			if (hasSignal(project, *part, name))
+		{
+			const QString declared = signalName(project, *part, name);
+			if (!declared.isEmpty())
+			{
 				owners.push_back(part->id());
+				signal = declared;
+			}
+		}
 		if (owners.size() != 1)
 			return fail(name, owners);
 		result.ref.kind = SignalRef::Kind::Signal;
 		result.ref.instance = owners.front();
-		result.ref.name = name;
+		result.ref.name = signal;
 		return result;
 	}
 

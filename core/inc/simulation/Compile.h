@@ -101,6 +101,8 @@ namespace CircuitSimulator
 	//     erc.danglingWireEnd           x, y                  warning, at the wire
 	//     erc.requiredActionWithoutSource  action key         error, at the instance
 	//     erc.deviceWithoutDriver       tag                   warning, at the device
+	//     erc.duplicateTag              tag                   error, at every device with the tag (case-insensitive, D-037)
+	//     erc.multipleDrivers           tag                   error, at the device and at every instance driving it
 	CIRCUIT_SIMULATOR_API CompileResult compile(const Project& project, const QUuid& root);
 
 	// The signal names a behaviour declares (02 section 1); nullptr for an unknown behaviour. Defined with the

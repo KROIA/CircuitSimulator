@@ -4,6 +4,7 @@
 
 #include "model/Diagnostic.h"
 #include "model/Project.h"
+#include <optional>
 
 namespace CircuitSimulator
 {
@@ -16,7 +17,7 @@ namespace CircuitSimulator
 
 	struct CommitResult
 	{
-		std::vector<DefinitionChange> changes;	// one per definition the transaction touched; empty when refused
+		std::vector<DefinitionChange> changes;	// one per definition the transaction changed (touched but equal: none)
 		std::vector<Diagnostic> errors;			// violated hard invariants; the transaction was rolled back
 	};
 
@@ -45,9 +46,15 @@ namespace CircuitSimulator
 		CommitResult commit();
 		void rollBack();
 
+		// Why an operation refused: it records the reason (an Edit error, e.g. edit.wireTooShort) and returns 0 / false.
+		// Kept until the next refusal; nullopt when no operation gave a reason.
+		void refuse(const QString& code, const QStringList& arguments = {});
+		const std::optional<Diagnostic>& refusal() const { return m_refusal; }
+
 	private:
 		Project& m_project;
 		QString m_label;
 		std::map<QUuid, Definition> m_before;
+		std::optional<Diagnostic> m_refusal;
 	};
 }

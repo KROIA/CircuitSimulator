@@ -88,6 +88,54 @@ namespace CircuitSimulator
 			return nullptr;
 		}
 
+		// The device (or instance) of the current block that notation names (D-037): a tag, case-insensitive, a leading
+		// `-` ignored; as an instance the only instance bound to that device, or `#17`. nullopt for none or several.
+		std::optional<Id> elementOf(const CommandContext& context, const QString& notation, bool device)
+		{
+			const Definition* block = context.project.definition(context.block);
+			const QString text = notation.startsWith(QLatin1Char('-')) ? notation.mid(1) : notation;
+			if (!block)
+				return std::nullopt;
+			if (!device && text.startsWith(QLatin1Char('#')))
+			{
+				bool ok = false;
+				const Id number = text.mid(1).toUInt(&ok);
+				return ok && block->instance(number) ? std::optional<Id>(number) : std::nullopt;
+			}
+			std::vector<Id> found;
+			for (const Device& candidate : block->devices())
+				if (candidate.tag.compare(text, Qt::CaseInsensitive) == 0)
+					found.push_back(candidate.id());
+			if (found.size() != 1 || device)
+				return found.size() == 1 ? std::optional<Id>(found.front()) : std::nullopt;
+			std::vector<Id> bound;
+			for (const Sheet& sheet : block->sheets())
+				for (const Instance& instance : sheet.instances())
+					if (instance.device() == found.front())
+						bound.push_back(instance.id());
+			return bound.size() == 1 ? std::optional<Id>(bound.front()) : std::nullopt;
+		}
+
+		// Wraps a run function: the Element arguments `instance` and `device` given as notation become ids first; one
+		// that names nothing or more than one thing fails with command.badArgument (command id, argument name).
+		template<typename Run>
+		CommandRegistry::RunFn resolvingElements(const QString& id, Run run)
+		{
+			return [id, run](CommandContext& context, const Args& given) {
+				Args args = given;
+				for (const QString& name : { QStringLiteral("instance"), QStringLiteral("device") })
+				{
+					if (args.value(name).typeId() != QMetaType::QString)
+						continue;
+					const std::optional<Id> element = elementOf(context, args.value(name).toString(), name == QLatin1String("device"));
+					if (!element)
+						return failure(QStringLiteral("command.badArgument"), { id, name });
+					args[name] = qulonglong(*element);
+				}
+				return run(context, args);
+			};
+		}
+
 		std::optional<ActionBinding> bindingOf(const QVariant& value)
 		{
 			static const std::map<QString, ActionSource::Kind> kinds = {
@@ -109,14 +157,14 @@ namespace CircuitSimulator
 		}
 
 		// Runs `change` in one transaction labelled with the command id. `change` returns the result data, or
-		// nullopt when the operation refused (edit.refused, argument the command id).
+		// nullopt when the operation refused: its reason, else edit.refused (argument the command id).
 		template<typename Change>
 		CommandResult commitEdit(CommandContext& context, const QString& id, Change change)
 		{
 			Transaction transaction(context.project, id);
 			const std::optional<QVariant> data = change(transaction);
 			if (!data)
-				return failure({ error(Diagnostic::Source::Edit, QStringLiteral("edit.refused"), { id }) });
+				return failure({ transaction.refusal() ? *transaction.refusal() : error(Diagnostic::Source::Edit, QStringLiteral("edit.refused"), { id }) });
 			CommitResult commit = transaction.commit();
 			if (!commit.errors.empty())
 				return failure(std::move(commit.errors));
@@ -176,7 +224,7 @@ namespace CircuitSimulator
 		void addEditCommands(CommandRegistry& registry)
 		{
 			const ArgumentInfo sheet{ QStringLiteral("sheet"), Type::Id, false, QStringLiteral("sheet id; default: the current sheet") };
-			const ArgumentInfo instance{ QStringLiteral("instance"), Type::Id, true, QStringLiteral("instance id") };
+			const ArgumentInfo instance{ QStringLiteral("instance"), Type::Element, true, QStringLiteral("instance id or notation (K1, #17)") };
 			const ArgumentInfo key{ QStringLiteral("key"), Type::Text, true, QStringLiteral("parameter or action key") };
 			const auto sheetOf = [](const CommandContext& context, const Args& args) {
 				return args.contains(QStringLiteral("sheet")) ? idOf(args, "sheet") : context.sheet;
@@ -222,33 +270,33 @@ namespace CircuitSimulator
 						 });
 
 			registry.add({ QStringLiteral("edit.bindDevice"), QStringLiteral("Binds an instance to a device; device 0 unbinds."),
-						   { instance, { QStringLiteral("device"), Type::Id, true, {} } }, kEdit },
-						 {}, [](CommandContext& context, const Args& args) {
+						   { instance, { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") } }, kEdit },
+						 {}, resolvingElements(QStringLiteral("edit.bindDevice"), [](CommandContext& context, const Args& args) {
 							 return commitEdit(context, QStringLiteral("edit.bindDevice"), [&](Transaction& t) {
 								 return done(bindToDevice(t, context.block, idOf(args, "instance"), idOf(args, "device")));
 							 });
-						 });
+						 }));
 
 			registry.add({ QStringLiteral("edit.setTag"), QStringLiteral("Renames a device."),
-						   { { QStringLiteral("device"), Type::Id, true, {} }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit },
-						 {}, [](CommandContext& context, const Args& args) {
+						   { { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit },
+						 {}, resolvingElements(QStringLiteral("edit.setTag"), [](CommandContext& context, const Args& args) {
 							 return commitEdit(context, QStringLiteral("edit.setTag"), [&](Transaction& t) {
 								 return done(setTag(t, context.block, idOf(args, "device"), args.value(QStringLiteral("tag")).toString()));
 							 });
-						 });
+						 }));
 
 			registry.add({ QStringLiteral("edit.setParameter"), QStringLiteral("Sets an editable parameter; without value it returns to the default."),
 						   { instance, key, { QStringLiteral("value"), Type::Value, false, {} } }, kEdit },
-						 {}, [](CommandContext& context, const Args& args) {
+						 {}, resolvingElements(QStringLiteral("edit.setParameter"), [](CommandContext& context, const Args& args) {
 							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? toSignalValue(args.value(QStringLiteral("value"))) : std::nullopt;
 							 return commitEdit(context, QStringLiteral("edit.setParameter"), [&](Transaction& t) {
 								 return done(setParameter(t, context.block, idOf(args, "instance"), args.value(QStringLiteral("key")).toString(), value));
 							 });
-						 });
+						 }));
 
 			registry.add({ QStringLiteral("edit.setActionBinding"), QStringLiteral("Replaces an action's binding; without binding it returns to the default."),
 						   { instance, key, { QStringLiteral("binding"), Type::Binding, false, {} } }, kEdit },
-						 {}, [](CommandContext& context, const Args& args) {
+						 {}, resolvingElements(QStringLiteral("edit.setActionBinding"), [](CommandContext& context, const Args& args) {
 							 std::optional<ActionBinding> binding;
 							 if (args.contains(QStringLiteral("binding")))
 							 {
@@ -259,15 +307,15 @@ namespace CircuitSimulator
 							 return commitEdit(context, QStringLiteral("edit.setActionBinding"), [&](Transaction& t) {
 								 return done(setActionBinding(t, context.block, idOf(args, "instance"), args.value(QStringLiteral("key")).toString(), binding));
 							 });
-						 });
+						 }));
 
 			registry.add({ QStringLiteral("edit.setTerminal"), QStringLiteral("Overrides a pin's terminal designation; empty removes the override."),
 						   { instance, { QStringLiteral("pin"), Type::Id, true, {} }, { QStringLiteral("designation"), Type::Text, true, {} } }, kEdit },
-						 {}, [](CommandContext& context, const Args& args) {
+						 {}, resolvingElements(QStringLiteral("edit.setTerminal"), [](CommandContext& context, const Args& args) {
 							 return commitEdit(context, QStringLiteral("edit.setTerminal"), [&](Transaction& t) {
 								 return done(setTerminalOverride(t, context.block, { idOf(args, "instance"), idOf(args, "pin") }, args.value(QStringLiteral("designation")).toString()));
 							 });
-						 });
+						 }));
 		}
 
 		void addSimulationCommands(CommandRegistry& registry)

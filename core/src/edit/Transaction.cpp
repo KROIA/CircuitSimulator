@@ -61,9 +61,22 @@ namespace CircuitSimulator
 			return result;
 		}
 		for (auto& [id, before] : m_before)
-			result.changes.push_back({ std::move(before), *m_project.definition(id) });
+		{
+			const Definition& after = *m_project.definition(id);
+			if (!(before == after))	// touched but not changed: no undo step
+				result.changes.push_back({ std::move(before), after });
+		}
 		m_before.clear();
 		return result;
+	}
+
+	void Transaction::refuse(const QString& code, const QStringList& arguments)
+	{
+		Diagnostic refusal;
+		refusal.source = Diagnostic::Source::Edit;
+		refusal.code = code;
+		refusal.arguments = arguments;
+		m_refusal = refusal;
 	}
 
 	void Transaction::rollBack()

@@ -70,16 +70,16 @@ namespace CircuitSimulator
 			return std::max(rated * rated / power, ElectricalNetwork::wireResistance);
 		}
 
-		// Over-current protection of a source or a transformer secondary (D3): a current above `limit` for the trip
-		// delay trips it; it stays off until a rising `reset`. Owners remove their sources while tripped.
+		// Over-current protection of a source or a transformer secondary (D3): a current above `shortCircuitLimit` for
+		// `tripDelay` trips it; it stays off until a rising `reset`. Owners remove their sources while tripped.
 		class Breaker
 		{
 		public:
-			// ponytail: one trip delay for every source; a `tripDelay` parameter when a part needs another.
-			static constexpr double tripDelay = 0.010;	// s (03 section 7)
+			static constexpr double defaultTripDelay = 0.010;	// s (03 section 7)
 
-			explicit Breaker(double limit)
-				: m_limit(limit)
+			explicit Breaker(const RuntimeModel::Component& component)
+				: m_limit(number(component, Keys::kShortCircuitLimit, 50))
+				, m_tripDelay(number(component, Keys::kTripDelay, defaultTripDelay))
 			{}
 
 			bool tripped() const { return m_tripped; }
@@ -103,7 +103,7 @@ namespace CircuitSimulator
 				if (!m_tripped && current > m_limit)
 				{
 					m_overCurrentTime += ctx.dt();
-					if (m_overCurrentTime >= tripDelay - kEpsilon)
+					if (m_overCurrentTime >= m_tripDelay - kEpsilon)
 					{
 						m_tripped = true;
 						ctx.reportShortCircuit(current, m_limit);
@@ -117,6 +117,7 @@ namespace CircuitSimulator
 
 		private:
 			double m_limit;
+			double m_tripDelay;
 			bool m_tripped = false;
 			bool m_reset = false;
 			double m_overCurrentTime = 0;
@@ -129,7 +130,7 @@ namespace CircuitSimulator
 			explicit Source(const RuntimeModel::Component& component)
 				: m_kind(text(component, Keys::kKind, Keys::kDc))
 				, m_voltage(number(component, Keys::kVoltage, 0))
-				, m_breaker(number(component, Keys::kShortCircuitLimit, 50))
+				, m_breaker(component)
 			{}
 
 			void applyActions(StepContext& ctx) override
@@ -211,14 +212,14 @@ namespace CircuitSimulator
 		//   secondary gets its phase voltage instead of a floating star (I-002).
 		// The anchor only fixes the island's potential: an earth fault on the secondary draws microamps.
 		// The secondary is protected like a source: a secondary current above `shortCircuitLimit` (default 50 A)
-		// for the trip delay trips it, so a shorted secondary trips even when the reflected primary current is small.
+		// for `tripDelay` (default 10 ms) trips it, so a shorted secondary trips even when the reflected primary current is small.
 		class Transformer : public Behaviour, public ElectricalPart
 		{
 		public:
 			explicit Transformer(const RuntimeModel::Component& component)
 				: m_ratio(number(component, Keys::kPrimaryVoltage, 230) / number(component, Keys::kSecondaryVoltage, 24))
 				, m_threePhase(component.pins.size() >= 7)
-				, m_breaker(number(component, Keys::kShortCircuitLimit, 50))
+				, m_breaker(component)
 			{}
 
 			void applyActions(StepContext& ctx) override

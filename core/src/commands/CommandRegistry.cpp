@@ -57,6 +57,8 @@ namespace CircuitSimulator
 					return value.typeId() == QMetaType::QString;
 				case ArgumentInfo::Type::Id:
 					return isNumber(value) && value.toDouble() >= 0 && value.toDouble() == std::floor(value.toDouble());
+				case ArgumentInfo::Type::Element:
+					return hasType(value, ArgumentInfo::Type::Id) || value.typeId() == QMetaType::QString;
 				case ArgumentInfo::Type::Value:
 					return toSignalValue(value).has_value();
 				case ArgumentInfo::Type::Points:
@@ -159,7 +161,7 @@ namespace CircuitSimulator
 		if (const bool* on = std::get_if<bool>(&value))
 			return *on ? QStringLiteral("true") : QStringLiteral("false");
 		if (const double* number = std::get_if<double>(&value))
-			return QString::number(*number, 'g', 6);
+			return QString::number(std::abs(*number) < 1e-6 ? 0.0 : *number, 'g', 6);	// no GMIN noise (1e-9 V, -0)
 		return std::get<QString>(value);
 	}
 

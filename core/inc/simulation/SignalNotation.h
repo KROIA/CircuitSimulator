@@ -48,11 +48,12 @@ namespace CircuitSimulator
 	};
 
 	// Resolves `text` inside the block definition `root`. After the first dot the name is looked up as a
-	// terminal, then as a device command, then as a signal of a part of the device.
+	// terminal, then as a device command, then as a signal of a part of the device. Names match case-insensitively
+	// and a leading `-` of a tag is ignored (`-q1.13` = `Q1.13`, D-037); the ref carries the declared spelling.
 	// Errors: "notation.unknownName" and "notation.ambiguousName", arguments (text, the name that failed).
 	CIRCUIT_SIMULATOR_API SignalLookup signalFromText(const Project& project, const QUuid& root, const QString& text);
 
-	// The shortest notation that resolves back to `ref`; empty when there is none
-	// (unknown ids, or a pin without a terminal designation).
+	// The shortest notation that resolves back to `ref`, in the stored spelling of tags and designations; empty when
+	// there is none (unknown ids, or a pin without a terminal designation).
 	CIRCUIT_SIMULATOR_API QString signalToText(const Project& project, const QUuid& root, const SignalRef& ref);
 }

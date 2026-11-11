@@ -21,7 +21,8 @@ namespace CircuitSimulator
 			for (int number = 1;; ++number)
 			{
 				const QString tag = letter + QString::number(number);
-				if (std::none_of(block.devices().begin(), block.devices().end(), [&tag](const Device& d) { return d.tag == tag; }))
+				if (std::none_of(block.devices().begin(), block.devices().end(),
+								 [&tag](const Device& d) { return d.tag.compare(tag, Qt::CaseInsensitive) == 0; }))
 					return tag;
 			}
 		}
@@ -29,6 +30,11 @@ namespace CircuitSimulator
 
 	Id placeInstance(Transaction& transaction, const QUuid& block, Id sheet, const Instance& instance)
 	{
+		if (instance.rotation % 90 != 0 || instance.rotation < 0 || instance.rotation > 270)
+		{
+			transaction.refuse(QStringLiteral("edit.badRotation"), { QString::number(instance.rotation) });
+			return 0;
+		}
 		const Definition* placedDefinition = transaction.project().definition(instance.definition);
 		Definition* target = placedDefinition ? transaction.edit(block) : nullptr;
 		if (!target)
@@ -41,6 +47,23 @@ namespace CircuitSimulator
 
 	Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire)
 	{
+		// D-037: at least two points, every segment horizontal or vertical.
+		if (wire.points.size() < 2)
+		{
+			transaction.refuse(QStringLiteral("edit.wireTooShort"), { QString::number(wire.points.size()) });
+			return 0;
+		}
+		for (std::size_t k = 1; k < wire.points.size(); ++k)
+		{
+			const QPoint& a = wire.points[k - 1];
+			const QPoint& b = wire.points[k];
+			if (a.x() != b.x() && a.y() != b.y())
+			{
+				transaction.refuse(QStringLiteral("edit.wireNotOrthogonal"),
+								   { QString::number(a.x()), QString::number(a.y()), QString::number(b.x()), QString::number(b.y()) });
+				return 0;
+			}
+		}
 		Definition* target = transaction.edit(block);
 		return target ? target->addWire(sheet, wire) : 0;
 	}

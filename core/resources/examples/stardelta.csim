@@ -215,6 +215,11 @@
                     "default": 50,
                     "exposure": "readOnly",
                     "key": "shortCircuitLimit"
+                },
+                {
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "tripDelay"
                 }
             ],
             "pins": [
@@ -1004,6 +1009,11 @@
                     "default": 50,
                     "exposure": "readOnly",
                     "key": "shortCircuitLimit"
+                },
+                {
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "tripDelay"
                 }
             ],
             "pins": [

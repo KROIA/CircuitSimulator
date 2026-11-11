@@ -10,43 +10,10 @@ namespace EditTestHelpers
 {
 	using namespace CircuitSimulator;
 
-	inline bool sameBinding(const ActionBinding& a, const ActionBinding& b)
-	{
-		return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const ActionSource& x, const ActionSource& y)
-			{ return x.kind == y.kind && x.key == y.key && x.mode == y.mode; });
-	}
-
-	inline bool sameInstance(const Instance& a, const Instance& b)
-	{
-		return a.id() == b.id() && a.definition == b.definition && a.position == b.position && a.rotation == b.rotation
-			&& a.mirrored == b.mirrored && a.parameters == b.parameters && a.device() == b.device()
-			&& a.terminalOverrides() == b.terminalOverrides()
-			&& std::equal(a.actions.begin(), a.actions.end(), b.actions.begin(), b.actions.end(), [](const auto& x, const auto& y)
-				{ return x.first == y.first && sameBinding(x.second, y.second); });
-	}
-
-	inline bool sameSheet(const Sheet& a, const Sheet& b)
-	{
-		return a.id() == b.id() && a.name == b.name
-			&& std::equal(a.instances().begin(), a.instances().end(), b.instances().begin(), b.instances().end(), sameInstance)
-			&& std::equal(a.wires().begin(), a.wires().end(), b.wires().begin(), b.wires().end(),
-				[](const Wire& x, const Wire& y) { return x.id() == y.id() && x.points == y.points; });
-	}
-
-	// Everything the edit operations can change, plus identity and counter.
-	inline bool sameDefinition(const Definition& a, const Definition& b)
-	{
-		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.tagLetter == b.tagLetter
-			&& std::equal(a.devices().begin(), a.devices().end(), b.devices().begin(), b.devices().end(),
-				[](const Device& x, const Device& y) { return x.id() == y.id() && x.tag == y.tag; })
-			&& std::equal(a.sheets().begin(), a.sheets().end(), b.sheets().begin(), b.sheets().end(), sameSheet);
-	}
-
+	// Every definition field-wise (the model's operator==), plus the root.
 	inline bool sameProject(const Project& a, const Project& b)
 	{
-		return a.root == b.root
-			&& std::equal(a.definitions().begin(), a.definitions().end(), b.definitions().begin(), b.definitions().end(),
-				[](const auto& x, const auto& y) { return x.first == y.first && sameDefinition(x.second, y.second); });
+		return a.root == b.root && a.definitions() == b.definitions();
 	}
 
 	// A small relay circuit: coil (tag letter K, creates a device), NO contact (no tag letter), root block with one sheet.
@@ -103,6 +70,8 @@ public:
 		ADD_TEST(TST_edit::violatedInvariantRollsBack);
 		ADD_TEST(TST_edit::deletingDeviceUnbinds);
 		ADD_TEST(TST_edit::operationsRefuse);
+		ADD_TEST(TST_edit::inputChecks);
+		ADD_TEST(TST_edit::unchangedCommitHasNoStep);
 	}
 
 private:
@@ -173,8 +142,8 @@ private:
 
 		// Only the touched definition, once, with its before and after state.
 		TEST_COMPARE(result.changes.size(), std::size_t(1));
-		TEST_ASSERT(sameDefinition(result.changes[0].before, before));
-		TEST_ASSERT(sameDefinition(result.changes[0].after, *c.project.definition(c.root)));
+		TEST_ASSERT(result.changes[0].before == before);
+		TEST_ASSERT(result.changes[0].after == *c.project.definition(c.root));
 
 		// Each placed coil got its own device K1, K2 (02 section 5); a contact gets none.
 		const Definition& root = *c.project.definition(c.root);
@@ -286,7 +255,9 @@ private:
 		TEST_COMPARE(placeInstance(t, c.root, 99, instanceOf(c.coil, 0, 0)), Id(0));
 		TEST_COMPARE(placeInstance(t, c.coil, 1, instanceOf(c.coil, 0, 0)), Id(0));
 		TEST_COMPARE(root.devices().size(), std::size_t(1));	// a refused place creates no device
-		TEST_COMPARE(addWire(t, c.root, 99, Wire()), Id(0));
+		Wire valid;
+		valid.points = { { 0, 0 }, { 0, 2 } };
+		TEST_COMPARE(addWire(t, c.root, 99, valid), Id(0));	// unknown sheet
 
 		// Delete, bind, tag: unknown elements.
 		TEST_ASSERT(!deleteElement(t, c.root, 0));
@@ -325,6 +296,100 @@ private:
 		TEST_ASSERT(setTerminalOverride(t, c.root, { contactId, c.contactPins[0] }, "43"));
 		TEST_COMPARE(root.terminal(c.project, { contactId, c.contactPins[0] }), QString("43"));
 		TEST_ASSERT(t.commit().errors.empty());
+	}
+
+	// D-037: a wire has at least two points and only horizontal or vertical segments; rotations are 0, 90, 180, 270.
+	// A refusal records its reason in the transaction and changes nothing.
+	TEST_FUNCTION(inputChecks)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ModelTestHelpers;
+		using namespace EditTestHelpers;
+
+		Circuit c = relayCircuit();
+		const Project saved = c.project;
+		Transaction t(c.project, "checks");
+		TEST_ASSERT(!t.refusal().has_value());
+		auto refusedWith = [&t](const QString& code, const QStringList& arguments)
+		{
+			return t.refusal() && t.refusal()->code == code && t.refusal()->arguments == arguments && t.refusal()->source == Diagnostic::Source::Edit;
+		};
+
+		Wire single;
+		single.points = { { 0, 0 } };
+		TEST_COMPARE(addWire(t, c.root, c.sheet, single), Id(0));
+		TEST_ASSERT(refusedWith("edit.wireTooShort", { "1" }));
+		TEST_COMPARE(addWire(t, c.root, c.sheet, Wire()), Id(0));
+		TEST_ASSERT(refusedWith("edit.wireTooShort", { "0" }));
+		Wire diagonal;
+		diagonal.points = { { 0, 0 }, { 0, 4 }, { 2, 6 } };
+		TEST_COMPARE(addWire(t, c.root, c.sheet, diagonal), Id(0));
+		TEST_ASSERT(refusedWith("edit.wireNotOrthogonal", { "0", "4", "2", "6" }));
+		for (int rotation : { 45, -90, 360, 1 })
+		{
+			TEST_COMPARE(placeInstance(t, c.root, c.sheet, instanceOf(c.coil, 0, 0, rotation)), Id(0));
+			TEST_ASSERT_M(refusedWith("edit.badRotation", { QString::number(rotation) }), std::to_string(rotation));
+		}
+		TEST_ASSERT(sameProject(c.project, saved));
+
+		Wire corner;
+		corner.points = { { 0, 0 }, { 0, 4 }, { 6, 4 } };
+		TEST_ASSERT(addWire(t, c.root, c.sheet, corner) != 0);
+		for (int rotation : { 0, 90, 180, 270 })
+		{
+			TEST_ASSERT_M(placeInstance(t, c.root, c.sheet, instanceOf(c.coil, 10 * rotation, 0, rotation)) != 0, std::to_string(rotation));
+		}
+		TEST_ASSERT(t.commit().errors.empty());
+	}
+
+	// A transaction that touched a definition without changing it leaves no undo step; the model's operator== decides.
+	TEST_FUNCTION(unchangedCommitHasNoStep)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ModelTestHelpers;
+		using namespace EditTestHelpers;
+
+		Circuit c = relayCircuit();
+		Id coilId = 0;
+		{
+			Transaction place(c.project, "place");
+			coilId = placeInstance(place, c.root, c.sheet, instanceOf(c.coil, 0, 0));
+			TEST_COMPARE(place.commit().changes.size(), std::size_t(1));
+		}
+		const Id k1 = c.project.definition(c.root)->instance(coilId)->device();
+
+		// Touched only, the same tag again, a parameter set and returned within one transaction.
+		Transaction t(c.project, "nothing");
+		TEST_ASSERT(t.edit(c.root) != nullptr);
+		TEST_ASSERT(t.edit(c.coil) != nullptr);
+		TEST_ASSERT(setTag(t, c.root, k1, "K1"));
+		TEST_ASSERT(setParameter(t, c.root, coilId, "ratedVoltage", 230.0));
+		TEST_ASSERT(setParameter(t, c.root, coilId, "ratedVoltage", std::nullopt));
+		CommitResult nothing = t.commit();
+		TEST_ASSERT(nothing.errors.empty() && nothing.changes.empty());
+
+		// A real change in one definition: one step, for that definition only.
+		TEST_ASSERT(t.edit(c.coil) != nullptr);
+		TEST_ASSERT(setTag(t, c.root, k1, "K7"));
+		CommitResult renamed = t.commit();
+		TEST_COMPARE(renamed.changes.size(), std::size_t(1));
+		TEST_ASSERT(!renamed.changes.empty() && renamed.changes.front().after.id() == c.root && !(renamed.changes.front().before == renamed.changes.front().after));
+
+		// operator== sees every field: a pin designation of a part, an action source's mode, the id counter.
+		Definition coil = *c.project.definition(c.coil);
+		TEST_ASSERT(coil == *c.project.definition(c.coil));
+		Definition designation = coil;
+		designation.addPin(pinAt("A3", 0, 4, "A3"));
+		TEST_ASSERT(!(designation == coil));
+		Definition contact = *c.project.definition(c.contact);
+		Definition toggled = contact;
+		toggled.actions[1].defaultBinding[0].mode = ActionSource::Mode::Toggle;
+		TEST_ASSERT(!(toggled == contact));
+		Definition counted = contact;
+		counted.setNextId(contact.nextId() + 5);
+		TEST_ASSERT(!(counted == contact));
 	}
 };
 

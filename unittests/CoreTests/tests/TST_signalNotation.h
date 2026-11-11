@@ -17,6 +17,7 @@ public:
 		ADD_TEST(TST_signalNotation::lookupOrder);
 		ADD_TEST(TST_signalNotation::unknownAndAmbiguous);
 		ADD_TEST(TST_signalNotation::blockLevels);
+		ADD_TEST(TST_signalNotation::caseAndPrefix);
 	}
 
 private:
@@ -129,6 +130,51 @@ private:
 		TEST_COMPARE(signalToText(project, root.id(), ref(Kind::Command, 99, 0, 0, "actuated")), QString());
 		TEST_COMPARE(signalToText(project, root.id(), ref(Kind::Signal, 0, lamp, 0, "closed")), QString());
 		TEST_COMPARE(signalToText(project, QUuid::createUuid(), terminal), QString());
+	}
+
+	// D-037: names match case-insensitively, a leading `-` is ignored, ids to text print the stored spelling.
+	TEST_FUNCTION(caseAndPrefix)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using Kind = SignalRef::Kind;
+
+		Parts parts;
+		addParts(parts);
+		Definition root(Definition::Kind::Block);
+		const Id sheet = root.addSheet("Main");
+		const Id q1 = root.addDevice("Q1");
+		const Id coil = place(root, sheet, parts.coil, q1);
+		const Id no = place(root, sheet, parts.no, q1);
+		const Id button = place(root, sheet, parts.button, root.addDevice("S1"));
+		const Id upper = place(root, sheet, parts.coil, root.addDevice("K1"));
+		const Id lower = place(root, sheet, parts.coil, root.addDevice("k1"));
+		parts.project.addDefinition(root);
+		parts.project.root = root.id();
+		const Project& project = parts.project;
+
+		const std::vector<std::pair<const char*, SignalRef>> cases = {
+			{ "q1.13", ref(Kind::Potential, 0, no, parts.noPins[0], {}) },
+			{ "-Q1.13", ref(Kind::Potential, 0, no, parts.noPins[0], {}) },
+			{ "-q1.a2", ref(Kind::Potential, 0, coil, parts.coilPins[1], {}) },
+			{ "Q1.13.I", ref(Kind::Current, 0, no, parts.noPins[0], {}) },
+			{ "Q1.ON", ref(Kind::Signal, 0, coil, 0, "on") },
+			{ "q1.ACTUATED", ref(Kind::Command, q1, 0, 0, "actuated") },
+			{ "s1.SWITCHMANUAL", ref(Kind::Signal, 0, button, 0, "switchManual") },
+		};
+		for (const auto& [text, expected] : cases)
+		{
+			const SignalLookup found = signalFromText(project, root.id(), text);
+			TEST_ASSERT_M(found.ok() && found.ref == expected, text);
+		}
+		TEST_COMPARE(signalToText(project, root.id(), cases[2].second), QString("Q1.A2"));
+		TEST_COMPARE(signalToText(project, root.id(), cases[6].second), QString("S1.switchManual"));
+
+		// K1 and k1 are the same name: ambiguous (and an ERC duplicate), so ids to text fall back to the number.
+		const SignalLookup both = signalFromText(project, root.id(), "K1.on");
+		TEST_ASSERT(!both.ok() && both.diagnostics.front().code == "notation.ambiguousName");
+		TEST_COMPARE(signalToText(project, root.id(), ref(Kind::Signal, 0, lower, 0, "on")), "#" + QString::number(lower) + ".on");
+		TEST_COMPARE(signalToText(project, root.id(), ref(Kind::Signal, 0, upper, 0, "on")), "#" + QString::number(upper) + ".on");
 	}
 
 	TEST_FUNCTION(lookupOrder)

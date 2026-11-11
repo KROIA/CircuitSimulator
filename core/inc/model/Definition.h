@@ -254,4 +254,48 @@ namespace CircuitSimulator
 		std::vector<Sheet> m_sheets;
 		std::vector<Device> m_devices;
 	};
+
+	// Field-wise equality of the model entities, all in one place (a transaction drops definitions it did not change).
+	// Every field counts, the id counter and the order of the lists included.
+	inline bool operator==(const ParameterDecl& a, const ParameterDecl& b)
+	{
+		return std::tie(a.key, a.defaultValue, a.exposure) == std::tie(b.key, b.defaultValue, b.exposure);
+	}
+	inline bool operator==(const ActionSource& a, const ActionSource& b)
+	{
+		return std::tie(a.kind, a.key, a.mode) == std::tie(b.kind, b.key, b.mode);
+	}
+	inline bool operator==(const ActionDecl& a, const ActionDecl& b)
+	{
+		return std::tie(a.key, a.defaultBinding, a.required, a.exposure) == std::tie(b.key, b.defaultBinding, b.required, b.exposure);
+	}
+	inline bool operator==(const PinDecl& a, const PinDecl& b)
+	{
+		return a.id() == b.id() && std::tie(a.name, a.position, a.designation) == std::tie(b.name, b.position, b.designation);
+	}
+	inline bool operator==(const Device& a, const Device& b)
+	{
+		return a.id() == b.id() && a.tag == b.tag;
+	}
+	inline bool operator==(const Wire& a, const Wire& b)
+	{
+		return a.id() == b.id() && a.points == b.points;
+	}
+	inline bool operator==(const Instance& a, const Instance& b)
+	{
+		return a.id() == b.id() && a.device() == b.device() && a.terminalOverrides() == b.terminalOverrides()
+			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions)
+				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions);
+	}
+	inline bool operator==(const Sheet& a, const Sheet& b)
+	{
+		return a.id() == b.id() && a.name == b.name && a.instances() == b.instances() && a.wires() == b.wires();
+	}
+	inline bool operator==(const Definition& a, const Definition& b)
+	{
+		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
+			&& a.devices() == b.devices()
+			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives)
+				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives);
+	}
 }

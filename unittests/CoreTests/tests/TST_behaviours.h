@@ -78,6 +78,7 @@ public:
 		ADD_TEST(TST_behaviours::transformer1);
 		ADD_TEST(TST_behaviours::transformer3);
 		ADD_TEST(TST_behaviours::shortedSecondaryTrips);
+		ADD_TEST(TST_behaviours::sourceTripDelay);
 		ADD_TEST(TST_behaviours::motor3);
 		ADD_TEST(TST_behaviours::contacts);
 		ADD_TEST(TST_behaviours::latchExample);
@@ -341,6 +342,29 @@ private:
 		simulation.advance(0.009);
 		TEST_ASSERT(flag(simulation, project, "T1.tripped"));
 		TEST_COMPARE(count(*simulation.frame(), LogEntry::Kind::Event, "runtime.shortCircuit"), 2);
+	}
+
+	// The trip delay is the source's `tripDelay` parameter: 10 ms in the library, 20 ms when the part says so.
+	TEST_FUNCTION(sourceTripDelay)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BehaviourTestHelpers;
+
+		// Supply G1 at (2,10) shorted: L+ (2,8) - (4,8) - (4,12) - M (2,12).
+		Project project = buildCircuit(loadOrEmpty(kLibraryPath), { { "supply", 2, 10, "G1" } }, { { 2, 8, 4, 8 }, { 4, 8, 4, 12 }, { 4, 12, 2, 12 } });
+		for (const double delay : { 0.010, 0.020 })
+		{
+			for (const auto& entry : project.definitions())
+				for (ParameterDecl& decl : project.definition(entry.first)->parameters)
+					if (decl.key == Keys::kTripDelay)
+						decl.defaultValue = delay;
+			Simulation simulation(compiled(project));
+			simulation.advance(delay - 0.0015);
+			TEST_ASSERT_M(!flag(simulation, project, "G1.tripped"), std::to_string(delay));
+			simulation.advance(0.003);
+			TEST_ASSERT_M(flag(simulation, project, "G1.tripped"), std::to_string(delay));
+		}
 	}
 
 	TEST_FUNCTION(motor3)

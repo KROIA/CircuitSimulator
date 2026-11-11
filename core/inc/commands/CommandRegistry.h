@@ -22,6 +22,7 @@ namespace CircuitSimulator
 			Number,
 			Text,		// also notation (`K1.output`) and definition ids
 			Id,			// element id inside the current block
+			Element,	// a device or instance of the current block: its id, or notation `K1`, `-k1`, `#17` (D-037)
 			Value,		// bool, number or text (a parameter or signal value)
 			Points,		// list of grid points: QPoint or [x, y]
 			Binding		// list of action sources: { kind: mouse|key|device, mode: hold|toggle, key }
@@ -106,6 +107,7 @@ namespace CircuitSimulator
 	//   edit.delete {element}                edit.bindDevice {instance, device}
 	//   edit.setTag {device, tag}            edit.setParameter {instance, key, value?}
 	//   edit.setActionBinding {instance, key, binding?}               edit.setTerminal {instance, pin, designation}
+	//     (`instance` and `device` take the id or notation: `K1`, `-k1`, `#17`; none or several is command.badArgument)
 	//   erc.run -> finding lines
 	//   sim.start {threaded?, speed?}        sim.stop
 	//   sim.advance {seconds | to, signal?, value?, tolerance?} -> time
@@ -115,7 +117,7 @@ namespace CircuitSimulator
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".
 	CIRCUIT_SIMULATOR_API QString diagnosticLine(const Diagnostic& diagnostic);
-	// "true" / "false", a number with up to 6 significant digits, or the choice text.
+	// "true" / "false", a number with up to 6 significant digits (below 1e-6 in magnitude: 0), or the choice text.
 	CIRCUIT_SIMULATOR_API QString valueText(const SignalValue& value);
 	// QVariant (bool, number, string) to a signal or parameter value; nullopt for anything else.
 	CIRCUIT_SIMULATOR_API std::optional<SignalValue> toSignalValue(const QVariant& value);

@@ -277,6 +277,19 @@ private:
 		result = compiled({ { "supply", 2, 10, "G1" }, { "no", 8, 10, "K1" }, { "coil", 14, 10, "K1" } },
 						  { { 2, 8, 14, 8 }, { 2, 12, 14, 12 } });
 		TEST_ASSERT_M(result.model && result.diagnostics.empty(), codes(result));
+
+		// Rule 10: two coils on one device are several drivers, located at the device and both coils.
+		const std::vector<WireAt> twoCoilWires = { { 2, 8, 20, 8 }, { 2, 12, 20, 12 } };
+		result = compiled({ { "supply", 2, 10, "G1" }, { "coil", 14, 10, "K1" }, { "coil", 20, 10, "K1" } }, twoCoilWires);
+		TEST_ASSERT_M(result.model && count(result, "erc.multipleDrivers") == 1 && result.diagnostics.size() == 1, codes(result));
+		TEST_ASSERT(first(result).severity == Diagnostic::Severity::Error && first(result).arguments == QStringList{ "K1" }
+					&& first(result).locations.size() == 3);
+
+		// Rule 10 with D-037: K1 and k1 are the same tag, an error at both devices.
+		result = compiled({ { "supply", 2, 10, "G1" }, { "coil", 14, 10, "K1" }, { "coil", 20, 10, "k1" } }, twoCoilWires);
+		TEST_ASSERT_M(result.model && count(result, "erc.duplicateTag") == 1 && result.diagnostics.size() == 1, codes(result));
+		TEST_ASSERT(first(result).severity == Diagnostic::Severity::Error && first(result).arguments == QStringList{ "K1" }
+					&& first(result).locations.size() == 2 && first(result).locations[0].element != first(result).locations[1].element);
 	}
 
 	// The walk is written for the hierarchy: two instances of one block get their own components and nodes.

@@ -2,7 +2,8 @@
 // @brief Edit operations: functions on a transaction that commands call (05-editor-architecture section 3).
 //
 // `block` is the id of the block definition that holds the sheet. Each operation returns 0 / false when it is refused;
-// a refused operation leaves the document unchanged (the transaction may still hold an unchanged copy).
+// a refused operation leaves the document unchanged (the transaction may still hold an unchanged copy). Input checks
+// record their reason with Transaction::refuse().
 #pragma once
 
 #include "edit/Transaction.h"
@@ -12,10 +13,11 @@ namespace CircuitSimulator
 {
 	// Places an instance of a definition of the project. A part or block with a tag letter that is placed without a
 	// device gets a new device tagged with the letter and the lowest free number (K1, K2, ...) (02 section 5).
-	// Returns the new instance id.
+	// Returns the new instance id. Refused (edit.badRotation) for a rotation other than 0, 90, 180 or 270.
 	CIRCUIT_SIMULATOR_API Id placeInstance(Transaction& transaction, const QUuid& block, Id sheet, const Instance& instance);
 
-	// Returns the new wire id.
+	// Returns the new wire id. Refused for fewer than two points (edit.wireTooShort, the point count) and for a
+	// segment that is neither horizontal nor vertical (edit.wireNotOrthogonal, its x1, y1, x2, y2) (D-037).
 	CIRCUIT_SIMULATOR_API Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire);
 
 	// Deletes a sheet (with its content), an instance, a wire or a device. A device that instances are bound to
