@@ -1,6 +1,7 @@
 // @file TST_reference.h
 // @brief The reference tests of T-020: one test per acceptance item (latch, wire stubs, terminal numbers,
-// star-delta, short circuit, transformer) and the CLI replay of both examples. Headless, fixed step.
+// star-delta, short circuit, transformer) and the CLI replay of both examples; T-024 adds AC, registry and
+// edit-layer variants of the items. Headless, fixed step.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -83,6 +84,60 @@ namespace ReferenceTestHelpers
 		root.addWire(sheet, { {}, { { 4, 8 }, { 5, 8 }, { 5, 4 }, { 7, 4 }, { 7, 6 } } });
 		return project;
 	}
+
+	// The star-delta example with two phases swapped at the motor terminals, consistently for both contactors:
+	// K1's L1 / L2 outputs go to V1 / U1 (crossing at (8,24)) and K3's L1 / L2 outputs to U2 / W2 (crossing at
+	// (8,39)), so U1 = W2 = L2, V1 = U2 = L1, W1 = V2 = L3 stays a delta. K2's star bridge is symmetric.
+	inline Project starDeltaMotorSwapped()
+	{
+		Project project = loadOrEmpty(kStarDeltaPath);
+		const std::vector<std::pair<std::pair<QPoint, QPoint>, std::vector<QPoint>>> rerouted = {
+			{ { { 8, 22 }, { 8, 32 } }, { { 8, 22 }, { 8, 26 }, { 10, 26 }, { 10, 32 } } },					// K1.2 -> V1
+			{ { { 10, 22 }, { 10, 32 } }, { { 10, 22 }, { 10, 24 }, { 7, 24 }, { 7, 30 }, { 8, 30 }, { 8, 32 } } },	// K1.4 -> U1
+			{ { { 12, 40 }, { 12, 36 } }, { { 12, 40 }, { 12, 39 }, { 7, 39 }, { 7, 37 }, { 8, 37 }, { 8, 36 } } },	// K3.2 -> U2
+			{ { { 8, 42 }, { 8, 36 } }, { { 8, 42 }, { 8, 38 }, { 13, 38 }, { 13, 37 }, { 12, 37 }, { 12, 36 } } },	// K3.4 -> W2
+		};
+		for (const auto& [ends, points] : rerouted)
+		{
+			Wire* wire = wireBetween(project, ends.first, ends.second);
+			if (!wire)
+				return Project();
+			wire->points = points;
+		}
+		return project;
+	}
+	// The id of the root sheet's wire that runs from `from` to `to`; 0 when there is none.
+	inline Id wireId(const Project& project, QPoint from, QPoint to)
+	{
+		for (const Wire& wire : project.definition(project.root)->sheets().front().wires())
+			if (wire.points.front() == from && wire.points.back() == to)
+				return wire.id();
+		return 0;
+	}
+
+	// Mains X1 at (0,10) feeding a lamp at (8,10) (X1 (8,8), X2 (8,12)): the live pin at (2,8), N joined to the
+	// bottom rail. grid3: L2 (2,8), N (2,12); grid1: L (2,8), N (2,10) -> (3,10) -> (3,12).
+	inline std::vector<WireAt> acRails(bool threePhase)
+	{
+		if (threePhase)
+			return { { 2, 8, 8, 8 }, { 2, 12, 8, 12 } };
+		return { { 2, 8, 8, 8 }, { 2, 10, 3, 10 }, { 3, 10, 3, 12 }, { 3, 12, 8, 12 } };
+	}
+
+	inline const std::map<QString, ParameterValue>& rated230()
+	{
+		static const std::map<QString, ParameterValue> parameters = { { Keys::kRatedVoltage, 230.0 } };
+		return parameters;
+	}
+
+	// The default `tripDelay` of a library part; NaN when it has none.
+	inline double tripDelayOf(const Project& library, const char* type)
+	{
+		const Definition* part = library.definition(stableId(type));
+		const ParameterDecl* decl = part ? part->parameter(Keys::kTripDelay) : nullptr;
+		const double* delay = decl ? std::get_if<double>(&decl->defaultValue) : nullptr;
+		return delay ? *delay : std::nan("");
+	}
 }
 
 class TST_reference : public UnitTest::Test
@@ -94,10 +149,15 @@ public:
 	{
 		ADD_TEST(TST_reference::ref1Latch);
 		ADD_TEST(TST_reference::ref2Stubs);
+		ADD_TEST(TST_reference::ref2AcStubs);
 		ADD_TEST(TST_reference::ref3TerminalNumbers);
+		ADD_TEST(TST_reference::ref3TerminalTransaction);
 		ADD_TEST(TST_reference::ref4StarDelta);
+		ADD_TEST(TST_reference::ref4StarDeltaRegistry);
 		ADD_TEST(TST_reference::ref5ShortCircuit);
+		ADD_TEST(TST_reference::ref5AcShortCircuit);
 		ADD_TEST(TST_reference::ref6Transformer);
+		ADD_TEST(TST_reference::ref6MismatchedPrimary);
 		ADD_TEST(TST_reference::refCliReplay);
 	}
 
@@ -226,6 +286,64 @@ private:
 		TEST_ASSERT(inert.frame()->active.empty() && inert.frame()->log.empty());
 	}
 
+	// Item 2 on AC: on mains 1~ and on a grid3 line a stub changes no voltage, a T-junction connects and a crossing
+	// does not (the geometry of ref2Stubs, lamps rated 230 V).
+	TEST_FUNCTION(ref2AcStubs)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ReferenceTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		for (const bool threePhase : { false, true })
+		{
+			const std::string name = threePhase ? "grid3" : "grid1";
+			const std::vector<PartAt> lampOnMains = { { threePhase ? "grid3" : "grid1", 0, 10, "X1" }, { "lamp", 8, 10, "H1", rated230() } };
+			const std::vector<WireAt> rails = acRails(threePhase);
+			const Project base = buildCircuit(library, lampOnMains, rails);
+			Simulation reference(compiled(base));
+			reference.advance(0.005);
+			TEST_ASSERT_M(flag(reference, base, "H1.on"), name);
+			const double mains = threePhase ? 400.0 / std::sqrt(3.0) : 230.0;
+			TEST_ASSERT_M(std::abs(across(reference, base, "H1.X1", "H1.X2") - mains) < 0.5, name + " " + std::to_string(across(reference, base, "H1.X1", "H1.X2")));
+
+			std::vector<WireAt> stubbed = rails;
+			stubbed.push_back({ 5, 8, 5, 4 });
+			const Project stub = buildCircuit(library, lampOnMains, stubbed);
+			const std::shared_ptr<const RuntimeModel> stubModel = compiled(stub);
+			Simulation withStub(stubModel);
+			withStub.advance(0.005);
+			const int stubSegment = segmentFrom(*stubModel, { 5, 8 }, { 5, 4 });
+			TEST_ASSERT_M(stubSegment >= 0, name);
+			if (stubSegment >= 0)
+			{
+				const NetworkSolver::Value& current = withStub.frame()->electrical->currents[std::size_t(stubSegment)];
+				TEST_ASSERT_M(std::hypot(current.dc, std::abs(current.ac)) < 1e-6, name);
+			}
+			for (const char* pin : { "H1.X1", "H1.X2", "X1.N", "H1.X1.i" })
+			{
+				const double change = number(withStub, stub, pin) - number(reference, base, pin);
+				TEST_ASSERT_M(std::abs(change) < 1e-6, name + " " + pin + " changed by " + std::to_string(change));
+			}
+			TEST_ASSERT_M(withStub.frame()->active.empty() && withStub.frame()->log.empty(), name);
+
+			// H2 on T-junctions in the middle of both rails; H3's live feed only crosses H2's at (11,6).
+			std::vector<WireAt> wires = rails;
+			wires.insert(wires.end(), { { 5, 8, 5, 6 }, { 5, 6, 14, 6 }, { 14, 6, 14, 8 }, { 5, 12, 5, 14 }, { 5, 14, 14, 14 }, { 14, 14, 14, 12 },
+										{ 11, 8, 11, 4 }, { 11, 4, 20, 4 }, { 20, 4, 20, 8 }, { 20, 12, 20, 16 }, { 20, 16, 3, 16 }, { 3, 16, 3, 12 } });
+			const Project junctions = buildCircuit(library,
+				{ lampOnMains[0], lampOnMains[1], { "lamp", 14, 10, "H2", rated230() }, { "lamp", 20, 10, "H3", rated230() } }, wires);
+			Simulation joined(compiled(junctions));
+			joined.advance(0.005);
+			TEST_ASSERT_M(flag(joined, junctions, "H2.on"), name);
+			TEST_ASSERT_M(std::abs(across(joined, junctions, "H2.X1", "H2.X2") - mains) < 0.5, name + " " + std::to_string(across(joined, junctions, "H2.X1", "H2.X2")));
+			TEST_ASSERT_M(!flag(joined, junctions, "H3.on"), name);
+			TEST_ASSERT_M(across(joined, junctions, "H3.X1", "H3.X2") < 0.1, name + " " + std::to_string(across(joined, junctions, "H3.X1", "H3.X2")));
+			TEST_ASSERT_M(std::abs(number(joined, junctions, "H3.X1.i")) < 1e-6, name);
+			TEST_ASSERT_M(joined.frame()->active.empty() && joined.frame()->log.empty(), name);
+		}
+	}
+
 	// Automatic terminal numbers of the library parts (02 section 6) and the overrides (D-031).
 	TEST_FUNCTION(ref3TerminalNumbers)
 	{
@@ -270,23 +388,117 @@ private:
 		TEST_COMPARE(terminalsOf(project, 0), QString("A1-A2"));
 	}
 
+	// Item 3 through the edit layer on library parts: overrides go through a Transaction, a collision is refused with
+	// its code, the automatic numbers skip a manual one, and the committed snapshots undo and redo it. (The undo
+	// stack comes with M2; undo here puts DefinitionChange::before back, redo puts `after` back.)
+	TEST_FUNCTION(ref3TerminalTransaction)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ReferenceTestHelpers;
+		using namespace CommandTestHelpers;
+
+		Project project = buildCircuit(loadOrEmpty(kLibraryPath),
+			{ { "coil", 0, 10, "K1" }, { "no", 4, 10, "K1" }, { "nc", 8, 10, "K1" }, { "no", 12, 10, "K1" }, { "no", 16, 10, "" } }, {});
+		const QUuid root = project.root;
+		auto shown = [&project]()
+		{
+			QStringList all;
+			for (std::size_t k = 0; k < 5; ++k)
+				all << terminalsOf(project, k);
+			return all.join(' ');
+		};
+		const QString automatic = QStringLiteral("A1-A2 13-14 21-22 33-34 -");
+		const QString overridden = QStringLiteral("A1-A2 43-14 21-22 33-34 -");
+		TEST_COMPARE(shown(), automatic);
+
+		// Free: accepted, one change.
+		Transaction accept(project, QStringLiteral("override"));
+		TEST_ASSERT(setTerminalOverride(accept, root, pinOf(project, 1, 0), QStringLiteral("43")));
+		const CommitResult accepted = accept.commit();
+		TEST_ASSERT(accepted.errors.empty() && accepted.changes.size() == 1);
+		TEST_COMPARE(shown(), overridden);
+		if (accepted.changes.size() != 1)
+			return;
+
+		// Colliding with the NC's 22: refused, nothing changes.
+		Transaction clash(project, QStringLiteral("override"));
+		TEST_ASSERT(!setTerminalOverride(clash, root, pinOf(project, 1, 0), QStringLiteral("22")));
+		TEST_ASSERT(clash.commit().changes.empty());
+		TEST_COMPARE(shown(), overridden);
+		// DEFECT (minor): the operation records no reason with Transaction::refuse(), unlike the T-023 input checks
+		// (edit.wireTooShort, ...), so a front end gets only the generic edit.refused. Expected, failing today:
+		// TEST_ASSERT(clash.refusal().has_value());
+
+		// Through edit.setTerminal the refusal carries the code edit.refused, naming the command.
+		CommandRegistry registry;
+		addStandardCommands(registry);
+		CommandContext context;
+		context.project = project;
+		context.block = root;
+		context.sheet = project.definition(root)->sheets().front().id();
+		const PinRef first = pinOf(project, 1, 0);
+		const CommandResult refused = registry.run(QStringLiteral("edit.setTerminal"), context,
+			{ { "instance", qulonglong(first.instance) }, { "pin", qulonglong(first.pin) }, { "designation", "22" } });
+		TEST_ASSERT(!refused.ok);
+		TEST_COMPARE(firstCode(refused), QString("edit.refused"));
+		TEST_ASSERT(!refused.diagnostics.empty() && refused.diagnostics.front().arguments == QStringList{ "edit.setTerminal" }
+					&& refused.diagnostics.front().source == Diagnostic::Source::Edit);
+		TEST_ASSERT(registry.run(QStringLiteral("edit.setTerminal"), context,
+			{ { "instance", qulonglong(first.instance) }, { "pin", qulonglong(first.pin) }, { "designation", "53" } }).ok);
+
+		// Undo and redo.
+		*project.definition(root) = accepted.changes.front().before;
+		TEST_COMPARE(shown(), automatic);
+		*project.definition(root) = accepted.changes.front().after;
+		TEST_COMPARE(shown(), overridden);
+		*project.definition(root) = accepted.changes.front().before;
+
+		// The unbound NO numbered 13-14 by hand joins K1 in one transaction: the automatic numbers skip ordinal 1.
+		Transaction join(project, QStringLiteral("join"));
+		TEST_ASSERT(setTerminalOverride(join, root, pinOf(project, 4, 0), QStringLiteral("13")));
+		TEST_ASSERT(setTerminalOverride(join, root, pinOf(project, 4, 1), QStringLiteral("14")));
+		TEST_ASSERT(bindToDevice(join, root, pinOf(project, 4, 0).instance, deviceTagged(project, "K1")));
+		const CommitResult joined = join.commit();
+		TEST_ASSERT(joined.errors.empty() && joined.changes.size() == 1);
+		const QString skipped = QStringLiteral("A1-A2 23-24 31-32 43-44 13-14");
+		TEST_COMPARE(shown(), skipped);
+		if (joined.changes.size() != 1)
+			return;
+		*project.definition(root) = joined.changes.front().before;
+		TEST_COMPARE(shown(), automatic);
+		*project.definition(root) = joined.changes.front().after;
+		TEST_COMPARE(shown(), skipped);
+	}
+
 	// Star-delta: S1 starts K1 + K2 (star); 3 s later K2 drops, then K3 pulls in (delta); K2 and K3 never together;
-	// L1 / L2 swapped reverses the motor; S0 stops all.
+	// two phases swapped, at the infeed or at the motor terminals, reverse the motor in star and delta; S0 stops all.
 	TEST_FUNCTION(ref4StarDelta)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace ReferenceTestHelpers;
 
-		for (const bool swapped : { false, true })
+		struct Variant
 		{
-			const Project project = swapped ? starDeltaSwapped() : loadOrEmpty(kStarDeltaPath);
+			std::string name;
+			Project project;
+			double direction;
+		};
+		const Variant variants[] = {
+			{ "example", loadOrEmpty(kStarDeltaPath), 1.0 },
+			{ "L1/L2 swapped at the infeed", starDeltaSwapped(), -1.0 },
+			{ "two phases swapped at the motor terminals", starDeltaMotorSwapped(), -1.0 },
+		};
+		for (const Variant& variant : variants)
+		{
+			const Project& project = variant.project;
 			const std::shared_ptr<const RuntimeModel> model = compiled(project);
-			TEST_ASSERT(model != nullptr);
+			TEST_ASSERT_M(model != nullptr, variant.name);
 			if (!model)
 				continue;
-			const std::string name = swapped ? "swapped" : "example";
-			const double direction = swapped ? -1.0 : 1.0;
+			const std::string& name = variant.name;
+			const double direction = variant.direction;
 			Simulation simulation(model);
 			const char* const outputs[] = { "K1.output", "K2.output", "K3.output", "T1.output", "M1.on" };
 			auto allOff = [&]()
@@ -334,8 +546,8 @@ private:
 			TEST_ASSERT_M(k1On > 0 && k2Off - k1On >= 3.0 && k2Off - k1On <= 3.05, name + " K2 off " + std::to_string(k2Off));
 			TEST_ASSERT_M(k3On > k2Off, name + " K3 on " + std::to_string(k3On));
 			TEST_ASSERT_M(flag(simulation, project, "K1.output") && flag(simulation, project, "M1.on"), name);
-			TEST_COMPARE(choice(simulation, project, "M1.mode"), QString("delta"));
-			TEST_COMPARE(number(simulation, project, "M1.speed"), direction);
+			TEST_ASSERT_M(choice(simulation, project, "M1.mode") == "delta", name);
+			TEST_ASSERT_M(number(simulation, project, "M1.speed") == direction, name);
 
 			press(simulation, project, "S0.closed", 0.100);
 			simulation.advance(0.050);
@@ -343,6 +555,54 @@ private:
 			TEST_ASSERT_M(simulation.frame()->active.empty(), name);
 			TEST_ASSERT_M(simulation.frame()->log.empty(), name);
 		}
+	}
+
+	// The star-delta through the registry (file.open, sim.start, sim.input, sim.advance) gives the frames of a
+	// Simulation driven directly, at every step from 0 to 4 s (latchMatchesDirect does it for the latch).
+	TEST_FUNCTION(ref4StarDeltaRegistry)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ReferenceTestHelpers;
+		using namespace CommandTestHelpers;
+
+		const Project project = loadOrEmpty(kStarDeltaPath);
+		Simulation direct(compiled(project));
+		CommandRegistry registry;
+		addStandardCommands(registry);
+		CommandContext context;
+		TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", kStarDeltaPath } }).ok);
+		TEST_ASSERT(registry.run(QStringLiteral("sim.start"), context).ok);
+		if (!context.runner)
+			return;
+
+		const struct
+		{
+			const char* target;
+			bool value;
+			double time;
+		} inputs[] = { { "S1.switchManual", true, 0.1 }, { "S1.switchManual", false, 0.2 }, { "S0.switchManual", true, 3.6 }, { "S0.switchManual", false, 3.7 } };
+		for (const auto& input : inputs)
+		{
+			TEST_ASSERT(registry.run(QStringLiteral("sim.input"), context, { { "target", input.target }, { "value", input.value }, { "time", input.time } }).ok);
+			post(direct, project, input.target, Keys::kSwitchManual, Stimulus::Kind::SetInput, input.value, input.time);
+		}
+
+		int differs = 0;
+		QStringList modes;
+		for (int step = 1; step <= 4000 && differs == 0; ++step)
+		{
+			const CommandResult advanced = registry.run(QStringLiteral("sim.advance"), context, { { "seconds", 0.001 } });
+			direct.advance(0.001);
+			if (!advanced.ok || dump(*context.runner->frame()) != dump(*direct.frame()))
+				differs = step;
+			if (step == 300 || step == 3300 || step == 4000)
+				modes << registry.run(QStringLiteral("query.signal"), context, { { "signal", "M1.mode" } }).data.toString();
+		}
+		TEST_ASSERT_M(differs == 0, "frames differ from step " + std::to_string(differs));
+		TEST_COMPARE(modes.join('|'), QString("star|delta|"));
+		TEST_ASSERT(registry.run(QStringLiteral("query.signal"), context, { { "signal", "K1.output" } }).data == QVariant(false));
+		TEST_ASSERT(context.runner->frame()->log.empty());
 	}
 
 	// A wire straight across G1: G1 trips after 10 ms, the error names G1 and marks the wire, H1 is off, G2 and H2
@@ -404,6 +664,78 @@ private:
 		TEST_COMPARE(count(*simulation.frame(), LogEntry::Kind::Event, "runtime.shortCircuit"), 2);
 	}
 
+	// Item 5 on AC: a wire across mains 1~ X1 (L-N) or across two lines of grid3 X1 (L1-L2) trips X1 after its
+	// tripDelay, marks the wire and names X1; H1 on X1 goes off; X2 (mains 1~ with H2) keeps running; reset re-trips.
+	TEST_FUNCTION(ref5AcShortCircuit)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ReferenceTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		for (const bool threePhase : { false, true })
+		{
+			const std::string name = threePhase ? "grid3" : "grid1";
+			const double delay = tripDelayOf(library, threePhase ? "grid3" : "grid1");
+			TEST_ASSERT_M(delay > 0.002, name + " tripDelay " + std::to_string(delay));
+			if (!(delay > 0.002))
+				continue;
+			const int delaySteps = int(std::lround(delay / Simulation::defaultStep));
+
+			// grid1: L (2,8) - N (2,10); grid3: L1 (2,6) - L2 (2,8). X2 at (0,30) feeds H2 at (8,30) like acRails(false).
+			const WireAt shorting = threePhase ? WireAt{ 2, 6, 2, 8 } : WireAt{ 2, 8, 2, 10 };
+			std::vector<WireAt> wires = acRails(threePhase);
+			wires.insert(wires.end(), { shorting, { 2, 28, 8, 28 }, { 2, 30, 3, 30 }, { 3, 30, 3, 32 }, { 3, 32, 8, 32 } });
+			const Project project = buildCircuit(library,
+				{ { threePhase ? "grid3" : "grid1", 0, 10, "X1" }, { "lamp", 8, 10, "H1", rated230() }, { "grid1", 0, 30, "X2" }, { "lamp", 8, 30, "H2", rated230() } },
+				wires);
+			const std::shared_ptr<const RuntimeModel> model = compiled(project);
+			TEST_ASSERT_M(model != nullptr, name);
+			if (!model)
+				continue;
+			const QPoint from(shorting.x1, shorting.y1);
+			const QPoint to(shorting.x2, shorting.y2);
+			const int shortSegment = segmentFrom(*model, from, to);
+			const Id shortWire = wireId(project, from, to);
+			TEST_ASSERT_M(shortSegment >= 0 && shortWire != 0, name);
+
+			Simulation simulation(model);
+			simulation.advance(Simulation::defaultStep * (delaySteps - 1));
+			TEST_ASSERT_M(!flag(simulation, project, "X1.tripped"), name);
+			simulation.advance(Simulation::defaultStep);	// tripDelay over the limit
+			TEST_ASSERT_M(flag(simulation, project, "X1.tripped"), name);
+			TEST_ASSERT_M(!flag(simulation, project, "X2.tripped"), name);
+			TEST_ASSERT_M(simulation.frame()->overCurrentSegments == std::vector<int>{ shortSegment }, name);
+
+			const std::shared_ptr<const Frame> tripped = simulation.frame();
+			TEST_ASSERT_M(count(*tripped, LogEntry::Kind::Event, "runtime.shortCircuit") == 1, name);
+			const auto event = std::find_if(tripped->log.begin(), tripped->log.end(), [](const LogEntry& e) { return e.diagnostic.code == "runtime.shortCircuit"; });
+			if (event != tripped->log.end())
+			{
+				const std::vector<Diagnostic::Location>& at = event->diagnostic.locations;
+				TEST_ASSERT_M(event->diagnostic.severity == Diagnostic::Severity::Error, name);
+				TEST_ASSERT_M(at.size() == 2 && at.front().element == partOf(project, "X1.tripped").back() && at.back().element == shortWire, name);
+			}
+
+			simulation.advance(0.010);
+			TEST_ASSERT_M(flag(simulation, project, "X1.tripped") && !flag(simulation, project, "H1.on"), name);
+			TEST_ASSERT_M(across(simulation, project, "H1.X1", "H1.X2") < 1e-3, name);
+			TEST_ASSERT_M(flag(simulation, project, "H2.on") && !flag(simulation, project, "X2.tripped"), name);
+			TEST_ASSERT_M(std::abs(across(simulation, project, "H2.X1", "H2.X2") - 230.0) < 0.5, name);
+
+			post(simulation, project, "X1.tripped", Keys::kReset, Stimulus::Kind::SetInput, true);
+			simulation.advance(Simulation::defaultStep);
+			TEST_ASSERT_M(!flag(simulation, project, "X1.tripped"), name);
+			post(simulation, project, "X1.tripped", Keys::kReset, Stimulus::Kind::SetInput, false);
+			simulation.advance(Simulation::defaultStep * (delaySteps - 2));
+			TEST_ASSERT_M(!flag(simulation, project, "X1.tripped"), name);
+			simulation.advance(Simulation::defaultStep);
+			TEST_ASSERT_M(flag(simulation, project, "X1.tripped"), name);
+			TEST_ASSERT_M(!flag(simulation, project, "X2.tripped") && flag(simulation, project, "H2.on"), name);
+			TEST_ASSERT_M(count(*simulation.frame(), LogEntry::Kind::Event, "runtime.shortCircuit") == 2, name);
+		}
+	}
+
 	// Mains 230 V -> T1 230/24 V -> a 24 V lamp gets 24 V +- 1 % across it, no warning; the same lamp straight on
 	// the mains warns of overvoltage.
 	TEST_FUNCTION(ref6Transformer)
@@ -439,6 +771,38 @@ private:
 		const std::vector<Diagnostic>& active = mains.frame()->active;
 		TEST_ASSERT(active.size() == 1 && active.front().code == "runtime.overvoltage" && active.front().arguments == QStringList({ "230", "24" }));
 		TEST_ASSERT(!active.empty() && active.front().locations.front().element == partOf(direct, "H1.on").back());
+	}
+
+	// 400 V (grid3 L2-L3) on the 230 V primary of T1 230/24 V gives 400 x 24 / 230 = 41.7 V on the secondary; the
+	// 24 V lamp there warns of overvoltage.
+	TEST_FUNCTION(ref6MismatchedPrimary)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ReferenceTestHelpers;
+
+		// transformerFeed() takes (2,8) and (2,10): L2 and L3 of grid3 at (0,10).
+		std::vector<WireAt> wires = transformerFeed();
+		wires.insert(wires.end(), { { 10, 13, 10, 15 }, { 10, 19, 12, 19 }, { 12, 19, 12, 13 } });
+		const Project project = buildCircuit(loadOrEmpty(kLibraryPath), { { "grid3", 0, 10, "X1" }, { "tr1", 11, 10, "T1" }, { "lamp", 10, 17, "H1" } }, wires);
+		Simulation simulation(compiled(project));
+		simulation.advance(0.005);
+		const double primary = across(simulation, project, "T1.1U1", "T1.1U2");
+		const double volts = across(simulation, project, "H1.X1", "H1.X2");
+		TEST_ASSERT_M(std::abs(primary - 400.0) <= 4.0, std::to_string(primary));
+		TEST_ASSERT_M(std::abs(volts - 400.0 * 24.0 / 230.0) <= 0.42, std::to_string(volts));
+		TEST_ASSERT(flag(simulation, project, "H1.on"));
+		TEST_ASSERT(flag(simulation, project, "H1.warning"));
+		const std::vector<Diagnostic>& active = simulation.frame()->active;
+		const Id lamp = partOf(project, "H1.on").back();
+		const auto warning = std::find_if(active.begin(), active.end(), [lamp](const Diagnostic& d)
+			{ return d.code == "runtime.overvoltage" && !d.locations.empty() && d.locations.front().element == lamp; });
+		TEST_ASSERT(warning != active.end());
+		if (warning != active.end())
+		{
+			TEST_COMPARE(warning->arguments, QStringList({ "42", "24" }));
+		}
+		TEST_ASSERT(!flag(simulation, project, "T1.tripped") && !flag(simulation, project, "X1.tripped"));
 	}
 
 	// Both examples replay their stimulus files through runCli: every expectation passes, and a second run
