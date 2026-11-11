@@ -32,6 +32,11 @@ namespace CircuitSimulator
 			return std::tie(path, kind, device, instance, pin, name)
 				== std::tie(other.path, other.kind, other.device, other.instance, other.pin, other.name);
 		}
+		bool operator<(const SignalRef& other) const
+		{
+			return std::tie(path, kind, device, instance, pin, name)
+				< std::tie(other.path, other.kind, other.device, other.instance, other.pin, other.name);
+		}
 	};
 
 	struct SignalLookup

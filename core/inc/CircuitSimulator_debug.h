@@ -256,6 +256,18 @@ namespace CircuitSimulator
 #define CS_SOLVER_PROFILING_VALUE(name, value) CS_PROFILING_VALUE(name, value)
 #define CS_SOLVER_PROFILING_TEXT(name, value) CS_PROFILING_TEXT(name, value)
 
+// Compile profiling section (module simulation, 06-ui-layout section 6).
+#define CS_COMPILE_PROFILING_COLORBASE Amber
+#define CS_COMPILE_PROFILING_BLOCK_C(text, color) CS_PROFILING_BLOCK_C(text, color)
+#define CS_COMPILE_PROFILING_NONSCOPED_BLOCK_C(text, color) CS_PROFILING_NONSCOPED_BLOCK_C(text, color)
+#define CS_COMPILE_PROFILING_END_BLOCK CS_PROFILING_END_BLOCK;
+#define CS_COMPILE_PROFILING_FUNCTION_C(color) CS_PROFILING_FUNCTION_C(color)
+#define CS_COMPILE_PROFILING_BLOCK(text, colorStage) CS_PROFILING_BLOCK(text, CONCAT_SYMBOLS(CS_COMPILE_PROFILING_COLORBASE, colorStage))
+#define CS_COMPILE_PROFILING_NONSCOPED_BLOCK(text, colorStage) CS_PROFILING_NONSCOPED_BLOCK(text, CONCAT_SYMBOLS(CS_COMPILE_PROFILING_COLORBASE, colorStage))
+#define CS_COMPILE_PROFILING_FUNCTION(colorStage) CS_PROFILING_FUNCTION(CONCAT_SYMBOLS(CS_COMPILE_PROFILING_COLORBASE, colorStage))
+#define CS_COMPILE_PROFILING_VALUE(name, value) CS_PROFILING_VALUE(name, value)
+#define CS_COMPILE_PROFILING_TEXT(name, value) CS_PROFILING_TEXT(name, value)
+
 // Profiling section of the edit module (06-ui-layout section 6).
 #define CS_EDIT_PROFILING_COLORBASE Teal
 #define CS_EDIT_PROFILING_BLOCK_C(text, color) CS_PROFILING_BLOCK_C(text, color)

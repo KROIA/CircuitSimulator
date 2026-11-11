@@ -1,34 +1,21 @@
 // @file SignalNotation.cpp
 // @brief Signal notation: text to ids and back (03-simulation-engine, section 6).
 #include "simulation/SignalNotation.h"
+#include "simulation/Compile.h"
 #include "model/Keys.h"
 
 namespace CircuitSimulator
 {
 	namespace
 	{
-		// ponytail: signal names per behaviour key copied from 02 section 1; read them from the behaviours once they
-		// declare them (T-015, T-016).
-		bool behaviourHasSignal(const QString& behaviour, const QString& name)
-		{
-			static const std::map<QString, QStringList> signalsOf = {
-				{ Keys::kSource, { Keys::kTripped } },
-				{ Keys::kContact, { Keys::kClosed } },
-				{ Keys::kCoil, { Keys::kOn, Keys::kOutput, Keys::kProgress } },
-				{ Keys::kLoad, { Keys::kOn, Keys::kWarning } },
-				{ Keys::kMotor3, { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning } },
-			};
-			const auto it = signalsOf.find(behaviour);
-			return it != signalsOf.end() && it->second.contains(name);
-		}
-
 		// The signals of a part are its behaviour's signals and its action values (03 section 6).
 		bool hasSignal(const Project& project, const Instance& instance, const QString& name)
 		{
 			const Definition* part = project.definition(instance.definition);
 			if (!part || part->kind() != Definition::Kind::Part)
 				return false;
-			if (behaviourHasSignal(part->behaviour, name))
+			const QStringList* declared = behaviourSignals(part->behaviour);
+			if (declared && declared->contains(name))
 				return true;
 			return std::any_of(part->actions.begin(), part->actions.end(), [&name](const ActionDecl& action) { return action.key == name; });
 		}

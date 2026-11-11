@@ -1,0 +1,107 @@
+// @file Compile.h
+// @brief Compile step (03-simulation-engine, section 2): the document becomes an immutable, flat RuntimeModel.
+#pragma once
+
+#include "model/Diagnostic.h"
+#include "model/Project.h"
+#include "simulation/SignalNotation.h"
+#include <memory>
+
+namespace CircuitSimulator
+{
+	// Instance ids from the root down; empty = the root itself.
+	using InstancePath = std::vector<Id>;
+
+	// What compile makes of the document. Numbering follows the walk: blocks depth-first, instances in id order.
+	// All indexes are 0, 1, ...; -1 means none.
+	struct CIRCUIT_SIMULATOR_API RuntimeModel
+	{
+		// One primitive instance.
+		struct Component
+		{
+			InstancePath path;			// ends with the instance's own id
+			QUuid definition;			// the part
+			QString behaviour;
+			QString drives;				// signal or action that drives the device; empty = drives nothing
+			std::map<QString, ParameterValue> parameters;	// every declared parameter: instance value (editable only), else default
+			std::map<QString, ActionBinding> actions;		// every declared action: instance binding (editable only), else default
+			std::vector<Id> pins;		// pin ids in declared order
+			std::vector<int> nodes;		// node of each pin, same order
+			int device = -1;			// index into devices
+		};
+
+		// A grid point of a sheet where pins or wire points sit. Nodes are points, not nets: the wire segments
+		// between them are elements (03 section 3), as in the web app's buildTopo().
+		struct Node
+		{
+			InstancePath block;			// the block instance whose sheet holds the point
+			Id sheet = 0;
+			QPoint point;
+		};
+
+		// A piece of a wire between two nodes. A wire point or pin inside a segment splits it (T-junction), so
+		// `segment` counts the pieces along the wire's polyline from its first point. The engine adds the
+		// segments as its first elements, so a segment's index is also its element number.
+		struct WireSegment
+		{
+			InstancePath block;
+			Id wire = 0;
+			int segment = 0;
+			int a = 0;					// node at `from`
+			int b = 0;					// node at `to`
+			QPoint from;
+			QPoint to;
+		};
+
+		// Each (block instance path, device id) is one runtime device; its one command for now is `actuated`.
+		struct RuntimeDevice
+		{
+			InstancePath block;
+			Id device = 0;
+			QString tag;
+		};
+
+		std::vector<Component> components;
+		std::vector<Node> nodes;
+		std::vector<WireSegment> segments;
+		std::vector<RuntimeDevice> devices;
+		// Behaviour signals and action values of every component, then the command of every device.
+		// Potentials and currents are not listed: they are read by node and element.
+		std::vector<SignalRef> signalTable;
+
+		// Lookups; -1 when there is no such thing.
+		int component(const InstancePath& path) const;
+		int node(const InstancePath& component, Id pin) const;
+		int segment(const InstancePath& block, Id wire, int segment) const;
+		int device(const InstancePath& block, Id device) const;
+		int signal(const SignalRef& ref) const;
+
+		std::map<InstancePath, int> componentIndex;
+		std::map<std::tuple<InstancePath, Id, int>, int> segmentIndex;
+		std::map<std::pair<InstancePath, Id>, int> deviceIndex;
+		std::map<SignalRef, int> signalIndex;
+	};
+
+	struct CompileResult
+	{
+		std::shared_ptr<const RuntimeModel> model;	// null when there are compile errors
+		std::vector<Diagnostic> diagnostics;
+	};
+
+	// Compiles the block definition `root` (the project root, or any block opened standalone).
+	// Each block definition is checked once, so its findings are reported once, located by (definition, element):
+	//   errors (source Compile, block the start):
+	//     compile.missingDefinition     definition id         at the instance (or at the missing root, element 0)
+	//     compile.unknownBehaviour      behaviour key         at the instance and at the part
+	//     compile.recursiveDefinition   definition id         at the instance that closes the cycle
+	//   ERC findings (source Erc, do not block):
+	//     erc.unconnectedPin            pin name              warning, at the instance and at the part's pin
+	//     erc.danglingWireEnd           x, y                  warning, at the wire
+	//     erc.requiredActionWithoutSource  action key         error, at the instance
+	//     erc.deviceWithoutDriver       tag                   warning, at the device
+	CIRCUIT_SIMULATOR_API CompileResult compile(const Project& project, const QUuid& root);
+
+	// The signal names a behaviour declares (02 section 1); nullptr for an unknown behaviour.
+	// ponytail: copied from 02 section 1; read them from the behaviours once they declare them (T-015, T-016).
+	CIRCUIT_SIMULATOR_API const QStringList* behaviourSignals(const QString& behaviour);
+}

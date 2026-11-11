@@ -1,0 +1,424 @@
+// @file Compile.cpp
+// @brief Compile step: instance tree walk, point nodes and wire segments per definition, ERC, lookup tables.
+#include "simulation/Compile.h"
+#include "model/Keys.h"
+#include <set>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		// The items in id order, so the numbering does not depend on the order they were added in.
+		template <typename Item>
+		std::vector<const Item*> byId(const std::vector<Item>& items)
+		{
+			std::vector<const Item*> sorted;
+			for (const Item& item : items)
+				sorted.push_back(&item);
+			std::sort(sorted.begin(), sorted.end(), [](const Item* a, const Item* b) { return a->id() < b->id(); });
+			return sorted;
+		}
+
+		std::vector<const Instance*> instancesById(const Definition& block)
+		{
+			std::vector<const Instance*> sorted;
+			for (const Sheet& sheet : block.sheets())
+				for (const Instance& instance : sheet.instances())
+					sorted.push_back(&instance);
+			std::sort(sorted.begin(), sorted.end(), [](const Instance* a, const Instance* b) { return a->id() < b->id(); });
+			return sorted;
+		}
+
+		// p lies on the segment a-b (end points included); the same rule as Definition::nets().
+		bool onSegment(const QPoint& p, const QPoint& a, const QPoint& b)
+		{
+			const qint64 cross = qint64(p.x() - a.x()) * (b.y() - a.y()) - qint64(p.y() - a.y()) * (b.x() - a.x());
+			return cross == 0
+				&& p.x() >= std::min(a.x(), b.x()) && p.x() <= std::max(a.x(), b.x())
+				&& p.y() >= std::min(a.y(), b.y()) && p.y() <= std::max(a.y(), b.y());
+		}
+
+		std::map<QString, ParameterValue> resolvedParameters(const Definition& part, const Instance& instance)
+		{
+			std::map<QString, ParameterValue> values;
+			for (const ParameterDecl& decl : part.parameters)
+			{
+				const auto it = instance.parameters.find(decl.key);
+				values[decl.key] = decl.exposure == Exposure::Editable && it != instance.parameters.end() ? it->second : decl.defaultValue;
+			}
+			return values;
+		}
+
+		std::map<QString, ActionBinding> resolvedActions(const Definition& part, const Instance& instance)
+		{
+			std::map<QString, ActionBinding> bindings;
+			for (const ActionDecl& decl : part.actions)
+			{
+				const auto it = instance.actions.find(decl.key);
+				bindings[decl.key] = decl.exposure == Exposure::Editable && it != instance.actions.end() ? it->second : decl.defaultBinding;
+			}
+			return bindings;
+		}
+
+		// A device source counts only when the instance is bound to a device.
+		bool hasSource(const ActionBinding& binding, const Instance& instance)
+		{
+			return std::any_of(binding.begin(), binding.end(),
+				[&instance](const ActionSource& source) { return source.kind != ActionSource::Kind::Device || instance.device() != 0; });
+		}
+
+		bool followsDevice(const ActionBinding& binding)
+		{
+			return std::any_of(binding.begin(), binding.end(), [](const ActionSource& source) { return source.kind == ActionSource::Kind::Device; });
+		}
+
+		Diagnostic finding(Diagnostic::Source source, Diagnostic::Severity severity, const QString& code, const QStringList& arguments,
+						   std::vector<Diagnostic::Location> locations)
+		{
+			Diagnostic diagnostic;
+			diagnostic.source = source;
+			diagnostic.severity = severity;
+			diagnostic.code = code;
+			diagnostic.arguments = arguments;
+			diagnostic.locations = std::move(locations);
+			return diagnostic;
+		}
+
+		// Connectivity of one block definition with local node numbers; reused for every instance of it.
+		struct Topology
+		{
+			std::vector<RuntimeModel::Node> nodes;
+			std::map<PinRef, int> pinNodes;
+			std::vector<RuntimeModel::WireSegment> segments;
+		};
+
+		class Compiler
+		{
+		public:
+			Compiler(const Project& project, RuntimeModel& model, std::vector<Diagnostic>& diagnostics)
+				: m_project(project)
+				, m_model(model)
+				, m_diagnostics(diagnostics)
+			{}
+
+			void visit(const Definition& block, const InstancePath& path)
+			{
+				CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+				const Topology& topology = topologyOf(block);
+				const int offset = int(m_model.nodes.size());
+				for (RuntimeModel::Node node : topology.nodes)
+				{
+					node.block = path;
+					m_model.nodes.push_back(node);
+				}
+				for (RuntimeModel::WireSegment segment : topology.segments)
+				{
+					segment.block = path;
+					segment.a += offset;
+					segment.b += offset;
+					m_model.segmentIndex[{ path, segment.wire, segment.segment }] = int(m_model.segments.size());
+					m_model.segments.push_back(segment);
+				}
+				for (const Device* device : byId(block.devices()))
+				{
+					m_model.deviceIndex[{ path, device->id() }] = int(m_model.devices.size());
+					m_model.devices.push_back({ path, device->id(), device->tag });
+				}
+
+				m_open.insert(block.id());
+				for (const Instance* instance : instancesById(block))
+				{
+					const Definition* definition = m_project.definition(instance->definition);
+					if (!definition)
+						continue;	// reported by topologyOf()
+					InstancePath child = path;
+					child.push_back(instance->id());
+					if (definition->kind() == Definition::Kind::Block)
+					{
+						if (m_open.count(definition->id()))
+							m_diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.recursiveDefinition"),
+															{ definition->id().toString(QUuid::WithoutBraces) }, { { block.id(), instance->id(), {} } }));
+						else
+							visit(*definition, child);
+						continue;
+					}
+
+					RuntimeModel::Component component;
+					component.path = child;
+					component.definition = definition->id();
+					component.behaviour = definition->behaviour;
+					component.drives = definition->drives;
+					component.parameters = resolvedParameters(*definition, *instance);
+					component.actions = resolvedActions(*definition, *instance);
+					for (const PinDecl& pin : definition->pins())
+					{
+						component.pins.push_back(pin.id());
+						component.nodes.push_back(topology.pinNodes.at({ instance->id(), pin.id() }) + offset);
+					}
+					component.device = m_model.device(path, instance->device());
+					m_model.componentIndex[child] = int(m_model.components.size());
+					m_model.components.push_back(component);
+				}
+				m_open.erase(block.id());
+			}
+
+		private:
+			// Computed and checked once per definition, so each finding is reported once.
+			const Topology& topologyOf(const Definition& block)
+			{
+				const auto known = m_topologies.find(block.id());
+				if (known != m_topologies.end())
+					return known->second;
+				CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
+				Topology& topology = m_topologies[block.id()];
+				const std::vector<const Instance*> instances = instancesById(block);
+
+				// Nodes: every distinct grid point of a pin or wire point, per sheet in point order.
+				for (const Sheet* sheet : byId(block.sheets()))
+				{
+					std::map<std::pair<int, int>, int> nodeAt;
+					auto key = [](const QPoint& point) { return std::make_pair(point.x(), point.y()); };
+					const std::vector<const Wire*> wires = byId(sheet->wires());
+					for (const Instance& instance : sheet->instances())
+						if (const Definition* part = m_project.definition(instance.definition))
+							for (const PinDecl& pin : part->pins())
+								nodeAt.emplace(key(instance.pinPosition(pin)), -1);
+					for (const Wire* wire : wires)
+						for (const QPoint& point : wire->points)
+							nodeAt.emplace(key(point), -1);
+					for (auto& [point, node] : nodeAt)
+					{
+						node = int(topology.nodes.size());
+						topology.nodes.push_back({ {}, sheet->id(), QPoint(point.first, point.second) });
+					}
+					for (const Instance& instance : sheet->instances())
+						if (const Definition* part = m_project.definition(instance.definition))
+							for (const PinDecl& pin : part->pins())
+								topology.pinNodes[{ instance.id(), pin.id() }] = nodeAt.at(key(instance.pinPosition(pin)));
+
+					// Segments: each polyline segment split at every node on it (T-junction); crossings share no node.
+					// ponytail: every node against every segment, O(nodes x segments); a spatial index if sheets get large.
+					for (const Wire* wire : wires)
+					{
+						int piece = 0;
+						for (std::size_t k = 1; k < wire->points.size(); ++k)
+						{
+							const QPoint& a = wire->points[k - 1];
+							const QPoint& b = wire->points[k];
+							std::vector<std::pair<qint64, int>> along;
+							for (const auto& [point, node] : nodeAt)
+							{
+								const QPoint p(point.first, point.second);
+								if (onSegment(p, a, b))
+									along.emplace_back(qint64(p.x() - a.x()) * (b.x() - a.x()) + qint64(p.y() - a.y()) * (b.y() - a.y()), node);
+							}
+							std::sort(along.begin(), along.end());
+							for (std::size_t j = 1; j < along.size(); ++j)
+							{
+								const int from = along[j - 1].second;
+								const int to = along[j].second;
+								topology.segments.push_back({ {}, wire->id(), piece++, from, to, topology.nodes[std::size_t(from)].point,
+															  topology.nodes[std::size_t(to)].point });
+							}
+						}
+					}
+				}
+
+				check(block, instances, topology);
+				return topology;
+			}
+
+			void check(const Definition& block, const std::vector<const Instance*>& instances, const Topology& topology)
+			{
+				using Severity = Diagnostic::Severity;
+				using Source = Diagnostic::Source;
+				std::vector<int> pinsAt(topology.nodes.size(), 0);
+				std::vector<int> segmentsAt(topology.nodes.size(), 0);
+				for (const auto& entry : topology.pinNodes)
+					++pinsAt[std::size_t(entry.second)];
+				for (const RuntimeModel::WireSegment& segment : topology.segments)
+				{
+					++segmentsAt[std::size_t(segment.a)];
+					++segmentsAt[std::size_t(segment.b)];
+				}
+
+				std::map<Id, bool> followed;	// device -> has a follower
+				std::set<Id> driven;
+				for (const Instance* instance : instances)
+				{
+					const Definition* part = m_project.definition(instance->definition);
+					if (!part)
+					{
+						m_diagnostics.push_back(finding(Source::Compile, Severity::Error, QStringLiteral("compile.missingDefinition"),
+														{ instance->definition.toString(QUuid::WithoutBraces) }, { { block.id(), instance->id(), {} } }));
+						continue;
+					}
+					if (part->kind() != Definition::Kind::Part)
+						continue;
+					if (!behaviourSignals(part->behaviour))
+						m_diagnostics.push_back(finding(Source::Compile, Severity::Error, QStringLiteral("compile.unknownBehaviour"), { part->behaviour },
+														{ { block.id(), instance->id(), {} }, { part->id(), 0, {} } }));
+
+					for (const PinDecl& pin : part->pins())
+					{
+						const std::size_t node = std::size_t(topology.pinNodes.at({ instance->id(), pin.id() }));
+						if (pinsAt[node] == 1 && segmentsAt[node] == 0)
+							m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.unconnectedPin"), { pin.name },
+															{ { block.id(), instance->id(), {} }, { part->id(), pin.id(), {} } }));
+					}
+
+					const std::map<QString, ActionBinding> actions = resolvedActions(*part, *instance);
+					for (const ActionDecl& decl : part->actions)
+					{
+						const ActionBinding& binding = actions.at(decl.key);
+						if (decl.required && !hasSource(binding, *instance))
+							m_diagnostics.push_back(finding(Source::Erc, Severity::Error, QStringLiteral("erc.requiredActionWithoutSource"), { decl.key },
+															{ { block.id(), instance->id(), {} } }));
+						if (instance->device() != 0 && followsDevice(binding))
+							followed[instance->device()] = true;
+					}
+					if (instance->device() != 0 && !part->drives.isEmpty())
+						driven.insert(instance->device());
+				}
+
+				for (const Sheet* sheet : byId(block.sheets()))
+				{
+					for (const Wire* wire : byId(sheet->wires()))
+					{
+						if (wire->points.empty())
+							continue;
+						std::vector<QPoint> ends = { wire->points.front() };
+						if (wire->points.size() > 1)
+							ends.push_back(wire->points.back());
+						for (const QPoint& end : ends)
+						{
+							// The node of the end: the one on this sheet at that point.
+							for (std::size_t node = 0; node < topology.nodes.size(); ++node)
+								if (topology.nodes[node].sheet == sheet->id() && topology.nodes[node].point == end
+									&& pinsAt[node] == 0 && segmentsAt[node] <= 1)
+									m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.danglingWireEnd"),
+																	{ QString::number(end.x()), QString::number(end.y()) }, { { block.id(), wire->id(), {} } }));
+						}
+					}
+				}
+
+				for (const Device* device : byId(block.devices()))
+					if (followed.count(device->id()) && !driven.count(device->id()))
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.deviceWithoutDriver"), { device->tag },
+														{ { block.id(), device->id(), {} } }));
+			}
+
+			const Project& m_project;
+			RuntimeModel& m_model;
+			std::vector<Diagnostic>& m_diagnostics;
+			std::map<QUuid, Topology> m_topologies;
+			std::set<QUuid> m_open;	// blocks on the walk's current branch
+		};
+	}
+
+	int RuntimeModel::component(const InstancePath& path) const
+	{
+		const auto it = componentIndex.find(path);
+		return it == componentIndex.end() ? -1 : it->second;
+	}
+
+	int RuntimeModel::node(const InstancePath& componentPath, Id pin) const
+	{
+		const int index = component(componentPath);
+		if (index < 0)
+			return -1;
+		const Component& found = components[std::size_t(index)];
+		for (std::size_t k = 0; k < found.pins.size(); ++k)
+			if (found.pins[k] == pin)
+				return found.nodes[k];
+		return -1;
+	}
+
+	int RuntimeModel::segment(const InstancePath& block, Id wire, int index) const
+	{
+		const auto it = segmentIndex.find({ block, wire, index });
+		return it == segmentIndex.end() ? -1 : it->second;
+	}
+
+	int RuntimeModel::device(const InstancePath& block, Id deviceId) const
+	{
+		const auto it = deviceIndex.find({ block, deviceId });
+		return it == deviceIndex.end() ? -1 : it->second;
+	}
+
+	int RuntimeModel::signal(const SignalRef& ref) const
+	{
+		const auto it = signalIndex.find(ref);
+		return it == signalIndex.end() ? -1 : it->second;
+	}
+
+	CompileResult compile(const Project& project, const QUuid& root)
+	{
+		CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		CompileResult result;
+		const Definition* rootDefinition = project.definition(root);
+		if (!rootDefinition)
+		{
+			result.diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.missingDefinition"),
+												 { root.toString(QUuid::WithoutBraces) }, { { root, 0, {} } }));
+			return result;
+		}
+
+		auto model = std::make_shared<RuntimeModel>();
+		Compiler(project, *model, result.diagnostics).visit(*rootDefinition, {});
+
+		// Signal table: behaviour signals and action values per component, then the device commands.
+		auto addSignal = [&model](const SignalRef& ref)
+		{
+			if (model->signalIndex.emplace(ref, int(model->signalTable.size())).second)
+				model->signalTable.push_back(ref);
+		};
+		for (const RuntimeModel::Component& component : model->components)
+		{
+			SignalRef ref;
+			ref.path.assign(component.path.begin(), component.path.end() - 1);
+			ref.kind = SignalRef::Kind::Signal;
+			ref.instance = component.path.back();
+			QStringList names;
+			if (const QStringList* declared = behaviourSignals(component.behaviour))
+				names = *declared;
+			for (const auto& entry : component.actions)
+				names << entry.first;
+			for (const QString& name : names)
+			{
+				ref.name = name;
+				addSignal(ref);
+			}
+		}
+		for (const RuntimeModel::RuntimeDevice& device : model->devices)
+		{
+			SignalRef ref;
+			ref.path = device.block;
+			ref.kind = SignalRef::Kind::Command;
+			ref.device = device.device;
+			ref.name = Keys::kActuated;
+			addSignal(ref);
+		}
+
+		const bool blocked = std::any_of(result.diagnostics.begin(), result.diagnostics.end(), [](const Diagnostic& diagnostic)
+			{ return diagnostic.source == Diagnostic::Source::Compile && diagnostic.severity == Diagnostic::Severity::Error; });
+		if (!blocked)
+			result.model = model;
+		return result;
+	}
+
+	const QStringList* behaviourSignals(const QString& behaviour)
+	{
+		static const std::map<QString, QStringList> signalsOf = {
+			{ Keys::kSource, { Keys::kTripped } },
+			{ Keys::kEarth, {} },
+			{ Keys::kTransformer, {} },
+			{ Keys::kContact, { Keys::kClosed } },
+			{ Keys::kCoil, { Keys::kOn, Keys::kOutput, Keys::kProgress } },
+			{ Keys::kLoad, { Keys::kOn, Keys::kWarning } },
+			{ Keys::kMotor3, { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning } },
+		};
+		const auto it = signalsOf.find(behaviour);
+		return it == signalsOf.end() ? nullptr : &it->second;
+	}
+}
