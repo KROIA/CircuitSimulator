@@ -6,13 +6,63 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		// The instance in `block` to change, and the definition it places; nullptr when either is missing.
-		std::pair<Instance*, const Definition*> placed(Transaction& transaction, const QUuid& block, Id instance)
+		void refuseUnknownElement(Transaction& transaction, Id id)
+		{
+			transaction.refuse(QStringLiteral("edit.unknownElement"), { QString::number(id) });
+		}
+
+		void refuseUnknownDefinition(Transaction& transaction, const QUuid& id)
+		{
+			transaction.refuse(QStringLiteral("edit.unknownDefinition"), { id.toString(QUuid::WithoutBraces) });
+		}
+
+		// The block to change; nullptr (refused with edit.unknownDefinition) when the project has no such definition.
+		Definition* edited(Transaction& transaction, const QUuid& block)
 		{
 			Definition* target = transaction.edit(block);
-			Instance* i = target ? target->instance(instance) : nullptr;
-			const Definition* definition = i ? transaction.project().definition(i->definition) : nullptr;
-			return { definition ? i : nullptr, definition };
+			if (!target)
+				refuseUnknownDefinition(transaction, block);
+			return target;
+		}
+
+		// The instance in `block` to change, and the definition it places; nullptr (refused) when either is missing.
+		std::pair<Instance*, const Definition*> placed(Transaction& transaction, const QUuid& block, Id instance)
+		{
+			Definition* target = edited(transaction, block);
+			if (!target)
+				return {};
+			Instance* i = target->instance(instance);
+			if (!i)
+			{
+				refuseUnknownElement(transaction, instance);
+				return {};
+			}
+			const Definition* definition = transaction.project().definition(i->definition);
+			if (!definition)
+			{
+				refuseUnknownDefinition(transaction, i->definition);	// a placeholder
+				return {};
+			}
+			return { i, definition };
+		}
+
+		// Whether the definition declares `key` editable on the instance; refused otherwise.
+		bool editable(Transaction& transaction, const QString& key, const Exposure* exposure)
+		{
+			if (!exposure)
+				transaction.refuse(QStringLiteral("edit.unknownKey"), { key });
+			else if (*exposure != Exposure::Editable)
+				transaction.refuse(QStringLiteral("edit.notEditable"), { key });
+			return exposure && *exposure == Exposure::Editable;
+		}
+
+		QString valueText(const ParameterValue& value)
+		{
+			if (const bool* on = std::get_if<bool>(&value))
+				return *on ? QStringLiteral("true") : QStringLiteral("false");
+			if (const double* number = std::get_if<double>(&value))
+				return QString::number(*number);
+			return std::get<QString>(value);
 		}
 
 		// Tag letter plus the lowest number no device of the block uses.
@@ -36,9 +86,19 @@ namespace CircuitSimulator
 			return 0;
 		}
 		const Definition* placedDefinition = transaction.project().definition(instance.definition);
-		Definition* target = placedDefinition ? transaction.edit(block) : nullptr;
+		if (!placedDefinition)
+		{
+			refuseUnknownDefinition(transaction, instance.definition);
+			return 0;
+		}
+		Definition* target = edited(transaction, block);
 		if (!target)
 			return 0;
+		if (!target->sheet(sheet) || (instance.device() != 0 && !target->device(instance.device())))
+		{
+			refuseUnknownElement(transaction, !target->sheet(sheet) ? sheet : instance.device());
+			return 0;
+		}
 		const Id id = target->addInstance(sheet, instance);
 		if (id != 0 && instance.device() == 0 && !placedDefinition->tagLetter.isEmpty())
 			target->setDevice(id, target->addDevice(freeTag(*target, placedDefinition->tagLetter)));
@@ -64,13 +124,20 @@ namespace CircuitSimulator
 				return 0;
 			}
 		}
-		Definition* target = transaction.edit(block);
-		return target ? target->addWire(sheet, wire) : 0;
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return 0;
+		if (!target->sheet(sheet))
+		{
+			refuseUnknownElement(transaction, sheet);
+			return 0;
+		}
+		return target->addWire(sheet, wire);
 	}
 
 	bool deleteElement(Transaction& transaction, const QUuid& block, Id element)
 	{
-		Definition* target = transaction.edit(block);
+		Definition* target = edited(transaction, block);
 		if (!target)
 			return false;
 		if (element != 0 && target->device(element))
@@ -78,21 +145,35 @@ namespace CircuitSimulator
 				for (const Instance& i : s.instances())
 					if (i.device() == element)
 						target->setDevice(i.id(), 0);
-		return target->remove(element);
+		// The model's other refusal, a device in use, cannot happen after unbinding.
+		if (target->remove(element))
+			return true;
+		refuseUnknownElement(transaction, element);
+		return false;
 	}
 
 	bool bindToDevice(Transaction& transaction, const QUuid& block, Id instance, Id device)
 	{
-		Definition* target = transaction.edit(block);
-		return target && target->setDevice(instance, device);
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		if (target->setDevice(instance, device))
+			return true;
+		refuseUnknownElement(transaction, target->instance(instance) ? device : instance);
+		return false;
 	}
 
 	bool setTag(Transaction& transaction, const QUuid& block, Id device, const QString& tag)
 	{
-		Definition* target = transaction.edit(block);
-		Device* d = target ? target->device(device) : nullptr;
-		if (!d)
+		Definition* target = edited(transaction, block);
+		if (!target)
 			return false;
+		Device* d = target->device(device);
+		if (!d)
+		{
+			refuseUnknownElement(transaction, device);
+			return false;
+		}
 		d->tag = tag;
 		return true;
 	}
@@ -101,9 +182,16 @@ namespace CircuitSimulator
 					  const std::optional<ParameterValue>& value)
 	{
 		const auto [i, definition] = placed(transaction, block, instance);
-		const ParameterDecl* decl = definition ? definition->parameter(key) : nullptr;
-		if (!decl || decl->exposure != Exposure::Editable || (value && value->index() != decl->defaultValue.index()))
+		if (!definition)
 			return false;
+		const ParameterDecl* decl = definition->parameter(key);
+		if (!editable(transaction, key, decl ? &decl->exposure : nullptr))
+			return false;
+		if (value && value->index() != decl->defaultValue.index())
+		{
+			transaction.refuse(QStringLiteral("edit.badParameterValue"), { key, valueText(*value) });
+			return false;
+		}
 		if (value)
 			i->parameters[key] = *value;
 		else
@@ -119,7 +207,7 @@ namespace CircuitSimulator
 			return false;
 		const auto decl = std::find_if(definition->actions.begin(), definition->actions.end(),
 									   [&key](const ActionDecl& action) { return action.key == key; });
-		if (decl == definition->actions.end() || decl->exposure != Exposure::Editable)
+		if (!editable(transaction, key, decl != definition->actions.end() ? &decl->exposure : nullptr))
 			return false;
 		if (binding)
 			i->actions[key] = *binding;
@@ -130,7 +218,19 @@ namespace CircuitSimulator
 
 	bool setTerminalOverride(Transaction& transaction, const QUuid& block, PinRef pin, const QString& designation)
 	{
+		const auto [i, definition] = placed(transaction, block, pin.instance);
+		if (!definition)
+			return false;
+		if (!definition->pin(pin.pin))
+		{
+			refuseUnknownElement(transaction, pin.pin);
+			return false;
+		}
 		Definition* target = transaction.edit(block);
-		return target && target->setTerminalOverride(transaction.project(), pin, designation);
+		if (target->setTerminalOverride(transaction.project(), pin, designation))
+			return true;
+		const Device* device = target->device(i->device());
+		transaction.refuse(QStringLiteral("edit.terminalCollision"), { designation, device ? device->tag : QString() });
+		return false;
 	}
 }

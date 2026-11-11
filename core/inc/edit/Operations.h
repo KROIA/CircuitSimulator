@@ -2,8 +2,11 @@
 // @brief Edit operations: functions on a transaction that commands call (05-editor-architecture section 3).
 //
 // `block` is the id of the block definition that holds the sheet. Each operation returns 0 / false when it is refused;
-// a refused operation leaves the document unchanged (the transaction may still hold an unchanged copy). Input checks
-// record their reason with Transaction::refuse().
+// a refused operation leaves the document unchanged (the transaction may still hold an unchanged copy). Every refusal
+// records its reason with Transaction::refuse(). Common to all operations:
+//   edit.unknownDefinition (uuid): the block, the placed definition or an instance's definition (a placeholder) is missing;
+//   edit.unknownElement (id): a sheet, instance, wire, device or pin id that the block (or the instance's definition)
+//   does not have. A part has no sheets, so placing into one is refused this way.
 #pragma once
 
 #include "edit/Transaction.h"
@@ -21,7 +24,7 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire);
 
 	// Deletes a sheet (with its content), an instance, a wire or a device. A device that instances are bound to
-	// unbinds them first (D-032); ERC then reports them.
+	// unbinds them first (D-032); ERC then reports them. Refused (edit.unknownElement) for an id the block lacks.
 	CIRCUIT_SIMULATOR_API bool deleteElement(Transaction& transaction, const QUuid& block, Id element);
 
 	// Binds an instance to a device of the same block; device 0 unbinds.
@@ -31,15 +34,17 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool setTag(Transaction& transaction, const QUuid& block, Id device, const QString& tag);
 
 	// Sets the instance's value of an editable parameter of its definition; nullopt returns to the default.
-	// Refused for an unknown or not editable parameter and for a value of another type than the default.
+	// Refused for an unknown (edit.unknownKey, the key) or not editable (edit.notEditable, the key) parameter and for a
+	// value of another type than the default (edit.badParameterValue, the key and the value).
 	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
 											const std::optional<ParameterValue>& value);
 
 	// Replaces the binding of an editable action of the instance's definition; nullopt returns to the default binding.
+	// Refused like setParameter for an unknown or not editable action (edit.unknownKey, edit.notEditable).
 	CIRCUIT_SIMULATOR_API bool setActionBinding(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
 												const std::optional<ActionBinding>& binding);
 
 	// Overrides a pin's terminal designation; empty removes the override. Refused when the designation collides with
-	// one the device shows (D-031).
+	// one the device shows (D-031) (edit.terminalCollision, the designation and the device tag, empty if unbound).
 	CIRCUIT_SIMULATOR_API bool setTerminalOverride(Transaction& transaction, const QUuid& block, PinRef pin, const QString& designation);
 }

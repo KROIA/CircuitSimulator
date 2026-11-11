@@ -426,11 +426,10 @@ private:
 		TEST_ASSERT(!setTerminalOverride(clash, root, pinOf(project, 1, 0), QStringLiteral("22")));
 		TEST_ASSERT(clash.commit().changes.empty());
 		TEST_COMPARE(shown(), overridden);
-		// DEFECT (minor): the operation records no reason with Transaction::refuse(), unlike the T-023 input checks
-		// (edit.wireTooShort, ...), so a front end gets only the generic edit.refused. Expected, failing today:
-		// TEST_ASSERT(clash.refusal().has_value());
+		TEST_ASSERT(clash.refusal() && clash.refusal()->code == "edit.terminalCollision"
+					&& clash.refusal()->arguments == QStringList({ "22", "K1" }));
 
-		// Through edit.setTerminal the refusal carries the code edit.refused, naming the command.
+		// Through edit.setTerminal the refusal carries the same code and arguments.
 		CommandRegistry registry;
 		addStandardCommands(registry);
 		CommandContext context;
@@ -441,8 +440,8 @@ private:
 		const CommandResult refused = registry.run(QStringLiteral("edit.setTerminal"), context,
 			{ { "instance", qulonglong(first.instance) }, { "pin", qulonglong(first.pin) }, { "designation", "22" } });
 		TEST_ASSERT(!refused.ok);
-		TEST_COMPARE(firstCode(refused), QString("edit.refused"));
-		TEST_ASSERT(!refused.diagnostics.empty() && refused.diagnostics.front().arguments == QStringList{ "edit.setTerminal" }
+		TEST_COMPARE(firstCode(refused), QString("edit.terminalCollision"));
+		TEST_ASSERT(!refused.diagnostics.empty() && refused.diagnostics.front().arguments == QStringList({ "22", "K1" })
 					&& refused.diagnostics.front().source == Diagnostic::Source::Edit);
 		TEST_ASSERT(registry.run(QStringLiteral("edit.setTerminal"), context,
 			{ { "instance", qulonglong(first.instance) }, { "pin", qulonglong(first.pin) }, { "designation", "53" } }).ok);

@@ -248,29 +248,55 @@ private:
 		const Id k1 = root.instance(coilId)->device();
 		TEST_ASSERT(bindToDevice(t, c.root, contactId, k1));
 		const QUuid nowhere = QUuid::createUuid();
+		const QString nowhereText = nowhere.toString(QUuid::WithoutBraces);
+		// Every refusal records its reason (I-004).
+		auto refusedWith = [&t](const QString& code, const QStringList& arguments)
+		{
+			return t.refusal() && t.refusal()->code == code && t.refusal()->arguments == arguments && t.refusal()->source == Diagnostic::Source::Edit;
+		};
 
 		// Place: unknown definition, unknown block, unknown sheet, into a part.
 		TEST_COMPARE(placeInstance(t, c.root, c.sheet, instanceOf(nowhere, 0, 0)), Id(0));
+		TEST_ASSERT(refusedWith("edit.unknownDefinition", { nowhereText }));
 		TEST_COMPARE(placeInstance(t, nowhere, c.sheet, instanceOf(c.coil, 0, 0)), Id(0));
+		TEST_ASSERT(refusedWith("edit.unknownDefinition", { nowhereText }));
 		TEST_COMPARE(placeInstance(t, c.root, 99, instanceOf(c.coil, 0, 0)), Id(0));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "99" }));
 		TEST_COMPARE(placeInstance(t, c.coil, 1, instanceOf(c.coil, 0, 0)), Id(0));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "1" }));
 		TEST_COMPARE(root.devices().size(), std::size_t(1));	// a refused place creates no device
 		Wire valid;
 		valid.points = { { 0, 0 }, { 0, 2 } };
 		TEST_COMPARE(addWire(t, c.root, 99, valid), Id(0));	// unknown sheet
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "99" }));
+		TEST_COMPARE(addWire(t, nowhere, c.sheet, valid), Id(0));
+		TEST_ASSERT(refusedWith("edit.unknownDefinition", { nowhereText }));
 
 		// Delete, bind, tag: unknown elements.
 		TEST_ASSERT(!deleteElement(t, c.root, 0));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "0" }));
 		TEST_ASSERT(!deleteElement(t, c.root, 99));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "99" }));
 		TEST_ASSERT(!bindToDevice(t, c.root, contactId, 99));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "99" }));
 		TEST_ASSERT(!bindToDevice(t, c.root, contactId, coilId));	// not a device
+		TEST_ASSERT(refusedWith("edit.unknownElement", { QString::number(coilId) }));
+		TEST_ASSERT(!bindToDevice(t, c.root, 97, k1));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "97" }));
 		TEST_ASSERT(!setTag(t, c.root, coilId, "K2"));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { QString::number(coilId) }));
 
 		// Parameters: only editable ones, only the default's type; nullopt returns to the default.
 		TEST_ASSERT(!setParameter(t, c.root, coilId, "timing", QString("on-delay")));	// hidden
+		TEST_ASSERT(refusedWith("edit.notEditable", { "timing" }));
 		TEST_ASSERT(!setParameter(t, c.root, contactId, "normallyOpen", false));		// read-only
+		TEST_ASSERT(refusedWith("edit.notEditable", { "normallyOpen" }));
 		TEST_ASSERT(!setParameter(t, c.root, coilId, "missing", 1.0));
+		TEST_ASSERT(refusedWith("edit.unknownKey", { "missing" }));
 		TEST_ASSERT(!setParameter(t, c.root, coilId, "ratedVoltage", QString("230")));
+		TEST_ASSERT(refusedWith("edit.badParameterValue", { "ratedVoltage", "230" }));
+		TEST_ASSERT(!setParameter(t, c.root, 96, "ratedVoltage", 1.0));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "96" }));
 		TEST_ASSERT(setParameter(t, c.root, coilId, "ratedVoltage", 230.0));
 		TEST_ASSERT(std::get<double>(root.instance(coilId)->parameters.at("ratedVoltage")) == 230.0);
 		TEST_ASSERT(setParameter(t, c.root, coilId, "ratedVoltage", std::nullopt));
@@ -278,7 +304,9 @@ private:
 
 		// Action bindings: only editable ones; an empty binding is kept, nullopt returns to the default.
 		TEST_ASSERT(!setActionBinding(t, c.root, contactId, "switch", ActionBinding()));	// hidden
+		TEST_ASSERT(refusedWith("edit.notEditable", { "switch" }));
 		TEST_ASSERT(!setActionBinding(t, c.root, contactId, "missing", ActionBinding()));
+		TEST_ASSERT(refusedWith("edit.unknownKey", { "missing" }));
 		TEST_ASSERT(setActionBinding(t, c.root, contactId, "switchManual", ActionBinding()));
 		TEST_ASSERT(root.instance(contactId)->actions.at("switchManual").empty());
 		TEST_ASSERT(setActionBinding(t, c.root, contactId, "switchManual", std::nullopt));
@@ -288,11 +316,19 @@ private:
 		Instance unknown = instanceOf(nowhere, 0, 8);
 		const Id placeholder = c.project.definition(c.root)->addInstance(c.sheet, unknown);
 		TEST_ASSERT(!setParameter(t, c.root, placeholder, "ratedVoltage", 1.0));
+		TEST_ASSERT(refusedWith("edit.unknownDefinition", { nowhereText }));
 		TEST_ASSERT(!setActionBinding(t, c.root, placeholder, "switchManual", ActionBinding()));
+		TEST_ASSERT(refusedWith("edit.unknownDefinition", { nowhereText }));
 
 		// Terminal override colliding with a designation the device shows: refused (D-031).
 		TEST_ASSERT(!setTerminalOverride(t, c.root, { contactId, c.contactPins[0] }, "A1"));
+		TEST_ASSERT(refusedWith("edit.terminalCollision", { "A1", "K1" }));
 		TEST_ASSERT(!setTerminalOverride(t, c.root, { contactId, c.contactPins[0] }, "14"));
+		TEST_ASSERT(refusedWith("edit.terminalCollision", { "14", "K1" }));
+		TEST_ASSERT(!setTerminalOverride(t, c.root, { contactId, 95 }, "43"));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "95" }));
+		TEST_ASSERT(!setTerminalOverride(t, c.root, { 94, c.contactPins[0] }, "43"));
+		TEST_ASSERT(refusedWith("edit.unknownElement", { "94" }));
 		TEST_ASSERT(setTerminalOverride(t, c.root, { contactId, c.contactPins[0] }, "43"));
 		TEST_COMPARE(root.terminal(c.project, { contactId, c.contactPins[0] }), QString("43"));
 		TEST_ASSERT(t.commit().errors.empty());

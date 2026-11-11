@@ -121,8 +121,8 @@ private:
 		const CommandResult wire = registry.run(QStringLiteral("edit.addWire"), context, { { "points", QVariantList{ QVariantList{ 40, 8 }, QVariantList{ 40, 4 } } } });
 		TEST_ASSERT(wire.ok && wire.data.toULongLong() != 0);
 		TEST_ASSERT(registry.run(QStringLiteral("edit.setParameter"), context, { { "instance", lamp }, { "key", "ratedVoltage" }, { "value", 230.0 } }).ok);
-		TEST_COMPARE(firstCode(registry.run(QStringLiteral("edit.setParameter"), context, { { "instance", lamp }, { "key", "ratedVoltage" }, { "value", "high" } })),
-					 QString("edit.refused"));
+		const CommandResult badValue = registry.run(QStringLiteral("edit.setParameter"), context, { { "instance", lamp }, { "key", "ratedVoltage" }, { "value", "high" } });
+		TEST_ASSERT(firstCode(badValue) == "edit.badParameterValue" && badValue.diagnostics.front().arguments == QStringList({ "ratedVoltage", "high" }));
 		TEST_ASSERT(registry.run(QStringLiteral("edit.setParameter"), context, { { "instance", lamp }, { "key", "ratedVoltage" } }).ok);	// back to the default
 
 		qulonglong device = 0;
@@ -144,7 +144,8 @@ private:
 		TEST_ASSERT(registry.run(QStringLiteral("edit.bindDevice"), context, { { "instance", lamp }, { "device", 0 } }).ok);
 		TEST_COMPARE(partWithTag(registry, context, "H9"), qulonglong(0));
 		TEST_ASSERT(registry.run(QStringLiteral("edit.delete"), context, { { "element", wire.data } }).ok);
-		TEST_COMPARE(firstCode(registry.run(QStringLiteral("edit.delete"), context, { { "element", wire.data } })), QString("edit.refused"));
+		const CommandResult gone = registry.run(QStringLiteral("edit.delete"), context, { { "element", wire.data } });
+		TEST_ASSERT(firstCode(gone) == "edit.unknownElement" && gone.diagnostics.front().arguments == QStringList{ wire.data.toString() });
 
 		// ERC sees the new lamp's open pins.
 		const QStringList findings = registry.run(QStringLiteral("erc.run"), context).data.toStringList();
