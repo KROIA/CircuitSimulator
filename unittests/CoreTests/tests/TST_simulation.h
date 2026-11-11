@@ -180,11 +180,8 @@ private:
 		TEST_COMPARE(label(simulation, project, "H1.X1"), QString("M"));
 		TEST_COMPARE(label(simulation, project, "H1.X2"), QString());
 
-		// Opening takes one step more: the switch also follows its own device (`switch` bound to the device),
-		// whose command drops only at the end of the step (one-step rule).
+		// Opening takes effect in the same step too (web-app parity).
 		post(simulation, project, "S1.closed", Keys::kSwitchManual, Stimulus::Kind::ToggleInput);
-		simulation.advance(0.001);
-		TEST_ASSERT(flag(simulation, project, "S1.closed"));
 		simulation.advance(0.001);
 		TEST_ASSERT(!flag(simulation, project, "S1.closed"));
 		TEST_ASSERT(!flag(simulation, project, "H1.on"));
@@ -256,6 +253,7 @@ private:
 
 		post(simulation, project, "S1.23.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
 		simulation.advance(0.001);
+		TEST_ASSERT(!flag(simulation, project, "S1.23.closed"));	// the driver releases at once
 		TEST_ASSERT(!flag(simulation, project, "S1.actuated"));
 		TEST_ASSERT(flag(simulation, project, "S1.13.closed"));
 		simulation.advance(0.001);
@@ -429,13 +427,13 @@ private:
 		TEST_COMPARE(count(*raised, LogEntry::Kind::Raised, "runtime.overvoltage"), 1);	// raised once, not every step
 
 		post(simulation, project, "S1.closed", Keys::kSwitchManual, Stimulus::Kind::ToggleInput);
-		simulation.advance(0.002);	// the switch opens one step after the toggle (see dcSwitchedLamp)
+		simulation.advance(0.001);
 		TEST_ASSERT(!flag(simulation, project, "H1.warning"));
 		TEST_ASSERT(simulation.frame()->active.empty());
 		TEST_COMPARE(count(*simulation.frame(), LogEntry::Kind::Cleared, "runtime.overvoltage"), 1);
 	}
 
-	// Both examples run headless (coils, timers and motors are inert until T-016).
+	// Both examples run headless and stay idle without input: one solve, nothing logged.
 	TEST_FUNCTION(examplesRun)
 	{
 		TEST_START;

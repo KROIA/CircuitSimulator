@@ -130,9 +130,6 @@
             "actions": [
                 {
                     "default": [
-                        {
-                            "kind": "device"
-                        }
                     ],
                     "exposure": "readOnly",
                     "key": "switch",
@@ -579,9 +576,6 @@
             "actions": [
                 {
                     "default": [
-                        {
-                            "kind": "device"
-                        }
                     ],
                     "exposure": "readOnly",
                     "key": "switch",

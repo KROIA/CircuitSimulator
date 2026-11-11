@@ -155,9 +155,6 @@
             "actions": [
                 {
                     "default": [
-                        {
-                            "kind": "device"
-                        }
                     ],
                     "exposure": "readOnly",
                     "key": "switch",
@@ -265,6 +262,13 @@
         },
         {
             "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "required": false
+                }
             ],
             "behaviour": "Transformer",
             "drives": "",
@@ -321,6 +325,13 @@
         },
         {
             "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "required": false
+                }
             ],
             "behaviour": "Transformer",
             "drives": "",
@@ -575,9 +586,6 @@
             "actions": [
                 {
                     "default": [
-                        {
-                            "kind": "device"
-                        }
                     ],
                     "exposure": "readOnly",
                     "key": "switch",
@@ -787,9 +795,6 @@
             "actions": [
                 {
                     "default": [
-                        {
-                            "kind": "device"
-                        }
                     ],
                     "exposure": "readOnly",
                     "key": "switch",
@@ -845,9 +850,6 @@
             "actions": [
                 {
                     "default": [
-                        {
-                            "kind": "device"
-                        }
                     ],
                     "exposure": "readOnly",
                     "key": "switch",
@@ -1197,9 +1199,6 @@
             "actions": [
                 {
                     "default": [
-                        {
-                            "kind": "device"
-                        }
                     ],
                     "exposure": "readOnly",
                     "key": "switch",

@@ -84,9 +84,10 @@ namespace CircuitSimulator
 	// model and stimuli give the same frames. The SimulationRunner (T-018) owns it and adds the threading.
 	// Runtime diagnostics (source Runtime, located at the part, wire or element; time = start of the step):
 	//   conditions (raised and cleared):
-	//     runtime.overvoltage     volts, rated volts         warning, at the load
+	//     runtime.overvoltage     volts, rated volts         warning, at the load or coil
+	//     runtime.phaseMissing    live windings              warning, at the three-phase motor
 	//   events (stay in the log):
-	//     runtime.shortCircuit    amperes, limit amperes     error, at the source, then the over-current wires and contacts
+	//     runtime.shortCircuit    amperes, limit amperes     error, at the source or transformer, then the over-current wires and contacts
 	//     runtime.singular        -                          error, at the elements of the failing equation
 	//     runtime.noConvergence   -                          error, at the element that moved most
 	class CIRCUIT_SIMULATOR_API Simulation

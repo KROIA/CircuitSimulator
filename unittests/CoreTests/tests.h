@@ -3,6 +3,7 @@
 #pragma once
 
 #include "UnitTest.h"
+#include "tests/TST_behaviours.h"
 #include "tests/TST_compile.h"
 #include "tests/TST_edit.h"
 #include "tests/TST_file.h"

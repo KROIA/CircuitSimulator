@@ -1,7 +1,9 @@
 // @file Behaviours.cpp
-// @brief The behaviours Source, Earth, Load and Contact (02 section 1), the behaviour table and the factory.
+// @brief The behaviours (02 section 1): Source, Earth, Transformer, Contact, Coil, Load, Motor3; the behaviour table
+// and the factory. Thresholds and constants follow the web app's step().
 #include "simulation/Behaviour.h"
 #include "model/Keys.h"
+#include <array>
 #include <cmath>
 
 namespace CircuitSimulator
@@ -9,12 +11,16 @@ namespace CircuitSimulator
 	namespace
 	{
 		const double kPi = std::acos(-1.0);
+		constexpr double kEpsilon = 1e-9;	// s, for comparing accumulated step times with delays
 		const QString kLabelL1 = QStringLiteral("L1");
 		const QString kLabelL2 = QStringLiteral("L2");
 		const QString kLabelL3 = QStringLiteral("L3");
 		const QString kLabelN = QStringLiteral("N");
 		const QString kLabelPE = QStringLiteral("PE");
 		const QString kLabelM = QStringLiteral("M");
+		const QString kOvervoltage = QStringLiteral("runtime.overvoltage");
+		const QString kPhaseMissing = QStringLiteral("runtime.phaseMissing");
+		constexpr double kOvervoltageThreshold = 1.25;	// x rated voltage (web app)
 
 		double number(const RuntimeModel::Component& component, const QString& key, double fallback)
 		{
@@ -37,21 +43,48 @@ namespace CircuitSimulator
 			return value ? *value : fallback;
 		}
 
-		// DC supply, mains 1~ (L N PE) or mains 3~ (L1 L2 L3 N PE). A current above the short-circuit limit for
-		// the trip delay trips it: its voltage sources are removed until a rising `reset` (D3).
-		class Source : public Behaviour, public ElectricalPart
+		// RMS voltage between two pins.
+		double voltage(const StepContext& ctx, int a, int b)
+		{
+			NetworkSolver::Value across = ctx.potential(a);
+			const NetworkSolver::Value other = ctx.potential(b);
+			across.dc -= other.dc;
+			across.ac -= other.ac;
+			return effective(across);
+		}
+
+		// The overvoltage condition of a load or coil (web app: on and above 1.25 x rated voltage).
+		bool overvoltage(StepContext& ctx, bool on, double volts, double rated)
+		{
+			const bool over = on && volts > kOvervoltageThreshold * rated;
+			if (over)
+				ctx.raise(kOvervoltage, { QString::number(std::round(volts)), QString::number(rated) });
+			else
+				ctx.clear(kOvervoltage);
+			return over;
+		}
+
+		// A resistance of rated voltage^2 / power between pins 0 and 1 (lamp, DC motor, coil).
+		double ratedResistance(double rated, double power)
+		{
+			return std::max(rated * rated / power, ElectricalNetwork::wireResistance);
+		}
+
+		// Over-current protection of a source or a transformer secondary (D3): a current above `limit` for the trip
+		// delay trips it; it stays off until a rising `reset`. Owners remove their sources while tripped.
+		class Breaker
 		{
 		public:
 			// ponytail: one trip delay for every source; a `tripDelay` parameter when a part needs another.
 			static constexpr double tripDelay = 0.010;	// s (03 section 7)
 
-			explicit Source(const RuntimeModel::Component& component)
-				: m_kind(text(component, Keys::kKind, Keys::kDc))
-				, m_voltage(number(component, Keys::kVoltage, 0))
-				, m_limit(number(component, Keys::kShortCircuitLimit, 50))
+			explicit Breaker(double limit)
+				: m_limit(limit)
 			{}
 
-			void applyActions(StepContext& ctx) override
+			bool tripped() const { return m_tripped; }
+
+			void applyReset(StepContext& ctx)
 			{
 				const bool reset = ctx.action(Keys::kReset);
 				if (reset && !m_reset && m_tripped)
@@ -64,15 +97,56 @@ namespace CircuitSimulator
 				m_reset = reset;
 			}
 
+			// `current`: the largest current of the owner this step.
+			void check(StepContext& ctx, double current)
+			{
+				if (!m_tripped && current > m_limit)
+				{
+					m_overCurrentTime += ctx.dt();
+					if (m_overCurrentTime >= tripDelay - kEpsilon)
+					{
+						m_tripped = true;
+						ctx.reportShortCircuit(current, m_limit);
+						ctx.markDirty();
+					}
+				}
+				else
+					m_overCurrentTime = 0;
+				ctx.setSignal(Keys::kTripped, m_tripped);
+			}
+
+		private:
+			double m_limit;
+			bool m_tripped = false;
+			bool m_reset = false;
+			double m_overCurrentTime = 0;
+		};
+
+		// DC supply (L+ M), mains 1~ (L N PE) or mains 3~ (L1 L2 L3 N PE).
+		class Source : public Behaviour, public ElectricalPart
+		{
+		public:
+			explicit Source(const RuntimeModel::Component& component)
+				: m_kind(text(component, Keys::kKind, Keys::kDc))
+				, m_voltage(number(component, Keys::kVoltage, 0))
+				, m_breaker(number(component, Keys::kShortCircuitLimit, 50))
+			{}
+
+			void applyActions(StepContext& ctx) override
+			{
+				m_breaker.applyReset(ctx);
+			}
+
 			void stamp(ElectricalNetwork& net) override
 			{
 				m_elements.clear();
+				const bool on = !m_breaker.tripped();
 				if (m_kind == Keys::kAc3)
 				{
 					// `voltage` is line to line; each phase source sits between its line and N.
 					const double phase = m_voltage / std::sqrt(3.0);
 					const double angles[] = { 0, -120, 120 };
-					for (int k = 0; k < 3 && !m_tripped; ++k)
+					for (int k = 0; k < 3 && on; ++k)
 						m_elements.push_back(net.voltageSource(k, 3, 0, std::polar(phase, angles[k] * kPi / 180)));
 					net.tie(3);
 					net.tie(4);
@@ -84,7 +158,7 @@ namespace CircuitSimulator
 				}
 				else if (m_kind == Keys::kAc1)
 				{
-					if (!m_tripped)
+					if (on)
 						m_elements.push_back(net.voltageSource(0, 1, 0, std::polar(m_voltage, 0.0)));
 					net.tie(1);
 					net.tie(2);
@@ -94,7 +168,7 @@ namespace CircuitSimulator
 				}
 				else
 				{
-					if (!m_tripped)
+					if (on)
 						m_elements.push_back(net.voltageSource(0, 1, m_voltage));
 					net.tie(1);
 					net.label(1, kLabelM);
@@ -106,28 +180,13 @@ namespace CircuitSimulator
 				double worst = 0;
 				for (int element : m_elements)
 					worst = std::max(worst, currentMagnitude(ctx.current(element)));
-				if (!m_tripped && worst > m_limit)
-				{
-					m_overCurrentTime += ctx.dt();
-					if (m_overCurrentTime >= tripDelay - 1e-9)
-					{
-						m_tripped = true;
-						ctx.reportShortCircuit(worst, m_limit);
-						ctx.markDirty();
-					}
-				}
-				else
-					m_overCurrentTime = 0;
-				ctx.setSignal(Keys::kTripped, m_tripped);
+				m_breaker.check(ctx, worst);
 			}
 
 		private:
 			QString m_kind;
 			double m_voltage;
-			double m_limit;
-			bool m_tripped = false;
-			bool m_reset = false;
-			double m_overCurrentTime = 0;
+			Breaker m_breaker;
 			std::vector<int> m_elements;
 		};
 
@@ -145,44 +204,57 @@ namespace CircuitSimulator
 			void update(StepContext&) override {}
 		};
 
-		// Lamp, DC / 1~ motor: a resistance of rated voltage^2 / power. On from 0.7 x rated voltage; above 1.25 x
-		// it warns (overvoltage), as the web app.
-		class Load : public Behaviour, public ElectricalPart
+		// Ideal transformer, ratio primary / secondary voltage, as the web app:
+		//   1~ (1U1 1U2 2U1 2U2): one winding pair; 2U2 is anchored to the reference and labelled N.
+		//   3~ Yyn (1U 1V 1W 2U 2V 2W 2N): three pairs; the primary star point is internal, 2N anchored and labelled N.
+		// The secondary is protected like a source: a secondary current above `shortCircuitLimit` (default 50 A)
+		// for the trip delay trips it, so a shorted secondary trips even when the reflected primary current is small.
+		class Transformer : public Behaviour, public ElectricalPart
 		{
 		public:
-			static constexpr double onThreshold = 0.7;
-			static constexpr double overvoltageThreshold = 1.25;
-
-			explicit Load(const RuntimeModel::Component& component)
-				: m_rated(number(component, Keys::kRatedVoltage, 0))
-				, m_power(number(component, Keys::kPower, 0))
+			explicit Transformer(const RuntimeModel::Component& component)
+				: m_ratio(number(component, Keys::kPrimaryVoltage, 230) / number(component, Keys::kSecondaryVoltage, 24))
+				, m_threePhase(component.pins.size() >= 7)
+				, m_breaker(number(component, Keys::kShortCircuitLimit, 50))
 			{}
+
+			void applyActions(StepContext& ctx) override
+			{
+				m_breaker.applyReset(ctx);
+			}
 
 			void stamp(ElectricalNetwork& net) override
 			{
-				net.resistance(0, 1, std::max(m_rated * m_rated / m_power, ElectricalNetwork::wireResistance));
+				m_elements.clear();
+				const int neutral = m_threePhase ? 6 : 3;
+				if (!m_breaker.tripped())
+				{
+					if (m_threePhase)
+					{
+						const int star = net.internalNode();
+						for (int k = 0; k < 3; ++k)
+							m_elements.push_back(net.transformer(k, star, 3 + k, neutral, m_ratio));
+					}
+					else
+						m_elements.push_back(net.transformer(0, 1, 2, neutral, m_ratio));
+				}
+				net.resistance(neutral, ElectricalNetwork::ground, ElectricalNetwork::anchorResistance);
+				net.label(neutral, kLabelN);
 			}
 
 			void update(StepContext& ctx) override
 			{
-				NetworkSolver::Value across = ctx.potential(0);
-				const NetworkSolver::Value other = ctx.potential(1);
-				across.dc -= other.dc;
-				across.ac -= other.ac;
-				const double volts = effective(across);
-				const bool on = volts >= onThreshold * m_rated;
-				const bool warning = on && volts > overvoltageThreshold * m_rated;
-				ctx.setSignal(Keys::kOn, on);
-				ctx.setSignal(Keys::kWarning, warning);
-				if (warning)
-					ctx.raise(QStringLiteral("runtime.overvoltage"), { QString::number(std::round(volts)), QString::number(m_rated) });
-				else
-					ctx.clear(QStringLiteral("runtime.overvoltage"));
+				double worst = 0;	// secondary current: ratio x primary current
+				for (int element : m_elements)
+					worst = std::max(worst, currentMagnitude(ctx.current(element)) * std::abs(m_ratio));
+				m_breaker.check(ctx, worst);
 			}
 
 		private:
-			double m_rated;
-			double m_power;
+			double m_ratio;
+			bool m_threePhase;
+			Breaker m_breaker;
+			std::vector<int> m_elements;
 		};
 
 		// Pins pairwise, one pole per pair. Operated while `switch` or `switchManual` is on.
@@ -224,13 +296,197 @@ namespace CircuitSimulator
 			bool m_closed;
 		};
 
+		// Contactor, relay or timer coil (A1 A2), a resistance of rated voltage^2 / power.
+		//   on:       energised; from pullInThreshold x rated voltage until it falls below dropOutThreshold x rated.
+		//   armature: follows `on` after pullInDelay / dropOutDelay (D2), on top of the one-step rule.
+		//   output:   the armature, then the timing: on-delay after `preset` s, off-delay holds for `preset` s.
+		//   progress: share of `preset` elapsed while the timing counts; 0 otherwise.
+		class Coil : public Behaviour, public ElectricalPart
+		{
+		public:
+			explicit Coil(const RuntimeModel::Component& component)
+				: m_rated(number(component, Keys::kRatedVoltage, 24))
+				, m_power(number(component, Keys::kPower, 4))
+				, m_timing(text(component, Keys::kTiming, Keys::kNoTiming))
+				, m_preset(number(component, Keys::kPreset, 0))
+				, m_pullInThreshold(number(component, Keys::kPullInThreshold, 0.7))
+				, m_dropOutThreshold(number(component, Keys::kDropOutThreshold, 0.5))
+				, m_pullInDelay(number(component, Keys::kPullInDelay, 0))
+				, m_dropOutDelay(number(component, Keys::kDropOutDelay, 0))
+			{}
+
+			void stamp(ElectricalNetwork& net) override
+			{
+				net.resistance(0, 1, ratedResistance(m_rated, m_power));
+			}
+
+			void update(StepContext& ctx) override
+			{
+				const double volts = voltage(ctx, 0, 1);
+				if (!m_on && volts >= m_pullInThreshold * m_rated)
+					m_on = true;
+				else if (m_on && volts < m_dropOutThreshold * m_rated)
+					m_on = false;
+
+				// The armature moves `delay` s after `on` changed (immediately for 0).
+				if (m_on == m_armature)
+					m_pending = 0;
+				else if (m_pending >= (m_on ? m_pullInDelay : m_dropOutDelay) - kEpsilon)
+				{
+					m_armature = m_on;
+					m_pending = 0;
+				}
+				else
+					m_pending += ctx.dt();
+
+				double progress = 0;
+				if (m_timing == Keys::kOnDelay)
+				{
+					if (!m_armature)
+						m_elapsed = 0;
+					m_output = m_armature && m_elapsed >= m_preset - kEpsilon;
+					if (m_armature && !m_output)
+						m_elapsed += ctx.dt();
+					progress = m_armature && m_preset > 0 ? std::min(m_elapsed / m_preset, 1.0) : 0;
+				}
+				else if (m_timing == Keys::kOffDelay)
+				{
+					if (m_armature)
+					{
+						m_elapsed = 0;
+						m_output = true;
+					}
+					else if (m_output)
+					{
+						if (m_elapsed >= m_preset - kEpsilon)
+							m_output = false;
+						else
+							m_elapsed += ctx.dt();
+					}
+					progress = !m_armature && m_output && m_preset > 0 ? std::min(m_elapsed / m_preset, 1.0) : 0;
+				}
+				else
+					m_output = m_armature;
+
+				ctx.setSignal(Keys::kOn, m_on);
+				ctx.setSignal(Keys::kOutput, m_output);
+				ctx.setSignal(Keys::kProgress, progress);
+				overvoltage(ctx, m_on, volts, m_rated);
+			}
+
+		private:
+			double m_rated;
+			double m_power;
+			QString m_timing;
+			double m_preset;
+			double m_pullInThreshold;
+			double m_dropOutThreshold;
+			double m_pullInDelay;
+			double m_dropOutDelay;
+			bool m_on = false;
+			bool m_armature = false;
+			bool m_output = false;
+			double m_pending = 0;	// s since `on` differs from the armature
+			double m_elapsed = 0;	// s counted by the timing
+		};
+
+		// Lamp, DC / 1~ motor: on from 0.7 x rated voltage; above 1.25 x it warns (overvoltage), as the web app.
+		class Load : public Behaviour, public ElectricalPart
+		{
+		public:
+			static constexpr double onThreshold = 0.7;
+
+			explicit Load(const RuntimeModel::Component& component)
+				: m_rated(number(component, Keys::kRatedVoltage, 0))
+				, m_power(number(component, Keys::kPower, 0))
+			{}
+
+			void stamp(ElectricalNetwork& net) override
+			{
+				net.resistance(0, 1, ratedResistance(m_rated, m_power));
+			}
+
+			void update(StepContext& ctx) override
+			{
+				const double volts = voltage(ctx, 0, 1);
+				const bool on = volts >= onThreshold * m_rated;
+				ctx.setSignal(Keys::kOn, on);
+				ctx.setSignal(Keys::kWarning, overvoltage(ctx, on, volts, m_rated));
+			}
+
+		private:
+			double m_rated;
+			double m_power;
+		};
+
+		// Three-phase motor, three windings of `windingResistance`, as the web app:
+		//   motor 3~ (U V W PE): windings U-V, V-W, W-U (delta inside);
+		//   motor 3~ Y/D (U1 V1 W1 U2 V2 W2 PE): windings U1-U2, V1-V2, W1-W2, star or delta by the wiring.
+		// A winding is live above 150 V. On with all three live; one or two live is a phase-missing warning.
+		// `speed` is +1 / -1 by the phase sequence (0 when off); `mode` is star below 300 V per winding, else delta
+		// (Y/D motor only, empty otherwise).
+		class Motor3 : public Behaviour, public ElectricalPart
+		{
+		public:
+			static constexpr double liveVoltage = 150;
+			static constexpr double deltaVoltage = 300;
+
+			explicit Motor3(const RuntimeModel::Component& component)
+				: m_resistance(number(component, Keys::kWindingResistance, 320))
+				, m_sixTerminals(component.pins.size() >= 7)
+			{}
+
+			void stamp(ElectricalNetwork& net) override
+			{
+				for (const auto& [a, b] : windings())
+					net.resistance(a, b, m_resistance);
+			}
+
+			void update(StepContext& ctx) override
+			{
+				NetworkSolver::Complex phasor[3];
+				double sum = 0;
+				int live = 0;
+				for (int k = 0; k < 3; ++k)
+				{
+					const auto [a, b] = windings()[std::size_t(k)];
+					phasor[k] = ctx.potential(a).ac - ctx.potential(b).ac;
+					sum += std::abs(phasor[k]);
+					live += std::abs(phasor[k]) > liveVoltage ? 1 : 0;
+				}
+				const bool on = live == 3;
+				const double cross = phasor[0].imag() * phasor[1].real() - phasor[0].real() * phasor[1].imag();
+				const double direction = cross < 0 ? -1.0 : 1.0;
+				const bool phaseMissing = live > 0 && live < 3;
+				ctx.setSignal(Keys::kOn, on);
+				ctx.setSignal(Keys::kSpeed, on ? direction : 0.0);
+				ctx.setSignal(Keys::kMode, on && m_sixTerminals ? (sum / 3 < deltaVoltage ? Keys::kStar : Keys::kDelta) : QString());
+				ctx.setSignal(Keys::kWarning, phaseMissing);
+				if (phaseMissing)
+					ctx.raise(kPhaseMissing, { QString::number(live) });
+				else
+					ctx.clear(kPhaseMissing);
+			}
+
+		private:
+			std::array<std::pair<int, int>, 3> windings() const
+			{
+				if (m_sixTerminals)
+					return { { { 0, 3 }, { 1, 4 }, { 2, 5 } } };
+				return { { { 0, 1 }, { 1, 2 }, { 2, 0 } } };
+			}
+
+			double m_resistance;
+			bool m_sixTerminals;
+		};
+
 		template <typename Type>
 		std::unique_ptr<Behaviour> make(const RuntimeModel::Component& component)
 		{
 			return std::make_unique<Type>(component);
 		}
 
-		// The signals a behaviour declares and how it is created; create is nullptr until it is implemented.
+		// The signals a behaviour declares and how it is created.
 		struct BehaviourType
 		{
 			QStringList signalNames;
@@ -242,11 +498,11 @@ namespace CircuitSimulator
 			static const std::map<QString, BehaviourType> types = {
 				{ Keys::kSource, { { Keys::kTripped }, &make<Source> } },
 				{ Keys::kEarth, { {}, &make<Earth> } },
-				{ Keys::kTransformer, { {}, nullptr } },	// T-016
+				{ Keys::kTransformer, { { Keys::kTripped }, &make<Transformer> } },
 				{ Keys::kContact, { { Keys::kClosed }, &make<Contact> } },
-				{ Keys::kCoil, { { Keys::kOn, Keys::kOutput, Keys::kProgress }, nullptr } },	// T-016
+				{ Keys::kCoil, { { Keys::kOn, Keys::kOutput, Keys::kProgress }, &make<Coil> } },
 				{ Keys::kLoad, { { Keys::kOn, Keys::kWarning }, &make<Load> } },
-				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning }, nullptr } },	// T-016
+				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning }, &make<Motor3> } },
 			};
 			return types;
 		}

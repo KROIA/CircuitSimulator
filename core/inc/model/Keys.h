@@ -56,7 +56,9 @@ namespace CircuitSimulator
 		inline const QString kProgress = QStringLiteral("progress");
 		inline const QString kWarning = QStringLiteral("warning");
 		inline const QString kSpeed = QStringLiteral("speed");
-		inline const QString kMode = QStringLiteral("mode");
+		inline const QString kMode = QStringLiteral("mode");	// Motor3: kStar, kDelta, or empty when not running
+		inline const QString kStar = QStringLiteral("star");
+		inline const QString kDelta = QStringLiteral("delta");
 
 		// The one device command for now (02 section 5).
 		inline const QString kActuated = QStringLiteral("actuated");
