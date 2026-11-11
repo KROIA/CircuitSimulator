@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file>library/electrical-basics.csim</file>
+        <file>examples/latch.csim</file>
+        <file>examples/stardelta.csim</file>
+    </qresource>
+</RCC>

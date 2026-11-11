@@ -1,6 +1,7 @@
 // @file Definition.cpp
 // @brief Ids and hard invariants, connectivity and terminal designations of a definition.
 #include "model/Definition.h"
+#include "model/Keys.h"
 #include "model/Project.h"
 #include <numeric>
 #include <set>
@@ -9,13 +10,6 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		// Behaviour and parameter keys the terminal numbering reads (02 section 1 and 6).
-		const QString kContact = QStringLiteral("Contact");
-		const QString kCoil = QStringLiteral("Coil");
-		const QString kNormallyOpen = QStringLiteral("normallyOpen");
-		const QString kTiming = QStringLiteral("timing");
-		const QString kNoTiming = QStringLiteral("none");
-
 		template <typename Items>
 		auto findById(Items& items, Id id) -> decltype(&items.front())
 		{
@@ -47,15 +41,15 @@ namespace CircuitSimulator
 
 		bool isTimer(const Definition& definition, const Instance& instance)
 		{
-			if (definition.behaviour != kCoil)
+			if (definition.behaviour != Keys::kCoil)
 				return false;
-			const ParameterValue* timing = parameterValue(definition, instance, kTiming);
-			return timing && std::holds_alternative<QString>(*timing) && std::get<QString>(*timing) != kNoTiming;
+			const ParameterValue* timing = parameterValue(definition, instance, Keys::kTiming);
+			return timing && std::holds_alternative<QString>(*timing) && std::get<QString>(*timing) != Keys::kNoTiming;
 		}
 
 		bool isNormallyOpen(const Definition& definition, const Instance& instance)
 		{
-			const ParameterValue* value = parameterValue(definition, instance, kNormallyOpen);
+			const ParameterValue* value = parameterValue(definition, instance, Keys::kNormallyOpen);
 			return !value || !std::holds_alternative<bool>(*value) || std::get<bool>(*value);
 		}
 
@@ -311,7 +305,7 @@ namespace CircuitSimulator
 		{
 			const Instance* i = entry.first;
 			const Definition* definition = entry.second;
-			if (definition->behaviour != kContact)
+			if (definition->behaviour != Keys::kContact)
 				continue;
 			const bool normallyOpen = isNormallyOpen(*definition, *i);
 			const char digits[2] = { normallyOpen ? (timer ? '7' : '3') : (timer ? '5' : '1'),

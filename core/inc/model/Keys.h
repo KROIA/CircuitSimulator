@@ -1,0 +1,64 @@
+// @file Keys.h
+// @brief Keys of behaviours, parameters, actions, signals and commands shared by the code and the standard library.
+//
+// The texts are file data (02 sections 1, 4, 5): changing one breaks saved projects.
+#pragma once
+
+#include <QString>
+
+namespace CircuitSimulator
+{
+	namespace Keys
+	{
+		// Behaviours (02 section 1).
+		inline const QString kSource = QStringLiteral("Source");
+		inline const QString kEarth = QStringLiteral("Earth");
+		inline const QString kTransformer = QStringLiteral("Transformer");
+		inline const QString kContact = QStringLiteral("Contact");
+		inline const QString kCoil = QStringLiteral("Coil");
+		inline const QString kLoad = QStringLiteral("Load");
+		inline const QString kMotor3 = QStringLiteral("Motor3");
+
+		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
+		// fractions of the rated voltage.
+		inline const QString kKind = QStringLiteral("kind");	// Source: kDc, kAc1, kAc3
+		inline const QString kDc = QStringLiteral("dc");
+		inline const QString kAc1 = QStringLiteral("ac1");
+		inline const QString kAc3 = QStringLiteral("ac3");
+		inline const QString kVoltage = QStringLiteral("voltage");
+		inline const QString kShortCircuitLimit = QStringLiteral("shortCircuitLimit");
+		inline const QString kPrimaryVoltage = QStringLiteral("primaryVoltage");
+		inline const QString kSecondaryVoltage = QStringLiteral("secondaryVoltage");
+		inline const QString kNormallyOpen = QStringLiteral("normallyOpen");
+		inline const QString kRatedVoltage = QStringLiteral("ratedVoltage");
+		inline const QString kPower = QStringLiteral("power");
+		inline const QString kTiming = QStringLiteral("timing");	// Coil: kNoTiming, kOnDelay, kOffDelay
+		inline const QString kNoTiming = QStringLiteral("none");
+		inline const QString kOnDelay = QStringLiteral("on-delay");
+		inline const QString kOffDelay = QStringLiteral("off-delay");
+		inline const QString kPreset = QStringLiteral("preset");
+		inline const QString kPullInThreshold = QStringLiteral("pullInThreshold");
+		inline const QString kDropOutThreshold = QStringLiteral("dropOutThreshold");
+		inline const QString kPullInDelay = QStringLiteral("pullInDelay");
+		inline const QString kDropOutDelay = QStringLiteral("dropOutDelay");
+		inline const QString kWindingResistance = QStringLiteral("windingResistance");
+
+		// Actions (02 section 4).
+		inline const QString kReset = QStringLiteral("reset");
+		inline const QString kSwitch = QStringLiteral("switch");
+		inline const QString kSwitchManual = QStringLiteral("switchManual");
+
+		// Signals (02 section 1).
+		inline const QString kTripped = QStringLiteral("tripped");
+		inline const QString kClosed = QStringLiteral("closed");
+		inline const QString kOn = QStringLiteral("on");
+		inline const QString kOutput = QStringLiteral("output");
+		inline const QString kProgress = QStringLiteral("progress");
+		inline const QString kWarning = QStringLiteral("warning");
+		inline const QString kSpeed = QStringLiteral("speed");
+		inline const QString kMode = QStringLiteral("mode");
+
+		// The one device command for now (02 section 5).
+		inline const QString kActuated = QStringLiteral("actuated");
+	}
+}

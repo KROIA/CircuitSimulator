@@ -1,0 +1,409 @@
+// @file TST_library.h
+// @brief Tests of the standard library and the examples (resources): parts against the web app, load and save, terminals.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include "tests/TST_file.h"
+#include "tests/TST_model.h"
+#include <QFile>
+
+namespace LibraryTestHelpers
+{
+	using namespace CircuitSimulator;
+
+	const QString kLibraryPath = QStringLiteral(":/library/electrical-basics.csim");
+	const QString kLatchPath = QStringLiteral(":/examples/latch.csim");
+	const QString kStarDeltaPath = QStringLiteral(":/examples/stardelta.csim");
+
+	// The library's parts and the examples' root blocks have name-based ids: stableId("pb_no") is the part
+	// of the web-app type `pb_no`.
+	inline QUuid stableId(const char* name)
+	{
+		static const QUuid space("3ed3a733-e2bd-4102-930a-40a957c35297");
+		return QUuid::createUuidV5(space, QString::fromLatin1(name));
+	}
+
+	inline QByteArray readAll(const QString& path)
+	{
+		QFile file(path);
+		return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+	}
+
+	inline Project loadOrEmpty(const QString& path)
+	{
+		Project project;
+		Diagnostic error;
+		loadProject(path, project, error);
+		return project;
+	}
+
+	// One part as in the web app's build(): web-app type, grid position, device tag ("" = no device), instance parameters.
+	struct PartAt
+	{
+		const char* type;
+		int x;
+		int y;
+		QString tag;
+		std::map<QString, ParameterValue> parameters = {};
+	};
+
+	// One straight wire from (x1, y1) to (x2, y2).
+	struct WireAt
+	{
+		int x1;
+		int y1;
+		int x2;
+		int y2;
+	};
+
+	// Like the web app's build(): a root block with one sheet holding the parts in list order (instance ids rise
+	// with it, which fixes the contact numbering) and the wires. A tag creates its device on first use; parts
+	// with the same tag share it. The used library parts are copied into the project.
+	inline Project buildCircuit(const Project& library, const std::vector<PartAt>& parts, const std::vector<WireAt>& wires,
+								const QUuid& rootId = QUuid::createUuid())
+	{
+		Project project;
+		project.root = rootId;
+		Definition root(Definition::Kind::Block, rootId);
+		root.name = { { "en", "Main" } };
+		const Id sheet = root.addSheet("Main");
+		std::map<QString, Id> devices;
+		for (const PartAt& part : parts)
+		{
+			if (const Definition* definition = library.definition(stableId(part.type)))
+				project.addDefinition(*definition);
+			Instance instance;
+			instance.definition = stableId(part.type);
+			instance.position = QPoint(part.x, part.y);
+			instance.parameters = part.parameters;
+			const Id id = root.addInstance(sheet, instance);
+			if (part.tag.isEmpty())
+				continue;
+			Id& device = devices[part.tag];
+			if (device == 0)
+				device = root.addDevice(part.tag);
+			root.setDevice(id, device);
+		}
+		for (const WireAt& wire : wires)
+			root.addWire(sheet, { {}, { QPoint(wire.x1, wire.y1), QPoint(wire.x2, wire.y2) } });
+		project.addDefinition(root);
+		return project;
+	}
+
+	// The web app's EXAMPLES.latch.
+	inline Project latch(const Project& library)
+	{
+		Project project = buildCircuit(library,
+			{ { "supply", 2, 10, "G1" }, { "pb_nc", 8, 7, "S1" }, { "pb_no", 8, 12, "S2" }, { "coil", 8, 17, "K1" }, { "no", 12, 12, "K1" },
+			  { "no", 18, 8, "K1" }, { "motor", 18, 15, "M1" }, { "no", 24, 8, "K1" }, { "ton", 24, 15, "T1" }, { "no", 30, 8, "T1" },
+			  { "lamp", 30, 15, "H1" } },
+			{ { 2, 8, 2, 4 }, { 2, 4, 30, 4 }, { 2, 12, 2, 20 }, { 2, 20, 30, 20 }, { 8, 4, 8, 5 }, { 8, 9, 8, 10 }, { 8, 10, 12, 10 },
+			  { 8, 14, 8, 15 }, { 8, 14, 12, 14 }, { 8, 19, 8, 20 }, { 18, 4, 18, 6 }, { 18, 10, 18, 13 }, { 18, 17, 18, 20 },
+			  { 24, 4, 24, 6 }, { 24, 10, 24, 13 }, { 24, 17, 24, 20 }, { 30, 4, 30, 6 }, { 30, 10, 30, 13 }, { 30, 17, 30, 20 } },
+			stableId("example:latch"));
+		project.definition(project.root)->name = { { "en", "24 V DC self-holding circuit" }, { "de", "Selbsthaltung 24 V DC" } };
+		return project;
+	}
+
+	// The web app's EXAMPLES.stardelta.
+	inline Project starDelta(const Project& library)
+	{
+		Project project = buildCircuit(library,
+			{ { "grid3", 2, 10, "X1" }, { "main3", 10, 20, "K1" }, { "main3", 20, 20, "K3" }, { "motor3yd", 10, 34, "M1" },
+			  { "main3", 10, 48, "K2" }, { "pb_nc", 34, 23, "S0" }, { "pb_no", 34, 28, "S1" }, { "no", 38, 28, "K1" },
+			  { "coil", 34, 46, "K1" }, { "ton", 42, 46, "T1", { { Keys::kPreset, 3.0 } } }, { "nc", 50, 35, "T1" },
+			  { "nc", 50, 40, "K3" }, { "coil", 50, 46, "K2" }, { "no", 58, 35, "T1" }, { "nc", 58, 40, "K2" },
+			  { "coil", 58, 46, "K3" }, { "supply", 28, 35, "G1" } },
+			{ // mains rails L1 L2 L3 N PE
+			  { 4, 6, 18, 6 }, { 4, 8, 20, 8 }, { 4, 10, 22, 10 }, { 4, 12, 24, 12 }, { 4, 14, 26, 14 },
+			  // K1 (mains contactor) -> U1 V1 W1
+			  { 8, 6, 8, 18 }, { 10, 8, 10, 18 }, { 12, 10, 12, 18 }, { 8, 22, 8, 32 }, { 10, 22, 10, 32 }, { 12, 22, 12, 32 },
+			  // K3 (delta) L1 L2 L3 -> W2 U2 V2
+			  { 18, 6, 18, 18 }, { 20, 8, 20, 18 }, { 22, 10, 22, 18 },
+			  { 18, 22, 18, 40 }, { 18, 40, 12, 40 }, { 12, 40, 12, 36 }, { 20, 22, 20, 42 }, { 20, 42, 8, 42 }, { 8, 42, 8, 36 },
+			  { 22, 22, 22, 44 }, { 22, 44, 10, 44 }, { 10, 44, 10, 36 },
+			  // K2 (star) shorts U2 V2 W2
+			  { 8, 46, 8, 42 }, { 10, 46, 10, 44 }, { 12, 46, 12, 40 }, { 8, 50, 12, 50 },
+			  // PE to motor
+			  { 26, 14, 26, 34 }, { 26, 34, 13, 34 },
+			  // control circuit 24 V DC from G1
+			  { 28, 33, 28, 20 }, { 28, 20, 34, 20 }, { 28, 37, 28, 50 }, { 28, 50, 34, 50 }, { 34, 20, 34, 21 }, { 34, 25, 34, 26 },
+			  { 34, 26, 38, 26 }, { 34, 30, 38, 30 }, { 34, 30, 34, 32 }, { 34, 32, 58, 32 },
+			  { 34, 32, 34, 44 }, { 34, 48, 34, 50 }, { 42, 32, 42, 44 }, { 42, 48, 42, 50 },
+			  { 50, 32, 50, 33 }, { 50, 37, 50, 38 }, { 50, 42, 50, 44 }, { 50, 48, 50, 50 },
+			  { 58, 32, 58, 33 }, { 58, 37, 58, 38 }, { 58, 42, 58, 44 }, { 58, 48, 58, 50 },
+			  { 34, 50, 58, 50 } },
+			stableId("example:stardelta"));
+		project.definition(project.root)->name = { { "en", "Star-delta starter (3~ motor)" }, { "de", "Stern-Dreieck-Anlauf (Motor 3~)" } };
+		return project;
+	}
+
+	// Every instance of every block names a definition that is in the project (no placeholder).
+	inline bool allDefinitionsPresent(const Project& project)
+	{
+		for (const auto& entry : project.definitions())
+			for (const Sheet& sheet : entry.second.sheets())
+				for (const Instance& instance : sheet.instances())
+					if (!project.definition(instance.definition))
+						return false;
+		return true;
+	}
+
+	inline std::string describe(const Diagnostic& error)
+	{
+		return (error.code + " " + error.arguments.join(' ')).toStdString();
+	}
+}
+
+class TST_library : public UnitTest::Test
+{
+	TEST_CLASS(TST_library)
+public:
+	TST_library()
+		: Test("TST_library")
+	{
+		ADD_TEST(TST_library::libraryLoads);
+		ADD_TEST(TST_library::partsMatchWebApp);
+		ADD_TEST(TST_library::tagLetters);
+		ADD_TEST(TST_library::libraryLoadSaveIsByteIdentical);
+		ADD_TEST(TST_library::examplesLoad);
+		ADD_TEST(TST_library::latchTerminalsMatchWebApp);
+	}
+
+private:
+	// A pin as the web app's SHAPES writes it: name, position in px (20 px per grid unit), designation.
+	struct WebPin
+	{
+		QString name;
+		int x;
+		int y;
+		QString designation;
+	};
+
+	static bool pinsAre(const CircuitSimulator::Definition* part, const std::vector<WebPin>& expected)
+	{
+		if (!part || part->pins().size() != expected.size())
+			return false;
+		for (std::size_t k = 0; k < expected.size(); ++k)
+		{
+			const CircuitSimulator::PinDecl& pin = part->pins()[k];
+			const WebPin& web = expected[k];
+			if (pin.name != web.name || pin.position != QPoint(web.x / 20, web.y / 20) || pin.designation != web.designation)
+				return false;
+		}
+		return true;
+	}
+
+	static CircuitSimulator::ParameterValue defaultOf(const CircuitSimulator::Definition* part, const QString& key)
+	{
+		const CircuitSimulator::ParameterDecl* decl = part ? part->parameter(key) : nullptr;
+		return decl ? decl->defaultValue : CircuitSimulator::ParameterValue(QStringLiteral("<missing>"));
+	}
+
+	static const CircuitSimulator::ActionDecl* actionOf(const CircuitSimulator::Definition* part, const QString& key)
+	{
+		if (part)
+			for (const CircuitSimulator::ActionDecl& action : part->actions)
+				if (action.key == key)
+					return &action;
+		return nullptr;
+	}
+
+	TEST_FUNCTION(libraryLoads)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		Project library;
+		Diagnostic error;
+		TEST_ASSERT_M(loadProject(kLibraryPath, library, error), describe(error));
+		TEST_COMPARE(library.definitions().size(), std::size_t(21));
+		const QStringList behaviours = { Keys::kSource, Keys::kEarth, Keys::kTransformer, Keys::kContact, Keys::kCoil, Keys::kLoad, Keys::kMotor3 };
+		for (const auto& entry : library.definitions())
+		{
+			const Definition& part = entry.second;
+			TEST_ASSERT(part.kind() == Definition::Kind::Part);
+			TEST_ASSERT(behaviours.contains(part.behaviour));
+			TEST_ASSERT(part.name.count("en") && part.name.count("de"));
+		}
+	}
+
+	TEST_FUNCTION(partsMatchWebApp)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+		using Kind = ActionSource::Kind;
+		using Mode = ActionSource::Mode;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		auto part = [&library](const char* type) { return library.definition(stableId(type)); };
+
+		// Pins: SHAPES of the web app.
+		TEST_ASSERT(pinsAre(part("grid3"), { { "L1", 40, -80, "L1" }, { "L2", 40, -40, "L2" }, { "L3", 40, 0, "L3" },
+											 { "N", 40, 40, "N" }, { "PE", 40, 80, "PE" } }));
+		TEST_ASSERT(pinsAre(part("tr3"), { { "1U", -40, -60, "1U" }, { "1V", 0, -60, "1V" }, { "1W", 40, -60, "1W" }, { "2U", -60, 60, "2U" },
+										   { "2V", -20, 60, "2V" }, { "2W", 20, 60, "2W" }, { "2N", 60, 60, "2N" } }));
+		TEST_ASSERT(pinsAre(part("main3"), { { "1", -40, -40, "1" }, { "2", -40, 40, "2" }, { "3", 0, -40, "3" },
+											 { "4", 0, 40, "4" }, { "5", 40, -40, "5" }, { "6", 40, 40, "6" } }));
+		TEST_ASSERT(pinsAre(part("motor3yd"), { { "U1", -40, -40, "U1" }, { "V1", 0, -40, "V1" }, { "W1", 40, -40, "W1" }, { "U2", -40, 40, "U2" },
+												{ "V2", 0, 40, "V2" }, { "W2", 40, 40, "W2" }, { "PE", 60, 0, "PE" } }));
+		TEST_ASSERT(pinsAre(part("coil"), { { "A1", 0, -40, "A1" }, { "A2", 0, 40, "A2" } }));
+		// Contacts have no default designation: they are numbered from the device (02 section 6).
+		TEST_ASSERT(pinsAre(part("pb_no"), { { "1", 0, -40, "" }, { "2", 0, 40, "" } }));
+		TEST_ASSERT(pinsAre(part("nc"), { { "1", 0, -40, "" }, { "2", 0, 40, "" } }));
+
+		// Defaults: DEFS of the web app, the coil thresholds and delays of T-012.
+		TEST_ASSERT(defaultOf(part("supply"), Keys::kVoltage) == ParameterValue(24.0));
+		TEST_ASSERT(defaultOf(part("tr1"), Keys::kPrimaryVoltage) == ParameterValue(230.0));
+		TEST_ASSERT(defaultOf(part("tr1"), Keys::kSecondaryVoltage) == ParameterValue(24.0));
+		TEST_ASSERT(defaultOf(part("tr3"), Keys::kSecondaryVoltage) == ParameterValue(400.0));
+		TEST_ASSERT(defaultOf(part("lamp"), Keys::kRatedVoltage) == ParameterValue(24.0));
+		TEST_ASSERT(defaultOf(part("tof"), Keys::kPreset) == ParameterValue(3.0));
+		TEST_ASSERT(defaultOf(part("ton"), Keys::kTiming) == ParameterValue(Keys::kOnDelay));
+		TEST_ASSERT(defaultOf(part("tof"), Keys::kTiming) == ParameterValue(Keys::kOffDelay));
+		TEST_ASSERT(defaultOf(part("pb_nc"), Keys::kNormallyOpen) == ParameterValue(false));
+		const Definition* coil = part("coil");
+		TEST_ASSERT(defaultOf(coil, Keys::kRatedVoltage) == ParameterValue(24.0));
+		TEST_ASSERT(defaultOf(coil, Keys::kTiming) == ParameterValue(Keys::kNoTiming));
+		TEST_ASSERT(defaultOf(coil, Keys::kPullInThreshold) == ParameterValue(0.7));
+		TEST_ASSERT(defaultOf(coil, Keys::kDropOutThreshold) == ParameterValue(0.5));
+		TEST_ASSERT(defaultOf(coil, Keys::kPullInDelay) == ParameterValue(0.015));
+		TEST_ASSERT(defaultOf(coil, Keys::kDropOutDelay) == ParameterValue(0.010));
+		TEST_ASSERT(coil && coil->parameter(Keys::kRatedVoltage)->exposure == Exposure::Editable);
+
+		// Actions and drives (02 sections 4 and 5).
+		const ActionDecl* follows = actionOf(part("no"), Keys::kSwitch);
+		TEST_ASSERT(follows && follows->required && follows->defaultBinding.size() == 1 && follows->defaultBinding[0].kind == Kind::Device);
+		const ActionDecl* noKey = actionOf(part("main3"), Keys::kSwitchManual);
+		TEST_ASSERT(noKey && noKey->defaultBinding.empty() && noKey->exposure == Exposure::Editable);
+		const ActionDecl* press = actionOf(part("pb_no"), Keys::kSwitchManual);
+		TEST_ASSERT(press && press->defaultBinding.size() == 1 && press->defaultBinding[0].kind == Kind::Mouse
+					&& press->defaultBinding[0].mode == Mode::Hold);
+		const ActionDecl* flip = actionOf(part("sw3"), Keys::kSwitchManual);
+		TEST_ASSERT(flip && flip->defaultBinding.size() == 1 && flip->defaultBinding[0].mode == Mode::Toggle);
+		TEST_ASSERT(actionOf(part("pb_no"), Keys::kSwitch) && !actionOf(part("pb_no"), Keys::kSwitch)->required);
+		TEST_ASSERT(part("pb_no") && part("pb_no")->drives == Keys::kSwitchManual);
+		TEST_ASSERT(part("sw_nc") && part("sw_nc")->drives == Keys::kSwitchManual);
+		TEST_ASSERT(part("ton") && part("ton")->drives == Keys::kOutput);
+		TEST_ASSERT(part("main3") && part("main3")->drives.isEmpty());
+		TEST_ASSERT(part("lamp") && part("lamp")->drives.isEmpty());
+	}
+
+	TEST_FUNCTION(tagLetters)
+	{
+		TEST_START;
+		using namespace LibraryTestHelpers;
+
+		// SN EN IEC 81346-2 class letters; the web app's letter in the comment. "to verify (C7)": not checked against the standard yet.
+		const std::vector<std::pair<const char*, const char*>> letters = {
+			{ "grid3", "X" },		// X; to verify (C7): mains infeed as a connection point
+			{ "grid1", "X" },		// X; to verify (C7)
+			{ "supply", "G" },		// G; to verify (C7): a power supply unit may be T (converting)
+			{ "earth", "" },		// none
+			{ "tr1", "T" },			// TR
+			{ "tr3", "T" },			// TR
+			{ "pb_no", "S" },		// S
+			{ "pb_nc", "S" },		// S
+			{ "sw_no", "S" },		// S
+			{ "sw_nc", "S" },		// S
+			{ "sw3", "Q" },			// Q
+			{ "coil", "Q" },		// K; to verify (C7): Q for a power contactor (C6), K for an auxiliary relay
+			{ "no", "" },			// K; no letter: starts unbound (02 section 5)
+			{ "nc", "" },			// K; no letter
+			{ "main3", "" },		// K; no letter
+			{ "ton", "K" },			// T; to verify (C7): timing relay
+			{ "tof", "K" },			// T; to verify (C7)
+			{ "lamp", "P" },		// H
+			{ "motor", "M" },		// M
+			{ "motor3", "M" },		// M
+			{ "motor3yd", "M" },	// M
+		};
+		const CircuitSimulator::Project library = loadOrEmpty(kLibraryPath);
+		for (const auto& [type, letter] : letters)
+		{
+			const CircuitSimulator::Definition* part = library.definition(stableId(type));
+			TEST_ASSERT_M(part && part->tagLetter == QLatin1String(letter), std::string("tag letter of ") + type);
+		}
+	}
+
+	TEST_FUNCTION(libraryLoadSaveIsByteIdentical)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FileTestHelpers;
+		using namespace LibraryTestHelpers;
+
+		const QByteArray expected = withCurrentVersion(readAll(kLibraryPath));
+		Project library;
+		Diagnostic error;
+		TEST_ASSERT_M(readProject(expected, library, error), describe(error));
+		const QByteArray written = writeProject(library);
+		TEST_ASSERT_M(written == expected, firstDifference(written, expected));
+	}
+
+	// Each example loads with every definition present and is exactly what latch() and starDelta() build from the library.
+	TEST_FUNCTION(examplesLoad)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FileTestHelpers;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(library) }, { kStarDeltaPath, starDelta(library) } };
+		for (const auto& [path, built] : examples)
+		{
+			Project example;
+			Diagnostic error;
+			TEST_ASSERT_M(loadProject(path, example, error), describe(error));
+			TEST_ASSERT(example.definition(example.root) != nullptr);
+			TEST_ASSERT(allDefinitionsPresent(example));
+			const QByteArray expected = withCurrentVersion(readAll(path));
+			const QByteArray written = writeProject(built);
+			TEST_ASSERT_M(written == expected, firstDifference(written, expected));
+		}
+	}
+
+	// The web app's pinNames() for every part of EXAMPLES.latch, in part order.
+	TEST_FUNCTION(latchTerminalsMatchWebApp)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const std::vector<QStringList> webApp = {
+			{ "L+", "M" },		// supply G1
+			{ "11", "12" },		// pb_nc S1
+			{ "13", "14" },		// pb_no S2
+			{ "A1", "A2" },		// coil K1
+			{ "13", "14" },		// no K1
+			{ "23", "24" },		// no K1
+			{ "1", "2" },		// motor M1
+			{ "33", "34" },		// no K1
+			{ "A1", "A2" },		// ton T1
+			{ "17", "18" },		// no T1: driven by a timer
+			{ "X1", "X2" },		// lamp H1
+		};
+		const Project circuit = loadOrEmpty(kLatchPath);
+		const Definition* root = circuit.definition(circuit.root);
+		TEST_ASSERT(root && root->sheets().size() == 1);
+		if (!root || root->sheets().size() != 1)
+			return;
+		const std::vector<Instance>& instances = root->sheets().front().instances();
+		TEST_COMPARE(instances.size(), webApp.size());
+		for (std::size_t k = 0; k < instances.size() && k < webApp.size(); ++k)
+		{
+			QStringList shown;
+			if (const Definition* part = circuit.definition(instances[k].definition))
+				for (const PinDecl& pin : part->pins())
+					shown << root->terminal(circuit, { instances[k].id(), pin.id() });
+			TEST_ASSERT_M(shown == webApp[k], "part " + std::to_string(k + 1) + ": " + shown.join(' ').toStdString());
+		}
+	}
+};
+
+TEST_INSTANTIATE(TST_library);
+

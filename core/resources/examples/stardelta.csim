@@ -1,0 +1,1185 @@
+{
+    "definitions": [
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": true
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "",
+            "id": "0851a98f-c79d-5ff2-881b-035d11a1f750",
+            "kind": "part",
+            "name": {
+                "de": "Hilfskontakt Schliesser",
+                "en": "Aux contact NO"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Coil",
+            "drives": "output",
+            "id": "1410d0ad-08bc-54da-8118-09f866f5b249",
+            "kind": "part",
+            "name": {
+                "de": "Schütz- / Relaisspule",
+                "en": "Contactor / relay coil"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage"
+                },
+                {
+                    "default": 4,
+                    "exposure": "readOnly",
+                    "key": "power"
+                },
+                {
+                    "default": "none",
+                    "exposure": "readOnly",
+                    "key": "timing"
+                },
+                {
+                    "default": 0,
+                    "exposure": "hidden",
+                    "key": "preset"
+                },
+                {
+                    "default": 0.7,
+                    "exposure": "readOnly",
+                    "key": "pullInThreshold"
+                },
+                {
+                    "default": 0.5,
+                    "exposure": "readOnly",
+                    "key": "dropOutThreshold"
+                },
+                {
+                    "default": 0.015,
+                    "exposure": "readOnly",
+                    "key": "pullInDelay"
+                },
+                {
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "dropOutDelay"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "A1",
+                    "id": 1,
+                    "name": "A1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "A2",
+                    "id": 2,
+                    "name": "A2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "Q"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "switchManual",
+            "id": "2a000b75-15d1-56ee-8396-ded8e8cd261c",
+            "kind": "part",
+            "name": {
+                "de": "Taster Öffner",
+                "en": "Pushbutton NC"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": false,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "drives": "",
+            "id": "4b09b051-b238-513a-9539-39ffd9d43662",
+            "kind": "part",
+            "name": {
+                "de": "Gleichspannungsquelle",
+                "en": "DC supply"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": "dc",
+                    "exposure": "readOnly",
+                    "key": "kind"
+                },
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "voltage"
+                },
+                {
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L+",
+                    "id": 1,
+                    "name": "L+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "M",
+                    "id": 2,
+                    "name": "M",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "G"
+        },
+        {
+            "actions": [
+            ],
+            "devices": [
+                {
+                    "id": 3,
+                    "tag": "X1"
+                },
+                {
+                    "id": 5,
+                    "tag": "K1"
+                },
+                {
+                    "id": 7,
+                    "tag": "K3"
+                },
+                {
+                    "id": 9,
+                    "tag": "M1"
+                },
+                {
+                    "id": 11,
+                    "tag": "K2"
+                },
+                {
+                    "id": 13,
+                    "tag": "S0"
+                },
+                {
+                    "id": 15,
+                    "tag": "S1"
+                },
+                {
+                    "id": 19,
+                    "tag": "T1"
+                },
+                {
+                    "id": 27,
+                    "tag": "G1"
+                }
+            ],
+            "id": "5a274a3d-5c4e-5385-afb7-73e4e23b2ffb",
+            "kind": "block",
+            "name": {
+                "de": "Stern-Dreieck-Anlauf (Motor 3~)",
+                "en": "Star-delta starter (3~ motor)"
+            },
+            "nextId": 80,
+            "parameters": [
+            ],
+            "sheets": [
+                {
+                    "id": 1,
+                    "instances": [
+                        {
+                            "actions": {
+                            },
+                            "definition": "c1cc93bc-a863-5e40-8b0c-f91219ff4e77",
+                            "device": 3,
+                            "id": 2,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 2,
+                            "y": 10
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "b15eef73-2555-50d4-baba-d04c7acce62d",
+                            "device": 5,
+                            "id": 4,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 10,
+                            "y": 20
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "b15eef73-2555-50d4-baba-d04c7acce62d",
+                            "device": 7,
+                            "id": 6,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 20,
+                            "y": 20
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e",
+                            "device": 9,
+                            "id": 8,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 10,
+                            "y": 34
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "b15eef73-2555-50d4-baba-d04c7acce62d",
+                            "device": 11,
+                            "id": 10,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 10,
+                            "y": 48
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "2a000b75-15d1-56ee-8396-ded8e8cd261c",
+                            "device": 13,
+                            "id": 12,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 34,
+                            "y": 23
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "bcdeff93-a58a-5773-b4ca-d4e99aea198d",
+                            "device": 15,
+                            "id": 14,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 34,
+                            "y": 28
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "0851a98f-c79d-5ff2-881b-035d11a1f750",
+                            "device": 5,
+                            "id": 16,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 38,
+                            "y": 28
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "1410d0ad-08bc-54da-8118-09f866f5b249",
+                            "device": 5,
+                            "id": 17,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 34,
+                            "y": 46
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "f415e688-4179-578d-88d0-9e22a1376eae",
+                            "device": 19,
+                            "id": 18,
+                            "mirrored": false,
+                            "parameters": {
+                                "preset": 3
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 42,
+                            "y": 46
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "f318a0dd-2d56-5007-ae2b-c5bc2a3a8a3c",
+                            "device": 19,
+                            "id": 20,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 50,
+                            "y": 35
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "f318a0dd-2d56-5007-ae2b-c5bc2a3a8a3c",
+                            "device": 7,
+                            "id": 21,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 50,
+                            "y": 40
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "1410d0ad-08bc-54da-8118-09f866f5b249",
+                            "device": 11,
+                            "id": 22,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 50,
+                            "y": 46
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "0851a98f-c79d-5ff2-881b-035d11a1f750",
+                            "device": 19,
+                            "id": 23,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 58,
+                            "y": 35
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "f318a0dd-2d56-5007-ae2b-c5bc2a3a8a3c",
+                            "device": 11,
+                            "id": 24,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 58,
+                            "y": 40
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "1410d0ad-08bc-54da-8118-09f866f5b249",
+                            "device": 7,
+                            "id": 25,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 58,
+                            "y": 46
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "4b09b051-b238-513a-9539-39ffd9d43662",
+                            "device": 27,
+                            "id": 26,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 28,
+                            "y": 35
+                        }
+                    ],
+                    "name": "Main",
+                    "wires": [
+                        {
+                            "id": 28,
+                            "points": "4,6 18,6"
+                        },
+                        {
+                            "id": 29,
+                            "points": "4,8 20,8"
+                        },
+                        {
+                            "id": 30,
+                            "points": "4,10 22,10"
+                        },
+                        {
+                            "id": 31,
+                            "points": "4,12 24,12"
+                        },
+                        {
+                            "id": 32,
+                            "points": "4,14 26,14"
+                        },
+                        {
+                            "id": 33,
+                            "points": "8,6 8,18"
+                        },
+                        {
+                            "id": 34,
+                            "points": "10,8 10,18"
+                        },
+                        {
+                            "id": 35,
+                            "points": "12,10 12,18"
+                        },
+                        {
+                            "id": 36,
+                            "points": "8,22 8,32"
+                        },
+                        {
+                            "id": 37,
+                            "points": "10,22 10,32"
+                        },
+                        {
+                            "id": 38,
+                            "points": "12,22 12,32"
+                        },
+                        {
+                            "id": 39,
+                            "points": "18,6 18,18"
+                        },
+                        {
+                            "id": 40,
+                            "points": "20,8 20,18"
+                        },
+                        {
+                            "id": 41,
+                            "points": "22,10 22,18"
+                        },
+                        {
+                            "id": 42,
+                            "points": "18,22 18,40"
+                        },
+                        {
+                            "id": 43,
+                            "points": "18,40 12,40"
+                        },
+                        {
+                            "id": 44,
+                            "points": "12,40 12,36"
+                        },
+                        {
+                            "id": 45,
+                            "points": "20,22 20,42"
+                        },
+                        {
+                            "id": 46,
+                            "points": "20,42 8,42"
+                        },
+                        {
+                            "id": 47,
+                            "points": "8,42 8,36"
+                        },
+                        {
+                            "id": 48,
+                            "points": "22,22 22,44"
+                        },
+                        {
+                            "id": 49,
+                            "points": "22,44 10,44"
+                        },
+                        {
+                            "id": 50,
+                            "points": "10,44 10,36"
+                        },
+                        {
+                            "id": 51,
+                            "points": "8,46 8,42"
+                        },
+                        {
+                            "id": 52,
+                            "points": "10,46 10,44"
+                        },
+                        {
+                            "id": 53,
+                            "points": "12,46 12,40"
+                        },
+                        {
+                            "id": 54,
+                            "points": "8,50 12,50"
+                        },
+                        {
+                            "id": 55,
+                            "points": "26,14 26,34"
+                        },
+                        {
+                            "id": 56,
+                            "points": "26,34 13,34"
+                        },
+                        {
+                            "id": 57,
+                            "points": "28,33 28,20"
+                        },
+                        {
+                            "id": 58,
+                            "points": "28,20 34,20"
+                        },
+                        {
+                            "id": 59,
+                            "points": "28,37 28,50"
+                        },
+                        {
+                            "id": 60,
+                            "points": "28,50 34,50"
+                        },
+                        {
+                            "id": 61,
+                            "points": "34,20 34,21"
+                        },
+                        {
+                            "id": 62,
+                            "points": "34,25 34,26"
+                        },
+                        {
+                            "id": 63,
+                            "points": "34,26 38,26"
+                        },
+                        {
+                            "id": 64,
+                            "points": "34,30 38,30"
+                        },
+                        {
+                            "id": 65,
+                            "points": "34,30 34,32"
+                        },
+                        {
+                            "id": 66,
+                            "points": "34,32 58,32"
+                        },
+                        {
+                            "id": 67,
+                            "points": "34,32 34,44"
+                        },
+                        {
+                            "id": 68,
+                            "points": "34,48 34,50"
+                        },
+                        {
+                            "id": 69,
+                            "points": "42,32 42,44"
+                        },
+                        {
+                            "id": 70,
+                            "points": "42,48 42,50"
+                        },
+                        {
+                            "id": 71,
+                            "points": "50,32 50,33"
+                        },
+                        {
+                            "id": 72,
+                            "points": "50,37 50,38"
+                        },
+                        {
+                            "id": 73,
+                            "points": "50,42 50,44"
+                        },
+                        {
+                            "id": 74,
+                            "points": "50,48 50,50"
+                        },
+                        {
+                            "id": 75,
+                            "points": "58,32 58,33"
+                        },
+                        {
+                            "id": 76,
+                            "points": "58,37 58,38"
+                        },
+                        {
+                            "id": 77,
+                            "points": "58,42 58,44"
+                        },
+                        {
+                            "id": 78,
+                            "points": "58,48 58,50"
+                        },
+                        {
+                            "id": 79,
+                            "points": "34,50 58,50"
+                        }
+                    ]
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Motor3",
+            "drives": "",
+            "id": "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e",
+            "kind": "part",
+            "name": {
+                "de": "Motor 3~ Y/Δ (6 Klemmen)",
+                "en": "Motor 3~ Y/Δ (6 terminals)"
+            },
+            "nextId": 8,
+            "parameters": [
+                {
+                    "default": 320,
+                    "exposure": "readOnly",
+                    "key": "windingResistance"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "U1",
+                    "id": 1,
+                    "name": "U1",
+                    "x": -2,
+                    "y": -2
+                },
+                {
+                    "designation": "V1",
+                    "id": 2,
+                    "name": "V1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "W1",
+                    "id": 3,
+                    "name": "W1",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "U2",
+                    "id": 4,
+                    "name": "U2",
+                    "x": -2,
+                    "y": 2
+                },
+                {
+                    "designation": "V2",
+                    "id": 5,
+                    "name": "V2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "W2",
+                    "id": 6,
+                    "name": "W2",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "PE",
+                    "id": 7,
+                    "name": "PE",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "tagLetter": "M"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": true
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "",
+            "id": "b15eef73-2555-50d4-baba-d04c7acce62d",
+            "kind": "part",
+            "name": {
+                "de": "Hauptkontakte 3-polig",
+                "en": "Main contacts 3-pole"
+            },
+            "nextId": 7,
+            "parameters": [
+                {
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": -2,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": -2,
+                    "y": 2
+                },
+                {
+                    "designation": "3",
+                    "id": 3,
+                    "name": "3",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "4",
+                    "id": 4,
+                    "name": "4",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "5",
+                    "id": 5,
+                    "name": "5",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "6",
+                    "id": 6,
+                    "name": "6",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "switchManual",
+            "id": "bcdeff93-a58a-5773-b4ca-d4e99aea198d",
+            "kind": "part",
+            "name": {
+                "de": "Taster Schliesser",
+                "en": "Pushbutton NO"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "drives": "",
+            "id": "c1cc93bc-a863-5e40-8b0c-f91219ff4e77",
+            "kind": "part",
+            "name": {
+                "de": "Netz 3/N/PE 400/230 V",
+                "en": "Mains 3/N/PE 400/230 V"
+            },
+            "nextId": 6,
+            "parameters": [
+                {
+                    "default": "ac3",
+                    "exposure": "readOnly",
+                    "key": "kind"
+                },
+                {
+                    "default": 400,
+                    "exposure": "readOnly",
+                    "key": "voltage"
+                },
+                {
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L1",
+                    "id": 1,
+                    "name": "L1",
+                    "x": 2,
+                    "y": -4
+                },
+                {
+                    "designation": "L2",
+                    "id": 2,
+                    "name": "L2",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "L3",
+                    "id": 3,
+                    "name": "L3",
+                    "x": 2,
+                    "y": 0
+                },
+                {
+                    "designation": "N",
+                    "id": 4,
+                    "name": "N",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "PE",
+                    "id": 5,
+                    "name": "PE",
+                    "x": 2,
+                    "y": 4
+                }
+            ],
+            "tagLetter": "X"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": true
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "",
+            "id": "f318a0dd-2d56-5007-ae2b-c5bc2a3a8a3c",
+            "kind": "part",
+            "name": {
+                "de": "Hilfskontakt Öffner",
+                "en": "Aux contact NC"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": false,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Coil",
+            "drives": "output",
+            "id": "f415e688-4179-578d-88d0-9e22a1376eae",
+            "kind": "part",
+            "name": {
+                "de": "Zeitrelais anzugsverzögert",
+                "en": "Timer on-delay"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage"
+                },
+                {
+                    "default": 4,
+                    "exposure": "readOnly",
+                    "key": "power"
+                },
+                {
+                    "default": "on-delay",
+                    "exposure": "readOnly",
+                    "key": "timing"
+                },
+                {
+                    "default": 3,
+                    "exposure": "editable",
+                    "key": "preset"
+                },
+                {
+                    "default": 0.7,
+                    "exposure": "readOnly",
+                    "key": "pullInThreshold"
+                },
+                {
+                    "default": 0.5,
+                    "exposure": "readOnly",
+                    "key": "dropOutThreshold"
+                },
+                {
+                    "default": 0.015,
+                    "exposure": "readOnly",
+                    "key": "pullInDelay"
+                },
+                {
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "dropOutDelay"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "A1",
+                    "id": 1,
+                    "name": "A1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "A2",
+                    "id": 2,
+                    "name": "A2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "K"
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 1,
+    "root": "5a274a3d-5c4e-5385-afb7-73e4e23b2ffb",
+    "writtenBy": "0.0.0"
+}

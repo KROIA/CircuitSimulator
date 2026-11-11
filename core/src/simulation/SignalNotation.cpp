@@ -1,23 +1,22 @@
 // @file SignalNotation.cpp
 // @brief Signal notation: text to ids and back (03-simulation-engine, section 6).
 #include "simulation/SignalNotation.h"
+#include "model/Keys.h"
 
 namespace CircuitSimulator
 {
 	namespace
 	{
-		const QString kActuated = QStringLiteral("actuated");	// the one device command for now (02 section 5)
-
 		// ponytail: signal names per behaviour key copied from 02 section 1; read them from the behaviours once they
 		// declare them (T-015, T-016).
 		bool behaviourHasSignal(const QString& behaviour, const QString& name)
 		{
 			static const std::map<QString, QStringList> signalsOf = {
-				{ QStringLiteral("Source"), { QStringLiteral("tripped") } },
-				{ QStringLiteral("Contact"), { QStringLiteral("closed") } },
-				{ QStringLiteral("Coil"), { QStringLiteral("on"), QStringLiteral("output"), QStringLiteral("progress") } },
-				{ QStringLiteral("Load"), { QStringLiteral("on"), QStringLiteral("warning") } },
-				{ QStringLiteral("Motor3"), { QStringLiteral("on"), QStringLiteral("speed"), QStringLiteral("mode"), QStringLiteral("warning") } },
+				{ Keys::kSource, { Keys::kTripped } },
+				{ Keys::kContact, { Keys::kClosed } },
+				{ Keys::kCoil, { Keys::kOn, Keys::kOutput, Keys::kProgress } },
+				{ Keys::kLoad, { Keys::kOn, Keys::kWarning } },
+				{ Keys::kMotor3, { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning } },
 			};
 			const auto it = signalsOf.find(behaviour);
 			return it != signalsOf.end() && it->second.contains(name);
@@ -187,7 +186,7 @@ namespace CircuitSimulator
 			return fail(name, {});
 
 		// 2. Device command.
-		if (device != 0 && name == kActuated)
+		if (device != 0 && name == Keys::kActuated)
 		{
 			result.ref.kind = SignalRef::Kind::Command;
 			result.ref.device = device;

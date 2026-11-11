@@ -6,6 +6,7 @@
 #include "tests/TST_edit.h"
 #include "tests/TST_file.h"
 #include "tests/TST_includeRule.h"
+#include "tests/TST_library.h"
 #include "tests/TST_model.h"
 #include "tests/TST_networkSolver.h"
 #include "tests/TST_signalNotation.h"

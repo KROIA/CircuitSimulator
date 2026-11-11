@@ -1,0 +1,1287 @@
+{
+    "definitions": [
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": true
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "",
+            "id": "0851a98f-c79d-5ff2-881b-035d11a1f750",
+            "kind": "part",
+            "name": {
+                "de": "Hilfskontakt Schliesser",
+                "en": "Aux contact NO"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Coil",
+            "drives": "output",
+            "id": "1410d0ad-08bc-54da-8118-09f866f5b249",
+            "kind": "part",
+            "name": {
+                "de": "Schütz- / Relaisspule",
+                "en": "Contactor / relay coil"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage"
+                },
+                {
+                    "default": 4,
+                    "exposure": "readOnly",
+                    "key": "power"
+                },
+                {
+                    "default": "none",
+                    "exposure": "readOnly",
+                    "key": "timing"
+                },
+                {
+                    "default": 0,
+                    "exposure": "hidden",
+                    "key": "preset"
+                },
+                {
+                    "default": 0.7,
+                    "exposure": "readOnly",
+                    "key": "pullInThreshold"
+                },
+                {
+                    "default": 0.5,
+                    "exposure": "readOnly",
+                    "key": "dropOutThreshold"
+                },
+                {
+                    "default": 0.015,
+                    "exposure": "readOnly",
+                    "key": "pullInDelay"
+                },
+                {
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "dropOutDelay"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "A1",
+                    "id": 1,
+                    "name": "A1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "A2",
+                    "id": 2,
+                    "name": "A2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "Q"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Earth",
+            "drives": "",
+            "id": "1be89187-d939-5169-a9ab-1d018ad736dc",
+            "kind": "part",
+            "name": {
+                "de": "Erde (PE)",
+                "en": "Earth (PE)"
+            },
+            "nextId": 2,
+            "parameters": [
+            ],
+            "pins": [
+                {
+                    "designation": "PE",
+                    "id": 1,
+                    "name": "PE",
+                    "x": 0,
+                    "y": -2
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "switchManual",
+            "id": "2a000b75-15d1-56ee-8396-ded8e8cd261c",
+            "kind": "part",
+            "name": {
+                "de": "Taster Öffner",
+                "en": "Pushbutton NC"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": false,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "drives": "",
+            "id": "4b09b051-b238-513a-9539-39ffd9d43662",
+            "kind": "part",
+            "name": {
+                "de": "Gleichspannungsquelle",
+                "en": "DC supply"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": "dc",
+                    "exposure": "readOnly",
+                    "key": "kind"
+                },
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "voltage"
+                },
+                {
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L+",
+                    "id": 1,
+                    "name": "L+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "M",
+                    "id": 2,
+                    "name": "M",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "G"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Transformer",
+            "drives": "",
+            "id": "59b8945e-17c0-5504-be7e-dd1d3464339c",
+            "kind": "part",
+            "name": {
+                "de": "Transformator 1~",
+                "en": "Transformer 1~"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "default": 230,
+                    "exposure": "editable",
+                    "key": "primaryVoltage"
+                },
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "secondaryVoltage"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1U1",
+                    "id": 1,
+                    "name": "1U1",
+                    "x": -1,
+                    "y": -3
+                },
+                {
+                    "designation": "1U2",
+                    "id": 2,
+                    "name": "1U2",
+                    "x": 1,
+                    "y": -3
+                },
+                {
+                    "designation": "2U1",
+                    "id": 3,
+                    "name": "2U1",
+                    "x": -1,
+                    "y": 3
+                },
+                {
+                    "designation": "2U2",
+                    "id": 4,
+                    "name": "2U2",
+                    "x": 1,
+                    "y": 3
+                }
+            ],
+            "tagLetter": "T"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Transformer",
+            "drives": "",
+            "id": "64ef16b6-7f75-5bf7-b07d-1c78edd387d9",
+            "kind": "part",
+            "name": {
+                "de": "Transformator 3~ (Yyn)",
+                "en": "Transformer 3~ (Yyn)"
+            },
+            "nextId": 8,
+            "parameters": [
+                {
+                    "default": 400,
+                    "exposure": "editable",
+                    "key": "primaryVoltage"
+                },
+                {
+                    "default": 400,
+                    "exposure": "editable",
+                    "key": "secondaryVoltage"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1U",
+                    "id": 1,
+                    "name": "1U",
+                    "x": -2,
+                    "y": -3
+                },
+                {
+                    "designation": "1V",
+                    "id": 2,
+                    "name": "1V",
+                    "x": 0,
+                    "y": -3
+                },
+                {
+                    "designation": "1W",
+                    "id": 3,
+                    "name": "1W",
+                    "x": 2,
+                    "y": -3
+                },
+                {
+                    "designation": "2U",
+                    "id": 4,
+                    "name": "2U",
+                    "x": -3,
+                    "y": 3
+                },
+                {
+                    "designation": "2V",
+                    "id": 5,
+                    "name": "2V",
+                    "x": -1,
+                    "y": 3
+                },
+                {
+                    "designation": "2W",
+                    "id": 6,
+                    "name": "2W",
+                    "x": 1,
+                    "y": 3
+                },
+                {
+                    "designation": "2N",
+                    "id": 7,
+                    "name": "2N",
+                    "x": 3,
+                    "y": 3
+                }
+            ],
+            "tagLetter": "T"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "drives": "",
+            "id": "6dc0010d-51ae-5bce-aec9-c01012c95513",
+            "kind": "part",
+            "name": {
+                "de": "Netz 1/N/PE 230 V",
+                "en": "Mains 1/N/PE 230 V"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "default": "ac1",
+                    "exposure": "readOnly",
+                    "key": "kind"
+                },
+                {
+                    "default": 230,
+                    "exposure": "readOnly",
+                    "key": "voltage"
+                },
+                {
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L",
+                    "id": 1,
+                    "name": "L",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "N",
+                    "id": 2,
+                    "name": "N",
+                    "x": 2,
+                    "y": 0
+                },
+                {
+                    "designation": "PE",
+                    "id": 3,
+                    "name": "PE",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "X"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Load",
+            "drives": "",
+            "id": "76be6b17-8096-53d4-bd53-6a2a5777b27a",
+            "kind": "part",
+            "name": {
+                "de": "Meldeleuchte",
+                "en": "Lamp"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage"
+                },
+                {
+                    "default": 3,
+                    "exposure": "readOnly",
+                    "key": "power"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "X1",
+                    "id": 1,
+                    "name": "X1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "X2",
+                    "id": 2,
+                    "name": "X2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Coil",
+            "drives": "output",
+            "id": "7e1600ed-9992-55f5-90c0-1c4b8afb030c",
+            "kind": "part",
+            "name": {
+                "de": "Zeitrelais abfallverzögert",
+                "en": "Timer off-delay"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage"
+                },
+                {
+                    "default": 4,
+                    "exposure": "readOnly",
+                    "key": "power"
+                },
+                {
+                    "default": "off-delay",
+                    "exposure": "readOnly",
+                    "key": "timing"
+                },
+                {
+                    "default": 3,
+                    "exposure": "editable",
+                    "key": "preset"
+                },
+                {
+                    "default": 0.7,
+                    "exposure": "readOnly",
+                    "key": "pullInThreshold"
+                },
+                {
+                    "default": 0.5,
+                    "exposure": "readOnly",
+                    "key": "dropOutThreshold"
+                },
+                {
+                    "default": 0.015,
+                    "exposure": "readOnly",
+                    "key": "pullInDelay"
+                },
+                {
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "dropOutDelay"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "A1",
+                    "id": 1,
+                    "name": "A1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "A2",
+                    "id": 2,
+                    "name": "A2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "toggle"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "switchManual",
+            "id": "88e1b01f-f84b-5280-be7b-db0183fbe504",
+            "kind": "part",
+            "name": {
+                "de": "Schalter Öffner",
+                "en": "Switch NC"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": false,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Motor3",
+            "drives": "",
+            "id": "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e",
+            "kind": "part",
+            "name": {
+                "de": "Motor 3~ Y/Δ (6 Klemmen)",
+                "en": "Motor 3~ Y/Δ (6 terminals)"
+            },
+            "nextId": 8,
+            "parameters": [
+                {
+                    "default": 320,
+                    "exposure": "readOnly",
+                    "key": "windingResistance"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "U1",
+                    "id": 1,
+                    "name": "U1",
+                    "x": -2,
+                    "y": -2
+                },
+                {
+                    "designation": "V1",
+                    "id": 2,
+                    "name": "V1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "W1",
+                    "id": 3,
+                    "name": "W1",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "U2",
+                    "id": 4,
+                    "name": "U2",
+                    "x": -2,
+                    "y": 2
+                },
+                {
+                    "designation": "V2",
+                    "id": 5,
+                    "name": "V2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "W2",
+                    "id": 6,
+                    "name": "W2",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "PE",
+                    "id": 7,
+                    "name": "PE",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "tagLetter": "M"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": true
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "",
+            "id": "b15eef73-2555-50d4-baba-d04c7acce62d",
+            "kind": "part",
+            "name": {
+                "de": "Hauptkontakte 3-polig",
+                "en": "Main contacts 3-pole"
+            },
+            "nextId": 7,
+            "parameters": [
+                {
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": -2,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": -2,
+                    "y": 2
+                },
+                {
+                    "designation": "3",
+                    "id": 3,
+                    "name": "3",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "4",
+                    "id": 4,
+                    "name": "4",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "5",
+                    "id": 5,
+                    "name": "5",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "6",
+                    "id": 6,
+                    "name": "6",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "switchManual",
+            "id": "bcdeff93-a58a-5773-b4ca-d4e99aea198d",
+            "kind": "part",
+            "name": {
+                "de": "Taster Schliesser",
+                "en": "Pushbutton NO"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "toggle"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "switchManual",
+            "id": "bdd1aa7c-137c-518e-b17d-21b73daf42ed",
+            "kind": "part",
+            "name": {
+                "de": "Schalter Schliesser",
+                "en": "Switch NO"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Load",
+            "drives": "",
+            "id": "bec06456-8384-5d27-a455-ed51c254350a",
+            "kind": "part",
+            "name": {
+                "de": "Motor DC / 1~",
+                "en": "Motor DC / 1~"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage"
+                },
+                {
+                    "default": 60,
+                    "exposure": "readOnly",
+                    "key": "power"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "M"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "drives": "",
+            "id": "c1cc93bc-a863-5e40-8b0c-f91219ff4e77",
+            "kind": "part",
+            "name": {
+                "de": "Netz 3/N/PE 400/230 V",
+                "en": "Mains 3/N/PE 400/230 V"
+            },
+            "nextId": 6,
+            "parameters": [
+                {
+                    "default": "ac3",
+                    "exposure": "readOnly",
+                    "key": "kind"
+                },
+                {
+                    "default": 400,
+                    "exposure": "readOnly",
+                    "key": "voltage"
+                },
+                {
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L1",
+                    "id": 1,
+                    "name": "L1",
+                    "x": 2,
+                    "y": -4
+                },
+                {
+                    "designation": "L2",
+                    "id": 2,
+                    "name": "L2",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "L3",
+                    "id": 3,
+                    "name": "L3",
+                    "x": 2,
+                    "y": 0
+                },
+                {
+                    "designation": "N",
+                    "id": 4,
+                    "name": "N",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "PE",
+                    "id": 5,
+                    "name": "PE",
+                    "x": 2,
+                    "y": 4
+                }
+            ],
+            "tagLetter": "X"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Motor3",
+            "drives": "",
+            "id": "e5cfa0ec-cd41-5d40-a2e9-9b1d889a97eb",
+            "kind": "part",
+            "name": {
+                "de": "Motor 3~ (U V W)",
+                "en": "Motor 3~ (U V W)"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "default": 320,
+                    "exposure": "readOnly",
+                    "key": "windingResistance"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "U",
+                    "id": 1,
+                    "name": "U",
+                    "x": -2,
+                    "y": -2
+                },
+                {
+                    "designation": "V",
+                    "id": 2,
+                    "name": "V",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "W",
+                    "id": 3,
+                    "name": "W",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "PE",
+                    "id": 4,
+                    "name": "PE",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "tagLetter": "M"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": true
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "",
+            "id": "f318a0dd-2d56-5007-ae2b-c5bc2a3a8a3c",
+            "kind": "part",
+            "name": {
+                "de": "Hilfskontakt Öffner",
+                "en": "Aux contact NC"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": false,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Coil",
+            "drives": "output",
+            "id": "f415e688-4179-578d-88d0-9e22a1376eae",
+            "kind": "part",
+            "name": {
+                "de": "Zeitrelais anzugsverzögert",
+                "en": "Timer on-delay"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage"
+                },
+                {
+                    "default": 4,
+                    "exposure": "readOnly",
+                    "key": "power"
+                },
+                {
+                    "default": "on-delay",
+                    "exposure": "readOnly",
+                    "key": "timing"
+                },
+                {
+                    "default": 3,
+                    "exposure": "editable",
+                    "key": "preset"
+                },
+                {
+                    "default": 0.7,
+                    "exposure": "readOnly",
+                    "key": "pullInThreshold"
+                },
+                {
+                    "default": 0.5,
+                    "exposure": "readOnly",
+                    "key": "dropOutThreshold"
+                },
+                {
+                    "default": 0.015,
+                    "exposure": "readOnly",
+                    "key": "pullInDelay"
+                },
+                {
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "dropOutDelay"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "A1",
+                    "id": 1,
+                    "name": "A1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "A2",
+                    "id": 2,
+                    "name": "A2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "toggle"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "drives": "switchManual",
+            "id": "fc8faa10-c7b8-58e7-84ba-8a8474c8dec3",
+            "kind": "part",
+            "name": {
+                "de": "Hauptschalter 3-polig",
+                "en": "Main switch 3-pole"
+            },
+            "nextId": 7,
+            "parameters": [
+                {
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": -2,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": -2,
+                    "y": 2
+                },
+                {
+                    "designation": "3",
+                    "id": 3,
+                    "name": "3",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "4",
+                    "id": 4,
+                    "name": "4",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "5",
+                    "id": 5,
+                    "name": "5",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "6",
+                    "id": 6,
+                    "name": "6",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "Q"
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 1,
+    "root": "00000000-0000-0000-0000-000000000000",
+    "writtenBy": "0.0.0"
+}
