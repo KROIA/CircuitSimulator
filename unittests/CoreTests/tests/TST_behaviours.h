@@ -244,9 +244,11 @@ private:
 		const Project project = buildCircuit(loadOrEmpty(kLibraryPath), { { "grid1", 0, 10, "X1" }, { "tr1", 11, 10, "T1" }, { "lamp", 10, 17, "H1" } }, wires);
 		Simulation simulation(compiled(project));
 		simulation.advance(0.002);
-		// The floating secondary sits only near the reference (anchor 1e7 ohm against GMIN at every node, as in the
-		// web app), so the 24 V show in the lamp current, not in its pin potentials.
+		// The secondary is anchored at 2U2 and carries no GMIN (I-002): its pins read 24 V and 0 V against the reference.
 		TEST_ASSERT(flag(simulation, project, "H1.on"));
+		TEST_COMPARE_F(number(simulation, project, "H1.X1"), 24.0, 0.24);
+		TEST_COMPARE_F(number(simulation, project, "H1.X2"), 0.0, 0.24);
+		TEST_COMPARE_F(number(simulation, project, "T1.2U1") - number(simulation, project, "T1.2U2"), 24.0, 0.24);
 		TEST_COMPARE_F(number(simulation, project, "H1.X1.i"), 0.125, 1e-4);		// 24 V / 192 ohm; AC readings are RMS magnitudes
 		TEST_COMPARE_F(number(simulation, project, "T1.1U1.i"), 3.0 / 230, 1e-5);	// 3 W from the primary
 		TEST_COMPARE_F(number(simulation, project, "T1.2U1.i"), 0.125, 1e-4);
@@ -254,8 +256,8 @@ private:
 		TEST_ASSERT(!flag(simulation, project, "T1.tripped"));
 	}
 
-	// Yyn 400/400 V: a 400 V lamp between 2U and 2V gets the line voltage. (A single phase-to-neutral load does not
-	// work: the primary star floats, as in the web app.)
+	// Yyn 400/400 V: a 400 V lamp between 2U and 2V gets the line voltage; a 230 V lamp between 2U and 2N alone gets
+	// the phase voltage, as the primary star is tied to the earthed N (I-002).
 	TEST_FUNCTION(transformer3)
 	{
 		TEST_START;
@@ -273,6 +275,20 @@ private:
 		TEST_COMPARE_F(number(simulation, project, "H1.X1.i"), 3.0 / 400, 1e-5);	// 400 V / (400^2 / 3 W)
 		TEST_COMPARE(label(simulation, project, "T1.2N"), QString("N"));
 		TEST_ASSERT(simulation.frame()->log.empty());
+
+		// 2N (23,13) - H1 X2 (17,19): the single load between 2U and 2N.
+		const Project phase = buildCircuit(loadOrEmpty(kLibraryPath),
+			{ { "grid3", 0, 10, "X1" }, { "tr3", 20, 10, "T1" }, { "lamp", 17, 17, "H1", { { Keys::kRatedVoltage, 230.0 } } } },
+			{ { 2, 6, 18, 6 }, { 18, 6, 18, 7 }, { 2, 8, 4, 8 }, { 4, 8, 4, 4 }, { 4, 4, 20, 4 }, { 20, 4, 20, 7 }, { 2, 10, 6, 10 }, { 6, 10, 6, 2 },
+			  { 6, 2, 22, 2 }, { 22, 2, 22, 7 }, { 17, 13, 17, 15 }, { 17, 19, 23, 19 }, { 23, 19, 23, 13 } });
+		Simulation single(compiled(phase));
+		single.advance(0.002);
+		TEST_ASSERT(flag(single, phase, "H1.on"));
+		TEST_COMPARE_F(number(single, phase, "H1.X1"), 230.0, 2.3);	// 400 V / sqrt(3)
+		TEST_COMPARE_F(number(single, phase, "H1.X2"), 0.0, 2.3);
+		TEST_COMPARE_F(number(single, phase, "H1.X1.i"), number(single, phase, "H1.X1") * 3.0 / (230.0 * 230.0), 1e-5);
+		TEST_ASSERT(!flag(single, phase, "H1.warning"));
+		TEST_ASSERT(single.frame()->log.empty() && single.frame()->active.empty());
 	}
 
 	// A 230/24 V secondary shorted through 10 wire segments (0.1 ohm): 240 A on the secondary, only 25 A on the
@@ -348,6 +364,8 @@ private:
 			{ "motor3yd", { 1, 0, 2 }, true, -1, "star", false },	// L1 and L2 swapped: reverse
 			{ "motor3yd", { 0, 1, -1 }, false, 0, "", true },		// L3 missing
 			{ "motor3", { 0, 1, 2 }, true, 1, "", false },			// no Y/D terminals: no mode
+			{ "motor3", { 0, 1, -1 }, false, 0, "", true },			// L3 missing on the delta inside (I-002)
+			{ "motor3", { 2, -1, 0 }, false, 0, "", true },			// L2 missing
 		};
 		for (const Case& test : cases)
 		{

@@ -206,7 +206,10 @@ namespace CircuitSimulator
 
 		// Ideal transformer, ratio primary / secondary voltage, as the web app:
 		//   1~ (1U1 1U2 2U1 2U2): one winding pair; 2U2 is anchored to the reference and labelled N.
-		//   3~ Yyn (1U 1V 1W 2U 2V 2W 2N): three pairs; the primary star point is internal, 2N anchored and labelled N.
+		//   3~ Yyn (1U 1V 1W 2U 2V 2W 2N): three pairs; 2N anchored and labelled N. The primary star point is internal
+		//   and tied to the reference, the earthed N of the supply (YNyn), so a phase-to-neutral load on the
+		//   secondary gets its phase voltage instead of a floating star (I-002).
+		// The anchor only fixes the island's potential: an earth fault on the secondary draws microamps.
 		// The secondary is protected like a source: a secondary current above `shortCircuitLimit` (default 50 A)
 		// for the trip delay trips it, so a shorted secondary trips even when the reflected primary current is small.
 		class Transformer : public Behaviour, public ElectricalPart
@@ -232,6 +235,7 @@ namespace CircuitSimulator
 					if (m_threePhase)
 					{
 						const int star = net.internalNode();
+						net.tie(star);
 						for (int k = 0; k < 3; ++k)
 							m_elements.push_back(net.transformer(k, star, 3 + k, neutral, m_ratio));
 					}
@@ -422,14 +426,17 @@ namespace CircuitSimulator
 		// Three-phase motor, three windings of `windingResistance`, as the web app:
 		//   motor 3~ (U V W PE): windings U-V, V-W, W-U (delta inside);
 		//   motor 3~ Y/D (U1 V1 W1 U2 V2 W2 PE): windings U1-U2, V1-V2, W1-W2, star or delta by the wiring.
-		// A winding is live above 150 V. On with all three live; one or two live is a phase-missing warning.
-		// `speed` is +1 / -1 by the phase sequence (0 when off); `mode` is star below 300 V per winding, else delta
-		// (Y/D motor only, empty otherwise).
+		// The supply is judged by the line-to-line voltages at the line terminals (U V W, U1 V1 W1), whatever the
+		// winding connection: one is live above 150 V and at least 3/4 of the largest. An open line leaves its
+		// terminal between the other two (half the line voltage), so the motor is off with a phase-missing warning
+		// (I-002). On with all three live; one or two live is the warning. `speed` is +1 / -1 by the phase sequence
+		// (0 when off); `mode` is star below 300 V per winding, else delta (Y/D motor only, empty otherwise).
 		class Motor3 : public Behaviour, public ElectricalPart
 		{
 		public:
 			static constexpr double liveVoltage = 150;
 			static constexpr double deltaVoltage = 300;
+			static constexpr double balance = 0.75;
 
 			explicit Motor3(const RuntimeModel::Component& component)
 				: m_resistance(number(component, Keys::kWindingResistance, 320))
@@ -444,23 +451,26 @@ namespace CircuitSimulator
 
 			void update(StepContext& ctx) override
 			{
-				NetworkSolver::Complex phasor[3];
-				double sum = 0;
-				int live = 0;
+				NetworkSolver::Complex line[3];
+				double largest = 0;
 				for (int k = 0; k < 3; ++k)
 				{
-					const auto [a, b] = windings()[std::size_t(k)];
-					phasor[k] = ctx.potential(a).ac - ctx.potential(b).ac;
-					sum += std::abs(phasor[k]);
-					live += std::abs(phasor[k]) > liveVoltage ? 1 : 0;
+					line[k] = ctx.potential(k).ac - ctx.potential((k + 1) % 3).ac;
+					largest = std::max(largest, std::abs(line[k]));
 				}
+				int live = 0;
+				for (const NetworkSolver::Complex& voltage : line)
+					live += std::abs(voltage) > liveVoltage && std::abs(voltage) >= balance * largest ? 1 : 0;
 				const bool on = live == 3;
-				const double cross = phasor[0].imag() * phasor[1].real() - phasor[0].real() * phasor[1].imag();
+				const double cross = line[0].imag() * line[1].real() - line[0].real() * line[1].imag();
 				const double direction = cross < 0 ? -1.0 : 1.0;
 				const bool phaseMissing = live > 0 && live < 3;
+				double winding = 0;	// mean winding voltage
+				for (const auto& [a, b] : windings())
+					winding += std::abs(ctx.potential(a).ac - ctx.potential(b).ac) / 3;
 				ctx.setSignal(Keys::kOn, on);
 				ctx.setSignal(Keys::kSpeed, on ? direction : 0.0);
-				ctx.setSignal(Keys::kMode, on && m_sixTerminals ? (sum / 3 < deltaVoltage ? Keys::kStar : Keys::kDelta) : QString());
+				ctx.setSignal(Keys::kMode, on && m_sixTerminals ? (winding < deltaVoltage ? Keys::kStar : Keys::kDelta) : QString());
 				ctx.setSignal(Keys::kWarning, phaseMissing);
 				if (phaseMissing)
 					ctx.raise(kPhaseMissing, { QString::number(live) });

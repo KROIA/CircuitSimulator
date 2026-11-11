@@ -206,7 +206,7 @@ namespace CircuitSimulator
 				info.b = segment.b;
 				info.connection = true;
 				elements.push_back(info);
-				net.addResistance(segment.a, segment.b, ElectricalNetwork::wireResistance);
+				net.addResistance(segment.a, segment.b, ElectricalNetwork::wireResistance * segment.share);
 			}
 			for (std::size_t c = 0; c < electricalParts.size(); ++c)
 			{

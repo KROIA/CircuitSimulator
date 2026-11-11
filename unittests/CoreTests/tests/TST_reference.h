@@ -174,7 +174,7 @@ private:
 		const std::shared_ptr<const RuntimeModel> stubModel = compiled(stub);
 		Simulation withStub(stubModel);
 		withStub.advance(0.005);
-		// The stub carries no current (GMIN only) and its free end sits at the junction's potential.
+		// The stub carries no current and its free end sits at the junction's potential.
 		const int stubSegment = segmentFrom(*stubModel, { 5, 8 }, { 5, 4 });
 		TEST_ASSERT(stubSegment >= 0);
 		if (stubSegment >= 0)
@@ -187,11 +187,8 @@ private:
 		for (const char* pin : { "H1.X1", "H1.X2", "G1.L+", "G1.M", "H1.X1.i" })
 		{
 			const double change = number(withStub, stub, pin) - number(reference, base, pin);
-			// DEFECT: the spec wants no change at all, but the T-junction splits the rail (2,8)-(8,8) into two
-			// segments of R_WIRE (10 mOhm) each, so H1.X1 drops by 0.125 A x 10 mOhm = 1.25 mV (the web app does
-			// the same). Strict check, failing today:
-			// TEST_ASSERT_M(std::abs(change) < 1e-9, std::string(pin) + " changed by " + std::to_string(change));
-			TEST_ASSERT_M(std::abs(change) < 2e-3, std::string(pin) + " changed by " + std::to_string(change));
+			// The pieces of a split segment share its wire resistance (I-003), so the junction changes nothing.
+			TEST_ASSERT_M(std::abs(change) < 1e-6, std::string(pin) + " changed by " + std::to_string(change));
 		}
 		TEST_ASSERT(flag(withStub, stub, "H1.on"));
 		TEST_ASSERT(withStub.frame()->active.empty() && withStub.frame()->log.empty());
@@ -422,10 +419,11 @@ private:
 		Simulation simulation(compiled(project));
 		simulation.advance(0.005);
 		const double volts = across(simulation, project, "H1.X1", "H1.X2");
-		// The pins' RMS readings alone do not subtract to it (floating secondary, I-002); the phasors do.
-		TEST_MESSAGE("H1 across " + std::to_string(volts) + " V; pin readings " + std::to_string(number(simulation, project, "H1.X1")) + " / "
-					 + std::to_string(number(simulation, project, "H1.X2")) + " V");
 		TEST_ASSERT_M(std::abs(volts - 24.0) <= 0.24, std::to_string(volts));
+		// The anchored secondary reads 24 V and 0 V at the pins (I-002), so the readings subtract to the voltage across.
+		TEST_COMPARE_F(number(simulation, project, "H1.X1"), 24.0, 0.24);
+		TEST_COMPARE_F(number(simulation, project, "H1.X2"), 0.0, 0.24);
+		TEST_COMPARE_F(number(simulation, project, "H1.X1") - number(simulation, project, "H1.X2"), volts, 1e-6);
 		TEST_ASSERT(flag(simulation, project, "H1.on"));
 		TEST_ASSERT(!flag(simulation, project, "H1.warning"));
 		TEST_ASSERT(simulation.frame()->active.empty() && simulation.frame()->log.empty());

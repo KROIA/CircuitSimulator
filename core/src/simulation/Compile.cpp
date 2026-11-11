@@ -206,6 +206,7 @@ namespace CircuitSimulator
 								continue;	// a single point: no piece
 							const QPoint step((b.x() - a.x()) / steps, (b.y() - a.y()) / steps);
 							int from = -1;
+							int fromStep = 0;
 							for (int j = 0; j <= steps; ++j)
 							{
 								const auto found = nodeAt.find(key(a + step * j));
@@ -214,8 +215,9 @@ namespace CircuitSimulator
 								const int to = found->second;
 								if (from >= 0)
 									topology.segments.push_back({ {}, wire->id(), piece++, from, to, topology.nodes[std::size_t(from)].point,
-																  topology.nodes[std::size_t(to)].point });
+																  topology.nodes[std::size_t(to)].point, double(j - fromStep) / steps });
 								from = to;
+								fromStep = j;
 							}
 						}
 					}

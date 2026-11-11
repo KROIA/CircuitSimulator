@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -181,6 +182,29 @@ namespace CircuitSimulator
 		for (size_t e = 0; e < elementCount; ++e)
 			ohm[e] = m_elements[e].value;
 
+		// GMIN only on floating nodes: a node with a path to the reference through resistances, ties, sources and
+		// transformer secondaries (a source set by the primary; the primary itself only draws a current) needs none,
+		// and there it would only pull a high-ohmic anchored island off its potentials (I-002). The diagonal is
+		// stamped either way, so the pattern does not depend on it.
+		std::vector<int> root(nodeCount + 1);	// union-find, the last entry is the reference
+		std::iota(root.begin(), root.end(), 0);
+		auto find = [&](int node)
+		{
+			size_t i = node < 0 ? nodeCount : static_cast<size_t>(node);
+			while (root[i] != static_cast<int>(i))
+				i = static_cast<size_t>(root[i] = root[static_cast<size_t>(root[i])]);
+			return static_cast<int>(i);
+		};
+		for (const Element& element : m_elements)
+		{
+			const bool transformer = element.type == Type::transformer;
+			root[static_cast<size_t>(find(transformer ? element.secondaryA : element.a))] = find(transformer ? element.secondaryB : element.b);
+		}
+		std::vector<double> leak(nodeCount);
+		const int grounded = find(reference);
+		for (size_t i = 0; i < nodeCount; ++i)
+			leak[i] = find(static_cast<int>(i)) == grounded ? 0 : minimumConductance;
+
 		// One MNA pass. Unknowns: node potentials, then one branch current per source (and per transformer in AC).
 		auto pass = [&](bool ac)
 		{
@@ -205,7 +229,7 @@ namespace CircuitSimulator
 				owners.push_back(owner);
 			};
 			for (size_t i = 0; i < nodeCount; ++i)
-				stamp(static_cast<int>(i), static_cast<int>(i), minimumConductance, -1);
+				stamp(static_cast<int>(i), static_cast<int>(i), leak[i], -1);
 			for (size_t e = 0; e < elementCount; ++e)
 			{
 				const Element& element = m_elements[e];

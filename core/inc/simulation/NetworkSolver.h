@@ -14,7 +14,8 @@ namespace CircuitSimulator
 	//
 	// - Nodes are numbered 0, 1, ... in the order of addNode(); `reference` is the reference potential (0 V).
 	// - Elements are numbered 0, 1, ... in the order they are added; all add functions return that number.
-	// - Every node gets the minimum conductance to the reference, so floating networks stay solvable.
+	// - Every node without a path to the reference (through resistances, ties, sources, transformer secondaries)
+	//   gets the minimum conductance to it, so floating networks stay solvable and anchored ones stay exact.
 	// - DC pass: the DC values of the sources, transformers open. AC pass: the AC phasors of the sources,
 	//   transformers active. The caller adds both by superposition.
 	// - Element currents enter the element at its first pin (a): a resistance carries (V(a) - V(b)) / R,
@@ -45,7 +46,7 @@ namespace CircuitSimulator
 			int mostMovedElement = -1;				// set when the iteration limit was reached
 		};
 
-		double minimumConductance = 1e-8;	// web app GMIN, siemens from every node to the reference
+		double minimumConductance = 1e-8;	// web app GMIN, siemens from every floating node to the reference
 		double windingResistance = 1e-6;	// ohm in series with every transformer primary (AC pass), so parallel transformers share the current (D-033)
 		int iterationLimit = 50;
 		double tolerance = 1e-9;			// relative change of a resistance between two iterates

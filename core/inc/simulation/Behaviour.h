@@ -27,7 +27,7 @@ namespace CircuitSimulator
 	{
 	public:
 		static constexpr int ground = -1;
-		static constexpr double wireResistance = 1e-2;	// web app R_WIRE: a wire segment or a closed contact
+		static constexpr double wireResistance = 1e-2;	// web app R_WIRE: a drawn wire segment (the pieces of a split share it) or a closed contact
 		static constexpr double anchorResistance = 1e7;	// web app R_ANCHOR: keeps a floating secondary near the reference
 
 		ElectricalNetwork(SimulationState& state, int component)

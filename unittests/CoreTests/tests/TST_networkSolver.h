@@ -98,6 +98,9 @@ private:
 
 		// AC: 230 V -> 24 V with the phase kept; 1 A in the load, 24/230 A on the primary.
 		TEST_ASSERT(approx(result.nodes[secondaryA].ac - result.nodes[secondaryB].ac, polar(24, 30), 1e-6));
+		// The anchored secondary carries no GMIN, so its pins read exactly 24 V and 0 V against the reference (I-002).
+		TEST_ASSERT(approx(result.nodes[secondaryA].ac, polar(24, 30), 1e-6));
+		TEST_ASSERT(approx(result.nodes[secondaryB].ac, 0, 1e-6));
 		TEST_ASSERT(approx(result.currents[load].ac, polar(1, 30), 1e-6));
 		TEST_ASSERT(approx(result.currents[transformer].ac, polar(24.0 / 230, 30), 1e-6));
 		TEST_ASSERT(approx(result.currents[source].ac, -polar(24.0 / 230, 30), 1e-5));
@@ -236,6 +239,22 @@ private:
 		TEST_COMPARE_F(result.nodes[a].dc, 0.0, 1e-12);
 		TEST_COMPARE_F(result.nodes[b].dc, 0.0, 1e-12);
 		TEST_COMPARE_F(result.nodes[lonely].dc, 0.0, 1e-12);
+
+		// A transformer with an open primary end and an unloaded secondary: the primary end floats (GMIN), the
+		// secondary is anchored and needs none, and it stays solvable with no current anywhere.
+		Solver idle;
+		const int line = idle.addNode();
+		const int open = idle.addNode();
+		const int secondaryA = idle.addNode();
+		const int secondaryB = idle.addNode();
+		idle.addVoltageSource(line, ref, 0, 230);
+		const int transformer = idle.addTransformer(line, open, secondaryA, secondaryB, 230.0 / 24);
+		idle.addResistance(secondaryB, ref, 1e7);
+		const Solver::Result unloaded = idle.solve();
+		TEST_ASSERT(unloaded.singularElements.empty());
+		TEST_ASSERT(approx(unloaded.currents[transformer].ac, 0, 1e-9));
+		TEST_ASSERT(approx(unloaded.nodes[open].ac, 0, 1e-6));
+		TEST_ASSERT(approx(unloaded.nodes[secondaryA].ac - unloaded.nodes[secondaryB].ac, 24, 1e-6));
 	}
 
 	TEST_FUNCTION(singularReportsElements)
@@ -349,7 +368,7 @@ private:
 		TEST_ASSERT(result.singularElements.empty());
 
 		// Impedance to the reference seen from node k away from the feed, then the voltage divider node by node.
-		const double shunt = 1 / (1 / load + net.minimumConductance);
+		const double shunt = load;	// the rail has a path to the reference: no GMIN on its nodes (I-002)
 		std::vector<double> behind(size_t(count), shunt);
 		for (int k = count - 2; k >= 0; --k)
 			behind[size_t(k)] = 1 / (1 / shunt + 1 / (rail + behind[size_t(k + 1)]));

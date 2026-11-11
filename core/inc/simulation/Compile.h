@@ -51,6 +51,7 @@ namespace CircuitSimulator
 			int b = 0;					// node at `to`
 			QPoint from;
 			QPoint to;
+			double share = 1;			// part of the drawn segment's wire resistance (its length share), so a split keeps the total
 		};
 
 		// Each (block instance path, device id) is one runtime device; its one command for now is `actuated`.
