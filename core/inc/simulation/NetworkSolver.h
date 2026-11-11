@@ -43,6 +43,7 @@ namespace CircuitSimulator
 		};
 
 		double minimumConductance = 1e-8;	// web app GMIN, siemens from every node to the reference
+		double windingResistance = 1e-6;	// ohm in series with every transformer primary (AC pass), so parallel transformers share the current (D-033)
 		int iterationLimit = 50;
 		double tolerance = 1e-9;			// relative change of a resistance between two iterates
 
@@ -53,7 +54,8 @@ namespace CircuitSimulator
 		int addResistance(int a, int b, double ohm, std::function<double(double voltage)> resistanceAt = {});
 		// V(plus) - V(minus) = dc in the DC pass and = ac in the AC pass.
 		int addVoltageSource(int plus, int minus, double dc, Complex ac = {});
-		// Ideal transformer: V(a) - V(b) = ratio * (V(secondaryA) - V(secondaryB)); ratio = primary / secondary voltage.
+		// Ideal transformer: V(a) - V(b) = ratio * (V(secondaryA) - V(secondaryB)) + windingResistance * I(primary);
+		// ratio = primary / secondary voltage.
 		int addTransformer(int a, int b, int secondaryA, int secondaryB, double ratio);
 		// Tie of a node to the reference (earthed N, PE, 0 V).
 		int addTie(int node, double ohm = tieResistance);

@@ -18,6 +18,7 @@ public:
 		ADD_TEST(TST_networkSolver::voltageDivider);
 		ADD_TEST(TST_networkSolver::parallelResistors);
 		ADD_TEST(TST_networkSolver::transformerRatio);
+		ADD_TEST(TST_networkSolver::parallelTransformers);
 		ADD_TEST(TST_networkSolver::threePhaseStar);
 		ADD_TEST(TST_networkSolver::threePhaseDelta);
 		ADD_TEST(TST_networkSolver::floatingIsland);
@@ -103,6 +104,31 @@ private:
 		TEST_COMPARE_F(result.nodes[secondaryA].dc, 0.0, 1e-9);
 		TEST_COMPARE_F(result.currents[transformer].dc, 0.0, 1e-12);
 		TEST_ASSERT(result.singularElements.empty());
+	}
+
+	TEST_FUNCTION(parallelTransformers)
+	{
+		TEST_START;
+
+		// Two 230/24 transformers in parallel on a 24 ohm load (D-033: a valid circuit is not singular).
+		Solver net;
+		const double ratio = 230.0 / 24;
+		const int primary = net.addNode();
+		const int secondaryA = net.addNode();
+		const int secondaryB = net.addNode();
+		net.addVoltageSource(primary, ref, 0, 230);
+		const int first = net.addTransformer(primary, ref, secondaryA, secondaryB, ratio);
+		const int second = net.addTransformer(primary, ref, secondaryA, secondaryB, ratio);
+		net.addResistance(secondaryB, ref, 1e7);	// anchor of the secondary
+		const int load = net.addResistance(secondaryA, secondaryB, 24);
+		const Solver::Result result = net.solve();
+
+		TEST_ASSERT(result.singularElements.empty());
+		TEST_ASSERT(approx(result.nodes[secondaryA].ac - result.nodes[secondaryB].ac, 24, 0.24));
+		TEST_ASSERT(approx(result.currents[load].ac, 1, 1e-6));
+		// Equal windings share the secondary current (ratio x primary current) equally: 0.5 A each.
+		TEST_ASSERT(approx(ratio * result.currents[first].ac, 0.5, 1e-6));
+		TEST_ASSERT(approx(ratio * result.currents[second].ac, 0.5, 1e-6));
 	}
 
 	TEST_FUNCTION(threePhaseStar)

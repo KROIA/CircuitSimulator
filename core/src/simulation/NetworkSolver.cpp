@@ -171,6 +171,7 @@ namespace CircuitSimulator
 					{
 						both(element.secondaryA, -element.value);
 						both(element.secondaryB, element.value);
+						stamp(k, k, -windingResistance, e);	// ideal windings in parallel leave the current split undetermined
 					}
 					else
 						x[static_cast<size_t>(k)] = ac ? element.ac : Complex(element.value);
