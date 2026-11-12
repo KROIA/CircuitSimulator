@@ -1,13 +1,19 @@
 // @file main.cpp
 // @brief CircuitSimCli: command-line front end of the library (runs without a window). Parses the arguments and
 // hands them to runCli, which works through registry commands only. `--bench` measures compile, solve and step
-// times instead (T-021); `--profile` writes an easy_profiler capture of either run (profile build only).
+// times instead (T-021), `--bench-render` frame times of the sheet renderer (T-030); `--profile` writes an easy_profiler
+// capture of any run (profile build only).
 #include "CircuitSimulator.h"
 #include "CommandLineParser.h"
-#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QImage>
+#include <QPainter>
 #include <QTextStream>
+#include <algorithm>
 #include <chrono>
+#include <functional>
 #include <iostream>
+#include <memory>
 
 namespace
 {
@@ -165,15 +171,139 @@ namespace
 		out.flush();
 		return 0;
 	}
+
+	// The part of the sheet a frame shows: the grid point at the image's top-left and the zoom (1 = 20 px per grid).
+	struct View
+	{
+		QPointF origin;
+		double zoom = 1;
+	};
+
+	// Draws the root sheet into a 1920x1080 image as a sheet view would (T-030): fit view, a 100-frame pan,
+	// zoom 25/100/300 %, and animated frames from a running simulation (all start buttons pressed, one 1 ms step per
+	// frame, the step not timed). Stand-ins at web-app symbol complexity; the grid is hidden below 40 % zoom (T-032).
+	// steady_clock ms per frame (painter begin to end) on stdout; the easy_profiler capture splits it per layer, under
+	// one block per scenario. `imagePath` (optional) receives the last frame.
+	int benchRender(const Project& project, const QString& name, int rungs, int frames, const QString& imagePath, QTextStream& out)
+	{
+		constexpr int kWidth = 1920;
+		constexpr int kHeight = 1080;
+		constexpr double kPixelsPerGrid = 20;
+		const Definition& block = *project.definition(project.root);
+		const Id sheetId = block.sheets().front().id();
+		const Sheet& sheet = block.sheets().front();
+
+		QRectF bounds;
+		for (const Instance& instance : sheet.instances())
+			bounds |= standInBox(project, instance);
+		for (const Wire& wire : sheet.wires())
+			for (const QPoint& p : wire.points)
+				bounds |= QRectF(QPointF(p), QSizeF(0.001, 0.001));
+		bounds.adjust(-2, -2, 2, 2);
+
+		Clock::time_point start = Clock::now();
+		const CompileResult compiled = compile(project, project.root);
+		if (!compiled.model)
+		{
+			for (const Diagnostic& diagnostic : compiled.diagnostics)
+				out << diagnosticLine(diagnostic) << '\n';
+			return 1;
+		}
+		Simulation simulation(compiled.model);
+		for (int k = 1; k <= rungs; ++k)
+		{
+			const SignalLookup button = signalFromText(project, project.root, QStringLiteral("S%1.switchManual").arg(k));
+			if (!button.ok())
+				continue;
+			Stimulus press;
+			press.target = button.ref.path;
+			press.target.push_back(button.ref.instance);
+			press.action = button.ref.name;
+			press.kind = Stimulus::Kind::ToggleInput;
+			simulation.post(press);
+		}
+		simulation.advance(0.05);	// the presses latch the coils
+		const double simulationMs = msSince(start);
+
+		QImage image(kWidth, kHeight, QImage::Format_ARGB32_Premultiplied);	// the raster backing store's format
+		SheetRenderer renderer(project, block, sheetId, Theme::get(Theme::Kind::Dark));
+		renderer.setBenchSymbols(true);
+		const auto draw = [&](const View& view, const Frame* frame)
+		{
+			const double scale = kPixelsPerGrid * view.zoom;
+			renderer.setFrame(frame);
+			renderer.setGridVisible(view.zoom >= 0.4);
+			const Clock::time_point begin = Clock::now();
+			QPainter painter(&image);
+			painter.scale(scale, scale);
+			painter.translate(-view.origin);
+			renderer.paint(painter, QRectF(view.origin, QSizeF(kWidth / scale, kHeight / scale)));
+			painter.end();
+			return msSince(begin);
+		};
+		const auto centred = [&](double zoom)
+		{
+			const double scale = kPixelsPerGrid * zoom;
+			return View{ bounds.center() - QPointF(kWidth / scale / 2, kHeight / scale / 2), zoom };
+		};
+		const double fitZoom = std::min(kWidth / bounds.width(), kHeight / bounds.height()) / kPixelsPerGrid;
+
+		out << "render " << name << ", " << sheet.instances().size() << " parts, " << sheet.wires().size() << " wires, "
+			<< kWidth << "x" << kHeight << ", fit zoom " << 100 * fitZoom << " %\n"
+			<< "  simulation setup " << simulationMs << " ms (not part of the frames)\n";
+		draw(centred(1), nullptr);	// warm-up: fonts and glyph caches
+
+		const auto scenario = [&](const char* label, int count, bool animated, const std::function<View(int)>& viewOf)
+		{
+			CS_GENERAL_PROFILING_BLOCK(label, CS_COLOR_STAGE_1);
+			std::vector<double> ms;
+			for (int k = 0; k < count; ++k)
+			{
+				std::shared_ptr<const Frame> frame;
+				if (animated)
+				{
+					simulation.advance(Simulation::defaultStep);
+					frame = simulation.frame();
+				}
+				ms.push_back(draw(viewOf(k), frame.get()));
+			}
+			std::sort(ms.begin(), ms.end());
+			double sum = 0;
+			for (double value : ms)
+				sum += value;
+			out << "  " << QString::fromLatin1(label).leftJustified(16) << QString::number(sum / count, 'f', 2).rightJustified(8)
+				<< " ms/frame avg, median " << QString::number(ms[ms.size() / 2], 'f', 2) << ", max "
+				<< QString::number(ms.back(), 'f', 2) << " (" << count << " frames)\n";
+			out.flush();
+		};
+		scenario("fit", frames, false, [&](int) { return centred(fitZoom); });
+		scenario("pan 100%", 100, false, [&](int k)
+				 {
+					 View view = centred(1);
+					 view.origin.setX(bounds.left() + 0.4 * k);	// 8 px per frame from the left edge
+					 return view;
+				 });
+		scenario("zoom 25%", frames, false, [&](int) { return centred(0.25); });
+		scenario("zoom 100%", frames, false, [&](int) { return centred(1); });
+		scenario("zoom 300%", frames, false, [&](int) { return centred(3); });
+		scenario("animated fit", frames, true, [&](int) { return centred(fitZoom); });
+		scenario("animated 100%", frames, true, [&](int) { return centred(1); });
+		if (!imagePath.isEmpty() && !image.save(imagePath))
+			out << "could not save " << imagePath << '\n';
+		return 0;
+	}
 }
 
 int main(int argc, char* argv[])
 {
-	QCoreApplication app(argc, argv);
-	CircuitSimulator::initResources();
 	CommandLineParser::Argument::setValueListSeparator(",");
 	CommandLineParser::ArgumentList arguments;
 	arguments.parse(argc, argv);
+	// Text drawn into a QImage needs a QGuiApplication; the default platform (qwindows) opens no window.
+	const bool renderRun = arguments.hasArgument("bench-render");
+	const std::unique_ptr<QCoreApplication> app = renderRun ? std::make_unique<QGuiApplication>(argc, argv)
+															: std::make_unique<QCoreApplication>(argc, argv);
+	CircuitSimulator::initResources();
 
 	if (arguments.hasArgument("version"))
 	{
@@ -190,10 +320,11 @@ int main(int argc, char* argv[])
 		options.watch = watch.split(',');
 	const int rungs = value(arguments, "generate").toInt();
 	const bool benchRun = arguments.hasArgument("bench");
-	if (options.project.isEmpty() && !(benchRun && rungs > 0))
+	if (options.project.isEmpty() && !((benchRun || renderRun) && rungs > 0))
 	{
 		std::cerr << "Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --bench (--project <file> | --generate <rungs>) [--steps <n>] [--profile <out.prof>]\n"
+					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs>) [--frames <n>] [--image <png>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --version\n";
 		return 1;
 	}
@@ -203,14 +334,18 @@ int main(int argc, char* argv[])
 		CircuitSimulator::Profiler::start();
 	QTextStream out(stdout);
 	int exitCode = 0;
-	if (benchRun)
+	if (benchRun || renderRun)
 	{
 		CircuitSimulator::Project project;
 		CircuitSimulator::Diagnostic error;
 		const bool loaded = rungs > 0 ? generateLadder(rungs, project, error) : CircuitSimulator::loadProject(options.project, project, error);
+		const QString name = rungs > 0 ? QStringLiteral("ladder %1").arg(rungs) : options.project;
 		const QString steps = value(arguments, "steps");
-		if (loaded)
-			exitCode = bench(project, rungs > 0 ? QStringLiteral("ladder %1").arg(rungs) : options.project, steps.isEmpty() ? 1000 : std::max(1, steps.toInt()), out);
+		const QString frames = value(arguments, "frames");
+		if (loaded && renderRun)
+			exitCode = benchRender(project, name, rungs, frames.isEmpty() ? 50 : std::max(1, frames.toInt()), value(arguments, "image"), out);
+		else if (loaded)
+			exitCode = bench(project, name, steps.isEmpty() ? 1000 : std::max(1, steps.toInt()), out);
 		else
 		{
 			out << CircuitSimulator::diagnosticLine(error) << '\n';

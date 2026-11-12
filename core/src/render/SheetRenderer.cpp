@@ -22,6 +22,7 @@ namespace CircuitSimulator
 		constexpr double kGridDot = 1.6 * kPixel;
 		constexpr double kGridDotMajor = 3 * kPixel;
 		constexpr int kTagPixels = 12;
+		constexpr int kPinNamePixels = 9;	// terminal designations (bench symbols)
 		constexpr double kTagGap = 6 * kPixel;
 
 		using GridKey = std::pair<int, int>;
@@ -222,6 +223,7 @@ namespace CircuitSimulator
 		// Layer 5: stand-in symbols, a box from the pin extents with a lead to every pin.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
 		std::vector<std::pair<QRectF, QString>> tags;
+		std::vector<std::pair<QRectF, QString>> pinNames;	// bench symbols only
 		for (const Instance& instance : sheet->instances())
 		{
 			const QRectF box = standInBox(m_project, instance);
@@ -257,6 +259,20 @@ namespace CircuitSimulator
 			painter.setPen(outline);
 			painter.setBrush(on ? m_theme.on : m_theme.fill);
 			painter.drawRect(box);
+			if (m_benchSymbols && definition)
+			{
+				// Five more strokes (diagonals, middle line, two ticks) and the first pin's name as a second text.
+				const QPointF centre = box.center();
+				const double dx = box.width() / 4;
+				const double dy = box.height() / 4;
+				painter.drawLine(box.topLeft(), box.bottomRight());
+				painter.drawLine(box.topRight(), box.bottomLeft());
+				painter.drawLine(QPointF(box.left(), centre.y()), QPointF(box.right(), centre.y()));
+				painter.drawLine(QPointF(centre.x() - dx, box.top()), QPointF(centre.x() - dx, box.top() + dy));
+				painter.drawLine(QPointF(centre.x() + dx, box.bottom()), QPointF(centre.x() + dx, box.bottom() - dy));
+				if (!definition->pins().empty())
+					pinNames.emplace_back(box, definition->pins().front().name);
+			}
 
 			if (const Device* device = m_block.device(instance.device()))
 				if (!device->tag.isEmpty())
@@ -278,6 +294,18 @@ namespace CircuitSimulator
 			painter.translate(box.right() + kTagGap, box.center().y());
 			painter.scale(kPixel, kPixel);
 			painter.drawText(QRectF(0, -kTagPixels, 20 * kTagPixels, 2 * kTagPixels), Qt::AlignLeft | Qt::AlignVCenter, tag);
+			painter.restore();
+		}
+		font.setPixelSize(kPinNamePixels);
+		font.setWeight(QFont::Normal);
+		painter.setFont(font);
+		for (const auto& [box, name] : pinNames)
+		{
+			painter.save();
+			painter.translate(box.left() - kTagGap, box.top());
+			painter.scale(kPixel, kPixel);
+			painter.drawText(QRectF(-10 * kPinNamePixels, -kPinNamePixels, 10 * kPinNamePixels, 2 * kPinNamePixels),
+							 Qt::AlignRight | Qt::AlignVCenter, name);
 			painter.restore();
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
