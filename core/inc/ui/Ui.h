@@ -6,6 +6,7 @@
 
 #include "ui/AboutDialog.h"
 #include "ui/ActionHub.h"
+#include "ui/AppTheme.h"
 #include "ui/FileWorkflow.h"
 #include "ui/MainWindow.h"
 #include "ui/MessagesPanel.h"

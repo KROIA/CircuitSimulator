@@ -26,6 +26,7 @@ namespace RibbonWidget
 
 namespace CircuitSimulator
 {
+	class AppTheme;
 	class FileWorkflow;
 	class MessagesPanel;
 	class PropertiesPanel;
@@ -55,6 +56,8 @@ namespace CircuitSimulator
 	// The session runs sim.start threaded (tests switch it off through session()). In simulation mode the view's
 	// tool is the operate tool, Home and Insert are hidden and the Simulation tab is current; back in edit mode it is
 	// the select tool. The active tool's status hint shows in the status bar field "statusBar.hint".
+	// App theme (T-050): view.theme and the View tab's group "Theme" with the buttons "ribbon.view.theme.<system|
+	// light|dark>"; a switch repaints the view and the panels (application palette) and re-colours the ribbon tabs.
 	class CIRCUIT_SIMULATOR_API MainWindow : public QMainWindow
 	{
 		Q_OBJECT
@@ -70,6 +73,7 @@ namespace CircuitSimulator
 		MessagesPanel& messages() { return *m_messages; }
 		StatusBar& status() { return *m_status; }
 		FileWorkflow& files() { return *m_files; }
+		AppTheme& appTheme() { return *m_theme; }
 
 		// Opens through the file workflow (save prompt, lock; a failure in a message box and the Messages panel); a
 		// resource path opens as an untitled copy. Used by the examples and the command line.
@@ -80,6 +84,7 @@ namespace CircuitSimulator
 		void addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area);
 		void setUpActions();
 		void createRibbon();
+		void setUpThemes();
 		RibbonWidget::RibbonTab* addTab(const QString& name, const QString& title);
 		void addButtons(RibbonWidget::RibbonButtonGroup* group, const QStringList& ids);
 		void check();
@@ -107,5 +112,6 @@ namespace CircuitSimulator
 		QAction* m_starDelta = nullptr;
 		MessagesPanel* m_messages = nullptr;
 		StatusBar* m_status = nullptr;
+		AppTheme* m_theme = nullptr;
 	};
 }

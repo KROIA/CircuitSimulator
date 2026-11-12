@@ -151,4 +151,40 @@ namespace CircuitSimulator
 		}();
 		return family;
 	}
+
+	Theme::Kind resolveTheme(ThemeMode mode, Qt::ColorScheme system)
+	{
+		switch (mode)
+		{
+		case ThemeMode::Light:
+			return Theme::Kind::Light;
+		case ThemeMode::Dark:
+			return Theme::Kind::Dark;
+		case ThemeMode::System:
+			break;
+		}
+		return system == Qt::ColorScheme::Dark ? Theme::Kind::Dark : Theme::Kind::Light;
+	}
+
+	QString themeModeName(ThemeMode mode)
+	{
+		switch (mode)
+		{
+		case ThemeMode::Light:
+			return QStringLiteral("light");
+		case ThemeMode::Dark:
+			return QStringLiteral("dark");
+		case ThemeMode::System:
+			break;
+		}
+		return QStringLiteral("system");
+	}
+
+	std::optional<ThemeMode> themeModeFromName(const QString& name)
+	{
+		for (const ThemeMode mode : { ThemeMode::System, ThemeMode::Light, ThemeMode::Dark })
+			if (name.compare(themeModeName(mode), Qt::CaseInsensitive) == 0)
+				return mode;
+		return std::nullopt;
+	}
 }

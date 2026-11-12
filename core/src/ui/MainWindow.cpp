@@ -2,6 +2,7 @@
 // @brief MainWindow: window commands, panels, ribbon on the action hub, session wiring, mode status and title.
 #include "ui/MainWindow.h"
 #include "ui/AboutDialog.h"
+#include "ui/AppTheme.h"
 #include "ui/FileWorkflow.h"
 #include "ui/MessagesPanel.h"
 #include "ui/PropertiesPanel.h"
@@ -77,6 +78,7 @@ namespace CircuitSimulator
 		m_placeTool = std::make_unique<PlaceTool>(*m_hub);
 		setUpActions();
 		createRibbon();
+		setUpThemes();
 		m_view->setTool(m_selectTool.get());
 		connect(m_view, &SheetView::elementActivated, this, [this]() { showProperties(); });
 
@@ -269,14 +271,7 @@ namespace CircuitSimulator
 		bar->setFloatable(false);
 		bar->toggleViewAction()->setVisible(false);	// no "hide the ribbon" in the toolbar context menu
 		addToolBar(Qt::TopToolBarArea, bar);
-		m_ribbon = new Ribbon(bar);
-		// RibbonWidget paints unselected tabs white and hovered ones light blue, so with a dark palette their
-		// (white) titles vanish (BUG-4). Until the library takes the colours from the palette: the window colour,
-		// and the palette's highlight when hovered.
-		const QPalette colours = QApplication::palette();
-		m_ribbon->getTabWidget()->setStyleSheet(m_ribbon->getTabWidget()->styleSheet()
-			+ QStringLiteral("QTabBar::tab:!selected { background-color: %1; } QTabBar::tab:!selected:hover { background-color: %2; }")
-				  .arg(colours.color(QPalette::Window).name(), colours.color(QPalette::Highlight).name()));
+		m_ribbon = new Ribbon(bar);	// tab colours: setUpThemes() (BUG-4)
 
 		// 06 section 2, with the groups that have commands so far.
 		RibbonTab* file = addTab(QStringLiteral("file"), tr("File"));
@@ -321,6 +316,40 @@ namespace CircuitSimulator
 		for (const char* id : { "view.toggleFlow", "view.toggleLegend" })
 			if (QAction* action = m_hub->action(QString::fromLatin1(id)))
 				(new RibbonButton(action, overlays))->setObjectName(QStringLiteral("ribbon.simulation.") + QString::fromLatin1(id));
+	}
+
+	void MainWindow::setUpThemes()
+	{
+		using namespace RibbonWidget;
+		m_theme = new AppTheme(this);
+		addThemeCommands(m_session->registry(), *m_theme);
+		if (RibbonTab* view = findChild<RibbonTab*>(QStringLiteral("ribbon.tab.view")))
+		{
+			RibbonButtonGroup* group = new RibbonButtonGroup(tr("Theme"), view);
+			for (QAction* action : createThemeActions(*m_hub, *m_theme, this))
+				(new RibbonButton(action, group))->setObjectName(QStringLiteral("ribbon.") + action->objectName());
+		}
+
+		// RibbonWidget paints unselected tabs white and hovered ones light blue, so with a dark palette their
+		// (white) titles vanish; the selected tab and the borders keep the palette of the ribbon's creation (BUG-4).
+		// Until the library takes the colours from the palette: the window colour, the palette's highlight when
+		// hovered, its mid colour for the borders; set again on every theme switch.
+		QWidget* tabs = m_ribbon->getTabWidget();
+		const QString libraryStyle = tabs->styleSheet();
+		const auto apply = [this, tabs, libraryStyle](Theme::Kind kind)
+		{
+			m_view->setTheme(kind);
+			const QPalette colours = AppTheme::palette(kind);
+			tabs->setStyleSheet(libraryStyle
+				+ QStringLiteral("QTabWidget::pane { border-top: 1px solid %3; }"
+								 " QTabBar::tab:!selected { background-color: %1; border-bottom: 1px solid %3; }"
+								 " QTabBar::tab:!selected:hover { background-color: %2; }"
+								 " QTabBar::tab:selected, QTabBar::tab:selected:hover { background-color: %1; border-top: 1px solid %3;"
+								 " border-right: 1px solid %3; border-left: 1px solid %3; border-bottom: 1px solid %1; }")
+					  .arg(colours.color(QPalette::Window).name(), colours.color(QPalette::Highlight).name(), colours.color(QPalette::Mid).name()));
+		};
+		connect(m_theme, &AppTheme::changed, this, apply);
+		apply(m_theme->kind());
 	}
 
 	RibbonWidget::RibbonTab* MainWindow::addTab(const QString& name, const QString& title)

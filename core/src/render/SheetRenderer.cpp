@@ -658,6 +658,22 @@ namespace CircuitSimulator
 		return filled(text, lookup);
 	}
 
+	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const QSize size = (area.size() * pixelsPerGrid).toSize();
+		if (area.isEmpty() || size.isEmpty())
+			return QImage();
+		const Theme& theme = Theme::get(Theme::Kind::Print);
+		QImage image(size, QImage::Format_ARGB32_Premultiplied);
+		image.fill(theme.bg);
+		QPainter painter(&image);
+		painter.scale(pixelsPerGrid, pixelsPerGrid);
+		painter.translate(-area.topLeft());
+		SheetRenderer(project, block, sheet, theme).paint(painter, area);
+		return image;
+	}
+
 	QImage renderThumbnail(const Definition& definition, const QSize& size, const Theme& theme, const QString& standard)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);

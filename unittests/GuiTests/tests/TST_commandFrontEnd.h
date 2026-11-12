@@ -112,7 +112,7 @@ private:
 		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.example.latch", "file.example.stardelta", "help.about",
 									   "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror",
 									   "view.fit", "view.zoomIn", "view.zoomOut", "view.panel.library", "view.panel.properties", "view.panel.messages",
-									   "view.toggleFlow", "view.toggleLegend", "sim.start", "sim.stop", "sim.pause", "sim.step", "erc.run" };
+									   "view.toggleFlow", "view.toggleLegend", "view.theme.system", "view.theme.light", "view.theme.dark", "sim.start", "sim.stop", "sim.pause", "sim.step", "erc.run" };
 		for (const QString& id : expected)
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id) != nullptr, "ribbon button " + id.toStdString());
 

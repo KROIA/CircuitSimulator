@@ -5,6 +5,7 @@
 #include "CircuitSimulator_base.h"
 #include <QColor>
 #include <QString>
+#include <optional>
 
 namespace CircuitSimulator
 {
@@ -56,4 +57,20 @@ namespace CircuitSimulator
 		// resources on first use; the default sans-serif family when that fails. Needs a QGuiApplication.
 		static QString fontFamily();
 	};
+
+	// The app theme the user chose (T-050): follow the system's colour scheme, or one fixed.
+	enum class ThemeMode
+	{
+		System,
+		Light,
+		Dark
+	};
+
+	// The sheet theme of `mode`: Light or Dark. System takes `system` (QStyleHints::colorScheme), Light when the
+	// system states no preference. Never Print: copy, print and export use that one directly (A15).
+	CIRCUIT_SIMULATOR_API Theme::Kind resolveTheme(ThemeMode mode, Qt::ColorScheme system);
+	// "system", "light", "dark": the view.theme argument and the stored setting.
+	CIRCUIT_SIMULATOR_API QString themeModeName(ThemeMode mode);
+	// The mode named by themeModeName() (case-insensitive); nullopt for any other text.
+	CIRCUIT_SIMULATOR_API std::optional<ThemeMode> themeModeFromName(const QString& name);
 }

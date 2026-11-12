@@ -33,6 +33,10 @@
         <file>icons/commands/view.panel.messages.svg</file>
         <file>icons/commands/view.panel.properties.svg</file>
         <file>icons/commands/view.toggleFlow.svg</file>
+        <file>icons/commands/view.theme.dark.svg</file>
+        <file>icons/commands/view.theme.light.svg</file>
+        <file>icons/commands/view.theme.svg</file>
+        <file>icons/commands/view.theme.system.svg</file>
         <file>icons/commands/view.toggleLegend.svg</file>
         <file>icons/commands/view.zoomIn.svg</file>
         <file>icons/commands/view.zoomOut.svg</file>

@@ -88,6 +88,12 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API QString instanceText(const Project& project, const Definition& block, const Instance& instance,
 											   const QString& text, const Frame* frame = nullptr, const InstancePath& blockPath = {});
 
+	// The area `area` (grid units) of a sheet drawn into an opaque image at `pixelsPerGrid`, always in the print
+	// theme whatever the app theme is (A15; T-050): the entry point for copy as image, print and export (B8). Edit
+	// mode: no frame, no selection, no flow dots. Null for an empty area.
+	CIRCUIT_SIMULATOR_API QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area,
+												  double pixelsPerGrid);
+
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box.
 	CIRCUIT_SIMULATOR_API QImage renderThumbnail(const Definition& definition, const QSize& size,
