@@ -38,6 +38,14 @@ namespace CircuitSimulator
 
 	// readProject of the file; a project without an id gets a new one (it stays once the project is saved).
 	CIRCUIT_SIMULATOR_API bool loadProject(const QString& path, Project& project, Diagnostic& error);
+	// A library is a project file used as a source of definitions (A10). Its id and title name it in the origin of
+	// every definition embedded from it, so they must be the same on every load and machine (T-082): readProject of
+	// the file, then a library without an id gets libraryIdOf(path) and one without a title the file's base name.
+	// library.export writes both into the file.
+	CIRCUIT_SIMULATOR_API bool loadLibrary(const QString& path, Project& library, Diagnostic& error);
+	// The id of a library file that has none: UUID v5 of its complete base name (case-folded) under a fixed namespace,
+	// e.g. "electrical-basics" for ":/library/electrical-basics.csim".
+	CIRCUIT_SIMULATOR_API QUuid libraryIdOf(const QString& path);
 	// Atomic (QSaveFile); with `backup` the previous file is kept as `path`.bak (one generation). Autosave writes
 	// without a backup.
 	CIRCUIT_SIMULATOR_API bool saveProject(const QString& path, const Project& project, Diagnostic& error, bool backup = true);

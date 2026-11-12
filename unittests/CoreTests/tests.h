@@ -27,6 +27,7 @@
 #include "tests/TST_fragment.h"
 #include "tests/TST_includeRule.h"
 #include "tests/TST_library.h"
+#include "tests/TST_libraryCommands.h"
 #include "tests/TST_model.h"
 #include "tests/TST_networkSolver.h"
 #include "tests/TST_overlays.h"

@@ -123,6 +123,21 @@ namespace CircuitSimulator
 				result.errors.push_back(error);
 			}
 		}
+		// A library definition embedded here is read-only (T-082, 01 rule 4): its content may not change. Replacing it
+		// as a whole under another origin (update from library) is allowed; definition.makeLocal adds a copy instead.
+		for (const auto& [id, before] : m_before)
+		{
+			const Definition& after = *m_project.definition(id);
+			if (before.readOnly() && after.origin == before.origin && !(before == after))
+			{
+				Diagnostic error;
+				error.code = QStringLiteral("edit.readOnlyDefinition");
+				error.source = Diagnostic::Source::Edit;
+				error.arguments = { id.toString(QUuid::WithoutBraces), localized(before.name, QStringLiteral("en")), before.origin.name };
+				error.locations.push_back({ id });
+				result.errors.push_back(error);
+			}
+		}
 		// A sheet of an unknown kind is not editable (04 section 5): nothing may change it, nor add one.
 		for (const auto& [id, before] : m_before)
 		{
@@ -146,7 +161,7 @@ namespace CircuitSimulator
 		for (const QUuid& id : touched)
 		{
 			Definition& changed = *m_project.definition(id);
-			if (changed.kind() != Definition::Kind::Block)
+			if (changed.kind() != Definition::Kind::Block || changed.readOnly())
 				continue;
 			std::map<Id, PinPlacement> placements = pinPlacements(m_project, changed);
 			if (!(placements == changed.appearance.pins))

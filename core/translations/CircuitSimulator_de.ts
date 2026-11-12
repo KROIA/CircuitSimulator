@@ -1917,6 +1917,30 @@
         <source>Delete Bus Type</source>
         <translation>Bustyp löschen</translation>
     </message>
+    <message>
+        <source>Replaces a library definition by an editable copy with a new id; its instances are re-pointed to the copy.</source>
+        <translation>Ersetzt eine Bibliotheksdefinition durch eine bearbeitbare Kopie mit neuer ID; ihre Instanzen zeigen danach auf die Kopie.</translation>
+    </message>
+    <message>
+        <source>Make Local Copy</source>
+        <translation>Lokale Kopie erstellen</translation>
+    </message>
+    <message>
+        <source>Adds or replaces a definition and the definitions it uses in a library file; a changed one gets the next revision.</source>
+        <translation>Fügt eine Definition und die von ihr verwendeten Definitionen einer Bibliotheksdatei hinzu oder ersetzt sie; eine geänderte erhält die nächste Revision.</translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation>In Bibliothek exportieren</translation>
+    </message>
+    <message>
+        <source>Definitions a library file offers: id, name, kind, revision and category.</source>
+        <translation>Definitionen, die eine Bibliotheksdatei anbietet: ID, Name, Art, Revision und Kategorie.</translation>
+    </message>
+    <message>
+        <source>List Library Definitions</source>
+        <translation>Bibliotheksdefinitionen auflisten</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

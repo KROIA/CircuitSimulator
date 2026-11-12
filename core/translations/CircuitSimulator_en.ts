@@ -1917,6 +1917,30 @@
         <source>Delete Bus Type</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Replaces a library definition by an editable copy with a new id; its instances are re-pointed to the copy.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make Local Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds or replaces a definition and the definitions it uses in a library file; a changed one gets the next revision.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Definitions a library file offers: id, name, kind, revision and category.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Library Definitions</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

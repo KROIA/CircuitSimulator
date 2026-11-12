@@ -34,6 +34,7 @@
 #include "model/Keys.h"
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -1519,6 +1520,30 @@ namespace CircuitSimulator
 			return false;
 		if (project.id.isNull())	// a file without an id gets one; it stays once the project is saved
 			project.id = QUuid::createUuid();
+		return true;
+	}
+
+	QUuid libraryIdOf(const QString& path)
+	{
+		static const QUuid space(QStringLiteral("5d8e3b6a-2c41-4f7e-9a0d-6b1c4e8f2a73"));
+		return QUuid::createUuidV5(space, QFileInfo(path).completeBaseName().toCaseFolded());
+	}
+
+	bool loadLibrary(const QString& path, Project& library, Diagnostic& error)
+	{
+		CS_FILE_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		QFile file(path);
+		if (!file.open(QIODevice::ReadOnly))
+		{
+			error = fileError("file.readFailed", { path, file.errorString() });
+			return false;
+		}
+		if (!readProject(file.readAll(), library, error))
+			return false;
+		if (library.id.isNull())
+			library.id = libraryIdOf(path);
+		if (library.properties.title.isEmpty())
+			library.properties.title = QFileInfo(path).completeBaseName();
 		return true;
 	}
 

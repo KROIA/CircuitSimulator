@@ -78,7 +78,10 @@ namespace CircuitSimulator
 		std::vector<BusType>& editBusTypes();
 
 		// Checks the hard invariants that the model cannot check on its own (a definition never contains itself:
-		// edit.recursiveDefinition; a sheet of an unknown kind is not changed: edit.unsupportedSheet, T-069).
+		// edit.recursiveDefinition; a sheet of an unknown kind is not changed: edit.unsupportedSheet, T-069; the content
+		// of a library definition (Definition::readOnly) is not changed unless its origin changes with it:
+		// edit.readOnlyDefinition with its id, English name and library name, T-082).
+		// A read-only block gets no automatic port placements written (it keeps the library's).
 		// A violation rolls back and returns the errors; otherwise returns the before/after pair of every touched definition
 		// and the added and removed definitions, properties, settings and bus types. A touched definition that did not change gets
 		// its snapshot back (so its stamp too); a changed one whose stamp stayed (only public fields) gets a new stamp.

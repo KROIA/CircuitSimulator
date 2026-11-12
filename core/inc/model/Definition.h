@@ -385,6 +385,20 @@ namespace CircuitSimulator
 		// The `kind` text of an unknown definition, as in the file; empty for a part or block.
 		QString unknownKind() const { return m_kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
 
+		// A library definition embedded here (it has an origin) is read-only: Transaction::commit refuses any change of
+		// its content with edit.readOnlyDefinition (T-082, 01 rule 4). definition.makeLocal gives an editable copy.
+		bool readOnly() const { return !origin.empty(); }
+
+		// A copy of everything under another id (counter, content, revision, origin and extras included) with a new
+		// stamp. Instances placing this definition are not touched.
+		Definition withId(const QUuid& id) const
+		{
+			Definition copy = *this;
+			copy.m_id = id;
+			copy.touch();
+			return copy;
+		}
+
 		const ParameterDecl* parameter(const QString& key) const;
 
 		// Next number of the counter. Numbers are never reused.
