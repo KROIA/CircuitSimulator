@@ -26,6 +26,8 @@ namespace CircuitSimulator
 		constexpr double kTagGap = 6 * kPixel;
 		constexpr double kTerminalAlong = 11 * kPixel;	// terminal designation: along the lead from the pin
 		constexpr double kTerminalAside = 6 * kPixel;	// and beside it
+		constexpr double kSelectedWire = 4 * kPixel;	// selected wire width
+		constexpr int kBackdropAlpha = 0x2a;			// selection backdrop, as the web app's colour + '2a'
 
 		using GridKey = std::pair<int, int>;
 
@@ -242,6 +244,21 @@ namespace CircuitSimulator
 		const Potentials potentials(m_theme, m_frame, m_blockPath, m_sheet);
 		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// leads, dots and pens reach past the geometry
 
+		// Selection backdrops behind wires and symbols: the box grown by 4 px across and 2 px along, rounded.
+		const auto selected = [this](Id id) { return std::find(m_selection.begin(), m_selection.end(), id) != m_selection.end(); };
+		if (!m_selection.empty())
+		{
+			QColor backdrop = m_theme.sel;
+			backdrop.setAlpha(kBackdropAlpha);
+			painter.setPen(Qt::NoPen);
+			painter.setBrush(backdrop);
+			for (const Instance& instance : sheet->instances())
+				if (selected(instance.id()))
+					painter.drawRoundedRect(instanceBounds(m_project, instance, m_standard).adjusted(-4 * kPixel, -2 * kPixel, 4 * kPixel, 2 * kPixel),
+											8 * kPixel, 8 * kPixel);
+			painter.setBrush(Qt::NoBrush);
+		}
+
 		// Layer 4: wires, coloured by the potential of their first point, and junction dots.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("wires", CS_COLOR_STAGE_2);
 		for (const Wire& wire : sheet->wires())
@@ -252,6 +269,11 @@ namespace CircuitSimulator
 			for (const QPoint& p : wire.points)
 				line << QPointF(p);
 			stroked(painter, potentials.at(wire.points.front()), m_theme, [&painter, &line]() { painter.drawPolyline(line); });
+			if (selected(wire.id()))
+			{
+				painter.setPen(QPen(m_theme.sel, kSelectedWire, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+				painter.drawPolyline(line);
+			}
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 

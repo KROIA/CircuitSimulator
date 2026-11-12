@@ -55,6 +55,7 @@ namespace CircuitSimulator
 		setAttribute(Qt::WA_OpaquePaintEvent);	// the renderer fills every repainted pixel
 		setFocusPolicy(Qt::StrongFocus);
 		setMouseTracking(true);
+		setContextMenuPolicy(Qt::PreventContextMenu);	// right clicks belong to the tool (its context menu)
 		setCursor(m_tool->cursor());
 	}
 
@@ -92,6 +93,7 @@ namespace CircuitSimulator
 		if (!session)
 			return;
 		m_connections.push_back(connect(session, &ProjectSession::documentChanged, this, [this]() { update(); }));
+		m_connections.push_back(connect(session, &ProjectSession::selectionChanged, this, [this]() { update(); }));
 		m_connections.push_back(connect(session, &ProjectSession::framePublished, this,
 										[this](const std::shared_ptr<const Frame>& frame) { setFrame(frame, m_blockPath); }));
 		m_connections.push_back(connect(session, &ProjectSession::modeChanged, this, [this](bool simulating)
@@ -299,6 +301,8 @@ namespace CircuitSimulator
 			renderer.setFrame(m_frame.get(), m_blockPath);
 			renderer.setGridVisible(m_zoom >= kGridMinZoom);
 			renderer.setTextsVisible(m_zoom >= kTextMinZoom);
+			if (m_session)
+				renderer.setSelection(m_session->context().selection);
 			renderer.paint(painter, visible);
 		}
 		else

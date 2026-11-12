@@ -7,3 +7,4 @@
 #include "tests/TST_sheetView.h"
 #include "tests/TST_latchSlice.h"
 #include "tests/TST_commandFrontEnd.h"
+#include "tests/TST_selectTool.h"

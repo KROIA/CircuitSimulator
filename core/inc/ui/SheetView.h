@@ -45,6 +45,7 @@ namespace CircuitSimulator
 		// The frame shown; null in edit mode.
 		const std::shared_ptr<const Frame>& frame() const { return m_frame; }
 		void setTheme(Theme::Kind theme);
+		Theme::Kind theme() const { return m_theme; }
 
 		const Project* project() const;
 		QUuid block() const;

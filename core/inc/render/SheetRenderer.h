@@ -46,6 +46,9 @@ namespace CircuitSimulator
 		void setBenchSymbols(bool on) { m_benchSymbols = on; }
 		// Texts (tags) can be switched off; the sheet view does so at very low zoom (T-032).
 		void setTextsVisible(bool visible) { m_textsVisible = visible; }
+		// Selected instances and wires (T-041): instances get a backdrop in `sel` behind them (the web app's
+		// backdrop), wires are drawn over in `sel` at double width.
+		void setSelection(std::vector<Id> selection) { m_selection = std::move(selection); }
 
 		// Draws everything that touches `visible` (grid units).
 		void paint(QPainter& painter, const QRectF& visible) const;
@@ -62,6 +65,7 @@ namespace CircuitSimulator
 		bool m_gridVisible = true;
 		bool m_benchSymbols = false;
 		bool m_textsVisible = true;
+		std::vector<Id> m_selection;
 	};
 
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.

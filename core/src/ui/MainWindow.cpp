@@ -58,6 +58,9 @@ namespace CircuitSimulator
 		m_hub = new ActionHub(*m_session, this);
 		setUpActions();
 		createRibbon();
+		m_selectTool = std::make_unique<SelectTool>(*m_hub);
+		connect(m_view, &SheetView::statusHintChanged, this, [this](const QString& hint) { statusBar()->showMessage(hint); });
+		m_view->setTool(m_selectTool.get());
 
 		m_modeLabel = new QLabel(this);
 		m_modeLabel->setObjectName("statusBar.mode");
@@ -138,9 +141,14 @@ namespace CircuitSimulator
 						 });
 		}
 
-		// The tools come with T-041 (select), T-042 (wire) and T-043 (bind); until then they are disabled.
+		registry.add({ QStringLiteral("tool.select"), QStringLiteral("Selects and moves parts and wires."), {}, CommandFlag::EditMode, QStringLiteral("Select"),
+					   QKeySequence(Qt::Key_V), iconPath("tool.select") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 m_view->setTool(m_selectTool.get());
+						 return success();
+					 });
+		// The other tools come with T-042 (wire) and T-043 (bind); until then they are disabled.
 		const std::tuple<const char*, const char*, const char*, Qt::Key> tools[] = {
-			{ "tool.select", "Select", "Selects and moves parts and wires.", Qt::Key_V },
 			{ "tool.wire", "Wire", "Draws wires.", Qt::Key_W },
 			{ "tool.bind", "Bind", "Binds contacts to a device.", Qt::Key_B },
 		};
@@ -315,7 +323,10 @@ namespace CircuitSimulator
 		const bool simulating = context.simulating();
 		const bool paused = simulating && context.runner->threaded() && !context.runner->running();
 
-		m_view->setTool(simulating ? m_operateTool.get() : nullptr);
+		if (simulating)
+			m_view->setTool(m_operateTool.get());
+		else if (&m_view->tool() == m_operateTool.get())
+			m_view->setTool(m_selectTool.get());
 		const bool canOpen = m_session->isEnabled(QStringLiteral("file.open"));
 		m_latch->setEnabled(canOpen);
 		m_starDelta->setEnabled(canOpen);

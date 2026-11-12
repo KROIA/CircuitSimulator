@@ -8,5 +8,6 @@
 #include "ui/ActionHub.h"
 #include "ui/MainWindow.h"
 #include "ui/OperateTool.h"
+#include "ui/SelectTool.h"
 #include "ui/SheetTool.h"
 #include "ui/SheetView.h"

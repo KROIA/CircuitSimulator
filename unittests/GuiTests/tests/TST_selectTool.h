@@ -1,0 +1,392 @@
+// @file TST_selectTool.h
+// @brief The select and move tool (T-041): drag K1 and undo, rubber band, Ctrl+click, Esc, Del, the context menu and
+// the selection highlight. MainWindow with the latch example, unthreaded; synthetic input, no sleeps.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include "UnitTest_Gui.h"
+#include <QAction>
+#include <QApplication>
+#include <QImage>
+#include <QMenu>
+#include <QMouseEvent>
+#include <algorithm>
+#include <functional>
+#include <memory>
+#include <set>
+
+namespace SelectToolTestHelpers
+{
+	using namespace CircuitSimulator;
+
+	inline void mouse(QWidget& view, QEvent::Type type, const QPointF& position, Qt::MouseButton button, Qt::MouseButtons buttons,
+					  Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+	{
+		QMouseEvent event(type, position, view.mapToGlobal(position), button, buttons, modifiers);
+		QApplication::sendEvent(&view, &event);
+	}
+
+	// A left-button drag in `steps` moves with `modifiers` held; with `beforeRelease` called before the release.
+	inline void dragWith(QWidget& view, const QPointF& from, const QPointF& to, Qt::KeyboardModifiers modifiers,
+						 const std::function<void()>& beforeRelease = {}, int steps = 8)
+	{
+		mouse(view, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, modifiers);
+		for (int step = 1; step <= steps; ++step)
+			mouse(view, QEvent::MouseMove, from + (to - from) * step / steps, Qt::NoButton, Qt::LeftButton, modifiers);
+		if (beforeRelease)
+			beforeRelease();
+		mouse(view, QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, modifiers);
+		QApplication::processEvents();
+	}
+
+	inline bool openLatch(MainWindow& window)
+	{
+		window.session().setThreaded(false);
+		return window.openProject(QStringLiteral(":/examples/latch.csim"));
+	}
+
+	inline SelectTool* selectTool(MainWindow& window)
+	{
+		return dynamic_cast<SelectTool*>(&window.sheetView().tool());
+	}
+
+	// The element under the centre of the first instance of a device (K1 = the coil).
+	inline Id elementOf(MainWindow& window, const QString& tag)
+	{
+		const std::optional<QPointF> position = window.sheetView().viewportPosition(tag);
+		return position ? window.sheetView().elementAt(*position) : 0;
+	}
+
+	inline QPointF positionOf(MainWindow& window, const QString& tag)
+	{
+		return window.sheetView().viewportPosition(tag).value_or(QPointF(-1, -1));
+	}
+
+	inline const Definition* root(MainWindow& window)
+	{
+		const CommandContext& context = window.session().context();
+		return context.project.definition(context.project.root);
+	}
+
+	inline QPoint instancePosition(MainWindow& window, Id id)
+	{
+		const Definition* block = root(window);
+		const Instance* instance = block ? block->instance(id) : nullptr;
+		return instance ? instance->position : QPoint(-1000, -1000);
+	}
+
+	inline std::set<Id> selectedInstances(MainWindow& window)
+	{
+		std::set<Id> ids;
+		const Definition* block = root(window);
+		for (Id id : window.session().context().selection)
+			if (block && block->instance(id))
+				ids.insert(id);
+		return ids;
+	}
+
+	inline QStringList menuItems(QMenu& menu)
+	{
+		QStringList names;
+		for (QAction* action : menu.actions())
+			names.append(action->isSeparator() ? QStringLiteral("-") : action->objectName());
+		return names;
+	}
+
+	// A viewport point on empty space of the latch sheet.
+	inline QPointF emptyPoint(MainWindow& window)
+	{
+		return window.sheetView().toViewport(QPointF(5, 16));
+	}
+}
+
+class TST_selectTool : public UnitTest::Test
+{
+	TEST_CLASS(TST_selectTool)
+public:
+	TST_selectTool()
+		: Test("TST_selectTool")
+	{
+		ADD_TEST(TST_selectTool::isDefaultEditTool);
+		ADD_TEST(TST_selectTool::dragK1ThenUndoRestores);
+		ADD_TEST(TST_selectTool::rubberBandSelectsThreeParts);
+		ADD_TEST(TST_selectTool::clickAndCtrlClick);
+		ADD_TEST(TST_selectTool::escCancelsThenDeselects);
+		ADD_TEST(TST_selectTool::deleteKeyDeletesSelection);
+		ADD_TEST(TST_selectTool::contextMenuItems);
+	}
+
+private:
+	TEST_FUNCTION(isDefaultEditTool)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		TEST_ASSERT(selectTool(window) != nullptr);
+		TEST_ASSERT(window.actionHub().action(QStringLiteral("tool.select"))->isEnabled());
+		TEST_ASSERT(!window.sheetView().tool().statusHint().isEmpty());
+
+		// Simulation switches to the operate tool, stopping back to the select tool.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(selectTool(window) == nullptr);
+		TEST_ASSERT(!window.actionHub().action(QStringLiteral("tool.select"))->isEnabled());
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.stop")).ok);
+		TEST_ASSERT(selectTool(window) != nullptr);
+
+		// tool.select (V) activates it.
+		window.sheetView().setTool(nullptr);
+		TEST_ASSERT(selectTool(window) == nullptr);
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("tool.select"))));
+		TEST_ASSERT(selectTool(window) != nullptr);
+		TEST_COMPARE(window.actionHub().action(QStringLiteral("tool.select"))->shortcut(), QKeySequence(Qt::Key_V));
+	}
+
+	TEST_FUNCTION(dragK1ThenUndoRestores)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		TEST_ASSERT(k1 != 0);
+		const QPoint before = instancePosition(window, k1);
+		const QPointF from = positionOf(window, QStringLiteral("K1"));
+		const QPointF to = from + QPointF(3, 2) * view.pixelsPerGrid();
+
+		// While dragging: a preview, no edit yet.
+		bool previewed = false;
+		dragWith(view, from, to, Qt::NoModifier, [&]() {
+			SelectTool* tool = selectTool(window);
+			previewed = tool && tool->dragging() && tool->dragOffset() == QPoint(3, 2) && window.session().undoStack().count() == 0
+						&& instancePosition(window, k1) == before;
+		});
+		TEST_ASSERT(previewed);
+
+		// The release: one edit.move, one undo step.
+		TEST_COMPARE(instancePosition(window, k1), before + QPoint(3, 2));
+		TEST_COMPARE(window.session().undoStack().count(), 1);
+		TEST_COMPARE(window.session().undoStack().text(0), QString("edit.move"));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+		TEST_ASSERT(!selectTool(window)->dragging());
+
+		// Undo restores it; the view shows the step's sheet and K1 is still selected.
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("edit.undo"))));
+		TEST_COMPARE(instancePosition(window, k1), before);
+		TEST_COMPARE(view.sheet(), window.session().context().sheet);
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+		TEST_ASSERT(view.elementAt(from) == k1);
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("edit.redo"))));
+		TEST_COMPARE(instancePosition(window, k1), before + QPoint(3, 2));
+
+		// A drag that ends where it started moves nothing.
+		dragWith(view, view.toViewport(QPointF(before + QPoint(3, 2))), view.toViewport(QPointF(before + QPoint(3, 2))) + QPointF(0.2, 0.2) * view.pixelsPerGrid(),
+				 Qt::NoModifier);
+		TEST_COMPARE(window.session().undoStack().count(), 1);
+	}
+
+	TEST_FUNCTION(rubberBandSelectsThreeParts)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+
+		// S1, S2 and K1's coil stand in one column; a frame around their boxes.
+		std::set<Id> expected;
+		QRectF frame;
+		for (const char* tag : { "S1", "S2", "K1" })
+		{
+			const Id id = elementOf(window, QString::fromLatin1(tag));
+			TEST_ASSERT_M(id != 0, std::string("element ") + tag);
+			expected.insert(id);
+			frame |= instanceBounds(window.session().context().project, *root(window)->instance(id));
+		}
+		frame.adjust(-0.3, -0.3, 0.3, 0.3);
+
+		bool banding = false;
+		dragWith(view, view.toViewport(frame.topLeft()), view.toViewport(frame.bottomRight()), Qt::ShiftModifier, [&]() {
+			banding = selectTool(window) && selectTool(window)->banding();
+		});
+		TEST_ASSERT(banding);
+		TEST_ASSERT(selectedInstances(window) == expected);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+
+		// Ctrl+Shift adds: a frame around G1 keeps the three.
+		const Id g1 = elementOf(window, QStringLiteral("G1"));
+		const QRectF g1Frame = instanceBounds(window.session().context().project, *root(window)->instance(g1)).adjusted(-0.3, -0.3, 0.3, 0.3);
+		dragWith(view, view.toViewport(g1Frame.topLeft()), view.toViewport(g1Frame.bottomRight()), Qt::ShiftModifier | Qt::ControlModifier);
+		expected.insert(g1);
+		TEST_ASSERT(selectedInstances(window) == expected);
+	}
+
+	TEST_FUNCTION(clickAndCtrlClick)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Id s1 = elementOf(window, QStringLiteral("S1"));
+		const Id s2 = elementOf(window, QStringLiteral("S2"));
+		const QImage unselected = view.grab().toImage();
+
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("S1")).toPoint()));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ s1 });
+		TEST_ASSERT(view.grab().toImage() != unselected);	// the selection is drawn
+		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.rotate"))->isEnabled());
+
+		const QPointF s2Position = positionOf(window, QStringLiteral("S2"));
+		mouse(view, QEvent::MouseButtonPress, s2Position, Qt::LeftButton, Qt::LeftButton, Qt::ControlModifier);
+		mouse(view, QEvent::MouseButtonRelease, s2Position, Qt::LeftButton, Qt::NoButton, Qt::ControlModifier);
+		TEST_ASSERT(window.session().context().selection == (std::vector<Id>{ s1, s2 }));
+
+		// A plain click on a selected part keeps the selection while pressed (to drag both), then selects only it.
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, s2Position.toPoint()));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ s2 });
+
+		// Ctrl+click removes; a click on empty space clears.
+		mouse(view, QEvent::MouseButtonPress, s2Position, Qt::LeftButton, Qt::LeftButton, Qt::ControlModifier);
+		mouse(view, QEvent::MouseButtonRelease, s2Position, Qt::LeftButton, Qt::NoButton, Qt::ControlModifier);
+		TEST_ASSERT(window.session().context().selection.empty());
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("S1")).toPoint()));
+		TEST_ASSERT(view.elementAt(emptyPoint(window)) == 0);
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, emptyPoint(window).toPoint()));
+		TEST_ASSERT(window.session().context().selection.empty());
+
+		// A drag on empty space pans and keeps the selection.
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("S1")).toPoint()));
+		const QPointF origin = view.origin();
+		TEST_ASSERT(UnitTest::Gui::drag(&view, emptyPoint(window).toPoint(), (emptyPoint(window) + QPointF(60, 30)).toPoint()));
+		TEST_ASSERT(view.origin() != origin);
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ s1 });
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+	}
+
+	TEST_FUNCTION(escCancelsThenDeselects)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		const QPoint before = instancePosition(window, k1);
+		const QPointF from = positionOf(window, QStringLiteral("K1"));
+
+		// Esc during a drag cancels it: the release moves nothing and the selection stays.
+		dragWith(view, from, from + QPointF(4, 0) * view.pixelsPerGrid(), Qt::NoModifier, [&]() {
+			UnitTest::Gui::keyClick(&view, Qt::Key_Escape);
+		});
+		TEST_COMPARE(instancePosition(window, k1), before);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+
+		// The next Esc deselects.
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
+		TEST_ASSERT(window.session().context().selection.empty());
+		TEST_ASSERT(!window.actionHub().action(QStringLiteral("edit.delete"))->isEnabled());
+	}
+
+	TEST_FUNCTION(deleteKeyDeletesSelection)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("K1")).toPoint()));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Delete));
+		TEST_ASSERT(root(window)->instance(k1) == nullptr);
+		TEST_ASSERT(window.session().context().selection.empty());
+		TEST_COMPARE(window.session().undoStack().count(), 1);
+
+		// R rotates the selection through the same keys.
+		const Id s1 = elementOf(window, QStringLiteral("S1"));
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("S1")).toPoint()));
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_R));
+		TEST_COMPARE(root(window)->instance(s1)->rotation, 90);
+		TEST_COMPARE(window.session().undoStack().count(), 2);
+
+		// Undo twice brings K1 back.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(root(window)->instance(k1) != nullptr);
+	}
+
+	TEST_FUNCTION(contextMenuItems)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		SelectTool* tool = selectTool(window);
+		TEST_ASSERT(tool != nullptr);
+		if (!tool)
+			return;
+		ActionHub& hub = window.actionHub();
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+
+		// On a part: it becomes the selection. Bind is there but disabled until T-043; commands not registered yet
+		// (unbind, duplicate, copy) are left out.
+		std::unique_ptr<QMenu> part(tool->contextMenu(view, positionOf(window, QStringLiteral("K1"))));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "-", "edit.rotate", "edit.mirror", "-", "edit.delete" }));
+		TEST_ASSERT(!hub.action(QStringLiteral("tool.bind"))->isEnabled());
+		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
+			TEST_ASSERT_M(hub.action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " enabled");
+		TEST_COMPARE(part->objectName(), QString::fromLatin1(SelectTool::kMenuName));
+
+		// On a wire: delete only.
+		const std::optional<QPointF> wire = view.viewportPosition(Id(21));
+		TEST_ASSERT(wire.has_value());
+		std::unique_ptr<QMenu> wireMenu(tool->contextMenu(view, *wire));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ 21 });
+		TEST_COMPARE(menuItems(*wireMenu), QStringList{ "edit.delete" });
+
+		// On empty space: the selection is cleared, the cursor is the grid point; draw wire (disabled until T-042)
+		// and fit.
+		std::unique_ptr<QMenu> empty(tool->contextMenu(view, emptyPoint(window)));
+		TEST_ASSERT(window.session().context().selection.empty());
+		TEST_COMPARE(window.session().context().cursor, QPoint(5, 16));
+		TEST_COMPARE(menuItems(*empty), (QStringList{ "tool.wire", "view.fit" }));
+		TEST_ASSERT(!hub.action(QStringLiteral("tool.wire"))->isEnabled());
+		TEST_ASSERT(hub.action(QStringLiteral("view.fit"))->isEnabled());
+
+		// A real right click pops the menu up; Rotate in it rotates K1.
+		bool shown = false;
+		UnitTest::Gui::onNextWindowOfClass(QStringLiteral("QMenu"), [&shown](QWidget* menu) {
+			shown = menu->objectName() == QLatin1String(SelectTool::kMenuName);
+			for (QAction* action : menu->actions())
+				if (action->objectName() == QLatin1String("edit.rotate"))
+					action->trigger();
+			menu->close();
+		});
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("K1")).toPoint(), Qt::RightButton));
+		TEST_ASSERT(UnitTest::Gui::waitFor([&shown]() { return shown; }));
+		TEST_COMPARE(root(window)->instance(k1)->rotation, 90);
+	}
+};
+
+TEST_INSTANTIATE(TST_selectTool);

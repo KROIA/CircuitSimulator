@@ -7,6 +7,7 @@
 #include "commands/ProjectSession.h"
 #include "ui/ActionHub.h"
 #include "ui/OperateTool.h"
+#include "ui/SelectTool.h"
 #include <QMainWindow>
 #include <map>
 #include <memory>
@@ -32,10 +33,11 @@ namespace CircuitSimulator
 	// named like the command; the panels "dock.library", "dock.properties", "dock.messages"; the sheet view
 	// "sheetView.1"; the status-bar mode label "statusBar.mode".
 	// Registers the window's commands into the session's registry: view.fit, view.zoomIn, view.zoomOut,
-	// view.panel.<library|properties|messages> {visible?}, tool.select, tool.wire, tool.bind (disabled until their
-	// tools exist), help.about.
+	// view.panel.<library|properties|messages> {visible?}, tool.select (the select tool, T-041), tool.wire and
+	// tool.bind (disabled until their tools exist), help.about.
 	// The session runs sim.start threaded (tests switch it off through session()). In simulation mode the view's
-	// tool is the operate tool, Home and Insert are hidden and the Simulation tab is current.
+	// tool is the operate tool, Home and Insert are hidden and the Simulation tab is current; back in edit mode it is
+	// the select tool. The view's status hints go to the status bar.
 	class CIRCUIT_SIMULATOR_API MainWindow : public QMainWindow
 	{
 		Q_OBJECT
@@ -69,6 +71,7 @@ namespace CircuitSimulator
 		ActionHub* m_hub = nullptr;
 		SheetView* m_view = nullptr;
 		std::unique_ptr<OperateTool> m_operateTool;
+		std::unique_ptr<SelectTool> m_selectTool;
 		std::map<QString, QDockWidget*> m_panels;	// by name: library, properties, messages
 		RibbonWidget::Ribbon* m_ribbon = nullptr;
 		RibbonWidget::RibbonTab* m_homeTab = nullptr;
