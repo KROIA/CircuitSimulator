@@ -24,6 +24,9 @@
 // revision) and `origin` (only when not empty; each key only when set) are optional when read, and so is a sheet's
 // `kind` (written only for a kind other than schematic). A sheet of an unknown kind is kept as its raw JSON object (id
 // and name read) and written back unchanged.
+// Parameters (T-071): an instance value or a parameter default may be a formula, written { "formula": "<text>" } (the
+// text without '='; kept as written, not parsed on read). A declaration's `type` is written only when set and
+// `tunable` only when true. Choice values and symbol conditions stay literals; a formula there is file.unsupported.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include <QDateTime>
@@ -52,6 +55,12 @@ namespace CircuitSimulator
 			{ "editable", Exposure::Editable },
 			{ "readOnly", Exposure::ReadOnly },
 			{ "hidden", Exposure::Hidden } };
+		const std::pair<const char*, ParameterType> kParameterTypes[] = {
+			{ "number", ParameterType::Number },
+			{ "integer", ParameterType::Integer },
+			{ "boolean", ParameterType::Boolean },
+			{ "choice", ParameterType::Choice },
+			{ "text", ParameterType::Text } };
 		const std::pair<const char*, ActionSource::Kind> kSourceKinds[] = {
 			{ "mouse", ActionSource::Kind::Mouse },
 			{ "key", ActionSource::Kind::Key },
@@ -307,7 +316,8 @@ namespace CircuitSimulator
 		QString readOptionalString(const Node& node) { return node.present() ? node.string() : QString(); }
 		std::optional<double> readOptionalNumber(const Node& node) { return node.present() ? std::optional<double>(node.number()) : std::nullopt; }
 
-		ParameterValue readValue(const Node& node)
+		// A literal: choice values and symbol conditions take no formula.
+		LiteralValue readLiteral(const Node& node)
 		{
 			if (node.value.isBool())
 				return node.value.toBool();
@@ -316,8 +326,16 @@ namespace CircuitSimulator
 			if (node.value.isString())
 				return node.value.toString();
 			if (node.value.isObject() && node.value.toObject().contains("formula"))
-				refuse("file.unsupported", node.path);	// formulas come with M3
+				refuse("file.unsupported", node.path);
 			refuse("file.invalid", node.path);
+		}
+
+		// A literal or { "formula": "<text>" } (T-071).
+		ParameterValue readValue(const Node& node)
+		{
+			if (node.value.isObject())
+				return Formula{ node["formula"].string() };
+			return parameterValueOf(readLiteral(node));
 		}
 
 		ActionBinding readBinding(const Node& node)
@@ -435,7 +453,7 @@ namespace CircuitSimulator
 			if (node["test"].present())
 				condition.test = node["test"].oneOf(kTests);
 			if (condition.test == SymbolCondition::Test::Equal)
-				condition.value = readValue(node["value"]);
+				condition.value = readLiteral(node["value"]);
 			else if (condition.test != SymbolCondition::Test::On && condition.test != SymbolCondition::Test::Off)
 				condition.value = node["value"].number();
 			condition.extra = extrasOf(node);
@@ -778,7 +796,11 @@ namespace CircuitSimulator
 				decl.maximum = readOptionalNumber(item["max"]);
 				const Node choices = item["choices"];
 				for (qsizetype c = 0; choices.present() && c < choices.size(); ++c)
-					decl.choices.push_back({ readValue(choices[c]["value"]), readOptionalText(choices[c]["label"]), extrasOf(choices[c]) });
+					decl.choices.push_back({ parameterValueOf(readLiteral(choices[c]["value"])), readOptionalText(choices[c]["label"]), extrasOf(choices[c]) });
+				if (item["type"].present())
+					decl.type = item["type"].oneOf(kParameterTypes);
+				if (item["tunable"].present())
+					decl.tunable = item["tunable"].boolean();
 				decl.extra = extrasOf(item);
 				definition.parameters.push_back(decl);
 			}
@@ -906,9 +928,16 @@ namespace CircuitSimulator
 			return object;
 		}
 
-		QJsonValue writeValue(const ParameterValue& value)
+		QJsonValue writeValue(const LiteralValue& value)
 		{
 			return std::visit([](const auto& literal) { return QJsonValue(literal); }, value);
+		}
+
+		QJsonValue writeValue(const ParameterValue& value)
+		{
+			if (const Formula* formula = std::get_if<Formula>(&value))
+				return QJsonObject{ { "formula", formula->text } };
+			return writeValue(*literalOf(value));
 		}
 
 		QJsonArray writeBinding(const ActionBinding& binding)
@@ -1243,6 +1272,10 @@ namespace CircuitSimulator
 				for (const ParameterChoice& choice : decl.choices)
 					choices.append(withExtras({ { "value", writeValue(choice.value) }, { "label", writeText(choice.label) } }, choice.extra));
 				parameter["choices"] = choices;
+				if (decl.type)
+					parameter["type"] = nameOf(kParameterTypes, *decl.type);
+				if (decl.tunable)
+					parameter["tunable"] = true;
 				parameters.append(withExtras(parameter, decl.extra));
 			}
 			object["parameters"] = parameters;

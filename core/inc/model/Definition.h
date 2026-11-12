@@ -4,7 +4,9 @@
 // Domain model: 01-domain-model.md; definition format: 02-definition-format.md sections 1-6.
 // UI metadata (labels, units, ranges, choices, category, description) per 02 sections 3, 4 and 8; symbols per 02
 // section 7 (Symbol.h). Block interface (T-063): pin domain and bus type, block appearance, embedded resources, and the
-// derived pins of a block (pinsOf). Buses, variables and formulas come with their milestone.
+// derived pins of a block (pinsOf). Parameters (T-071): a value is a literal or a Formula (model/Formula.h); a
+// declaration has a type and a tunable flag, and block definitions declare theirs with the same struct. Buses and
+// variables come with their milestone.
 //
 // Unknown content (T-022): every object the file reader parses keeps the keys it does not know in `extra` (a newer
 // app version or a plug-in wrote them); the writer merges them back, known keys win. An empty `extra` costs one null
@@ -19,6 +21,7 @@
 #pragma once
 
 #include "CircuitSimulator_base.h"
+#include "model/Formula.h"
 #include "model/Symbol.h"
 #include <QByteArray>
 #include <QPoint>
@@ -52,8 +55,41 @@ namespace CircuitSimulator
 		return it == text.end() ? QString() : it->second;
 	}
 
-	// A literal parameter value in the base unit. Formulas come with M3.
-	using ParameterValue = std::variant<bool, double, QString>;
+	// A literal value in the base unit; also the value of a signal (Runtime.h SignalValue).
+	using LiteralValue = std::variant<bool, double, QString>;
+
+	// A parameter value: a literal in the base unit, or a formula over the enclosing block's parameters (T-071),
+	// resolved per instance when compiling (T-072).
+	using ParameterValue = std::variant<bool, double, QString, Formula>;
+
+	// The literal held by `value`; nullopt for a formula.
+	inline std::optional<LiteralValue> literalOf(const ParameterValue& value)
+	{
+		if (const bool* on = std::get_if<bool>(&value))
+			return LiteralValue(*on);
+		if (const double* number = std::get_if<double>(&value))
+			return LiteralValue(*number);
+		if (const QString* text = std::get_if<QString>(&value))
+			return LiteralValue(*text);
+		return std::nullopt;
+	}
+
+	// `value` as a parameter value.
+	inline ParameterValue parameterValueOf(const LiteralValue& value)
+	{
+		return std::visit([](const auto& literal) { return ParameterValue(literal); }, value);
+	}
+
+	// What a parameter holds (02 section 3). Number and Integer take literal numbers and formulas; Boolean a bool;
+	// Choice and Text a literal of the default's type.
+	enum class ParameterType
+	{
+		Number,
+		Integer,	// a whole number
+		Boolean,
+		Choice,		// one of the choices is expected (other values stay allowed, like ParameterDecl::choices)
+		Text
+	};
 
 	// How a parameter or action shows on the instances.
 	enum class Exposure
@@ -71,18 +107,34 @@ namespace CircuitSimulator
 		QJsonObject extra;		// unknown keys (T-022)
 	};
 
+	// A parameter of a part (declared by its behaviour) or of a block (declared by the block, T-071).
 	struct ParameterDecl
 	{
 		QString key;
-		ParameterValue defaultValue;
+		ParameterValue defaultValue;	// a formula default reads the parameters of the block the instance sits in
 		Exposure exposure = Exposure::Editable;
 		LocalizedText label;
 		QString unit;					// base unit symbol shown with the value ("V", "s"); empty = none
 		std::optional<double> minimum;	// numbers only; nullopt = unbounded
 		std::optional<double> maximum;
 		std::vector<ParameterChoice> choices;	// suggested values; other values stay allowed
+		std::optional<ParameterType> type;		// nullopt = from the default value (parameterType())
+		bool tunable = false;					// may change while the simulation runs (A9; live formulas, M5)
 		QJsonObject extra;						// unknown keys (T-022)
 	};
+
+	// The type of `parameter`: its own, else from its default value (bool: Boolean, number or formula: Number,
+	// text: Text).
+	inline ParameterType parameterType(const ParameterDecl& parameter)
+	{
+		if (parameter.type)
+			return *parameter.type;
+		if (std::holds_alternative<bool>(parameter.defaultValue))
+			return ParameterType::Boolean;
+		if (std::holds_alternative<QString>(parameter.defaultValue))
+			return ParameterType::Text;
+		return ParameterType::Number;
+	}
 
 	// One source of a boolean action. Variable sources come with M3, analog actions with M5.
 	struct ActionSource
@@ -443,8 +495,8 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const ParameterDecl& a, const ParameterDecl& b)
 	{
-		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.extra)
-			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.extra);
+		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.type, a.tunable, a.extra)
+			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.type, b.tunable, b.extra);
 	}
 	inline bool operator==(const ActionSource& a, const ActionSource& b)
 	{

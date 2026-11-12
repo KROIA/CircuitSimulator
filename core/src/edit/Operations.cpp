@@ -3,6 +3,7 @@
 #include "edit/Operations.h"
 #include "model/Keys.h"
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <set>
 
@@ -77,7 +78,24 @@ namespace CircuitSimulator
 				return *on ? QStringLiteral("true") : QStringLiteral("false");
 			if (const double* number = std::get_if<double>(&value))
 				return QString::number(*number);
+			if (const Formula* formula = std::get_if<Formula>(&value))
+				return QLatin1Char('=') + formula->text;
 			return std::get<QString>(value);
+		}
+
+		// Whether `value` fits the type of `decl` (T-071): a formula only on a number, a literal of the default's
+		// literal type (a number for a formula default), an integer a whole number.
+		bool fits(const ParameterDecl& decl, const ParameterValue& value)
+		{
+			const ParameterType type = parameterType(decl);
+			const bool numeric = type == ParameterType::Number || type == ParameterType::Integer;
+			if (std::holds_alternative<Formula>(value))
+				return numeric;
+			const std::size_t expected = std::holds_alternative<Formula>(decl.defaultValue) ? ParameterValue(0.0).index() : decl.defaultValue.index();
+			if (value.index() != expected)
+				return false;
+			const double* number = std::get_if<double>(&value);
+			return type != ParameterType::Integer || !number || *number == std::floor(*number);
 		}
 
 		// Tag letter plus the lowest number no device of the block uses.
@@ -712,9 +730,16 @@ namespace CircuitSimulator
 		const ParameterDecl* decl = definition->parameter(key);
 		if (!editable(transaction, key, decl ? &decl->exposure : nullptr))
 			return false;
-		if (value && value->index() != decl->defaultValue.index())
+		if (value && !fits(*decl, *value))
 		{
 			transaction.refuse(QStringLiteral("edit.badParameterValue"), { key, valueText(*value) });
+			return false;
+		}
+		// A formula must parse; the names it reads are resolved per instance when compiling (T-072).
+		FormulaError error;
+		if (const Formula* formula = value ? std::get_if<Formula>(&*value) : nullptr; formula && !FormulaExpression::parse(formula->text, &error))
+		{
+			transaction.refuse(QStringLiteral("edit.badFormula"), { key, valueText(*value), QString::number(error.position + 2), error.text });
 			return false;
 		}
 		if (value)

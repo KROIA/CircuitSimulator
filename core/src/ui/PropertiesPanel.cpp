@@ -45,12 +45,16 @@ namespace CircuitSimulator
 		{
 			if (const double* number = std::get_if<double>(&value))
 				return quantityText(*number, unit);
-			return valueText(value);
+			if (const Formula* formula = std::get_if<Formula>(&value))
+				return QLatin1Char('=') + formula->text;	// formula entry and preview come with T-078
+			return valueText(*literalOf(value));
 		}
 
 		QVariant toVariant(const ParameterValue& value)
 		{
-			return std::visit([](const auto& v) { return QVariant::fromValue(v); }, value);
+			if (const Formula* formula = std::get_if<Formula>(&value))
+				return QString(QLatin1Char('=') + formula->text);
+			return std::visit([](const auto& v) { return QVariant::fromValue(v); }, *literalOf(value));
 		}
 
 		ParameterValue valueOf(const Instance& instance, const ParameterDecl& parameter)
@@ -1119,7 +1123,7 @@ namespace CircuitSimulator
 			const ParameterDecl* parameter = definition ? definition->parameter(key) : nullptr;
 			if (!parameter)
 				return;
-			changed = changed || !(valueOf(*current, *parameter) == *wanted);
+			changed = changed || !(valueOf(*current, *parameter) == parameterValueOf(*wanted));
 		}
 		if (changed)
 			edit(QStringLiteral("edit.setParameter"), { { "instance", idList(instances) }, { "key", key }, { "value", value } });

@@ -194,6 +194,14 @@ namespace CircuitSimulator
 			return std::get<QString>(value);
 		}
 
+		// A formula shows as typed, "=" and its text (T-071); its resolved value comes with T-072.
+		QString valueText(const ParameterValue& value)
+		{
+			if (const Formula* formula = std::get_if<Formula>(&value))
+				return QLatin1Char('=') + formula->text;
+			return valueText(*literalOf(value));
+		}
+
 		// Replaces every "{name}" of `text` by lookup(name).
 		template <typename Lookup>
 		QString filled(const QString& text, Lookup lookup)

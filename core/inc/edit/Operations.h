@@ -71,7 +71,11 @@ namespace CircuitSimulator
 
 	// Sets the instance's value of an editable parameter of its definition; nullopt returns to the default.
 	// Refused for an unknown (edit.unknownKey, the key) or not editable (edit.notEditable, the key) parameter and for a
-	// value of another type than the default (edit.badParameterValue, the key and the value).
+	// value that does not fit the parameter type (edit.badParameterValue, the key and the value): a literal of another
+	// type than the default's (a number for a formula default), a non-whole number for an integer, a formula on a
+	// parameter that is not a number or integer. A formula that does not parse is refused with edit.badFormula (key,
+	// entry "=text", 1-based character position in the entry, offending token or empty at the end); the names it reads
+	// are not checked here (T-071; resolved per instance when compiling, T-072).
 	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
 											const std::optional<ParameterValue>& value);
 	// The same for several instances (B4). Refused for an empty list (edit.noElements) or when one of them refuses.

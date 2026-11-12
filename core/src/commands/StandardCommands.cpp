@@ -238,6 +238,18 @@ namespace CircuitSimulator
 			return std::visit([](const auto& v) { return QVariant::fromValue(v); }, value);
 		}
 
+		// A parameter value as given to edit.setParameter: text starting with '=' is a formula (T-071), the rest a
+		// literal. The argument type check has already accepted it.
+		std::optional<ParameterValue> parameterArgument(const QVariant& value)
+		{
+			const std::optional<SignalValue> literal = toSignalValue(value);
+			if (!literal)
+				return std::nullopt;
+			if (const QString* text = std::get_if<QString>(&*literal); text && text->startsWith(QLatin1Char('=')))
+				return Formula{ text->mid(1) };
+			return CircuitSimulator::parameterValueOf(*literal);
+		}
+
 		// T-069: every definition of the project as it is now counts as saved.
 		void recordSaved(CommandContext& context)
 		{
@@ -543,7 +555,7 @@ namespace CircuitSimulator
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
 							 if (!ids)
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setParameter"), QStringLiteral("instance") });
-							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? toSignalValue(args.value(QStringLiteral("value"))) : std::nullopt;
+							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? parameterArgument(args.value(QStringLiteral("value"))) : std::nullopt;
 							 return commitEdit(context, QStringLiteral("edit.setParameter"), [&](Transaction& t) {
 								 return done(setParameter(t, context.block, *ids, args.value(QStringLiteral("key")).toString(), value));
 							 });

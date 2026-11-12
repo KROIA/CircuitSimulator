@@ -24,7 +24,7 @@ namespace CircuitSimulator
 	//   file.wrongFormat   position, found format name
 	//   file.newerVersion  position, found formatVersion, writtenBy
 	//   file.invalid       position (missing or wrong value, duplicate id, broken reference)
-	//   file.unsupported   position (formula, unknown kind or enum value; comes with a later milestone)
+	//   file.unsupported   position (formula as a choice value or condition, unknown enum value; a later milestone)
 	//   file.tooLarge      position, the cap exceeded (a resource above kMaxResourceBytes or kMaxImagePixels)
 	//   file.readFailed    path, system message
 	//   file.writeFailed   path, system message
