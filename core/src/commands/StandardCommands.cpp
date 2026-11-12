@@ -280,9 +280,10 @@ namespace CircuitSimulator
 		void addFileCommands(CommandRegistry& registry)
 		{
 			registry.add({ QStringLiteral("file.open"),
-						   QStringLiteral("Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one)."),
+						   QStringLiteral("Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project's (recovery of an autosave)."),
 						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file or resource path") },
-							 { QStringLiteral("untitled"), Type::Bool, false, QStringLiteral("open as an untitled copy; default false") } },
+							 { QStringLiteral("untitled"), Type::Bool, false, QStringLiteral("open as an untitled copy; default false") },
+							 { QStringLiteral("file"), Type::Text, false, QStringLiteral("the project's file instead of `path`; ignored with `untitled`") } },
 						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive, QStringLiteral("Open"), QKeySequence(Qt::CTRL | Qt::Key_O), iconOf("file.open") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 Project project;
@@ -290,7 +291,8 @@ namespace CircuitSimulator
 							 const QString path = args.value(QStringLiteral("path")).toString();
 							 if (!loadProject(path, project, problem))
 								 return failure({ problem });
-							 replaceProject(context, std::move(project), args.value(QStringLiteral("untitled"), false).toBool() ? QString() : path);
+							 replaceProject(context, std::move(project),
+											args.value(QStringLiteral("untitled"), false).toBool() ? QString() : args.value(QStringLiteral("file"), path).toString());
 							 return success(path);
 						 });
 

@@ -17,6 +17,7 @@
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
 #include "ui/PropertiesPanel.h"
+#include "ui/RecoveryDialog.h"
 #include "ui/SelectTool.h"
 #include "ui/SettingsDialogs.h"
 #include "ui/SheetTool.h"

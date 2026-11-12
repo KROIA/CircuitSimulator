@@ -20,7 +20,7 @@ namespace CircuitSimulator
 	// - Folder (directory()): next to the executable when a file named `portable` is there; otherwise the user
 	//   config folder (QStandardPaths::AppConfigLocation). setDirectory() overrides it (tests use a temporary one).
 	// - `settings.json`, groups in the order the settings dialog shows them:
-	//   general       undoLimit (steps, 0 = unlimited), autosaveMinutes (0 = off; stored only, used by T-054)
+	//   general       undoLimit (steps, 0 = unlimited), autosaveMinutes (0 = off; FileWorkflow's autosave timer)
 	//   appearance    theme (system | light | dark), uiScale (percent; QT_SCALE_FACTOR at the next start)
 	//   language      language (de | en; at the next start)
 	//   shortcuts     one key sequence per registry command (not the queries), key = command id
@@ -118,6 +118,7 @@ namespace CircuitSimulator
 		void shortcutChanged(const QString& id, const QKeySequence& sequence);
 		void partShortcutChanged(const QUuid& id, const QKeySequence& sequence);
 		void undoLimitChanged(int limit);
+		void autosaveMinutesChanged(int minutes);
 		// system | light | dark; AppTheme applies it.
 		void themeChanged(const QString& theme);
 

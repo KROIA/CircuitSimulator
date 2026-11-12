@@ -62,6 +62,9 @@ namespace CircuitSimulator
 		// Read-only: count, index, clean index, step texts (the command ids).
 		const QUndoStack& undoStack() const { return m_undoStack; }
 		bool isClean() const { return m_undoStack.isClean(); }
+		// The document no longer equals the saved one, without an undo step (a recovered autosave): emits
+		// cleanChanged(false) when it was clean. Undo cannot make it clean again; a save does.
+		void markModified() { m_undoStack.resetClean(); }
 
 	signals:
 		// After a committed edit, undo or redo: the definitions whose content changed. After file.open, file.new and

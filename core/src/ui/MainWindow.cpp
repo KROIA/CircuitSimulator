@@ -9,6 +9,7 @@
 #include "ui/LibraryPanel.h"
 #include "ui/MessagesPanel.h"
 #include "ui/PropertiesPanel.h"
+#include "ui/RecoveryDialog.h"
 #include "ui/SettingsDialogs.h"
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
@@ -495,6 +496,17 @@ namespace CircuitSimulator
 	bool MainWindow::openProject(const QString& path)
 	{
 		return m_files->open(path);
+	}
+
+	bool MainWindow::offerRecovery()
+	{
+		std::vector<AutosaveEntry> entries = Autosave::leftovers();
+		if (entries.empty())
+			return false;
+		RecoveryDialog dialog(std::move(entries), this);
+		if (dialog.exec() != QDialog::Accepted || !dialog.chosen())
+			return false;
+		return m_files->restore(*dialog.chosen());
 	}
 
 	void MainWindow::check()

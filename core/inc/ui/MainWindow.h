@@ -96,6 +96,10 @@ namespace CircuitSimulator
 		// Opens through the file workflow (save prompt, lock; a failure in a message box and the Messages panel); a
 		// resource path opens as an untitled copy. Used by the examples and the command line.
 		bool openProject(const QString& path);
+		// Recovery (T-054): when the autosave folder has leftovers of a crash (Autosave::leftovers), shows the
+		// RecoveryDialog; Restore goes through FileWorkflow::restore. True when a project was restored. The app calls
+		// it once at start, after the window shows; tests call it directly.
+		bool offerRecovery();
 		// Restores the window layout (geometry, panels, ribbon) saved in the application settings, and saves it again
 		// when the window closes. The app calls it at start; tests don't, so their windows start with the defaults.
 		void restoreLayout();

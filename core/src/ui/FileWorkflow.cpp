@@ -1,6 +1,8 @@
 // @file FileWorkflow.cpp
-// @brief FileWorkflow: save prompt, lock file, untitled examples, recent files and the window title.
+// @brief FileWorkflow: save prompt, lock file, untitled examples, recent files, the window title, autosave and
+// recovery.
 #include "ui/FileWorkflow.h"
+#include "file/Autosave.h"
 #include "file/ProjectLock.h"
 #include "ui/ActionHub.h"
 #include "ui/AppSettingsStore.h"
@@ -16,6 +18,7 @@
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QTimer>
 #include <algorithm>
 
 namespace CircuitSimulator
@@ -23,6 +26,7 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
+		constexpr int kMsPerMinute = 60 * 1000;
 
 		bool isResource(const QString& path)
 		{
@@ -37,6 +41,20 @@ namespace CircuitSimulator
 		bool sameFile(const QString& a, const QString& b)
 		{
 			return absolute(a).compare(absolute(b), Qt::CaseInsensitive) == 0;
+		}
+
+		// To the log file of the app (Logger; its file receiver is set up by the app).
+		void log(const QString& text, bool warning)
+		{
+#if LOGGER_LIBRARY_AVAILABLE == 1
+			if (warning)
+				Logger::logWarning(text.toStdString());
+			else
+				Logger::logInfo(text.toStdString());
+#else
+			CS_UNUSED(text);
+			CS_UNUSED(warning);
+#endif
 		}
 	}
 
@@ -74,6 +92,16 @@ namespace CircuitSimulator
 		});
 		m_window.installEventFilter(this);
 		updateTitle();
+
+		m_autosaveTimer = new QTimer(this);
+		connect(m_autosaveTimer, &QTimer::timeout, this, [this]() { autosaveNow(); });
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		setAutosaveMinutes(settings.autosaveMinutes());
+		connect(&settings, &AppSettingsStore::autosaveMinutesChanged, this, &FileWorkflow::setAutosaveMinutes);
+		connect(&m_session, &ProjectSession::cleanChanged, this, [this](bool clean) {
+			if (clean)
+				discardAutosave();
+		});
 	}
 
 	FileWorkflow::~FileWorkflow() = default;	// the lock goes with it
@@ -104,30 +132,106 @@ namespace CircuitSimulator
 			return replace(QStringLiteral("file.open"), { { "path", path }, { "untitled", true } }, nullptr, false);
 
 		const QString file = absolute(path);
-		auto lock = std::make_unique<ProjectLock>();
+		std::unique_ptr<ProjectLock> lock;
 		bool readOnly = false;
-		if (m_lock->isLocked() && sameFile(m_lock->file(), file))
-			lock = std::move(m_lock);	// opened again: the lock stays
-		else
-		{
-			switch (lock->acquire(file))
-			{
-			case ProjectLock::Status::Acquired:
-				break;
-			case ProjectLock::Status::Held:
-				if (!offerReadOnly(file, *lock))
-					return false;
-				readOnly = true;
-				lock.reset();
-				break;
-			case ProjectLock::Status::Failed:
-				lock.reset();	// a write-protected folder: open it unlocked; a save there fails and says so
-				break;
-			}
-		}
+		if (!lockFor(file, lock, readOnly))
+			return false;
 		if (!replace(QStringLiteral("file.open"), { { "path", file } }, std::move(lock), readOnly))
 			return false;
 		addRecent(file);
+		return true;
+	}
+
+	bool FileWorkflow::restore(const AutosaveEntry& entry)
+	{
+		if (entry.file.isEmpty() || !maySave())
+			return false;
+		const QString original = entry.originalPath.isEmpty() ? QString() : absolute(entry.originalPath);
+		std::unique_ptr<ProjectLock> lock;
+		bool readOnly = false;
+		if (!original.isEmpty() && !lockFor(original, lock, readOnly))
+			return false;
+		QVariantMap arguments{ { "path", entry.file } };
+		if (original.isEmpty())
+			arguments.insert(QStringLiteral("untitled"), true);
+		else
+			arguments.insert(QStringLiteral("file"), original);
+		if (!replace(QStringLiteral("file.open"), arguments, std::move(lock), readOnly))
+			return false;
+		m_session.markModified();
+		if (!original.isEmpty())
+			addRecent(original);
+		autosaveNow();	// the autosave is this window's now
+		log(QStringLiteral("Restored %1 from the autosave %2").arg(original.isEmpty() ? documentName() : original, entry.file), false);
+		status(tr("Restored %1 from its autosave. Save it to keep the changes.").arg(documentName()));
+		return true;
+	}
+
+	bool FileWorkflow::autosaveNow()
+	{
+		const CommandContext& context = m_session.context();
+		if (context.project.root.isNull() || m_session.isClean())
+			return false;
+		if (m_autosaved != context.project.id)
+			discardAutosave();	// another project's
+		Diagnostic problem;
+		if (!Autosave::write(context.project, context.path, documentName(), problem))
+		{
+			status(tr("Autosave failed: %1").arg(diagnosticLine(problem)));
+			log(QStringLiteral("Autosave failed: ") + diagnosticLine(problem), true);
+			return false;
+		}
+		m_autosaved = context.project.id;
+		return true;
+	}
+
+	QString FileWorkflow::autosaveFile() const
+	{
+		return m_autosaved.isNull() ? QString() : Autosave::projectFile(m_autosaved);
+	}
+
+	int FileWorkflow::autosaveInterval() const
+	{
+		return m_autosaveTimer->isActive() ? m_autosaveTimer->interval() : 0;
+	}
+
+	void FileWorkflow::setAutosaveMinutes(int minutes)
+	{
+		if (minutes <= 0)
+			m_autosaveTimer->stop();
+		else
+			m_autosaveTimer->start(minutes * kMsPerMinute);
+	}
+
+	void FileWorkflow::discardAutosave()
+	{
+		Autosave::remove(m_autosaved);
+		m_autosaved = QUuid();
+	}
+
+	bool FileWorkflow::lockFor(const QString& file, std::unique_ptr<ProjectLock>& lock, bool& readOnly)
+	{
+		readOnly = false;
+		if (m_lock->isLocked() && sameFile(m_lock->file(), file))
+		{
+			lock = std::move(m_lock);	// opened again: the lock stays
+			return true;
+		}
+		lock = std::make_unique<ProjectLock>();
+		switch (lock->acquire(file))
+		{
+		case ProjectLock::Status::Acquired:
+			break;
+		case ProjectLock::Status::Held:
+			if (!offerReadOnly(file, *lock))
+				return false;
+			readOnly = true;
+			lock.reset();
+			break;
+		case ProjectLock::Status::Failed:
+			lock.reset();	// a write-protected folder: open it unlocked; a save there fails and says so
+			break;
+		}
 		return true;
 	}
 
@@ -275,6 +379,7 @@ namespace CircuitSimulator
 				return true;
 			}
 			m_lock->release();
+			discardAutosave();	// saved, discarded or clean
 		}
 		return QObject::eventFilter(watched, event);
 	}
@@ -292,6 +397,7 @@ namespace CircuitSimulator
 		}
 		m_lock = lock ? std::move(lock) : std::make_unique<ProjectLock>();	// the old lock goes
 		m_readOnly = readOnly;
+		discardAutosave();	// the old project's: it was saved, discarded or clean
 		updateTitle();
 		emit projectReplaced();
 		const QString path = arguments.value(QStringLiteral("path")).toString();

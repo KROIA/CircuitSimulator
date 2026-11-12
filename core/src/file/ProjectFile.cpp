@@ -1145,7 +1145,7 @@ namespace CircuitSimulator
 		return true;
 	}
 
-	bool saveProject(const QString& path, const Project& project, Diagnostic& error)
+	bool saveProject(const QString& path, const Project& project, Diagnostic& error, bool backup)
 	{
 		CS_FILE_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		QSaveFile file(path);
@@ -1153,10 +1153,10 @@ namespace CircuitSimulator
 		{
 			file.write(writeProject(project));
 			// One backup generation, taken before the rename. On failure the old file stays untouched.
-			const QString backup = path + QStringLiteral(".bak");
-			if (QFile::exists(path) && ((QFile::exists(backup) && !QFile::remove(backup)) || !QFile::copy(path, backup)))
+			const QString backupPath = path + QStringLiteral(".bak");
+			if (backup && QFile::exists(path) && ((QFile::exists(backupPath) && !QFile::remove(backupPath)) || !QFile::copy(path, backupPath)))
 			{
-				error = fileError("file.backupFailed", { backup });
+				error = fileError("file.backupFailed", { backupPath });
 				return false;
 			}
 			if (file.commit())

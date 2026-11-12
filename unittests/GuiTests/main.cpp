@@ -3,6 +3,7 @@
 #include "CircuitSimulator.h"
 #include "tests.h"
 #include <QApplication>
+#include <QDir>
 #include <QTemporaryDir>
 #include <iostream>
 
@@ -11,9 +12,10 @@ int main(int argc, char* argv[])
 	QApplication app(argc, argv);
 	CircuitSimulator::initResources();
 	CircuitSimulator::LibraryInfo::printInfo();
-	// Opened files go to the recent files: keep them out of the user's settings.
+	// Opened files go to the recent files, autosaves to the app data: keep both out of the user's folders.
 	QTemporaryDir settings;
 	CircuitSimulator::FileWorkflow::setSettingsDirectory(settings.path());
+	CircuitSimulator::Autosave::setDirectory(QDir(settings.path()).filePath(QStringLiteral("autosave")));
 
 	std::cout << "Running " << UnitTest::Test::getTests().size() << " tests...\n";
 	UnitTest::Test::TestResults results;

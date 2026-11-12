@@ -32,6 +32,7 @@ namespace CircuitSimulator
 
 	// readProject of the file; a project without an id gets a new one (it stays once the project is saved).
 	CIRCUIT_SIMULATOR_API bool loadProject(const QString& path, Project& project, Diagnostic& error);
-	// Atomic (QSaveFile); the previous file is kept as `path`.bak (one generation).
-	CIRCUIT_SIMULATOR_API bool saveProject(const QString& path, const Project& project, Diagnostic& error);
+	// Atomic (QSaveFile); with `backup` the previous file is kept as `path`.bak (one generation). Autosave writes
+	// without a backup.
+	CIRCUIT_SIMULATOR_API bool saveProject(const QString& path, const Project& project, Diagnostic& error, bool backup = true);
 }

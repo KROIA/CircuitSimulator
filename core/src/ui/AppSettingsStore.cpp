@@ -324,6 +324,7 @@ namespace CircuitSimulator
 		m->shortcuts.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
 
 		watch(&m->undoLimit, [this]() { emit undoLimitChanged(undoLimit()); });
+		watch(&m->autosave, [this]() { emit autosaveMinutesChanged(autosaveMinutes()); });
 		watch(&m->theme, [this]() { emit themeChanged(theme()); });
 		load();
 	}
@@ -365,6 +366,7 @@ namespace CircuitSimulator
 		for (const auto& [id, entry] : m->partShortcuts)
 			emit partShortcutChanged(id, entry.setting->getValue().value<QKeySequence>());
 		emit undoLimitChanged(undoLimit());
+		emit autosaveMinutesChanged(autosaveMinutes());
 		emit themeChanged(theme());
 	}
 
