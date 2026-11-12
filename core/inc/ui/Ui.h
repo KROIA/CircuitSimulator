@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ui/AboutDialog.h"
+#include "ui/AppArguments.h"
 #include "ui/ActionHub.h"
 #include "ui/AppTheme.h"
 #include "ui/AppSettingsStore.h"

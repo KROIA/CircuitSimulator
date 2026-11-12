@@ -193,6 +193,7 @@ namespace CircuitSimulator
 
 	void ProjectSession::deliverFrame(const std::shared_ptr<FrameRelay>& relay)
 	{
+		CS_COMMAND_PROFILING_FUNCTION(CS_COLOR_STAGE_1);	// the GUI thread's share of a frame: every framePublished receiver
 		if (relay != m_relay || !m_context.runner)
 			return;
 		relay->pending = false;	// before reading the frame: a newer one queues the next call

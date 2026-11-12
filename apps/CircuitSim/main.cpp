@@ -5,11 +5,17 @@
 // `<app data>/logs/CircuitSim.log` (the previous run's log is kept as CircuitSim.previous.log), and once the window
 // shows, autosaves left by a crash are offered for recovery. `<app data>` is AppFolders::dataDirectory(): the
 // executable's folder in portable mode (T-057).
+// Command line (T-062): `CircuitSim [--profile <file.prof>] [--run] [<project>]`. `--profile` records an easy_profiler
+// capture from the start to the exit and writes it to the file; only the profile build (CircuitSim_profile) records,
+// the other builds say so on stderr and ignore the option. `--run` starts the simulation once the project has opened,
+// through the command registry (sim.start) as the ribbon does; in every build.
 #include "CircuitSimulator.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QTimer>
+#include <iostream>
 #include <memory>
 
 #if LOGGER_LIBRARY_AVAILABLE == 1
@@ -44,6 +50,20 @@ int main(int argc, char* argv[])
 	CircuitSimulator::initResources();
 	CircuitSimulator::installTranslators(language);	// before the settings store and the window make their texts
 
+	// The capture starts before the window exists, so the startup is in it too.
+	const CircuitSimulator::AppArguments arguments = CircuitSimulator::AppArguments::parse(QApplication::arguments());
+	const QString profile = arguments.profile.isEmpty() ? QString() : QFileInfo(arguments.profile).absoluteFilePath();
+#ifdef CS_PROFILING
+	if (!profile.isEmpty())
+	{
+		CS_PROFILING_THREAD("Main");
+		CircuitSimulator::Profiler::start();
+	}
+#else
+	if (!profile.isEmpty())
+		std::cerr << "CircuitSim: --profile ignored, profiling is not compiled into this build (use CircuitSim_profile)\n";
+#endif
+
 	const QDir appData(CircuitSimulator::AppFolders::dataDirectory());
 	const std::string version = CircuitSimulator::LibraryInfo::version.toString();
 
@@ -74,13 +94,23 @@ int main(int argc, char* argv[])
 	window.show();
 	// After the window shows: first the recovery of a crash's autosaves, then the project of the command line (its
 	// save prompt protects a restored project).
-	QTimer::singleShot(0, &window, [&window]() {
+	QTimer::singleShot(0, &window, [&window, project = arguments.project, run = arguments.run]() {
 		window.offerRecovery();
-		const QStringList arguments = QApplication::arguments();
-		if (arguments.size() > 1)
-			window.openProject(arguments.at(1));
+		const bool opened = !project.isEmpty() && window.openProject(project);
+		if (run && opened)
+			window.actionHub().run(QStringLiteral("sim.start"));	// a failure shows as any failed command does
+		else if (run)
+			std::cerr << "CircuitSim: --run ignored, no project was opened\n";
 	});
 	const int result = app.exec();
+#ifdef CS_PROFILING
+	if (!profile.isEmpty())
+	{
+		QDir().mkpath(QFileInfo(profile).absolutePath());
+		CircuitSimulator::Profiler::stop(QFile::encodeName(QDir::toNativeSeparators(profile)).constData());
+		std::cout << "CircuitSim: profile written to " << QDir::toNativeSeparators(profile).toStdString() << "\n";
+	}
+#endif
 #if LOGGER_LIBRARY_AVAILABLE == 1
 	CircuitSimulator::Logger::logInfo("CircuitSim exited with code " + std::to_string(result));
 #endif

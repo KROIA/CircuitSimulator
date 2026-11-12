@@ -152,6 +152,7 @@ namespace CircuitSimulator
 
 	void SheetView::setFrame(std::shared_ptr<const Frame> frame, const InstancePath& blockPath)
 	{
+		CS_UI_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 		const Definition* definition = frame ? blockDefinition() : nullptr;
 		if (!definition || definition->id() != m_animatedBlock || blockPath != m_blockPath)
 		{
@@ -579,6 +580,7 @@ namespace CircuitSimulator
 		}
 		else
 			painter.fillRect(visible, theme.bg);
+		CS_UI_PROFILING_BLOCK("view overlays", CS_COLOR_STAGE_2);	// attention, tool overlay, keyboard cursor, legend
 		paintAttention(painter, theme);
 		m_tool->paintOverlay(*this, painter);
 		if (hasFocus())

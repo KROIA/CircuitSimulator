@@ -121,6 +121,7 @@ namespace CircuitSimulator
 		// `steps` steps, each taking the stimuli posted so far; the last one publishes a frame.
 		std::shared_ptr<const Frame> runSteps(int steps)
 		{
+			CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 			for (int k = 0; k < steps; ++k)
 			{
 				std::vector<Stimulus> due;
@@ -199,7 +200,10 @@ namespace CircuitSimulator
 				const SimulationRunner::Listener notify = listener;
 				lock.unlock();
 				if (notify)
+				{
+					CS_SIM_PROFILING_BLOCK("frame listener", CS_COLOR_STAGE_1);
 					notify(published);
+				}
 				lock.lock();
 				busy = false;
 
@@ -225,7 +229,10 @@ namespace CircuitSimulator
 	{
 		m_state->threaded = threaded;
 		if (threaded)
-			m_state->worker = std::thread([state = m_state.get()] { state->loop(true); });
+			m_state->worker = std::thread([state = m_state.get()] {
+				CS_PROFILING_THREAD("Simulation");
+				state->loop(true);
+			});
 	}
 
 	SimulationRunner::~SimulationRunner()
