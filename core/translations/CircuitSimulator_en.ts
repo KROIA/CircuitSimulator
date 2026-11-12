@@ -1814,6 +1814,22 @@
         <source>Block Image</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Moves the selected instances and wires into a new block and places it there; each cut net becomes a port.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces a block instance by the content of its block; the ports become wires to the outer nets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dissolve Block</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

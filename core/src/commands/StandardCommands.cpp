@@ -1,6 +1,7 @@
 // @file StandardCommands.cpp
 // @brief The M1 commands and queries (05-editor-architecture sections 2 and 11): file, edit, clipboard, ERC, simulation, queries.
 #include "BlockCommands.h"
+#include "BlockEditCommands.h"
 #include "commands/CommandRegistry.h"
 #include "edit/Operations.h"
 #include "file/Fragment.h"
@@ -1069,5 +1070,6 @@ namespace CircuitSimulator
 		addSimulationCommands(registry);
 		addQueries(registry);
 		addBlockCommands(registry);
+		addBlockEditCommands(registry);
 	}
 }

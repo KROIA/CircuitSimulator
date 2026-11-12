@@ -352,11 +352,13 @@ private:
 		// (T-043); duplicate and copy come with the clipboard (T-055).
 		std::unique_ptr<QMenu> part(tool->contextMenu(view, positionOf(window, QStringLiteral("K1"))));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
-		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "-", "edit.delete" }));
+		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "-",
+													 "block.fromSelection", "block.dissolve", "-", "edit.delete" }));
 		TEST_ASSERT(hub.action(QStringLiteral("tool.bind"))->isEnabled());
 		TEST_ASSERT(!hub.action(QStringLiteral("edit.unbind"))->isEnabled());
-		for (const char* id : { "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "edit.delete" })
+		for (const char* id : { "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "block.fromSelection", "edit.delete" })
 			TEST_ASSERT_M(hub.action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " enabled");
+		TEST_ASSERT(!hub.action(QStringLiteral("block.dissolve"))->isEnabled());	// K1 is a part (T-076)
 		TEST_COMPARE(part->objectName(), QString::fromLatin1(SelectTool::kMenuName));
 
 		// On a wire: delete only.

@@ -44,16 +44,27 @@ namespace CircuitSimulator
 
 	// Ids not registered are left out by ActionHub::createMenu. Duplicate, copy and paste are the clipboard's (T-055);
 	// paste is enabled with a fragment on the clipboard. tool.bind is enabled for a coil or contact, edit.unbind for a
-	// bound contact (MainWindow).
+	// bound contact (MainWindow). block.fromSelection is enabled with a selection, block.dissolve for one selected block
+	// instance (T-076).
 	const QStringList SelectTool::kPartMenu = { QStringLiteral("tool.bind"), QStringLiteral("edit.unbind"), QStringLiteral("-"),
 												QStringLiteral("edit.rotate"), QStringLiteral("edit.mirror"), QStringLiteral("edit.duplicate"),
-												QStringLiteral("edit.copy"), QStringLiteral("-"), QStringLiteral("edit.delete") };
+												QStringLiteral("edit.copy"), QStringLiteral("-"), QStringLiteral("block.fromSelection"),
+												QStringLiteral("block.dissolve"), QStringLiteral("-"), QStringLiteral("edit.delete") };
 	const QStringList SelectTool::kWireMenu = { QStringLiteral("edit.delete") };
 	const QStringList SelectTool::kEmptyMenu = { QStringLiteral("edit.paste"), QStringLiteral("tool.wire"), QStringLiteral("view.fit") };
 
 	SelectTool::SelectTool(ActionHub& hub)
 		: m_hub(hub)
-	{}
+	{
+		hub.setEnabledCondition(QStringLiteral("block.fromSelection"), [&hub]() { return !hub.session().context().selection.empty(); });
+		hub.setEnabledCondition(QStringLiteral("block.dissolve"), [&hub]() {
+			const CommandContext& context = hub.session().context();
+			const Definition* block = context.project.definition(context.block);
+			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
+			const Definition* placed = instance ? context.project.definition(instance->definition) : nullptr;
+			return placed && placed->kind() == Definition::Kind::Block;
+		});
+	}
 
 	std::vector<Id> SelectTool::selection() const
 	{

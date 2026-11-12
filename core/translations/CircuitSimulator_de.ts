@@ -1814,6 +1814,22 @@
         <source>Block Image</source>
         <translation>Blockbild</translation>
     </message>
+    <message>
+        <source>Moves the selected instances and wires into a new block and places it there; each cut net becomes a port.</source>
+        <translation>Verschiebt die gewählten Instanzen und Leitungen in einen neuen Block und platziert ihn an ihrer Stelle; jedes durchtrennte Netz wird ein Port.</translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation>Block aus Auswahl erstellen</translation>
+    </message>
+    <message>
+        <source>Replaces a block instance by the content of its block; the ports become wires to the outer nets.</source>
+        <translation>Ersetzt eine Blockinstanz durch den Inhalt ihres Blocks; die Ports werden zu Leitungen an die äußeren Netze.</translation>
+    </message>
+    <message>
+        <source>Dissolve Block</source>
+        <translation>Block auflösen</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
