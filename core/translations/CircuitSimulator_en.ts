@@ -1893,6 +1893,30 @@
         <source>List Parameters</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Defines a bus type with its members and adds its fan-out part; returns both ids.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Define Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renames a bus type or replaces its members; its fan-out part follows.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes a bus type and its fan-out part; refused while a port or a placed fan-out uses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

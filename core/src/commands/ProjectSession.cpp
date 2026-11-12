@@ -159,6 +159,8 @@ namespace CircuitSimulator
 		}
 		if (project.settings)
 			m_context.project.settings = undo ? project.settings->before : project.settings->after;
+		if (project.busTypes)
+			m_context.project.busTypes = undo ? project.busTypes->before : project.busTypes->after;
 		m_context.block = block;
 		m_context.sheet = sheet;
 		m_context.instancePath = path;

@@ -5,8 +5,8 @@
 // UI metadata (labels, units, ranges, choices, category, description) per 02 sections 3, 4 and 8; symbols per 02
 // section 7 (Symbol.h). Block interface (T-063): pin domain and bus type, block appearance, embedded resources, and the
 // derived pins of a block (pinsOf). Parameters (T-071): a value is a literal or a Formula (model/Formula.h); a
-// declaration has a type and a tunable flag, and block definitions declare theirs with the same struct. Buses and
-// variables come with their milestone.
+// declaration has a type and a tunable flag, and block definitions declare theirs with the same struct. Bus types
+// (T-079) live in the project (Project.h, model/Bus.h); variables come with their milestone.
 //
 // Unknown content (T-022): every object the file reader parses keeps the keys it does not know in `extra` (a newer
 // app version or a plug-in wrote them); the writer merges them back, known keys win. An empty `extra` costs one null

@@ -14,6 +14,7 @@
 #include "tests/TST_blockInterface.h"
 #include "tests/TST_blockParameters.h"
 #include "tests/TST_blockRender.h"
+#include "tests/TST_busTypes.h"
 #include "tests/TST_commands.h"
 #include "tests/TST_compile.h"
 #include "tests/TST_definitionIdentity.h"

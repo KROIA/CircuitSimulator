@@ -3,6 +3,7 @@
 #include "BlockCommands.h"
 #include "BlockEditCommands.h"
 #include "BlockParameterCommands.h"
+#include "BusCommands.h"
 #include "commands/CommandRegistry.h"
 #include "edit/Operations.h"
 #include "file/Fragment.h"
@@ -1083,5 +1084,6 @@ namespace CircuitSimulator
 		addBlockCommands(registry);
 		addBlockEditCommands(registry);
 		addBlockParameterCommands(registry);
+		addBusCommands(registry);
 	}
 }

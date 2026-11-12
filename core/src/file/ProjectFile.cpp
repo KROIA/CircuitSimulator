@@ -27,6 +27,9 @@
 // Parameters (T-071): an instance value or a parameter default may be a formula, written { "formula": "<text>" } (the
 // text without '='; kept as written, not parsed on read). A declaration's `type` is written only when set and
 // `tunable` only when true. Choice values and symbol conditions stay literals; a formula there is file.unsupported.
+// Bus types (T-079): the top-level `busTypes` (only when there are any, sorted by id; members in order, a member's
+// `domain` only when not electrical) is optional when read, so files without it keep their bytes. A duplicate id, an
+// empty name or member name, or a member name twice in one bus type refuses the file with file.invalid.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include <QDateTime>
@@ -301,6 +304,52 @@ namespace CircuitSimulator
 				settings.tagPrefixSign = node["tagPrefixSign"].boolean();
 			settings.extra = extrasOf(node);
 			return settings;
+		}
+
+		// Bus types (T-079): ids unique, names and member names not empty, member names unique per bus type
+		// (case-insensitive).
+		std::vector<BusType> readBusTypes(const Node& node)
+		{
+			std::vector<BusType> busTypes;
+			if (!node.present())
+				return busTypes;
+			QSet<QUuid> ids;
+			for (qsizetype k = 0; k < node.size(); ++k)
+			{
+				const Node item = node[k];
+				item.object();
+				BusType bus;
+				bus.id = item["id"].uuid();
+				if (bus.id.isNull() || ids.contains(bus.id))
+					refuse("file.invalid", item["id"].path);
+				ids.insert(bus.id);
+				bus.name = item["name"].string();
+				if (bus.name.trimmed().isEmpty())
+					refuse("file.invalid", item["name"].path);
+				const Node members = item["members"];
+				QSet<QString> names;
+				for (qsizetype m = 0; m < members.size(); ++m)
+				{
+					const Node entry = members[m];
+					entry.object();
+					BusMember member;
+					member.name = entry["name"].string();
+					if (member.name.trimmed().isEmpty() || names.contains(member.name.toCaseFolded()))
+						refuse("file.invalid", entry["name"].path);
+					names.insert(member.name.toCaseFolded());
+					if (entry["domain"].present())
+					{
+						member.domain = entry["domain"].string();
+						if (member.domain.isEmpty())
+							refuse("file.invalid", entry["domain"].path);
+					}
+					member.extra = extrasOf(entry);
+					bus.members.push_back(member);
+				}
+				bus.extra = extrasOf(item);
+				busTypes.push_back(bus);
+			}
+			return busTypes;
 		}
 
 		LocalizedText readText(const Node& node)
@@ -1368,6 +1417,7 @@ namespace CircuitSimulator
 			loaded.root = root["root"].uuid();
 			loaded.properties = readProperties(root["properties"]);
 			loaded.settings = readSettings(root["settings"]);
+			loaded.busTypes = readBusTypes(root["busTypes"]);
 			const Node definitions = root["definitions"];
 			for (qsizetype k = 0; k < definitions.size(); ++k)
 				if (!loaded.addDefinition(readDefinition(definitions[k])))
@@ -1421,11 +1471,39 @@ namespace CircuitSimulator
 		if (!settings.isEmpty())
 			root["settings"] = settings;
 
+		std::vector<const BusType*> buses;
+		for (const BusType& bus : project.busTypes)
+			buses.push_back(&bus);
+		std::sort(buses.begin(), buses.end(), [](const BusType* a, const BusType* b) { return uuidText(a->id) < uuidText(b->id); });
+		QJsonArray busTypes;
+		for (const BusType* bus : buses)
+		{
+			QJsonArray members;
+			for (const BusMember& member : bus->members)
+			{
+				QJsonObject item;
+				item["name"] = member.name;
+				if (member.domain != Keys::kElectrical)
+					item["domain"] = member.domain;
+				members.append(withExtras(item, member.extra));
+			}
+			QJsonObject item;
+			item["id"] = uuidText(bus->id);
+			item["name"] = bus->name;
+			item["members"] = members;
+			busTypes.append(withExtras(item, bus->extra));
+		}
+		if (!busTypes.isEmpty())
+			root["busTypes"] = busTypes;
+
 		QJsonArray definitions;
 		for (const auto& entry : project.definitions())	// std::map: sorted by id
 			definitions.append(writeDefinition(entry.second));
 		root["definitions"] = definitions;
-		return QJsonDocument(withExtras(root, project.extra)).toJson(QJsonDocument::Indented);
+		root = withExtras(root, project.extra);
+		if (busTypes.isEmpty())	// a known key omitted at its default wins over an extra of that name
+			root.remove(QStringLiteral("busTypes"));
+		return QJsonDocument(root).toJson(QJsonDocument::Indented);
 	}
 
 	bool loadProject(const QString& path, Project& project, Diagnostic& error)

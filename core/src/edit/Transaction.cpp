@@ -94,6 +94,13 @@ namespace CircuitSimulator
 		return m_project.settings;
 	}
 
+	std::vector<BusType>& Transaction::editBusTypes()
+	{
+		if (!m_busTypesBefore)
+			m_busTypesBefore = m_project.busTypes;
+		return m_project.busTypes;
+	}
+
 	CommitResult Transaction::commit()
 	{
 		CS_EDIT_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
@@ -167,11 +174,14 @@ namespace CircuitSimulator
 			result.project.properties = ProjectChange::Swap<ProjectProperties>{ *m_propertiesBefore, m_project.properties };
 		if (m_settingsBefore && *m_settingsBefore != m_project.settings)
 			result.project.settings = ProjectChange::Swap<ProjectSettings>{ *m_settingsBefore, m_project.settings };
+		if (m_busTypesBefore && *m_busTypesBefore != m_project.busTypes)
+			result.project.busTypes = ProjectChange::Swap<std::vector<BusType>>{ *m_busTypesBefore, m_project.busTypes };
 		m_before.clear();
 		m_added.clear();
 		m_removed.clear();
 		m_propertiesBefore.reset();
 		m_settingsBefore.reset();
+		m_busTypesBefore.reset();
 		return result;
 	}
 
@@ -199,10 +209,13 @@ namespace CircuitSimulator
 			m_project.properties = *m_propertiesBefore;
 		if (m_settingsBefore)
 			m_project.settings = *m_settingsBefore;
+		if (m_busTypesBefore)
+			m_project.busTypes = *m_busTypesBefore;
 		m_before.clear();
 		m_added.clear();
 		m_removed.clear();
 		m_propertiesBefore.reset();
 		m_settingsBefore.reset();
+		m_busTypesBefore.reset();
 	}
 }

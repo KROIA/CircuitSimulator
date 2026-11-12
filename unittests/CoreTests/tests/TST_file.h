@@ -869,7 +869,7 @@ private:
 		Diagnostic error;
 		TEST_ASSERT_M(readProject(written, loaded, error), (error.code + " " + error.arguments.join(' ')).toStdString());
 		TEST_ASSERT(loaded.root == kRoot);
-		TEST_ASSERT(loaded.extra == QJsonObject({ { "busTypes", QJsonArray() } }));
+		TEST_ASSERT(loaded.extra.isEmpty() && loaded.busTypes.empty() && !written.contains("busTypes"));	// known since T-079, empty: omitted
 		TEST_ASSERT(loaded.definition(kRoot)->instance(5)->position == QPoint(10, 14));
 		TEST_ASSERT(loaded.definition(kRoot)->instance(5)->extra == QJsonObject({ { "locked", true } }));
 

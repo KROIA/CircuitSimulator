@@ -518,6 +518,7 @@ private:
 		const std::map<std::string, int> allowed = {
 			{ "model/Definition.cpp", 2 },	// pinsOf() itself: the pins of a part, and a port part's own pin
 			{ "file/ProjectFile.cpp", 1 },	// the writer of a part's declared pins
+			{ "model/Bus.cpp", 1 },			// regenerating a fan-out part from its previous declared pins (T-079)
 		};
 		std::string problems;
 		std::size_t files = 0;

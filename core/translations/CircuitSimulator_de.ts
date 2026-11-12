@@ -1893,6 +1893,30 @@
         <source>List Parameters</source>
         <translation>Parameter auflisten</translation>
     </message>
+    <message>
+        <source>Defines a bus type with its members and adds its fan-out part; returns both ids.</source>
+        <translation>Definiert einen Bustyp mit seinen Leitern und fügt seinen Busabzweig hinzu; gibt beide IDs zurück.</translation>
+    </message>
+    <message>
+        <source>Define Bus Type</source>
+        <translation>Bustyp definieren</translation>
+    </message>
+    <message>
+        <source>Renames a bus type or replaces its members; its fan-out part follows.</source>
+        <translation>Benennt einen Bustyp um oder ersetzt seine Leiter; sein Busabzweig folgt.</translation>
+    </message>
+    <message>
+        <source>Edit Bus Type</source>
+        <translation>Bustyp bearbeiten</translation>
+    </message>
+    <message>
+        <source>Removes a bus type and its fan-out part; refused while a port or a placed fan-out uses it.</source>
+        <translation>Entfernt einen Bustyp und seinen Busabzweig; abgelehnt, solange ein Port oder ein platzierter Busabzweig ihn verwendet.</translation>
+    </message>
+    <message>
+        <source>Delete Bus Type</source>
+        <translation>Bustyp löschen</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
