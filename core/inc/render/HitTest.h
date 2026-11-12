@@ -27,13 +27,19 @@ namespace CircuitSimulator
 	// Instances without pins (missing definitions, blocks) get a box of 1.6 grid around their origin.
 	CIRCUIT_SIMULATOR_API QRectF standInBox(const Project& project, const Instance& instance);
 
-	// The topmost element at `point`: an instance whose box contains it (last drawn first), else a wire passing
-	// within `tolerance`. 0 when there is none.
+	// The box of an instance on the sheet: the `bounds` of its symbol in `standard` (else IEC), rotated and mirrored
+	// with the instance; the stand-in box when its definition has no symbol.
+	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
+												const QString& standard = QStringLiteral("IEC"));
+
+	// The topmost element at `point`: an instance whose box (instanceBounds) contains it (last drawn first), else a
+	// wire passing within `tolerance`. 0 when there is none.
 	CIRCUIT_SIMULATOR_API Id elementAt(const Project& project, const Definition& block, Id sheet, const QPointF& point,
-									   double tolerance = 0.3);
+									   double tolerance = 0.3, const QString& standard = QStringLiteral("IEC"));
 
 	// Instances whose box and pins, and wires whose points, lie wholly inside `rect`; instances first, in sheet order.
-	CIRCUIT_SIMULATOR_API std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect);
+	CIRCUIT_SIMULATOR_API std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect,
+													 const QString& standard = QStringLiteral("IEC"));
 
 	// The pin nearest to `point` within `maxDistance`; nullopt when there is none.
 	CIRCUIT_SIMULATOR_API std::optional<PinHit> nearestPin(const Project& project, const Definition& block, Id sheet,

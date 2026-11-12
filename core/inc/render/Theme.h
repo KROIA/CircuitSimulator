@@ -45,5 +45,12 @@ namespace CircuitSimulator
 		// Colour of a potential label (L1, L2, L3, N, PE, M, DC+); invalid when the label has none.
 		// PE gives peG; the yellow dashes are drawn on top by the renderer.
 		QColor potential(const QString& label) const;
+		// Colour of a symbol token, named as the fields above ("ink", "fill", "on", "lamp", "warn", ...); invalid
+		// for "" and unknown tokens.
+		QColor token(const QString& name) const;
+
+		// Family of the bundled schematic font (Noto Sans regular and bold, OFL 1.1; D-039 Q4), loaded from the
+		// resources on first use; the default sans-serif family when that fails. Needs a QGuiApplication.
+		static QString fontFamily();
 	};
 }

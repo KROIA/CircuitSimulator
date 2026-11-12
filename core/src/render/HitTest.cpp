@@ -1,6 +1,7 @@
 // @file HitTest.cpp
-// @brief Hit testing on the stand-in geometry of renderer v0.
+// @brief Hit testing on symbol bounds, or the stand-in box of a part without a symbol.
 #include "render/HitTest.h"
+#include "render/AnimationState.h"
 #include "Geometry.h"
 #include <algorithm>
 #include <cmath>
@@ -67,14 +68,24 @@ namespace CircuitSimulator
 		return QRectF(Geometry::toSheet(instance, QPointF(lo[0], lo[1])), Geometry::toSheet(instance, QPointF(hi[0], hi[1]))).normalized();
 	}
 
-	Id elementAt(const Project& project, const Definition& block, Id sheet, const QPointF& point, double tolerance)
+	QRectF instanceBounds(const Project& project, const Instance& instance, const QString& standard)
+	{
+		const Definition* definition = project.definition(instance.definition);
+		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+		if (!symbol)
+			return standInBox(project, instance);
+		return QRectF(Geometry::toSheet(instance, symbol->bounds.topLeft()), Geometry::toSheet(instance, symbol->bounds.bottomRight()))
+			.normalized();
+	}
+
+	Id elementAt(const Project& project, const Definition& block, Id sheet, const QPointF& point, double tolerance, const QString& standard)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const Sheet* s = block.sheet(sheet);
 		if (!s)
 			return 0;
 		for (auto it = s->instances().rbegin(); it != s->instances().rend(); ++it)
-			if (standInBox(project, *it).contains(point))
+			if (instanceBounds(project, *it, standard).contains(point))
 				return it->id();
 		for (auto it = s->wires().rbegin(); it != s->wires().rend(); ++it)
 			for (std::size_t i = 1; i < it->points.size(); ++i)
@@ -83,7 +94,7 @@ namespace CircuitSimulator
 		return 0;
 	}
 
-	std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect)
+	std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect, const QString& standard)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		std::vector<Id> found;
@@ -92,7 +103,7 @@ namespace CircuitSimulator
 			return found;
 		for (const Instance& instance : s->instances())
 		{
-			bool inside = rect.contains(standInBox(project, instance));
+			bool inside = rect.contains(instanceBounds(project, instance, standard));
 			if (const Definition* definition = project.definition(instance.definition))
 				for (const PinDecl& pin : definition->pins())
 					inside = inside && rect.contains(QPointF(instance.pinPosition(pin)));

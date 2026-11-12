@@ -1,9 +1,10 @@
 // @file SheetRenderer.cpp
-// @brief Renderer v0: paper and grid, wires and junction dots, stand-in symbols, tags.
+// @brief The sheet renderer: paper and grid, wires and junction dots, symbols (stand-in boxes for parts without
+// one), text fields, tags and terminal designations; and symbol thumbnails.
 #include "render/SheetRenderer.h"
 #include "render/HitTest.h"
 #include "Geometry.h"
-#include <QFont>
+#include "SymbolPainter.h"
 #include <QPainter>
 #include <QPolygonF>
 #include <algorithm>
@@ -13,17 +14,16 @@
 
 namespace CircuitSimulator
 {
+	using namespace Painting;
+
 	namespace
 	{
-		// Sizes in grid units, from the web app's pixels at 20 px per grid.
-		constexpr double kPixel = 1.0 / 20.0;
-		constexpr double kLineWidth = 2 * kPixel;
 		constexpr double kJunctionRadius = 4 * kPixel;
 		constexpr double kGridDot = 1.6 * kPixel;
 		constexpr double kGridDotMajor = 3 * kPixel;
-		constexpr int kTagPixels = 12;
-		constexpr int kPinNamePixels = 9;	// terminal designations (bench symbols)
 		constexpr double kTagGap = 6 * kPixel;
+		constexpr double kTerminalAlong = 11 * kPixel;	// terminal designation: along the lead from the pin
+		constexpr double kTerminalAside = 6 * kPixel;	// and beside it
 
 		using GridKey = std::pair<int, int>;
 
@@ -44,13 +44,6 @@ namespace CircuitSimulator
 			return p.x() >= std::min(a.x(), b.x()) && p.x() <= std::max(a.x(), b.x()) && p.y() >= std::min(a.y(), b.y())
 				&& p.y() <= std::max(a.y(), b.y());
 		}
-
-		// How a net is stroked: a colour, and PE's yellow dashes on top.
-		struct Stroke
-		{
-			QColor colour;
-			bool pe = false;
-		};
 
 		// Potential colours of the grid points of one sheet in one frame.
 		class Potentials
@@ -93,29 +86,6 @@ namespace CircuitSimulator
 			std::map<GridKey, int> m_nodes;
 		};
 
-		QPen linePen(const QColor& colour)
-		{
-			QPen pen(colour, kLineWidth);
-			pen.setCapStyle(Qt::RoundCap);
-			pen.setJoinStyle(Qt::RoundJoin);
-			return pen;
-		}
-
-		// Strokes `draw` once, and for PE a second time in yellow dashes (web app strokeStyled()).
-		template <typename Draw>
-		void stroked(QPainter& painter, const Stroke& stroke, const Theme& theme, Draw draw)
-		{
-			painter.setPen(linePen(stroke.colour));
-			draw();
-			if (!stroke.pe)
-				return;
-			QPen dashes = linePen(theme.peY);
-			dashes.setCapStyle(Qt::FlatCap);
-			dashes.setDashPattern({ 3, 3 });	// 6 px on, 6 px off at a 2 px line
-			painter.setPen(dashes);
-			draw();
-		}
-
 		QRectF boundsOf(const std::vector<QPoint>& points)
 		{
 			QPolygonF polygon;
@@ -123,6 +93,51 @@ namespace CircuitSimulator
 				polygon << QPointF(p);
 			return polygon.boundingRect();
 		}
+
+		int quarterTurns(const Instance& instance)
+		{
+			return ((instance.rotation / 90) % 4 + 4) % 4;
+		}
+
+		// Numbers without trailing zeros.
+		QString valueText(const SignalValue& value)
+		{
+			if (const bool* flag = std::get_if<bool>(&value))
+				return *flag ? QStringLiteral("1") : QStringLiteral("0");
+			if (const double* number = std::get_if<double>(&value))
+				return QString::number(*number, 'g', 12);
+			return std::get<QString>(value);
+		}
+
+		// Replaces every "{name}" of `text` by lookup(name).
+		template <typename Lookup>
+		QString filled(const QString& text, Lookup lookup)
+		{
+			QString out;
+			qsizetype i = 0;
+			while (i < text.size())
+			{
+				const qsizetype open = text.indexOf(QLatin1Char('{'), i);
+				const qsizetype close = open < 0 ? -1 : text.indexOf(QLatin1Char('}'), open + 1);
+				if (close < 0)
+				{
+					out += text.mid(i);
+					break;
+				}
+				out += text.mid(i, open - i);
+				out += lookup(text.mid(open + 1, close - open - 1));
+				i = close + 1;
+			}
+			return out;
+		}
+
+		// An instance drawn from its symbol; its texts come in layer 6.
+		struct Placed
+		{
+			const Instance* instance;
+			const Definition* definition;
+			const Symbol* symbol;
+		};
 	}
 
 	SheetRenderer::SheetRenderer(const Project& project, const Definition& block, Id sheet, const Theme& theme)
@@ -220,16 +235,58 @@ namespace CircuitSimulator
 		painter.setBrush(Qt::NoBrush);
 		CS_RENDER_PROFILING_END_BLOCK;
 
-		// Layer 5: stand-in symbols, a box from the pin extents with a lead to every pin.
+		// Without animation state of the view, a frame is drawn in its settled state.
+		std::unique_ptr<AnimationState> settled;
+		const AnimationState* animation = m_animation;
+		if (m_frame && !animation)
+		{
+			CS_RENDER_PROFILING_BLOCK("settled animation", CS_COLOR_STAGE_2);
+			settled = std::make_unique<AnimationState>();
+			settled->setPaused(true);
+			settled->update(m_project, m_block, m_blockPath, *m_frame, m_standard);
+			animation = settled.get();
+		}
+		const QTransform base = painter.worldTransform();
+		Fonts fonts;
+
+		// Layer 5: symbols; parts without one as a stand-in box from the pin extents with a lead to every pin.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
+		std::vector<Placed> placed;
 		std::vector<std::pair<QRectF, QString>> tags;
 		std::vector<std::pair<QRectF, QString>> pinNames;	// bench symbols only
 		for (const Instance& instance : sheet->instances())
 		{
-			const QRectF box = standInBox(m_project, instance);
+			const Definition* definition = m_project.definition(instance.definition);
+			const Symbol* symbol = definition ? symbolOf(*definition, m_standard) : nullptr;
+			const QRectF box = instanceBounds(m_project, instance, m_standard);
 			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
 				continue;
-			const Definition* definition = m_project.definition(instance.definition);
+
+			if (symbol)
+			{
+				SymbolContext context;
+				context.theme = &m_theme;
+				context.fonts = &fonts;
+				context.base = base;
+				context.quarterTurns = quarterTurns(instance);
+				context.mirrored = instance.mirrored;
+				context.animation = animation;
+				context.path = &m_blockPath;
+				context.instance = instance.id();
+				if (m_frame)
+					for (const PinDecl& pin : definition->pins())
+						context.leads.emplace_back(QPointF(pin.position), potentials.at(instance.pinPosition(pin)));
+				painter.save();
+				painter.translate(QPointF(instance.position));
+				painter.rotate(90.0 * context.quarterTurns);
+				if (instance.mirrored)
+					painter.scale(-1, 1);
+				drawSymbol(painter, *symbol, context);
+				painter.restore();
+				placed.push_back({ &instance, definition, symbol });
+				continue;
+			}
+
 			if (definition)
 				for (const PinDecl& pin : definition->pins())
 				{
@@ -281,35 +338,157 @@ namespace CircuitSimulator
 		painter.setBrush(Qt::NoBrush);
 		CS_RENDER_PROFILING_END_BLOCK;
 
-		// Layer 6: tags to the right of the box, upright. Text is laid out in web-app pixels and scaled to the grid.
+		// Layer 6: texts, upright. Stand-ins: the tag right of the box (and the bench's pin name left of it).
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("texts", CS_COLOR_STAGE_2);
-		QFont font = painter.font();
-		font.setPixelSize(kTagPixels);
-		font.setWeight(QFont::DemiBold);
-		painter.setFont(font);
-		painter.setPen(m_theme.label);
 		for (const auto& [box, tag] : tags)
-		{
-			painter.save();
-			painter.translate(box.right() + kTagGap, box.center().y());
-			painter.scale(kPixel, kPixel);
-			painter.drawText(QRectF(0, -kTagPixels, 20 * kTagPixels, 2 * kTagPixels), Qt::AlignLeft | Qt::AlignVCenter, tag);
-			painter.restore();
-		}
-		font.setPixelSize(kPinNamePixels);
-		font.setWeight(QFont::Normal);
-		painter.setFont(font);
+			drawUprightText(painter, fonts, base, QPointF(box.right() + kTagGap, box.center().y()), tag, TextAnchor::Left, kLabelSize,
+							QFont::DemiBold, m_theme.label);
 		for (const auto& [box, name] : pinNames)
+			drawUprightText(painter, fonts, base, QPointF(box.left() - kTagGap, box.top()), name, TextAnchor::Right, kTerminalSize,
+							QFont::Normal, m_theme.label);
+
+		// Symbols: text fields, the tag when no field shows it, terminal designations beside the leads.
+		std::map<Id, std::map<PinRef, QString>> deviceTerminals;
+		for (const Placed& part : placed)
 		{
-			painter.save();
-			painter.translate(box.left() - kTagGap, box.top());
-			painter.scale(kPixel, kPixel);
-			painter.drawText(QRectF(-10 * kPinNamePixels, -kPinNamePixels, 10 * kPinNamePixels, 2 * kPinNamePixels),
-							 Qt::AlignRight | Qt::AlignVCenter, name);
-			painter.restore();
+			const Instance& instance = *part.instance;
+			const int turns = quarterTurns(instance);
+			const Device* device = m_block.device(instance.device());
+
+			bool tagShown = false;
+			for (const SymbolText& field : part.symbol->texts)
+			{
+				tagShown = tagShown || field.text.contains(QLatin1String("{tag}"));
+				QPointF offset;
+				const auto placement = instance.texts.find(field.key);
+				if (placement != instance.texts.end())
+				{
+					if (placement->second.hidden)
+						continue;
+					offset = placement->second.offset;
+				}
+				const QString text = instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath).trimmed();
+				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, field.position) + offset, text,
+								orientAnchor(field.anchor, turns, instance.mirrored), field.size > 0 ? field.size : kLabelSize,
+								QFont::DemiBold, m_theme.label);
+			}
+			if (!tagShown && device && !device->tag.isEmpty())
+				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0)),
+								device->tag, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize, QFont::DemiBold,
+								m_theme.label);
+
+			// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
+			// aligned away from the lead.
+			for (const PinDecl& pin : part.definition->pins())
+			{
+				QString name;
+				if (instance.device() != 0)
+				{
+					auto terminals = deviceTerminals.find(instance.device());
+					if (terminals == deviceTerminals.end())
+						terminals = deviceTerminals.emplace(instance.device(), m_block.terminals(m_project, instance.device())).first;
+					const auto it = terminals->second.find({ instance.id(), pin.id() });
+					if (it != terminals->second.end())
+						name = it->second;
+				}
+				else
+					name = m_block.terminal(m_project, { instance.id(), pin.id() });
+				if (name.isEmpty())
+					continue;
+				const QPointF at(pin.position);
+				const QPointF along = leadDirection(*part.symbol, at);
+				const QPointF aside(-std::abs(along.y()), -std::abs(along.x()));
+				const double side = (Geometry::toSheet(instance, aside) - QPointF(instance.position)).x();
+				const TextAnchor anchor = side < -0.3 ? TextAnchor::Right : side > 0.3 ? TextAnchor::Left : TextAnchor::Center;
+				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, at + along * kTerminalAlong + aside * kTerminalAside), name,
+								anchor, kTerminalSize, QFont::Normal, m_theme.label);
+			}
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 
 		painter.restore();
+	}
+
+	QString instanceText(const Project& project, const Definition& block, const Instance& instance, const QString& text, const Frame* frame,
+						 const InstancePath& blockPath)
+	{
+		const Definition* definition = project.definition(instance.definition);
+		const auto lookup = [&](const QString& name) -> QString
+		{
+			if (name == QLatin1String("tag"))
+			{
+				const Device* device = block.device(instance.device());
+				return device ? device->tag : QString();
+			}
+			const auto value = instance.parameters.find(name);
+			if (value != instance.parameters.end())
+				return valueText(value->second);
+			if (const ParameterDecl* parameter = definition ? definition->parameter(name) : nullptr)
+				return valueText(parameter->defaultValue);
+			if (frame)
+			{
+				SignalRef ref;
+				ref.path = blockPath;
+				ref.kind = SignalRef::Kind::Signal;
+				ref.instance = instance.id();
+				ref.name = name;
+				if (const std::optional<SignalValue> signal = frame->value(ref))
+					return valueText(*signal);
+			}
+			return QString();
+		};
+		return filled(text, lookup);
+	}
+
+	QImage renderThumbnail(const Definition& definition, const QSize& size, const Theme& theme, const QString& standard)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		QImage image(size, QImage::Format_ARGB32_Premultiplied);
+		image.fill(Qt::transparent);
+		if (size.isEmpty())
+			return image;
+
+		// The stand-in box needs a placed instance.
+		Project project;
+		project.addDefinition(definition);
+		Instance instance;
+		instance.definition = definition.id();
+
+		const Symbol* symbol = symbolOf(definition, standard);
+		QRectF area = instanceBounds(project, instance, standard);
+		for (const PinDecl& pin : definition.pins())
+			area |= QRectF(QPointF(pin.position) - QPointF(0.05, 0.05), QSizeF(0.1, 0.1));	// a QRectF without size unites as nothing
+		area.adjust(-0.2, -0.2, 0.2, 0.2);
+		const double scale = std::min(size.width() / area.width(), size.height() / area.height());
+
+		QPainter painter(&image);
+		painter.setRenderHint(QPainter::Antialiasing);
+		painter.translate(size.width() / 2.0, size.height() / 2.0);
+		painter.scale(scale, scale);
+		painter.translate(-area.center());
+		if (symbol)
+		{
+			Fonts fonts;
+			SymbolContext context;
+			context.theme = &theme;
+			context.fonts = &fonts;
+			context.base = painter.worldTransform();
+			drawSymbol(painter, *symbol, context);
+		}
+		else
+		{
+			const QRectF box = standInBox(project, instance);
+			for (const PinDecl& pin : definition.pins())
+			{
+				const QPointF position(pin.position);
+				const QPointF end(std::clamp(position.x(), box.left(), box.right()), std::clamp(position.y(), box.top(), box.bottom()));
+				painter.setPen(linePen(theme.ink));
+				painter.drawLine(position, end);
+			}
+			painter.setBrush(theme.fill);
+			painter.drawRect(box);
+		}
+		painter.end();
+		return image;
 	}
 }

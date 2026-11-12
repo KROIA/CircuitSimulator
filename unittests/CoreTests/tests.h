@@ -3,6 +3,7 @@
 #pragma once
 
 #include "UnitTest.h"
+#include "tests/TST_animation.h"
 #include "tests/TST_behaviours.h"
 #include "tests/TST_commands.h"
 #include "tests/TST_compile.h"
@@ -21,4 +22,5 @@
 #include "tests/TST_signalNotation.h"
 #include "tests/TST_simControls.h"
 #include "tests/TST_simulation.h"
+#include "tests/TST_symbolRender.h"
 #include "tests/TST_symbols.h"

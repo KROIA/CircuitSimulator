@@ -1,0 +1,92 @@
+// @file SymbolPainter.h
+// @brief Internal drawing helpers shared by the sheet renderer and thumbnails: pens, upright texts and symbols with
+// their animation values (02-definition-format section 7, 04-file-format section 2b). All sizes in grid units.
+#pragma once
+
+#include "render/AnimationState.h"
+#include "render/Theme.h"
+#include <QFont>
+#include <QPainter>
+#include <QTransform>
+#include <map>
+
+namespace CircuitSimulator
+{
+	namespace Painting
+	{
+		// Sizes in grid units, from the web app's pixels at 20 px per grid.
+		constexpr double kPixel = 1.0 / 20.0;
+		constexpr double kLineWidth = 2 * kPixel;
+		constexpr double kShapeTextSize = 10 * kPixel;	// text shapes with size 0
+		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0, tags
+		constexpr double kTerminalSize = 9 * kPixel;	// terminal designations
+
+		// How a line is stroked: a colour, and PE's yellow dashes on top.
+		struct Stroke
+		{
+			QColor colour;
+			bool pe = false;
+		};
+
+		QPen linePen(const QColor& colour, double width = kLineWidth);
+
+		// Strokes `draw` once, and for PE a second time in yellow dashes (web app strokeStyled()).
+		template <typename Draw>
+		void stroked(QPainter& painter, const Stroke& stroke, const Theme& theme, Draw draw, double width = kLineWidth)
+		{
+			painter.setPen(linePen(stroke.colour, width));
+			draw();
+			if (!stroke.pe)
+				return;
+			QPen dashes = linePen(theme.peY, width);
+			dashes.setCapStyle(Qt::FlatCap);
+			dashes.setDashPattern({ 3, 3 });	// 6 px on, 6 px off at a 2 px line
+			painter.setPen(dashes);
+			draw();
+		}
+
+		// Schematic fonts by pixel size (at 20 px per grid) and weight, built once per paint.
+		class Fonts
+		{
+		public:
+			const QFont& get(int pixelSize, QFont::Weight weight);
+
+		private:
+			QString m_family = Theme::fontFamily();
+			std::map<std::pair<int, int>, QFont> m_fonts;
+		};
+
+		// The anchor of a text after the part is mirrored and turned by `quarterTurns` (clockwise), so the text keeps
+		// to the same side of the part: a left-anchored tag right of the part hangs below it when turned by 90.
+		TextAnchor orientAnchor(TextAnchor anchor, int quarterTurns, bool mirrored);
+
+		// Draws `text` upright at `at` (grid units in the frame of `base`, the painter's transform of the sheet),
+		// turned by `angle` degrees clockwise, with its `anchor` point at `at`. `size` is the text height in grid units.
+		void drawUprightText(QPainter& painter, Fonts& fonts, const QTransform& base, const QPointF& at, const QString& text,
+							 TextAnchor anchor, double size, QFont::Weight weight, const QColor& colour, double angle = 0.0);
+
+		// What a symbol is drawn with besides its shapes.
+		struct SymbolContext
+		{
+			const Theme* theme = nullptr;
+			Fonts* fonts = nullptr;
+			QTransform base;					// the painter's transform of the sheet (upright texts)
+			int quarterTurns = 0;				// the instance's rotation / 90
+			bool mirrored = false;
+			const AnimationState* animation = nullptr;	// nullptr: drawn values
+			const InstancePath* path = nullptr;		// key of the instance in `animation`
+			Id instance = 0;
+			// While simulating: pin positions (symbol coordinates) and their net stroke. A line or polyline that
+			// starts or ends on a pin is that pin's lead and takes the stroke, unless a rule drives its stroke.
+			std::vector<std::pair<QPointF, Stroke>> leads;
+		};
+
+		// Draws the shapes of `symbol`; the painter maps symbol coordinates (the instance's move, rotation and mirror
+		// already applied). Unknown shapes are skipped.
+		void drawSymbol(QPainter& painter, const Symbol& symbol, const SymbolContext& context);
+
+		// Unit direction from a pin into the part: along the lead that starts or ends on the pin, else towards the
+		// middle of the bounds along the main axis.
+		QPointF leadDirection(const Symbol& symbol, const QPointF& pin);
+	}
+}

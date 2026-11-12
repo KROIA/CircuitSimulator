@@ -54,6 +54,42 @@ namespace RenderTestHelpers
 	{
 		return image.pixelColor(int(x * kPixelsPerGrid), int(y * kPixelsPerGrid));
 	}
+
+	inline QColor pixelAt(const QImage& image, const QPointF& p)
+	{
+		return pixelAt(image, p.x(), p.y());
+	}
+
+	// The body of an unturned, unmirrored part on the sheet: the first top-level rect of its IEC symbol filled with
+	// the theme's `fill` (a coil's box). An empty rect when there is none.
+	inline QRectF filledBody(const Project& project, const Instance& instance)
+	{
+		const Definition* definition = project.definition(instance.definition);
+		const Symbol* symbol = definition ? symbolOf(*definition) : nullptr;
+		if (!symbol || instance.rotation != 0 || instance.mirrored)
+			return {};
+		for (const SymbolShape& shape : symbol->shapes)
+			if (shape.type == SymbolShape::Type::Rect && shape.fill == QLatin1String("fill") && shape.points.size() == 2)
+				return QRectF(shape.points[0], shape.points[1]).normalized().translated(QPointF(instance.position));
+		return {};
+	}
+
+	// A point inside the body, 3 px in from its top-left corner: past the 2 px outline and its antialiasing, clear of
+	// a text centred in the body (the coil's voltage).
+	inline QPointF insideBody(const QRectF& body)
+	{
+		return body.topLeft() + QPointF(3.0 / kPixelsPerGrid, 3.0 / kPixelsPerGrid);
+	}
+
+	// The middle of the lead from the instance's topmost pin to its body: a stroke of the symbol, not a wire.
+	inline QPointF upperLeadMiddle(const Project& project, const Instance& instance, const QRectF& body)
+	{
+		QPoint pin = instance.position;
+		for (const PinDecl& decl : project.definition(instance.definition)->pins())
+			if (instance.pinPosition(decl).y() < pin.y())
+				pin = instance.pinPosition(decl);
+		return QPointF(pin.x(), (pin.y() + body.top()) / 2);
+	}
 }
 
 class TST_render : public UnitTest::Test
@@ -104,21 +140,40 @@ private:
 		const Id coilLead = wireBetween(*block, sheet, { 8, 14 }, { 8, 15 });
 		TEST_ASSERT(coil != 0 && s2 != 0 && topRail != 0 && coilLead != 0);
 
-		// Every part is found at the centre of its box.
+		// Every part has its symbol's bounds (not the stand-in box) and is found at their centre and just inside
+		// their corners.
 		for (const Instance& instance : block->sheet(sheet)->instances())
-			TEST_COMPARE(elementAt(project, *block, sheet, standInBox(project, instance).center()), instance.id());
+		{
+			const QRectF bounds = instanceBounds(project, instance);
+			const Symbol* symbol = symbolOf(*project.definition(instance.definition));
+			TEST_ASSERT(symbol != nullptr);
+			TEST_ASSERT(bounds == symbol->bounds.translated(QPointF(instance.position)));
+			TEST_COMPARE(elementAt(project, *block, sheet, bounds.center()), instance.id());
+			TEST_COMPARE(elementAt(project, *block, sheet, bounds.topLeft() + QPointF(0.05, 0.05)), instance.id());
+			TEST_COMPARE(elementAt(project, *block, sheet, bounds.bottomRight() - QPointF(0.05, 0.05)), instance.id());
+		}
 
-		// Element at a point: part, wire within the tolerance, nothing.
+		// Element at a point: part (its pin origin and the symbol beside the box), wire within the tolerance, nothing.
+		const QRectF coilBounds = instanceBounds(project, *block->instance(coil));
 		TEST_COMPARE(elementAt(project, *block, sheet, QPointF(8, 17)), coil);
+		TEST_COMPARE(elementAt(project, *block, sheet, QPointF(coilBounds.left() + 0.05, 17)), coil);
+		TEST_COMPARE(elementAt(project, *block, sheet, QPointF(coilBounds.left() - 0.05, 17)), Id(0));
 		TEST_COMPARE(elementAt(project, *block, sheet, QPointF(15, 4.2)), topRail);
+		TEST_COMPARE(elementAt(project, *block, sheet, QPointF(8, 14.5)), coilLead);	// between S2's and K1's bounds
 		TEST_COMPARE(elementAt(project, *block, sheet, QPointF(15, 5)), Id(0));
 		TEST_COMPARE(elementAt(project, *block, sheet, QPointF(15, 5), 1.0), topRail);
 
-		// Elements in a rectangle: wholly inside only.
-		const std::vector<Id> inside = elementsIn(project, *block, sheet, QRectF(QPointF(7, 13.5), QPointF(9, 20.5)));
+		// Elements in a rectangle: wholly inside only. The coil's bounds grown to its lead's upper end (8, 14) take
+		// the coil and the lead, but neither S2 above nor the rail.
+		const QRectF around = coilBounds.united(QRectF(QPointF(8, 14), QSizeF(0.001, 0.001))).adjusted(-0.1, -0.1, 0.1, 0.1);
+		const std::vector<Id> inside = elementsIn(project, *block, sheet, around);
 		auto has = [&inside](Id id) { return std::find(inside.begin(), inside.end(), id) != inside.end(); };
 		TEST_ASSERT(has(coil) && has(coilLead));
 		TEST_ASSERT(!has(s2) && !has(topRail));
+		// Cut the coil's bounds by a little on one side and the coil is no longer wholly inside; the lead still is.
+		const std::vector<Id> cut = elementsIn(project, *block, sheet, around.adjusted(0.2, 0, 0, 0));
+		TEST_ASSERT(std::find(cut.begin(), cut.end(), coil) == cut.end());
+		TEST_ASSERT(std::find(cut.begin(), cut.end(), coilLead) != cut.end());
 
 		// Nearest pin: the coil's upper pin at (8, 15), nothing far away.
 		const std::optional<PinHit> pin = nearestPin(project, *block, sheet, QPointF(8.2, 15.3));
@@ -143,7 +198,12 @@ private:
 		using namespace RenderTestHelpers;
 
 		const Project project = loadOrEmpty(kLatchPath);
-		TEST_ASSERT(project.definition(project.root) != nullptr);
+		const Definition* block = project.definition(project.root);
+		TEST_ASSERT(block != nullptr);
+		const Instance* coil = block->instance(instanceAt(*block, block->sheets().front().id(), { 8, 17 }));	// K1
+		TEST_ASSERT(coil != nullptr);
+		const QRectF body = filledBody(project, *coil);
+		TEST_ASSERT(!body.isEmpty() && instanceBounds(project, *coil).contains(body));
 		for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light, Theme::Kind::Print })
 		{
 			const Theme& theme = Theme::get(kind);
@@ -152,12 +212,15 @@ private:
 			TEST_ASSERT(pixelAt(image, 36.5, 1.5) == theme.bg);			// paper
 			TEST_ASSERT(pixelAt(image, 35, 5) == (theme.showGrid ? theme.grid : theme.bg));	// a major grid dot
 			TEST_ASSERT(pixelAt(image, 15, 4) == theme.ink);				// top rail
-			TEST_ASSERT(pixelAt(image, 8, 17) == theme.fill);				// inside K1's box
 			TEST_ASSERT(pixelAt(image, 8, 4) == theme.ink);				// junction dot of the T at (8, 4)
+			TEST_ASSERT(pixelAt(image, insideBody(body)) == theme.fill);	// inside K1's coil box
+			TEST_ASSERT(pixelAt(image, body.center().x(), body.top()) == theme.ink);	// its outline
+			TEST_ASSERT(pixelAt(image, upperLeadMiddle(project, *coil, body)) == theme.ink);	// its upper lead
 		}
 	}
 
-	// Simulating: wires take their potential colour (DC + red, M blue), K1's box fills with `on` once S2 latched it.
+	// Simulating: wires take their potential colour (DC + red, M blue), K1's coil box fills with `on` and its upper
+	// lead turns DC + once S2 latched it.
 	TEST_FUNCTION(frameColouring)
 	{
 		TEST_START;
@@ -169,17 +232,26 @@ private:
 		Simulation simulation(compiled(project));
 		simulation.advance(0.050);
 		const Theme& theme = Theme::get(Theme::Kind::Dark);
+		const Definition* block = project.definition(project.root);
+		TEST_ASSERT(block != nullptr);
+		const Instance* coil = block->instance(instanceAt(*block, block->sheets().front().id(), { 8, 17 }));	// K1
+		TEST_ASSERT(coil != nullptr);
+		const QRectF body = filledBody(project, *coil);
+		TEST_ASSERT(!body.isEmpty());
+		const QPointF lead = upperLeadMiddle(project, *coil, body);
 
 		QImage image = render(project, Theme::Kind::Dark, simulation.frame().get());
 		TEST_ASSERT(pixelAt(image, 15, 4) == theme.plus);
 		TEST_ASSERT(pixelAt(image, 15, 20) == theme.m);
-		TEST_ASSERT(pixelAt(image, 8, 17) == theme.fill);
+		TEST_ASSERT(pixelAt(image, insideBody(body)) == theme.fill);
+		TEST_ASSERT(pixelAt(image, lead) == theme.dead);	// S2 open: the coil's upper net is unlabelled
 
 		press(simulation, project, "S2.closed", 0.050);
 		simulation.advance(0.100);
 		TEST_ASSERT(flag(simulation, project, "K1.on"));
 		image = render(project, Theme::Kind::Dark, simulation.frame().get());
-		TEST_ASSERT(pixelAt(image, 8, 17) == theme.on);
+		TEST_ASSERT(pixelAt(image, insideBody(body)) == theme.on);
+		TEST_ASSERT(pixelAt(image, lead) == theme.plus);
 	}
 };
 

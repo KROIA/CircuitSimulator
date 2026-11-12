@@ -1,6 +1,14 @@
 // @file Theme.cpp
-// @brief The token tables, ported from the web app's THEMES.
+// @brief The token tables, ported from the web app's THEMES, and the bundled schematic font.
 #include "render/Theme.h"
+#include <QFontDatabase>
+#include <QGuiApplication>
+
+// Q_INIT_RESOURCE must be used outside any namespace; a static library does not register its resources itself.
+static void initFonts()
+{
+	Q_INIT_RESOURCE(fonts);
+}
 
 namespace CircuitSimulator
 {
@@ -102,5 +110,40 @@ namespace CircuitSimulator
 		if (label == QLatin1String("DC+"))
 			return plus;
 		return QColor();
+	}
+
+	QColor Theme::token(const QString& name) const
+	{
+		static const std::pair<const char*, QColor Theme::*> kTokens[] = { { "bg", &Theme::bg },	   { "grid", &Theme::grid },
+																			{ "ink", &Theme::ink },	   { "dead", &Theme::dead },
+																			{ "fill", &Theme::fill },  { "label", &Theme::label },
+																			{ "sel", &Theme::sel },	   { "hl", &Theme::hl },
+																			{ "plus", &Theme::plus },  { "m", &Theme::m },
+																			{ "l1", &Theme::l1 },	   { "l2", &Theme::l2 },
+																			{ "l3", &Theme::l3 },	   { "n", &Theme::n },
+																			{ "peG", &Theme::peG },	   { "peY", &Theme::peY },
+																			{ "on", &Theme::on },	   { "lamp", &Theme::lamp },
+																			{ "warn", &Theme::warn },  { "flow", &Theme::flow } };
+		for (const auto& [key, member] : kTokens)
+			if (name == QLatin1String(key))
+				return this->*member;
+		return QColor();
+	}
+
+	QString Theme::fontFamily()
+	{
+		if (!qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
+			return QStringLiteral("Sans Serif");
+		static const QString family = []()
+		{
+			initFonts();
+			const int regular = QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/NotoSans-Regular.ttf"));
+			const int bold = QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/NotoSans-Bold.ttf"));
+			const QStringList families = QFontDatabase::applicationFontFamilies(regular);
+			if (!families.isEmpty() && bold >= 0)
+				return families.front();
+			return QFontDatabase::systemFont(QFontDatabase::GeneralFont).family();
+		}();
+		return family;
 	}
 }

@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file>fonts/NotoSans-Regular.ttf</file>
+        <file>fonts/NotoSans-Bold.ttf</file>
+    </qresource>
+</RCC>

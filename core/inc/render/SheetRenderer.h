@@ -1,10 +1,12 @@
 // @file SheetRenderer.h
-// @brief Draws one sheet with QPainter (05-editor-architecture section 7). v0: layers 1 (paper, grid), 4 (wires,
-// junction dots), 5 (stand-in symbols) and 6 (tags).
+// @brief Draws one sheet with QPainter (05-editor-architecture section 7): layers 1 (paper, grid), 4 (wires,
+// junction dots), 5 (symbols with their animation values) and 6 (text fields, tags, terminal designations).
 #pragma once
 
+#include "render/AnimationState.h"
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
+#include <QImage>
 #include <QRectF>
 
 class QPainter;
@@ -13,6 +15,12 @@ namespace CircuitSimulator
 {
 	// The painter maps grid units to the device: the caller sets the transform, the renderer draws in grid units.
 	// Sizes follow the web app at 20 px per grid (wire 2 px = 0.1 grid, tag 12 px = 0.6 grid).
+	//
+	// A part is drawn from its symbol in the chosen standard (missing: IEC), rotated and mirrored with the instance;
+	// texts stay upright. A part without a symbol is drawn as the stand-in box of renderer v0; a missing definition
+	// as a dashed placeholder. Text fields fill their templates from `{tag}`, the instance's parameters (else the
+	// definition's defaults) and, while simulating, the part's signals. Terminal designations sit beside the leads
+	// as in the web app; a symbol without a `{tag}` field gets the tag right of its bounds.
 	class CIRCUIT_SIMULATOR_API SheetRenderer
 	{
 	public:
@@ -20,13 +28,19 @@ namespace CircuitSimulator
 		SheetRenderer(const Project& project, const Definition& block, Id sheet, const Theme& theme);
 
 		// The frame to colour from (nullptr = edit mode) and the instance path of `block` in the frame's model.
-		// Wires and leads take the colour of their potential label, else `dead`; a box is filled with `on`
+		// Wires and leads take the colour of their potential label, else `dead`; a stand-in box is filled with `on`
 		// while its part's `on` signal is true.
 		void setFrame(const Frame* frame, const InstancePath& blockPath = {});
+		// The animation values to draw (kept by the view or run, updated per frame). nullptr while a frame is set:
+		// the rules are evaluated from the frame alone, without transitions and with rate rules at their drawn
+		// value (print, export, tests). Without a frame no rule is applied (edit mode).
+		void setAnimation(const AnimationState* animation) { m_animation = animation; }
+		// The symbol standard ("IEC", "ANSI"); a part without a symbol in it is drawn with its IEC symbol.
+		void setSymbolStandard(const QString& standard) { m_standard = standard; }
 		// The grid can be switched off (e.g. when zoomed out); the theme decides too.
 		void setGridVisible(bool visible) { m_gridVisible = visible; }
 		// Benchmark only (T-030): stand-ins at the web app's symbol complexity (about 8 strokes, 1 fill and 2 texts
-		// per part: five more strokes inside the box and the first pin's name) until real symbols are drawn.
+		// per part: five more strokes inside the box and the first pin's name) for parts without a symbol.
 		void setBenchSymbols(bool on) { m_benchSymbols = on; }
 		// Texts (tags) can be switched off; the sheet view does so at very low zoom (T-032).
 		void setTextsVisible(bool visible) { m_textsVisible = visible; }
@@ -41,8 +55,22 @@ namespace CircuitSimulator
 		const Theme& m_theme;
 		const Frame* m_frame = nullptr;
 		InstancePath m_blockPath;
+		const AnimationState* m_animation = nullptr;
+		QString m_standard = QStringLiteral("IEC");
 		bool m_gridVisible = true;
 		bool m_benchSymbols = false;
 		bool m_textsVisible = true;
 	};
+
+	// A text template of an instance's symbol filled in: "{tag}" is the device tag, "{key}" the instance's parameter
+	// (else the definition's default), else, with a frame, the part's signal; any other name is empty. Numbers are
+	// written without trailing zeros ("24", "0.5").
+	CIRCUIT_SIMULATOR_API QString instanceText(const Project& project, const Definition& block, const Instance& instance,
+											   const QString& text, const Frame* frame = nullptr, const InstancePath& blockPath = {});
+
+	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
+	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box.
+	CIRCUIT_SIMULATOR_API QImage renderThumbnail(const Definition& definition, const QSize& size,
+												 const Theme& theme = Theme::get(Theme::Kind::Light),
+												 const QString& standard = QStringLiteral("IEC"));
 }
