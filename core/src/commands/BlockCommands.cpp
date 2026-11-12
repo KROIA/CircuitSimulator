@@ -342,7 +342,7 @@ namespace CircuitSimulator
 		{
 			registry.add({ QStringLiteral("sheet.add"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds an empty sheet to the current block; returns its id.")),
 						   { { QStringLiteral("name"), Type::Text, false, QStringLiteral("sheet name; default \"Sheet <n>\"") } }, kEdit,
-						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "New Sheet")), {}, {} },
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "New Sheet")), {}, QStringLiteral(":/icons/commands/sheet.add.svg") },
 						 currentIsBlock, [](CommandContext& context, const Args& args) {
 							 const QString id = QStringLiteral("sheet.add");
 							 QString name = args.value(QStringLiteral("name")).toString().trimmed();
@@ -420,7 +420,7 @@ namespace CircuitSimulator
 		{
 			registry.add({ QStringLiteral("block.new"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Creates a block definition with one sheet and tag letter A; returns its id.")),
 						   { { QStringLiteral("name"), Type::Text, true, QStringLiteral("English name, not empty") } }, kEdit,
-						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "New Block")), {}, {} },
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "New Block")), {}, QStringLiteral(":/icons/commands/block.new.svg") },
 						 projectOpen, [](CommandContext& context, const Args& args) {
 							 const QString id = QStringLiteral("block.new");
 							 const QString name = args.value(QStringLiteral("name")).toString().trimmed();

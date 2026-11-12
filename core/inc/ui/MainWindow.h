@@ -30,11 +30,13 @@ namespace RibbonWidget
 
 namespace CircuitSimulator
 {
+	class AppearanceEditor;
 	class AppTheme;
 	class FileWorkflow;
 	class FocusFrame;
 	class LibraryPanel;
 	class MessagesPanel;
+	class ProjectNavigator;
 	class PropertiesPanel;
 	class SheetView;
 	class SimulationControls;
@@ -44,7 +46,7 @@ namespace CircuitSimulator
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
 	// (the examples: "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.file.example.nested"; the recent files menu button
 	// "ribbon.file.openRecent", see FileWorkflow); the QAction behind a button is named like the command; the panels
-	// "dock.library", "dock.properties" (with the PropertiesPanel), "dock.messages" (with the MessagesPanel); the sheet
+	// "dock.library", "dock.properties" (with the PropertiesPanel), "dock.messages" (with the MessagesPanel), "dock.project"; the sheet
 	// views "sheetView.<n>" (the first "sheetView.1"); the status bar "statusBar" and its fields (StatusBar).
 	// Sheet tabs and split view (T-065, 06 section 1, 07 section 2): the central widget is an inner QMainWindow
 	// "sheetArea" whose dock widgets "sheetTab.<n>" each hold the sheet view "sheetView.<n>"; they are tabbed by
@@ -67,7 +69,7 @@ namespace CircuitSimulator
 	// A part opened in the view (a double click with the select tool, SheetView::elementActivated) shows the
 	// Properties panel with its tag field focused.
 	// Registers the window's commands into the session's registry: view.fit, view.zoomIn, view.zoomOut,
-	// view.panel.<library|properties|messages> {visible?}, tool.select (the select tool, T-041), tool.wire (the
+	// view.panel.<library|properties|messages|project> {visible?}, tool.select (the select tool, T-041), tool.wire (the
 	// wire tool, T-042), tool.place {definition} (the place tool armed with a part, by id or English name; the
 	// action alone re-arms the last part), tool.bind {instance?} (the bind tool armed with a coil or contact, default
 	// the only selected instance; enabled for one selected coil or contact, T-043), dialog.settings (SettingsDialog),
@@ -92,14 +94,26 @@ namespace CircuitSimulator
 	// light|dark>"; a switch repaints the view and the panels (application palette) and re-colours the ribbon tabs.
 	// The Simulation tab's Run group also has the speed menu button "ribbon.sim.speed" and a Recording group with
 	// "ribbon.sim.saveRecording" (SimulationControls).
-	// Keyboard-only operation (T-056, I9): the panes are, in this order, the ribbon, the Library panel, the sheet view,
+	// Keyboard-only operation (T-056, I9): the panes are, in this order, the ribbon, the Library panel, the Project panel, the sheet view,
 	// the Properties panel and the Messages panel (hidden panels are left out). view.nextPanel (F6) and
 	// view.previousPanel (Shift+F6) move the focus to the next or previous pane: to the widget there that had it last,
 	// else the ribbon's tab bar or the pane's first widget that takes Tab. Tab and Shift+Tab walk the widgets of the
 	// panes in the same order (item views in the panels leave Tab to this). The pane holding the focus gets a frame
 	// in the theme's selection colour (the widget "focusFrame", focusedPane()). edit.nudgeLeft, edit.nudgeRight,
 	// edit.nudgeUp and edit.nudgeDown (Ctrl+arrows) move the selection by one grid step (edit.move, one undo step).
-	// The sheet view's keyboard cursor: SheetView.
+	// The sheet view's keyboard cursor: SheetView. The Project panel "dock.project" (T-074) comes between the Library and
+	// the sheet view in the pane order; view.panel.project {visible?} shows, hides or toggles it (View tab, Panels).
+	// Blocks (T-077, 06 section 2): the Block tab "ribbon.tab.block" is visible while the current view shows a block
+	// definition other than the root, in edit mode. Its group "Block" has dialog.blockAppearance, the Parameters button
+	// "ribbon.dialog.blockParameters" (disabled until T-078 registers dialog.blockParameters) and the Lock button
+	// "ribbon.block.lock" (disabled until T-085). The Insert tab's group "Block" has block.new and the three Port parts
+	// (their part actions "tool.place.<id>", in, out, bidirectional; not in a category group of their own), its group
+	// "Sheet" sheet.add. block.new and block.fromSelection ask for the name first (BlockNameDialog "dialog.blockName",
+	// suggested "Block <n>"; Esc changes nothing); block.new then opens the new block, sheet.add the new sheet in the
+	// current view. dialog.blockAppearance {definition?} (default: the current block; refused for a part with
+	// edit.notBlock, for the root with edit.rootDefinition) opens the AppearanceEditor of the block as a centre tab, a
+	// dock "appearanceTab.<definition id without braces>" tabbed with the sheet tabs; an open one is raised. The editor
+	// tabs close with their definition, on file.open, file.new and file.close, and with their close button.
 	class CIRCUIT_SIMULATOR_API MainWindow : public QMainWindow
 	{
 		Q_OBJECT
@@ -143,6 +157,11 @@ namespace CircuitSimulator
 		void restoreLayout();
 		// The pane with the focus frame (the pane of the window's focus widget); null when none.
 		QWidget* focusedPane() const;
+		// The open appearance editor of `definition`; null when none is open.
+		AppearanceEditor* appearanceEditor(const QUuid& definition) const;
+		// Opens (or raises) the appearance editor of the block `definition`; null for no block or the root.
+		AppearanceEditor* openAppearanceEditor(const QUuid& definition);
+		ProjectNavigator& projectNavigator() { return *m_navigator; }
 
 	protected:
 		void closeEvent(QCloseEvent* event) override;
@@ -152,6 +171,12 @@ namespace CircuitSimulator
 	private:
 		void addWindowCommands();
 		void addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area);
+		// view.panel.<name> {visible?} for the dock m_panels[name].
+		void addPanelCommand(const char* name, const char* title, const char* description);
+		// Blocks (T-077): the name dialog's handlers, the Block tab's visibility, the editor tabs.
+		void setUpBlockActions();
+		void updateBlockTab();
+		void closeAppearanceEditors(bool all);
 		// Sheet tabs: a new view (tabbed with the current one, or beside `splitFrom`); closing; the current view.
 		SheetView* addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path = {});
 		bool closeView(SheetView* view);
@@ -204,6 +229,9 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_homeTab = nullptr;
 		RibbonWidget::RibbonTab* m_insertTab = nullptr;
 		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
+		RibbonWidget::RibbonTab* m_blockTab = nullptr;
+		ProjectNavigator* m_navigator = nullptr;
+		std::map<QUuid, QPointer<QDockWidget>> m_appearanceTabs;	// by definition
 		QAction* m_latch = nullptr;
 		QAction* m_starDelta = nullptr;
 		QAction* m_nested = nullptr;

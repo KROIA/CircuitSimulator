@@ -5,11 +5,13 @@
 #pragma once
 
 #include "ui/AboutDialog.h"
+#include "ui/AppearanceEditor.h"
 #include "ui/AppArguments.h"
 #include "ui/ActionHub.h"
 #include "ui/AppTheme.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/BindTool.h"
+#include "ui/BlockNameDialog.h"
 #include "ui/BusTypeDialog.h"
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"

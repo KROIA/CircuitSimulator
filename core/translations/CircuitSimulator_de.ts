@@ -123,6 +123,45 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::AppearanceEditor</name>
+    <message>
+        <source>Import Image...</source>
+        <translation>Bild importieren...</translation>
+    </message>
+    <message>
+        <source>Remove Image</source>
+        <translation>Bild entfernen</translation>
+    </message>
+    <message>
+        <source>Drag a pin along the sides to move it; drag the right or bottom edge to resize the block.</source>
+        <translation>Einen Anschluss entlang der Seiten ziehen, um ihn zu verschieben; die rechte oder untere Kante ziehen, um die Größe des Blocks zu ändern.</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>Import Image</source>
+        <translation>Bild importieren</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All files (*)</source>
+        <translation>Bilder (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;Alle Dateien (*)</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::BindTool</name>
     <message>
         <source>Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels</source>
@@ -131,6 +170,13 @@
     <message>
         <source>Binding a contact: click a coil; Esc or right-click cancels</source>
         <translation>Kontakt zuordnen: Spule anklicken; Esc oder Rechtsklick bricht ab</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::BlockNameDialog</name>
+    <message>
+        <source>Block name</source>
+        <translation>Blockname</translation>
     </message>
 </context>
 <context>
@@ -365,6 +411,14 @@
         <translation>Dieser Bereich ist noch nicht verfügbar.</translation>
     </message>
     <message>
+        <source>Create Block from Selection</source>
+        <translation>Block aus Auswahl erstellen</translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation>Neuer Block</translation>
+    </message>
+    <message>
         <source>Latch</source>
         <translation>Selbsthaltung</translation>
     </message>
@@ -441,6 +495,10 @@
         <translation>Zuletzt verwendet</translation>
     </message>
     <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
         <source>View</source>
         <translation>Ansicht</translation>
     </message>
@@ -481,6 +539,22 @@
         <translation>Einblendungen</translation>
     </message>
     <message>
+        <source>Parameters</source>
+        <translation>Parameter</translation>
+    </message>
+    <message>
+        <source>Block parameters: not available yet.</source>
+        <translation>Blockparameter: noch nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Sperren</translation>
+    </message>
+    <message>
+        <source>Lock the block against changes: not available yet.</source>
+        <translation>Den Block gegen Änderungen sperren: noch nicht verfügbar.</translation>
+    </message>
+    <message>
         <source>Theme</source>
         <translation>Farbschema</translation>
     </message>
@@ -494,6 +568,10 @@
             <numerusform>Prüfung: %n Problem.</numerusform>
             <numerusform>Prüfung: %n Probleme.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Appearance: %1</source>
+        <translation>Darstellung: %1</translation>
     </message>
     <message>
         <source>Sheet</source>
@@ -1708,6 +1786,14 @@
         <translation>Als Bild kopieren</translation>
     </message>
     <message>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Project panel; without `visible` it toggles.</source>
+        <translation>Blendet den Bereich Projekt ein oder aus; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
         <source>Fits the sheet into the view.</source>
         <translation>Passt das Blatt in die Ansicht ein.</translation>
     </message>
@@ -1874,6 +1960,14 @@
     <message>
         <source>Search Parts</source>
         <translation>Bauteile suchen</translation>
+    </message>
+    <message>
+        <source>Opens the appearance editor of a block (default: the current one) as a tab: pins, size, title, description and image.</source>
+        <translation>Öffnet den Darstellungseditor eines Blocks (Standard: der aktuelle) als Tab: Anschlüsse, Größe, Titel, Beschreibung und Bild.</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Darstellung</translation>
     </message>
     <message>
         <source>Shows the version and the licences.</source>

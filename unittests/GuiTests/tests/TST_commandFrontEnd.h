@@ -111,7 +111,7 @@ private:
 
 		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.example.latch", "file.example.stardelta", "file.example.nested", "dialog.projectSettings", "dialog.settings", "help.about",
 									   "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror",
-									   "view.fit", "view.zoomIn", "view.zoomOut", "view.split", "view.closeTab", "view.panel.library", "view.panel.properties", "view.panel.messages",
+									   "view.fit", "view.zoomIn", "view.zoomOut", "view.split", "view.closeTab", "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages", "block.new", "sheet.add", "dialog.blockAppearance", "dialog.blockParameters", "block.lock",
 									   "view.toggleFlow", "view.toggleLegend", "view.theme.system", "view.theme.light", "view.theme.dark", "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "sim.saveRecording", "erc.run" };
 		for (const QString& id : expected)
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id) != nullptr, "ribbon button " + id.toStdString());

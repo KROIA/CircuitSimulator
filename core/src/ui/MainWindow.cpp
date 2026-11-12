@@ -2,8 +2,10 @@
 // @brief MainWindow: window commands, panels, sheet tabs, ribbon on the action hub, session wiring, mode status and title.
 #include "ui/MainWindow.h"
 #include "ui/AboutDialog.h"
+#include "ui/AppearanceEditor.h"
 #include "ui/AppTheme.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/BlockNameDialog.h"
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
 #include "ui/LibraryPanel.h"
@@ -18,6 +20,7 @@
 #include "ui/Translations.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
+#include "model/Keys.h"
 #include "RibbonWidget.h"
 #include <QAbstractItemView>
 #include <QAction>
@@ -213,7 +216,9 @@ namespace CircuitSimulator
 		delete libraryDock->widget();
 		m_library = new LibraryPanel(*m_hub, libraryDock);
 		libraryDock->setWidget(m_library);
-		ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the Library (T-074)
+		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the Library (T-074)
+		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
+		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
 		setUpActions();
 		createRibbon();
 		m_focusFrame = new FocusFrame(this);
@@ -233,7 +238,11 @@ namespace CircuitSimulator
 		});
 		connect(m_session, &ProjectSession::locationChanged, this,
 				[this](const QUuid& block, Id sheet, const InstancePath& path) { showLocation(block, sheet, path); });
-		connect(m_session, &ProjectSession::documentChanged, this, [this]() { updateTabs(); });	// renamed blocks and sheets
+		connect(m_session, &ProjectSession::documentChanged, this, [this]() {
+			updateTabs();	// renamed blocks and sheets
+			closeAppearanceEditors(false);	// of deleted blocks
+			updateBlockTab();
+		});
 		connect(m_hub, &ActionHub::commandFailed, this, [this](const QString& id, const CommandResult& result) {
 			QAction* failed = m_hub->action(id);
 			showFailure(tr("%1 failed").arg(failed ? failed->text() : id), id, result);
@@ -260,6 +269,9 @@ namespace CircuitSimulator
 	MainWindow::~MainWindow()
 	{
 		disconnect(qApp, &QApplication::focusChanged, this, nullptr);
+		// A panel field losing the focus while its dock is deleted may still commit an edit (documentChanged); the
+		// window's views and tabs may be gone by then, so the window stops following the session here.
+		disconnect(m_session, nullptr, this, nullptr);
 		delete m_focusFrame;
 		m_focusFrame = nullptr;
 		for (SheetView* view : m_views)
@@ -393,17 +405,7 @@ namespace CircuitSimulator
 			{ "messages", QT_TRANSLATE_NOOP("Commands", "Messages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Messages panel; without `visible` it toggles.") }
 		};
 		for (const auto& [name, title, description] : panels)
-		{
-			QDockWidget* dock = m_panels.at(QString::fromLatin1(name));
-			const QString id = QStringLiteral("view.panel.") + QString::fromLatin1(name);
-			registry.add({ id, QString::fromLatin1(description),
-						   { { QStringLiteral("visible"), Type::Bool, false, QStringLiteral("default: the opposite of now") } }, anyMode,
-						   QString::fromLatin1(title), {}, iconPath(qPrintable(id)) },
-						 {}, [dock](CommandContext&, const QVariantMap& args) {
-							 dock->setVisible(args.value(QStringLiteral("visible"), dock->isHidden()).toBool());
-							 return success();
-						 });
-		}
+			addPanelCommand(name, title, description);
 
 		registry.add({ QStringLiteral("tool.select"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Selects and moves parts and wires.")), {}, CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Select")),
 					   QKeySequence(Qt::Key_V), iconPath("tool.select") },
@@ -482,6 +484,35 @@ namespace CircuitSimulator
 						 return success();
 					 });
 
+		// Blocks (T-077): the appearance editor as a centre tab.
+		registry.add({ QStringLiteral("dialog.blockAppearance"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the appearance editor of a block (default: the current one) as a tab: pins, size, title, description and image.")),
+					   { { QStringLiteral("definition"), Type::Text, false, QStringLiteral("block definition id or English name; default: the current block") } },
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Appearance")), {}, iconPath("dialog.blockAppearance") },
+					 [](const CommandContext& context) { return !context.project.root.isNull(); },
+					 [this](CommandContext& context, const QVariantMap& args) {
+						 const QString text = args.value(QStringLiteral("definition")).toString();
+						 const Definition* definition = args.contains(QStringLiteral("definition")) ? context.project.definition(QUuid::fromString(text))
+																									: context.project.definition(context.block);
+						 if (!definition)
+							 for (const auto& entry : context.project.definitions())
+								 if (localized(entry.second.name, QStringLiteral("en")) == text)
+									 definition = &entry.second;
+						 const QString shown = definition ? definition->id().toString(QUuid::WithoutBraces) : text;
+						 CommandResult refused;
+						 refused.ok = false;
+						 if (!definition)
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.unknownDefinition"), { shown }, {}, Diagnostic::Source::Command });
+						 else if (definition->kind() != Definition::Kind::Block)
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notBlock"), { shown }, {}, Diagnostic::Source::Command });
+						 else if (definition->id() == context.project.root)
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.rootDefinition"), { shown }, {}, Diagnostic::Source::Command });
+						 if (!refused.diagnostics.empty())
+							 return refused;
+						 openAppearanceEditor(definition->id());
+						 return success();
+					 });
+
 		registry.add({ QStringLiteral("help.about"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the version and the licences.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "About")), {},
 					   iconPath("help.about") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
@@ -489,6 +520,135 @@ namespace CircuitSimulator
 						 about.exec();
 						 return success();
 					 });
+	}
+
+	void MainWindow::addPanelCommand(const char* name, const char* title, const char* description)
+	{
+		// English source texts, marked for translation by the caller (QT_TRANSLATE_NOOP "Commands").
+		QDockWidget* dock = m_panels.at(QString::fromLatin1(name));
+		const QString id = QStringLiteral("view.panel.") + QString::fromLatin1(name);
+		m_session->registry().add({ id, QString::fromLatin1(description),
+									{ { QStringLiteral("visible"), Type::Bool, false, QStringLiteral("default: the opposite of now") } },
+									CommandFlag::EditMode | CommandFlag::SimulationMode, QString::fromLatin1(title), {}, iconPath(qPrintable(id)) },
+								  {}, [dock](CommandContext&, const QVariantMap& args) {
+									  dock->setVisible(args.value(QStringLiteral("visible"), dock->isHidden()).toBool());
+									  if (dock->isVisible())
+										  dock->raise();	// a tabbed panel comes to the front
+									  return success();
+								  });
+	}
+
+	void MainWindow::setUpBlockActions()
+	{
+		// "Block <n>": the lowest n no definition has as its English name (as block.fromSelection names a block).
+		const auto freeBlockName = [this]() {
+			const auto& all = m_session->context().project.definitions();
+			for (int number = 1;; ++number)
+			{
+				const QString name = QStringLiteral("Block %1").arg(number);
+				if (std::none_of(all.begin(), all.end(), [&name](const auto& entry) { return localized(entry.second.name, QStringLiteral("en")) == name; }))
+					return name;
+			}
+		};
+		// The name first; Esc or Cancel changes nothing.
+		m_hub->setHandler(QStringLiteral("block.fromSelection"), [this, freeBlockName](bool) {
+			const QString name = BlockNameDialog::ask(this, tr("Create Block from Selection"), freeBlockName());
+			if (!name.isEmpty())
+				m_hub->run(QStringLiteral("block.fromSelection"), { { "name", name } });
+		});
+		// A new block opens in the current view (it has no instance yet).
+		m_hub->setHandler(QStringLiteral("block.new"), [this, freeBlockName](bool) {
+			const QString name = BlockNameDialog::ask(this, tr("New Block"), freeBlockName());
+			if (name.isEmpty())
+				return;
+			const CommandResult result = m_hub->run(QStringLiteral("block.new"), { { "name", name } });
+			const Definition* block = result.ok ? m_session->context().project.definition(QUuid::fromString(result.data.toString())) : nullptr;
+			if (block && !block->sheets().empty())
+				showLocation(block->id(), block->sheets().front().id());
+		});
+		// A new sheet shows at once.
+		m_hub->setHandler(QStringLiteral("sheet.add"), [this](bool) {
+			const CommandResult result = m_hub->run(QStringLiteral("sheet.add"));
+			if (!result.ok)
+				return;
+			const CommandContext& context = m_session->context();
+			showLocation(context.block, Id(result.data.toULongLong()), context.instancePath);
+		});
+		m_hub->setEnabledCondition(QStringLiteral("dialog.blockAppearance"), [this]() { return m_ribbon && m_blockTab && m_ribbon->isTabVisible(m_blockTab); });
+	}
+
+	void MainWindow::updateBlockTab()
+	{
+		if (!m_blockTab || !m_view || !m_hub)
+			return;
+		const Project* project = m_view->project();
+		const Definition* block = project ? project->definition(m_view->block()) : nullptr;
+		const bool visible = !m_session->context().simulating() && block && block->kind() == Definition::Kind::Block && block->id() != project->root;
+		if (m_ribbon->isTabVisible(m_blockTab) != visible)
+		{
+			m_ribbon->setTabVisible(m_blockTab, visible);
+			m_hub->refresh();
+		}
+	}
+
+	AppearanceEditor* MainWindow::appearanceEditor(const QUuid& definition) const
+	{
+		const auto found = m_appearanceTabs.find(definition);
+		return found != m_appearanceTabs.end() && found->second ? qobject_cast<AppearanceEditor*>(found->second->widget()) : nullptr;
+	}
+
+	AppearanceEditor* MainWindow::openAppearanceEditor(const QUuid& definition)
+	{
+		const Project& project = m_session->context().project;
+		const Definition* block = project.definition(definition);
+		if (!block || block->kind() != Definition::Kind::Block || definition == project.root)
+			return nullptr;
+		AppearanceEditor* editor = appearanceEditor(definition);
+		QDockWidget* dock = editor ? qobject_cast<QDockWidget*>(editor->parentWidget()) : nullptr;
+		if (!dock)
+		{
+			// A centre tab beside the sheet tabs; its close button deletes it.
+			dock = new QDockWidget(m_sheetArea);
+			dock->setObjectName(QStringLiteral("appearanceTab.") + definition.toString(QUuid::WithoutBraces));
+			dock->setAttribute(Qt::WA_DeleteOnClose);
+			dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
+			editor = new AppearanceEditor(*m_hub, definition, dock);
+			dock->setWidget(editor);
+			if (m_theme)
+				editor->setTheme(m_theme->kind());
+			QDockWidget* beside = dockOf(m_view);
+			if (beside && !beside->isFloating() && m_sheetArea->dockWidgetArea(beside) != Qt::NoDockWidgetArea)
+				m_sheetArea->tabifyDockWidget(beside, dock);
+			else
+				m_sheetArea->addDockWidget(Qt::TopDockWidgetArea, dock);
+			m_appearanceTabs[definition] = dock;
+			updateTabs();	// its title
+		}
+		dock->show();
+		dock->raise();
+		return editor;
+	}
+
+	void MainWindow::closeAppearanceEditors(bool all)
+	{
+		const Project& project = m_session->context().project;
+		for (auto entry = m_appearanceTabs.begin(); entry != m_appearanceTabs.end();)
+		{
+			QDockWidget* dock = entry->second;
+			const Definition* block = project.definition(entry->first);
+			if (dock && !all && block && block->kind() == Definition::Kind::Block)
+			{
+				++entry;
+				continue;
+			}
+			if (dock)
+			{
+				m_sheetArea->removeDockWidget(dock);
+				dock->hide();
+				dock->deleteLater();
+			}
+			entry = m_appearanceTabs.erase(entry);
+		}
 	}
 
 	void MainWindow::setUpActions()
@@ -523,6 +683,7 @@ namespace CircuitSimulator
 			});
 		});
 		m_hub->setEnabledCondition(QStringLiteral("erc.run"), projectOpen);
+		setUpBlockActions();
 		m_hub->setHandler(QStringLiteral("erc.run"), [this](bool) { check(); });
 		// Pause is a toggle; only a threaded run can run on (sim.notThreaded).
 		m_hub->setEnabledCondition(QStringLiteral("sim.pause"), [runner]() { return runner() && runner()->threaded(); });
@@ -611,19 +772,36 @@ namespace CircuitSimulator
 		}
 		RibbonButtonGroup* parts = nullptr;
 		QString category;
+		// The Port parts go to the group "Block": in, out, bidirectional (T-077).
+		std::vector<std::pair<int, QAction*>> ports;
+		const Project* library = m_session->context().libraries.empty() ? nullptr : &m_session->context().libraries.front();
 		for (const PlaceTool::PartAction& part : m_partActions)
 		{
+			const Definition* definition = library ? library->definition(QUuid::fromString(part.action->objectName().mid(int(qstrlen("tool.place."))))) : nullptr;
+			if (definition && definition->behaviour == Keys::kPort)
+			{
+				const ParameterDecl* direction = definition->parameter(Keys::kDirection);
+				const QString* value = direction ? std::get_if<QString>(&direction->defaultValue) : nullptr;
+				ports.emplace_back(!value ? 3 : *value == Keys::kIn ? 0 : *value == Keys::kOut ? 1 : 2, part.action);
+				continue;
+			}
 			if (!parts || part.category != category)
 				parts = new RibbonButtonGroup(part.category, m_insertTab);
 			category = part.category;
 			(new RibbonButton(part.action, parts))->setObjectName(QStringLiteral("ribbon.") + part.action->objectName());
 		}
+		std::stable_sort(ports.begin(), ports.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+		RibbonButtonGroup* blocks = new RibbonButtonGroup(tr("Block"), m_insertTab);
+		addButtons(blocks, { "block.new" });
+		for (const auto& port : ports)
+			(new RibbonButton(port.second, blocks))->setObjectName(QStringLiteral("ribbon.") + port.second->objectName());
+		addButtons(new RibbonButtonGroup(tr("Sheet"), m_insertTab), { "sheet.add" });
 
 		RibbonTab* view = addTab(QStringLiteral("view"), tr("View"));
 		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.zoomIn", "view.zoomOut" });
 		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
 		addButtons(new RibbonButtonGroup(tr("Window"), view), { "view.split", "view.closeTab" });
-		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.properties", "view.panel.messages" });
+		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
 		RibbonButtonGroup* run = new RibbonButtonGroup(tr("Run"), m_simulationTab);
@@ -637,6 +815,35 @@ namespace CircuitSimulator
 		for (const char* id : { "view.toggleFlow", "view.toggleLegend" })
 			if (QAction* action = m_hub->action(QString::fromLatin1(id)))
 				(new RibbonButton(action, overlays))->setObjectName(QStringLiteral("ribbon.simulation.") + QString::fromLatin1(id));
+
+		// Block (T-077): only while a block below the root is shown (updateBlockTab). Parameters and Lock are
+		// placeholders until their commands come (T-078 dialog.blockParameters, T-085 lock).
+		m_blockTab = addTab(QStringLiteral("block"), tr("Block"));
+		RibbonButtonGroup* block = new RibbonButtonGroup(tr("Block"), m_blockTab);
+		addButtons(block, { "dialog.blockAppearance" });
+		const struct
+		{
+			const char* id;
+			QString title;
+			QString tip;
+		} placeholders[] = { { "dialog.blockParameters", tr("Parameters"), tr("Block parameters: not available yet.") },
+							 { "block.lock", tr("Lock"), tr("Lock the block against changes: not available yet.") } };
+		for (const auto& placeholder : placeholders)
+		{
+			const QString id = QString::fromLatin1(placeholder.id);
+			if (m_session->registry().info(id))
+			{
+				addButtons(block, { id });
+				continue;
+			}
+			QAction* action = new QAction(ActionHub::iconFor(iconPath(placeholder.id)), placeholder.title, this);
+			action->setObjectName(id);
+			action->setToolTip(placeholder.tip);
+			action->setEnabled(false);
+			(new RibbonButton(action, block))->setObjectName(QStringLiteral("ribbon.") + id);
+		}
+		m_ribbon->setTabVisible(m_blockTab, false);
+		updateBlockTab();
 	}
 
 	void MainWindow::setUpThemes()
@@ -664,6 +871,9 @@ namespace CircuitSimulator
 			m_focusFrame->setColour(Theme::get(kind).sel);
 			if (m_library)
 				m_library->setTheme(kind);	// part thumbnails in the new theme
+			for (const auto& entry : m_appearanceTabs)
+				if (AppearanceEditor* editor = entry.second ? qobject_cast<AppearanceEditor*>(entry.second->widget()) : nullptr)
+					editor->setTheme(kind);
 			if (!m_session->context().libraries.empty())
 				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
 			const QPalette colours = AppTheme::palette(kind);
@@ -715,7 +925,8 @@ namespace CircuitSimulator
 
 	std::vector<QWidget*> MainWindow::panes() const
 	{
-		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_view, m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("messages")) };
+		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_view, m_panels.at(QStringLiteral("properties")),
+				 m_panels.at(QStringLiteral("messages")) };
 	}
 
 	QWidget* MainWindow::paneOf(const QWidget* widget) const
@@ -858,6 +1069,7 @@ namespace CircuitSimulator
 		m_ribbon->setTabVisible(m_insertTab, !simulating);
 		if (simulating)
 			m_ribbon->setCurrentTab(m_simulationTab);
+		updateBlockTab();
 	}
 
 	void MainWindow::showFailure(const QString& what, const QString& command, const CommandResult& result)
@@ -923,7 +1135,10 @@ namespace CircuitSimulator
 			setCurrentView(view);
 			showProperties();
 		});
-		connect(view, &SheetView::locationMoved, this, [this]() { updateTabs(); });	// pushed into or out of a block (T-070)
+		connect(view, &SheetView::locationMoved, this, [this]() {	// pushed into or out of a block (T-070)
+			updateTabs();
+			updateBlockTab();
+		});
 		connect(view, &SheetView::statusHintChanged, this, [this, view]() {
 			if (view == m_view && m_status)
 				m_status->setBindMode(&view->tool() == m_bindTool.get());
@@ -980,6 +1195,7 @@ namespace CircuitSimulator
 			m_messages->setView(view);
 		if (m_hub)
 			m_hub->refresh();
+		updateBlockTab();
 		updateFocusFrame();
 	}
 
@@ -1066,6 +1282,9 @@ namespace CircuitSimulator
 				features |= QDockWidget::DockWidgetClosable;
 			dock->setFeatures(features);
 		}
+		for (const auto& [definition, dock] : m_appearanceTabs)
+			if (const Definition* block = dock && m_hub ? m_session->context().project.definition(definition) : nullptr)	// no hub: closing
+				dock->setWindowTitle(tr("Appearance: %1").arg(localized(block->name, uiLanguage())));
 		if (m_hub)
 			m_hub->refresh();
 	}
@@ -1089,6 +1308,7 @@ namespace CircuitSimulator
 	void MainWindow::resetViews()
 	{
 		saveTabs();	// of the project before
+		closeAppearanceEditors(true);
 		const CommandContext& context = m_session->context();
 		m_tabsProject = context.project.id;
 		// The first view goes to the new project's location before it becomes current (and writes it back).
