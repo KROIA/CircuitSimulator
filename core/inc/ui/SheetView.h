@@ -42,6 +42,8 @@ namespace CircuitSimulator
 		void setSession(ProjectSession* session, const QUuid& block = {}, Id sheet = 0);
 		// The frame to colour from (null = edit mode) and the instance path of the block in the frame's model.
 		void setFrame(std::shared_ptr<const Frame> frame, const InstancePath& blockPath = {});
+		// The frame shown; null in edit mode.
+		const std::shared_ptr<const Frame>& frame() const { return m_frame; }
 		void setTheme(Theme::Kind theme);
 
 		const Project* project() const;

@@ -19,8 +19,9 @@ namespace CircuitSimulator
 	// snapshots back (undo removes added definitions, redo adds them again) and make that block and sheet current. file.open clears the stack. Both are edit-mode commands, so undo is refused
 	// (command.disabled) while simulating.
 	// Frames: the runner's listener posts a queued call to the session's thread, at most one at a time; it emits
-	// framePublished with the latest frame. A call still queued when sim.stop (or file.open) drops the runner is
-	// discarded.
+	// framePublished with the latest frame. A new runner gets one such call at once, so a view sees the start frame
+	// (and a threaded run's first frames, published before the listener was set) without waiting for a step. A call
+	// still queued when sim.stop (or file.open) drops the runner is discarded.
 	class CIRCUIT_SIMULATOR_API ProjectSession : public QObject
 	{
 		Q_OBJECT

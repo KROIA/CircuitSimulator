@@ -176,10 +176,14 @@ namespace CircuitSimulator
 		auto relay = std::make_shared<FrameRelay>();
 		m_relay = relay;
 		// Runs on the simulation's thread. The runner (and so this listener) dies before the session does.
-		m_context.runner->setListener([this, relay](const std::shared_ptr<const Frame>&) {
+		auto queue = [this, relay]() {
 			if (!relay->pending.exchange(true))
 				QMetaObject::invokeMethod(this, [this, relay]() { deliverFrame(relay); }, Qt::QueuedConnection);
-		});
+		};
+		m_context.runner->setListener([queue](const std::shared_ptr<const Frame>&) { queue(); });
+		// sim.start may have started a threaded run before the listener was set, so frames published until now
+		// were not seen: queue one delivery of the latest frame (the start frame when nothing ran yet).
+		queue();
 	}
 
 	void ProjectSession::deliverFrame(const std::shared_ptr<FrameRelay>& relay)

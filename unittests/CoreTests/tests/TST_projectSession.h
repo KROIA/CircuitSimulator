@@ -50,6 +50,7 @@ public:
 		ADD_TEST(TST_projectSession::undoRefusedWhileSimulating);
 		ADD_TEST(TST_projectSession::framesCoalescedAndDroppedOnStop);
 		ADD_TEST(TST_projectSession::threadedFramesOnSessionThread);
+		ADD_TEST(TST_projectSession::startPublishesFirstFrame);
 		ADD_TEST(TST_projectSession::commandMetadata);
 	}
 
@@ -243,10 +244,11 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
 		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
 		QCoreApplication::processEvents();
-		TEST_COMPARE(frames, 1);
+		TEST_COMPARE(frames, 2);	// the start frame of the new run (T-033)
+		TEST_COMPARE_F(lastTime, 0.0, 1e-12);
 		TEST_ASSERT(session.run(QStringLiteral("sim.step")).ok);
 		QCoreApplication::processEvents();
-		TEST_COMPARE(frames, 2);
+		TEST_COMPARE(frames, 3);
 
 		// The session goes away with a call still queued.
 		{
@@ -292,6 +294,40 @@ private:
 		// Threaded explicitly off overrides the session option.
 		TEST_ASSERT(session.run(QStringLiteral("sim.start"), { { "threaded", false } }).ok);
 		TEST_ASSERT(!session.context().runner->threaded());
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+	}
+
+	// T-033 (carry-over from T-031): sim.start used to start a threaded run before the session set its listener, so
+	// the first frames could be missed and a view stayed without a frame until the next one. The session now queues
+	// one delivery of the latest frame for every new runner; unthreaded that is the start frame, without any step.
+	TEST_FUNCTION(startPublishesFirstFrame)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		std::vector<std::shared_ptr<const Frame>> received;
+		QObject::connect(&session, &ProjectSession::framePublished,
+						 [&received](const std::shared_ptr<const Frame>& frame) { received.push_back(frame); });
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(received.empty());	// queued, not synchronous
+		QCoreApplication::processEvents();
+		TEST_COMPARE(received.size(), size_t(1));
+		TEST_ASSERT(received.front() && received.front() == session.context().runner->frame());
+		TEST_COMPARE_F(received.front()->time, 0.0, 1e-12);
+		QCoreApplication::processEvents();
+		TEST_COMPARE(received.size(), size_t(1));	// once, not on every event loop pass
+
+		// Threaded and paused at once: the frame reached before the pause still arrives.
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+		session.setThreaded(true);
+		received.clear();
+		TEST_ASSERT(session.run(QStringLiteral("sim.start"), { { "speed", 0.0 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.pause")).ok);
+		QCoreApplication::processEvents();
+		TEST_ASSERT(!received.empty());
+		TEST_ASSERT(received.back() == session.context().runner->frame());
 		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
 	}
 
