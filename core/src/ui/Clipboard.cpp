@@ -57,9 +57,9 @@ namespace CircuitSimulator
 	{
 		CommandInfo image;
 		image.id = QStringLiteral("edit.copyImage");
-		image.description = QStringLiteral("Copies the selection (nothing selected: the whole sheet) as an image in the print theme, PNG and SVG.");
+		image.description = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies the selection (nothing selected: the whole sheet) as an image in the print theme, PNG and SVG."));
 		image.flags = CommandFlag::EditMode | CommandFlag::SimulationMode;
-		image.title = QStringLiteral("Copy as Image");
+		image.title = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copy as Image"));
 		image.defaultShortcut = QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C);
 		image.icon = QStringLiteral(":/icons/commands/edit.copyImage.svg");
 		hub.session().registry().add(image, [](const CommandContext& context) { return context.project.definition(context.block) != nullptr; },

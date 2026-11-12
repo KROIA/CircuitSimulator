@@ -7,11 +7,11 @@
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
 #include "ui/SheetView.h"
+#include "ui/Translations.h"
 #include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QKeyEvent>
-#include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPalette>
@@ -24,16 +24,6 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		QString text(const char* source)
-		{
-			return QCoreApplication::translate("CircuitSimulator::PlaceTool", source);
-		}
-
-		QString language()
-		{
-			return QLocale().name().section(QLatin1Char('_'), 0, 0);
-		}
-
 		QPoint rounded(const QPointF& p)
 		{
 			return QPoint(int(std::lround(p.x())), int(std::lround(p.y())));
@@ -122,7 +112,7 @@ namespace CircuitSimulator
 		if (!found || found->kind() != Definition::Kind::Part)
 			return false;
 		m_definition = found->id();
-		m_name = localized(found->name, language());
+		m_name = localized(found->name, uiLanguage());
 		buildGhost(*found);
 		return true;
 	}
@@ -273,7 +263,7 @@ namespace CircuitSimulator
 
 	QString PlaceTool::statusHint() const
 	{
-		return text("Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop").arg(m_name).arg(m_rotation);
+		return QCoreApplication::translate("CircuitSimulator::PlaceTool", "Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop").arg(m_name).arg(m_rotation);
 	}
 
 	const std::map<QUuid, QKeySequence>& PlaceTool::defaultPartShortcuts()
@@ -294,7 +284,7 @@ namespace CircuitSimulator
 		for (const auto& entry : project.definitions())
 			if (entry.second.kind() == Definition::Kind::Part)
 				parts.push_back(&entry.second);
-		const QString shown = language();
+		const QString shown = uiLanguage();
 		std::stable_sort(parts.begin(), parts.end(), [&shown](const Definition* a, const Definition* b) {
 			return std::make_tuple(categoryRankOf(a->category), a->category, rankOf(a->id()), localized(a->name, shown))
 				   < std::make_tuple(categoryRankOf(b->category), b->category, rankOf(b->id()), localized(b->name, shown));
@@ -317,7 +307,7 @@ namespace CircuitSimulator
 
 	std::vector<PlaceTool::PartAction> PlaceTool::createPartActions(ActionHub& hub, const Project& library, QObject* parent)
 	{
-		const QString shown = language();
+		const QString shown = uiLanguage();
 		const Theme::Kind theme = QApplication::palette().color(QPalette::Window).lightness() < 128 ? Theme::Kind::Dark : Theme::Kind::Light;
 		const std::vector<const Definition*> parts = sortedParts(library);
 		QAction* place = hub.action(QStringLiteral("tool.place"));
@@ -341,7 +331,7 @@ namespace CircuitSimulator
 				if (changed == partId)
 					action->setShortcut(sequence);
 			});
-			action->setToolTip(text("Place: %1").arg(action->text()));
+			action->setToolTip(QCoreApplication::translate("CircuitSimulator::PlaceTool", "Place: %1").arg(action->text()));
 			action->setStatusTip(action->toolTip());
 			QObject::connect(action, &QAction::triggered, &hub, [&hub, id]() { hub.run(QStringLiteral("tool.place"), { { "definition", id } }); });
 			if (place)

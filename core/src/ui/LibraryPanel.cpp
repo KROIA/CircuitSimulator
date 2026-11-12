@@ -3,10 +3,10 @@
 #include "ui/LibraryPanel.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/SheetView.h"
+#include "ui/Translations.h"
 #include <QAction>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QLocale>
 #include <QMimeData>
 #include <QSplitter>
 #include <QTreeWidget>
@@ -18,11 +18,6 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		QString language()
-		{
-			return QLocale().name().section(QLatin1Char('_'), 0, 0);
-		}
-
 		QString idText(const QUuid& id)
 		{
 			return id.toString(QUuid::WithoutBraces);
@@ -215,7 +210,7 @@ namespace CircuitSimulator
 	void LibraryPanel::refresh()
 	{
 		const CommandContext& context = m_hub.session().context();
-		const QString shown = language();
+		const QString shown = uiLanguage();
 		m_projectParts.clear();
 		for (const Definition* part : PlaceTool::sortedParts(context.project))
 			m_projectParts.push_back(part->id());
@@ -271,7 +266,7 @@ namespace CircuitSimulator
 
 	void LibraryPanel::applyFilter()
 	{
-		const QString shown = language();
+		const QString shown = uiLanguage();
 		const QStringList words = m_search->text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
 		const QTreeWidgetItem* selected = m_tree->selectedItems().isEmpty() ? nullptr : m_tree->selectedItems().front();
 		std::set<QUuid> inLibraries;
@@ -346,7 +341,7 @@ namespace CircuitSimulator
 	void LibraryPanel::updateRecentActions()
 	{
 		const CommandContext& context = m_hub.session().context();
-		const QString shown = language();
+		const QString shown = uiLanguage();
 		for (int n = 0; n < m_recentActions.size(); ++n)
 		{
 			QAction* action = m_recentActions[n];

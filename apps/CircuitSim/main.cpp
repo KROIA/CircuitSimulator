@@ -25,22 +25,25 @@
 
 int main(int argc, char* argv[])
 {
-	// The interface scale is an application setting, applied at the start: QT_SCALE_FACTOR must be set before the
-	// GUI application exists. The settings folder depends on the application (the portable marker next to the exe),
-	// so a core application exists just for reading it.
-	if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
+	// The interface scale and the language are application settings, applied at the start: QT_SCALE_FACTOR must be
+	// set before the GUI application exists, and the translators before the first text is made. The settings
+	// folder depends on the application (the portable marker next to the exe), so a core application exists just
+	// for reading them.
+	int percent = 100;
+	QString language;
 	{
-		int percent = 100;
-		{
-			QCoreApplication probe(argc, argv);
-			const CircuitSimulator::AppSettingsStore settings(CircuitSimulator::AppSettingsStore::directory());
-			percent = settings.uiScalePercent();
-		}
-		if (percent != 100)
-			qputenv("QT_SCALE_FACTOR", QByteArray::number(percent / 100.0));
+		QCoreApplication probe(argc, argv);
+		const CircuitSimulator::AppSettingsStore settings(CircuitSimulator::AppSettingsStore::directory());
+		percent = settings.uiScalePercent();
+		language = settings.language();
 	}
+	if (percent != 100 && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
+		qputenv("QT_SCALE_FACTOR", QByteArray::number(percent / 100.0));
 
 	QApplication app(argc, argv);
+	CircuitSimulator::initResources();
+	CircuitSimulator::installTranslators(language);	// before the settings store and the window make their texts
+
 	const QDir appData(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
 	const std::string version = CircuitSimulator::LibraryInfo::version.toString();
 
@@ -65,8 +68,6 @@ int main(int argc, char* argv[])
 	const auto logPlotter = std::make_unique<Log::FilePlotter>(QDir::toNativeSeparators(logFile).toStdString());
 	CircuitSimulator::Logger::logInfo("CircuitSim " + version + " started");
 #endif
-
-	CircuitSimulator::initResources();
 
 	CircuitSimulator::MainWindow window;
 	window.restoreLayout();

@@ -4,6 +4,7 @@
 #include "ui/OperateTool.h"
 #include "model/Keys.h"
 #include "ui/SheetView.h"
+#include "ui/Translations.h"
 #include <QCoreApplication>
 #include <QKeyEvent>
 #include <QLocale>
@@ -35,11 +36,6 @@ namespace CircuitSimulator
 			if (std::abs(value.dc) >= kZero)
 				text += QStringLiteral(" + ") + number(value.dc) + QLatin1Char(' ') + unit + QStringLiteral(" DC");
 			return text;
-		}
-
-		QString language()
-		{
-			return QLocale().name().section(QLatin1Char('_'), 0, 0);
 		}
 
 		// "K1" (the device tag), else "#17".
@@ -302,7 +298,7 @@ namespace CircuitSimulator
 			const Definition* part = instance ? project.definition(instance->definition) : nullptr;
 			QString title = instance ? nameOf(block, *instance) : QString();
 			if (part)
-				title += QStringLiteral(" (") + localized(part->name, language()) + QLatin1Char(')');
+				title += QStringLiteral(" (") + localized(part->name, uiLanguage()) + QLatin1Char(')');
 			lines.append(title);
 			break;
 		}

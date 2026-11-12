@@ -184,7 +184,20 @@ endforeach()
 ## USER_SECTION_END
 
 ## USER_SECTION_START 4
-
+## DE/EN translations (T-051): translations/*.ts compiled by lrelease and embedded under :/i18n in every library
+## profile (ui/Translations.h loads them). The source language of the app's texts is English. The AppSettings
+## settings editor brings its own English translation (AppSettings::installTranslator).
+## Refresh the .ts files after changing texts:  cmake --build --preset <preset> --target update_translations
+find_package(${QT_PACKAGE_NAME} REQUIRED COMPONENTS LinguistTools)
+set(_translationTargets)
+foreach(profile IN LISTS PROFILES)
+    list(APPEND _translationTargets ${LIBRARY_NAME}_${profile})
+endforeach()
+qt_add_translations(TARGETS ${_translationTargets}
+    SOURCE_TARGETS ${LIBRARY_NAME}_static
+    TS_FILES translations/CircuitSimulator_de.ts translations/CircuitSimulator_en.ts
+    RESOURCE_PREFIX /i18n
+    LUPDATE_OPTIONS -no-obsolete -locations none -source-language en)
 ## USER_SECTION_END
 
 ## USER_SECTION_START 5

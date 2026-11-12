@@ -49,10 +49,12 @@ namespace CircuitSimulator
 	}
 
 	// Ids are stable strings: the GUI (M2), ScriptHost (M6) and the LLM (M7) bind to them.
+	// Title and description are English source texts, marked for lupdate with QT_TRANSLATE_NOOP("Commands", ...);
+	// the UI translates them in that context at display time (ActionHub::titleOf, descriptionOf).
 	struct CommandInfo
 	{
 		QString id;				// "edit.place"
-		QString description;	// English; localized names come with the UI front ends (M2)
+		QString description;	// English source text (tooltip in the UI)
 		std::vector<ArgumentInfo> arguments;
 		unsigned flags = 0;
 		QString title;					// English source text of the menu/ribbon label; `ui` translates it

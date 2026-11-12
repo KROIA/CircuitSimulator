@@ -488,20 +488,20 @@ namespace CircuitSimulator
 
 		CommandInfo flow;
 		flow.id = QStringLiteral("view.toggleFlow");
-		flow.description = QStringLiteral("Shows or hides the current-flow dots while simulating");
+		flow.description = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows or hides the current-flow dots while simulating"));
 		flow.arguments = { on };
 		flow.flags = flags;
-		flow.title = QStringLiteral("Current flow");
+		flow.title = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Current flow"));
 		flow.defaultShortcut = QKeySequence(Qt::Key_C);
 		flow.icon = QStringLiteral(":/icons/commands/view.toggleFlow.svg");
 		registry.add(flow, enabled, toggle(&SheetView::setFlowVisible, &SheetView::flowVisible));
 
 		CommandInfo legend;
 		legend.id = QStringLiteral("view.toggleLegend");
-		legend.description = QStringLiteral("Shows or hides the net colour legend while simulating");
+		legend.description = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows or hides the net colour legend while simulating"));
 		legend.arguments = { on };
 		legend.flags = flags;
-		legend.title = QStringLiteral("Legend");
+		legend.title = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Legend"));
 		legend.icon = QStringLiteral(":/icons/commands/view.toggleLegend.svg");
 		registry.add(legend, enabled, toggle(&SheetView::setLegendEnabled, &SheetView::legendEnabled));
 	}

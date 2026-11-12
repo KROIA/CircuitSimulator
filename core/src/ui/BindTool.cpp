@@ -18,11 +18,6 @@ namespace CircuitSimulator
 		constexpr double kLinePixels = 1.5;		// rubber band and backdrop outline, as the web app
 		constexpr double kDotPixels = 4;		// the dot at the mouse
 		constexpr int kBackdropAlpha = 0x2a;	// as the selection backdrop
-
-		QString text(const char* source)
-		{
-			return QCoreApplication::translate("CircuitSimulator::BindTool", source);
-		}
 	}
 
 	BindTool::BindTool(ActionHub& hub)
@@ -224,9 +219,9 @@ namespace CircuitSimulator
 		if (source && bindRole(m_hub.session().context().project, *source) == BindRole::Driver)
 		{
 			const Device* device = block()->device(source->device());
-			return text("Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels")
+			return QCoreApplication::translate("CircuitSimulator::BindTool", "Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels")
 				.arg(device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(source->device()));
 		}
-		return text("Binding a contact: click a coil; Esc or right-click cancels");
+		return QCoreApplication::translate("CircuitSimulator::BindTool", "Binding a contact: click a coil; Esc or right-click cancels");
 	}
 }

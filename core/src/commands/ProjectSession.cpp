@@ -157,15 +157,15 @@ namespace CircuitSimulator
 	void ProjectSession::addUndoCommands()
 	{
 		const unsigned flags = CommandFlag::EditMode | CommandFlag::ChangesDocument;
-		m_registry.add({ QStringLiteral("edit.undo"), QStringLiteral("Undoes the last edit; its block and sheet become current."), {}, flags,
-						 QStringLiteral("Undo"), QKeySequence(Qt::CTRL | Qt::Key_Z), QStringLiteral(":/icons/commands/edit.undo.svg") },
+		m_registry.add({ QStringLiteral("edit.undo"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Undoes the last edit; its block and sheet become current.")), {}, flags,
+						 QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Undo")), QKeySequence(Qt::CTRL | Qt::Key_Z), QStringLiteral(":/icons/commands/edit.undo.svg") },
 					   [this](const CommandContext&) { return m_undoStack.canUndo(); },
 					   [this](CommandContext&, const QVariantMap&) {
 						   m_undoStack.undo();
 						   return CommandResult();
 					   });
-		m_registry.add({ QStringLiteral("edit.redo"), QStringLiteral("Redoes the last undone edit; its block and sheet become current."), {}, flags,
-						 QStringLiteral("Redo"), QKeySequence(Qt::CTRL | Qt::Key_Y), QStringLiteral(":/icons/commands/edit.redo.svg") },
+		m_registry.add({ QStringLiteral("edit.redo"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Redoes the last undone edit; its block and sheet become current.")), {}, flags,
+						 QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Redo")), QKeySequence(Qt::CTRL | Qt::Key_Y), QStringLiteral(":/icons/commands/edit.redo.svg") },
 					   [this](const CommandContext&) { return m_undoStack.canRedo(); },
 					   [this](CommandContext&, const QVariantMap&) {
 						   m_undoStack.redo();

@@ -21,3 +21,4 @@
 #include "tests/TST_clipboard.h"
 #include "tests/TST_libraryPanel.h"
 #include "tests/TST_recovery.h"
+#include "tests/TST_translations.h"

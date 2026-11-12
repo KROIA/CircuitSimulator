@@ -1,0 +1,144 @@
+// @file TST_translations.h
+// @brief The interface language (T-051): a window made with the German translators installed shows German ribbon
+// tabs, command titles and library names (Insert tab, Library panel); with the English ones it shows English again,
+// the AppSettings editor's texts included. Every command of the window has a German title and description. The
+// translators are removed at the end.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include "UnitTest_Gui.h"
+#include <QAction>
+#include <QListWidget>
+#include <QTabWidget>
+#include <QTranslator>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+
+namespace TranslationsGuiTestHelpers
+{
+	using namespace CircuitSimulator;
+
+	const QString kCoil = QStringLiteral("1410d0ad-08bc-54da-8118-09f866f5b249");
+
+	// Removes the translators when the test ends, also after a failed assertion.
+	struct TranslatorGuard
+	{
+		~TranslatorGuard() { removeTranslators(); }
+	};
+
+	// The tab bar text of the ribbon tab page with object name `tab`.
+	inline QString ribbonTabText(const QString& tab)
+	{
+		QWidget* page = UnitTest::Gui::find<QWidget>(tab);
+		QWidget* parent = page ? page->parentWidget() : nullptr;
+		while (parent && !qobject_cast<QTabWidget*>(parent))
+			parent = parent->parentWidget();
+		QTabWidget* tabs = qobject_cast<QTabWidget*>(parent);
+		return tabs ? tabs->tabText(tabs->indexOf(page)) : QString();
+	}
+
+	// The Library panel's list entry text of a part.
+	inline QString libraryText(const QString& definition)
+	{
+		QListWidget* list = UnitTest::Gui::find<QListWidget>("library.list");
+		if (list)
+			for (int k = 0; k < list->count(); ++k)
+				if (list->item(k)->data(LibraryPanel::kDefinitionRole).toString() == definition)
+					return list->item(k)->text();
+		return QString();
+	}
+
+	inline bool treeHas(const QString& text)
+	{
+		QTreeWidget* tree = UnitTest::Gui::find<QTreeWidget>("library.tree");
+		if (tree)
+			for (QTreeWidgetItemIterator it(tree); *it; ++it)
+				if ((*it)->text(0) == text)
+					return true;
+		return false;
+	}
+
+	inline QString actionText(MainWindow& window, const QString& name)
+	{
+		QAction* action = window.findChild<QAction*>(name);
+		return action ? action->text() : QString();
+	}
+}
+
+class TST_translations : public UnitTest::Test
+{
+	TEST_CLASS(TST_translations)
+public:
+	TST_translations()
+		: Test("TST_translations")
+	{
+		ADD_TEST(TST_translations::germanThenEnglish);
+		ADD_TEST(TST_translations::windowCommandsTranslated);
+	}
+
+private:
+	TEST_FUNCTION(germanThenEnglish)
+	{
+		TEST_START;
+		using namespace TranslationsGuiTestHelpers;
+		const TranslatorGuard guard;
+
+		TEST_ASSERT(installTranslators(QStringLiteral("de")));
+		TEST_COMPARE(uiLanguage(), QStringLiteral("de"));
+		{
+			MainWindow window;
+			TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+			TEST_COMPARE(ribbonTabText(QStringLiteral("ribbon.tab.file")), QStringLiteral("Datei"));
+			TEST_COMPARE(ribbonTabText(QStringLiteral("ribbon.tab.home")), QStringLiteral("Start"));
+			TEST_COMPARE(ribbonTabText(QStringLiteral("ribbon.tab.insert")), QStringLiteral("Einfügen"));
+			TEST_COMPARE(ribbonTabText(QStringLiteral("ribbon.tab.view")), QStringLiteral("Ansicht"));
+			TEST_COMPARE(window.actionHub().action(QStringLiteral("file.open"))->text(), QStringLiteral("Öffnen"));
+			TEST_COMPARE(window.actionHub().action(QStringLiteral("sim.start"))->text(), QStringLiteral("Simulation starten"));
+			TEST_COMPARE(window.actionHub().action(QStringLiteral("edit.copyImage"))->text(), QStringLiteral("Als Bild kopieren"));
+			// Library texts follow the language: the Insert tab's part, the Library panel's entry and category.
+			TEST_COMPARE(actionText(window, QStringLiteral("tool.place.") + kCoil), QStringLiteral("Schütz- / Relaisspule"));
+			TEST_COMPARE(libraryText(kCoil), QStringLiteral("Schütz- / Relaisspule"));
+			TEST_ASSERT(treeHas(QStringLiteral("Schütze & Zeitrelais")));
+			// Ids and object names stay untranslated.
+			TEST_COMPARE(window.actionHub().action(QStringLiteral("file.open"))->objectName(), QStringLiteral("file.open"));
+		}
+
+		TEST_ASSERT(installTranslators(QStringLiteral("en")));
+		TEST_COMPARE(uiLanguage(), QStringLiteral("en"));
+		{
+			MainWindow window;
+			TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+			TEST_COMPARE(ribbonTabText(QStringLiteral("ribbon.tab.file")), QStringLiteral("File"));
+			TEST_COMPARE(ribbonTabText(QStringLiteral("ribbon.tab.insert")), QStringLiteral("Insert"));
+			TEST_COMPARE(window.actionHub().action(QStringLiteral("file.open"))->text(), QStringLiteral("Open"));
+			TEST_COMPARE(window.actionHub().action(QStringLiteral("sim.start"))->text(), QStringLiteral("Start Simulation"));
+			TEST_COMPARE(actionText(window, QStringLiteral("tool.place.") + kCoil), QStringLiteral("Contactor / relay coil"));
+			TEST_COMPARE(libraryText(kCoil), QStringLiteral("Contactor / relay coil"));
+			TEST_ASSERT(treeHas(QStringLiteral("Contactors & timers")));
+		}
+		// The AppSettings editor (German source texts) follows with the library's own translation.
+		TEST_COMPARE(QCoreApplication::translate("UI_AppSettingsEditor", "Speichern"), QStringLiteral("Save"));
+		TEST_ASSERT(installTranslators(QStringLiteral("de")));
+		TEST_COMPARE(QCoreApplication::translate("UI_AppSettingsEditor", "Speichern"), QStringLiteral("Speichern"));
+	}
+
+	// The titles and descriptions of every command the window registers have a German text (context "Commands").
+	TEST_FUNCTION(windowCommandsTranslated)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		QTranslator german;
+		TEST_ASSERT(german.load(QStringLiteral("CircuitSimulator_de"), QString::fromLatin1(kTranslationsPrefix)));
+		MainWindow window;
+		QStringList missing;
+		for (const CommandInfo& info : window.session().registry().all())
+			for (const QString& text : { info.title, info.description })
+				if (!text.isEmpty() && german.translate("Commands", text.toUtf8().constData()).isEmpty())
+					missing << info.id + QStringLiteral(": ") + text;
+		TEST_ASSERT_M(missing.isEmpty(), (missing.join(QStringLiteral(" | "))).toStdString());
+	}
+};
+
+TEST_INSTANTIATE(TST_translations);

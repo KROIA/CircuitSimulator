@@ -1,0 +1,1574 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="en" sourcelanguage="en">
+<context>
+    <name>AppTheme</name>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Follow the system&apos;s colour scheme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use the light theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use the dark theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::AboutDialog</name>
+    <message>
+        <source>About Circuit Simulator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;h2&gt;Circuit Simulator&lt;/h2&gt;&lt;p&gt;Version %1&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Licences&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Circuit Simulator: free for personal and school use.&lt;/p&gt;&lt;p&gt;Qt 6 (The Qt Company): GNU LGPL version 3, used as shared libraries.&lt;/p&gt;&lt;p&gt;Noto Sans font (Google): SIL Open Font License 1.1, see licenses/NotoSans-OFL.txt.&lt;/p&gt;&lt;p&gt;Eigen: Mozilla Public License 2.0.&lt;/p&gt;&lt;p&gt;OpenXLSX: BSD 3-Clause licence.&lt;/p&gt;&lt;p&gt;RibbonWidget, AppSettings, Logger, CrashReport, CommandLineParser, QtLLM (Alex Krieg).&lt;/p&gt;&lt;p&gt;easy_profiler, pugixml: MIT licence. Boost.Nowide: Boost Software License 1.0. miniz: MIT licence.&lt;/p&gt;&lt;p&gt;The command icons are part of Circuit Simulator.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::AppSettingsStore</name>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shortcuts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Part shortcuts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo steps (0 = unlimited)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosave interval in minutes (0 = off)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Interface scale (next start)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language (next start)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The number of undo steps must be between 0 and %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The autosave interval must be between 0 and %1 minutes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The shortcut %1 is used twice: %2 and %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::BindTool</name>
+    <message>
+        <source>Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Binding a contact: click a coil; Esc or right-click cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::FileWorkflow</name>
+    <message>
+        <source>Recent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a recently used project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restored %1 from its autosave. Save it to keep the changes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Autosave failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit projects (*.csim);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Project As</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit projects (*.csim)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit Simulator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>another computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>another user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the changes to %1?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your changes are lost if you do not save them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (read-only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - Circuit Simulator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The command %1 failed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened %1 read-only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened %1. Press Space or Start to simulate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is already open on %2 by %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open it read-only? Your changes can then only be saved to another file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Read-Only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No recent files</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::LibraryPanel</name>
+    <message>
+        <source>Search parts (/)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: click or drag onto the sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2): click or drag onto the sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Place: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::MainWindow</name>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a project, or an example from the File tab.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This panel is not available yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Latch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: self-holding circuit with a delayed lamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Star-delta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ribbon</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Examples</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clipboard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrange</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recently used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Panels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overlays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check: no problems found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Check: %n problem(s).</source>
+        <translation>
+            <numerusform>Check: %n problem.</numerusform>
+            <numerusform>Check: %n problems.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::MessagesPanel</name>
+    <message>
+        <source>Pin %1 is not connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The wire end at %1, %2 is not connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Action &quot;%1&quot; has no source: bind the part to a device or give it a source.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing drives device %1 (no coil or drive).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tag %1 is used by more than one device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device %1 is driven by more than one part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The definition %1 is missing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown behaviour &quot;%1&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The block %1 contains itself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overvoltage: %1 V at a rating of %2 V.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phase loss: only %1 windings are live.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Short circuit: %1 A over the limit of %2 A; the source tripped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The circuit has no unique solution.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The solver did not converge.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown command %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not available now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the argument %2 is missing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: unknown argument %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the value of %2 is not valid.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not a project file (%1: %2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wrong file format at %1: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file was written by a newer version (%3).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project file is not valid at %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project file uses content this version does not support at %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create the backup %1; nothing was saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The element %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing is selected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The selection has no bound contact.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select one coil or contact to bind.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The terminal designation %1 is already used by another terminal of %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This value does not fit the parameter %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ERC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runtime</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide the %1 messages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove all messages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Severity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 failed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The terminal designation %1 is already used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(t = %1 s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>wire #%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::OperateTool</name>
+    <message>
+        <source>Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Potential: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current into the pin: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PlaceTool</name>
+    <message>
+        <source>Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Place: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ProjectSettingsDialog</name>
+    <message>
+        <source>Project Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Symbol standard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> mm</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show tags with the prefix sign (-Q1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PropertiesPanel</name>
+    <message>
+        <source>No project open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n element(s) selected</source>
+        <translation>
+            <numerusform>%n element selected</numerusform>
+            <numerusform>%n elements selected</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Wire</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Missing part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(unbound)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bound to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Terminals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set by hand; clear the field for the automatic designation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic designation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>mixed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed by the part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part&apos;s device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press the key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold: on while pressed. Toggle: every press switches it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is also the shortcut of &quot;%2&quot;; while simulating, the action wins.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 also operates %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Live values</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>U %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The change was refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This change is not possible now (stop the simulation first).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a value in %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value must be at least %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value must be at most %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value must be between %1 and %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::RecoveryDialog</name>
+    <message>
+        <source>Recover Projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit Simulator was not closed properly. These projects have changes that were not saved; their autosaves can be restored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the selected project from its autosave; save it to keep the changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the autosaves of the selected projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep the autosaves; they are offered again at the next start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(not saved yet)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SelectTool</name>
+    <message>
+        <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Release to select what lies inside the frame; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SettingsDialog</name>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SheetRenderer</name>
+    <message>
+        <source>unbound</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SheetTool</name>
+    <message>
+        <source>Middle button: pan, wheel: zoom, F: fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SimulationControls</name>
+    <message>
+        <source>Speed %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation speed (real-time factor): %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stimulus files (*.stim.json);;JSON files (*.json)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::StatusBar</name>
+    <message>
+        <source>Cursor position in grid units</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation time and the speed reached (real-time factor)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A source tripped because of a short circuit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Short circuit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n warning(s)</source>
+        <translation>
+            <numerusform>%n warning</numerusform>
+            <numerusform>%n warnings</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n error(s)</source>
+        <translation>
+            <numerusform>%n error</numerusform>
+            <numerusform>%n errors</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Click to open the Messages panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation (paused)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>t = %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>speed %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::WireTool</name>
+    <message>
+        <source>Wire from %1, %2: click to place a corner or the end, click the same point, right-click or Esc to finish</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire: click to start; right-click or Esc returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Commands</name>
+    <message>
+        <source>Undoes the last edit; its block and sheet become current.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redoes the last undone edit; its block and sheet become current.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project&apos;s (recovery of an autosave).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starts a new, untitled project: a root block with one empty sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Closes the project; no project is open afterwards.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the project, to `path` when given (it becomes the project&apos;s file).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the project to `path`; it becomes the project&apos;s file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save As</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces every definition of the project that the library project has (same id) by the library&apos;s; returns the replaced ids.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update Definitions from Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places an instance of a definition (id or English name) at a grid point.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Place Part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves instances and wires by a grid offset; attached wire ends follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotates instances and wires clockwise by quarter turns; attached wire ends follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirrors instances and wires left to right; attached wire ends follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws a wire through grid points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Wire</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deletes sheets, instances, wires or devices.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Binds an instance to a device; device 0 unbinds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bind to Device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unbinds contacts from their device; other elements are left as they are.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unbind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renames a device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets an editable parameter of instances in one step; without value it returns to the default.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces an action&apos;s binding of instances in one step; without binding it returns to the default.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Action Binding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overrides a pin&apos;s terminal designation; empty removes the override.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Terminal Designation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copies instances and wires with their devices and definitions; returns the fragment (JSON text).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copies instances and wires, then deletes them; returns the fragment (JSON text).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pastes a fragment with new ids; a used tag gets the next free number, missing definitions are added. The pasted elements become the selection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicates instances and wires 2 grid right and down; the copies become the selection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the project&apos;s title and author; arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets project settings (A16); arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checks the current block: ERC findings and compile errors, one line each.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check Circuit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiles the project and enters simulation mode. Threaded, it runs at `speed`; unthreaded, sim.advance drives it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start Simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leaves simulation mode.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop Simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs as fast as possible by `seconds` or to time `to`, or until `signal` matches `value`; returns the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Advance Simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pauses the simulation (default), or with `paused` false runs it on at its speed; returns the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>While paused: `count` single steps, each publishing a frame; returns the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Single Step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the real-time factor of the run; 0 runs as fast as possible.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation Speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run; returns their number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets or toggles an action of a part (`S1.switchManual`) at the next step, or at `time`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Operate Action</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instances of the current block: id, sheet, definition, name, tag, x, y, rotation.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Parts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project&apos;s id, properties (title, author, modified) and settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project Information</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Devices of the current block: id, tag, instance ids.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ERC findings, and while simulating the runtime log (event, raised, cleared), one line each.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Diagnostics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The set speed (0 = as fast as possible), the speed reached (0 when not running) and whether it runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value of a signal in the latest frame.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the app theme: follow the system, light or dark; without `mode` it steps to the next one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copies the selection (nothing selected: the whole sheet) as an image in the print theme, PNG and SVG.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy as Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fits the sheet into the view.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zooms in around the centre of the view.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom In</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zooms out around the centre of the view.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom Out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Library panel; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Properties panel; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Messages panel; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selects and moves parts and wires.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws wires.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places parts of a definition (id or English name) with the mouse.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Binds contacts to the device of a coil: armed with a coil or a contact.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the application settings: general, appearance, language and shortcuts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the project settings; OK runs project.setSettings (one undo step).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places parts of a definition (id or English name) with the mouse; same as tool.place.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Insert Part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the Library panel and focuses its search field.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search Parts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the version and the licences.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the current-flow dots while simulating</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current flow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the net colour legend while simulating</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Legend</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Legend</name>
+    <message>
+        <source>L1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>L2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>L3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>N</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PE</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>DC +</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>DC 0 V (M)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+</TS>

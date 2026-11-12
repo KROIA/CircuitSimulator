@@ -152,19 +152,19 @@ namespace CircuitSimulator
 		CommandRegistry& registry = m_session->registry();
 		const unsigned anyMode = CommandFlag::EditMode | CommandFlag::SimulationMode;
 
-		registry.add({ QStringLiteral("view.fit"), QStringLiteral("Fits the sheet into the view."), {}, anyMode, QStringLiteral("Fit"),
+		registry.add({ QStringLiteral("view.fit"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Fits the sheet into the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Fit")),
 					   QKeySequence(Qt::Key_F), iconPath("view.fit") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_view->fit();
 						 return success();
 					 });
-		registry.add({ QStringLiteral("view.zoomIn"), QStringLiteral("Zooms in around the centre of the view."), {}, anyMode, QStringLiteral("Zoom In"),
+		registry.add({ QStringLiteral("view.zoomIn"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zooms in around the centre of the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zoom In")),
 					   QKeySequence(QKeySequence::ZoomIn), iconPath("view.zoomIn") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_view->setZoom(m_view->zoom() * SheetView::kWheelFactor, QPointF(m_view->width(), m_view->height()) / 2);
 						 return success();
 					 });
-		registry.add({ QStringLiteral("view.zoomOut"), QStringLiteral("Zooms out around the centre of the view."), {}, anyMode, QStringLiteral("Zoom Out"),
+		registry.add({ QStringLiteral("view.zoomOut"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zooms out around the centre of the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zoom Out")),
 					   QKeySequence(QKeySequence::ZoomOut), iconPath("view.zoomOut") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_view->setZoom(m_view->zoom() / SheetView::kWheelFactor, QPointF(m_view->width(), m_view->height()) / 2);
@@ -173,13 +173,24 @@ namespace CircuitSimulator
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
 		addSheetViewCommands(registry, [this]() { return m_view; });
 
-		// English source texts; the action hub translates the titles.
-		const std::pair<const char*, const char*> panels[] = { { "library", "Library" }, { "properties", "Properties" }, { "messages", "Messages" } };
-		for (const auto& [name, title] : panels)
+		// English source texts; the action hub translates titles and descriptions (context "Commands").
+		struct Panel
+		{
+			const char* name;
+			const char* title;
+			const char* description;
+		};
+		const Panel panels[] = {
+			{ "library", QT_TRANSLATE_NOOP("Commands", "Library"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Library panel; without `visible` it toggles.") },
+			{ "properties", QT_TRANSLATE_NOOP("Commands", "Properties"),
+			  QT_TRANSLATE_NOOP("Commands", "Shows or hides the Properties panel; without `visible` it toggles.") },
+			{ "messages", QT_TRANSLATE_NOOP("Commands", "Messages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Messages panel; without `visible` it toggles.") }
+		};
+		for (const auto& [name, title, description] : panels)
 		{
 			QDockWidget* dock = m_panels.at(QString::fromLatin1(name));
 			const QString id = QStringLiteral("view.panel.") + QString::fromLatin1(name);
-			registry.add({ id, QStringLiteral("Shows or hides the %1 panel; without `visible` it toggles.").arg(QString::fromLatin1(title)),
+			registry.add({ id, QString::fromLatin1(description),
 						   { { QStringLiteral("visible"), Type::Bool, false, QStringLiteral("default: the opposite of now") } }, anyMode,
 						   QString::fromLatin1(title), {}, iconPath(qPrintable(id)) },
 						 {}, [dock](CommandContext&, const QVariantMap& args) {
@@ -188,21 +199,21 @@ namespace CircuitSimulator
 						 });
 		}
 
-		registry.add({ QStringLiteral("tool.select"), QStringLiteral("Selects and moves parts and wires."), {}, CommandFlag::EditMode, QStringLiteral("Select"),
+		registry.add({ QStringLiteral("tool.select"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Selects and moves parts and wires.")), {}, CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Select")),
 					   QKeySequence(Qt::Key_V), iconPath("tool.select") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_view->setTool(m_selectTool.get());
 						 return success();
 					 });
-		registry.add({ QStringLiteral("tool.wire"), QStringLiteral("Draws wires."), {}, CommandFlag::EditMode, QStringLiteral("Wire"), QKeySequence(Qt::Key_W),
+		registry.add({ QStringLiteral("tool.wire"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Draws wires.")), {}, CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Wire")), QKeySequence(Qt::Key_W),
 					   iconPath("tool.wire") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_view->setTool(m_wireTool.get());
 						 return success();
 					 });
-		registry.add({ QStringLiteral("tool.place"), QStringLiteral("Places parts of a definition (id or English name) with the mouse."),
+		registry.add({ QStringLiteral("tool.place"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Places parts of a definition (id or English name) with the mouse.")),
 					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") } }, CommandFlag::EditMode,
-					   QStringLiteral("Place Part"), {}, iconPath("tool.place") },
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Place Part")), {}, iconPath("tool.place") },
 					 {}, [this](CommandContext&, const QVariantMap& args) {
 						 const QString definition = args.value(QStringLiteral("definition")).toString();
 						 if (!m_placeTool->setDefinition(definition))
@@ -217,9 +228,9 @@ namespace CircuitSimulator
 						 return success();
 					 });
 		// Bind (T-043): the tool armed with the given instance, else the only selected one.
-		registry.add({ QStringLiteral("tool.bind"), QStringLiteral("Binds contacts to the device of a coil: armed with a coil or a contact."),
+		registry.add({ QStringLiteral("tool.bind"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Binds contacts to the device of a coil: armed with a coil or a contact.")),
 					   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("instance id; default: the only selected instance") } },
-					   CommandFlag::EditMode, QStringLiteral("Bind"), QKeySequence(Qt::Key_B), iconPath("tool.bind") },
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Bind")), QKeySequence(Qt::Key_B), iconPath("tool.bind") },
 					 {}, [this](CommandContext& context, const QVariantMap& args) {
 						 Id instance = Id(args.value(QStringLiteral("instance")).toULongLong());
 						 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
@@ -235,15 +246,15 @@ namespace CircuitSimulator
 						 return success();
 					 });
 
-		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral("Opens the application settings: general, appearance, language and shortcuts."), {},
-					   anyMode, QStringLiteral("Settings"), {}, iconPath("dialog.settings") },
+		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the application settings: general, appearance, language and shortcuts.")), {},
+					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Settings")), {}, iconPath("dialog.settings") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 SettingsDialog dialog(this);
 						 dialog.exec();
 						 return success();
 					 });
-		registry.add({ QStringLiteral("dialog.projectSettings"), QStringLiteral("Opens the project settings; OK runs project.setSettings (one undo step)."), {},
-					   CommandFlag::EditMode, QStringLiteral("Project Settings"), {}, iconPath("dialog.projectSettings") },
+		registry.add({ QStringLiteral("dialog.projectSettings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the project settings; OK runs project.setSettings (one undo step).")), {},
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Settings")), {}, iconPath("dialog.projectSettings") },
 					 [](const CommandContext& context) { return !context.project.root.isNull(); },
 					 [this](CommandContext& context, const QVariantMap&) {
 						 ProjectSettingsDialog dialog(context.project, this);
@@ -254,18 +265,18 @@ namespace CircuitSimulator
 					 });
 
 		// The library panel's name for tool.place (T-044).
-		registry.add({ QStringLiteral("insert.part"), QStringLiteral("Places parts of a definition (id or English name) with the mouse; same as tool.place."),
+		registry.add({ QStringLiteral("insert.part"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Places parts of a definition (id or English name) with the mouse; same as tool.place.")),
 					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") } }, CommandFlag::EditMode,
-					   QStringLiteral("Insert Part"), {}, iconPath("tool.place") },
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Insert Part")), {}, iconPath("tool.place") },
 					 {}, [this](CommandContext& context, const QVariantMap& args) { return m_session->registry().run(QStringLiteral("tool.place"), context, args); });
-		registry.add({ QStringLiteral("view.searchParts"), QStringLiteral("Shows the Library panel and focuses its search field."), {}, CommandFlag::EditMode,
-					   QStringLiteral("Search Parts"), QKeySequence(Qt::Key_Slash), iconPath("view.searchParts") },
+		registry.add({ QStringLiteral("view.searchParts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the Library panel and focuses its search field.")), {}, CommandFlag::EditMode,
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Search Parts")), QKeySequence(Qt::Key_Slash), iconPath("view.searchParts") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_library->focusSearch();
 						 return success();
 					 });
 
-		registry.add({ QStringLiteral("help.about"), QStringLiteral("Shows the version and the licences."), {}, anyMode, QStringLiteral("About"), {},
+		registry.add({ QStringLiteral("help.about"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the version and the licences.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "About")), {},
 					   iconPath("help.about") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 AboutDialog about(this);

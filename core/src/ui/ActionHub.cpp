@@ -3,6 +3,7 @@
 #include "ui/ActionHub.h"
 #include "ui/AppSettingsStore.h"
 #include <QAction>
+#include <QCoreApplication>
 #include <QFile>
 #include <QMenu>
 
@@ -49,10 +50,9 @@ namespace CircuitSimulator
 		if (!info)
 			return nullptr;
 
-		// Titles and descriptions are English source texts of the registry; they are translated here.
-		QAction* action = new QAction(iconFor(info), tr((info->title.isEmpty() ? id : info->title).toUtf8().constData()), this);
+		QAction* action = new QAction(iconFor(info), titleOf(*info), this);
 		action->setObjectName(id);
-		action->setToolTip(tr(info->description.toUtf8().constData()));
+		action->setToolTip(descriptionOf(*info));
 		action->setStatusTip(action->toolTip());
 		AppSettingsStore& settings = AppSettingsStore::instance();
 		if (!(info->flags & CommandFlag::Query) && !settings.hasCommand(id))
@@ -136,8 +136,18 @@ namespace CircuitSimulator
 
 	AppSettingsStore::Command ActionHub::shortcutSetting(const CommandInfo& info)
 	{
-		return { info.id, tr((info.title.isEmpty() ? info.id : info.title).toUtf8().constData()), info.defaultShortcut,
+		return { info.id, titleOf(info), info.defaultShortcut,
 				 info.flags & (CommandFlag::EditMode | CommandFlag::SimulationMode) };
+	}
+
+	QString ActionHub::titleOf(const CommandInfo& info)
+	{
+		return info.title.isEmpty() ? info.id : QCoreApplication::translate("Commands", info.title.toUtf8().constData());
+	}
+
+	QString ActionHub::descriptionOf(const CommandInfo& info)
+	{
+		return info.description.isEmpty() ? QString() : QCoreApplication::translate("Commands", info.description.toUtf8().constData());
 	}
 
 	QIcon ActionHub::iconFor(const CommandInfo* info)

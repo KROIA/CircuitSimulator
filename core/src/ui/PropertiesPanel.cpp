@@ -6,6 +6,7 @@
 #include "ui/MessagesPanel.h"
 #include "model/Binding.h"
 #include "model/Quantity.h"
+#include "ui/Translations.h"
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
@@ -27,11 +28,6 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kChipColumns = 4;
-
-		QString language()
-		{
-			return QLocale().name().section(QLatin1Char('_'), 0, 0);
-		}
 
 		// A number in the UI locale without group separators (parseQuantity reads it back), with the unit.
 		QString quantityText(double value, const QString& unit)
@@ -326,7 +322,7 @@ namespace CircuitSimulator
 	{
 		const Project& project = m_session.context().project;
 		const Definition* definition = project.definition(instance.definition);
-		const QString lang = language();
+		const QString lang = uiLanguage();
 		const Device* device = block.device(instance.device());
 		QString heading = definition ? localized(definition->name, lang) : tr("Missing part");
 		if (device)
@@ -453,7 +449,7 @@ namespace CircuitSimulator
 	void PropertiesPanel::buildShared(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances)
 	{
 		const Project& project = m_session.context().project;
-		const QString lang = language();
+		const QString lang = uiLanguage();
 		const Definition* first = project.definition(instances.front()->definition);
 		bool header = false;
 		for (const ParameterDecl& parameter : first->parameters)
@@ -844,7 +840,7 @@ namespace CircuitSimulator
 		{
 			for (const CommandInfo& info : m_session.registry().all())
 				if (!info.defaultShortcut.isEmpty() && info.defaultShortcut == key)
-					titles.append(ActionHub::tr((info.title.isEmpty() ? info.id : info.title).toUtf8().constData()));
+					titles.append(ActionHub::titleOf(info));
 		}
 		return titles.join(QStringLiteral(", "));
 	}

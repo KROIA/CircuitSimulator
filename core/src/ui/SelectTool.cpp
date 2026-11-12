@@ -23,11 +23,6 @@ namespace CircuitSimulator
 		constexpr int kBandAlpha = 0x2a;			// rubber band fill, as the selection backdrop
 		constexpr double kOverlayPenPixels = 1.5;	// preview and rubber band outline
 
-		QString text(const char* source)
-		{
-			return QCoreApplication::translate("CircuitSimulator::SelectTool", source);
-		}
-
 		bool contains(const std::vector<Id>& ids, Id id)
 		{
 			return std::find(ids.begin(), ids.end(), id) != ids.end();
@@ -354,11 +349,11 @@ namespace CircuitSimulator
 		switch (m_state)
 		{
 		case State::Drag:
-			return text("Moving by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
 		case State::Band:
-			return text("Release to select what lies inside the frame; Esc cancels");
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Release to select what lies inside the frame; Esc cancels");
 		default:
-			return text("Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu");
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu");
 		}
 	}
 

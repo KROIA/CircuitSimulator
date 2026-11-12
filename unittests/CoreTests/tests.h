@@ -32,3 +32,4 @@
 #include "tests/TST_themeMode.h"
 #include "tests/TST_symbolRender.h"
 #include "tests/TST_symbols.h"
+#include "tests/TST_translations.h"

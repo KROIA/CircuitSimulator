@@ -24,4 +24,5 @@
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
+#include "ui/Translations.h"
 #include "ui/WireTool.h"

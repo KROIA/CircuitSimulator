@@ -65,6 +65,10 @@ namespace CircuitSimulator
 		static QIcon iconFor(const CommandInfo* info);
 		static QIcon iconFor(const QString& resourcePath);
 		static QString genericIconPath();
+		// The command's title (its id when it has none) and description in the interface language. The registry holds
+		// English source texts marked with QT_TRANSLATE_NOOP("Commands", ...); they are translated in that context.
+		static QString titleOf(const CommandInfo& info);
+		static QString descriptionOf(const CommandInfo& info);
 
 	public slots:
 		// Sets the enabled and checked state of every action.

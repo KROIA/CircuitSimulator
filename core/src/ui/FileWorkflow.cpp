@@ -6,12 +6,12 @@
 #include "file/ProjectLock.h"
 #include "ui/ActionHub.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/Translations.h"
 #include <QAction>
 #include <QCloseEvent>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QLocale>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMessageBox>
@@ -353,7 +353,7 @@ namespace CircuitSimulator
 		if (!context.path.isEmpty())
 			name = QFileInfo(context.path).completeBaseName();
 		else
-			name = localized(root->name, QLocale().name().section(QLatin1Char('_'), 0, 0));
+			name = localized(root->name, uiLanguage());
 		return name.isEmpty() ? tr("Untitled") : name;
 	}
 

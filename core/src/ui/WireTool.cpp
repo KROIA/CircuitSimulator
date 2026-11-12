@@ -19,11 +19,6 @@ namespace CircuitSimulator
 	{
 		constexpr double kPreviewPenPixels = 1.5;	// as the web app's preview
 		constexpr double kRingPixels = 5;			// radius of the ring at the snapped mouse point
-
-		QString text(const char* source)
-		{
-			return QCoreApplication::translate("CircuitSimulator::WireTool", source);
-		}
 	}
 
 	WireTool::WireTool(ActionHub& hub)
@@ -192,9 +187,9 @@ namespace CircuitSimulator
 	QString WireTool::statusHint() const
 	{
 		if (m_start)
-			return text("Wire from %1, %2: click to place a corner or the end, click the same point, right-click or Esc to finish")
+			return QCoreApplication::translate("CircuitSimulator::WireTool", "Wire from %1, %2: click to place a corner or the end, click the same point, right-click or Esc to finish")
 				.arg(m_start->x())
 				.arg(m_start->y());
-		return text("Wire: click to start; right-click or Esc returns to Select");
+		return QCoreApplication::translate("CircuitSimulator::WireTool", "Wire: click to start; right-click or Esc returns to Select");
 	}
 }

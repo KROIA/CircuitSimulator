@@ -118,10 +118,10 @@ namespace CircuitSimulator
 	{
 		CommandInfo info;
 		info.id = QStringLiteral("view.theme");
-		info.description = QStringLiteral("Sets the app theme: follow the system, light or dark; without `mode` it steps to the next one");
+		info.description = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the app theme: follow the system, light or dark; without `mode` it steps to the next one"));
 		info.arguments = { { QStringLiteral("mode"), ArgumentInfo::Type::Text, false, QStringLiteral("system, light or dark; default: the next one") } };
 		info.flags = CommandFlag::EditMode | CommandFlag::SimulationMode;
-		info.title = QStringLiteral("Theme");
+		info.title = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Theme"));
 		info.icon = QStringLiteral(":/icons/commands/view.theme.svg");
 		registry.add(info, {}, [&theme](CommandContext&, const QVariantMap& arguments)
 					 {
