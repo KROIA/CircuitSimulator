@@ -33,7 +33,7 @@ include(cmake/utility.cmake)
 set(LIBRARY_NAME CircuitSimulator)                   # <AUTO_REPLACED>
 
 # Library version (used for CMake package version file)
-set(LIBRARY_VERSION "0.0.0")                    # <AUTO_REPLACED>
+set(LIBRARY_VERSION "0.1.0")                    # <AUTO_REPLACED>
 
 # Define is only active if the library is built
 set(LIB_DEFINE CIRCUITSIMULATOR_LIB)                # <AUTO_REPLACED>
@@ -51,6 +51,8 @@ set_if_not_defined(QT_DEPLOY ON)	            # <AUTO_REPLACED>
 set(QT_MODULES
   Core
   Gui
+  Widgets
+  Svg
 )
 
 # Library file name settings
@@ -270,7 +272,9 @@ if(COMPILE_EXAMPLES AND NOT CircuitSimulator_NO_EXAMPLES)
 endif()
 
 ## USER_SECTION_START 13
-
+## apps before unittests: CircuitSim is then the first exe of the shared bin dir and its POST_BUILD
+## windeployqt brings the QtWidgets runtime that GuiTests needs as well (FR-1 fallback, T-028).
+add_subdirectory(apps)
 ## USER_SECTION_END
 
 if(COMPILE_UNITTESTS AND NOT CircuitSimulator_NO_UNITTESTS)
@@ -291,5 +295,5 @@ include(cmake/utility.cmake)
 include(cmake/ExampleMaster.cmake)
 
 ## USER_SECTION_START 6
-add_subdirectory(apps)
+
 ## USER_SECTION_END
