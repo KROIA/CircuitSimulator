@@ -82,6 +82,22 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
 											const std::optional<ParameterValue>& value);
 
+	// Whether `value` fits the type of `parameter` as setParameter checks it: a formula only on a number or integer
+	// parameter; a literal of the default's literal type (a number for a formula default); an integer a whole number.
+	CIRCUIT_SIMULATOR_API bool parameterValueFits(const ParameterDecl& parameter, const ParameterValue& value);
+
+	// Replaces the parameter declarations of a block (T-073; A9, 02 section 3): `parameters` is the new list in its
+	// order, so one call declares, edits, reorders and removes. Instance values are not touched: a value whose key is
+	// no longer declared stays as an orphan (ERC: erc.orphanedParameterValue; 04 section 5). Refused for a definition
+	// that is not a block (edit.notBlock, its id) and, for the first declaration that breaks a rule, with:
+	//   edit.badParameterKey (key): empty or not a formula name (isFormulaName);
+	//   edit.duplicateParameterKey (key): a key declared twice;
+	//   edit.badParameterValue (key, default): the default does not fit the declared type (number and integer take a
+	//     number or formula, boolean a bool, text a text, choice a literal; an integer a whole number);
+	//   edit.badFormula (key, "=text", 1-based position in the entry, token): a formula default does not parse;
+	//   edit.badParameterRange (key, min, max): a minimum above the maximum.
+	CIRCUIT_SIMULATOR_API bool setBlockParameters(Transaction& transaction, const QUuid& block, const std::vector<ParameterDecl>& parameters);
+
 	// Replaces the binding of an editable action of the instance's definition; nullopt returns to the default binding.
 	// Refused like setParameter for an unknown or not editable action (edit.unknownKey, edit.notEditable).
 	CIRCUIT_SIMULATOR_API bool setActionBinding(Transaction& transaction, const QUuid& block, Id instance, const QString& key,

@@ -345,4 +345,9 @@ namespace CircuitSimulator
 		const std::optional<FormulaExpression> parsed = FormulaExpression::parse(text, error);
 		return parsed ? parsed->evaluate(resolve, error) : std::nullopt;
 	}
+
+	bool isFormulaName(const QString& text)
+	{
+		return !text.isEmpty() && isNameStart(text.front()) && std::all_of(text.begin(), text.end(), isNameChar);
+	}
 }

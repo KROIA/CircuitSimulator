@@ -173,7 +173,8 @@ namespace CircuitSimulator
 	//   query.project -> {id, properties {title, author, modified}, settings {symbolStandard, gridMm, simulationStepMs, tagPrefixSign}}
 	// and the navigation and structure commands of commands/BlockCommands.cpp (view.open, sheet.*, block.*,
 	// definition.delete, query.sheets, query.definitions, query.whereUsed; documented in its header), and
-	// block.fromSelection and block.dissolve of commands/BlockEditCommands.cpp (T-076; documented in its header).
+	// block.fromSelection and block.dissolve of commands/BlockEditCommands.cpp (T-076; documented in its header), and
+	// block.setParameters and query.parameters of commands/BlockParameterCommands.cpp (T-073; documented in its header).
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".

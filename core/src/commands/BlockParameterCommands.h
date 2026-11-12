@@ -1,0 +1,37 @@
+// @file BlockParameterCommands.h
+// @brief Block parameter declarations and the parameter view of an instance (T-073; A9, 02 section 3, 06 section 2).
+// Registered by addStandardCommands.
+#pragma once
+
+#include "commands/CommandRegistry.h"
+
+namespace CircuitSimulator
+{
+	// Adds:
+	//   block.setParameters {definition, parameters}
+	//     Replaces the parameter declarations of a block (setBlockParameters) in one undo step: `parameters` is the new
+	//     list in its order, so one call declares, edits, reorders and removes. Each record is
+	//     {key, type?, default?, tunable?, exposure?, label?, unit?, min?, max?}. A key the block declares already starts
+	//     from its declaration (fields not given stay, choices and unknown keys included); a new key starts empty with a
+	//     default of its type (number and integer 0, boolean false, text and choice ""). type: number, integer, boolean,
+	//     choice or text; default: a bool, number or text, text starting with '=' a formula; exposure: editable, readOnly
+	//     or hidden; label: English text (other languages dropped) or an object {language: text}; min and max: a number,
+	//     null removes the bound. A removed or renamed key leaves the instance values as orphans
+	//     (erc.orphanedParameterValue).
+	//   query.parameters {instance?} -> [{key, type, tunable, exposure, value, source, resolved, error?, orphan}]
+	//     The parameters of an instance of the current block (default: the only selected instance), declared ones in
+	//     declaration order, then the orphaned instance values sorted by key (orphan true; only key, value, source,
+	//     orphan). value: the literal or "=formula"; source: "instance" or "default"; resolved: the value a literal has
+	//     or a formula gives, null with `error` ("<kind> at <1-based position in the entry>: <token or name>", kind
+	//     syntax, unknownName, divisionByZero or notFinite) when it cannot be resolved. A formula reads the literal
+	//     values (the instance's own value of an editable parameter, else the default) of the block instance the
+	//     command context's instance path ends at; without one (the root, or a block opened without an instance) the
+	//     block's literal defaults.
+	// Refusals: edit.unknownDefinition (the text) for a definition that is not found; edit.unknownParameterType (key,
+	// text) for an unknown type; setBlockParameters' refusals (edit.notBlock, edit.badParameterKey,
+	// edit.duplicateParameterKey, edit.badParameterValue, edit.badFormula, edit.badParameterRange); a record that is not
+	// as above (non-text key, unknown field, wrong field type) is command.badArgument (block.setParameters,
+	// parameters). query.parameters: an instance that names nothing is command.badArgument (query.parameters,
+	// instance); an instance of a missing definition gives edit.unknownDefinition (its id).
+	void addBlockParameterCommands(CommandRegistry& registry);
+}

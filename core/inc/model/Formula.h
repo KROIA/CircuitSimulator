@@ -92,4 +92,8 @@ namespace CircuitSimulator
 
 	// Parses and evaluates in one go; errors as parse() and evaluate().
 	CIRCUIT_SIMULATOR_API std::optional<double> evaluateFormula(const QString& text, const FormulaExpression::Resolver& resolve, FormulaError* error = nullptr);
+
+	// Whether `text` is a name as formulas read it: letters, digits and '_', not starting with a digit, no spaces. The
+	// keys of block parameters must be names, so formulas can read them (T-073).
+	CIRCUIT_SIMULATOR_API bool isFormulaName(const QString& text);
 }

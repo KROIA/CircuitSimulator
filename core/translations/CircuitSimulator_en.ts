@@ -247,6 +247,10 @@
 <context>
     <name>CircuitSimulator::LibraryPanel</name>
     <message>
+        <source>Blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Search parts (/)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1074,6 +1078,13 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::SheetView</name>
+    <message>
+        <source>Root</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SimulationControls</name>
     <message>
         <source>Speed %1</source>
@@ -1828,6 +1839,22 @@
     </message>
     <message>
         <source>Dissolve Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Declares, edits, reorders and removes the parameters of a block in one step; instance values of removed keys stay as orphans.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters of an instance: value or formula, where it comes from, the resolved value and the exposure; orphaned values are flagged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Parameters</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

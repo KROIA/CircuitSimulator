@@ -83,21 +83,6 @@ namespace CircuitSimulator
 			return std::get<QString>(value);
 		}
 
-		// Whether `value` fits the type of `decl` (T-071): a formula only on a number, a literal of the default's
-		// literal type (a number for a formula default), an integer a whole number.
-		bool fits(const ParameterDecl& decl, const ParameterValue& value)
-		{
-			const ParameterType type = parameterType(decl);
-			const bool numeric = type == ParameterType::Number || type == ParameterType::Integer;
-			if (std::holds_alternative<Formula>(value))
-				return numeric;
-			const std::size_t expected = std::holds_alternative<Formula>(decl.defaultValue) ? ParameterValue(0.0).index() : decl.defaultValue.index();
-			if (value.index() != expected)
-				return false;
-			const double* number = std::get_if<double>(&value);
-			return type != ParameterType::Integer || !number || *number == std::floor(*number);
-		}
-
 		// Tag letter plus the lowest number no device of the block uses.
 		QString freeTag(const Definition& block, const QString& letter)
 		{
@@ -721,6 +706,19 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	bool parameterValueFits(const ParameterDecl& parameter, const ParameterValue& value)
+	{
+		const ParameterType type = parameterType(parameter);
+		const bool numeric = type == ParameterType::Number || type == ParameterType::Integer;
+		if (std::holds_alternative<Formula>(value))
+			return numeric;
+		const std::size_t expected = std::holds_alternative<Formula>(parameter.defaultValue) ? ParameterValue(0.0).index() : parameter.defaultValue.index();
+		if (value.index() != expected)
+			return false;
+		const double* number = std::get_if<double>(&value);
+		return type != ParameterType::Integer || !number || *number == std::floor(*number);
+	}
+
 	bool setParameter(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
 					  const std::optional<ParameterValue>& value)
 	{
@@ -730,7 +728,7 @@ namespace CircuitSimulator
 		const ParameterDecl* decl = definition->parameter(key);
 		if (!editable(transaction, key, decl ? &decl->exposure : nullptr))
 			return false;
-		if (value && !fits(*decl, *value))
+		if (value && !parameterValueFits(*decl, *value))
 		{
 			transaction.refuse(QStringLiteral("edit.badParameterValue"), { key, valueText(*value) });
 			return false;
@@ -769,6 +767,76 @@ namespace CircuitSimulator
 				return false;
 			}
 		}
+		return true;
+	}
+
+	bool setBlockParameters(Transaction& transaction, const QUuid& block, const std::vector<ParameterDecl>& parameters)
+	{
+		const Definition* current = transaction.project().definition(block);
+		if (!current)
+		{
+			refuseUnknownDefinition(transaction, block);
+			return false;
+		}
+		if (current->kind() != Definition::Kind::Block)
+		{
+			transaction.refuse(QStringLiteral("edit.notBlock"), { block.toString(QUuid::WithoutBraces) });
+			return false;
+		}
+		std::set<QString> keys;
+		for (const ParameterDecl& decl : parameters)
+		{
+			if (!isFormulaName(decl.key))
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterKey"), { decl.key });
+				return false;
+			}
+			if (!keys.insert(decl.key).second)
+			{
+				transaction.refuse(QStringLiteral("edit.duplicateParameterKey"), { decl.key });
+				return false;
+			}
+			// The default's kind must match the declared type; then the checks of an instance value apply to it.
+			const ParameterValue& value = decl.defaultValue;
+			bool kindFits = false;
+			switch (parameterType(decl))
+			{
+			case ParameterType::Number:
+			case ParameterType::Integer:
+				kindFits = std::holds_alternative<double>(value) || std::holds_alternative<Formula>(value);
+				break;
+			case ParameterType::Boolean:
+				kindFits = std::holds_alternative<bool>(value);
+				break;
+			case ParameterType::Text:
+				kindFits = std::holds_alternative<QString>(value);
+				break;
+			case ParameterType::Choice:
+				kindFits = !std::holds_alternative<Formula>(value);
+				break;
+			}
+			if (!kindFits || !parameterValueFits(decl, value))
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterValue"), { decl.key, valueText(value) });
+				return false;
+			}
+			FormulaError error;
+			if (const Formula* formula = std::get_if<Formula>(&value); formula && !FormulaExpression::parse(formula->text, &error))
+			{
+				transaction.refuse(QStringLiteral("edit.badFormula"), { decl.key, valueText(value), QString::number(error.position + 2), error.text });
+				return false;
+			}
+			if (decl.minimum && decl.maximum && *decl.minimum > *decl.maximum)
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterRange"),
+								   { decl.key, QString::number(*decl.minimum), QString::number(*decl.maximum) });
+				return false;
+			}
+		}
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		target->parameters = parameters;	// instance values stay, also those of keys no longer declared (orphans)
 		return true;
 	}
 

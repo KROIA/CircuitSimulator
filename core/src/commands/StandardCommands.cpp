@@ -2,6 +2,7 @@
 // @brief The M1 commands and queries (05-editor-architecture sections 2 and 11): file, edit, clipboard, ERC, simulation, queries.
 #include "BlockCommands.h"
 #include "BlockEditCommands.h"
+#include "BlockParameterCommands.h"
 #include "commands/CommandRegistry.h"
 #include "edit/Operations.h"
 #include "file/Fragment.h"
@@ -9,6 +10,7 @@
 #include "model/Binding.h"
 #include "model/Keys.h"
 #include "simulation/Compile.h"
+#include "simulation/ParameterCheck.h"
 #include "simulation/SignalNotation.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -232,6 +234,15 @@ namespace CircuitSimulator
 		std::optional<QVariant> newId(Id id)
 		{
 			return id != 0 ? std::optional<QVariant>(QVariant(qulonglong(id))) : std::nullopt;
+		}
+
+		// compile() and the ERC checks kept outside it (T-073: orphaned parameter values), findings appended.
+		CompileResult compileChecked(const Project& project, const QUuid& root)
+		{
+			CompileResult result = compile(project, root);
+			for (Diagnostic& finding : orphanedParameterValues(project, root))
+				result.diagnostics.push_back(std::move(finding));
+			return result;
 		}
 
 		QVariant toVariant(const SignalValue& value)
@@ -746,7 +757,7 @@ namespace CircuitSimulator
 						   kAnyMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Check Circuit")), {}, iconOf("erc.run") },
 						 {}, [](CommandContext& context, const Args&) {
 							 CommandResult result;
-							 result.diagnostics = compile(context.project, context.block).diagnostics;
+							 result.diagnostics = compileChecked(context.project, context.block).diagnostics;
 							 QStringList lines;
 							 for (const Diagnostic& diagnostic : result.diagnostics)
 								 lines.append(diagnosticLine(diagnostic));
@@ -776,7 +787,7 @@ namespace CircuitSimulator
 								 if (block->kind() != Definition::Kind::Block)
 									 return failure(QStringLiteral("edit.notBlock"), { text });
 							 }
-							 CompileResult compiled = compile(context.project, root);
+							 CompileResult compiled = compileChecked(context.project, root);
 							 if (!compiled.model)
 								 return failure(std::move(compiled.diagnostics));
 							 const bool threaded = args.value(QStringLiteral("threaded"), false).toBool();
@@ -1021,7 +1032,7 @@ namespace CircuitSimulator
 						 {}, [](CommandContext& context, const Args&) {
 							 CommandResult result;
 							 QStringList lines;
-							 result.diagnostics = context.simulating() ? context.findings : compile(context.project, context.block).diagnostics;
+							 result.diagnostics = context.simulating() ? context.findings : compileChecked(context.project, context.block).diagnostics;
 							 for (const Diagnostic& diagnostic : result.diagnostics)
 								 lines.append(diagnosticLine(diagnostic));
 							 if (context.simulating())
@@ -1071,5 +1082,6 @@ namespace CircuitSimulator
 		addQueries(registry);
 		addBlockCommands(registry);
 		addBlockEditCommands(registry);
+		addBlockParameterCommands(registry);
 	}
 }
