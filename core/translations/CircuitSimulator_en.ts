@@ -1080,7 +1080,19 @@
 <context>
     <name>CircuitSimulator::SheetView</name>
     <message>
+        <source>The instance shown, with its live values while simulating</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Root</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go up to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instance</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1727,6 +1739,30 @@
     </message>
     <message>
         <source>Legend</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pops the view out of the block instance it shows, one level up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up One Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes back to the view&apos;s previous location.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes forward to the location the view went back from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forward</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

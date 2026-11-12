@@ -29,3 +29,4 @@
 #include "tests/TST_appArguments.h"
 #include "tests/TST_sheetTabs.h"
 #include "tests/TST_nestedSlice.h"
+#include "tests/TST_navigation.h"

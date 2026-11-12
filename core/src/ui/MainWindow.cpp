@@ -193,6 +193,7 @@ namespace CircuitSimulator
 		delete messagesDock->widget();
 		m_messages = new MessagesPanel(*m_session, messagesDock);
 		m_messages->setView(m_view);
+		m_messages->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
 		messagesDock->setWidget(m_messages);
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
@@ -988,11 +989,13 @@ namespace CircuitSimulator
 
 	SheetView* MainWindow::showLocation(const QUuid& block, Id sheet, const InstancePath& path)
 	{
-		// A view at the same instance path first; else one of the same sheet moves to the path.
+		// A view at the same instance path first; else one of the same sheet moves to the path. A block below the root
+		// without a path is any instance of it (a new view takes the first, SheetView's instance chooser).
+		const bool anyPath = path.empty() && block != m_session->context().project.root;
 		for (const bool samePath : { true, false })
 		{
-			const auto shows = [&block, sheet, &path, samePath](const SheetView* view) {
-				return view->block() == block && view->sheet() == sheet && (!samePath || view->instancePath() == path);
+			const auto shows = [&block, sheet, &path, samePath, anyPath](const SheetView* view) {
+				return view->block() == block && view->sheet() == sheet && (!samePath || anyPath || view->instancePath() == path);
 			};
 			SheetView* found = m_view && shows(m_view) ? m_view : nullptr;
 			for (SheetView* view : m_views)
@@ -1000,12 +1003,10 @@ namespace CircuitSimulator
 					found = view;
 			if (!found)
 				continue;
-			if (found->instancePath() != path)
-			{
+			if (!anyPath && found->instancePath() != path)
 				found->setLocation(block, sheet, false, path);
-				if (found == m_view)
-					m_session->setLocation(block, sheet, path);
-			}
+			if (found == m_view)
+				m_session->setLocation(block, sheet, found->instancePath());
 			if (found != m_view)
 				activateView(*found);
 			return found;
@@ -1040,7 +1041,10 @@ namespace CircuitSimulator
 		}
 		if (block->id() == project->root)
 			return name;
-		return tr("%1 / %2").arg(localized(block->name, uiLanguage()), name);
+		// Below the root the short instance path goes first ("A1/A3 Stage / Sheet 1").
+		const QString path = instancePathText(*project, view.instancePath());
+		const QString blockName = localized(block->name, uiLanguage());
+		return tr("%1 / %2").arg(path.isEmpty() ? blockName : path + QLatin1Char(' ') + blockName, name);
 	}
 
 	void MainWindow::updateTabs()
@@ -1087,6 +1091,8 @@ namespace CircuitSimulator
 		while (m_views.size() > 1)
 			closeView(m_views.back());
 		restoreTabs();
+		for (SheetView* view : m_views)
+			view->clearHistory();	// places of the project before
 		updateTabs();
 	}
 
@@ -1124,7 +1130,7 @@ namespace CircuitSimulator
 			if (first)
 			{
 				m_view->setLocation(block, sheet, true);
-				m_session->setLocation(block, sheet);	// the current view's location
+				m_session->setLocation(block, sheet, m_view->instancePath());	// the current view's location
 				first = false;
 			}
 			else

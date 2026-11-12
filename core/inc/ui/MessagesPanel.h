@@ -6,7 +6,9 @@
 #include "commands/ProjectSession.h"
 #include <QPointer>
 #include <QWidget>
+#include <functional>
 #include <map>
+#include <optional>
 #include <vector>
 
 class QTableWidget;
@@ -24,12 +26,15 @@ namespace CircuitSimulator
 	//            the session's frames (and the latest frame after every command); reset when a simulation starts;
 	//   command: failed commands and file diagnostics (addFailure); the newest kMaxCommandRows are kept.
 	// file.open, file.new and file.close clear all of them. The filter hides rows by category; the counts are over all rows, filtered or not.
-	// Activating a row (double-click, Enter) selects the first of its locations on the shown sheet
-	// (ProjectSession::setSelection; a device selects its first instance) and centres the view on it. A click on a row
-	// and the activation make the view pulse the location in its highlight colour (SheetView::attend, I-009).
+	// Activating a row (double-click, Enter) goes to the first of its locations that is an element of a block (T-075):
+	// the sheet that holds it, in the block at the location's instance path (a runtime location inside a nested
+	// block; the view's path when it shows that block already; else the root, or any instance through the view's
+	// instance chooser), through the locator (setLocator: the tab that shows it, else a new one). There it selects the
+	// element (ProjectSession::setSelection; a device selects its first instance) and centres the view on it. A click
+	// on a row pulses the location when the current view shows it, and so does the activation (SheetView::attend, I-009).
 	// Object names: "messages", the table "messages.table", the filter buttons "messages.filter.<compile|erc|runtime|
 	// command>" (checked = shown) and "messages.clear". Each row's first cell carries the code (Qt::UserRole) and the
-	// element it jumps to (kElementRole, 0 = none).
+	// element it jumps to (kElementRole, 0 = none), an id in the block of the jump.
 	class CIRCUIT_SIMULATOR_API MessagesPanel : public QWidget
 	{
 		Q_OBJECT
@@ -50,6 +55,10 @@ namespace CircuitSimulator
 
 		// The view a jump centres; without one a jump only selects.
 		void setView(SheetView* view);
+		// Shows a location (block, sheet, instance path; an empty path below the root: any instance) in a view and
+		// makes that view current (MainWindow::showLocation). Without it a jump stays on the shown sheet.
+		using Locator = std::function<SheetView*(const QUuid& block, Id sheet, const InstancePath& path)>;
+		void setLocator(Locator locator) { m_locator = std::move(locator); }
 
 		// Replaces the check group.
 		void setCheckResults(const std::vector<Diagnostic>& diagnostics);
@@ -65,9 +74,9 @@ namespace CircuitSimulator
 		bool categoryShown(Category category) const;
 		// Rows the filter lets through.
 		int shownRowCount() const;
-		// Selects and centres on the location of `row`; false when it has none on the shown sheet.
+		// Goes to, selects and centres on the location of `row`; false when it has none.
 		bool activate(int row);
-		// Pulses the location of `row` in the view (a click on the row); false when it has none on the shown sheet.
+		// Pulses the location of `row` in the view (a click on the row); false when the view does not show it.
 		bool attend(int row);
 
 		static Category categoryOf(Diagnostic::Source source);
@@ -88,14 +97,26 @@ namespace CircuitSimulator
 			QString command;	// the failed command, command group only
 		};
 
+		// Where a row jumps to: an element on a sheet of a block, at an instance path (`exact`: from the diagnostic).
+		struct Jump
+		{
+			QUuid block;
+			Id sheet = 0;
+			Id element = 0;
+			InstancePath path;
+			bool exact = false;
+		};
+
 		void readFrame(const std::shared_ptr<const Frame>& frame);
 		void rebuild();
 		void applyFilter();
-		// The element on the shown sheet `diagnostic` jumps to; 0 when none.
-		Id jumpTarget(const Diagnostic& diagnostic) const;
+		std::optional<Jump> jumpOf(const Diagnostic& diagnostic) const;
+		// `view` shows the location of `jump`.
+		static bool shows(const SheetView* view, const Jump& jump);
 
 		ProjectSession& m_session;
 		QPointer<SheetView> m_view;
+		Locator m_locator;
 		QTableWidget* m_table = nullptr;
 		std::map<Category, QToolButton*> m_filters;
 		std::vector<Row> m_check;

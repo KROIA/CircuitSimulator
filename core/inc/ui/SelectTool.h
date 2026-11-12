@@ -25,9 +25,12 @@ namespace CircuitSimulator
 	// - Shift+press anywhere: rubber band; the release selects what lies wholly inside (HitTest elementsIn).
 	//   Ctrl+Shift adds to the selection. A Shift+click without moving acts as a click.
 	// - double click on a part (instance): it becomes the only selection and the view reports it
-	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field).
+	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field). On a
+	//   block instance the view pushes into it instead (SheetView::openInstance, T-075): the block's definition,
+	//   shared by all its instances, is edited there.
 	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse.
-	// Keys: Esc cancels a drag or rubber band, else clears the selection. The keys of edit.rotate (R), edit.mirror
+	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a
+	// block instance, SheetView). The keys of edit.rotate (R), edit.mirror
 	// (Shift+M) and edit.delete (Del) trigger these actions when the window's shortcuts did not take the key first.
 	// Commands go through the action hub, so failures reach ActionHub::commandFailed.
 	class CIRCUIT_SIMULATOR_API SelectTool : public SheetTool

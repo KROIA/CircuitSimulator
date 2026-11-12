@@ -57,7 +57,10 @@ namespace CircuitSimulator
 	// context after a command such as undo or redo differs from the current view), the tab that shows it becomes
 	// current, else a new tab opens. file.open, file.new and file.close keep only the first view, on the new
 	// project's root. With restoreLayout() the open tabs are saved per project id (AppSettingsStore::openTabs) and
-	// restored when the project opens again.
+	// restored when the project opens again. A tab below the root is titled with the short instance path, the block
+	// and the sheet ("A1/A3 Stage / Sheet 1"). Block navigation (breadcrumb, push in and pop out, view.up, view.back,
+	// view.forward) is per view: SheetView; a new project starts every view's history anew. A Messages row jumps
+	// through showLocation to the tab and instance path of its location (MessagesPanel::setLocator).
 	// Diagnostics go to the Messages panel: Simulation > Check (erc.run) and a failed start show it; failed commands
 	// (ActionHub::commandFailed) and failed file workflows (FileWorkflow::failed, which also shows a message box) add
 	// rows, through one path (showFailure). A click on the status-bar counts opens the panel.
@@ -113,7 +116,8 @@ namespace CircuitSimulator
 		QMainWindow& sheetArea() { return *m_sheetArea; }
 		// Shows `sheet` of `block` at instance `path`: makes the view that shows it current (raising its tab; a view of the
 		// same sheet at another path moves to `path`), else opens it in a new
-		// tab beside the current one. Returns that view.
+		// tab beside the current one. Returns that view. An empty path for a block below the root means any instance:
+		// a view of that sheet at any path, else a new one at the first instance (SheetView's instance chooser).
 		SheetView* showLocation(const QUuid& block, Id sheet, const InstancePath& path = {});
 		// Raises the tab of `view`, makes it current and gives it the focus.
 		void activateView(SheetView& view);

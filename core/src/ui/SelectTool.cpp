@@ -252,6 +252,13 @@ namespace CircuitSimulator
 		if (!sheet || hit == 0 || !block->instance(hit))
 			return false;	// a wire or empty space: a plain press
 		setState(view, State::Idle);	// the release that follows does nothing
+		// A block instance: push into it (T-075); edits there change the shared definition.
+		const Definition* placed = view.project()->definition(block->instance(hit)->definition);
+		if (placed && placed->kind() == Definition::Kind::Block && view.openInstance(hit))
+		{
+			event->accept();
+			return true;
+		}
 		select({ hit });
 		view.activateElement(hit);
 		event->accept();

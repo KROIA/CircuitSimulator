@@ -11,7 +11,6 @@
 #include "UnitTest_Gui.h"
 #include <QApplication>
 #include <QImage>
-#include <QLabel>
 #include <QListWidget>
 
 namespace NestedSliceUiTestHelpers
@@ -197,7 +196,7 @@ private:
 		QCoreApplication::processEvents();
 		SheetView* view = &window.sheetView();
 		TEST_ASSERT(view->frame() != nullptr);
-		QLabel* breadcrumb = UnitTest::Gui::find<QLabel>("sheetView.1.breadcrumb");
+		QWidget* breadcrumb = UnitTest::Gui::find<QWidget>("sheetView.1.breadcrumb");
 		TEST_ASSERT(breadcrumb == nullptr || !breadcrumb->isVisible());
 
 		// S1 (a switch: one click toggles it on).
@@ -219,10 +218,9 @@ private:
 		TEST_ASSERT(view->frame() != nullptr && view->framePath() == InstancePath{ a1 });
 		TEST_COMPARE(session.context().block, light->id());
 		TEST_ASSERT(session.context().instancePath == InstancePath{ a1 });
-		breadcrumb = UnitTest::Gui::find<QLabel>("sheetView.1.breadcrumb");
+		breadcrumb = UnitTest::Gui::find<QWidget>("sheetView.1.breadcrumb");
 		TEST_ASSERT(breadcrumb != nullptr && breadcrumb->isVisible());
-		if (breadcrumb)
-			TEST_ASSERT_M(breadcrumb->text().contains(QStringLiteral("A1 ") + localized(light->name, uiLanguage())), breadcrumb->text().toStdString());
+		TEST_ASSERT_M(view->breadcrumbText().contains(QStringLiteral("A1 ") + localized(light->name, uiLanguage())), view->breadcrumbText().toStdString());
 
 		// Into its Stage: the coil and the lamp of A1/A3 are on, in the frame and in the hover text.
 		TEST_ASSERT(doubleClickOn(*view, QStringLiteral("A3")));
@@ -230,8 +228,7 @@ private:
 		TEST_ASSERT(view->instancePath() == (InstancePath{ a1, a3 }));
 		TEST_ASSERT(viewFlag(*view, k1, QStringLiteral("on")) == std::optional<bool>(true));
 		TEST_ASSERT(viewFlag(*view, h1, QStringLiteral("on")) == std::optional<bool>(true));
-		if (breadcrumb)
-			TEST_ASSERT_M(breadcrumb->text().contains(QStringLiteral("A3 ") + localized(stage->name, uiLanguage())), breadcrumb->text().toStdString());
+		TEST_ASSERT_M(view->breadcrumbText().contains(QStringLiteral("A3 ") + localized(stage->name, uiLanguage())), view->breadcrumbText().toStdString());
 		const std::optional<QPointF> coil = view->viewportPosition(QStringLiteral("K1"));
 		TEST_ASSERT(coil.has_value());
 		if (coil)

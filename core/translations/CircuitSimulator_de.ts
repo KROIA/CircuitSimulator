@@ -1080,8 +1080,20 @@
 <context>
     <name>CircuitSimulator::SheetView</name>
     <message>
+        <source>The instance shown, with its live values while simulating</source>
+        <translation>Die angezeigte Instanz, mit ihren Live-Werten während der Simulation</translation>
+    </message>
+    <message>
         <source>Root</source>
         <translation>Hauptebene</translation>
+    </message>
+    <message>
+        <source>Go up to %1</source>
+        <translation>Hinauf zu %1</translation>
+    </message>
+    <message>
+        <source>No instance</source>
+        <translation>Keine Instanz</translation>
     </message>
 </context>
 <context>
@@ -1728,6 +1740,30 @@
     <message>
         <source>Legend</source>
         <translation>Legende</translation>
+    </message>
+    <message>
+        <source>Pops the view out of the block instance it shows, one level up.</source>
+        <translation>Verlässt die angezeigte Blockinstanz, eine Ebene nach oben.</translation>
+    </message>
+    <message>
+        <source>Up One Level</source>
+        <translation>Eine Ebene nach oben</translation>
+    </message>
+    <message>
+        <source>Goes back to the view&apos;s previous location.</source>
+        <translation>Geht zum vorherigen Ort der Ansicht zurück.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Goes forward to the location the view went back from.</source>
+        <translation>Geht wieder vor zum Ort, von dem die Ansicht zurückging.</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Vor</translation>
     </message>
     <message>
         <source>Opens a block, by definition or by instance path, at a sheet; it becomes the current location.</source>

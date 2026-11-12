@@ -253,16 +253,22 @@ namespace CircuitSimulator
 	{
 		if (row < 0 || std::size_t(row) >= m_shown.size())
 			return false;
-		const Id element = jumpTarget(m_shown[std::size_t(row)]->diagnostic);
-		if (element == 0)
+		const std::optional<Jump> jump = jumpOf(m_shown[std::size_t(row)]->diagnostic);
+		if (!jump)
 			return false;
-		m_session.setSelection({ element });
-		if (m_view)
+		SheetView* view = m_view;
+		if (!shows(view, *jump))
 		{
-			m_view->centreOn(element);
-			m_view->attend(element);
-			m_view->setFocus();
+			if (!m_locator)
+				return false;
+			view = m_locator(jump->block, jump->sheet, jump->exact ? jump->path : InstancePath());	// becomes current
+			if (!shows(view, *jump))
+				return false;
 		}
+		m_session.setSelection({ jump->element });
+		view->centreOn(jump->element);
+		view->attend(jump->element);
+		view->setFocus();
 		return true;
 	}
 
@@ -270,8 +276,8 @@ namespace CircuitSimulator
 	{
 		if (row < 0 || std::size_t(row) >= m_shown.size() || !m_view)
 			return false;
-		const Id element = jumpTarget(m_shown[std::size_t(row)]->diagnostic);
-		return element != 0 && m_view->attend(element);
+		const std::optional<Jump> jump = jumpOf(m_shown[std::size_t(row)]->diagnostic);
+		return jump && shows(m_view, *jump) && m_view->attend(jump->element);
 	}
 
 	MessagesPanel::Category MessagesPanel::categoryOf(Diagnostic::Source source)
@@ -372,7 +378,8 @@ namespace CircuitSimulator
 				break;
 			}
 			severity->setData(Qt::UserRole, diagnostic.code);
-			severity->setData(kElementRole, qulonglong(jumpTarget(diagnostic)));
+			const std::optional<Jump> jump = jumpOf(diagnostic);
+			severity->setData(kElementRole, qulonglong(jump ? jump->element : 0));
 			m_table->setItem(row, SeverityColumn, severity);
 			QTableWidgetItem* message = new QTableWidgetItem(messageText(diagnostic));
 			message->setToolTip(diagnosticLine(diagnostic));
@@ -392,45 +399,65 @@ namespace CircuitSimulator
 			m_table->setRowHidden(int(i), !categoryShown(categoryOf(m_shown[i]->diagnostic.source)));
 	}
 
-	Id MessagesPanel::jumpTarget(const Diagnostic& diagnostic) const
+	std::optional<MessagesPanel::Jump> MessagesPanel::jumpOf(const Diagnostic& diagnostic) const
 	{
 		const CommandContext& context = m_session.context();
-		const QUuid block = m_view ? m_view->block() : context.block;
-		const Definition* shown = context.project.definition(block);
-		if (!shown)
-			return 0;
-		const Id sheetId = m_view ? m_view->sheet() : context.sheet;
-		const Sheet* sheet = shown->sheet(sheetId);
-		if (!sheet)
-			return 0;
-		const auto onSheet = [sheet](Id id) {
-			for (const Instance& instance : sheet->instances())
-				if (instance.id() == id)
-					return true;
-			for (const Wire& wire : sheet->wires())
-				if (wire.id() == id)
-					return true;
-			return false;
-		};
-
+		const Project& project = context.project;
+		const QUuid shownBlock = m_view ? m_view->block() : context.block;
+		const Id shownSheet = m_view ? m_view->sheet() : context.sheet;
+		const InstancePath shownPath = m_view ? m_view->instancePath() : context.instancePath;
 		for (const Diagnostic::Location& location : diagnostic.locations)
 		{
-			// A location inside a nested block (runtime) jumps to the block instance on the shown sheet.
-			Id element = location.element;
-			if (location.definition != block)
+			const Definition* block = project.definition(location.definition);
+			if (!block || block->kind() != Definition::Kind::Block || location.element == 0)
+				continue;	// a part's pins are named by the message
+			// The sheet that holds the element, the shown one first; a device jumps to its first instance there.
+			std::vector<const Sheet*> sheets;
+			if (block->id() == shownBlock)
+				if (const Sheet* shown = block->sheet(shownSheet))
+					sheets.push_back(shown);
+			for (const Sheet& sheet : block->sheets())
+				if (std::find(sheets.begin(), sheets.end(), &sheet) == sheets.end())
+					sheets.push_back(&sheet);
+			for (const Sheet* sheet : sheets)
 			{
-				if (location.instancePath.empty() || context.project.root != block)
+				const auto& instances = sheet->instances();
+				const auto& wires = sheet->wires();
+				Id element = 0;
+				if (std::any_of(instances.begin(), instances.end(), [&location](const Instance& instance) { return instance.id() == location.element; })
+					|| std::any_of(wires.begin(), wires.end(), [&location](const Wire& wire) { return wire.id() == location.element; }))
+					element = location.element;
+				else if (block->device(location.element))
+				{
+					const auto first = std::find_if(instances.begin(), instances.end(), [&location](const Instance& instance) { return instance.device() == location.element; });
+					element = first == instances.end() ? 0 : first->id();
+				}
+				if (element == 0)
 					continue;
-				element = location.instancePath.front();
+				Jump jump{ block->id(), sheet->id(), element, {}, false };
+				if (!location.instancePath.empty())
+				{
+					// A runtime path counts from the simulated block: below a standalone root, its first instance leads there.
+					if (!context.simulationRoot.isNull() && context.simulationRoot != project.root)
+					{
+						const std::vector<InstancePath> prefixes = instancePathsOf(project, context.simulationRoot);
+						if (!prefixes.empty())
+							jump.path = prefixes.front();
+					}
+					jump.path.insert(jump.path.end(), location.instancePath.begin(), location.instancePath.end());
+					jump.exact = true;
+				}
+				else if (block->id() == shownBlock)
+					jump.path = shownPath;
+				return jump;
 			}
-			if (onSheet(element))
-				return element;
-			if (shown->device(element))
-				for (const Instance& instance : sheet->instances())
-					if (instance.device() == element)
-						return instance.id();
 		}
-		return 0;
+		return std::nullopt;
+	}
+
+	bool MessagesPanel::shows(const SheetView* view, const Jump& jump)
+	{
+		return view && view->block() == jump.block && view->sheet() == jump.sheet && (!jump.exact || view->instancePath() == jump.path);
 	}
 
 	QString MessagesPanel::locationText(const Project& project, const Diagnostic& diagnostic)
