@@ -76,6 +76,62 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": ""
         },
         {
@@ -273,6 +329,64 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.2,
+                        "x": -1.1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-0.8,-0.5 0.8,0.5",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-0.8,-0.5 0.8,0.5",
+                            "type": "rect"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0,0",
+                            "key": "volt",
+                            "size": 0.45,
+                            "text": "{ratedVoltage} V"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.4,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "K"
         },
         {
@@ -307,6 +421,36 @@
                     "y": -2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.9,
+                        "width": 1.8,
+                        "x": -0.9,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.7,-0.2 0.7,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.45,0.1 0.45,0.1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.2,0.4 0.2,0.4",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                    ]
+                }
+            },
             "tagLetter": ""
         },
         {
@@ -386,6 +530,106 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-0.6 0.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": -49,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 0.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": "0.65,1",
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 0.2,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-1.2,-0.35 -1.2,0.35",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "S"
         },
         {
@@ -510,6 +754,57 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.2,
+                        "x": -1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.7,-0.2 0.7,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.45,-0.8 0.75,-0.8",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.6,-0.95 0.6,-0.65",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.35,0.2 0.35,0.2",
+                            "type": "line",
+                            "width": 0.2
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0.75",
+                            "key": "volt",
+                            "text": "{voltage} V DC"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "G"
         },
         {
@@ -602,6 +897,72 @@
                     "y": 3
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 6.4,
+                        "width": 3.4,
+                        "x": -1.7,
+                        "y": -3.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-1,-3 -1,-1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-1,3 -1,1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "1,-3 1,-1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "1,3 1,1.7",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-1.5,-1.7 1.5,-0.5",
+                            "type": "rect"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-1.5,0.5 1.5,1.7",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-1.5,-0.2 1.5,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-1.5,0.2 1.5,0.2",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0,-1.1",
+                            "key": "primary",
+                            "size": 0.5,
+                            "text": "{primaryVoltage} V"
+                        },
+                        {
+                            "at": "0,1.1",
+                            "key": "secondary",
+                            "size": 0.5,
+                            "text": "{secondaryVoltage} V"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "2,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "T"
         },
         {
@@ -715,6 +1076,84 @@
                     "y": 3
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 6.4,
+                        "width": 7.4,
+                        "x": -3.7,
+                        "y": -3.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,-3 -2,-1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-3 0,-1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-3 2,-1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -3,1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-1,3 -1,1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "1,3 1,1.7",
+                            "type": "line"
+                        },
+                        {
+                            "points": "3,3 3,1.7",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-3.5,-1.7 3.5,-0.5",
+                            "type": "rect"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-3.5,0.5 3.5,1.7",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-3.5,-0.2 3.5,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3.5,0.2 3.5,0.2",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0,-1.1",
+                            "key": "primary",
+                            "size": 0.5,
+                            "text": "{primaryVoltage} V Y"
+                        },
+                        {
+                            "at": "0,1.1",
+                            "key": "secondary",
+                            "size": 0.5,
+                            "text": "{secondaryVoltage} V yn"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "4,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "T"
         },
         {
@@ -846,6 +1285,51 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 5.8,
+                        "width": 4.1,
+                        "x": -1.9,
+                        "y": -2.9
+                    },
+                    "shapes": [
+                        {
+                            "points": "2,-2 0.7,-2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 0.7,0",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 0.7,2",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-1.8,-2.6 0.7,2.6",
+                            "radius": 0.3,
+                            "type": "rect"
+                        },
+                        {
+                            "angle": -90,
+                            "at": "-0.55,0",
+                            "size": 0.55,
+                            "text": "1/N/PE ~ 230 V",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "2.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "X"
         },
         {
@@ -943,6 +1427,62 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2,
+                        "x": -1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.65",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.65",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 0.65,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "lamp",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "points": "-0.45,-0.45 0.45,0.45",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.45,-0.45 -0.45,0.45",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.3,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "P"
         },
         {
@@ -1140,6 +1680,110 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.2,
+                        "x": -1.1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-0.8,-0.5 0.8,0.5",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "rect"
+                        },
+                        {
+                            "pivot": "-0.8,0",
+                            "rules": [
+                                {
+                                    "base": "0,1",
+                                    "factor": "1,0",
+                                    "kind": "proportional",
+                                    "signal": "progress",
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-0.8,-0.5 0.8,0.5",
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "warn",
+                                                    "when": {
+                                                        "signal": "progress",
+                                                        "test": ">",
+                                                        "value": 0
+                                                    }
+                                                }
+                                            ],
+                                            "target": "fill"
+                                        }
+                                    ],
+                                    "stroke": "",
+                                    "type": "rect"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-0.8,-0.5 0.8,0.5",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-0.8,-0.5 -0.4,-0.5 -0.4,0.5 -0.8,0.5",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0.2,0",
+                            "key": "volt",
+                            "size": 0.45,
+                            "text": "{ratedVoltage} V"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.4,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.4,0.75",
+                            "key": "preset",
+                            "text": "{preset} s"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "K"
         },
         {
@@ -1219,6 +1863,106 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-0.6 0.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": -49,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 0.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": "0.65,1",
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 0.2,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-1,-0.35 -1.2,-0.35 -1.2,0.35 -1.4,0.35",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "S"
         },
         {
@@ -1308,6 +2052,211 @@
                     "y": 0
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 5.6,
+                        "x": -2.3,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,-2 -0.85,-0.85",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-2 0.85,-0.85",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-2,2 -0.85,0.85",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 0.85,0.85",
+                            "type": "line"
+                        },
+                        {
+                            "points": "3,0 1.2,0",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,-0.25",
+                            "bold": true,
+                            "size": 0.75,
+                            "text": "M",
+                            "type": "text"
+                        },
+                        {
+                            "at": "0,0.5",
+                            "size": 0.55,
+                            "text": "3~",
+                            "type": "text"
+                        },
+                        {
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "factor": 220,
+                                    "kind": "rate",
+                                    "signal": "speed",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "center": "0,0",
+                                    "radius": 1.5,
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "ink",
+                                                    "when": {
+                                                        "signal": "mode",
+                                                        "test": "==",
+                                                        "value": "star"
+                                                    }
+                                                }
+                                            ],
+                                            "target": "stroke"
+                                        }
+                                    ],
+                                    "start": 0,
+                                    "stroke": "",
+                                    "sweep": 68.75,
+                                    "type": "arc"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "factor": 440,
+                                    "kind": "rate",
+                                    "signal": "speed",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "center": "0,0",
+                                    "radius": 1.5,
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "ink",
+                                                    "when": {
+                                                        "signal": "mode",
+                                                        "test": "==",
+                                                        "value": "delta"
+                                                    }
+                                                }
+                                            ],
+                                            "target": "stroke"
+                                        }
+                                    ],
+                                    "start": 0,
+                                    "stroke": "",
+                                    "sweep": 68.75,
+                                    "type": "arc"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "at": "2.3,-1.3",
+                            "bold": true,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "label",
+                                            "when": {
+                                                "signal": "mode",
+                                                "test": "==",
+                                                "value": "star"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "size": 0.6,
+                            "stroke": "",
+                            "text": "Y",
+                            "type": "text"
+                        },
+                        {
+                            "at": "2.3,-1.3",
+                            "bold": true,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "label",
+                                            "when": {
+                                                "signal": "mode",
+                                                "test": "==",
+                                                "value": "delta"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "size": 0.6,
+                            "stroke": "",
+                            "text": "Δ",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "3.6,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "M"
         },
         {
@@ -1414,6 +2363,166 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 5.4,
+                        "x": -2.8,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,-2 -2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-2,2 -2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "-2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-2,0.6 -2.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 1.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "0.3,0",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "offset"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-2.3,0 1.7,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "2.9,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": ""
         },
         {
@@ -1493,6 +2602,98 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.25,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 -0.3,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-1.2,-0.35 -1.2,0.35",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "S"
         },
         {
@@ -1572,6 +2773,98 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.25,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 -0.3,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-1,-0.35 -1.2,-0.35 -1.2,0.35 -1.4,0.35",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "S"
         },
         {
@@ -1669,6 +2962,97 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.4,
+                        "x": -1.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.75",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.75",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 0.75,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,0.05",
+                            "bold": true,
+                            "size": 0.7,
+                            "text": "M",
+                            "type": "text"
+                        },
+                        {
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "factor": 380,
+                                    "kind": "rate",
+                                    "signal": "on",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "center": "0,0",
+                                    "radius": 1,
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "ink",
+                                                    "when": {
+                                                        "signal": "on"
+                                                    }
+                                                }
+                                            ],
+                                            "target": "stroke"
+                                        }
+                                    ],
+                                    "start": 0,
+                                    "stroke": "",
+                                    "sweep": 68.75,
+                                    "type": "arc"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "M"
         },
         {
@@ -1814,6 +3198,59 @@
                     "y": 4
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 9.6,
+                        "width": 4.1,
+                        "x": -1.9,
+                        "y": -4.8
+                    },
+                    "shapes": [
+                        {
+                            "points": "2,-4 0.7,-4",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-2 0.7,-2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 0.7,0",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 0.7,2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,4 0.7,4",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-1.8,-4.5 0.7,4.5",
+                            "radius": 0.3,
+                            "type": "rect"
+                        },
+                        {
+                            "angle": -90,
+                            "at": "-0.55,0",
+                            "size": 0.55,
+                            "text": "3/N/PE ~ 50 Hz  400/230 V",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "2.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "X"
         },
         {
@@ -1882,6 +3319,111 @@
                     "y": 0
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 3.7,
+                        "width": 5.6,
+                        "x": -2.3,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,-2 -0.85,-0.85",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-2 0.85,-0.85",
+                            "type": "line"
+                        },
+                        {
+                            "points": "3,0 1.2,0",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,-0.25",
+                            "bold": true,
+                            "size": 0.75,
+                            "text": "M",
+                            "type": "text"
+                        },
+                        {
+                            "at": "0,0.5",
+                            "size": 0.55,
+                            "text": "3~",
+                            "type": "text"
+                        },
+                        {
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "factor": 440,
+                                    "kind": "rate",
+                                    "signal": "speed",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "center": "0,0",
+                                    "radius": 1.5,
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "ink",
+                                                    "when": {
+                                                        "signal": "on"
+                                                    }
+                                                }
+                                            ],
+                                            "target": "stroke"
+                                        }
+                                    ],
+                                    "start": 0,
+                                    "stroke": "",
+                                    "sweep": 68.75,
+                                    "type": "arc"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "3.6,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "M"
         },
         {
@@ -1960,6 +3502,68 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-0.6 0.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": -49,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 0.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": ""
         },
         {
@@ -2157,6 +3761,110 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.2,
+                        "x": -1.1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-0.8,-0.5 0.8,0.5",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "rect"
+                        },
+                        {
+                            "pivot": "-0.8,0",
+                            "rules": [
+                                {
+                                    "base": "0,1",
+                                    "factor": "1,0",
+                                    "kind": "proportional",
+                                    "signal": "progress",
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-0.8,-0.5 0.8,0.5",
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "warn",
+                                                    "when": {
+                                                        "signal": "progress",
+                                                        "test": ">",
+                                                        "value": 0
+                                                    }
+                                                }
+                                            ],
+                                            "target": "fill"
+                                        }
+                                    ],
+                                    "stroke": "",
+                                    "type": "rect"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-0.8,-0.5 0.8,0.5",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-0.8,-0.5 -0.4,-0.5 -0.4,0.5 -0.8,0.5",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0.2,0",
+                            "key": "volt",
+                            "size": 0.45,
+                            "text": "{ratedVoltage} V"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.4,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.4,0.75",
+                            "key": "preset",
+                            "text": "{preset} s"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "K"
         },
         {
@@ -2264,6 +3972,170 @@
                     "y": 2
                 }
             ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.2,
+                        "x": -3.6,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,-2 -2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-2,2 -2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "-2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-2,0.6 -2.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 31,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 1.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-3.1,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.0625,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-3.1,0 1.7,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-2.9,-0.35 -3.1,-0.35 -3.1,0.35 -3.3,0.35",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "2.9,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
             "tagLetter": "Q"
         }
     ],

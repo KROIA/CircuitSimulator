@@ -1,0 +1,121 @@
+// @file SheetView.h
+// @brief The sheet view (05-editor-architecture, sections 8 and 9): a raster QPainter widget (D-040) that keeps pan
+// and zoom, draws one sheet with the SheetRenderer, forwards input to the active tool and answers the test hooks.
+#pragma once
+
+#include "commands/ProjectSession.h"
+#include "render/Theme.h"
+#include "simulation/Runtime.h"
+#include "ui/SheetTool.h"
+#include <QPointer>
+#include <QWidget>
+#include <optional>
+
+namespace CircuitSimulator
+{
+	// Shows one sheet of one block definition, and while simulating the frame of one instance path.
+	// Zoom 1 = 100 % = 20 px per grid. Pixels are Qt's device-independent pixels, so the high-DPI scaling of Qt
+	// makes the size DPI-aware. Wheel zoom stays within 20-300 %; fit (F) may go lower on a large sheet.
+	// The grid is hidden below 40 %, texts below 5 %. Only the region being repainted is drawn.
+	// Navigation: middle button pans, the wheel zooms around the cursor, F fits the sheet into the view.
+	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
+	{
+		Q_OBJECT
+	public:
+		static constexpr double kPixelsPerGrid = 20;
+		static constexpr double kMinZoom = 0.2;
+		static constexpr double kMaxZoom = 3;
+		static constexpr double kMinFitZoom = 0.01;
+		static constexpr double kGridMinZoom = 0.4;
+		static constexpr double kTextMinZoom = 0.05;
+		static constexpr double kWheelFactor = 1.2;	// zoom step per wheel notch
+
+		// The object name is "sheetView.<number>" (06-ui-layout, section 7).
+		explicit SheetView(int number, QWidget* parent = nullptr);
+		~SheetView() override;
+
+		// Shows `sheet` of `block` in `project`; the project must outlive the view (or the next call). Call update()
+		// after changing the project. Drops a session set before. Fits the sheet into the view.
+		void setDocument(const Project* project, const QUuid& block, Id sheet);
+		// Shows the session's project and repaints on documentChanged and framePublished; the frame is dropped when
+		// the simulation stops. A null `block` follows the session's current block and sheet. Fits the sheet.
+		void setSession(ProjectSession* session, const QUuid& block = {}, Id sheet = 0);
+		// The frame to colour from (null = edit mode) and the instance path of the block in the frame's model.
+		void setFrame(std::shared_ptr<const Frame> frame, const InstancePath& blockPath = {});
+		void setTheme(Theme::Kind theme);
+
+		const Project* project() const;
+		QUuid block() const;
+		Id sheet() const;
+
+		// Null restores the default tool (pan and zoom only). The view does not own the tool; it must outlive its
+		// time as the active tool.
+		void setTool(SheetTool* tool);
+		SheetTool& tool() const { return *m_tool; }
+		// The active tool changed its cursor or status hint.
+		void toolStateChanged();
+
+		// Pan and zoom: `origin` is the grid point at the top-left corner of the viewport.
+		double zoom() const { return m_zoom; }
+		QPointF origin() const { return m_origin; }
+		double pixelsPerGrid() const { return kPixelsPerGrid * m_zoom; }
+		// Zooms to `zoom` (clamped to 20-300 %) keeping the grid point under `anchor` (viewport) in place.
+		void setZoom(double zoom, const QPointF& anchor);
+		void setOrigin(const QPointF& origin);
+		// Fits the sheet's content into the view (zoom 100 % on an empty sheet).
+		void fit();
+
+		QPointF toGrid(const QPointF& viewport) const;
+		QPointF toViewport(const QPointF& grid) const;
+
+		// Test hooks (section 9). The viewport position of an element of the shown sheet, given by id or notation:
+		// an instance: the centre of its box; a device: its first instance on this sheet; a wire: the middle of its
+		// first segment. With `pin` (terminal designation or pin name, case-insensitive) the pin of the instance;
+		// for a device the first of its instances on this sheet with that pin. Notation: `K1`, `-k1`, `#17` and
+		// `K1.13` (= element `K1`, pin `13`). nullopt when it names nothing on this sheet. The point may lie
+		// outside the widget.
+		std::optional<QPointF> viewportPosition(Id element, const QString& pin = {}) const;
+		std::optional<QPointF> viewportPosition(const QString& notation, const QString& pin = {}) const;
+		// The topmost element (instance or wire id) at a viewport point; 0 when there is none.
+		Id elementAt(const QPointF& viewport) const;
+
+	signals:
+		// The grid point nearest to the mouse, on every change while the mouse is over the view.
+		void cursorGridPositionChanged(const QPoint& grid);
+		void zoomChanged(double zoom);
+		void statusHintChanged(const QString& hint);
+
+	protected:
+		void paintEvent(QPaintEvent* event) override;
+		void resizeEvent(QResizeEvent* event) override;
+		void mousePressEvent(QMouseEvent* event) override;
+		void mouseMoveEvent(QMouseEvent* event) override;
+		void mouseReleaseEvent(QMouseEvent* event) override;
+		void wheelEvent(QWheelEvent* event) override;
+		void keyPressEvent(QKeyEvent* event) override;
+		void keyReleaseEvent(QKeyEvent* event) override;
+
+	private:
+		const Definition* blockDefinition() const;
+		void attachSession(ProjectSession* session);
+		void requestFit();
+
+		SheetTool m_defaultTool;
+		SheetTool* m_tool = &m_defaultTool;
+		QPointer<ProjectSession> m_session;
+		std::vector<QMetaObject::Connection> m_connections;
+		const Project* m_project = nullptr;
+		QUuid m_block;	// null with a session: the session's current block and sheet
+		Id m_sheet = 0;
+		std::shared_ptr<const Frame> m_frame;
+		InstancePath m_blockPath;
+		Theme::Kind m_theme = Theme::Kind::Dark;
+
+		double m_zoom = 1;
+		QPointF m_origin;
+		bool m_fitPending = false;
+		bool m_panning = false;
+		QPointF m_panFrom;
+		QPoint m_cursorGrid;
+	};
+}

@@ -1,0 +1,395 @@
+// @file SheetView.cpp
+// @brief SheetView: pan, zoom and fit, painting through the renderer, tool forwarding and the test hooks.
+#include "ui/SheetView.h"
+#include "render/HitTest.h"
+#include "render/SheetRenderer.h"
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPaintEvent>
+#include <QWheelEvent>
+#include <algorithm>
+#include <cmath>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		constexpr double kFitMargin = 2;			// grid units around the content when fitting
+		constexpr double kHitTolerancePixels = 4;	// wires are hit within this many pixels (at least 0.3 grid)
+
+		const Instance* instanceOn(const Sheet& sheet, Id id)
+		{
+			for (const Instance& instance : sheet.instances())
+				if (instance.id() == id)
+					return &instance;
+			return nullptr;
+		}
+
+		const Wire* wireOn(const Sheet& sheet, Id id)
+		{
+			for (const Wire& wire : sheet.wires())
+				if (wire.id() == id)
+					return &wire;
+			return nullptr;
+		}
+
+		// The grid point of the pin of `instance` whose terminal designation or name is `pin` (case-insensitive).
+		std::optional<QPointF> pinOf(const Project& project, const Definition& block, const Instance& instance, const QString& pin)
+		{
+			const Definition* definition = project.definition(instance.definition);
+			if (!definition)
+				return std::nullopt;
+			for (const PinDecl& decl : definition->pins())
+				if (block.terminal(project, PinRef{ instance.id(), decl.id() }).compare(pin, Qt::CaseInsensitive) == 0
+					|| decl.name.compare(pin, Qt::CaseInsensitive) == 0)
+					return QPointF(instance.pinPosition(decl));
+			return std::nullopt;
+		}
+	}
+
+	SheetView::SheetView(int number, QWidget* parent)
+		: QWidget(parent)
+	{
+		setObjectName(QStringLiteral("sheetView.%1").arg(number));
+		setAttribute(Qt::WA_OpaquePaintEvent);	// the renderer fills every repainted pixel
+		setFocusPolicy(Qt::StrongFocus);
+		setMouseTracking(true);
+		setCursor(m_tool->cursor());
+	}
+
+	SheetView::~SheetView()
+	{
+		attachSession(nullptr);
+	}
+
+	void SheetView::setDocument(const Project* project, const QUuid& block, Id sheet)
+	{
+		attachSession(nullptr);
+		m_project = project;
+		m_block = block;
+		m_sheet = sheet;
+		m_frame.reset();
+		requestFit();
+	}
+
+	void SheetView::setSession(ProjectSession* session, const QUuid& block, Id sheet)
+	{
+		attachSession(session);
+		m_project = session ? &session->context().project : nullptr;
+		m_block = block;
+		m_sheet = sheet;
+		m_frame.reset();
+		requestFit();
+	}
+
+	void SheetView::attachSession(ProjectSession* session)
+	{
+		for (const QMetaObject::Connection& connection : m_connections)
+			disconnect(connection);
+		m_connections.clear();
+		m_session = session;
+		if (!session)
+			return;
+		m_connections.push_back(connect(session, &ProjectSession::documentChanged, this, [this]() { update(); }));
+		m_connections.push_back(connect(session, &ProjectSession::framePublished, this,
+										[this](const std::shared_ptr<const Frame>& frame) { setFrame(frame, m_blockPath); }));
+		m_connections.push_back(connect(session, &ProjectSession::modeChanged, this, [this](bool simulating)
+										{
+											if (!simulating)
+												setFrame(nullptr, m_blockPath);
+										}));
+		m_connections.push_back(connect(session, &QObject::destroyed, this, [this]() { setDocument(nullptr, {}, 0); }));
+	}
+
+	void SheetView::setFrame(std::shared_ptr<const Frame> frame, const InstancePath& blockPath)
+	{
+		m_frame = std::move(frame);
+		m_blockPath = blockPath;
+		update();
+	}
+
+	void SheetView::setTheme(Theme::Kind theme)
+	{
+		m_theme = theme;
+		update();
+	}
+
+	const Project* SheetView::project() const
+	{
+		return m_project;
+	}
+
+	QUuid SheetView::block() const
+	{
+		return m_block.isNull() && m_session ? m_session->context().block : m_block;
+	}
+
+	Id SheetView::sheet() const
+	{
+		return m_block.isNull() && m_session ? m_session->context().sheet : m_sheet;
+	}
+
+	const Definition* SheetView::blockDefinition() const
+	{
+		return m_project ? m_project->definition(block()) : nullptr;
+	}
+
+	void SheetView::setTool(SheetTool* tool)
+	{
+		SheetTool* next = tool ? tool : &m_defaultTool;
+		if (next == m_tool)
+			return;
+		m_tool->deactivate(*this);
+		m_tool = next;
+		m_tool->activate(*this);
+		toolStateChanged();
+		update();
+	}
+
+	void SheetView::toolStateChanged()
+	{
+		setCursor(m_tool->cursor());
+		emit statusHintChanged(m_tool->statusHint());
+	}
+
+	void SheetView::setZoom(double zoom, const QPointF& anchor)
+	{
+		const QPointF fixed = toGrid(anchor);
+		m_zoom = std::clamp(zoom, std::min(kMinZoom, m_zoom), kMaxZoom);	// below 20 % only after a fit
+		m_origin = fixed - anchor / pixelsPerGrid();
+		update();
+		emit zoomChanged(m_zoom);
+	}
+
+	void SheetView::setOrigin(const QPointF& origin)
+	{
+		m_origin = origin;
+		update();
+	}
+
+	void SheetView::requestFit()
+	{
+		m_fitPending = true;
+		if (!size().isEmpty())
+			fit();
+		update();
+	}
+
+	void SheetView::fit()
+	{
+		m_fitPending = false;
+		QRectF bounds;
+		const Definition* definition = blockDefinition();
+		if (const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr)
+		{
+			for (const Instance& instance : shown->instances())
+				bounds |= standInBox(*m_project, instance);
+			for (const Wire& wire : shown->wires())
+				for (const QPoint& p : wire.points)
+					bounds |= QRectF(QPointF(p), QSizeF(0.001, 0.001));
+		}
+		if (bounds.isNull() || size().isEmpty())
+		{
+			m_zoom = 1;
+			m_origin = bounds.isNull() ? QPointF() : bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid());
+		}
+		else
+		{
+			bounds.adjust(-kFitMargin, -kFitMargin, kFitMargin, kFitMargin);
+			m_zoom = std::clamp(std::min(width() / bounds.width(), height() / bounds.height()) / kPixelsPerGrid, kMinFitZoom, kMaxZoom);
+			m_origin = bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid());
+		}
+		update();
+		emit zoomChanged(m_zoom);
+	}
+
+	QPointF SheetView::toGrid(const QPointF& viewport) const
+	{
+		return m_origin + viewport / pixelsPerGrid();
+	}
+
+	QPointF SheetView::toViewport(const QPointF& grid) const
+	{
+		return (grid - m_origin) * pixelsPerGrid();
+	}
+
+	std::optional<QPointF> SheetView::viewportPosition(Id element, const QString& pin) const
+	{
+		const Definition* definition = blockDefinition();
+		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
+		if (!shown || element == 0)
+			return std::nullopt;
+
+		std::vector<const Instance*> candidates;
+		const Wire* wire = wireOn(*shown, element);
+		if (wire)
+		{
+			if (!pin.isEmpty() || wire->points.size() < 2)
+				return std::nullopt;
+			return toViewport((QPointF(wire->points[0]) + QPointF(wire->points[1])) / 2);
+		}
+		if (const Instance* single = instanceOn(*shown, element))
+			candidates.push_back(single);
+		else
+			for (const Instance& instance : shown->instances())
+				if (instance.device() == element)
+					candidates.push_back(&instance);
+
+		for (const Instance* instance : candidates)
+		{
+			if (pin.isEmpty())
+				return toViewport(standInBox(*m_project, *instance).center());
+			if (const std::optional<QPointF> position = pinOf(*m_project, *definition, *instance, pin))
+				return toViewport(*position);
+		}
+		return std::nullopt;
+	}
+
+	std::optional<QPointF> SheetView::viewportPosition(const QString& notation, const QString& pin) const
+	{
+		const Definition* definition = blockDefinition();
+		if (!definition)
+			return std::nullopt;
+		QString text = notation.startsWith(QLatin1Char('-')) ? notation.mid(1) : notation;
+		QString pinText = pin;
+		const qsizetype dot = text.indexOf(QLatin1Char('.'));
+		if (dot >= 0)
+		{
+			if (pinText.isEmpty())
+				pinText = text.mid(dot + 1);
+			text.truncate(dot);
+		}
+		if (text.startsWith(QLatin1Char('#')))
+		{
+			bool ok = false;
+			const Id id = text.mid(1).toUInt(&ok);
+			return ok ? viewportPosition(id, pinText) : std::nullopt;
+		}
+		for (const Device& device : definition->devices())
+			if (device.tag.compare(text, Qt::CaseInsensitive) == 0)
+				return viewportPosition(device.id(), pinText);
+		return std::nullopt;
+	}
+
+	Id SheetView::elementAt(const QPointF& viewport) const
+	{
+		const Definition* definition = blockDefinition();
+		if (!definition)
+			return 0;
+		const double tolerance = std::max(0.3, kHitTolerancePixels / pixelsPerGrid());
+		return CircuitSimulator::elementAt(*m_project, *definition, sheet(), toGrid(viewport), tolerance);
+	}
+
+	void SheetView::paintEvent(QPaintEvent* event)
+	{
+		CS_UI_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const Theme& theme = Theme::get(m_theme);
+		const double scale = pixelsPerGrid();
+		const QRectF dirty(event->rect());
+		const QRectF visible(toGrid(dirty.topLeft()), dirty.size() / scale);
+
+		// The renderer's convention (CircuitSimCli --bench-render): the caller maps grid units to pixels.
+		QPainter painter(this);
+		painter.scale(scale, scale);
+		painter.translate(-m_origin);
+		if (const Definition* definition = blockDefinition())
+		{
+			SheetRenderer renderer(*m_project, *definition, sheet(), theme);
+			renderer.setFrame(m_frame.get(), m_blockPath);
+			renderer.setGridVisible(m_zoom >= kGridMinZoom);
+			renderer.setTextsVisible(m_zoom >= kTextMinZoom);
+			renderer.paint(painter, visible);
+		}
+		else
+			painter.fillRect(visible, theme.bg);
+		m_tool->paintOverlay(*this, painter);
+	}
+
+	void SheetView::resizeEvent(QResizeEvent* event)
+	{
+		QWidget::resizeEvent(event);
+		if (m_fitPending && !size().isEmpty())
+			fit();
+	}
+
+	void SheetView::mousePressEvent(QMouseEvent* event)
+	{
+		if (event->button() == Qt::MiddleButton)
+		{
+			m_panning = true;
+			m_panFrom = event->position();
+			setCursor(Qt::ClosedHandCursor);
+			event->accept();
+			return;
+		}
+		if (!m_tool->mousePress(*this, event))
+			QWidget::mousePressEvent(event);
+	}
+
+	void SheetView::mouseMoveEvent(QMouseEvent* event)
+	{
+		const QPointF grid = toGrid(event->position());
+		const QPoint nearest(int(std::lround(grid.x())), int(std::lround(grid.y())));
+		if (nearest != m_cursorGrid)
+		{
+			m_cursorGrid = nearest;
+			emit cursorGridPositionChanged(nearest);
+		}
+		if (m_panning)
+		{
+			setOrigin(m_origin - (event->position() - m_panFrom) / pixelsPerGrid());
+			m_panFrom = event->position();
+			event->accept();
+			return;
+		}
+		if (!m_tool->mouseMove(*this, event))
+			QWidget::mouseMoveEvent(event);
+	}
+
+	void SheetView::mouseReleaseEvent(QMouseEvent* event)
+	{
+		if (event->button() == Qt::MiddleButton && m_panning)
+		{
+			m_panning = false;
+			setCursor(m_tool->cursor());
+			event->accept();
+			return;
+		}
+		if (!m_tool->mouseRelease(*this, event))
+			QWidget::mouseReleaseEvent(event);
+	}
+
+	void SheetView::wheelEvent(QWheelEvent* event)
+	{
+		if (m_tool->wheel(*this, event))
+			return;
+		const double notches = event->angleDelta().y() / 120.0;
+		if (notches == 0)
+		{
+			QWidget::wheelEvent(event);
+			return;
+		}
+		setZoom(m_zoom * std::pow(kWheelFactor, notches), event->position());
+		event->accept();
+	}
+
+	void SheetView::keyPressEvent(QKeyEvent* event)
+	{
+		if (m_tool->keyPress(*this, event))
+			return;
+		if (event->key() == Qt::Key_F && event->modifiers() == Qt::NoModifier)
+		{
+			fit();
+			event->accept();
+			return;
+		}
+		QWidget::keyPressEvent(event);
+	}
+
+	void SheetView::keyReleaseEvent(QKeyEvent* event)
+	{
+		if (!m_tool->keyRelease(*this, event))
+			QWidget::keyReleaseEvent(event);
+	}
+}

@@ -28,6 +28,8 @@ namespace CircuitSimulator
 		// Benchmark only (T-030): stand-ins at the web app's symbol complexity (about 8 strokes, 1 fill and 2 texts
 		// per part: five more strokes inside the box and the first pin's name) until real symbols are drawn.
 		void setBenchSymbols(bool on) { m_benchSymbols = on; }
+		// Texts (tags) can be switched off; the sheet view does so at very low zoom (T-032).
+		void setTextsVisible(bool visible) { m_textsVisible = visible; }
 
 		// Draws everything that touches `visible` (grid units).
 		void paint(QPainter& painter, const QRectF& visible) const;
@@ -41,5 +43,6 @@ namespace CircuitSimulator
 		InstancePath m_blockPath;
 		bool m_gridVisible = true;
 		bool m_benchSymbols = false;
+		bool m_textsVisible = true;
 	};
 }

@@ -1,5 +1,6 @@
 // @file TST_library.h
-// @brief Tests of the standard library and the examples (resources): parts against the web app, load and save, terminals.
+// @brief Tests of the standard library and the examples (resources): parts against the web app, load and save, terminals,
+// IEC symbols.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -169,6 +170,7 @@ public:
 		ADD_TEST(TST_library::libraryLoadSaveIsByteIdentical);
 		ADD_TEST(TST_library::examplesLoad);
 		ADD_TEST(TST_library::latchTerminalsMatchWebApp);
+		ADD_TEST(TST_library::partsHaveIecSymbols);
 	}
 
 private:
@@ -199,6 +201,22 @@ private:
 	{
 		const CircuitSimulator::ParameterDecl* decl = part ? part->parameter(key) : nullptr;
 		return decl ? decl->defaultValue : CircuitSimulator::ParameterValue(QStringLiteral("<missing>"));
+	}
+
+	// The signals the rules of `shapes` (and their groups) read, conditions included.
+	static void collectSignals(const std::vector<CircuitSimulator::SymbolShape>& shapes, QStringList& names)
+	{
+		for (const CircuitSimulator::SymbolShape& shape : shapes)
+		{
+			for (const CircuitSimulator::SymbolRule& rule : shape.rules)
+			{
+				if (!rule.signal.isEmpty())
+					names << rule.signal;
+				for (const CircuitSimulator::SymbolState& entry : rule.states)
+					names << entry.when.signal;
+			}
+			collectSignals(shape.shapes, names);
+		}
 	}
 
 	static const CircuitSimulator::ActionDecl* actionOf(const CircuitSimulator::Definition* part, const QString& key)
@@ -402,6 +420,42 @@ private:
 					shown << root->terminal(circuit, { instances[k].id(), pin.id() });
 			TEST_ASSERT_M(shown == webApp[k], "part " + std::to_string(k + 1) + ": " + shown.join(' ').toStdString());
 		}
+	}
+
+	// Every library part has an IEC symbol whose bounds hold all its pins and whose rules read only signals its behaviour sets.
+	TEST_FUNCTION(partsHaveIecSymbols)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		TEST_COMPARE(library.definitions().size(), std::size_t(21));
+		std::string problems;
+		std::size_t rules = 0;
+		for (const auto& [id, part] : library.definitions())
+		{
+			const std::string name = localized(part.name, "en").toStdString();
+			const auto iec = part.symbols.find(QStringLiteral("IEC"));
+			if (iec == part.symbols.end() || iec->second.shapes.empty())
+			{
+				problems += "\n  no IEC symbol: " + name;
+				continue;
+			}
+			const Symbol& symbol = iec->second;
+			for (const PinDecl& pin : part.pins())
+				if (!symbol.bounds.contains(QPointF(pin.position)))
+					problems += "\n  pin " + pin.name.toStdString() + " outside the bounds: " + name;
+			QStringList used;
+			collectSignals(symbol.shapes, used);
+			rules += std::size_t(used.size());
+			if (const QStringList* known = behaviourSignals(part.behaviour))
+				for (const QString& signal : used)
+					if (!known->contains(signal))
+						problems += "\n  unknown signal " + signal.toStdString() + ": " + name;
+		}
+		TEST_ASSERT_M(problems.empty(), "library symbols:" + problems);
+		TEST_ASSERT(rules > 0);
 	}
 };
 

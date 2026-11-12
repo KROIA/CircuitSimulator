@@ -5,3 +5,5 @@
 #pragma once
 
 #include "ui/MainWindow.h"
+#include "ui/SheetTool.h"
+#include "ui/SheetView.h"

@@ -274,7 +274,7 @@ namespace CircuitSimulator
 					pinNames.emplace_back(box, definition->pins().front().name);
 			}
 
-			if (const Device* device = m_block.device(instance.device()))
+			if (const Device* device = m_textsVisible ? m_block.device(instance.device()) : nullptr)
 				if (!device->tag.isEmpty())
 					tags.emplace_back(box, device->tag);
 		}

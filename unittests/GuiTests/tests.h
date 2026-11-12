@@ -4,3 +4,4 @@
 
 #include "UnitTest.h"
 #include "tests/TST_mainWindow.h"
+#include "tests/TST_sheetView.h"
