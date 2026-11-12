@@ -8,7 +8,8 @@
 
 namespace CircuitSimulator
 {
-	// Token -> colour. Dark and light are the web app's THEMES 1:1; print is light on white without the grid.
+	// Token -> colour. Dark and light are the web app's THEMES 1:1 (panel and border: its --panel and --border); print is
+	// light on white without the grid.
 	struct CIRCUIT_SIMULATOR_API Theme
 	{
 		enum class Kind
@@ -38,6 +39,8 @@ namespace CircuitSimulator
 		QColor lamp;	// lit lamp
 		QColor warn;	// warnings
 		QColor flow;	// current-flow dots
+		QColor panel;	// overlay panels on the sheet (legend)
+		QColor border;	// their outline
 		bool showGrid = true;
 
 		static const Theme& get(Kind kind);

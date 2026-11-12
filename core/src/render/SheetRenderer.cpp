@@ -1,8 +1,9 @@
 // @file SheetRenderer.cpp
 // @brief The sheet renderer: paper and grid, wires and junction dots, symbols (stand-in boxes for parts without
-// one), text fields, tags and terminal designations; and symbol thumbnails.
+// one), text fields, tags and terminal designations, simulation overlays; and symbol thumbnails.
 #include "render/SheetRenderer.h"
 #include "render/HitTest.h"
+#include "render/Overlays.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
 #include <QPainter>
@@ -12,7 +13,9 @@
 #include <map>
 #include <mutex>
 #include <numeric>
+#include <set>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace CircuitSimulator
 {
@@ -28,6 +31,10 @@ namespace CircuitSimulator
 		constexpr double kTerminalAside = 6 * kPixel;	// and beside it
 		constexpr double kSelectedWire = 4 * kPixel;	// selected wire width
 		constexpr int kBackdropAlpha = 0x2a;			// selection backdrop, as the web app's colour + '2a'
+		constexpr double kOverCurrentWidth = 6 * kPixel;	// the mark over an over-current segment
+		constexpr double kOverCurrentAlpha = 0.6;
+		constexpr double kWarningInset = 4 * kPixel;		// the warning sign: its centre from the top-right corner of the part
+		constexpr double kWarningSize = 14 * kPixel;		// its side
 
 		using GridKey = std::pair<int, int>;
 
@@ -119,23 +126,20 @@ namespace CircuitSimulator
 						m_nodes[keyOf(nodes[i].point)] = int(i);
 			}
 
-			// Edit mode: ink. Simulating: the colour of the potential label, else dead.
+			// Edit mode: ink. Simulating: the net's style (netStyle()).
 			Stroke at(const QPoint& p) const
 			{
 				if (!m_frame)
 					return { m_theme.ink };
 				const auto it = m_nodes.find(keyOf(p));
 				const ElectricalSolution* electrical = m_frame->electrical.get();
-				if (it == m_nodes.end() || !electrical || std::size_t(it->second) >= electrical->labels.size())
+				if (it == m_nodes.end() || !electrical)
 					return { m_theme.dead };
 				const std::size_t node = std::size_t(it->second);
-				QString label = electrical->labels[node];
-				if (label.isEmpty() && node < electrical->nodes.size() && electrical->nodes[node].dc > 1)
-					label = QStringLiteral("DC+");
-				const QColor colour = m_theme.potential(label);
-				if (!colour.isValid())
-					return { m_theme.dead };
-				return { colour, label == QLatin1String("PE") };
+				const QString label = node < electrical->labels.size() ? electrical->labels[node] : QString();
+				const NetworkSolver::Value potential = node < electrical->nodes.size() ? electrical->nodes[node] : NetworkSolver::Value();
+				const NetStyle style = netStyle(m_theme, label, potential, m_frame->time);
+				return { style.colour, style.pe, style.alpha };
 			}
 
 		private:
@@ -187,6 +191,19 @@ namespace CircuitSimulator
 				i = close + 1;
 			}
 			return out;
+		}
+
+		// A piece of a wire or lead and the current along it, from `from` to `to` (layer 7).
+		struct FlowPiece
+		{
+			QPointF from;
+			QPointF to;
+			NetworkSolver::Value current;
+		};
+
+		bool carries(const NetworkSolver::Value& current)
+		{
+			return std::abs(current.dc) + std::abs(current.ac) > Overlay::kFlowMinCurrent;
 		}
 
 		// An instance drawn from its symbol; its texts come in layer 6.
@@ -288,7 +305,11 @@ namespace CircuitSimulator
 			const QPointF centre(*it);
 			if (!margin.contains(centre))
 				continue;
-			painter.setBrush(potentials.at(*it).colour);
+			const Stroke style = potentials.at(*it);
+			QColor colour = style.colour;
+			if (style.alpha < 1.0)
+				colour.setAlphaF(float(colour.alphaF() * style.alpha));
+			painter.setBrush(colour);
 			painter.drawEllipse(centre, kJunctionRadius, kJunctionRadius);
 		}
 		painter.setBrush(Qt::NoBrush);
@@ -308,6 +329,29 @@ namespace CircuitSimulator
 		const QTransform base = painter.worldTransform();
 		Fonts fonts;
 
+		// Layer 7 input gathered with the symbols: the parts with an active runtime condition, the leads carrying current.
+		const RuntimeModel* model = m_frame ? m_frame->model.get() : nullptr;
+		const ElectricalSolution* electrical = m_frame ? m_frame->electrical.get() : nullptr;
+		const bool flowing = m_flowVisible && model && electrical;
+		std::set<Id> warned;
+		if (m_frame)
+			for (const Diagnostic& diagnostic : m_frame->active)
+				for (const Diagnostic::Location& location : diagnostic.locations)
+					if (location.definition == m_block.id() && location.instancePath == m_blockPath)
+						warned.insert(location.element);
+		std::vector<QRectF> warnings;
+		std::vector<FlowPiece> flow;
+		// The current into each pin of `instance` (nullptr when it has no component in the solution).
+		const auto pinCurrents = [&](const Instance& instance) -> const std::vector<NetworkSolver::Value>*
+		{
+			InstancePath path = m_blockPath;
+			path.push_back(instance.id());
+			const int component = model->component(path);
+			if (component < 0 || std::size_t(component) >= electrical->pinCurrents.size())
+				return nullptr;
+			return &electrical->pinCurrents[std::size_t(component)];
+		};
+
 		// Layer 5: symbols; parts without one as a stand-in box from the pin extents with a lead to every pin.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
 		std::vector<Placed> placed;
@@ -320,6 +364,9 @@ namespace CircuitSimulator
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
 			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
 				continue;
+			if (warned.count(instance.id()) != 0)
+				warnings.push_back(box);
+			const std::vector<NetworkSolver::Value>* currents = flowing && definition ? pinCurrents(instance) : nullptr;
 
 			if (symbol)
 			{
@@ -343,18 +390,31 @@ namespace CircuitSimulator
 				drawSymbol(painter, *symbol, context);
 				painter.restore();
 				placed.push_back({ &instance, definition, symbol });
+				// Current flows along each lead, into the part.
+				if (currents)
+					for (std::size_t k = 0; k < definition->pins().size() && k < currents->size(); ++k)
+					{
+						const PinDecl& pin = definition->pins()[k];
+						const QPointF start(instance.pinPosition(pin));
+						const QPointF end = Geometry::toSheet(instance, leadEnd(*symbol, QPointF(pin.position)));
+						if (carries((*currents)[k]) && end != start)
+							flow.push_back({ start, end, (*currents)[k] });
+					}
 				continue;
 			}
 
 			if (definition)
-				for (const PinDecl& pin : definition->pins())
+				for (std::size_t k = 0; k < definition->pins().size(); ++k)
 				{
-					const QPoint position = instance.pinPosition(pin);
+					const QPoint position = instance.pinPosition(definition->pins()[k]);
 					const QPointF end(std::clamp<double>(position.x(), box.left(), box.right()),
 									  std::clamp<double>(position.y(), box.top(), box.bottom()));
-					if (end != QPointF(position))
-						stroked(painter, potentials.at(position), m_theme,
-								[&painter, &position, &end]() { painter.drawLine(QPointF(position), end); });
+					if (end == QPointF(position))
+						continue;
+					stroked(painter, potentials.at(position), m_theme,
+							[&painter, &position, &end]() { painter.drawLine(QPointF(position), end); });
+					if (currents && k < currents->size() && carries((*currents)[k]))
+						flow.push_back({ QPointF(position), end, (*currents)[k] });
 				}
 
 			bool on = false;
@@ -462,6 +522,70 @@ namespace CircuitSimulator
 				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, at + along * kTerminalAlong + aside * kTerminalAside), name,
 								anchor, kTerminalSize, QFont::Normal, m_theme.label);
 			}
+		}
+		CS_RENDER_PROFILING_END_BLOCK;
+
+		// Layer 7: over-current marks, current flow, warning signs.
+		CS_RENDER_PROFILING_NONSCOPED_BLOCK("overlays", CS_COLOR_STAGE_2);
+		if (model && (flowing || !m_frame->overCurrentSegments.empty()))
+		{
+			std::unordered_set<Id> wires;	// the wires of this sheet
+			for (const Wire& wire : sheet->wires())
+				wires.insert(wire.id());
+			const auto onSheet = [&](const RuntimeModel::WireSegment& segment)
+			{
+				return wires.count(segment.wire) != 0 && segment.block == m_blockPath
+					&& margin.intersects(QRectF(QPointF(segment.from), QPointF(segment.to)).normalized().adjusted(0, 0, 0.001, 0.001));
+			};
+
+			QColor mark = m_theme.warn;
+			mark.setAlphaF(float(kOverCurrentAlpha));
+			painter.setPen(linePen(mark, kOverCurrentWidth));
+			for (const int index : m_frame->overCurrentSegments)
+				if (index >= 0 && std::size_t(index) < model->segments.size() && onSheet(model->segments[std::size_t(index)]))
+				{
+					const RuntimeModel::WireSegment& segment = model->segments[std::size_t(index)];
+					painter.drawLine(QPointF(segment.from), QPointF(segment.to));
+				}
+
+			if (flowing)
+			{
+				for (std::size_t i = 0; i < model->segments.size() && i < electrical->currents.size(); ++i)
+					if (carries(electrical->currents[i]) && onSheet(model->segments[i]))
+						flow.push_back({ QPointF(model->segments[i].from), QPointF(model->segments[i].to), electrical->currents[i] });
+				std::vector<QPointF> flowDots;
+				for (const FlowPiece& piece : flow)
+				{
+					const QPointF along = piece.to - piece.from;
+					const double length = std::hypot(along.x(), along.y());
+					for (double at = flowOffset(piece.current, m_frame->time); at < length; at += Overlay::kFlowGap)
+					{
+						const QPointF dot = piece.from + along * (at / length);
+						if (margin.contains(dot))
+							flowDots.push_back(dot);
+					}
+				}
+				QPen pen(m_theme.flow, 2 * Overlay::kFlowRadius);
+				pen.setCapStyle(Qt::RoundCap);
+				painter.setPen(pen);
+				painter.drawPoints(flowDots.data(), int(flowDots.size()));
+			}
+		}
+		// The web app's warning sign as a filled triangle with a "!" in the paper colour (a glyph may fall back to a colour emoji).
+		for (const QRectF& box : warnings)
+		{
+			const QPointF centre(box.right() - kWarningInset, box.top() + kWarningInset);
+			const double half = kWarningSize / 2;
+			const double height = kWarningSize * 0.866;
+			QPolygonF triangle;
+			triangle << centre + QPointF(0, -height / 2) << centre + QPointF(half, height / 2) << centre + QPointF(-half, height / 2);
+			painter.setPen(linePen(m_theme.warn, kPixel));
+			painter.setBrush(m_theme.warn);
+			painter.drawPolygon(triangle);
+			painter.setBrush(Qt::NoBrush);
+			painter.setPen(linePen(m_theme.bg, 1.6 * kPixel));
+			painter.drawLine(centre + QPointF(0, -height * 0.18), centre + QPointF(0, height * 0.14));
+			painter.drawPoint(centre + QPointF(0, height * 0.32));
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 

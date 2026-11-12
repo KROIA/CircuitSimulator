@@ -171,12 +171,13 @@ namespace CircuitSimulator
 					: m_painter(painter)
 					, m_context(context)
 					, m_theme(*context.theme)
+					, m_live(context.leads)
 				{}
 
 				// `transform` maps the shape's coordinates to symbol coordinates (the animated offset, rotation and
 				// scale of the groups around it). Geometry is mapped instead of the painter, so line widths and dashes
 				// keep their size when a group scales.
-				void draw(const SymbolShape& shape, const QTransform& transform, const Inherited& inherited, bool topLevel)
+				void draw(const SymbolShape& shape, const QTransform& transform, const Inherited& inherited)
 				{
 					if (shape.type == SymbolShape::Type::Unknown)
 						return;
@@ -257,7 +258,7 @@ namespace CircuitSimulator
 						if (fill)
 							inner.fill = fill;
 						for (const SymbolShape& child : shape.shapes)
-							draw(child, mapped, inner, false);
+							draw(child, mapped, inner);
 					}
 					else
 					{
@@ -266,14 +267,14 @@ namespace CircuitSimulator
 						if (shape.type == SymbolShape::Type::Text)
 							drawText(shape, mapped, strokeColour);
 						else
-							drawOutline(shape, mapped, strokeColour, fillColour, dashOffset, topLevel && !stroke && !inherited.stroke);
+							drawOutline(shape, mapped, strokeColour, fillColour, dashOffset, !stroke && !inherited.stroke);
 					}
 					m_painter.setOpacity(previousOpacity);
 				}
 
 			private:
 				void drawOutline(const SymbolShape& shape, const QTransform& transform, const QColor& strokeColour, const QColor& fillColour,
-								 double dashOffset, bool mayBeLead)
+								 double dashOffset, bool mayConduct)
 				{
 					const QPainterPath path = transform.map(outline(shape));
 					if (path.isEmpty())
@@ -287,15 +288,23 @@ namespace CircuitSimulator
 					}
 					m_painter.setBrush(Qt::NoBrush);
 
-					// A lead takes its net's stroke while simulating.
-					if (mayBeLead && !m_context.leads.empty()
-						&& (shape.type == SymbolShape::Type::Line || shape.type == SymbolShape::Type::Polyline) && !shape.points.empty())
-						for (const auto& [pin, lead] : m_context.leads)
-							if (same(pin, shape.points.front()) || same(pin, shape.points.back()))
+					// A lead, and a conductor touching one, takes its net's stroke while simulating.
+					if (mayConduct && !m_live.empty() && shape.stroke == QLatin1String("ink") && shape.dash.empty()
+						&& (shape.type == SymbolShape::Type::Line || (shape.type == SymbolShape::Type::Polyline && !shape.closed))
+						&& !shape.points.empty())
+					{
+						const QPointF first = transform.map(shape.points.front());
+						const QPointF last = transform.map(shape.points.back());
+						for (std::size_t i = 0; i < m_live.size(); ++i)
+							if (same(m_live[i].first, first) || same(m_live[i].first, last))
 							{
+								const Stroke lead = m_live[i].second;
 								stroked(m_painter, lead, m_theme, [this, &path]() { m_painter.drawPath(path); }, width);
+								m_live.emplace_back(first, lead);
+								m_live.emplace_back(last, lead);
 								return;
 							}
+					}
 
 					if (!strokeColour.isValid())
 						return;
@@ -342,6 +351,7 @@ namespace CircuitSimulator
 				QPainter& m_painter;
 				const SymbolContext& m_context;
 				const Theme& m_theme;
+				std::vector<std::pair<QPointF, Stroke>> m_live;	// the pins, then the ends of every line coloured so far
 				std::size_t m_rule = 0;
 			};
 		}
@@ -408,8 +418,22 @@ namespace CircuitSimulator
 		{
 			SymbolDrawer drawer(painter, context);
 			for (const SymbolShape& shape : symbol.shapes)
-				drawer.draw(shape, QTransform(), Inherited(), true);
+				drawer.draw(shape, QTransform(), Inherited());
 			painter.setBrush(Qt::NoBrush);
+		}
+
+		QPointF leadEnd(const Symbol& symbol, const QPointF& pin)
+		{
+			for (const SymbolShape& shape : symbol.shapes)
+			{
+				if ((shape.type != SymbolShape::Type::Line && shape.type != SymbolShape::Type::Polyline) || shape.points.size() < 2)
+					continue;
+				if (same(shape.points.front(), pin))
+					return shape.points[1];
+				if (same(shape.points.back(), pin))
+					return shape.points[shape.points.size() - 2];
+			}
+			return pin;
 		}
 
 		QPointF leadDirection(const Symbol& symbol, const QPointF& pin)

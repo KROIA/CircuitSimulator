@@ -21,11 +21,12 @@ namespace CircuitSimulator
 		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0, tags
 		constexpr double kTerminalSize = 9 * kPixel;	// terminal designations
 
-		// How a line is stroked: a colour, and PE's yellow dashes on top.
+		// How a line is stroked: a colour with an opacity (an AC phase's brightness), and PE's yellow dashes on top.
 		struct Stroke
 		{
 			QColor colour;
 			bool pe = false;
+			double alpha = 1.0;
 		};
 
 		QPen linePen(const QColor& colour, double width = kLineWidth);
@@ -34,7 +35,10 @@ namespace CircuitSimulator
 		template <typename Draw>
 		void stroked(QPainter& painter, const Stroke& stroke, const Theme& theme, Draw draw, double width = kLineWidth)
 		{
-			painter.setPen(linePen(stroke.colour, width));
+			QColor colour = stroke.colour;
+			if (stroke.alpha < 1.0)
+				colour.setAlphaF(float(colour.alphaF() * stroke.alpha));
+			painter.setPen(linePen(colour, width));
 			draw();
 			if (!stroke.pe)
 				return;
@@ -76,8 +80,10 @@ namespace CircuitSimulator
 			const AnimationState* animation = nullptr;	// nullptr: drawn values
 			const InstancePath* path = nullptr;		// key of the instance in `animation`
 			Id instance = 0;
-			// While simulating: pin positions (symbol coordinates) and their net stroke. A line or polyline that
-			// starts or ends on a pin is that pin's lead and takes the stroke, unless a rule drives its stroke.
+			// While simulating: pin positions (symbol coordinates) and their net stroke. A solid ink line or polyline
+			// that starts or ends on a pin is that pin's lead and takes the stroke, unless a rule drives its stroke.
+			// The stroke carries on, in drawing order, to such lines that start or end where a line coloured before
+			// ends (a contact's blade at its pivot, an NC contact's seat), also inside groups.
 			std::vector<std::pair<QPointF, Stroke>> leads;
 		};
 
@@ -88,5 +94,8 @@ namespace CircuitSimulator
 		// Unit direction from a pin into the part: along the lead that starts or ends on the pin, else towards the
 		// middle of the bounds along the main axis.
 		QPointF leadDirection(const Symbol& symbol, const QPointF& pin);
+		// The inner end of the lead (a top-level line or polyline starting or ending on `pin`): the line's other end,
+		// the polyline's next point; `pin` itself when there is no lead.
+		QPointF leadEnd(const Symbol& symbol, const QPointF& pin);
 	}
 }

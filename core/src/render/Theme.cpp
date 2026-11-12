@@ -37,6 +37,8 @@ namespace CircuitSimulator
 			t.lamp = QColor(0xffd43b);
 			t.warn = QColor(0xfab005);
 			t.flow = QColor(0xffe066);
+			t.panel = QColor(0x1d2026);
+			t.border = QColor(0x2f343d);
 			return t;
 		}
 
@@ -63,6 +65,8 @@ namespace CircuitSimulator
 			t.lamp = QColor(0xfcc419);
 			t.warn = QColor(0xf59f00);
 			t.flow = QColor(0xf08c00);
+			t.panel = QColor(0xffffff);
+			t.border = QColor(0xd8dce2);
 			return t;
 		}
 
@@ -123,7 +127,8 @@ namespace CircuitSimulator
 																			{ "l3", &Theme::l3 },	   { "n", &Theme::n },
 																			{ "peG", &Theme::peG },	   { "peY", &Theme::peY },
 																			{ "on", &Theme::on },	   { "lamp", &Theme::lamp },
-																			{ "warn", &Theme::warn },  { "flow", &Theme::flow } };
+																			{ "warn", &Theme::warn },  { "flow", &Theme::flow },
+																			{ "panel", &Theme::panel }, { "border", &Theme::border } };
 		for (const auto& [key, member] : kTokens)
 			if (name == QLatin1String(key))
 				return this->*member;

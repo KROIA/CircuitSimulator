@@ -4,11 +4,13 @@
 #pragma once
 
 #include "commands/ProjectSession.h"
+#include "commands/CommandRegistry.h"
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
 #include "ui/SheetTool.h"
 #include <QPointer>
 #include <QWidget>
+#include <functional>
 #include <optional>
 
 namespace CircuitSimulator
@@ -18,6 +20,9 @@ namespace CircuitSimulator
 	// makes the size DPI-aware. Wheel zoom stays within 20-300 %; fit (F) may go lower on a large sheet.
 	// The grid is hidden below 40 %, texts below 5 %. Only the region being repainted is drawn.
 	// Navigation: middle button pans, the wheel zooms around the cursor, F fits the sheet into the view.
+	// Simulation overlays (T-049): current-flow dots and the net colour legend in the bottom-right corner, shown only
+	// while a frame is shown and the legend is switched on. Both are on by default. The view handles no key for them:
+	// view.toggleFlow (C) and view.toggleLegend go through the window's actions (addSheetViewCommands()).
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -46,6 +51,15 @@ namespace CircuitSimulator
 		const std::shared_ptr<const Frame>& frame() const { return m_frame; }
 		void setTheme(Theme::Kind theme);
 		Theme::Kind theme() const { return m_theme; }
+
+		// Current-flow dots while simulating (view.toggleFlow, key C).
+		void setFlowVisible(bool visible);
+		bool flowVisible() const { return m_flowVisible; }
+		// The legend while simulating (view.toggleLegend).
+		void setLegendEnabled(bool enabled);
+		bool legendEnabled() const { return m_legendEnabled; }
+		// The legend is drawn: enabled and simulating (a frame is shown).
+		bool legendVisible() const { return m_legendEnabled && m_frame != nullptr; }
 
 		const Project* project() const;
 		QUuid block() const;
@@ -113,6 +127,8 @@ namespace CircuitSimulator
 		std::shared_ptr<const Frame> m_frame;
 		InstancePath m_blockPath;
 		Theme::Kind m_theme = Theme::Kind::Dark;
+		bool m_flowVisible = true;
+		bool m_legendEnabled = true;
 
 		double m_zoom = 1;
 		QPointF m_origin;
@@ -121,4 +137,11 @@ namespace CircuitSimulator
 		QPointF m_panFrom;
 		QPoint m_cursorGrid;
 	};
+
+	// Adds the overlay commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation
+	// mode). They act on `view()`, the focused sheet view, and fail with command.disabled while it is null:
+	//   view.toggleFlow {on?} -> on       current-flow dots, default shortcut C
+	//   view.toggleLegend {on?} -> on     the net colour legend while simulating
+	// Without `on` they flip the state.
+	CIRCUIT_SIMULATOR_API void addSheetViewCommands(CommandRegistry& registry, std::function<SheetView*()> view);
 }

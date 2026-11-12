@@ -181,7 +181,8 @@ namespace
 
 	// Draws the root sheet into a 1920x1080 image as a sheet view would (T-030): fit view, a 100-frame pan,
 	// zoom 25/100/300 %, and animated frames from a running simulation (all start buttons pressed, one 1 ms step per
-	// frame, the step not timed). Stand-ins at web-app symbol complexity; the grid is hidden below 40 % zoom (T-032).
+	// frame, the step not timed; current-flow dots on, T-049). Stand-ins at web-app symbol complexity; the grid is hidden
+	// below 40 % zoom (T-032).
 	// steady_clock ms per frame (painter begin to end) on stdout; the easy_profiler capture splits it per layer, under
 	// one block per scenario. `imagePath` (optional) receives the last frame.
 	int benchRender(const Project& project, const QString& name, int rungs, int frames, const QString& imagePath, QTextStream& out)
@@ -228,6 +229,7 @@ namespace
 		QImage image(kWidth, kHeight, QImage::Format_ARGB32_Premultiplied);	// the raster backing store's format
 		SheetRenderer renderer(project, block, sheetId, Theme::get(Theme::Kind::Dark));
 		renderer.setBenchSymbols(true);
+		renderer.setFlowVisible(true);	// as the sheet view while simulating (T-049); without a frame it draws nothing
 		const auto draw = [&](const View& view, const Frame* frame)
 		{
 			const double scale = kPixelsPerGrid * view.zoom;

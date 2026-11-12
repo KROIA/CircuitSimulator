@@ -104,7 +104,7 @@
                                                 "duration": 0.04,
                                                 "leave": 0.08
                                             },
-                                            "value": 31,
+                                            "value": 28.6,
                                             "when": {
                                                 "signal": "closed"
                                             }
@@ -1716,7 +1716,7 @@
                                                 "duration": 0.04,
                                                 "leave": 0.08
                                             },
-                                            "value": 31,
+                                            "value": 28.6,
                                             "when": {
                                                 "signal": "closed"
                                             }
@@ -1744,7 +1744,7 @@
                                                 "duration": 0.04,
                                                 "leave": 0.08
                                             },
-                                            "value": 31,
+                                            "value": 28.6,
                                             "when": {
                                                 "signal": "closed"
                                             }
@@ -1772,7 +1772,7 @@
                                                 "duration": 0.04,
                                                 "leave": 0.08
                                             },
-                                            "value": 31,
+                                            "value": 28.6,
                                             "when": {
                                                 "signal": "closed"
                                             }
@@ -1939,7 +1939,7 @@
                                                 "duration": 0.04,
                                                 "leave": 0.08
                                             },
-                                            "value": 31,
+                                            "value": 28.6,
                                             "when": {
                                                 "signal": "closed"
                                             }
@@ -2624,7 +2624,7 @@
                         {
                             "at": "0.2,0",
                             "key": "volt",
-                            "size": 0.45,
+                            "size": 0.4,
                             "text": "{ratedVoltage} V"
                         },
                         {

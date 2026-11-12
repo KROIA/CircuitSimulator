@@ -111,20 +111,27 @@ private:
 		const QStringList expected = { "file.open", "file.save", "file.example.latch", "file.example.stardelta", "help.about",
 									   "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror",
 									   "view.fit", "view.zoomIn", "view.zoomOut", "view.panel.library", "view.panel.properties", "view.panel.messages",
-									   "sim.start", "sim.stop", "sim.pause", "sim.step", "erc.run" };
+									   "view.toggleFlow", "view.toggleLegend", "sim.start", "sim.stop", "sim.pause", "sim.step", "erc.run" };
 		for (const QString& id : expected)
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id) != nullptr, "ribbon button " + id.toStdString());
 
-		// Every button is named "ribbon.<id>" after its action; a command's icon file exists.
+		// The overlay switches are in the Simulation tab too, named "ribbon.simulation.<id>".
+		const QStringList simulation = { "view.toggleFlow", "view.toggleLegend" };
+		for (const QString& id : simulation)
+			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.simulation.") + id) != nullptr, "simulation ribbon button " + id.toStdString());
+
+		// Every other button is named "ribbon.<id>" after its action; a command's icon file exists.
 		const QList<QToolButton*> buttons = ribbonButtons();
-		TEST_COMPARE(buttons.size(), expected.size());
+		TEST_COMPARE(buttons.size(), expected.size() + simulation.size());
 		for (QToolButton* button : buttons)
 		{
 			QAction* action = button->defaultAction();
 			TEST_ASSERT_M(action != nullptr, "button " + button->objectName().toStdString() + " has an action");
 			if (!action)
 				continue;
-			TEST_COMPARE(button->objectName(), QStringLiteral("ribbon.") + action->objectName());
+			const QString prefix = button->objectName().startsWith(QStringLiteral("ribbon.simulation.")) ? QStringLiteral("ribbon.simulation.")
+																										   : QStringLiteral("ribbon.");
+			TEST_COMPARE(button->objectName(), prefix + action->objectName());
 			TEST_ASSERT_M(!action->icon().isNull(), "icon of " + action->objectName().toStdString());
 			if (const CommandInfo* info = window.session().registry().info(action->objectName()))
 			{

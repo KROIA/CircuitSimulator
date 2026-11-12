@@ -125,6 +125,8 @@ namespace CircuitSimulator
 						 m_view->setZoom(m_view->zoom() / SheetView::kWheelFactor, QPointF(m_view->width(), m_view->height()) / 2);
 						 return success();
 					 });
+		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
+		addSheetViewCommands(registry, [this]() { return m_view; });
 
 		// English source texts; the action hub translates the titles.
 		const std::pair<const char*, const char*> panels[] = { { "library", "Library" }, { "properties", "Properties" }, { "messages", "Messages" } };
@@ -193,6 +195,11 @@ namespace CircuitSimulator
 			m_hub->setHandler(id, [this, id](bool visible) { m_hub->run(id, { { "visible", visible } }); });
 			connect(panel, &QDockWidget::visibilityChanged, m_hub, qOverload<>(&ActionHub::refresh));
 		}
+		// The overlay switches are checkable and follow the view.
+		m_hub->setCheckedState(QStringLiteral("view.toggleFlow"), [this]() { return m_view->flowVisible(); });
+		m_hub->setCheckedState(QStringLiteral("view.toggleLegend"), [this]() { return m_view->legendEnabled(); });
+		for (const QString id : { QStringLiteral("view.toggleFlow"), QStringLiteral("view.toggleLegend") })
+			m_hub->setHandler(id, [this, id](bool on) { m_hub->run(id, { { "on", on } }); });
 
 		// Shortcuts work while the ribbon tab of a button is hidden or another one is current.
 		addActions(m_hub->actions());
@@ -245,11 +252,17 @@ namespace CircuitSimulator
 
 		RibbonTab* view = addTab(QStringLiteral("view"), tr("View"));
 		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.zoomIn", "view.zoomOut" });
+		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
 		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.properties", "view.panel.messages" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
 		addButtons(new RibbonButtonGroup(tr("Run"), m_simulationTab), { "sim.start", "sim.stop", "sim.pause", "sim.step" });
 		addButtons(new RibbonButtonGroup(tr("Check"), m_simulationTab), { "erc.run" });
+		// The same overlay switches as in the View tab; the object names keep the tab apart.
+		RibbonButtonGroup* overlays = new RibbonButtonGroup(tr("Overlays"), m_simulationTab);
+		for (const char* id : { "view.toggleFlow", "view.toggleLegend" })
+			if (QAction* action = m_hub->action(QString::fromLatin1(id)))
+				(new RibbonButton(action, overlays))->setObjectName(QStringLiteral("ribbon.simulation.") + QString::fromLatin1(id));
 	}
 
 	RibbonWidget::RibbonTab* MainWindow::addTab(const QString& name, const QString& title)

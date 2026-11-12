@@ -1,6 +1,7 @@
 // @file SheetRenderer.h
 // @brief Draws one sheet with QPainter (05-editor-architecture section 7): layers 1 (paper, grid), 4 (wires,
-// junction dots), 5 (symbols with their animation values) and 6 (text fields, tags, terminal designations).
+// junction dots), 5 (symbols with their animation values), 6 (text fields, tags, terminal designations) and 7
+// (simulation overlays: over-current marks, current flow, warning markers).
 #pragma once
 
 #include "render/AnimationState.h"
@@ -30,9 +31,14 @@ namespace CircuitSimulator
 		SheetRenderer(const Project& project, const Definition& block, Id sheet, const Theme& theme);
 
 		// The frame to colour from (nullptr = edit mode) and the instance path of `block` in the frame's model.
-		// Wires and leads take the colour of their potential label, else `dead`; a stand-in box is filled with `on`
-		// while its part's `on` signal is true.
+		// Wires, junction dots and leads take their net's style (netStyle(): PE green with yellow dashes, N, M, the
+		// nearest AC phase with its brightness on the frame's time, DC +, else `dead`); a stand-in box is filled with
+		// `on` while its part's `on` signal is true. Layer 7: the frame's over-current segments are marked in `warn`
+		// and a part with an active runtime condition (overvoltage, phase missing) gets a warning sign.
 		void setFrame(const Frame* frame, const InstancePath& blockPath = {});
+		// Current-flow dots (layer 7) on the wire segments and leads that carry current, offset by flowOffset() at
+		// the frame's time. Off by default (print, export); the sheet view switches them (key C).
+		void setFlowVisible(bool visible) { m_flowVisible = visible; }
 		// The animation values to draw (kept by the view or run, updated per frame). nullptr while a frame is set:
 		// the rules are evaluated from the frame alone, without transitions and with rate rules at their drawn
 		// value (print, export, tests). Without a frame no rule is applied (edit mode).
@@ -66,6 +72,7 @@ namespace CircuitSimulator
 		bool m_benchSymbols = false;
 		bool m_textsVisible = true;
 		std::vector<Id> m_selection;
+		bool m_flowVisible = false;
 	};
 
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.

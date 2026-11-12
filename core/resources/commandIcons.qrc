@@ -28,6 +28,8 @@
         <file>icons/commands/view.panel.library.svg</file>
         <file>icons/commands/view.panel.messages.svg</file>
         <file>icons/commands/view.panel.properties.svg</file>
+        <file>icons/commands/view.toggleFlow.svg</file>
+        <file>icons/commands/view.toggleLegend.svg</file>
         <file>icons/commands/view.zoomIn.svg</file>
         <file>icons/commands/view.zoomOut.svg</file>
     </qresource>

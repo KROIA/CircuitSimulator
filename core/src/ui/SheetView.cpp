@@ -2,6 +2,7 @@
 // @brief SheetView: pan, zoom and fit, painting through the renderer, tool forwarding and the test hooks.
 #include "ui/SheetView.h"
 #include "render/HitTest.h"
+#include "render/Overlays.h"
 #include "render/SheetRenderer.h"
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -114,6 +115,18 @@ namespace CircuitSimulator
 	void SheetView::setTheme(Theme::Kind theme)
 	{
 		m_theme = theme;
+		update();
+	}
+
+	void SheetView::setFlowVisible(bool visible)
+	{
+		m_flowVisible = visible;
+		update();
+	}
+
+	void SheetView::setLegendEnabled(bool enabled)
+	{
+		m_legendEnabled = enabled;
 		update();
 	}
 
@@ -303,11 +316,17 @@ namespace CircuitSimulator
 			renderer.setTextsVisible(m_zoom >= kTextMinZoom);
 			if (m_session)
 				renderer.setSelection(m_session->context().selection);
+			renderer.setFlowVisible(m_flowVisible);
 			renderer.paint(painter, visible);
 		}
 		else
 			painter.fillRect(visible, theme.bg);
 		m_tool->paintOverlay(*this, painter);
+		if (legendVisible())
+		{
+			painter.resetTransform();
+			drawLegend(painter, QRectF(rect()), theme);
+		}
 	}
 
 	void SheetView::resizeEvent(QResizeEvent* event)
@@ -395,5 +414,43 @@ namespace CircuitSimulator
 	{
 		if (!m_tool->keyRelease(*this, event))
 			QWidget::keyReleaseEvent(event);
+	}
+
+	void addSheetViewCommands(CommandRegistry& registry, std::function<SheetView*()> view)
+	{
+		const auto enabled = [view](const CommandContext&) { return view() != nullptr; };
+		const auto toggle = [view](void (SheetView::*set)(bool), bool (SheetView::*get)() const)
+		{
+			return [view, set, get](CommandContext&, const QVariantMap& arguments)
+			{
+				SheetView* shown = view();
+				const bool on = arguments.contains(QStringLiteral("on")) ? arguments.value(QStringLiteral("on")).toBool() : !(shown->*get)();
+				(shown->*set)(on);
+				CommandResult result;
+				result.data = on;
+				return result;
+			};
+		};
+		const unsigned flags = CommandFlag::EditMode | CommandFlag::SimulationMode;
+		const ArgumentInfo on{ QStringLiteral("on"), ArgumentInfo::Type::Bool, false, QStringLiteral("Show (true) or hide (false); default: flip") };
+
+		CommandInfo flow;
+		flow.id = QStringLiteral("view.toggleFlow");
+		flow.description = QStringLiteral("Shows or hides the current-flow dots while simulating");
+		flow.arguments = { on };
+		flow.flags = flags;
+		flow.title = QStringLiteral("Current flow");
+		flow.defaultShortcut = QKeySequence(Qt::Key_C);
+		flow.icon = QStringLiteral(":/icons/commands/view.toggleFlow.svg");
+		registry.add(flow, enabled, toggle(&SheetView::setFlowVisible, &SheetView::flowVisible));
+
+		CommandInfo legend;
+		legend.id = QStringLiteral("view.toggleLegend");
+		legend.description = QStringLiteral("Shows or hides the net colour legend while simulating");
+		legend.arguments = { on };
+		legend.flags = flags;
+		legend.title = QStringLiteral("Legend");
+		legend.icon = QStringLiteral(":/icons/commands/view.toggleLegend.svg");
+		registry.add(legend, enabled, toggle(&SheetView::setLegendEnabled, &SheetView::legendEnabled));
 	}
 }
