@@ -702,6 +702,81 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ProjectNavigator</name>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Uses</source>
+        <translation>Verwendungen</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Unsupported (%1)</source>
+        <translation>Nicht unterstützt (%1)</translation>
+    </message>
+    <message>
+        <source>Sheets</source>
+        <translation>Blätter</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blöcke</translation>
+    </message>
+    <message>
+        <source>Root</source>
+        <translation>Hauptebene</translation>
+    </message>
+    <message>
+        <source>Parts in use</source>
+        <translation>Verwendete Bauteile</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Betriebsmittel</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>Made with a newer version; kept unchanged, but it cannot be opened or edited here.</source>
+        <translation>Mit einer neueren Version erstellt; bleibt unverändert erhalten, kann hier aber nicht geöffnet oder bearbeitet werden.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>New Sheet</source>
+        <translation>Neues Blatt</translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation>Neuer Block</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Umbenennen</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Where Used</source>
+        <translation>Verwendungsnachweis</translation>
+    </message>
+    <message>
+        <source>Make Local Copy</source>
+        <translation>Lokale Kopie erstellen</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ProjectSettingsDialog</name>
     <message>
         <source>Project Settings</source>

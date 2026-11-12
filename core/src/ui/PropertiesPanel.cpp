@@ -4,6 +4,7 @@
 #include "ui/PropertiesPanel.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/MessagesPanel.h"
+#include "ui/ProjectNavigator.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
 #include "model/Quantity.h"
@@ -341,11 +342,12 @@ namespace CircuitSimulator
 		const Definition* definition = project.definition(instance.definition);
 		const QString lang = uiLanguage();
 		const Device* device = block.device(instance.device());
-		QString heading = definition ? localized(definition->name, lang) : tr("Missing part");
+		// An unknown kind (T-061) is named from its raw JSON, else "Unsupported (<kind>)", and has nothing to edit.
+		QString heading = definition ? ProjectNavigator::definitionName(*definition, lang) : tr("Missing part");
 		if (device)
 			heading = device->tag + QStringLiteral(" - ") + heading;
 		m_title->setText(heading);
-		if (!definition)
+		if (!definition || definition->kind() == Definition::Kind::Unknown)
 			return;
 		QWidget* parent = form->parentWidget();
 		const Id id = instance.id();

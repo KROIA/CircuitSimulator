@@ -17,6 +17,7 @@
 #include "ui/MessagesPanel.h"
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
+#include "ui/ProjectNavigator.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/SelectTool.h"

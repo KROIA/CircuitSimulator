@@ -7,6 +7,7 @@
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
 #include "ui/LibraryPanel.h"
+#include "ui/ProjectNavigator.h"
 #include "ui/MessagesPanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
@@ -212,6 +213,7 @@ namespace CircuitSimulator
 		delete libraryDock->widget();
 		m_library = new LibraryPanel(*m_hub, libraryDock);
 		libraryDock->setWidget(m_library);
+		ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the Library (T-074)
 		setUpActions();
 		createRibbon();
 		m_focusFrame = new FocusFrame(this);
