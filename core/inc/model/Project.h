@@ -13,10 +13,11 @@ namespace CircuitSimulator
 		QString title;
 		QString author;
 		QDateTime modified;	// UTC, whole seconds; set by file.save (not by the writer), invalid = never saved
+		QJsonObject extra;	// unknown keys (T-022)
 
 		bool operator==(const ProjectProperties& other) const
 		{
-			return title == other.title && author == other.author && modified == other.modified;
+			return title == other.title && author == other.author && modified == other.modified && extra == other.extra;
 		}
 		bool operator!=(const ProjectProperties& other) const { return !(*this == other); }
 	};
@@ -32,6 +33,7 @@ namespace CircuitSimulator
 		double gridMm = 2.5;							// grid pitch on paper, 0 < gridMm <= maxGridMm
 		double simulationStepMs = 1.0;					// fixed simulation step (sim.start default), 0 < step <= maxSimulationStepMs
 		bool tagPrefixSign = true;						// tags shown with the IEC 81346 prefix sign: -Q1
+		QJsonObject extra;								// unknown keys (T-022)
 
 		static bool validGridMm(double value) { return value > 0 && value <= maxGridMm; }	// false for NaN
 		static bool validSimulationStepMs(double value) { return value > 0 && value <= maxSimulationStepMs; }
@@ -39,7 +41,7 @@ namespace CircuitSimulator
 		bool operator==(const ProjectSettings& other) const
 		{
 			return symbolStandard == other.symbolStandard && gridMm == other.gridMm && simulationStepMs == other.simulationStepMs
-				   && tagPrefixSign == other.tagPrefixSign;
+				   && tagPrefixSign == other.tagPrefixSign && extra == other.extra;
 		}
 		bool operator!=(const ProjectSettings& other) const { return !(*this == other); }
 	};
@@ -52,6 +54,7 @@ namespace CircuitSimulator
 		QUuid root;	// the top-level block definition
 		ProjectProperties properties;
 		ProjectSettings settings;
+		QJsonObject extra;	// unknown top-level keys (T-022), e.g. busTypes of a newer version
 
 		// Refused (false) when the id is null or already used.
 		bool addDefinition(const Definition& definition)

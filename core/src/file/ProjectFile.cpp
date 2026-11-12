@@ -2,7 +2,12 @@
 // @brief JSON layout of 04-file-format section 2 for everything the model holds today.
 //
 // Placeholders (04 section 5): a behaviour is kept as its key and an instance keeps the id of a missing
-// definition, so both survive load and save unchanged. Keys the model does not hold are not kept.
+// definition, so both survive load and save unchanged.
+// Unknown content (T-022): the reader notes every key it looks at; the other keys of each object it reads into a model
+// item are kept in that item's `extra` and merged back by the writer (known keys win), so a file of a newer version or
+// with plug-in data survives load and save. Not kept: unknown keys inside symbol bounds, states, conditions and
+// transitions. Objects that are maps (names, parameter values, actions, terminals, symbols by standard) have no
+// unknown keys.
 // The UI metadata of T-034 (label, unit, min, max, choices, category, categoryName, description) is optional when
 // read, so files written before it still load; the writer always writes it (min and max only when set).
 // Symbols and instance text placements (T-035) are optional when read and written only when present, so files
@@ -19,6 +24,7 @@
 #include <QLocale>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -105,13 +111,20 @@ namespace CircuitSimulator
 		}
 
 		// A JSON value with its JSON pointer, so every refusal names its position.
+		// `seen` collects the pointer of every key looked at, so the keys left over are the unknown ones (T-022).
 		struct Node
 		{
 			QJsonValue value;
 			QString path;
+			QSet<QString>* seen = nullptr;
 
-			Node operator[](const QString& key) const { return { value.toObject().value(key), path + '/' + key }; }
-			Node operator[](qsizetype index) const { return { value.toArray().at(index), path + '/' + QString::number(index) }; }
+			Node operator[](const QString& key) const
+			{
+				Node child{ value.toObject().value(key), path + '/' + key, seen };
+				seen->insert(child.path);
+				return child;
+			}
+			Node operator[](qsizetype index) const { return { value.toArray().at(index), path + '/' + QString::number(index), seen }; }
 
 			bool present() const { return !value.isUndefined(); }
 
@@ -174,6 +187,17 @@ namespace CircuitSimulator
 			}
 		};
 
+		// The keys of an object node that no reader looked at (T-022). Call it after the node's known keys are read.
+		QJsonObject extrasOf(const Node& node)
+		{
+			QJsonObject extra;
+			const QJsonObject object = node.value.toObject();
+			for (auto it = object.begin(); it != object.end(); ++it)
+				if (!node.seen->contains(node.path + '/' + it.key()))
+					extra.insert(it.key(), it.value());
+			return extra;
+		}
+
 		// The item named `text`, nullopt when the name is unknown.
 		template <typename E, std::size_t N>
 		std::optional<E> find(const std::pair<const char*, E> (&names)[N], const QString& text)
@@ -216,6 +240,7 @@ namespace CircuitSimulator
 				properties.modified = modified.toUTC();
 				properties.modified.setTime(QTime(properties.modified.time().hour(), properties.modified.time().minute(), properties.modified.time().second()));
 			}
+			properties.extra = extrasOf(node);
 			return properties;
 		}
 
@@ -245,6 +270,7 @@ namespace CircuitSimulator
 			}
 			if (node["tagPrefixSign"].present())
 				settings.tagPrefixSign = node["tagPrefixSign"].boolean();
+			settings.extra = extrasOf(node);
 			return settings;
 		}
 
@@ -286,6 +312,7 @@ namespace CircuitSimulator
 					source.key = item["key"].string();
 				if (source.kind != ActionSource::Kind::Device)
 					source.mode = item["mode"].oneOf(kModes);
+				source.extra = extrasOf(item);
 				binding.push_back(source);
 			}
 			return binding;
@@ -425,6 +452,7 @@ namespace CircuitSimulator
 				rule.factor = readSymbolValue(node["factor"], rule.target);
 			}
 			rule.transition = readTransition(node["transition"]);
+			rule.extra = extrasOf(node);
 			return rule;
 		}
 
@@ -497,6 +525,7 @@ namespace CircuitSimulator
 			const Node rules = node["rules"];
 			for (qsizetype k = 0; rules.present() && k < rules.size(); ++k)
 				shape.rules.push_back(readRule(rules[k]));
+			shape.extra = extrasOf(node);
 			return shape;
 		}
 
@@ -519,8 +548,10 @@ namespace CircuitSimulator
 				if (item["anchor"].present())
 					text.anchor = item["anchor"].oneOf(kAnchors);
 				text.size = readSize(item["size"]);
+				text.extra = extrasOf(item);
 				symbol.texts.push_back(text);
 			}
+			symbol.extra = extrasOf(node);
 			return symbol;
 		}
 
@@ -555,8 +586,9 @@ namespace CircuitSimulator
 				if (texts[key]["offset"].present())
 					text.offset = readPointF(texts[key]["offset"]);
 				text.hidden = texts[key]["hidden"].present() && texts[key]["hidden"].boolean();
+				text.extra = extrasOf(texts[key]);
 			}
-			return instance;
+			return instance;	// the caller reads id and device, then the extras
 		}
 
 		Definition readDefinition(const Node& node)
@@ -583,15 +615,18 @@ namespace CircuitSimulator
 				decl.maximum = readOptionalNumber(item["max"]);
 				const Node choices = item["choices"];
 				for (qsizetype c = 0; choices.present() && c < choices.size(); ++c)
-					decl.choices.push_back({ readValue(choices[c]["value"]), readOptionalText(choices[c]["label"]) });
+					decl.choices.push_back({ readValue(choices[c]["value"]), readOptionalText(choices[c]["label"]), extrasOf(choices[c]) });
+				decl.extra = extrasOf(item);
 				definition.parameters.push_back(decl);
 			}
 			const Node actions = node["actions"];
 			for (qsizetype k = 0; k < actions.size(); ++k)
 			{
 				const Node item = actions[k];
-				definition.actions.push_back({ item["key"].string(), readBinding(item["default"]), item["required"].boolean(),
-											   item["exposure"].oneOf(kExposures), readOptionalText(item["label"]) });
+				ActionDecl decl{ item["key"].string(), readBinding(item["default"]), item["required"].boolean(),
+								 item["exposure"].oneOf(kExposures), readOptionalText(item["label"]) };
+				decl.extra = extrasOf(item);
+				definition.actions.push_back(decl);
 			}
 
 			// The add functions refuse a used id (rule 9); that is a damaged file.
@@ -612,7 +647,9 @@ namespace CircuitSimulator
 					pin.name = item["name"].string();
 					pin.position = QPoint(item["x"].coordinate(), item["y"].coordinate());
 					pin.designation = item["designation"].string();
-					require(definition.addPin(pin, item["id"].id()), item["id"]);
+					const Id pinId = item["id"].id();
+					pin.extra = extrasOf(item);
+					require(definition.addPin(pin, pinId), item["id"]);
 				}
 			}
 			else
@@ -620,7 +657,11 @@ namespace CircuitSimulator
 				// Devices first: an instance may only be bound to a device of its block.
 				const Node devices = node["devices"];
 				for (qsizetype k = 0; k < devices.size(); ++k)
-					require(definition.addDevice(devices[k]["tag"].string(), devices[k]["id"].id()), devices[k]["id"]);
+				{
+					const Id deviceId = devices[k]["id"].id();
+					require(definition.addDevice(devices[k]["tag"].string(), deviceId), devices[k]["id"]);
+					definition.device(deviceId)->extra = extrasOf(devices[k]);
+				}
 				const Node sheets = node["sheets"];
 				for (qsizetype s = 0; s < sheets.size(); ++s)
 				{
@@ -636,17 +677,22 @@ namespace CircuitSimulator
 						const Id device = item["device"].id(0);
 						if (device != 0 && !definition.setDevice(instanceId, device))
 							refuse("file.invalid", item["device"].path);
+						definition.instance(instanceId)->extra = extrasOf(item);
 					}
 					const Node wires = sheet["wires"];
 					for (qsizetype k = 0; k < wires.size(); ++k)
 					{
 						Wire wire;
 						wire.points = readPoints(wires[k]["points"]);
-						require(definition.addWire(sheetId, wire, wires[k]["id"].id()), wires[k]["id"]);
+						const Id wireId = wires[k]["id"].id();
+						wire.extra = extrasOf(wires[k]);
+						require(definition.addWire(sheetId, wire, wireId), wires[k]["id"]);
 					}
+					definition.sheet(sheetId)->extra = extrasOf(sheet);
 				}
 			}
 			definition.setNextId(node["nextId"].id());
+			definition.extra = extrasOf(node);
 			return definition;
 		}
 
@@ -660,6 +706,15 @@ namespace CircuitSimulator
 				sorted.push_back(&item);
 			std::sort(sorted.begin(), sorted.end(), [](const auto* a, const auto* b) { return a->id() < b->id(); });
 			return sorted;
+		}
+
+		// Adds the unknown keys of a model item (T-022); a key the writer wrote already wins.
+		QJsonObject withExtras(QJsonObject object, const QJsonObject& extra)
+		{
+			for (auto it = extra.begin(); it != extra.end(); ++it)
+				if (!object.contains(it.key()))
+					object.insert(it.key(), it.value());
+			return object;
 		}
 
 		QJsonObject writeText(const LocalizedText& text)
@@ -686,7 +741,7 @@ namespace CircuitSimulator
 					object["key"] = source.key;
 				if (source.kind != ActionSource::Kind::Device)
 					object["mode"] = nameOf(kModes, source.mode);
-				array.append(object);
+				array.append(withExtras(object, source.extra));
 			}
 			return array;
 		}
@@ -765,7 +820,7 @@ namespace CircuitSimulator
 			}
 			if (rule.transition)
 				object["transition"] = writeTransition(*rule.transition);
-			return object;
+			return withExtras(object, rule.extra);
 		}
 
 		QJsonObject writeShape(const SymbolShape& shape)
@@ -845,7 +900,7 @@ namespace CircuitSimulator
 					rules.append(writeRule(rule));
 				object["rules"] = rules;
 			}
-			return object;
+			return withExtras(object, shape.extra);
 		}
 
 		QJsonObject writeSymbols(const Symbols& symbols)
@@ -864,12 +919,13 @@ namespace CircuitSimulator
 						item["anchor"] = nameOf(kAnchors, text.anchor);
 					if (text.size != 0.0)
 						item["size"] = text.size;
-					texts.append(item);
+					texts.append(withExtras(item, text.extra));
 				}
 				const QRectF& b = symbol.bounds;
-				object[standard] = QJsonObject{ { "bounds", QJsonObject{ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } } },
+				object[standard] = withExtras({ { "bounds", QJsonObject{ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } } },
 												{ "shapes", shapes },
-												{ "texts", texts } };
+												{ "texts", texts } },
+											  symbol.extra);
 			}
 			return object;
 		}
@@ -900,10 +956,10 @@ namespace CircuitSimulator
 			{
 				QJsonObject texts;
 				for (const auto& [key, text] : instance.texts)
-					texts[key] = QJsonObject{ { "offset", writePointF(text.offset) }, { "hidden", text.hidden } };
+					texts[key] = withExtras({ { "offset", writePointF(text.offset) }, { "hidden", text.hidden } }, text.extra);
 				object["texts"] = texts;
 			}
-			return object;
+			return withExtras(object, instance.extra);
 		}
 
 		QJsonObject writeDefinition(const Definition& definition)
@@ -932,16 +988,17 @@ namespace CircuitSimulator
 					parameter["max"] = *decl.maximum;
 				QJsonArray choices;
 				for (const ParameterChoice& choice : decl.choices)
-					choices.append(QJsonObject{ { "value", writeValue(choice.value) }, { "label", writeText(choice.label) } });
+					choices.append(withExtras({ { "value", writeValue(choice.value) }, { "label", writeText(choice.label) } }, choice.extra));
 				parameter["choices"] = choices;
-				parameters.append(parameter);
+				parameters.append(withExtras(parameter, decl.extra));
 			}
 			object["parameters"] = parameters;
 			QJsonArray actions;
 			for (const ActionDecl& decl : definition.actions)
-				actions.append(QJsonObject{ { "key", decl.key }, { "default", writeBinding(decl.defaultBinding) },
+				actions.append(withExtras({ { "key", decl.key }, { "default", writeBinding(decl.defaultBinding) },
 											{ "required", decl.required }, { "exposure", nameOf(kExposures, decl.exposure) },
-											{ "label", writeText(decl.label) } });
+											{ "label", writeText(decl.label) } },
+										  decl.extra));
 			object["actions"] = actions;
 
 			if (definition.kind() == Definition::Kind::Part)
@@ -950,15 +1007,16 @@ namespace CircuitSimulator
 				object["drives"] = definition.drives;
 				QJsonArray pins;
 				for (const PinDecl* pin : sortedById(definition.pins()))
-					pins.append(QJsonObject{ { "id", qint64(pin->id()) }, { "name", pin->name }, { "x", pin->position.x() },
-											 { "y", pin->position.y() }, { "designation", pin->designation } });
+					pins.append(withExtras({ { "id", qint64(pin->id()) }, { "name", pin->name }, { "x", pin->position.x() },
+											 { "y", pin->position.y() }, { "designation", pin->designation } },
+										   pin->extra));
 				object["pins"] = pins;
 			}
 			else
 			{
 				QJsonArray devices;
 				for (const Device* device : sortedById(definition.devices()))
-					devices.append(QJsonObject{ { "id", qint64(device->id()) }, { "tag", device->tag } });
+					devices.append(withExtras({ { "id", qint64(device->id()) }, { "tag", device->tag } }, device->extra));
 				object["devices"] = devices;
 				QJsonArray sheets;
 				for (const Sheet* sheet : sortedById(definition.sheets()))
@@ -968,13 +1026,13 @@ namespace CircuitSimulator
 						instances.append(writeInstance(*instance));
 					QJsonArray wires;
 					for (const Wire* wire : sortedById(sheet->wires()))
-						wires.append(QJsonObject{ { "id", qint64(wire->id()) }, { "points", writePoints(wire->points) } });
-					sheets.append(QJsonObject{ { "id", qint64(sheet->id()) }, { "name", sheet->name },
-											   { "instances", instances }, { "wires", wires } });
+						wires.append(withExtras({ { "id", qint64(wire->id()) }, { "points", writePoints(wire->points) } }, wire->extra));
+					sheets.append(withExtras({ { "id", qint64(sheet->id()) }, { "name", sheet->name }, { "instances", instances }, { "wires", wires } },
+											 sheet->extra));
 				}
 				object["sheets"] = sheets;
 			}
-			return object;
+			return withExtras(object, definition.extra);
 		}
 	}
 
@@ -994,11 +1052,13 @@ namespace CircuitSimulator
 
 		try
 		{
-			const Node root{ document.object(), QString() };
+			QSet<QString> seen;
+			const Node root{ document.object(), QString(), &seen };
 			const Node format = root["format"];
 			if (format.value.toString() != kFormatName)
 				refuse("file.wrongFormat", format.path, { format.value.toString() });
 			const Node version = root["formatVersion"];
+			root["writtenBy"];	// information only; the writer writes its own
 			if (version.integer(1, std::numeric_limits<int>::max()) > kFormatVersion)
 				refuse("file.newerVersion", version.path, { QString::number(version.value.toInteger()), root["writtenBy"].value.toString() });
 			// Older versions get their migration step (1->2, ...) here when version 2 arrives (04 section 4).
@@ -1013,6 +1073,7 @@ namespace CircuitSimulator
 			for (qsizetype k = 0; k < definitions.size(); ++k)
 				if (!loaded.addDefinition(readDefinition(definitions[k])))
 					refuse("file.invalid", definitions[k]["id"].path);
+			loaded.extra = extrasOf(root);
 			project = std::move(loaded);
 			return true;
 		}
@@ -1042,6 +1103,7 @@ namespace CircuitSimulator
 			properties["author"] = project.properties.author;
 		if (project.properties.modified.isValid())
 			properties["modified"] = project.properties.modified.toUTC().toString(Qt::ISODate);
+		properties = withExtras(properties, project.properties.extra);
 		if (!properties.isEmpty())
 			root["properties"] = properties;
 
@@ -1056,6 +1118,7 @@ namespace CircuitSimulator
 			settings["simulationStepMs"] = set.simulationStepMs;
 		if (set.tagPrefixSign != defaults.tagPrefixSign)
 			settings["tagPrefixSign"] = set.tagPrefixSign;
+		settings = withExtras(settings, set.extra);
 		if (!settings.isEmpty())
 			root["settings"] = settings;
 
@@ -1063,7 +1126,7 @@ namespace CircuitSimulator
 		for (const auto& entry : project.definitions())	// std::map: sorted by id
 			definitions.append(writeDefinition(entry.second));
 		root["definitions"] = definitions;
-		return QJsonDocument(root).toJson(QJsonDocument::Indented);
+		return QJsonDocument(withExtras(root, project.extra)).toJson(QJsonDocument::Indented);
 	}
 
 	bool loadProject(const QString& path, Project& project, Diagnostic& error)

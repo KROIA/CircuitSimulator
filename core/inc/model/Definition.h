@@ -4,6 +4,12 @@
 // Domain model: 01-domain-model.md; definition format: 02-definition-format.md sections 1-6.
 // UI metadata (labels, units, ranges, choices, category, description) per 02 sections 3, 4 and 8; symbols per 02
 // section 7 (Symbol.h). Buses, variables, block appearance and formulas come with their milestone.
+//
+// Unknown content (T-022): every object the file reader parses keeps the keys it does not know in `extra` (a newer
+// app version or a plug-in wrote them); the writer merges them back, known keys win. An empty `extra` costs one null
+// pointer. The extras belong to their element: deleting the element drops them, a C++ copy of the element (so any
+// future duplicate or paste that copies it) carries them along. An element created new (placed, drawn, or the second
+// piece of a wire split by a placed pin) starts without extras.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -54,6 +60,7 @@ namespace CircuitSimulator
 	{
 		ParameterValue value;
 		LocalizedText label;	// empty: the UI shows the value with the unit
+		QJsonObject extra;		// unknown keys (T-022)
 	};
 
 	struct ParameterDecl
@@ -66,6 +73,7 @@ namespace CircuitSimulator
 		std::optional<double> minimum;	// numbers only; nullopt = unbounded
 		std::optional<double> maximum;
 		std::vector<ParameterChoice> choices;	// suggested values; other values stay allowed
+		QJsonObject extra;						// unknown keys (T-022)
 	};
 
 	// One source of a boolean action. Variable sources come with M3, analog actions with M5.
@@ -86,6 +94,7 @@ namespace CircuitSimulator
 		Kind kind = Kind::Device;
 		QString key;			// Key only: key sequence text, e.g. "F5"
 		Mode mode = Mode::Hold;	// Mouse and Key only
+		QJsonObject extra;		// unknown keys (T-022)
 	};
 
 	// The sources of one action; the action is on while any source is on.
@@ -98,6 +107,7 @@ namespace CircuitSimulator
 		bool required = false;	// an instance without a source is an ERC error
 		Exposure exposure = Exposure::Editable;
 		LocalizedText label;
+		QJsonObject extra;	// unknown keys (T-022)
 	};
 
 	// Base of everything numbered inside a definition. Only the definition sets the id.
@@ -105,6 +115,8 @@ namespace CircuitSimulator
 	{
 	public:
 		Id id() const { return m_id; }
+
+		QJsonObject extra;	// unknown keys of the element's JSON object (T-022)
 
 	private:
 		friend class Definition;
@@ -221,6 +233,7 @@ namespace CircuitSimulator
 		LocalizedText categoryName;	// shown name of the category
 		LocalizedText description;
 		Symbols symbols;	// one symbol per standard; a block without one is drawn from its appearance
+		QJsonObject extra;	// unknown keys (T-022), e.g. busTypes or variables of a newer version
 
 		const ParameterDecl* parameter(const QString& key) const;
 
@@ -289,51 +302,51 @@ namespace CircuitSimulator
 	// Every field counts, the id counter and the order of the lists included.
 	inline bool operator==(const ParameterChoice& a, const ParameterChoice& b)
 	{
-		return std::tie(a.value, a.label) == std::tie(b.value, b.label);
+		return std::tie(a.value, a.label, a.extra) == std::tie(b.value, b.label, b.extra);
 	}
 	inline bool operator==(const ParameterDecl& a, const ParameterDecl& b)
 	{
-		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices)
-			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices);
+		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.extra)
+			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.extra);
 	}
 	inline bool operator==(const ActionSource& a, const ActionSource& b)
 	{
-		return std::tie(a.kind, a.key, a.mode) == std::tie(b.kind, b.key, b.mode);
+		return std::tie(a.kind, a.key, a.mode, a.extra) == std::tie(b.kind, b.key, b.mode, b.extra);
 	}
 	inline bool operator==(const ActionDecl& a, const ActionDecl& b)
 	{
-		return std::tie(a.key, a.defaultBinding, a.required, a.exposure, a.label)
-			== std::tie(b.key, b.defaultBinding, b.required, b.exposure, b.label);
+		return std::tie(a.key, a.defaultBinding, a.required, a.exposure, a.label, a.extra)
+			== std::tie(b.key, b.defaultBinding, b.required, b.exposure, b.label, b.extra);
 	}
 	inline bool operator==(const PinDecl& a, const PinDecl& b)
 	{
-		return a.id() == b.id() && std::tie(a.name, a.position, a.designation) == std::tie(b.name, b.position, b.designation);
+		return a.id() == b.id() && std::tie(a.name, a.position, a.designation, a.extra) == std::tie(b.name, b.position, b.designation, b.extra);
 	}
 	inline bool operator==(const Device& a, const Device& b)
 	{
-		return a.id() == b.id() && a.tag == b.tag;
+		return a.id() == b.id() && a.tag == b.tag && a.extra == b.extra;
 	}
 	inline bool operator==(const Wire& a, const Wire& b)
 	{
-		return a.id() == b.id() && a.points == b.points;
+		return a.id() == b.id() && a.points == b.points && a.extra == b.extra;
 	}
 	inline bool operator==(const Instance& a, const Instance& b)
 	{
 		return a.id() == b.id() && a.device() == b.device() && a.terminalOverrides() == b.terminalOverrides()
-			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts)
-				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts);
+			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra)
+				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra);
 	}
 	inline bool operator==(const Sheet& a, const Sheet& b)
 	{
-		return a.id() == b.id() && a.name == b.name && a.instances() == b.instances() && a.wires() == b.wires();
+		return a.id() == b.id() && a.name == b.name && a.instances() == b.instances() && a.wires() == b.wires() && a.extra == b.extra;
 	}
 	inline bool operator==(const Definition& a, const Definition& b)
 	{
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
 			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
-						   a.symbols)
+						   a.symbols, a.extra)
 				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
-							   b.symbols);
+							   b.symbols, b.extra);
 	}
 }

@@ -1,11 +1,14 @@
 // @file TST_file.h
-// @brief Tests of the file module: golden file, placeholders, refused files, atomic save with backup.
+// @brief Tests of the file module: golden file, placeholders, refused files, atomic save with backup, unknown content.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
@@ -483,6 +486,79 @@ namespace FileTestHelpers
 		return error;
 	}
 
+	// ---- unknown content (T-022) ----
+
+	// sampleProject() with everything else the reader parses: properties, settings, a symbol with a rule, a symbol
+	// text and an unknown shape, and an instance text placement.
+	inline Project richProject()
+	{
+		Project project = sampleProject();
+		project.properties.title = "Unknown content";
+		project.settings.gridMm = 5.0;
+
+		SymbolRule rule;
+		rule.states = { { SymbolCondition{ "on" }, true, std::nullopt } };
+		SymbolShape line;
+		line.points = { QPointF(0, -2), QPointF(0, 2) };
+		line.rules = { rule };
+		SymbolShape spline;
+		spline.type = SymbolShape::Type::Unknown;
+		spline.raw = QJsonObject{ { "type", "spline" }, { "points", "0,0 1,1 2,0" } };
+		Symbol symbol;
+		symbol.bounds = QRectF(-1, -2, 2, 4);
+		symbol.shapes = { line, spline };
+		symbol.texts = { SymbolText{ "tag", "{tag}", QPointF(1, 0) } };
+		project.definition(kLamp)->symbols["IEC"] = symbol;
+
+		project.definition(kRoot)->instance(5)->texts["tag"] = InstanceText{ QPointF(1, 1), true };
+		return project;
+	}
+
+	// Objects whose keys are all data (maps): not sprinkled, but their values are. Objects the reader does not keep
+	// unknown keys of (04 2b sub-objects): left alone.
+	inline bool isMap(const QString& key, const QJsonValue& value)
+	{
+		static const QStringList maps = { "name", "categoryName", "description", "label", "terminals", "symbols" };
+		static const QStringList mapsWhenObject = { "parameters", "actions", "texts" };	// arrays in definitions and symbols
+		return maps.contains(key) || (value.isObject() && mapsWhenObject.contains(key));
+	}
+	inline bool isLeftAlone(const QString& key) { return key == "bounds" || key == "states" || key == "transition"; }
+
+	// Adds "zPlugin": { "from": <JSON pointer>, ... } to every object the reader parses into a model item and
+	// collects the pointers. The value mixes JSON types so the round trip checks more than strings.
+	inline QJsonValue sprinkle(const QJsonValue& value, const QString& key, const QString& path, QStringList& marked)
+	{
+		if (isLeftAlone(key))
+			return value;
+		if (value.isArray())
+		{
+			QJsonArray array = value.toArray();
+			for (qsizetype k = 0; k < array.size(); ++k)
+				array[k] = sprinkle(array[k], QString(), path + '/' + QString::number(k), marked);
+			return array;
+		}
+		if (!value.isObject())
+			return value;
+		QJsonObject object = value.toObject();
+		for (const QString& child : object.keys())
+			object[child] = sprinkle(object[child], child, path + '/' + child, marked);
+		if (!isMap(key, value))
+		{
+			object["zPlugin"] = QJsonObject{ { "from", path }, { "list", QJsonArray{ 1.5, "two", QJsonValue::Null, false } } };
+			marked.append(path);
+		}
+		return object;
+	}
+
+	// richProject() written, with unknown keys at every level; canonical, so read and write must keep its bytes.
+	inline QByteArray sprinkledFile(QStringList& marked)
+	{
+		const QJsonObject written = QJsonDocument::fromJson(writeProject(richProject())).object();
+		return QJsonDocument(sprinkle(written, QString(), QString(), marked).toObject()).toJson(QJsonDocument::Indented);
+	}
+
+	inline QByteArray markerOf(const QString& path) { return QString("\"from\": \"%1\"").arg(path).toUtf8(); }
+
 	inline std::string firstDifference(const QByteArray& a, const QByteArray& b)
 	{
 		qsizetype k = 0;
@@ -504,6 +580,10 @@ public:
 		ADD_TEST(TST_file::placeholdersSurvive);
 		ADD_TEST(TST_file::refusedFilesNamePosition);
 		ADD_TEST(TST_file::atomicSaveWithBackup);
+		ADD_TEST(TST_file::unknownContentRoundTrips);
+		ADD_TEST(TST_file::unknownContentSurvivesEdits);
+		ADD_TEST(TST_file::deletingDropsUnknownContent);
+		ADD_TEST(TST_file::knownKeysWin);
 	}
 
 private:
@@ -662,6 +742,134 @@ private:
 		TEST_ASSERT(!loadProject(dir.filePath("missing.csim"), loaded, error));
 		TEST_ASSERT(error.code == "file.readFailed");
 		TEST_ASSERT(error.arguments.value(0) == dir.filePath("missing.csim"));
+	}
+
+	TEST_FUNCTION(unknownContentRoundTrips)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FileTestHelpers;
+
+		QStringList marked;
+		const QByteArray file = sprinkledFile(marked);
+		// Every level: top, properties, settings, definitions, parameters, choices, actions, binding sources, pins,
+		// symbols, shapes, rules, symbol texts, an unknown shape, sheets, instances, instance texts, devices, wires.
+		std::string missing;
+		for (const QString& path : { "", "/properties", "/settings", "/definitions/0", "/definitions/0/parameters/0",
+									 "/definitions/0/parameters/0/choices/0", "/definitions/2/actions/1",
+									 "/definitions/2/actions/1/default/0", "/definitions/0/pins/0", "/definitions/0/symbols/IEC",
+									 "/definitions/0/symbols/IEC/shapes/0", "/definitions/0/symbols/IEC/shapes/0/rules/0",
+									 "/definitions/0/symbols/IEC/shapes/1", "/definitions/0/symbols/IEC/texts/0", "/definitions/1",
+									 "/definitions/1/sheets/0", "/definitions/1/sheets/0/instances/1", "/definitions/1/sheets/0/instances/1/texts/tag",
+									 "/definitions/1/sheets/0/instances/0/actions/switchManual/1", "/definitions/1/devices/0",
+									 "/definitions/1/sheets/0/wires/0" })
+			if (!marked.contains(path))
+				missing += " '" + path.toStdString() + "'";
+		TEST_ASSERT_M(missing.empty(), "not sprinkled:" + missing);
+
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT_M(readProject(file, project, error), (error.code + " " + error.arguments.join(' ')).toStdString());
+		const QByteArray written = writeProject(project);
+		TEST_ASSERT_M(written == file, firstDifference(written, file));
+
+		// Stored only where there are unknown keys; the plain golden file leaves every extra empty.
+		TEST_ASSERT(!project.extra.isEmpty() && !project.definition(kRoot)->instance(5)->extra.isEmpty());
+		Project plain;
+		TEST_ASSERT(readProject(golden(), plain, error));
+		TEST_ASSERT(plain.extra.isEmpty() && plain.settings.extra.isEmpty() && plain.definition(kRoot)->extra.isEmpty());
+		TEST_ASSERT(plain.definition(kRoot)->instance(5)->extra.isEmpty() && plain.definition(kLamp)->parameters.at(0).extra.isEmpty());
+	}
+
+	TEST_FUNCTION(unknownContentSurvivesEdits)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FileTestHelpers;
+
+		QStringList marked;
+		const QByteArray file = sprinkledFile(marked);
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT(readProject(file, project, error));
+
+		// An unrelated edit: move the lamp (its attached wire follows), change a setting.
+		{
+			Transaction t(project, "move");
+			TEST_ASSERT(moveElements(t, kRoot, { 5 }, QPoint(2, 0)));
+			t.editSettings().gridMm = 2.0;
+			TEST_ASSERT(t.commit().errors.empty());
+		}
+		TEST_ASSERT(project.definition(kRoot)->instance(5)->position == QPoint(12, 14));
+
+		const QByteArray written = writeProject(project);
+		TEST_ASSERT(written != file);
+		std::string lost;
+		for (const QString& path : marked)
+			if (!written.contains(markerOf(path)))
+				lost += " '" + path.toStdString() + "'";
+		TEST_ASSERT_M(lost.empty(), "lost:" + lost);
+
+		// Saved and loaded again, nothing changes any more.
+		Project reloaded;
+		TEST_ASSERT(readProject(written, reloaded, error));
+		TEST_ASSERT(writeProject(reloaded) == written);
+	}
+
+	TEST_FUNCTION(deletingDropsUnknownContent)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FileTestHelpers;
+
+		QStringList marked;
+		const QByteArray file = sprinkledFile(marked);
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT(readProject(file, project, error));
+
+		// The placeholder instance (id 6, index 2), the second wire (id 9), device H1 (id 3) and the empty sheet "Power" (id 10).
+		{
+			Transaction t(project, "delete");
+			TEST_ASSERT(deleteElements(t, kRoot, { 6, 9, 3, 10 }));
+			TEST_ASSERT(t.commit().errors.empty());
+		}
+		const QStringList deleted = { "/definitions/1/sheets/0/instances/2", "/definitions/1/sheets/0/wires/1", "/definitions/1/devices/1",
+									  "/definitions/1/sheets/1" };
+		const QByteArray written = writeProject(project);
+		std::string wrong;
+		for (const QString& path : marked)
+		{
+			const bool gone = std::any_of(deleted.begin(), deleted.end(), [&](const QString& d) { return path == d || path.startsWith(d + '/'); });
+			if (written.contains(markerOf(path)) == gone)
+				wrong += (gone ? " kept '" : " lost '") + path.toStdString() + "'";
+		}
+		TEST_ASSERT_M(wrong.empty(), "after delete:" + wrong);
+		TEST_ASSERT(marked.contains("/definitions/1/sheets/0/instances/2/actions/open/0"));	// nested data went with its instance
+	}
+
+	TEST_FUNCTION(knownKeysWin)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FileTestHelpers;
+
+		// An extra that names a key the writer writes never replaces it, also for keys only written when not at the default.
+		Project project = sampleProject();
+		project.extra = QJsonObject{ { "root", "not a uuid" }, { "formatVersion", 99 }, { "busTypes", QJsonArray() } };
+		project.definition(kRoot)->instance(5)->extra = QJsonObject{ { "x", 1000 }, { "locked", true } };
+		const QByteArray written = writeProject(project);
+		Project loaded;
+		Diagnostic error;
+		TEST_ASSERT_M(readProject(written, loaded, error), (error.code + " " + error.arguments.join(' ')).toStdString());
+		TEST_ASSERT(loaded.root == kRoot);
+		TEST_ASSERT(loaded.extra == QJsonObject({ { "busTypes", QJsonArray() } }));
+		TEST_ASSERT(loaded.definition(kRoot)->instance(5)->position == QPoint(10, 14));
+		TEST_ASSERT(loaded.definition(kRoot)->instance(5)->extra == QJsonObject({ { "locked", true } }));
+
+		// A newer format version is refused even when everything else is readable (04 section 4, no minor versions).
+		const QByteArray newer = QString::fromUtf8(written).replace("\"formatVersion\": 1", "\"formatVersion\": 2").toUtf8();
+		TEST_ASSERT(refusal(newer).code == "file.newerVersion");
 	}
 };
 

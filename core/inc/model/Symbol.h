@@ -42,6 +42,7 @@ namespace CircuitSimulator
 		QPointF position;
 		TextAnchor anchor = TextAnchor::Center;
 		double size = 0.0;		// text height in grid units; 0 = the theme's label size
+		QJsonObject extra;		// unknown keys (T-022)
 	};
 
 	// "signal", "!signal", "signal == value", "signal > value", "signal < value". No formula language.
@@ -117,6 +118,7 @@ namespace CircuitSimulator
 		SymbolValue factor = 0.0;			// Proportional and Rate (per second)
 		std::optional<SymbolTransition> transition;
 		QJsonObject raw;					// Unknown only
+		QJsonObject extra;					// known kind: unknown keys (T-022)
 	};
 
 	// A drawn element or a group of them. The fields a type does not use stay at their defaults.
@@ -154,6 +156,7 @@ namespace CircuitSimulator
 		std::vector<SymbolShape> shapes;		// Group
 		std::vector<SymbolRule> rules;
 		QJsonObject raw;						// Unknown only
+		QJsonObject extra;						// known type: unknown keys (T-022)
 	};
 
 	// One symbol of a part or block, in one standard.
@@ -162,6 +165,7 @@ namespace CircuitSimulator
 		QRectF bounds;	// hit testing and selection highlight
 		std::vector<SymbolShape> shapes;	// drawing order
 		std::vector<SymbolText> texts;
+		QJsonObject extra;	// unknown keys (T-022)
 	};
 
 	// Standard ("IEC", "ANSI") -> symbol. A missing standard falls back to IEC.
@@ -172,11 +176,12 @@ namespace CircuitSimulator
 	{
 		QPointF offset;	// grid units on the sheet, added to the field's position
 		bool hidden = false;
+		QJsonObject extra;	// unknown keys (T-022)
 	};
 
 	inline bool operator==(const SymbolText& a, const SymbolText& b)
 	{
-		return std::tie(a.key, a.text, a.position, a.anchor, a.size) == std::tie(b.key, b.text, b.position, b.anchor, b.size);
+		return std::tie(a.key, a.text, a.position, a.anchor, a.size, a.extra) == std::tie(b.key, b.text, b.position, b.anchor, b.size, b.extra);
 	}
 	inline bool operator==(const SymbolCondition& a, const SymbolCondition& b)
 	{
@@ -192,22 +197,22 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const SymbolRule& a, const SymbolRule& b)
 	{
-		return std::tie(a.kind, a.target, a.states, a.signal, a.base, a.factor, a.transition, a.raw)
-			== std::tie(b.kind, b.target, b.states, b.signal, b.base, b.factor, b.transition, b.raw);
+		return std::tie(a.kind, a.target, a.states, a.signal, a.base, a.factor, a.transition, a.raw, a.extra)
+			== std::tie(b.kind, b.target, b.states, b.signal, b.base, b.factor, b.transition, b.raw, b.extra);
 	}
 	inline bool operator==(const SymbolShape& a, const SymbolShape& b)
 	{
 		return std::tie(a.type, a.points, a.closed, a.position, a.radius, a.startAngle, a.sweepAngle, a.text, a.anchor, a.size, a.bold,
-						a.angle, a.stroke, a.fill, a.width, a.dash, a.pivot, a.shapes, a.rules, a.raw)
+						a.angle, a.stroke, a.fill, a.width, a.dash, a.pivot, a.shapes, a.rules, a.raw, a.extra)
 			== std::tie(b.type, b.points, b.closed, b.position, b.radius, b.startAngle, b.sweepAngle, b.text, b.anchor, b.size, b.bold,
-						b.angle, b.stroke, b.fill, b.width, b.dash, b.pivot, b.shapes, b.rules, b.raw);
+						b.angle, b.stroke, b.fill, b.width, b.dash, b.pivot, b.shapes, b.rules, b.raw, b.extra);
 	}
 	inline bool operator==(const Symbol& a, const Symbol& b)
 	{
-		return std::tie(a.bounds, a.shapes, a.texts) == std::tie(b.bounds, b.shapes, b.texts);
+		return std::tie(a.bounds, a.shapes, a.texts, a.extra) == std::tie(b.bounds, b.shapes, b.texts, b.extra);
 	}
 	inline bool operator==(const InstanceText& a, const InstanceText& b)
 	{
-		return std::tie(a.offset, a.hidden) == std::tie(b.offset, b.hidden);
+		return std::tie(a.offset, a.hidden, a.extra) == std::tie(b.offset, b.hidden, b.extra);
 	}
 }
