@@ -1686,6 +1686,86 @@
         <source>Legend</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Opens a block, by definition or by instance path, at a sheet; it becomes the current location.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds an empty sheet to the current block; returns its id.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renames a sheet of the current block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deletes a sheet of the current block with its content; the last sheet stays.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Creates a block definition with one sheet and tag letter A; returns its id.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renames a block definition; the name becomes its English name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes a part or block definition from the project; refused while it is placed anywhere.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Definition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheets of a block (default: the current one): id, name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Sheets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Definitions of the project: id, kind, name, whether it is the root, and how often blocks place it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Definitions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where a definition is placed: holder block, sheet, instance, tag and instance path, once per path from the root.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where Used</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

@@ -15,8 +15,9 @@ namespace CircuitSimulator
 
 	// Owns the CommandContext and a QUndoStack and runs every command through its registry (the standard commands
 	// plus edit.undo and edit.redo). A ChangesDocument command whose result carries DefinitionChanges or a
-	// ProjectChange becomes one undo step with them and the current (block, sheet); edit.undo and edit.redo swap the
-	// snapshots back (undo removes added definitions, redo adds them again) and make that block and sheet current. file.open, file.new and
+	// ProjectChange becomes one undo step with them and the location before it (block, sheet, instance path);
+	// edit.undo and edit.redo swap the snapshots back (undo removes added definitions and puts removed ones back, redo
+	// does the reverse) and make that location current (a block that no longer exists: the root). file.open, file.new and
 	// file.close clear the stack (clean again); file.save and file.saveAs mark it clean. edit.undo and edit.redo are edit-mode commands, so undo is refused
 	// (command.disabled) while simulating.
 	// Frames: the runner's listener posts a queued call to the session's thread, at most one at a time; it emits
@@ -81,12 +82,18 @@ namespace CircuitSimulator
 		void cleanChanged(bool clean);
 		// On the session's thread; coalesced, so `frame` is the latest one, not every one.
 		void framePublished(const std::shared_ptr<const Frame>& frame);
+		// The current location (context block, sheet, instance path): after every view.open, edit.undo and edit.redo
+		// that succeeded, and after any other command that moved it (file.open, sheet.delete of the current sheet,
+		// definition.delete of the current block, ...).
+		void locationChanged(const QUuid& block, Id sheet, const InstancePath& path);
 
 	private:
 		friend class EditStep;
 		// Puts one snapshot of each change back (undo: `before`, redo: `after`), removes (undo) or adds (redo) the
-		// project's added definitions, makes (block, sheet) current and drops selected ids the block no longer has.
-		void apply(const std::vector<DefinitionChange>& changes, const ProjectChange& project, bool undo, const QUuid& block, Id sheet);
+		// project's added definitions and the reverse for its removed ones, makes (block, sheet, path) current and
+		// drops selected ids the block no longer has.
+		void apply(const std::vector<DefinitionChange>& changes, const ProjectChange& project, bool undo, const QUuid& block, Id sheet,
+				   const InstancePath& path);
 		void addUndoCommands();
 		void watchRunner();
 		void deliverFrame(const std::shared_ptr<FrameRelay>& relay);

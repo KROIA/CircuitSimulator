@@ -1686,6 +1686,86 @@
         <source>Legend</source>
         <translation>Legende</translation>
     </message>
+    <message>
+        <source>Opens a block, by definition or by instance path, at a sheet; it becomes the current location.</source>
+        <translation>Öffnet einen Block, über die Definition oder den Instanzpfad, auf einem Blatt; er wird der aktuelle Ort.</translation>
+    </message>
+    <message>
+        <source>Open Block</source>
+        <translation>Block öffnen</translation>
+    </message>
+    <message>
+        <source>Adds an empty sheet to the current block; returns its id.</source>
+        <translation>Fügt dem aktuellen Block ein leeres Blatt hinzu; gibt seine ID zurück.</translation>
+    </message>
+    <message>
+        <source>New Sheet</source>
+        <translation>Neues Blatt</translation>
+    </message>
+    <message>
+        <source>Renames a sheet of the current block.</source>
+        <translation>Benennt ein Blatt des aktuellen Blocks um.</translation>
+    </message>
+    <message>
+        <source>Rename Sheet</source>
+        <translation>Blatt umbenennen</translation>
+    </message>
+    <message>
+        <source>Deletes a sheet of the current block with its content; the last sheet stays.</source>
+        <translation>Löscht ein Blatt des aktuellen Blocks mit seinem Inhalt; das letzte Blatt bleibt.</translation>
+    </message>
+    <message>
+        <source>Delete Sheet</source>
+        <translation>Blatt löschen</translation>
+    </message>
+    <message>
+        <source>Creates a block definition with one sheet and tag letter A; returns its id.</source>
+        <translation>Erstellt eine Blockdefinition mit einem Blatt und dem Kennbuchstaben A; gibt ihre ID zurück.</translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation>Neuer Block</translation>
+    </message>
+    <message>
+        <source>Renames a block definition; the name becomes its English name.</source>
+        <translation>Benennt eine Blockdefinition um; der Name wird ihr englischer Name.</translation>
+    </message>
+    <message>
+        <source>Rename Block</source>
+        <translation>Block umbenennen</translation>
+    </message>
+    <message>
+        <source>Removes a part or block definition from the project; refused while it is placed anywhere.</source>
+        <translation>Entfernt eine Bauteil- oder Blockdefinition aus dem Projekt; abgelehnt, solange sie irgendwo platziert ist.</translation>
+    </message>
+    <message>
+        <source>Delete Definition</source>
+        <translation>Definition löschen</translation>
+    </message>
+    <message>
+        <source>Sheets of a block (default: the current one): id, name.</source>
+        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name.</translation>
+    </message>
+    <message>
+        <source>List Sheets</source>
+        <translation>Blätter auflisten</translation>
+    </message>
+    <message>
+        <source>Definitions of the project: id, kind, name, whether it is the root, and how often blocks place it.</source>
+        <translation>Definitionen des Projekts: ID, Art, Name, ob sie der Hauptblock ist und wie oft Blöcke sie platzieren.</translation>
+    </message>
+    <message>
+        <source>List Definitions</source>
+        <translation>Definitionen auflisten</translation>
+    </message>
+    <message>
+        <source>Where a definition is placed: holder block, sheet, instance, tag and instance path, once per path from the root.</source>
+        <translation>Wo eine Definition platziert ist: enthaltender Block, Blatt, Instanz, Kennzeichen und Instanzpfad, einmal je Pfad vom Hauptblock.</translation>
+    </message>
+    <message>
+        <source>Where Used</source>
+        <translation>Verwendungsnachweis</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

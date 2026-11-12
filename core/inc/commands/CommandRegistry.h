@@ -7,6 +7,7 @@
 #include "edit/Transaction.h"
 #include "model/Diagnostic.h"
 #include "model/Project.h"
+#include "simulation/Compile.h"
 #include "simulation/SimulationRunner.h"
 #include <QKeySequence>
 #include <QPoint>
@@ -70,6 +71,9 @@ namespace CircuitSimulator
 		QString path;		// file of the project; empty = never saved
 		QUuid block;		// the block being edited; the root after file.open
 		Id sheet = 0;		// the current sheet; the block's first after file.open
+		// The block instances from the root down to the viewed instance of `block` (view.open): empty for the root,
+		// and for a block that is not the root it means no instance (no live values). Cleared by file.open.
+		InstancePath instancePath;
 		std::unique_ptr<SimulationRunner> runner;	// simulation mode while set (sim.start)
 		std::vector<Diagnostic> findings;			// ERC findings of the compile at sim.start
 		// Set by the focused view before each run (05 section 2). Commands run without `elements` (`instance`,
@@ -88,7 +92,7 @@ namespace CircuitSimulator
 		std::vector<Diagnostic> diagnostics;	// why it failed, or the findings of a query
 		QVariant data;							// query result, new element id, ...
 		std::vector<DefinitionChange> changes;	// what a committed edit changed; ProjectSession makes it an undo step
-		ProjectChange project;					// the project-level part of it (added definitions)
+		ProjectChange project;					// the project-level part of it (added and removed definitions, ...)
 	};
 
 	class CIRCUIT_SIMULATOR_API CommandRegistry
@@ -151,6 +155,8 @@ namespace CircuitSimulator
 	//   query.parts  query.devices  query.diagnostics -> lines  query.signal {signal} -> value
 	//   query.speed -> {speed, reached, running}
 	//   query.project -> {id, properties {title, author, modified}, settings {symbolStandard, gridMm, simulationStepMs, tagPrefixSign}}
+	// and the navigation and structure commands of commands/BlockCommands.cpp (view.open, sheet.*, block.*,
+	// definition.delete, query.sheets, query.definitions, query.whereUsed; documented in its header).
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".

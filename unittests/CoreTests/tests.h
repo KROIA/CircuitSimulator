@@ -8,6 +8,7 @@
 #include "tests/TST_autosave.h"
 #include "tests/TST_behaviours.h"
 #include "tests/TST_binding.h"
+#include "tests/TST_blockCommands.h"
 #include "tests/TST_commands.h"
 #include "tests/TST_compile.h"
 #include "tests/TST_definitionMetadata.h"

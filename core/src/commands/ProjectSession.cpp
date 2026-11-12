@@ -20,20 +20,21 @@ namespace CircuitSimulator
 	{
 	public:
 		EditStep(ProjectSession& session, const QString& label, std::vector<DefinitionChange> changes, ProjectChange project, const QUuid& block,
-				 Id sheet)
+				 Id sheet, InstancePath path)
 			: QUndoCommand(label)
 			, m_session(session)
 			, m_changes(std::move(changes))
 			, m_project(std::move(project))
 			, m_block(block)
 			, m_sheet(sheet)
+			, m_path(std::move(path))
 		{}
 
-		void undo() override { m_session.apply(m_changes, m_project, true, m_block, m_sheet); }
+		void undo() override { m_session.apply(m_changes, m_project, true, m_block, m_sheet, m_path); }
 		void redo() override
 		{
 			if (m_pushed)
-				m_session.apply(m_changes, m_project, false, m_block, m_sheet);
+				m_session.apply(m_changes, m_project, false, m_block, m_sheet, m_path);
 			m_pushed = true;
 		}
 
@@ -43,6 +44,7 @@ namespace CircuitSimulator
 		ProjectChange m_project;
 		QUuid m_block;
 		Id m_sheet;
+		InstancePath m_path;
 		bool m_pushed = false;
 	};
 
@@ -71,6 +73,7 @@ namespace CircuitSimulator
 		const SimulationRunner* runnerBefore = m_context.runner.get();
 		const QUuid block = m_context.block;
 		const Id sheet = m_context.sheet;
+		const InstancePath path = m_context.instancePath;
 		const std::vector<Id> selection = m_context.selection;
 
 		CommandResult result = m_registry.run(id, m_context, args);
@@ -96,7 +99,9 @@ namespace CircuitSimulator
 				changed.append(change.after.id());
 			for (const Definition& added : result.project.added)
 				changed.append(added.id());
-			m_undoStack.push(new EditStep(*this, id, std::move(result.changes), std::move(result.project), block, sheet));
+			for (const Definition& removed : result.project.removed)
+				changed.append(removed.id());
+			m_undoStack.push(new EditStep(*this, id, std::move(result.changes), std::move(result.project), block, sheet, path));
 			result.changes.clear();
 			result.project = {};
 			emit documentChanged(changed);
@@ -105,6 +110,9 @@ namespace CircuitSimulator
 			emit modeChanged(m_context.simulating());
 		if (m_context.selection != selection)	// file.open, edit.delete, undo and redo drop ids
 			emit selectionChanged();
+		const bool navigated = result.ok && (id == QLatin1String("view.open") || id == QLatin1String("edit.undo") || id == QLatin1String("edit.redo"));
+		if (navigated || m_context.block != block || m_context.sheet != sheet || m_context.instancePath != path)
+			emit locationChanged(m_context.block, m_context.sheet, m_context.instancePath);
 		emit commandFinished(id, result.ok);
 		return result;
 	}
@@ -116,13 +124,14 @@ namespace CircuitSimulator
 			m_undoStack.setUndoLimit(limit);
 	}
 
-	void ProjectSession::apply(const std::vector<DefinitionChange>& changes, const ProjectChange& project, bool undo, const QUuid& block, Id sheet)
+	void ProjectSession::apply(const std::vector<DefinitionChange>& changes, const ProjectChange& project, bool undo, const QUuid& block, Id sheet,
+							   const InstancePath& path)
 	{
 		QList<QUuid> changed;
-		// Redo adds the definitions before the changes that place them; undo removes them after.
-		if (!undo)
-			for (const Definition& added : project.added)
-				m_context.project.addDefinition(added);
+		// Redo adds the definitions before the changes that place them; undo removes them after. Removed definitions
+		// the other way round: undo puts them back first, redo removes them last.
+		for (const Definition& definition : undo ? project.removed : project.added)
+			m_context.project.addDefinition(definition);
 		for (const DefinitionChange& change : changes)
 		{
 			const Definition& snapshot = undo ? change.before : change.after;
@@ -130,12 +139,12 @@ namespace CircuitSimulator
 				*definition = snapshot;
 			changed.append(snapshot.id());
 		}
+		for (const Definition& definition : undo ? project.added : project.removed)
+			m_context.project.removeDefinition(definition.id());
 		for (const Definition& added : project.added)
-		{
-			if (undo)
-				m_context.project.removeDefinition(added.id());
 			changed.append(added.id());
-		}
+		for (const Definition& removed : project.removed)
+			changed.append(removed.id());
 		if (project.properties)
 		{
 			const QDateTime modified = m_context.project.properties.modified;	// belongs to the last save, not to the edit
@@ -146,7 +155,16 @@ namespace CircuitSimulator
 			m_context.project.settings = undo ? project.settings->before : project.settings->after;
 		m_context.block = block;
 		m_context.sheet = sheet;
+		m_context.instancePath = path;
 		const Definition* current = m_context.project.definition(block);
+		if (!current)	// redo of a definition.delete made while it was current
+		{
+			m_context.block = m_context.project.root;
+			m_context.instancePath.clear();
+			current = m_context.project.definition(m_context.block);
+		}
+		if (current && !current->sheet(m_context.sheet))
+			m_context.sheet = current->sheets().empty() ? 0 : current->sheets().front().id();
 		std::vector<Id>& selection = m_context.selection;
 		selection.erase(std::remove_if(selection.begin(), selection.end(),
 									   [current](Id id) { return !current || (!current->instance(id) && !current->wire(id)); }),

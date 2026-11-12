@@ -15,10 +15,11 @@ namespace CircuitSimulator
 		Definition after;
 	};
 
-	// The project-level snapshot unit (05 section 3): the added definitions, the properties and the settings. Bus
-	// types join it with their milestone. Undo removes the added definitions and puts back the properties and settings
-	// before; redo adds the definitions back and puts back the ones after. The modified date is not part of an edit: it
-	// belongs to the last save, so undo and redo keep the current one.
+	// The project-level snapshot unit (05 section 3): the added and removed definitions, the properties and the
+	// settings. Bus types join it with their milestone. Undo removes the added definitions, puts the removed ones back
+	// and puts back the properties and settings before; redo adds the definitions back, removes the removed ones again
+	// and puts back the ones after. The modified date is not part of an edit: it belongs to the last save, so undo and
+	// redo keep the current one.
 	struct ProjectChange
 	{
 		template<typename T>
@@ -29,21 +30,23 @@ namespace CircuitSimulator
 		};
 
 		std::vector<Definition> added;	// as committed, in the order they were added
+		std::vector<Definition> removed;	// as they were before the transaction, in the order they were removed
 		std::optional<Swap<ProjectProperties>> properties;	// set when they changed
 		std::optional<Swap<ProjectSettings>> settings;		// set when they changed
 
-		bool empty() const { return added.empty() && !properties && !settings; }
+		bool empty() const { return added.empty() && removed.empty() && !properties && !settings; }
 	};
 
 	struct CommitResult
 	{
 		std::vector<DefinitionChange> changes;	// one per definition the transaction changed (touched but equal: none)
-		ProjectChange project;					// added definitions are here, not in `changes`
+		ProjectChange project;					// added and removed definitions are here, not in `changes`
 		std::vector<Diagnostic> errors;			// violated hard invariants; the transaction was rolled back
 	};
 
 	// Begin with a label, change, then commit or roll back. On first access the transaction keeps a copy of the
-	// definition it changes; roll back puts the copies back and removes the definitions it added. Destroying an open transaction rolls it back.
+	// definition it changes; roll back puts the copies back, removes the definitions it added and puts back the ones it
+	// removed. Destroying an open transaction rolls it back.
 	// After commit or roll back the transaction is empty; a later edit() starts a new one under the same label.
 	class CIRCUIT_SIMULATOR_API Transaction
 	{
@@ -63,13 +66,17 @@ namespace CircuitSimulator
 		Definition* edit(const QUuid& definition);
 		// Adds a definition to the project (the project-level unit). Refused (false) for a null or used id.
 		bool addDefinition(const Definition& definition);
+		// Removes a definition from the project (the project-level unit); instances of it become placeholders, so
+		// callers check its uses first. Refused (false) when the project has no such definition. Removing one the
+		// transaction added cancels the add.
+		bool removeDefinition(const QUuid& definition);
 		// The project's properties and settings to change (the project-level unit); the first access keeps a copy.
 		ProjectProperties& editProperties();
 		ProjectSettings& editSettings();
 
 		// Checks the hard invariants that the model cannot check on its own (a definition never contains itself).
 		// A violation rolls back and returns the errors; otherwise returns the before/after pair of every touched definition
-		// and the added definitions, properties and settings.
+		// and the added and removed definitions, properties and settings.
 		CommitResult commit();
 		void rollBack();
 
@@ -83,6 +90,7 @@ namespace CircuitSimulator
 		QString m_label;
 		std::map<QUuid, Definition> m_before;
 		std::vector<QUuid> m_added;
+		std::vector<Definition> m_removed;	// as before the transaction
 		std::optional<ProjectProperties> m_propertiesBefore;
 		std::optional<ProjectSettings> m_settingsBefore;
 		std::optional<Diagnostic> m_refusal;

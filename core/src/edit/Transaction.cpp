@@ -1,6 +1,7 @@
 // @file Transaction.cpp
 // @brief Snapshots, commit with the invariant check, roll back.
 #include "edit/Transaction.h"
+#include <algorithm>
 #include <set>
 
 namespace CircuitSimulator
@@ -42,6 +43,27 @@ namespace CircuitSimulator
 			return false;
 		m_added.push_back(definition.id());
 		return true;
+	}
+
+	bool Transaction::removeDefinition(const QUuid& definition)
+	{
+		const Definition* target = m_project.definition(definition);
+		if (!target)
+			return false;
+		const auto added = std::find(m_added.begin(), m_added.end(), definition);
+		if (added != m_added.end())
+		{
+			m_added.erase(added);
+			m_before.erase(definition);
+		}
+		else
+		{
+			const auto before = m_before.find(definition);
+			m_removed.push_back(before != m_before.end() ? std::move(before->second) : *target);
+			if (before != m_before.end())
+				m_before.erase(before);
+		}
+		return m_project.removeDefinition(definition);
 	}
 
 	ProjectProperties& Transaction::editProperties()
@@ -90,6 +112,7 @@ namespace CircuitSimulator
 			result.project.added.push_back(*m_project.definition(id));
 			m_before.erase(id);	// edited after adding: the added snapshot holds it
 		}
+		result.project.removed = std::move(m_removed);
 		for (auto& [id, before] : m_before)
 		{
 			const Definition& after = *m_project.definition(id);
@@ -102,6 +125,7 @@ namespace CircuitSimulator
 			result.project.settings = ProjectChange::Swap<ProjectSettings>{ *m_settingsBefore, m_project.settings };
 		m_before.clear();
 		m_added.clear();
+		m_removed.clear();
 		m_propertiesBefore.reset();
 		m_settingsBefore.reset();
 		return result;
@@ -125,12 +149,15 @@ namespace CircuitSimulator
 		}
 		for (auto& [id, before] : m_before)
 			*m_project.definition(id) = std::move(before);
+		for (const Definition& removed : m_removed)
+			m_project.addDefinition(removed);
 		if (m_propertiesBefore)
 			m_project.properties = *m_propertiesBefore;
 		if (m_settingsBefore)
 			m_project.settings = *m_settingsBefore;
 		m_before.clear();
 		m_added.clear();
+		m_removed.clear();
 		m_propertiesBefore.reset();
 		m_settingsBefore.reset();
 	}
