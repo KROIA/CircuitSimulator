@@ -514,64 +514,68 @@ namespace CircuitSimulator
 			drawUprightText(painter, fonts, base, QPointF(box.left() - kTagGap, box.top()), name, TextAnchor::Right, kTerminalSize,
 							QFont::Normal, m_theme.label);
 
-		// Symbols: text fields, the tag when no field shows it, terminal designations beside the leads.
-		std::map<Id, std::map<PinRef, QString>> deviceTerminals;
-		for (const Placed& part : placed)
+		// Symbols: text fields, the tag when no field shows it, terminal designations beside the leads; none below the
+		// text zoom, like the stand-in tags (T-059: laid out at sub-pixel size they cost most of a zoomed-out frame).
+		if (m_textsVisible)
 		{
-			const Instance& instance = *part.instance;
-			const int turns = quarterTurns(instance);
-			const Device* device = m_block.device(instance.device());
-			const bool unboundContact = isUnboundFollower(m_project, instance);	// "unbound" in `warn` where the tag goes
-
-			bool tagShown = false;
-			for (const SymbolText& field : part.symbol->texts)
+			std::map<Id, std::map<PinRef, QString>> deviceTerminals;
+			for (const Placed& part : placed)
 			{
-				const bool tagField = field.text.contains(QLatin1String("{tag}"));
-				tagShown = tagShown || tagField;
-				QPointF offset;
-				const auto placement = instance.texts.find(field.key);
-				if (placement != instance.texts.end())
+				const Instance& instance = *part.instance;
+				const int turns = quarterTurns(instance);
+				const Device* device = m_block.device(instance.device());
+				const bool unboundContact = isUnboundFollower(m_project, instance);	// "unbound" in `warn` where the tag goes
+
+				bool tagShown = false;
+				for (const SymbolText& field : part.symbol->texts)
 				{
-					if (placement->second.hidden)
+					const bool tagField = field.text.contains(QLatin1String("{tag}"));
+					tagShown = tagShown || tagField;
+					QPointF offset;
+					const auto placement = instance.texts.find(field.key);
+					if (placement != instance.texts.end())
+					{
+						if (placement->second.hidden)
+							continue;
+						offset = placement->second.offset;
+					}
+					const bool markUnbound = unboundContact && tagField;
+					const QString text = markUnbound ? unboundText() : instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath).trimmed();
+					drawUprightText(painter, fonts, base, Geometry::toSheet(instance, field.position) + offset, text,
+									orientAnchor(field.anchor, turns, instance.mirrored), field.size > 0 ? field.size : kLabelSize,
+									QFont::DemiBold, markUnbound ? m_theme.warn : m_theme.label);
+				}
+				if (!tagShown && ((device && !device->tag.isEmpty()) || unboundContact))
+					drawUprightText(painter, fonts, base, Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0)),
+									unboundContact ? unboundText() : device->tag, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
+									QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label);
+
+				// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
+				// aligned away from the lead.
+				for (const PinDecl& pin : part.definition->pins())
+				{
+					QString name;
+					if (instance.device() != 0)
+					{
+						auto terminals = deviceTerminals.find(instance.device());
+						if (terminals == deviceTerminals.end())
+							terminals = deviceTerminals.emplace(instance.device(), m_block.terminals(m_project, instance.device())).first;
+						const auto it = terminals->second.find({ instance.id(), pin.id() });
+						if (it != terminals->second.end())
+							name = it->second;
+					}
+					else
+						name = m_block.terminal(m_project, { instance.id(), pin.id() });
+					if (name.isEmpty())
 						continue;
-					offset = placement->second.offset;
+					const QPointF at(pin.position);
+					const QPointF along = leadDirection(*part.symbol, at);
+					const QPointF aside(-std::abs(along.y()), -std::abs(along.x()));
+					const double side = (Geometry::toSheet(instance, aside) - QPointF(instance.position)).x();
+					const TextAnchor anchor = side < -0.3 ? TextAnchor::Right : side > 0.3 ? TextAnchor::Left : TextAnchor::Center;
+					drawUprightText(painter, fonts, base, Geometry::toSheet(instance, at + along * kTerminalAlong + aside * kTerminalAside), name,
+									anchor, kTerminalSize, QFont::Normal, m_theme.label);
 				}
-				const bool markUnbound = unboundContact && tagField;
-				const QString text = markUnbound ? unboundText() : instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath).trimmed();
-				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, field.position) + offset, text,
-								orientAnchor(field.anchor, turns, instance.mirrored), field.size > 0 ? field.size : kLabelSize,
-								QFont::DemiBold, markUnbound ? m_theme.warn : m_theme.label);
-			}
-			if (!tagShown && ((device && !device->tag.isEmpty()) || unboundContact))
-				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0)),
-								unboundContact ? unboundText() : device->tag, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
-								QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label);
-
-			// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
-			// aligned away from the lead.
-			for (const PinDecl& pin : part.definition->pins())
-			{
-				QString name;
-				if (instance.device() != 0)
-				{
-					auto terminals = deviceTerminals.find(instance.device());
-					if (terminals == deviceTerminals.end())
-						terminals = deviceTerminals.emplace(instance.device(), m_block.terminals(m_project, instance.device())).first;
-					const auto it = terminals->second.find({ instance.id(), pin.id() });
-					if (it != terminals->second.end())
-						name = it->second;
-				}
-				else
-					name = m_block.terminal(m_project, { instance.id(), pin.id() });
-				if (name.isEmpty())
-					continue;
-				const QPointF at(pin.position);
-				const QPointF along = leadDirection(*part.symbol, at);
-				const QPointF aside(-std::abs(along.y()), -std::abs(along.x()));
-				const double side = (Geometry::toSheet(instance, aside) - QPointF(instance.position)).x();
-				const TextAnchor anchor = side < -0.3 ? TextAnchor::Right : side > 0.3 ? TextAnchor::Left : TextAnchor::Center;
-				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, at + along * kTerminalAlong + aside * kTerminalAside), name,
-								anchor, kTerminalSize, QFont::Normal, m_theme.label);
 			}
 		}
 		CS_RENDER_PROFILING_END_BLOCK;

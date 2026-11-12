@@ -46,7 +46,9 @@ namespace
 
 	// `rungs` rungs between a 24 V rail (y 4) and a 0 V rail (y 20), fed by G1. Rung k: start button Sk with the
 	// self-holding contact of Kk in parallel, coil Kk, and lamp Hk switched by a second contact of Kk.
-	bool generateLadder(int rungs, Project& project, Diagnostic& error)
+	// `unlimitedSupply` (--bench-render, T-059) lifts G1's short-circuit limit (50 A) so that every rung stays live:
+	// from about 185 rungs the load would trip it and nothing would animate.
+	bool generateLadder(int rungs, Project& project, Diagnostic& error, bool unlimitedSupply = false)
 	{
 		Project library;
 		if (!loadProject(QStringLiteral(":/library/electrical-basics.csim"), library, error))
@@ -58,7 +60,12 @@ namespace
 		std::map<QString, Id> devices;
 		const auto part = [&](const char* type, int x, int y, const QString& tag)
 		{
-			project.addDefinition(*library.definition(stableId(type)));
+			Definition definition = *library.definition(stableId(type));
+			if (unlimitedSupply)
+				for (ParameterDecl& parameter : definition.parameters)
+					if (parameter.key == Keys::kShortCircuitLimit)
+						parameter.defaultValue = 1e9;	// read-only: the instance cannot override it
+			project.addDefinition(definition);
 			Instance instance;
 			instance.definition = stableId(type);
 			instance.position = QPoint(x, y);
@@ -181,8 +188,9 @@ namespace
 
 	// Draws the root sheet into a 1920x1080 image as a sheet view would (T-030): fit view, a 100-frame pan,
 	// zoom 25/100/300 %, and animated frames from a running simulation (all start buttons pressed, one 1 ms step per
-	// frame, the step not timed; current-flow dots on, T-049). Stand-ins at web-app symbol complexity; the grid is hidden
-	// below 40 % zoom (T-032).
+	// frame, the step not timed; current-flow dots on, T-049). Configured as SheetView::paintEvent (T-059): the library's
+	// symbols, animation values kept in an AnimationState (updated per frame outside the timed paint, as
+	// SheetView::setFrame; its time is reported apart), grid and texts switched at the view's zoom thresholds (T-032).
 	// steady_clock ms per frame (painter begin to end) on stdout; the easy_profiler capture splits it per layer, under
 	// one block per scenario. `imagePath` (optional) receives the last frame.
 	int benchRender(const Project& project, const QString& name, int rungs, int frames, const QString& imagePath, QTextStream& out)
@@ -223,13 +231,15 @@ namespace
 
 		QImage image(kWidth, kHeight, QImage::Format_ARGB32_Premultiplied);	// the raster backing store's format
 		SheetRenderer renderer(project, block, sheetId, Theme::get(Theme::Kind::Dark));
-		renderer.setBenchSymbols(true);
 		renderer.setFlowVisible(true);	// as the sheet view while simulating (T-049); without a frame it draws nothing
+		AnimationState animation;
 		const auto draw = [&](const View& view, const Frame* frame)
 		{
 			const double scale = kPixelsPerGrid * view.zoom;
 			renderer.setFrame(frame);
-			renderer.setGridVisible(view.zoom >= 0.4);
+			renderer.setAnimation(frame ? &animation : nullptr);
+			renderer.setGridVisible(view.zoom >= SheetView::kGridMinZoom);
+			renderer.setTextsVisible(view.zoom >= SheetView::kTextMinZoom);
 			const Clock::time_point begin = Clock::now();
 			QPainter painter(&image);
 			painter.scale(scale, scale);
@@ -243,7 +253,8 @@ namespace
 			const double scale = kPixelsPerGrid * zoom;
 			return View{ bounds.center() - QPointF(kWidth / scale / 2, kHeight / scale / 2), zoom };
 		};
-		const double fitZoom = std::min(kWidth / bounds.width(), kHeight / bounds.height()) / kPixelsPerGrid;
+		const double fitZoom = std::clamp(std::min(kWidth / bounds.width(), kHeight / bounds.height()) / kPixelsPerGrid,
+										  SheetView::kMinFitZoom, SheetView::kMaxZoom);	// as SheetView::fit
 
 		out << "render " << name << ", " << sheet.instances().size() << " parts, " << sheet.wires().size() << " wires, "
 			<< kWidth << "x" << kHeight << ", fit zoom " << 100 * fitZoom << " %\n"
@@ -254,6 +265,7 @@ namespace
 		{
 			CS_GENERAL_PROFILING_BLOCK(label, CS_COLOR_STAGE_1);
 			std::vector<double> ms;
+			double updateMs = 0;
 			for (int k = 0; k < count; ++k)
 			{
 				std::shared_ptr<const Frame> frame;
@@ -261,6 +273,9 @@ namespace
 				{
 					simulation.advance(Simulation::defaultStep);
 					frame = simulation.frame();
+					const Clock::time_point begin = Clock::now();
+					animation.update(project, block, {}, *frame);
+					updateMs += msSince(begin);
 				}
 				ms.push_back(draw(viewOf(k), frame.get()));
 			}
@@ -270,7 +285,10 @@ namespace
 				sum += value;
 			out << "  " << QString::fromLatin1(label).leftJustified(16) << QString::number(sum / count, 'f', 2).rightJustified(8)
 				<< " ms/frame avg, median " << QString::number(ms[ms.size() / 2], 'f', 2) << ", max "
-				<< QString::number(ms.back(), 'f', 2) << " (" << count << " frames)\n";
+				<< QString::number(ms.back(), 'f', 2) << " (" << count << " frames)";
+			if (animated)
+				out << ", animation update " << QString::number(updateMs / count, 'f', 2) << " ms/frame avg";
+			out << '\n';
 			out.flush();
 		};
 		scenario("fit", frames, false, [&](int) { return centred(fitZoom); });
@@ -335,7 +353,7 @@ int main(int argc, char* argv[])
 	{
 		CircuitSimulator::Project project;
 		CircuitSimulator::Diagnostic error;
-		const bool loaded = rungs > 0 ? generateLadder(rungs, project, error) : CircuitSimulator::loadProject(options.project, project, error);
+		const bool loaded = rungs > 0 ? generateLadder(rungs, project, error, renderRun) : CircuitSimulator::loadProject(options.project, project, error);
 		const QString name = rungs > 0 ? QStringLiteral("ladder %1").arg(rungs) : options.project;
 		const QString steps = value(arguments, "steps");
 		const QString frames = value(arguments, "frames");

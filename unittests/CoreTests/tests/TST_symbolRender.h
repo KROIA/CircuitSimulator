@@ -1,7 +1,8 @@
 // @file TST_symbolRender.h
 // @brief Tests of the symbol renderer (T-037): hit testing on symbol bounds (rotated, mirrored, standards), a test
-// symbol with every shape type drawn plain, rotated, mirrored and animated, text templates, terminal designations,
-// thumbnails, the bundled font, and smoke renders of latch and stardelta (as shipped and with generated symbols).
+// symbol with every shape type drawn plain, rotated, mirrored and animated, texts and terminal designations switched
+// on and off, text templates, thumbnails, the bundled font, and smoke renders of latch and stardelta (as shipped and
+// with generated symbols).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -226,6 +227,7 @@ public:
 		ADD_TEST(TST_symbolRender::hitTestingOnSymbolBounds);
 		ADD_TEST(TST_symbolRender::everyShapeTypeDraws);
 		ADD_TEST(TST_symbolRender::animationValuesAreDrawn);
+		ADD_TEST(TST_symbolRender::textsFollowTextVisibility);
 		ADD_TEST(TST_symbolRender::textTemplates);
 		ADD_TEST(TST_symbolRender::thumbnails);
 		ADD_TEST(TST_symbolRender::latchAndStarDeltaSmoke);
@@ -351,6 +353,53 @@ private:
 		TEST_ASSERT(pixelAt(image, 9.5, 11.72) == theme.ink);
 		// The other instances have no values: drawn state.
 		TEST_ASSERT(pixelAt(image, 19.4, 10.6) == theme.fill);
+	}
+
+	// Texts switched off (the sheet view below its text zoom, T-032): no symbol text field, no tag, no terminal
+	// designation is drawn, the symbols are (T-059); switched on, all of them are. The grid is off so the text areas
+	// hold nothing else.
+	TEST_FUNCTION(textsFollowTextVisibility)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace RenderTestHelpers;
+		using namespace SymbolRenderTestHelpers;
+
+		SheetIds ids;
+		const Project project = sheetProject(ids);
+		const Theme& theme = Theme::get(Theme::Kind::Dark);
+		const Definition& block = *project.definition(project.root);
+		const auto renderTexts = [&](bool texts)
+		{
+			QImage image(40 * kPixelsPerGrid, 25 * kPixelsPerGrid, QImage::Format_ARGB32_Premultiplied);
+			image.fill(Qt::transparent);
+			SheetRenderer renderer(project, block, ids.sheet, theme);
+			renderer.setGridVisible(false);
+			renderer.setTextsVisible(texts);
+			QPainter painter(&image);
+			painter.scale(kPixelsPerGrid, kPixelsPerGrid);
+			renderer.paint(painter, QRectF(0, 0, 40, 25));
+			painter.end();
+			return image;
+		};
+		const std::vector<QRectF> textAreas = {
+			QRectF(12.3, 9.7, 1.3, 0.6),	// tag K7 (text field) of the plain instance
+			QRectF(9.3, 7.0, 1.4, 0.6),		// its "24 V"
+			QRectF(9.0, 8.3, 0.65, 0.5),	// its terminal designation "A1"
+			QRectF(9.0, 11.2, 0.65, 0.5),	// and "A2"
+			QRectF(21.2, 9.25, 0.6, 0.45)	// "A1" of the rotated instance
+		};
+
+		const QImage shown = renderTexts(true);
+		const QImage hidden = renderTexts(false);
+		for (const QRectF& area : textAreas)
+		{
+			TEST_ASSERT(pixelsNot(shown, area, theme.bg) > 5);
+			TEST_COMPARE(pixelsNot(hidden, area, theme.bg), 0);
+		}
+		TEST_ASSERT(pixelAt(hidden, 10, 8.5) == theme.ink);		// the symbols are still drawn: lead
+		TEST_ASSERT(pixelAt(hidden, 11.5, 8.5) == theme.lamp);	// circle
+		TEST_ASSERT(pixelAt(hidden, 21.5, 10) == theme.ink);	// lead of the rotated instance
 	}
 
 	TEST_FUNCTION(textTemplates)

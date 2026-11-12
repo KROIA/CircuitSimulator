@@ -51,7 +51,8 @@ namespace CircuitSimulator
 		// Benchmark only (T-030): stand-ins at the web app's symbol complexity (about 8 strokes, 1 fill and 2 texts
 		// per part: five more strokes inside the box and the first pin's name) for parts without a symbol.
 		void setBenchSymbols(bool on) { m_benchSymbols = on; }
-		// Texts (tags) can be switched off; the sheet view does so at very low zoom (T-032).
+		// Texts (tags, symbol text fields, terminal designations) can be switched off; the sheet view does so at very
+		// low zoom (T-032).
 		void setTextsVisible(bool visible) { m_textsVisible = visible; }
 		// Selected instances and wires (T-041): instances get a backdrop in `sel` behind them (the web app's
 		// backdrop), wires are drawn over in `sel` at double width. A single selected coil or contact (T-043): its
