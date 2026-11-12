@@ -10,6 +10,7 @@
 #include "ui/AppTheme.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/BindTool.h"
+#include "ui/BusTypeDialog.h"
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
 #include "ui/LibraryPanel.h"

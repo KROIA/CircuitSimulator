@@ -1,5 +1,5 @@
 // @file Theme.h
-// @brief Colour tokens of the sheet (05-editor-architecture section 7): dark, light and print.
+// @brief Colour and width tokens of the sheet (05-editor-architecture section 7): dark, light and print.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -42,6 +42,7 @@ namespace CircuitSimulator
 		QColor flow;	// current-flow dots
 		QColor panel;	// overlay panels on the sheet (legend)
 		QColor border;	// their outline
+		double busWidth = 0.3;	// line width of a bus wire and a fan-out's bus bar, grid units (T-081)
 		bool showGrid = true;
 
 		static const Theme& get(Kind kind);

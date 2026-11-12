@@ -5,6 +5,7 @@
 #pragma once
 
 #include "render/AnimationState.h"
+#include "render/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "render/Probe.h"

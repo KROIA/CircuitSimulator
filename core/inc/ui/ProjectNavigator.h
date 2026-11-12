@@ -18,6 +18,7 @@ class QTreeWidgetItem;
 
 namespace CircuitSimulator
 {
+	class BusTypeDialog;
 	class MainWindow;
 	class SheetView;
 
@@ -32,6 +33,8 @@ namespace CircuitSimulator
 	//   Parts:       the project's part definitions placed anywhere, by name; column 1 the number of placements.
 	//   Devices:     the devices of the current block, by tag (numbers in numeric order); column 1 the number of
 	//                instances bound to it. A double click shows the sheet of its first instance and pulses it.
+	//   Bus types:   the project's bus types by name (T-081); column 1 their uses (busTypeUses), the tooltip the
+	//                members. Always shown (New Bus Type works on the section). A double click edits it (the dialog).
 	//   Unsupported: definitions and sheets of a kind this version does not know (kept as raw JSON, 04 section 5),
 	//                greyed (not enabled), not openable or editable. Text: unsupportedName() (a sheet: "<block> / <sheet
 	//                name>"), column 1 the kind text. Only shown when there is one.
@@ -41,11 +44,13 @@ namespace CircuitSimulator
 	// sheet), coalesced into one update per event loop pass, and only while the panel is visible (else when it shows).
 	// An update changes the existing items in place (matched by kind and id), so expansion, selection and scrolling stay.
 	// Context menu (contextMenu(); actions named "project.menu.<newSheet|rename|delete|newBlock|open|whereUsed|
-	// makeLocal>"): New Sheet (sheet.add, then edits the new item's name), Rename, Delete (sheet.delete or
-	// definition.delete), New Block (block.new with "Block <n>", then edits its name), Open, Where Used (expands the
+	// makeLocal|newBusType|editBusType>"): New Sheet (sheet.add, then edits the new item's name), Rename, Delete
+	// (sheet.delete, definition.delete or bus.delete; a bus type in use is refused with edit.busTypeInUse, shown in the
+	// Messages panel), New Block (block.new with "Block <n>", then edits its name), Open, Where Used (expands the
 	// definition and selects its first where-used row), Make Local Copy (definition.makeLocal {definition}; enabled
-	// for a block or part with a library origin once that command is registered, T-082). Disabled entries are shown
-	// disabled. Commands run through the action hub, so a failure goes to the Messages panel.
+	// for a block or part with a library origin once that command is registered, T-082), New Bus Type and Edit Bus Type
+	// (busTypeDialog(): bus.define or bus.edit). Disabled entries are shown disabled. Commands run through the action
+	// hub, so a failure goes to the Messages panel.
 	// Object names: "project", the tree "project.tree"; the dock (addDock) "dock.project". Items carry kKindRole (Kind),
 	// kIdRole (definition id text without braces, or the sheet or device id), kPathRole (a where-used row's instance
 	// path as a QVariantList of ids) and kBlockRole (the definition id text of the block that holds a sheet or device).
@@ -59,6 +64,7 @@ namespace CircuitSimulator
 			Blocks,
 			Parts,
 			Devices,
+			BusTypes,
 			Unsupported
 		};
 		enum class Kind
@@ -70,7 +76,8 @@ namespace CircuitSimulator
 			Part,
 			Device,
 			UnsupportedDefinition,
-			UnsupportedSheet
+			UnsupportedSheet,
+			BusType		// kIdRole: the bus type id text without braces
 		};
 		static constexpr int kKindRole = Qt::UserRole;
 		static constexpr int kIdRole = Qt::UserRole + 1;
@@ -100,6 +107,10 @@ namespace CircuitSimulator
 		bool open(QTreeWidgetItem* item);
 		// The context menu for `item` (may be null: the empty area). The caller owns the menu.
 		QMenu* contextMenu(QTreeWidgetItem* item);
+		// Opens (open(), not modal: the call returns at once) the bus type dialog for the bus type with id text `id`, or
+		// for a new one when `id` is empty; OK runs bus.edit or bus.define and lists the bus type. Null when there is no
+		// such bus type or no session. The dialog deletes itself when closed.
+		BusTypeDialog* busTypeDialog(const QString& id = QString());
 
 		// The shown name of a definition: its name in `language`; for an unknown kind the `name` of its raw JSON
 		// (localized text or plain text), else "Unsupported (<kind>)".

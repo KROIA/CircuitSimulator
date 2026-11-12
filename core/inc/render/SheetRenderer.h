@@ -32,6 +32,11 @@ namespace CircuitSimulator
 	// definition's defaults) and, while simulating, the part's signals. Terminal designations sit beside the leads
 	// as in the web app; a symbol without a `{tag}` field gets the tag right of its bounds. A contact without a device
 	// (isUnboundFollower()) shows "unbound" in `warn` where the tag goes (T-043).
+	// Buses (T-081): the wires of a bus net (busNets()) are drawn with the theme's busWidth, in edit mode and while
+	// simulating; while simulating a bus net is drawn in `ink` (it carries one potential per member), gets no flow dots,
+	// and the potentials of its member 0 are the ones kept per point. A fan-out part without a symbol of its own is
+	// drawn from its pins (a bus bar with a stub and the name per member). A net with a bus or domain mismatch gets a
+	// warning sign in the middle of its first wire segment.
 	class CIRCUIT_SIMULATOR_API SheetRenderer
 	{
 	public:
@@ -71,6 +76,10 @@ namespace CircuitSimulator
 
 		// Draws everything that touches `visible` (grid units).
 		void paint(QPainter& painter, const QRectF& visible) const;
+
+		// The line width `wire` is drawn with (grid units): the theme's busWidth on a bus net (busNets()), else the
+		// wire width (2 px). Tests and tools read it instead of pixels.
+		double wireWidth(Id wire) const;
 
 	private:
 		const Project& m_project;

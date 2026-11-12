@@ -31,3 +31,4 @@
 #include "tests/TST_nestedSlice.h"
 #include "tests/TST_navigation.h"
 #include "tests/TST_projectNavigator.h"
+#include "tests/TST_busUi.h"

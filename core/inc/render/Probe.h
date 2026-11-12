@@ -29,12 +29,15 @@ namespace CircuitSimulator
 		std::optional<NetworkSolver::Value> potential;	// Pin and Wire; RMS phasor plus DC part (volt)
 		QString label;									// potential label of the net (L1, N, PE, ...); empty when none
 		std::optional<NetworkSolver::Value> current;	// Pin: current into the pin (ampere)
+		QString member;	// Wire on a bus net: the name of the bus member read (the first); empty on a single conductor
 		std::vector<std::pair<QString, SignalValue>> values;	// Part: behaviour signals and action values, by name
 	};
 
 	// Probes `point` (grid units) on `sheet` of `block`, the block whose instances sit at `blockPath` in the frame's
 	// model (empty = the root). A pin within `pinDistance` wins over the part around it; then a part box
 	// (instanceBounds), then a wire within `tolerance`. Kind None without a frame or when nothing is hit.
+	// A wire of a bus net (T-080: one node per member) reads member 0, the bus type's first member, and names it in
+	// `member`. A bus pin (a fan-out's, a block's or a port's) belongs to no component and gives no potential.
 	CIRCUIT_SIMULATOR_API ProbeResult probe(const Frame& frame, const Project& project, const Definition& block, Id sheet,
 											const InstancePath& blockPath, const QPointF& point, double tolerance = 0.3,
 											double pinDistance = 0.4);

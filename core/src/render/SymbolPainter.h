@@ -109,6 +109,14 @@ namespace CircuitSimulator
 		//   - a text field "tag" ("{tag}") above the top-left corner.
 		// Names and title are text shapes: upright, not templates.
 		Symbol blockSymbol(const Definition& block, const std::vector<PinDecl>& pins, const QSize& size, const QString& language);
+		// The symbol of a fan-out part (behaviour FanOut, model/Bus.h) without one of its own (T-081): a vertical bus bar
+		// at x = 0 reaching 0.4 grid past the outermost pin rows, the bus pin's lead to it, both `busWidth` wide; one stub
+		// from each member pin to the bar (a lead: it takes the member's net colour while simulating) with the member's
+		// name above it; a text field "tag" ("{tag}") above the bar. Bounds: x -1 to 1 (the pins sit one grid outside),
+		// the bar's height. `pins`: pinsOf() of the part; the bus pin is the one with a busType.
+		Symbol fanOutSymbol(const std::vector<PinDecl>& pins, double busWidth);
+		// True for a part with behaviour FanOut.
+		bool isFanOut(const Definition& definition);
 		// Where blockSymbol() leaves room for the image, in symbol coordinates.
 		QRectF blockImageArea(const std::vector<PinDecl>& pins, const QSize& size);
 		// The appearance image of a block decoded (PNG, JPEG, GIF, ... as the Qt image plug-ins allow; SVG rendered to

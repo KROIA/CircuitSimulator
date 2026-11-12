@@ -319,7 +319,7 @@ namespace CircuitSimulator
 			break;
 		}
 		case ProbeResult::Kind::Wire:
-			lines.append(tr("Wire"));
+			lines.append(probe.member.isEmpty() ? tr("Wire") : tr("Bus wire, member %1").arg(probe.member));
 			break;
 		case ProbeResult::Kind::Part:
 		{

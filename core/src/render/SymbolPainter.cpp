@@ -2,6 +2,7 @@
 // @brief Draws symbols with their animation values, and upright texts in the schematic font; builds the symbol of a
 // block from its appearance and decodes its image.
 #include "SymbolPainter.h"
+#include "model/Keys.h"
 #include <QPainterPath>
 #include <QSvgRenderer>
 #include <algorithm>
@@ -572,6 +573,57 @@ namespace CircuitSimulator
 			tag.text = QStringLiteral("{tag}");
 			tag.position = QPointF(-kNameInset, -kNameInset);
 			tag.anchor = TextAnchor::BottomRight;
+			symbol.texts.push_back(tag);
+			return symbol;
+		}
+
+		bool isFanOut(const Definition& definition)
+		{
+			return definition.kind() == Definition::Kind::Part && definition.behaviour == Keys::kFanOut;
+		}
+
+		Symbol fanOutSymbol(const std::vector<PinDecl>& pins, double busWidth)
+		{
+			constexpr double kBarOverhang = 0.4;	// the bar past the outermost pin rows
+			constexpr double kNameLift = 0.12;		// a member name above its stub
+			double top = 0;
+			double bottom = 0;
+			for (const PinDecl& pin : pins)
+			{
+				top = std::min(top, double(pin.position.y()));
+				bottom = std::max(bottom, double(pin.position.y()));
+			}
+			top -= kBarOverhang;
+			bottom += kBarOverhang;
+
+			Symbol symbol;
+			symbol.bounds = QRectF(QPointF(-1, top), QPointF(1, bottom));
+			SymbolShape bar;
+			bar.type = SymbolShape::Type::Line;
+			bar.points = { QPointF(0, top), QPointF(0, bottom) };
+			bar.width = busWidth;
+			symbol.shapes.push_back(bar);
+			for (const PinDecl& pin : pins)
+			{
+				const QPointF at(pin.position);
+				SymbolShape lead;
+				lead.type = SymbolShape::Type::Line;
+				lead.points = { at, QPointF(0, at.y()) };
+				if (!pin.busType.isEmpty())
+				{
+					lead.width = busWidth;
+					symbol.shapes.push_back(lead);
+					continue;
+				}
+				symbol.shapes.push_back(lead);
+				symbol.shapes.push_back(textShape(pin.name, QPointF(at.x() / 2, at.y() - kNameLift), TextAnchor::Bottom, kTerminalSize, false));
+			}
+
+			SymbolText tag;
+			tag.key = QStringLiteral("tag");
+			tag.text = QStringLiteral("{tag}");
+			tag.position = QPointF(0, top - kNameLift);
+			tag.anchor = TextAnchor::Bottom;
 			symbol.texts.push_back(tag);
 			return symbol;
 		}

@@ -1,9 +1,10 @@
 // @file HitTest.cpp
-// @brief Hit testing on symbol bounds, the body of a block drawn from its appearance, or the stand-in box of a part
-// without a symbol.
+// @brief Hit testing on symbol bounds, the body of a block drawn from its appearance, the generated symbol of a fan-out,
+// or the stand-in box of a part without a symbol.
 #include "render/HitTest.h"
 #include "render/AnimationState.h"
 #include "Geometry.h"
+#include "SymbolPainter.h"
 #include <algorithm>
 #include <cmath>
 
@@ -95,6 +96,11 @@ namespace CircuitSimulator
 	{
 		const Definition* definition = project.definition(instance.definition);
 		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+		if (!symbol && definition && Painting::isFanOut(*definition))	// the generated fan-out symbol (T-081)
+		{
+			const QRectF bounds = Painting::fanOutSymbol(pinsOf(project, *definition), 0).bounds;
+			return QRectF(Geometry::toSheet(instance, bounds.topLeft()), Geometry::toSheet(instance, bounds.bottomRight())).normalized();
+		}
 		if (!symbol)
 			return standInBox(project, instance);
 		return QRectF(Geometry::toSheet(instance, symbol->bounds.topLeft()), Geometry::toSheet(instance, symbol->bounds.bottomRight()))

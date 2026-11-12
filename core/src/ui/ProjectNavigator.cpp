@@ -1,7 +1,9 @@
 // @file ProjectNavigator.cpp
-// @brief ProjectNavigator: the project tree (sheets, blocks with where-used, parts, devices, unsupported items), its
-// in-place update, opening through the main window and the context menu.
+// @brief ProjectNavigator: the project tree (sheets, blocks with where-used, parts, devices, bus types, unsupported
+// items), its in-place update, opening through the main window, the context menu and the bus type dialog.
 #include "ui/ProjectNavigator.h"
+#include "model/Bus.h"
+#include "ui/BusTypeDialog.h"
 #include "ui/MainWindow.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
@@ -16,6 +18,7 @@
 #include <QVBoxLayout>
 #include <algorithm>
 #include <map>
+#include <optional>
 
 namespace CircuitSimulator
 {
@@ -333,7 +336,31 @@ namespace CircuitSimulator
 		}
 		sections.push_back(devices);
 
-		// T-081 adds the project's bus types here.
+		// Bus types by name (T-081), with their uses and members.
+		Node buses = sectionNode(Section::BusTypes, tr("Bus types"));
+		{
+			std::vector<const BusType*> sorted;
+			for (const BusType& bus : project.busTypes)
+				sorted.push_back(&bus);
+			QCollator collator;
+			collator.setNumericMode(true);
+			collator.setCaseSensitivity(Qt::CaseInsensitive);
+			std::stable_sort(sorted.begin(), sorted.end(), [&collator](const BusType* a, const BusType* b) { return collator.compare(a->name, b->name) < 0; });
+			for (const BusType* bus : sorted)
+			{
+				QStringList members;
+				for (const BusMember& member : bus->members)
+					members.append(member.name);
+				Node node;
+				node.kind = Kind::BusType;
+				node.key = node.id = idText(bus->id);
+				node.text = bus->name;
+				node.count = QString::number(busTypeUses(project, bus->id));
+				node.toolTip = members.join(QStringLiteral(", "));
+				buses.children.push_back(node);
+			}
+		}
+		sections.push_back(buses);
 
 		// Unsupported: definitions and sheets of an unknown kind (kept unchanged, 04 section 5).
 		Node unsupported = sectionNode(Section::Unsupported, tr("Unsupported"));
@@ -449,6 +476,8 @@ namespace CircuitSimulator
 	bool ProjectNavigator::open(QTreeWidgetItem* item)
 	{
 		const ProjectSession* current = session();
+		if (item && Kind(item->data(0, kKindRole).toInt()) == Kind::BusType)
+			return busTypeDialog(item->data(0, kIdRole).toString()) != nullptr;
 		if (!item || !current || !m_locator || !(item->flags() & Qt::ItemIsEnabled))
 			return false;
 		const CommandContext& context = current->context();
@@ -618,11 +647,14 @@ namespace CircuitSimulator
 			}
 		});
 		const bool deletable = (kind == Kind::Sheet && current->isEnabled(QStringLiteral("sheet.delete")))
-			|| (kind == Kind::Block && !root && current->isEnabled(QStringLiteral("definition.delete")));
+			|| (kind == Kind::Block && !root && current->isEnabled(QStringLiteral("definition.delete")))
+			|| (kind == Kind::BusType && current->isEnabled(QStringLiteral("bus.delete")));
 		QAction* remove = add(QStringLiteral("delete"), tr("Delete"), deletable);
 		connect(remove, &QAction::triggered, this, [this, kind, id]() {
 			if (kind == Kind::Sheet)
 				m_hub->run(QStringLiteral("sheet.delete"), { { "sheet", qulonglong(id.toULongLong()) } });
+			else if (kind == Kind::BusType)
+				m_hub->run(QStringLiteral("bus.delete"), { { "id", id } });	// refused while used: edit.busTypeInUse
 			else
 				m_hub->run(QStringLiteral("definition.delete"), { { "definition", id } });
 		});
@@ -644,7 +676,67 @@ namespace CircuitSimulator
 			&& current->isEnabled(makeLocalId);
 		QAction* makeLocal = add(QStringLiteral("makeLocal"), tr("Make Local Copy"), canMakeLocal);
 		connect(makeLocal, &QAction::triggered, this, [this, id, makeLocalId]() { m_hub->run(makeLocalId, { { "definition", id } }); });
+		menu->addSeparator();
+		QAction* newBus = add(QStringLiteral("newBusType"), tr("New Bus Type..."), current->isEnabled(QStringLiteral("bus.define")));
+		connect(newBus, &QAction::triggered, this, [this]() { busTypeDialog(); });
+		QAction* editBus = add(QStringLiteral("editBusType"), tr("Edit Bus Type..."), kind == Kind::BusType && current->isEnabled(QStringLiteral("bus.edit")));
+		connect(editBus, &QAction::triggered, this, [this, id]() { busTypeDialog(id); });
 		return menu;
+	}
+
+	BusTypeDialog* ProjectNavigator::busTypeDialog(const QString& id)
+	{
+		ProjectSession* current = session();
+		if (!current || !m_hub)
+			return nullptr;
+		std::optional<BusType> was;	// a copy: the project changes under the open dialog
+		if (!id.isEmpty())
+		{
+			const BusType* bus = current->context().project.busType(uuidOf(id));
+			if (!bus)
+				return nullptr;
+			was = *bus;
+		}
+		const auto apply = [this, was](const QString& name, const QVariantList& members) -> CommandResult {
+			if (!m_hub)
+				return CommandResult{ false };
+			CommandResult result;
+			QString shown;
+			if (!was)
+			{
+				result = m_hub->run(QStringLiteral("bus.define"), { { "name", name }, { "members", members } });
+				shown = result.data.toMap().value(QStringLiteral("id")).toString();
+			}
+			else
+			{
+				// Only what changed, so an unchanged OK is no undo step.
+				QVariantList before;
+				for (const BusMember& member : was->members)
+					before.append(QVariantMap{ { QStringLiteral("name"), member.name }, { QStringLiteral("domain"), member.domain } });
+				QVariantMap arguments{ { "id", idText(was->id) } };
+				if (name != was->name)
+					arguments.insert(QStringLiteral("name"), name);
+				if (members != before)
+					arguments.insert(QStringLiteral("members"), members);
+				if (arguments.size() > 1)
+					result = m_hub->run(QStringLiteral("bus.edit"), arguments);
+				shown = idText(was->id);
+			}
+			if (result.ok)
+			{
+				refresh();
+				if (QTreeWidgetItem* item = findItem(Kind::BusType, shown))
+				{
+					m_tree->setCurrentItem(item);
+					m_tree->scrollToItem(item);
+				}
+			}
+			return result;
+		};
+		BusTypeDialog* dialog = new BusTypeDialog(was ? &*was : nullptr, apply, this);
+		dialog->setAttribute(Qt::WA_DeleteOnClose);
+		dialog->open();
+		return dialog;
 	}
 
 	void ProjectNavigator::showMenu(const QPoint& at)

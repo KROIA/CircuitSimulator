@@ -1,6 +1,8 @@
 // @file Probe.cpp
 // @brief probe(): hit test, then the node, element and signal values of the frame.
 #include "render/Probe.h"
+#include "model/Bus.h"
+#include "render/BusNets.h"
 
 namespace CircuitSimulator
 {
@@ -68,9 +70,18 @@ namespace CircuitSimulator
 		}
 		result.kind = ProbeResult::Kind::Wire;
 		result.wire = hit;
-		const int segment = model.segment(blockPath, hit, 0);
+		const int segment = model.segment(blockPath, hit, 0);	// member 0 on a bus net
 		if (segment >= 0)
 			readNode(frame, model.segments[std::size_t(segment)].a, result);
+		// A bus net: name the member read (the model has a segment per member; the bus type comes from the drawn net).
+		if (model.segment(blockPath, hit, 0, 1) >= 0)
+		{
+			const std::shared_ptr<const BusNets> buses = busNets(project, block);
+			const auto bus = buses->wires.find(hit);
+			const BusType* type = bus != buses->wires.end() ? findBusType(project, bus->second) : nullptr;
+			if (type && !type->members.empty())
+				result.member = type->members.front().name;
+		}
 		return result;
 	}
 }

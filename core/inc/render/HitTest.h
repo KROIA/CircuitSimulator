@@ -33,7 +33,8 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API QRectF contentBounds(const Project& project, const Definition& block, Id sheet, const std::vector<Id>& elements = {});
 
 	// The box of an instance on the sheet: the `bounds` of its symbol in `standard` (else IEC), rotated and mirrored
-	// with the instance; the stand-in box when its definition has no symbol (for a block: its appearance body).
+	// with the instance; a fan-out part without one: the bounds of its generated symbol (T-081); else the stand-in box
+	// (for a block: its appearance body).
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
 												const QString& standard = QStringLiteral("IEC"));
 

@@ -1,10 +1,11 @@
 // @file SheetRenderer.cpp
-// @brief The sheet renderer: paper and grid, wires and junction dots, symbols (blocks without one from their
-// appearance, stand-in boxes for parts without one), text fields, tags and terminal designations, simulation
-// overlays; and symbol thumbnails.
+// @brief The sheet renderer: paper and grid, wires (bus nets thick) and junction dots, symbols (blocks without one from
+// their appearance, fan-outs from their pins, stand-in boxes for other parts without one), text fields, tags and
+// terminal designations, simulation overlays and bus mismatch markers; and symbol thumbnails.
 #include "render/SheetRenderer.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
+#include "render/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "Geometry.h"
@@ -130,7 +131,9 @@ namespace CircuitSimulator
 		};
 		constexpr std::size_t kJunctionCacheSize = 8;	// sheets kept; a view draws one, a session has a few open
 
-		// Potential colours of the grid points of one sheet in one frame.
+		// Potential colours of the grid points of one sheet in one frame. A point of a bus net (T-080: one node per
+		// member) has several potentials: it is drawn in ink, and only member 0 is kept as its node, so the members do
+		// not overwrite each other; the members show their colours past the fan-out.
 		class Potentials
 		{
 		public:
@@ -143,16 +146,16 @@ namespace CircuitSimulator
 				const std::vector<RuntimeModel::Node>& nodes = frame->model->nodes;
 				for (std::size_t i = 0; i < nodes.size(); ++i)
 					if (nodes[i].sheet == sheet && nodes[i].block == blockPath)
-						m_nodes[keyOf(nodes[i].point)] = int(i);
+						note(nodes[i], int(i));
 				for (const RuntimeModel::NodeAlias& alias : frame->model->aliases)	// a port's point inside a block
 					if (alias.at.sheet == sheet && alias.at.block == blockPath)
-						m_nodes[keyOf(alias.at.point)] = alias.node;
+						note(alias.at, alias.node);
 			}
 
 			// Edit mode: ink. Simulating: the net's style (netStyle()).
 			Stroke at(const QPoint& p) const
 			{
-				if (!m_frame)
+				if (!m_frame || m_bus.count(keyOf(p)) != 0)
 					return { m_theme.ink };
 				const auto it = m_nodes.find(keyOf(p));
 				const ElectricalSolution* electrical = m_frame->electrical.get();
@@ -166,9 +169,18 @@ namespace CircuitSimulator
 			}
 
 		private:
+			void note(const RuntimeModel::Node& at, int node)
+			{
+				if (at.member != 0)
+					m_bus.insert(keyOf(at.point));
+				else
+					m_nodes[keyOf(at.point)] = node;
+			}
+
 			const Theme& m_theme;
 			const Frame* m_frame;
-			std::map<GridKey, int> m_nodes;
+			std::map<GridKey, int> m_nodes;	// member 0
+			std::set<GridKey> m_bus;		// points of a bus net
 		};
 
 		QRectF boundsOf(const std::vector<QPoint>& points)
@@ -252,6 +264,11 @@ namespace CircuitSimulator
 			QImage image;
 			QRectF imageArea;	// symbol coordinates
 		};
+	}
+
+	double SheetRenderer::wireWidth(Id wire) const
+	{
+		return busNets(m_project, m_block)->isBusWire(wire) ? m_theme.busWidth : kLineWidth;
 	}
 
 	QString defaultLanguage()
@@ -343,8 +360,9 @@ namespace CircuitSimulator
 				}
 			}
 
-		// Layer 4: wires, coloured by the potential of their first point, and junction dots.
+		// Layer 4: wires, coloured by the potential of their first point, a bus net's thick (T-081), and junction dots.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("wires", CS_COLOR_STAGE_2);
+		const std::shared_ptr<const BusNets> buses = busNets(m_project, m_block);
 		for (const Wire& wire : sheet->wires())
 		{
 			if (wire.points.size() < 2 || !margin.intersects(boundsOf(wire.points).adjusted(0, 0, 0.001, 0.001)))
@@ -352,10 +370,13 @@ namespace CircuitSimulator
 			QPolygonF line;
 			for (const QPoint& p : wire.points)
 				line << QPointF(p);
-			stroked(painter, potentials.at(wire.points.front()), m_theme, [&painter, &line]() { painter.drawPolyline(line); });
+			const bool bus = buses->isBusWire(wire.id());
+			stroked(painter, potentials.at(wire.points.front()), m_theme, [&painter, &line]() { painter.drawPolyline(line); },
+					bus ? m_theme.busWidth : kLineWidth);
 			if (selected(wire.id()))
 			{
-				painter.setPen(QPen(m_theme.sel, kSelectedWire, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+				painter.setPen(QPen(m_theme.sel, bus ? m_theme.busWidth + kSelectedWire - kLineWidth : kSelectedWire, Qt::SolidLine, Qt::RoundCap,
+									Qt::RoundJoin));
 				painter.drawPolyline(line);
 			}
 		}
@@ -423,6 +444,7 @@ namespace CircuitSimulator
 		// extents with a lead to every pin.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
 		std::map<QUuid, BlockLook> blockLooks;
+		std::map<QUuid, Symbol> fanOutLooks;	// fan-outs without a symbol of their own (T-081)
 		std::vector<Placed> placed;
 		std::vector<std::pair<QRectF, QString>> tags;
 		std::vector<std::pair<QRectF, QString>> pinNames;	// bench symbols only
@@ -450,6 +472,13 @@ namespace CircuitSimulator
 				}
 				look = &found->second;
 				symbol = &look->symbol;
+			}
+			else if (!symbol && definition && isFanOut(*definition))
+			{
+				auto found = fanOutLooks.find(definition->id());
+				if (found == fanOutLooks.end())
+					found = fanOutLooks.emplace(definition->id(), fanOutSymbol(pins, m_theme.busWidth)).first;
+				symbol = &found->second;
 			}
 			if (warned.count(instance.id()) != 0)
 				warnings.push_back(box);
@@ -646,6 +675,13 @@ namespace CircuitSimulator
 			std::unordered_set<Id> wires;	// the wires of this sheet
 			for (const Wire& wire : sheet->wires())
 				wires.insert(wire.id());
+			// A bus wire carries one current per member along the same line (T-080): no flow dots on it, they would
+			// lie on top of each other; the members show theirs past the fan-out. An over-current of any member marks
+			// the bus segment.
+			std::unordered_set<Id> busWires;
+			for (const RuntimeModel::WireSegment& segment : model->segments)
+				if (segment.member != 0 && segment.block == m_blockPath && wires.count(segment.wire) != 0)
+					busWires.insert(segment.wire);
 			const auto onSheet = [&](const RuntimeModel::WireSegment& segment)
 			{
 				return wires.count(segment.wire) != 0 && segment.block == m_blockPath
@@ -665,7 +701,7 @@ namespace CircuitSimulator
 			if (flowing)
 			{
 				for (std::size_t i = 0; i < model->segments.size() && i < electrical->currents.size(); ++i)
-					if (carries(electrical->currents[i]) && onSheet(model->segments[i]))
+					if (carries(electrical->currents[i]) && onSheet(model->segments[i]) && busWires.count(model->segments[i].wire) == 0)
 						flow.push_back({ QPointF(model->segments[i].from), QPointF(model->segments[i].to), electrical->currents[i] });
 				std::vector<QPointF> flowDots;
 				for (const FlowPiece& piece : flow)
@@ -685,10 +721,17 @@ namespace CircuitSimulator
 				painter.drawPoints(flowDots.data(), int(flowDots.size()));
 			}
 		}
-		// The web app's warning sign as a filled triangle with a "!" in the paper colour (a glyph may fall back to a colour emoji).
+		// The web app's warning sign as a filled triangle with a "!" in the paper colour (a glyph may fall back to a colour
+		// emoji): at the top-right corner of a warned part, and in the middle of a net with a bus or domain mismatch
+		// (busNets(); T-081), edit mode too.
+		std::vector<QPointF> signs;
 		for (const QRectF& box : warnings)
+			signs.emplace_back(box.right() - kWarningInset, box.top() + kWarningInset);
+		for (const BusNets::Marker& marker : buses->markers)
+			if (marker.sheet == m_sheet && margin.contains(marker.position))
+				signs.push_back(marker.position);
+		for (const QPointF& centre : signs)
 		{
-			const QPointF centre(box.right() - kWarningInset, box.top() + kWarningInset);
 			const double half = kWarningSize / 2;
 			const double height = kWarningSize * 0.866;
 			QPolygonF triangle;
@@ -845,6 +888,11 @@ namespace CircuitSimulator
 			appearance = blockSymbol(definition, pins, blockSize(project, definition), language.isEmpty() ? defaultLanguage() : language);
 			symbol = &appearance;
 			picture = blockImage(definition);
+		}
+		else if (!symbol && isFanOut(definition))
+		{
+			appearance = fanOutSymbol(pins, theme.busWidth);
+			symbol = &appearance;
 		}
 		QRectF area = instanceBounds(project, instance, standard);
 		for (const PinDecl& pin : pins)

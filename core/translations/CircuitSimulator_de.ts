@@ -134,6 +134,65 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::BusTypeDialog</name>
+    <message>
+        <source>Edit Bus Type</source>
+        <translation>Bustyp bearbeiten</translation>
+    </message>
+    <message>
+        <source>New Bus Type</source>
+        <translation>Neuer Bustyp</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Name:</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Leiter</translation>
+    </message>
+    <message>
+        <source>Domain</source>
+        <translation>Domäne</translation>
+    </message>
+    <message>
+        <source>Add Member</source>
+        <translation>Leiter hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Member</source>
+        <translation>Leiter entfernen</translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation>Elektrisch</translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation>Logik</translation>
+    </message>
+    <message>
+        <source>Pneumatic</source>
+        <translation>Pneumatisch</translation>
+    </message>
+    <message>
+        <source>Hydraulic</source>
+        <translation>Hydraulisch</translation>
+    </message>
+    <message>
+        <source>Mechanical</source>
+        <translation>Mechanisch</translation>
+    </message>
+    <message>
+        <source>Electronics</source>
+        <translation>Elektronik</translation>
+    </message>
+    <message>
+        <source>The bus type was not saved.</source>
+        <translation>Der Bustyp wurde nicht gespeichert.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::FileWorkflow</name>
     <message>
         <source>Recent</source>
@@ -682,6 +741,10 @@
         <translation>Leitung</translation>
     </message>
     <message>
+        <source>Bus wire, member %1</source>
+        <translation>Busleitung, Leiter %1</translation>
+    </message>
+    <message>
         <source>Potential: %1</source>
         <translation>Potenzial: %1</translation>
     </message>
@@ -740,6 +803,10 @@
         <translation>Betriebsmittel</translation>
     </message>
     <message>
+        <source>Bus types</source>
+        <translation>Bustypen</translation>
+    </message>
+    <message>
         <source>Unsupported</source>
         <translation>Nicht unterstützt</translation>
     </message>
@@ -774,6 +841,14 @@
     <message>
         <source>Make Local Copy</source>
         <translation>Lokale Kopie erstellen</translation>
+    </message>
+    <message>
+        <source>New Bus Type...</source>
+        <translation>Neuer Bustyp...</translation>
+    </message>
+    <message>
+        <source>Edit Bus Type...</source>
+        <translation>Bustyp bearbeiten...</translation>
     </message>
 </context>
 <context>

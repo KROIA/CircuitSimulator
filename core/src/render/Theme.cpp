@@ -39,6 +39,7 @@ namespace CircuitSimulator
 			t.flow = QColor(0xffe066);
 			t.panel = QColor(0x1d2026);
 			t.border = QColor(0x2f343d);
+			t.busWidth = 6.0 / 20;	// 6 px at 20 px per grid, three wires wide
 			return t;
 		}
 
@@ -67,6 +68,7 @@ namespace CircuitSimulator
 			t.flow = QColor(0xf08c00);
 			t.panel = QColor(0xffffff);
 			t.border = QColor(0xd8dce2);
+			t.busWidth = 6.0 / 20;
 			return t;
 		}
 
@@ -76,6 +78,7 @@ namespace CircuitSimulator
 			t.bg = QColor(Qt::white);
 			t.fill = QColor(Qt::white);
 			t.showGrid = false;
+			t.busWidth = 5.0 / 20;	// paper: a bit finer
 			return t;
 		}
 	}

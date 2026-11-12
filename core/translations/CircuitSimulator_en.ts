@@ -134,6 +134,65 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::BusTypeDialog</name>
+    <message>
+        <source>Edit Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Domain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Member</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Member</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pneumatic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hydraulic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mechanical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electronics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bus type was not saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::FileWorkflow</name>
     <message>
         <source>Recent</source>
@@ -682,6 +741,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bus wire, member %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Potential: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -740,6 +803,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bus types</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Unsupported</source>
         <translation type="unfinished"></translation>
     </message>
@@ -773,6 +840,14 @@
     </message>
     <message>
         <source>Make Local Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Bus Type...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Bus Type...</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

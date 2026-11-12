@@ -49,3 +49,4 @@
 #include "tests/TST_symbols.h"
 #include "tests/TST_translations.h"
 #include "tests/TST_nestedSlice.h"
+#include "tests/TST_busRender.h"
