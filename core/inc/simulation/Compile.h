@@ -23,7 +23,7 @@ namespace CircuitSimulator
 			QUuid definition;			// the part
 			QString behaviour;
 			QString drives;				// signal or action that drives the device; empty = drives nothing
-			std::map<QString, ParameterValue> parameters;	// every declared parameter: instance value (editable only), else default
+			std::map<QString, LiteralValue> parameters;	// every declared parameter, resolved (resolvedParameters); a failed one is absent
 			std::map<QString, ActionBinding> actions;		// every declared action: instance binding (editable only), else default
 			std::vector<Id> pins;		// pin ids in declared order
 			std::vector<int> nodes;		// node of each pin, same order
@@ -117,6 +117,36 @@ namespace CircuitSimulator
 	//     erc.duplicateTag              tag                   error, at every device with the tag (case-insensitive, D-037)
 	//     erc.multipleDrivers           tag                   error, at the device and at every instance driving it
 	CIRCUIT_SIMULATOR_API CompileResult compile(const Project& project, const QUuid& root);
+
+	// Parameter resolution (03 section 2 step 2, 02 section 3, T-072). The walk down from `root` resolves every
+	// declared parameter of every instance to a literal:
+	//   - the instance's own value when the parameter is editable and the instance has one, else the declaration's
+	//     default;
+	//   - a formula, whether the instance's value or the default, is evaluated over the resolved parameters of the
+	//     block the instance sits in (its enclosing block). So a block instance's values read the block one level up,
+	//     and a part's values read the block holding the part. A boolean variable counts as 1 or 0; a text parameter
+	//     is no variable. The compiled root has no instance: its values are its defaults, and a formula default there
+	//     sees no variables;
+	//   - an integer parameter must resolve to a whole number (within 1e-9 relative; then rounded).
+	// A parameter that fails is absent from the result, and a formula reading a failed variable fails silently (only
+	// the first cause is reported). Errors, source Compile, severity Error, located at the instance (enclosing block,
+	// instance id, instance path; the root itself: (root, 0)) and, when the value is the default, also at the
+	// declaring definition (element 0). `where` is the instance path in tag notation ("A1/T1", "#7" when untagged;
+	// empty for the root itself), `formula` the text with its leading '=', `position` 1-based in that text:
+	//   compile.formulaError     reason "syntax" (token: the offending one, empty at the end), "divisionByZero" or
+	//                            "notFinite" (token empty)
+	//   compile.unknownVariable  `name`: the variable that the enclosing block does not have
+	//   compile.notInteger       `value`: the non-whole value of an integer parameter
+	// Reserved, not reported yet: compile.liveFormulaNotTunable (a live formula on a parameter that is not tunable,
+	// M5).
+	inline const QString kLiveFormulaNotTunable = QStringLiteral("compile.liveFormulaNotTunable");
+
+	// The resolved parameters of the instance at `path` below the block definition `root` (a part or a block
+	// instance); `path` empty = the root's own (its defaults). Every level of the path is resolved, so `diagnostics`
+	// (when given) gets the errors of the enclosing levels too, as compile() reports them. Empty when the path does
+	// not lead to an instance (unknown id, a level that is no block, missing definition).
+	CIRCUIT_SIMULATOR_API std::map<QString, LiteralValue> resolvedParameters(const Project& project, const QUuid& root, const InstancePath& path,
+																			 std::vector<Diagnostic>* diagnostics = nullptr);
 
 	// The signal names a behaviour declares (02 section 1); nullptr for an unknown behaviour. Defined with the
 	// behaviours (Behaviours.cpp).

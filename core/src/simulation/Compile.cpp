@@ -1,8 +1,9 @@
 // @file Compile.cpp
-// @brief Compile step: instance tree walk, point nodes and wire segments per definition, port node merge, ERC, lookup tables.
+// @brief Compile step: instance tree walk, per-instance parameter resolution, point nodes and wire segments per definition, port node merge, ERC, lookup tables.
 #include "simulation/Compile.h"
 #include "model/Keys.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <numeric>
 #include <set>
@@ -30,17 +31,6 @@ namespace CircuitSimulator
 					sorted.push_back(&instance);
 			std::sort(sorted.begin(), sorted.end(), [](const Instance* a, const Instance* b) { return a->id() < b->id(); });
 			return sorted;
-		}
-
-		std::map<QString, ParameterValue> resolvedParameters(const Definition& part, const Instance& instance)
-		{
-			std::map<QString, ParameterValue> values;
-			for (const ParameterDecl& decl : part.parameters)
-			{
-				const auto it = instance.parameters.find(decl.key);
-				values[decl.key] = decl.exposure == Exposure::Editable && it != instance.parameters.end() ? it->second : decl.defaultValue;
-			}
-			return values;
 		}
 
 		std::map<QString, ActionBinding> resolvedActions(const Definition& part, const Instance& instance)
@@ -78,6 +68,130 @@ namespace CircuitSimulator
 			return diagnostic;
 		}
 
+		// The resolved parameters of one block instance (or of the compiled root): the variables its contents read.
+		struct Scope
+		{
+			std::map<QString, LiteralValue> values;
+			std::set<QString> failed;	// keys that did not resolve; reading them fails without a finding of its own
+		};
+
+		// Resolves parameters per instance (the rule is documented at resolvedParameters() in Compile.h).
+		class ParameterResolver
+		{
+		public:
+			ParameterResolver(const Project& project, const QUuid& root, std::vector<Diagnostic>* diagnostics)
+				: m_project(project)
+				, m_root(root)
+				, m_diagnostics(diagnostics)
+			{}
+
+			// The parameters of `definition` placed as `instance` in the block `enclosing` at `path` (ending with the
+			// instance's id); `instance` null = `definition` is the compiled root. Formulas read `scope`.
+			Scope resolve(const Definition& definition, const Instance* instance, const QUuid& enclosing, const InstancePath& path, const Scope& scope) const
+			{
+				Scope resolved;
+				for (const ParameterDecl& decl : definition.parameters)
+				{
+					const ParameterValue* value = &decl.defaultValue;
+					if (instance && decl.exposure == Exposure::Editable)
+					{
+						const auto own = instance->parameters.find(decl.key);
+						if (own != instance->parameters.end())
+							value = &own->second;
+					}
+					std::vector<Diagnostic::Location> where = { { instance ? enclosing : definition.id(), instance ? instance->id() : 0, path } };
+					if (instance && value == &decl.defaultValue)
+						where.push_back({ definition.id(), 0, {} });
+
+					std::optional<LiteralValue> literal = literalOf(*value);
+					if (const Formula* formula = std::get_if<Formula>(value))
+						if (const std::optional<double> number = evaluate(*formula, decl.key, scope, path, where))
+							literal = LiteralValue(*number);
+					const double* number = literal ? std::get_if<double>(&*literal) : nullptr;
+					if (number && parameterType(decl) == ParameterType::Integer)
+					{
+						const double whole = std::round(*number);
+						if (std::abs(*number - whole) > 1e-9 * std::max(1.0, std::abs(whole)))
+						{
+							report(QStringLiteral("compile.notInteger"), { pathText(path), decl.key, QString::number(*number, 'g', 17) }, where);
+							literal.reset();
+						}
+						else
+							literal = LiteralValue(whole);
+					}
+					if (literal)
+						resolved.values[decl.key] = *literal;
+					else
+						resolved.failed.insert(decl.key);
+				}
+				return resolved;
+			}
+
+		private:
+			std::optional<double> evaluate(const Formula& formula, const QString& key, const Scope& scope, const InstancePath& path,
+										   const std::vector<Diagnostic::Location>& where) const
+			{
+				FormulaError error;
+				const std::optional<FormulaExpression> expression = FormulaExpression::parse(formula.text, &error);
+				std::optional<double> number;
+				if (expression)
+					number = expression->evaluate([&scope](const QString& name) -> std::optional<double>
+						{
+							const auto it = scope.values.find(name);
+							if (it == scope.values.end())
+								return std::nullopt;
+							if (const double* value = std::get_if<double>(&it->second))
+								return *value;
+							if (const bool* on = std::get_if<bool>(&it->second))
+								return *on ? 1.0 : 0.0;
+							return std::nullopt;	// a text parameter is no variable
+						}, &error);
+				if (number)
+					return number;
+				const QString entry = QLatin1Char('=') + formula.text;
+				if (error.kind == FormulaError::Kind::UnknownName)
+				{
+					if (!scope.failed.count(error.text))
+						report(QStringLiteral("compile.unknownVariable"), { pathText(path), key, error.text, entry }, where);
+					return std::nullopt;
+				}
+				QString reason = QStringLiteral("syntax");
+				if (error.kind == FormulaError::Kind::DivisionByZero)
+					reason = QStringLiteral("divisionByZero");
+				else if (error.kind == FormulaError::Kind::NotFinite)
+					reason = QStringLiteral("notFinite");
+				report(QStringLiteral("compile.formulaError"),
+					   { pathText(path), key, entry, QString::number(error.position + 2), reason, error.kind == FormulaError::Kind::Syntax ? error.text : QString() },
+					   where);
+				return std::nullopt;
+			}
+
+			void report(const QString& code, const QStringList& arguments, const std::vector<Diagnostic::Location>& where) const
+			{
+				if (m_diagnostics)
+					m_diagnostics->push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, code, arguments, where));
+			}
+
+			// The path in tag notation: "A1/T1", "#7" for an instance without a tag.
+			QString pathText(const InstancePath& path) const
+			{
+				QStringList parts;
+				const Definition* block = m_project.definition(m_root);
+				for (const Id id : path)
+				{
+					const Instance* instance = block ? block->instance(id) : nullptr;
+					const Device* device = instance && instance->device() != 0 ? block->device(instance->device()) : nullptr;
+					parts << (device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(id));
+					block = instance ? m_project.definition(instance->definition) : nullptr;
+				}
+				return parts.join(QLatin1Char('/'));
+			}
+
+			const Project& m_project;
+			QUuid m_root;
+			std::vector<Diagnostic>* m_diagnostics;
+		};
+
 		// Connectivity of one block definition with local node numbers; reused for every instance of it.
 		struct Topology
 		{
@@ -89,15 +203,26 @@ namespace CircuitSimulator
 		class Compiler
 		{
 		public:
-			Compiler(const Project& project, RuntimeModel& model, std::vector<Diagnostic>& diagnostics)
+			Compiler(const Project& project, const QUuid& root, RuntimeModel& model, std::vector<Diagnostic>& diagnostics)
 				: m_project(project)
 				, m_model(model)
 				, m_diagnostics(diagnostics)
+				, m_parameters(project, root, &diagnostics)
 			{}
 
+			// Walks the tree from the compiled root.
+			void visitRoot(const Definition& root)
+			{
+				visit(root, {}, {}, m_parameters.resolve(root, nullptr, root.id(), {}, {}));
+			}
+
+			// Node pairs the ports join, (inner, outer); applied by mergeNodes() after the walk.
+			const std::vector<std::pair<int, int>>& merges() const { return m_merges; }
+
+		private:
 			// `outerPins`: port instance id -> the node at the matching outer pin of the block instance; empty for the
-			// compiled root, whose ports are open ends.
-			void visit(const Definition& block, const InstancePath& path, const std::map<Id, int>& outerPins = {})
+			// compiled root, whose ports are open ends. `scope`: the block instance's resolved parameters.
+			void visit(const Definition& block, const InstancePath& path, const std::map<Id, int>& outerPins, const Scope& scope)
 			{
 				CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 				const Topology& topology = topologyOf(block);
@@ -141,7 +266,7 @@ namespace CircuitSimulator
 						std::map<Id, int> pins;	// block pin id = port instance id (01 rule 5)
 						for (const PinDecl& pin : pinsOf(m_project, *definition))
 							pins[pin.id()] = topology.pinNodes.at({ instance->id(), pin.id() }) + offset;
-						visit(*definition, child, pins);
+						visit(*definition, child, pins, m_parameters.resolve(*definition, instance, block.id(), child, scope));
 						continue;
 					}
 					if (definition->behaviour == Keys::kPort)
@@ -159,7 +284,7 @@ namespace CircuitSimulator
 					component.definition = definition->id();
 					component.behaviour = definition->behaviour;
 					component.drives = definition->drives;
-					component.parameters = resolvedParameters(*definition, *instance);
+					component.parameters = m_parameters.resolve(*definition, instance, block.id(), child, scope).values;
 					component.actions = resolvedActions(*definition, *instance);
 					for (const PinDecl& pin : pinsOf(m_project, *definition))
 					{
@@ -173,10 +298,6 @@ namespace CircuitSimulator
 				m_open.erase(block.id());
 			}
 
-			// Node pairs the ports join, (inner, outer); applied by mergeNodes() after the walk.
-			const std::vector<std::pair<int, int>>& merges() const { return m_merges; }
-
-		private:
 			// Computed and checked once per definition, so each finding is reported once.
 			const Topology& topologyOf(const Definition& block)
 			{
@@ -394,6 +515,7 @@ namespace CircuitSimulator
 			std::map<QUuid, Topology> m_topologies;
 			std::set<QUuid> m_open;	// blocks on the walk's current branch
 			std::vector<std::pair<int, int>> m_merges;
+			ParameterResolver m_parameters;
 		};
 
 		// The port merge: each set of joined nodes becomes one node, its lowest (the outermost point, as the walk
@@ -481,6 +603,27 @@ namespace CircuitSimulator
 		return it == signalIndex.end() ? -1 : it->second;
 	}
 
+	std::map<QString, LiteralValue> resolvedParameters(const Project& project, const QUuid& root, const InstancePath& path, std::vector<Diagnostic>* diagnostics)
+	{
+		const Definition* block = project.definition(root);
+		if (!block || block->kind() != Definition::Kind::Block)
+			return {};
+		const ParameterResolver resolver(project, root, diagnostics);
+		Scope scope = resolver.resolve(*block, nullptr, root, {}, {});
+		InstancePath at;
+		for (const Id id : path)
+		{
+			const Instance* instance = block ? block->instance(id) : nullptr;
+			const Definition* definition = instance ? project.definition(instance->definition) : nullptr;
+			if (!definition || definition->kind() == Definition::Kind::Unknown)
+				return {};
+			at.push_back(id);
+			scope = resolver.resolve(*definition, instance, block->id(), at, scope);
+			block = definition->kind() == Definition::Kind::Block ? definition : nullptr;
+		}
+		return scope.values;
+	}
+
 	CompileResult compile(const Project& project, const QUuid& root)
 	{
 		CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
@@ -500,8 +643,8 @@ namespace CircuitSimulator
 		}
 
 		auto model = std::make_shared<RuntimeModel>();
-		Compiler compiler(project, *model, result.diagnostics);
-		compiler.visit(*rootDefinition, {});
+		Compiler compiler(project, root, *model, result.diagnostics);
+		compiler.visitRoot(*rootDefinition);
 		mergeNodes(*model, compiler.merges());
 
 		// Signal table: behaviour signals and action values per component, then the device commands.

@@ -29,6 +29,7 @@
 #include "tests/TST_networkSolver.h"
 #include "tests/TST_overlays.h"
 #include "tests/TST_parameterFormulas.h"
+#include "tests/TST_parameterResolution.h"
 #include "tests/TST_portEdit.h"
 #include "tests/TST_probe.h"
 #include "tests/TST_projectSession.h"
