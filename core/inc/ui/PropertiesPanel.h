@@ -41,7 +41,11 @@ namespace CircuitSimulator
 	// wins), a key that other instances in the block also use shows an info (`.shared`).
 	// The form is rebuilt (queued, coalesced) on selectionChanged, documentChanged and modeChanged. While simulating
 	// the editors are disabled and a live section shows the part's signals and pin potentials; framePublished only
-	// sets the texts of those labels.
+	// sets the texts of those labels. The section starts with the live state in words, by behaviour, as the web app's
+	// liveText() (I-007): a contact closed / open; a coil energised / off and the voltage across it, a timer also its
+	// elapsed time, preset and output; a load on / off and its voltage; a three-phase motor running in star or delta,
+	// clockwise / counter-clockwise, or stopped, and the voltage per winding; the part's active runtime warnings.
+	// The raw signals follow (also for behaviours without words, e.g. a source's `tripped`).
 	//
 	// Object names (GUI tests, 06 section 7):
 	//   properties                       this panel
@@ -62,6 +66,10 @@ namespace CircuitSimulator
 	//   properties.action.<key>.shared   QLabel, info: other instances use the same key
 	//   properties.terminal.<pin name>   QLineEdit, the pin's designation
 	//   properties.linked.<instance id>  QPushButton chip of an instance bound to the same device; a click selects it
+	//   properties.live.text.state       QLabel, the state in words (simulation only; Contact, Coil, Load, Motor3)
+	//   properties.live.text.voltage     QLabel, "24 V across" / "230 V per winding" (Coil, Load, Motor3)
+	//   properties.live.text.timer       QLabel, elapsed / preset and the output, e.g. 1.0 / 3 s, output ON (a coil with on- or off-delay timing)
+	//   properties.live.text.warning     QLabel, the active runtime warnings of the part; its row is hidden without one
 	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
 	//   properties.live.pin.<pin name>   QLabel, live potential of a pin (simulation only)
 	//   properties.sheet.name            QLineEdit (read-only), name of the current sheet
@@ -100,6 +108,8 @@ namespace CircuitSimulator
 		QString commandWithShortcut(const QKeySequence& key) const;
 		void buildLive(QFormLayout* form, const Definition& block, const Instance& instance);
 		void updateLive();
+		// The texts in words of the live section (updateLive).
+		void updateLiveTexts();
 		void setFrame(const std::shared_ptr<const Frame>& frame);
 
 		// Runs a command; on failure shows its reason and rebuilds (the fields return to the model).

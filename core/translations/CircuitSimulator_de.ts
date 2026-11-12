@@ -428,8 +428,8 @@
         <translation>Anschluss %1 ist nicht verbunden.</translation>
     </message>
     <message>
-        <source>The wire end at %1, %2 is not connected.</source>
-        <translation>Das Leitungsende bei %1, %2 ist nicht verbunden.</translation>
+        <source>A wire end of net %3 is not connected.</source>
+        <translation>Ein Leitungsende am Netz %3 ist nicht verbunden.</translation>
     </message>
     <message>
         <source>Action &quot;%1&quot; has no source: bind the part to a device or give it a source.</source>
@@ -606,6 +606,10 @@
     <message>
         <source>The terminal designation %1 is already used.</source>
         <translation>Die Anschlussbezeichnung %1 ist bereits vergeben.</translation>
+    </message>
+    <message>
+        <source>A wire end is not connected; its wire reaches no part.</source>
+        <translation>Ein Leitungsende ist nicht verbunden; die Leitung erreicht kein Bauteil.</translation>
     </message>
     <message>
         <source>(t = %1 s)</source>
@@ -847,8 +851,84 @@
         <translation>Live-Werte</translation>
     </message>
     <message>
+        <source>State</source>
+        <translation>Zustand</translation>
+    </message>
+    <message>
+        <source>Voltage</source>
+        <translation>Spannung</translation>
+    </message>
+    <message>
+        <source>Timer</source>
+        <translation>Zeitrelais</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Warnung</translation>
+    </message>
+    <message>
         <source>U %1</source>
         <translation>U %1</translation>
+    </message>
+    <message>
+        <source>closed</source>
+        <translation>geschlossen</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>offen</translation>
+    </message>
+    <message>
+        <source>energised</source>
+        <translation>erregt</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>aus</translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation>ein</translation>
+    </message>
+    <message>
+        <source>%1 V across</source>
+        <translation>%1 V an den Klemmen</translation>
+    </message>
+    <message>
+        <source>counter-clockwise</source>
+        <translation>Linkslauf</translation>
+    </message>
+    <message>
+        <source>clockwise</source>
+        <translation>Rechtslauf</translation>
+    </message>
+    <message>
+        <source>running in star (Y), %1</source>
+        <translation>läuft im Stern (Y), %1</translation>
+    </message>
+    <message>
+        <source>running in delta (Δ), %1</source>
+        <translation>läuft im Dreieck (Δ), %1</translation>
+    </message>
+    <message>
+        <source>running, %1</source>
+        <translation>läuft, %1</translation>
+    </message>
+    <message>
+        <source>stopped</source>
+        <translation>steht</translation>
+    </message>
+    <message>
+        <source>%1 V per winding</source>
+        <translation>%1 V je Wicklung</translation>
+    </message>
+    <message>
+        <source>%1 / %2 s · output ON</source>
+        <translation>%1 / %2 s · Ausgang EIN</translation>
+    </message>
+    <message>
+        <source>%1 / %2 s · output off</source>
+        <translation>%1 / %2 s · Ausgang aus</translation>
     </message>
     <message>
         <source>The change was refused.</source>
@@ -1060,6 +1140,10 @@
     <message>
         <source>speed %1</source>
         <translation>Geschwindigkeit %1</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
     </message>
 </context>
 <context>

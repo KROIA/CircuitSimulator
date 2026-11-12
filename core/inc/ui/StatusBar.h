@@ -20,6 +20,9 @@ namespace CircuitSimulator
 	//   statusBar.mode      Edit / Simulation / Simulation (paused)
 	//   statusBar.time      while simulating: the simulation time, and while a run goes on the speed reached
 	//   statusBar.short     shown while a short circuit is active (a frame has over-current wire segments)
+	//   statusBar.warning   while simulating and a runtime warning is active (I-006, the web app's status line):
+	//                       "<warning sign> M1: <message>" of the first active one, elided to kWarningChars characters;
+	//                       the tooltip lists all active ones. Hidden when none is active and when the simulation stops.
 	//   statusBar.counts    warnings and errors of the Messages panel (setCounts); a click emits messagesRequested
 	// While a short circuit is active the bar turns red and its "shortCircuit" property is true. In bind mode
 	// (setBindMode, the bind tool is active) it is orange and its "bindMode" property is true; red wins.
@@ -28,6 +31,8 @@ namespace CircuitSimulator
 		Q_OBJECT
 	public:
 		StatusBar(ProjectSession& session, SheetView& view, QWidget* parent = nullptr);
+		static constexpr int kWarningChars = 60;	// average characters before the warning field elides
+
 		~StatusBar() override;
 
 		bool shortCircuit() const { return m_shortCircuit; }
@@ -47,6 +52,7 @@ namespace CircuitSimulator
 		void updateMode();
 		void showFrame(const std::shared_ptr<const Frame>& frame);
 		void setShortCircuit(bool active);
+		void showWarnings(const Frame* frame);
 		void updateStyle();
 		QLabel* addField(const char* name, const QString& toolTip);
 
@@ -57,6 +63,7 @@ namespace CircuitSimulator
 		QLabel* m_mode = nullptr;
 		QLabel* m_time = nullptr;
 		QLabel* m_short = nullptr;
+		QLabel* m_warning = nullptr;
 		QToolButton* m_counts = nullptr;
 		bool m_shortCircuit = false;
 		bool m_bindMode = false;

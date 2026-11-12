@@ -5,7 +5,9 @@
 #include "ui/AppSettingsStore.h"
 #include "ui/MessagesPanel.h"
 #include "model/Binding.h"
+#include "model/Keys.h"
 #include "model/Quantity.h"
+#include "simulation/Behaviour.h"
 #include "ui/Translations.h"
 #include <QAction>
 #include <QApplication>
@@ -22,6 +24,7 @@
 #include <QScrollArea>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <cmath>
 
 namespace CircuitSimulator
 {
@@ -132,6 +135,15 @@ namespace CircuitSimulator
 
 		std::shared_ptr<const RuntimeModel> model;
 		std::vector<Entry> entries;
+
+		// The texts in words (updateLiveTexts).
+		Id instance = 0;
+		int component = -1;				// in model->components
+		QPointer<QFormLayout> form;
+		QPointer<QLabel> state;
+		QPointer<QLabel> voltage;
+		QPointer<QLabel> timer;
+		QPointer<QLabel> warning;
 	};
 
 	PropertiesPanel::PropertiesPanel(ProjectSession& session, QWidget* parent)
@@ -864,6 +876,30 @@ namespace CircuitSimulator
 		m_live = std::make_unique<Live>();
 		m_live->model = frame->model;
 		form->addRow(sectionLabel(tr("Live values"), parent));
+		m_live->instance = instance.id();
+		m_live->component = frame->model->component({ instance.id() });
+		m_live->form = form;
+		const auto addText = [&](const char* name, const QString& label) {
+			QLabel* text = new QLabel(parent);
+			text->setObjectName(QStringLiteral("properties.live.text.") + QLatin1String(name));
+			text->setWordWrap(true);
+			form->addRow(label, text);
+			return text;
+		};
+		const QString& behaviour = definition->behaviour;
+		if (behaviour == Keys::kContact || behaviour == Keys::kCoil || behaviour == Keys::kLoad || behaviour == Keys::kMotor3)
+			m_live->state = addText("state", tr("State"));
+		if (behaviour == Keys::kCoil || behaviour == Keys::kLoad || behaviour == Keys::kMotor3)
+			m_live->voltage = addText("voltage", tr("Voltage"));
+		if (behaviour == Keys::kCoil && m_live->component >= 0)
+		{
+			const auto& parameters = frame->model->components[std::size_t(m_live->component)].parameters;
+			const auto timing = parameters.find(Keys::kTiming);
+			const QString* kind = timing == parameters.end() ? nullptr : std::get_if<QString>(&timing->second);
+			if (kind && (*kind == Keys::kOnDelay || *kind == Keys::kOffDelay))
+				m_live->timer = addText("timer", tr("Timer"));
+		}
+		m_live->warning = addText("warning", tr("Warning"));
 		const auto addEntry = [&](const SignalRef& ref, const QString& name, const QString& label, bool potential) {
 			QLabel* value = new QLabel(parent);
 			value->setObjectName(name);
@@ -902,6 +938,105 @@ namespace CircuitSimulator
 			const QString text = !value ? QStringLiteral("-") : entry.potential ? valueText(*value) + QStringLiteral(" V") : valueText(*value);
 			if (entry.label->text() != text)
 				entry.label->setText(text);
+		}
+		updateLiveTexts();
+	}
+
+	void PropertiesPanel::updateLiveTexts()
+	{
+		const Live& live = *m_live;
+		const RuntimeModel& model = *m_frame->model;
+		const RuntimeModel::Component* component = live.component >= 0 ? &model.components[std::size_t(live.component)] : nullptr;
+		const auto setText = [](QLabel* label, const QString& text) {
+			if (label && label->text() != text)
+				label->setText(text);
+		};
+		const auto signal = [&](const QString& name) {
+			SignalRef ref;
+			ref.kind = SignalRef::Kind::Signal;
+			ref.instance = live.instance;
+			ref.name = name;
+			return m_frame->value(ref).value_or(SignalValue());
+		};
+		const auto flag = [&](const QString& name) {
+			const SignalValue value = signal(name);
+			const bool* on = std::get_if<bool>(&value);
+			return on && *on;
+		};
+		const auto number = [&](const QString& name) {
+			const SignalValue value = signal(name);
+			const double* found = std::get_if<double>(&value);
+			return found ? *found : 0.0;
+		};
+		// RMS voltage between pins a and b of the component (as the behaviours measure it).
+		const auto across = [&](std::size_t a, std::size_t b) {
+			if (!component || !m_frame->electrical || a >= component->nodes.size() || b >= component->nodes.size())
+				return 0.0;
+			const std::vector<NetworkSolver::Value>& nodes = m_frame->electrical->nodes;
+			const std::size_t na = std::size_t(component->nodes[a]);
+			const std::size_t nb = std::size_t(component->nodes[b]);
+			if (na >= nodes.size() || nb >= nodes.size())
+				return 0.0;
+			NetworkSolver::Value value = nodes[na];
+			value.dc -= nodes[nb].dc;
+			value.ac -= nodes[nb].ac;
+			return effective(value);
+		};
+		const QLocale locale;
+		const QString behaviour = component ? component->behaviour : QString();
+
+		if (behaviour == Keys::kContact)
+			setText(live.state, flag(Keys::kClosed) ? tr("closed") : tr("open"));
+		else if (behaviour == Keys::kCoil || behaviour == Keys::kLoad)
+		{
+			const bool on = flag(Keys::kOn);
+			setText(live.state, behaviour == Keys::kCoil ? (on ? tr("energised") : tr("off")) : (on ? tr("on") : tr("off")));
+			setText(live.voltage, tr("%1 V across").arg(locale.toString(qlonglong(std::llround(across(0, 1))))));
+		}
+		else if (behaviour == Keys::kMotor3)
+		{
+			if (flag(Keys::kOn))
+			{
+				const QString direction = number(Keys::kSpeed) < 0 ? tr("counter-clockwise") : tr("clockwise");
+				const SignalValue mode = signal(Keys::kMode);
+				const QString* modeText = std::get_if<QString>(&mode);
+				setText(live.state, modeText && *modeText == Keys::kStar	   ? tr("running in star (Y), %1").arg(direction)
+									: modeText && *modeText == Keys::kDelta ? tr("running in delta (Δ), %1").arg(direction)
+																			: tr("running, %1").arg(direction));
+			}
+			else
+				setText(live.state, tr("stopped"));
+			// Mean of the three windings: U1-U2 V1-V2 W1-W2 with six terminals, else U-V V-W W-U.
+			const bool sixTerminals = component && component->pins.size() >= 7;
+			const std::size_t windings[3][2] = { { 0, sixTerminals ? 3u : 1u }, { 1, sixTerminals ? 4u : 2u }, { 2, sixTerminals ? 5u : 0u } };
+			double sum = 0;
+			for (const auto& winding : windings)
+				sum += across(winding[0], winding[1]);
+			setText(live.voltage, tr("%1 V per winding").arg(locale.toString(qlonglong(std::llround(sum / 3)))));
+		}
+		if (live.timer && component)
+		{
+			const auto preset = component->parameters.find(Keys::kPreset);
+			const double* seconds = preset == component->parameters.end() ? nullptr : std::get_if<double>(&preset->second);
+			const double total = seconds ? *seconds : 0.0;
+			const QString elapsed = locale.toString(number(Keys::kProgress) * total, 'f', 1);
+			const QString presetText = quantityText(total, QString());
+			setText(live.timer, flag(Keys::kOutput) ? tr("%1 / %2 s · output ON").arg(elapsed, presetText)
+													: tr("%1 / %2 s · output off").arg(elapsed, presetText));
+		}
+		if (live.warning)
+		{
+			QStringList warnings;
+			for (const Diagnostic& diagnostic : m_frame->active)
+				for (const Diagnostic::Location& location : diagnostic.locations)
+					if (location.element == live.instance && location.instancePath.empty())
+					{
+						warnings.append(QString(QChar(0x26A0)) + QLatin1Char(' ') + MessagesPanel::messageText(diagnostic, false));
+						break;
+					}
+			setText(live.warning, warnings.join(QLatin1Char('\n')));
+			if (live.form)
+				live.form->setRowVisible(live.warning.data(), !warnings.isEmpty());
 		}
 	}
 

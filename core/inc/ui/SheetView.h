@@ -9,11 +9,14 @@
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
 #include "ui/SheetTool.h"
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QPointer>
 #include <QWidget>
 #include <functional>
 #include <optional>
+
+class QTimer;
 
 namespace CircuitSimulator
 {
@@ -34,6 +37,9 @@ namespace CircuitSimulator
 	// Both go through the tool's mouse handlers (a synthetic move, press, release), so they do what a click does.
 	// The view claims these keys from the window's shortcuts (AppSettingsStore reserves them); a key the active tool
 	// claims (an action key of the operate tool) goes to the tool first.
+	// Attention (I-009): attend() draws an element of the shown sheet in the theme's highlight colour (orange), its
+	// intensity pulsing like a sine for kAttentionSeconds, so a message's location catches the eye. It runs on the
+	// wall clock with a timer of its own (in edit and simulation mode); another attend() replaces it.
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -46,6 +52,8 @@ namespace CircuitSimulator
 		static constexpr double kTextMinZoom = 0.05;
 		static constexpr double kWheelFactor = 1.2;	// zoom step per wheel notch
 		static constexpr int kCursorBigStep = 5;	// grid steps of Shift+arrow
+		static constexpr double kAttentionSeconds = 4;	// how long attend() pulses
+		static constexpr double kAttentionPeriod = 0.8;	// s per pulse
 		// Drag and drop of a part (library panel, T-044): the definition id as UTF-8 text. In edit mode the view
 		// accepts it and emits definitionDropped with the grid point nearest to the drop.
 		static constexpr const char* kDefinitionMimeType = "application/x-circuitsimulator-definition";
@@ -108,6 +116,12 @@ namespace CircuitSimulator
 		// Pans (zoom unchanged) so that `element` (as viewportPosition finds it) is in the centre of the view; false
 		// when it is not on the shown sheet.
 		bool centreOn(Id element);
+		// Pulses `element` (an instance or a wire of the shown sheet) in the highlight colour; false when it is not on
+		// the shown sheet.
+		bool attend(Id element);
+		// Test hooks: the element attend() pulses (0 when none or the time is up) and its intensity now, 0 to 1.
+		Id attention() const { return m_attention; }
+		double attentionIntensity() const;
 
 		QPointF toGrid(const QPointF& viewport) const;
 		QPointF toViewport(const QPointF& grid) const;
@@ -169,6 +183,7 @@ namespace CircuitSimulator
 		void sendCursorMouse(QEvent::Type type, const QPoint& grid, Qt::KeyboardModifiers modifiers);
 		void releaseCursorKey();
 		bool acceptsDrop(const QDropEvent* event) const;
+		void paintAttention(QPainter& painter, const Theme& theme) const;
 
 		SheetTool m_defaultTool;
 		SheetTool* m_tool = &m_defaultTool;
@@ -192,6 +207,9 @@ namespace CircuitSimulator
 		QPointF m_panFrom;
 		QPoint m_cursorGrid;
 		bool m_cursorKeyDown = false;	// Enter is held: the tool got the press, the release is due
+		Id m_attention = 0;				// attend()
+		QElapsedTimer m_attentionClock;
+		QTimer* m_attentionTimer = nullptr;
 	};
 
 	// Adds the overlay commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation

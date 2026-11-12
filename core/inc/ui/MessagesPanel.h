@@ -25,7 +25,8 @@ namespace CircuitSimulator
 	//   command: failed commands and file diagnostics (addFailure); the newest kMaxCommandRows are kept.
 	// file.open, file.new and file.close clear all of them. The filter hides rows by category; the counts are over all rows, filtered or not.
 	// Activating a row (double-click, Enter) selects the first of its locations on the shown sheet
-	// (ProjectSession::setSelection; a device selects its first instance) and centres the view on it.
+	// (ProjectSession::setSelection; a device selects its first instance) and centres the view on it. A click on a row
+	// and the activation make the view pulse the location in its highlight colour (SheetView::attend, I-009).
 	// Object names: "messages", the table "messages.table", the filter buttons "messages.filter.<compile|erc|runtime|
 	// command>" (checked = shown) and "messages.clear". Each row's first cell carries the code (Qt::UserRole) and the
 	// element it jumps to (kElementRole, 0 = none).
@@ -66,11 +67,16 @@ namespace CircuitSimulator
 		int shownRowCount() const;
 		// Selects and centres on the location of `row`; false when it has none on the shown sheet.
 		bool activate(int row);
+		// Pulses the location of `row` in the view (a click on the row); false when it has none on the shown sheet.
+		bool attend(int row);
 
 		static Category categoryOf(Diagnostic::Source source);
 		// The localized text of a diagnostic: its message with the arguments filled in (code and arguments for an
-		// unknown code), and the time for a runtime one.
-		static QString messageText(const Diagnostic& diagnostic);
+		// unknown code), and with `withTime` the time for a runtime one.
+		static QString messageText(const Diagnostic& diagnostic, bool withTime = true);
+		// The tags or element ids of the diagnostic's locations in the blocks of `project`, comma separated (the
+		// location column; the status bar names a runtime warning with it).
+		static QString locationText(const Project& project, const Diagnostic& diagnostic);
 
 	signals:
 		void countsChanged(int warnings, int errors);
@@ -87,7 +93,6 @@ namespace CircuitSimulator
 		void applyFilter();
 		// The element on the shown sheet `diagnostic` jumps to; 0 when none.
 		Id jumpTarget(const Diagnostic& diagnostic) const;
-		QString locationText(const Diagnostic& diagnostic) const;
 
 		ProjectSession& m_session;
 		QPointer<SheetView> m_view;

@@ -10,6 +10,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
+#include <QTimer>
 #include <QToolTip>
 #include <QWheelEvent>
 #include <algorithm>
@@ -23,6 +24,11 @@ namespace CircuitSimulator
 		constexpr double kHitTolerancePixels = 4;	// wires are hit within this many pixels (at least 0.3 grid)
 		constexpr double kCursorArmPixels = 7;		// half the keyboard cursor's cross
 		constexpr double kCursorPenPixels = 1.5;
+		constexpr int kAttentionFrameMs = 30;			// repaint interval while attend() pulses
+		constexpr double kAttentionWirePixels = 6;		// pen of a pulsing wire
+		constexpr double kAttentionBoxPixels = 3;		// pen of a pulsing part's box
+		constexpr double kAttentionMargin = 0.3;		// grid units around a pulsing part's box
+		const double kTwoPi = 2 * std::acos(-1.0);
 
 		QPoint nearestGrid(const QPointF& grid)
 		{
@@ -373,6 +379,72 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	bool SheetView::attend(Id element)
+	{
+		const Definition* definition = blockDefinition();
+		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
+		if (!shown || (!instanceOn(*shown, element) && !wireOn(*shown, element)))
+			return false;
+		if (!m_attentionTimer)
+		{
+			m_attentionTimer = new QTimer(this);
+			m_attentionTimer->setInterval(kAttentionFrameMs);
+			connect(m_attentionTimer, &QTimer::timeout, this, [this]() {
+				if (m_attentionClock.elapsed() >= qint64(kAttentionSeconds * 1000))
+				{
+					m_attention = 0;
+					m_attentionTimer->stop();
+				}
+				update();
+			});
+		}
+		m_attention = element;
+		m_attentionClock.start();
+		m_attentionTimer->start();
+		update();
+		return true;
+	}
+
+	double SheetView::attentionIntensity() const
+	{
+		if (m_attention == 0)
+			return 0;
+		const double seconds = double(m_attentionClock.elapsed()) / 1000;
+		return 0.5 - 0.5 * std::cos(kTwoPi * seconds / kAttentionPeriod + kTwoPi / 2);	// starts at full intensity
+	}
+
+	void SheetView::paintAttention(QPainter& painter, const Theme& theme) const
+	{
+		const Definition* definition = blockDefinition();
+		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
+		if (m_attention == 0 || !shown)
+			return;
+		QColor colour = theme.hl;
+		colour.setAlphaF(float(0.15 + 0.85 * attentionIntensity()));
+		const double pixel = 1 / pixelsPerGrid();
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing);
+		painter.setBrush(Qt::NoBrush);
+		if (const Wire* wire = wireOn(*shown, m_attention))
+		{
+			painter.setPen(QPen(colour, kAttentionWirePixels * pixel, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+			QPolygonF line;
+			for (const QPoint& point : wire->points)
+				line.append(QPointF(point));
+			painter.drawPolyline(line);
+		}
+		else if (const Instance* instance = instanceOn(*shown, m_attention))
+		{
+			painter.setPen(QPen(colour, kAttentionBoxPixels * pixel));
+			QColor fill = colour;
+			fill.setAlphaF(colour.alphaF() * 0.25f);
+			painter.setBrush(fill);
+			const QRectF box = instanceBounds(*m_project, *instance).adjusted(-kAttentionMargin, -kAttentionMargin, kAttentionMargin, kAttentionMargin);
+			painter.drawRect(box);
+		}
+		painter.restore();
+	}
+
 	bool SheetView::centreOn(Id element)
 	{
 		const std::optional<QPointF> at = viewportPosition(element);
@@ -507,6 +579,7 @@ namespace CircuitSimulator
 		}
 		else
 			painter.fillRect(visible, theme.bg);
+		paintAttention(painter, theme);
 		m_tool->paintOverlay(*this, painter);
 		if (hasFocus())
 		{

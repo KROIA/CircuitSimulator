@@ -33,7 +33,8 @@ namespace CircuitSimulator
 		// English source texts, translated in MessagesPanel's context.
 		const MessageEntry kMessages[] = {
 			{ "erc.unconnectedPin", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Pin %1 is not connected.") },
-			{ "erc.danglingWireEnd", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The wire end at %1, %2 is not connected.") },
+			// %3 is the net ("X1:N"); the coordinates %1, %2 stay in the arguments for scripts (I-009).
+			{ "erc.danglingWireEnd", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A wire end of net %3 is not connected.") },
 			{ "erc.requiredActionWithoutSource",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Action \"%1\" has no source: bind the part to a device or give it a source.") },
 			{ "erc.deviceWithoutDriver", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Nothing drives device %1 (no coil or drive).") },
@@ -131,6 +132,7 @@ namespace CircuitSimulator
 		m_table->horizontalHeader()->setSectionResizeMode(LocationColumn, QHeaderView::ResizeToContents);
 		m_table->horizontalHeader()->setSectionResizeMode(SourceColumn, QHeaderView::ResizeToContents);
 		connect(m_table, &QTableWidget::activated, this, [this](const QModelIndex& index) { activate(index.row()); });
+		connect(m_table, &QTableWidget::cellClicked, this, [this](int row, int) { attend(row); });
 
 		QVBoxLayout* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(2, 2, 2, 2);
@@ -257,9 +259,18 @@ namespace CircuitSimulator
 		if (m_view)
 		{
 			m_view->centreOn(element);
+			m_view->attend(element);
 			m_view->setFocus();
 		}
 		return true;
+	}
+
+	bool MessagesPanel::attend(int row)
+	{
+		if (row < 0 || std::size_t(row) >= m_shown.size() || !m_view)
+			return false;
+		const Id element = jumpTarget(m_shown[std::size_t(row)]->diagnostic);
+		return element != 0 && m_view->attend(element);
 	}
 
 	MessagesPanel::Category MessagesPanel::categoryOf(Diagnostic::Source source)
@@ -281,7 +292,7 @@ namespace CircuitSimulator
 		return Category::Command;
 	}
 
-	QString MessagesPanel::messageText(const Diagnostic& diagnostic)
+	QString MessagesPanel::messageText(const Diagnostic& diagnostic, bool withTime)
 	{
 		QString text;
 		if (diagnostic.code == QLatin1String("command.failed"))
@@ -289,6 +300,9 @@ namespace CircuitSimulator
 		// A collision with a terminal of a part without a device names no device.
 		else if (diagnostic.code == QLatin1String("edit.terminalCollision") && diagnostic.arguments.size() >= 2 && diagnostic.arguments[1].isEmpty())
 			text = filled(tr("The terminal designation %1 is already used."), diagnostic.arguments);
+		// A dangling wire whose net reaches no pin has no net name.
+		else if (diagnostic.code == QLatin1String("erc.danglingWireEnd") && (diagnostic.arguments.size() < 3 || diagnostic.arguments[2].isEmpty()))
+			text = tr("A wire end is not connected; its wire reaches no part.");
 		else
 			for (const MessageEntry& entry : kMessages)
 				if (diagnostic.code == QLatin1String(entry.code))
@@ -299,7 +313,7 @@ namespace CircuitSimulator
 		if (text.isEmpty())
 			text = diagnostic.arguments.isEmpty() ? diagnostic.code
 												  : diagnostic.code + QStringLiteral(" (") + diagnostic.arguments.join(QStringLiteral(", ")) + QLatin1Char(')');
-		if (diagnostic.source == Diagnostic::Source::Runtime)
+		if (withTime && diagnostic.source == Diagnostic::Source::Runtime)
 			text += QLatin1Char(' ') + tr("(t = %1 s)").arg(diagnostic.time, 0, 'f', 3);
 		return text;
 	}
@@ -359,7 +373,7 @@ namespace CircuitSimulator
 			QTableWidgetItem* message = new QTableWidgetItem(messageText(diagnostic));
 			message->setToolTip(diagnosticLine(diagnostic));
 			m_table->setItem(row, MessageColumn, message);
-			m_table->setItem(row, LocationColumn, new QTableWidgetItem(locationText(diagnostic)));
+			m_table->setItem(row, LocationColumn, new QTableWidgetItem(locationText(m_session.context().project, diagnostic)));
 			m_table->setItem(row, SourceColumn, new QTableWidgetItem(sources[int(categoryOf(diagnostic.source))]));
 		}
 		applyFilter();
@@ -415,9 +429,8 @@ namespace CircuitSimulator
 		return 0;
 	}
 
-	QString MessagesPanel::locationText(const Diagnostic& diagnostic) const
+	QString MessagesPanel::locationText(const Project& project, const Diagnostic& diagnostic)
 	{
-		const Project& project = m_session.context().project;
 		QStringList parts;
 		for (const Diagnostic::Location& location : diagnostic.locations)
 		{

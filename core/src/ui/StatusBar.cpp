@@ -1,6 +1,7 @@
 // @file StatusBar.cpp
 // @brief StatusBar: the fields, their updates from the view and the session, the counts button and the short state.
 #include "ui/StatusBar.h"
+#include "ui/MessagesPanel.h"
 #include "ui/SheetView.h"
 #include <QLabel>
 #include <QToolButton>
@@ -34,6 +35,8 @@ namespace CircuitSimulator
 		m_short->setText(tr("Short circuit"));
 		m_short->setStyleSheet(QStringLiteral("font-weight: bold;"));
 		m_short->hide();
+		m_warning = addField("statusBar.warning", QString());
+		m_warning->hide();
 
 		m_counts = new QToolButton(this);
 		m_counts->setObjectName("statusBar.counts");
@@ -49,7 +52,10 @@ namespace CircuitSimulator
 		connect(&m_session, &ProjectSession::modeChanged, this, [this](bool simulating) {
 			updateMode();
 			if (!simulating)
+			{
 				setShortCircuit(false);
+				showWarnings(nullptr);
+			}
 		});
 		connect(&m_session, &ProjectSession::commandFinished, this, [this]() { updateMode(); });	// pause
 		connect(&m_session, &ProjectSession::framePublished, this, [this](const std::shared_ptr<const Frame>& frame) { showFrame(frame); });
@@ -109,6 +115,36 @@ namespace CircuitSimulator
 		}
 		m_time->setText(text);
 		setShortCircuit(!frame->overCurrentSegments.empty());
+		showWarnings(frame.get());
+	}
+
+	void StatusBar::showWarnings(const Frame* frame)
+	{
+		QStringList warnings;
+		if (frame)
+			for (const Diagnostic& diagnostic : frame->active)
+			{
+				if (diagnostic.severity != Diagnostic::Severity::Warning)
+					continue;
+				const QString where = MessagesPanel::locationText(m_session.context().project, diagnostic);
+				const QString message = MessagesPanel::messageText(diagnostic, false);
+				warnings.append(where.isEmpty() ? message : tr("%1: %2").arg(where, message));
+			}
+		if (warnings.isEmpty())
+		{
+			m_warning->hide();
+			m_warning->clear();
+			m_warning->setToolTip(QString());
+			return;
+		}
+		const QString text = QString(kWarningSign) + QLatin1Char(' ') + warnings.front();
+		const QString shown = m_warning->fontMetrics().elidedText(text, Qt::ElideRight, m_warning->fontMetrics().averageCharWidth() * kWarningChars);
+		if (m_warning->text() != shown)
+			m_warning->setText(shown);
+		const QString tip = warnings.join(QLatin1Char('\n'));
+		if (m_warning->toolTip() != tip)
+			m_warning->setToolTip(tip);
+		m_warning->show();
 	}
 
 	void StatusBar::setShortCircuit(bool active)

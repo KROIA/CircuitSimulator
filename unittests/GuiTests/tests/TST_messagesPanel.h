@@ -54,6 +54,7 @@ public:
 	{
 		ADD_TEST(TST_messagesPanel::statusBarFields);
 		ADD_TEST(TST_messagesPanel::unboundContactJumps);
+		ADD_TEST(TST_messagesPanel::danglingWireNamesNetAndPulses);
 		ADD_TEST(TST_messagesPanel::shortCircuitShowsErrorState);
 		ADD_TEST(TST_messagesPanel::countsUpdate);
 		ADD_TEST(TST_messagesPanel::filterBySource);
@@ -126,6 +127,35 @@ private:
 		TEST_ASSERT(at.has_value());
 		if (at)
 			TEST_ASSERT_M((*at - centre).manhattanLength() < 1.0, "the view is centred on the contact");
+	}
+
+	// I-009: the star-delta example's N rail ends unconnected (as in the web app). The message names its net, not the
+	// grid point; a click on the row makes the view pulse the wire in the highlight colour.
+	TEST_FUNCTION(danglingWireNamesNetAndPulses)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		window.session().setThreaded(false);
+		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/stardelta.csim")));
+		constexpr Id kNRail = 31;
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("erc.run"))));
+		const int row = rowOf(QStringLiteral("erc.danglingWireEnd"), kNRail);
+		TEST_ASSERT_M(row >= 0, "an ERC row for the N rail");
+		if (row < 0)
+			return;
+		TEST_COMPARE(table()->item(row, 1)->text(), QStringLiteral("A wire end of net X1:N is not connected."));
+
+		SheetView& view = window.sheetView();
+		TEST_COMPARE(view.attention(), Id(0));
+		TEST_ASSERT(UnitTest::Gui::clickCell(table(), row, 1));
+		TEST_COMPARE(view.attention(), kNRail);
+		const double intensity = view.attentionIntensity();
+		TEST_ASSERT_M(intensity >= 0 && intensity <= 1, std::to_string(intensity));
+		TEST_ASSERT(!view.attend(9999));	// not on the sheet: the pulse goes on
+		TEST_COMPARE(view.attention(), kNRail);
 	}
 
 	// A wire across the supply G1 trips it: a runtime error row and the red status bar until the simulation stops.

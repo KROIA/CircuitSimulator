@@ -286,6 +286,37 @@ namespace CircuitSimulator
 					const RuntimeModel::Node& at = topology.nodes[node];
 					nodeAt.emplace(std::make_tuple(at.sheet, at.point.x(), at.point.y()), node);
 				}
+				// The net of each node (nodes joined by segments) and its name for the messages (I-009): a pin of a
+				// source, transformer or earth on the net ("X1:N"), else its first pin; empty for a net without pins.
+				std::vector<std::size_t> netOf(topology.nodes.size());
+				std::iota(netOf.begin(), netOf.end(), std::size_t(0));
+				const auto root = [&](std::size_t node) {
+					while (netOf[node] != node)
+						node = netOf[node] = netOf[netOf[node]];
+					return node;
+				};
+				for (const RuntimeModel::WireSegment& segment : topology.segments)
+					netOf[root(std::size_t(segment.a))] = root(std::size_t(segment.b));
+				std::map<std::size_t, std::pair<bool, QString>> netNames;	// net root -> (named by a source, name)
+				for (const auto& [pin, node] : topology.pinNodes)
+				{
+					const Instance* instance = block.instance(pin.instance);
+					const Definition* part = instance ? m_project.definition(instance->definition) : nullptr;
+					if (!part)
+						continue;
+					const bool source = part->behaviour == Keys::kSource || part->behaviour == Keys::kTransformer || part->behaviour == Keys::kEarth;
+					const std::size_t net = root(std::size_t(node));
+					const auto named = netNames.find(net);
+					if (named != netNames.end() && (named->second.first || !source))
+						continue;
+					const Device* device = instance->device() != 0 ? block.device(instance->device()) : nullptr;
+					const QString tag = device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(instance->id());
+					QString terminal = block.terminal(m_project, pin);
+					for (const PinDecl& decl : part->pins())
+						if (terminal.isEmpty() && decl.id() == pin.pin)
+							terminal = decl.name;
+					netNames[net] = { source, tag + QLatin1Char(':') + terminal };
+				}
 				for (const Sheet* sheet : byId(block.sheets()))
 				{
 					for (const Wire* wire : byId(sheet->wires()))
@@ -300,8 +331,12 @@ namespace CircuitSimulator
 							// The node of the end: the one on this sheet at that point.
 							const auto found = nodeAt.find(std::make_tuple(sheet->id(), end.x(), end.y()));
 							if (found != nodeAt.end() && pinsAt[found->second] == 0 && segmentsAt[found->second] <= 1)
+							{
+								const auto named = netNames.find(root(found->second));
+								const QString net = named == netNames.end() ? QString() : named->second.second;
 								m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.danglingWireEnd"),
-																{ QString::number(end.x()), QString::number(end.y()) }, { { block.id(), wire->id(), {} } }));
+																{ QString::number(end.x()), QString::number(end.y()), net }, { { block.id(), wire->id(), {} } }));
+							}
 						}
 					}
 				}

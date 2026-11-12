@@ -1,12 +1,13 @@
 // @file TST_paritySimulation.h
 // @brief Web-app parity, simulation side (T-058; design-planning "Web-app parity baseline"): the legend's net
 // colours, the timer progress bar, the star-delta sequence with the Y / delta display, the direction of rotation, the turning motor arc,
-// the overvoltage and phase-loss warnings, PE green / yellow and the phase colours with their sine brightness in
+// the live values in words, the status bar naming a warning, the overvoltage and phase-loss warnings, PE green / yellow and the phase colours with their sine brightness in
 // AC slow motion. MainWindow, unthreaded: sim.advance drives the simulation time; the drawn sheet is probed by
 // pixel in grid units (ParityHelpers.h). No sleeps.
 //
 // Gap tests document web-app behaviour the desktop app lacks so far. They fail today and are registered only when
-// the environment variable CS_PARITY_GAPS is set; each names its web-app reference.
+// the environment variable CS_PARITY_GAPS is set; each names its web-app reference. None is open: I-005, I-006 and
+// I-007 closed the last ones (motorArcTurns, statusBarNamesWarning, directionInWords).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -20,6 +21,7 @@
 #include <QApplication>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QStatusBar>
 #include <QToolButton>
 #include <cmath>
@@ -103,6 +105,12 @@ namespace ParitySimulationTestHelpers
 			return label && label->text() == text;
 		});
 		return label && label->text() == text ? label : nullptr;
+	}
+
+	// The timer's live text: elapsed of a 3 s preset and the output, in the UI locale (PropertiesPanel).
+	inline QString timerText(double elapsed, bool output)
+	{
+		return QLocale().toString(elapsed, 'f', 1) + (output ? QStringLiteral(" / 3 s · output ON") : QStringLiteral(" / 3 s · output off"));
 	}
 
 	inline bool showProperties(MainWindow& window)
@@ -195,11 +203,8 @@ public:
 		ADD_TEST(TST_paritySimulation::peAndPhaseColours);
 		ADD_TEST(TST_paritySimulation::acSlowMotion);
 		ADD_TEST(TST_paritySimulation::motorArcTurns);
-		if (qEnvironmentVariableIsSet("CS_PARITY_GAPS"))
-		{
-			ADD_TEST(TST_paritySimulation::gapStatusBarNamesWarning);
-			ADD_TEST(TST_paritySimulation::gapDirectionInWords);
-		}
+		ADD_TEST(TST_paritySimulation::statusBarNamesWarning);
+		ADD_TEST(TST_paritySimulation::directionInWords);
 	}
 
 private:
@@ -287,6 +292,8 @@ private:
 		TEST_ASSERT(clickInstance(view, kLatchTimer));	// selects it (no mouse action): the live values
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ kLatchTimer });
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.progress"), QStringLiteral("0")) != nullptr);
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.timer"), timerText(0, false)) != nullptr);
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.state"), QStringLiteral("off")) != nullptr);
 		TEST_COMPARE(barPixels(), 0);
 
 		// S2 starts K1, K1 starts the timer.
@@ -295,6 +302,9 @@ private:
 		const double early = signal(session, QStringLiteral("T1.progress")).toDouble();
 		TEST_ASSERT_M(early > 0.2 && early < 0.4, "progress " + std::to_string(early));
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.progress"), valueText(early)) != nullptr);
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.timer"), timerText(early * 3, false)) != nullptr);
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.state"), QStringLiteral("energised")) != nullptr);
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.voltage"), QStringLiteral("24 V across")) != nullptr);
 		const int earlyPixels = barPixels();
 		TEST_ASSERT(earlyPixels > 0);
 		TEST_ASSERT(advance(session, 1.0));
@@ -312,6 +322,7 @@ private:
 		TEST_ASSERT(advance(session, 1.5));
 		TEST_ASSERT(flag(session, QStringLiteral("T1.output")));
 		TEST_ASSERT(flag(session, QStringLiteral("H1.on")));
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.timer"), timerText(3, true)) != nullptr);
 		TEST_ASSERT(barPixels() >= laterPixels);
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
 	}
@@ -425,6 +436,7 @@ private:
 		view.fit();
 		TEST_ASSERT(clickInstance(view, kMotor));
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.speed"), QStringLiteral("-1")) != nullptr);
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.state"), QStringLiteral("running in star (Y), counter-clockwise")) != nullptr);
 		TEST_ASSERT(MessagesPanelTestHelpers::rowOf(QStringLiteral("runtime.phaseMissing")) < 0);
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
 	}
@@ -647,9 +659,10 @@ private:
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
 	}
 
-	// GAP. Web app status line (index.html, `warn ? \`⚠ ${warn}\``): while a part warns, the status bar names it
-	// ("⚠ M1: phase missing: motor hums but does not start"). The desktop status bar shows only the counts.
-	TEST_FUNCTION(gapStatusBarNamesWarning)
+	// Web app status line (index.html, `warn ? \`⚠ ${warn}\``): while a part warns, the status bar names it
+	// ("⚠ M1: phase missing: motor hums but does not start"); the tooltip lists all active warnings; it clears with
+	// the warning. Was gap I-006.
+	TEST_FUNCTION(statusBarNamesWarning)
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
@@ -659,19 +672,34 @@ private:
 		ProjectSession& session = window.session();
 		TEST_ASSERT(deleteWires(window, { { kWireL3ToK1, QPointF(12, 16.5) } }));
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
+		TEST_ASSERT(advance(session, 0.05));
+		QLabel* field = UnitTest::Gui::find<QLabel>("statusBar.warning");
+		TEST_ASSERT(field != nullptr);
+		if (!field)
+			return;
+		TEST_ASSERT(!field->isVisible());	// nothing warns yet
+
 		TEST_ASSERT(pushButton(window, QStringLiteral("S1")));
 		TEST_ASSERT(advance(session, 0.15));
 		TEST_ASSERT(flag(session, QStringLiteral("M1.warning")));
-		bool named = false;
-		for (const QLabel* label : window.status().findChildren<QLabel*>())
-			named = named || (label->isVisible() && label->text().contains(QStringLiteral("M1")));
-		TEST_ASSERT_M(named, "a status-bar field names M1 and its warning");
+		QApplication::processEvents();
+		TEST_ASSERT(field->isVisible());
+		TEST_ASSERT_M(field->text().startsWith(QChar(0x26A0)) && field->text().contains(QStringLiteral("M1: Phase loss")), field->text().toStdString());
+		TEST_ASSERT_M(field->toolTip().startsWith(QStringLiteral("M1: Phase loss: only ")) && field->toolTip().endsWith(QStringLiteral(" windings are live.")), field->toolTip().toStdString());
+
+		// S0: K1 drops, no phase is live, the warning clears and with it the field.
+		TEST_ASSERT(pushButton(window, QStringLiteral("S0")));
+		TEST_ASSERT(advance(session, 0.1));
+		TEST_ASSERT(!flag(session, QStringLiteral("M1.warning")));
+		QApplication::processEvents();
+		TEST_ASSERT(!field->isVisible());
+		TEST_ASSERT(field->toolTip().isEmpty());
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
 	}
 
-	// GAP. Web app liveText() (index.html, `running in star (Y), clockwise` / `counter-clockwise`, `1.0 / 3 s ·
-	// output ON`): the live values read as words. The desktop panel lists the raw signals (mode "star", speed "1").
-	TEST_FUNCTION(gapDirectionInWords)
+	// Web app liveText() (index.html, `running in star (Y), clockwise` / `counter-clockwise`, `N V per winding`):
+	// the live values read as words; the raw signals stay below them. Was gap I-007.
+	TEST_FUNCTION(directionInWords)
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
@@ -681,15 +709,24 @@ private:
 		ProjectSession& session = window.session();
 		TEST_ASSERT(showProperties(window));
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
-		TEST_ASSERT(pushButton(window, QStringLiteral("S1")));
-		TEST_ASSERT(advance(session, 0.15));
+		TEST_ASSERT(advance(session, 0.05));
 		window.sheetView().fit();
 		TEST_ASSERT(clickInstance(window.sheetView(), kMotor));
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.state"), QStringLiteral("stopped")) != nullptr);
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.voltage"), QStringLiteral("0 V per winding")) != nullptr);
+
+		TEST_ASSERT(pushButton(window, QStringLiteral("S1")));
+		TEST_ASSERT(advance(session, 0.15));
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.speed"), QStringLiteral("1")) != nullptr);
-		bool words = false;
-		for (const QLabel* label : window.propertiesPanel().findChildren<QLabel*>())
-			words = words || label->text().contains(QStringLiteral("clockwise"), Qt::CaseInsensitive);
-		TEST_ASSERT_M(words, "the direction of rotation in words");
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.state"), QStringLiteral("running in star (Y), clockwise")) != nullptr);
+		// Star: 400 V / sqrt(3) per winding.
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.voltage"), QStringLiteral("231 V per winding")) != nullptr);
+		const QLabel* warning = UnitTest::Gui::find<QLabel>("properties.live.text.warning");
+		TEST_ASSERT(warning && !warning->isVisible());
+
+		TEST_ASSERT(advance(session, 3.0));
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.state"), QStringLiteral("running in delta (Δ), clockwise")) != nullptr);
+		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.voltage"), QStringLiteral("400 V per winding")) != nullptr);
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
 	}
 };

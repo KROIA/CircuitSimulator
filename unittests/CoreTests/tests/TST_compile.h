@@ -91,14 +91,15 @@ private:
 		using namespace CompileTestHelpers;
 		using namespace LibraryTestHelpers;
 
-		// The only finding: the web app's star-delta example draws the N rail to x = 24, where nothing is attached.
+		// The only finding: the web app's star-delta example draws the N rail to x = 24, where nothing is attached; it
+		// is kept on purpose (I-009) and the finding names the rail's net by the mains terminal.
 		struct Example
 		{
 			QString path;
 			std::size_t parts;
 			std::string findings;
 		};
-		for (const Example& example : { Example{ kLatchPath, 11, "" }, Example{ kStarDeltaPath, 17, "erc.danglingWireEnd 24,12 " } })
+		for (const Example& example : { Example{ kLatchPath, 11, "" }, Example{ kStarDeltaPath, 17, "erc.danglingWireEnd 24,12,X1:N " } })
 		{
 			const Project project = loadOrEmpty(example.path);
 			const CompileResult result = compile(project, project.root);
@@ -255,12 +256,17 @@ private:
 		TEST_ASSERT(pin.source == Diagnostic::Source::Erc && pin.severity == Diagnostic::Severity::Warning && pin.locations.size() == 2
 					&& pin.arguments == QStringList{ "X1" });
 
-		// Dangling wire end: a stub from a T-junction on the top rail; its junction end is connected.
+		// Dangling wire end: a stub from a T-junction on the top rail; its junction end is connected. The third
+		// argument names the net by a pin on it, a source's first (I-009).
 		const std::vector<PartAt> lampOnSupply = { { "supply", 2, 10, "G1" }, { "lamp", 8, 10, "H1" } };
 		result = compiled(lampOnSupply, { { 2, 8, 8, 8 }, { 2, 12, 8, 12 }, { 5, 8, 5, 4 } });
 		TEST_ASSERT_M(result.model && count(result, "erc.danglingWireEnd") == 1 && result.diagnostics.size() == 1, codes(result));
-		TEST_ASSERT(first(result).arguments == (QStringList{ "5", "4" }));
+		TEST_ASSERT_M(first(result).arguments == (QStringList{ "5", "4", "G1:L+" }), first(result).arguments.join(',').toStdString());
 		TEST_COMPARE(result.model ? result.model->segments.size() : 0, std::size_t(4));
+		// A wire that reaches no pin: both ends dangle, the net has no name.
+		result = compiled(lampOnSupply, { { 2, 8, 8, 8 }, { 2, 12, 8, 12 }, { 20, 20, 24, 20 } });
+		TEST_ASSERT_M(result.model && count(result, "erc.danglingWireEnd") == 2 && result.diagnostics.size() == 2, codes(result));
+		TEST_ASSERT(first(result).arguments == (QStringList{ "20", "20", "" }));
 
 		// Required action without source: an aux contact bound to no device; ERC error that does not block.
 		const std::vector<WireAt> contactWires = { { 2, 8, 8, 8 }, { 2, 12, 8, 12 } };

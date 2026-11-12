@@ -98,7 +98,8 @@ namespace CircuitSimulator
 	//     compile.recursiveDefinition   definition id         at the instance that closes the cycle
 	//   ERC findings (source Erc, do not block):
 	//     erc.unconnectedPin            pin name              warning, at the instance and at the part's pin
-	//     erc.danglingWireEnd           x, y                  warning, at the wire
+	//     erc.danglingWireEnd           x, y, net             warning, at the wire; net: "X1:N", a pin on the wire's net
+	//                                                         (a source's first), empty when no pin is on it
 	//     erc.requiredActionWithoutSource  action key         error, at the instance
 	//     erc.deviceWithoutDriver       tag                   warning, at the device
 	//     erc.duplicateTag              tag                   error, at every device with the tag (case-insensitive, D-037)
