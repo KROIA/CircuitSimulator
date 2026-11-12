@@ -4,6 +4,7 @@
 #pragma once
 
 #include "commands/ProjectSession.h"
+#include "ui/AppSettingsStore.h"
 #include <QIcon>
 #include <QObject>
 #include <QStringList>
@@ -18,7 +19,9 @@ namespace CircuitSimulator
 {
 	// Owns one QAction per command of the session's registry (created on first use, so commands registered later get
 	// one too). An action's object name is the command id; text is the command's title through tr(), tooltip and
-	// status tip its description, shortcut the default shortcut, icon from iconFor().
+	// status tip its description, icon from iconFor(). The shortcut is the command's setting in AppSettingsStore (default:
+	// the registry's default shortcut; queries keep it and have no setting): the hub registers its commands there and follows a changed
+	// shortcut at once.
 	// Enabled state = the registry's enabled check AND an optional UI condition (setEnabledCondition). It refreshes
 	// after every command (ProjectSession::commandFinished), on documentChanged (also the empty list of a
 	// project-level undo), on a mode change and on a selection change; refresh() does it by hand.
@@ -71,6 +74,7 @@ namespace CircuitSimulator
 		void commandFailed(const QString& id, const CommandResult& result);
 
 	private:
+		static AppSettingsStore::Command shortcutSetting(const CommandInfo& info);
 		void trigger(const QString& id, bool checked);
 		void refresh(const QString& id, QAction* action);
 

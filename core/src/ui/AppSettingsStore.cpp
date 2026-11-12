@@ -1,0 +1,600 @@
+// @file AppSettingsStore.cpp
+// @brief AppSettingsStore: the AppSettings groups, stable keys around save and load, the shortcut clash check, the
+// window layout and the recent files.
+#include "ui/AppSettingsStore.h"
+#include "commands/CommandRegistry.h"
+#include "AppSettings.h"
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QMetaMethod>
+#include <QLocale>
+#include <QSignalBlocker>
+#include <QStandardPaths>
+#include <map>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		namespace AS = AppSettings;
+
+		const unsigned kBothModes = CommandFlag::EditMode | CommandFlag::SimulationMode;
+
+		AppSettingsStore*& current()
+		{
+			static AppSettingsStore* store = nullptr;
+			return store;
+		}
+
+		QString& directoryOverride()
+		{
+			static QString directory;
+			return directory;
+		}
+
+		// The library adds settings and groups through protected members only.
+		class Group : public AS::SettingsGroup
+		{
+		public:
+			using SettingsGroup::SettingsGroup;
+			void add(AS::ISetting& setting) { addSetting(setting); }
+		};
+
+		// Every group starts as a root group, and the settings editor shows all root groups. A group added to another
+		// group is no root group any more; this one is gone right after it took the hidden groups.
+		class Detacher : public AS::SettingsGroup
+		{
+		public:
+			Detacher()
+				: SettingsGroup(QStringLiteral("hidden"))
+			{
+			}
+			void take(AS::SettingsGroup& group) { addGroup(group); }
+		};
+
+		class File : public AS::ApplicationSettings
+		{
+		public:
+			File(const QString& directory, const QString& name)
+				: ApplicationSettings(directory, name)
+			{
+			}
+			void add(AS::SettingsGroup& group) { addGroup(group); }
+		};
+
+		QString sequenceText(const QKeySequence& sequence)
+		{
+			return sequence.toString(QKeySequence::NativeText);
+		}
+
+		// A setting on the heap. Not `new Setting`: for that MSVC uses a local vftable of the imported class, which
+		// needs ISetting's meta-object functions, and AppSettings does not export ISetting. As a member it is fine.
+		class SettingPtr
+		{
+		public:
+			SettingPtr() = default;
+			SettingPtr(const QString& name, const QVariant& value)
+				: m_held(std::make_unique<Held>(name, value))
+			{
+			}
+			AS::Setting* get() const { return m_held ? &m_held->setting : nullptr; }
+			AS::Setting* operator->() const { return get(); }
+			AS::Setting& operator*() const { return *get(); }
+
+		private:
+			struct Held
+			{
+				Held(const QString& name, const QVariant& value)
+					: setting(name, value)
+				{
+				}
+				AS::Setting setting;
+			};
+			std::unique_ptr<Held> m_held;
+		};
+
+		// AppSettings does not export Selection (nor ISetting), so a shared library build cannot construct or read one
+		// directly; the library's JSON conversion does both inside the library.
+		QVariant selection(const QStringList& items, int index)
+		{
+			return AS::jsonValueToVariant(QJsonObject{ { QStringLiteral("selection"), QJsonArray::fromStringList(items) },
+													   { QStringLiteral("selected"), items.value(index) } });
+		}
+
+		QString selected(const QVariant& value)
+		{
+			return AS::variantToJsonValue(value).toObject().value(QStringLiteral("selected")).toString();
+		}
+	}
+
+	struct AppSettingsStore::Impl
+	{
+		// A setting or group shown under a translated name and stored under a stable key.
+		struct Named
+		{
+			AS::ISetting* setting = nullptr;
+			AS::SettingsGroup* group = nullptr;
+			QString key;
+			QString display;
+		};
+		// A choice: shown as `labels`, stored as `values`.
+		struct Choice
+		{
+			AS::Setting* setting = nullptr;
+			QStringList values;
+			QStringList labels;
+			int fallback = 0;
+
+			int index() const
+			{
+				const QString chosen = selected(setting->getValue());
+				int found = int(values.indexOf(chosen));
+				if (found < 0)
+					found = int(labels.indexOf(chosen));
+				return found < 0 ? fallback : found;
+			}
+			QString value() const { return values.at(index()); }
+			void show(bool keys)
+			{
+				const QSignalBlocker blocker(setting);
+				setting->setValue(selection(keys ? values : labels, index()));
+			}
+		};
+		struct Shortcut
+		{
+			SettingPtr setting;
+			unsigned modes = kBothModes;
+			QString label;
+		};
+
+		explicit Impl(const QString& directory)
+			: settings(directory, QStringLiteral("settings"))
+			, recent(directory, QStringLiteral("recentFiles"))
+		{
+			settings.add(general);
+			settings.add(appearance);
+			settings.add(language);
+			settings.add(shortcuts);
+			settings.add(parts);
+			settings.add(window);
+			recent.add(files);
+			{
+				Detacher hide;
+				hide.take(window);
+				hide.take(files);
+			}
+			general.add(undoLimit);
+			general.add(autosave);
+			appearance.add(theme);
+			appearance.add(uiScale);
+			language.add(languageChoice);
+			window.add(geometry);
+			window.add(state);
+			files.add(recentList);
+
+			name(general, QStringLiteral("general"));
+			name(appearance, QStringLiteral("appearance"));
+			name(language, QStringLiteral("language"));
+			name(shortcuts, QStringLiteral("shortcuts"));
+			name(parts, QStringLiteral("partShortcuts"));
+			name(undoLimit, QStringLiteral("undoLimit"));
+			name(autosave, QStringLiteral("autosaveMinutes"));
+			name(theme, QStringLiteral("theme"));
+			name(uiScale, QStringLiteral("uiScale"));
+			name(languageChoice, QStringLiteral("language"));
+			choices.push_back({ &theme, { QStringLiteral("system"), QStringLiteral("light"), QStringLiteral("dark") }, themeLabels(), 0 });
+			choices.push_back({ &uiScale, scaleValues(), scaleLabels(), 0 });
+			choices.push_back({ &languageChoice, { QStringLiteral("de"), QStringLiteral("en") }, { QStringLiteral("Deutsch"), QStringLiteral("English") },
+								systemLanguageIndex() });
+		}
+
+		void name(AS::ISetting& setting, const QString& key) { named.push_back({ &setting, nullptr, key, setting.getName() }); }
+		void name(AS::SettingsGroup& group, const QString& key) { named.push_back({ nullptr, &group, key, group.getName() }); }
+
+		// Stable keys and values for the file, translated names for the dialog.
+		void useKeys(bool keys)
+		{
+			for (const Named& entry : named)
+			{
+				const QString& text = keys ? entry.key : entry.display;
+				if (entry.setting)
+					entry.setting->setName(text);
+				else
+					entry.group->setName(text);
+			}
+			for (Choice& choice : choices)
+				choice.show(keys);
+		}
+
+		static QStringList themeLabels()
+		{
+			return { AppSettingsStore::tr("System"), AppSettingsStore::tr("Light"), AppSettingsStore::tr("Dark") };
+		}
+		static QStringList scaleValues() { return { "100", "125", "150", "175", "200" }; }
+		static QStringList scaleLabels() { return { "100 %", "125 %", "150 %", "175 %", "200 %" }; }
+		static int systemLanguageIndex() { return QLocale::system().language() == QLocale::German ? 0 : 1; }
+
+		File settings;
+		File recent;
+		// Constructed in the order the dialog shows them (each one adds itself to the root groups).
+		Group general{ AppSettingsStore::tr("General") };
+		Group appearance{ AppSettingsStore::tr("Appearance") };
+		Group language{ AppSettingsStore::tr("Language") };
+		Group shortcuts{ AppSettingsStore::tr("Shortcuts") };
+		Group parts{ AppSettingsStore::tr("Part shortcuts") };
+		Group window{ QStringLiteral("window") };
+		Group files{ QStringLiteral("Files") };	// the key of recentFiles.json since T-053
+
+		AS::Setting undoLimit{ AppSettingsStore::tr("Undo steps (0 = unlimited)"), AppSettingsStore::kDefaultUndoLimit };
+		AS::Setting autosave{ AppSettingsStore::tr("Autosave interval in minutes (0 = off)"), AppSettingsStore::kDefaultAutosaveMinutes };
+		AS::Setting theme{ AppSettingsStore::tr("Theme"), selection(themeLabels(), 0) };
+		AS::Setting uiScale{ AppSettingsStore::tr("Interface scale (next start)"), selection(scaleLabels(), 0) };
+		AS::Setting languageChoice{ AppSettingsStore::tr("Language (next start)"),
+									selection({ QStringLiteral("Deutsch"), QStringLiteral("English") }, systemLanguageIndex()) };
+		AS::Setting geometry{ QStringLiteral("geometry"), QString() };
+		AS::Setting state{ QStringLiteral("state"), QString() };
+		AS::ListSetting recentList{ QStringLiteral("Recent files") };	// the key since T-053
+
+		std::vector<Named> named;
+		std::vector<Choice> choices;
+		std::map<QString, Shortcut> commands;
+		std::map<QUuid, Shortcut> partShortcuts;
+	};
+
+	AppSettingsStore& AppSettingsStore::instance()
+	{
+		if (!current())
+		{
+			current() = new AppSettingsStore(directory());
+			current()->setParent(QCoreApplication::instance());	// none: it lives as long as the process
+		}
+		return *current();
+	}
+
+	bool AppSettingsStore::exists()
+	{
+		return current() != nullptr;
+	}
+
+	QString AppSettingsStore::directory()
+	{
+		if (!directoryOverride().isEmpty())
+			return directoryOverride();
+		if (QCoreApplication::instance())
+		{
+			const QString application = QCoreApplication::applicationDirPath();
+			if (QFileInfo::exists(QDir(application).filePath(portableMarker())))
+				return application;
+		}
+		return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+	}
+
+	void AppSettingsStore::setDirectory(const QString& directory)
+	{
+		directoryOverride() = directory;
+		AppSettingsStore* store = current();
+		if (!store)
+			return;
+		store->m_directory = AppSettingsStore::directory();
+		store->m->settings.setPath(store->m_directory);
+		store->m->recent.setPath(store->m_directory);
+		store->m_busy = true;
+		for (AS::SettingsGroup* group : { static_cast<AS::SettingsGroup*>(&store->m->general), static_cast<AS::SettingsGroup*>(&store->m->appearance),
+										   static_cast<AS::SettingsGroup*>(&store->m->language), static_cast<AS::SettingsGroup*>(&store->m->shortcuts),
+										   static_cast<AS::SettingsGroup*>(&store->m->parts), static_cast<AS::SettingsGroup*>(&store->m->window),
+										   static_cast<AS::SettingsGroup*>(&store->m->files) })
+			group->resetToDefault();
+		store->m_busy = false;
+		store->load();
+	}
+
+	AppSettingsStore::AppSettingsStore(const QString& directory)
+		: m(std::make_unique<Impl>(directory))
+		, m_directory(directory)
+	{
+		connect(&m->settings, &AS::ApplicationSettings::saveStarted, this, [this]() {
+			m_busy = true;
+			m->useKeys(true);
+		});
+		connect(&m->settings, &AS::ApplicationSettings::saveFinished, this, [this]() {
+			m->useKeys(false);
+			m_busy = false;
+		});
+		connect(&m->settings, &AS::ApplicationSettings::loadStarted, this, [this]() {
+			m_busy = true;
+			m->useKeys(true);
+		});
+		connect(&m->settings, &AS::ApplicationSettings::loadFinished, this, [this]() {
+			m->useKeys(false);
+			m_busy = false;
+		});
+
+		m->general.setValidator([this](const AS::SettingsGroup&) -> QString {
+			const int limit = m->undoLimit.getValue().toInt();
+			const int autosave = m->autosave.getValue().toInt();
+			if (limit < 0 || limit > kMaxUndoLimit)
+				return tr("The number of undo steps must be between 0 and %1.").arg(kMaxUndoLimit);
+			if (autosave < 0 || autosave > kMaxAutosaveMinutes)
+				return tr("The autosave interval must be between 0 and %1 minutes.").arg(kMaxAutosaveMinutes);
+			return QString();
+		});
+		m->shortcuts.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
+
+		watch(&m->undoLimit, [this]() { emit undoLimitChanged(undoLimit()); });
+		watch(&m->theme, [this]() { emit themeChanged(theme()); });
+		load();
+	}
+
+	AppSettingsStore::~AppSettingsStore()
+	{
+		if (current() == this)
+			current() = nullptr;
+	}
+
+	void AppSettingsStore::watch(QObject* setting, std::function<void()> changed)
+	{
+		// The signal by name: AppSettings does not export ISetting, so ISetting::valueChanged has no address here.
+		const QMetaObject* meta = setting->metaObject();
+		const QMetaMethod signal = meta->method(meta->indexOfSignal("valueChanged()"));
+		const QMetaMethod slot = staticMetaObject.method(staticMetaObject.indexOfSlot("onSettingChanged()"));
+		connect(setting, signal, this, slot);
+		m_watched[setting] = std::move(changed);
+	}
+
+	void AppSettingsStore::onSettingChanged()
+	{
+		const auto found = m_watched.find(sender());
+		if (!m_busy && found != m_watched.end())
+			found->second();
+	}
+
+	void AppSettingsStore::load()
+	{
+		if (QFileInfo::exists(m->settings.getFilePath()))
+			m->settings.load();
+		emitAll();
+	}
+
+	void AppSettingsStore::emitAll()
+	{
+		for (const auto& [id, entry] : m->commands)
+			emit shortcutChanged(id, entry.setting->getValue().value<QKeySequence>());
+		for (const auto& [id, entry] : m->partShortcuts)
+			emit partShortcutChanged(id, entry.setting->getValue().value<QKeySequence>());
+		emit undoLimitChanged(undoLimit());
+		emit themeChanged(theme());
+	}
+
+	bool AppSettingsStore::save()
+	{
+		return m->settings.save();
+	}
+
+	int AppSettingsStore::undoLimit() const
+	{
+		return qBound(0, m->undoLimit.getValue().toInt(), kMaxUndoLimit);
+	}
+
+	int AppSettingsStore::autosaveMinutes() const
+	{
+		return qBound(0, m->autosave.getValue().toInt(), kMaxAutosaveMinutes);
+	}
+
+	QString AppSettingsStore::theme() const
+	{
+		return m->choices.at(0).value();
+	}
+
+	void AppSettingsStore::setTheme(const QString& theme)
+	{
+		Impl::Choice& choice = m->choices.at(0);
+		const int index = int(choice.values.indexOf(theme));
+		if (index < 0 || index == choice.index())
+			return;
+		m->theme.setValue(selection(choice.labels, index));	// emits themeChanged
+		save();
+	}
+
+	int AppSettingsStore::uiScalePercent() const
+	{
+		return m->choices.at(1).value().toInt();
+	}
+
+	QString AppSettingsStore::language() const
+	{
+		return m->choices.at(2).value();
+	}
+
+	void AppSettingsStore::addCommands(const std::vector<Command>& commands)
+	{
+		bool added = false;
+		for (const Command& command : commands)
+		{
+			if (m->commands.count(command.id))
+				continue;
+			Impl::Shortcut entry;
+			entry.label = tr("%1 (%2)").arg(command.title, command.id);
+			entry.setting = SettingPtr(entry.label, QVariant::fromValue(command.defaultShortcut));
+			entry.modes = (command.modes & kBothModes) != 0 ? (command.modes & kBothModes) : kBothModes;
+			const QString id = command.id;
+			AS::Setting* setting = entry.setting.get();
+			watch(setting, [this, id, setting]() { emit shortcutChanged(id, setting->getValue().value<QKeySequence>()); });
+			m->shortcuts.add(*setting);
+			m->named.push_back({ setting, nullptr, id, entry.label });
+			m->commands.emplace(id, std::move(entry));
+			added = true;
+		}
+		if (added && QFileInfo::exists(m->settings.getFilePath()))
+			m->settings.load();	// the saved values of the new ones; the others equal the file
+	}
+
+	bool AppSettingsStore::hasCommand(const QString& id) const
+	{
+		return m->commands.count(id) != 0;
+	}
+
+	QKeySequence AppSettingsStore::shortcut(const QString& id) const
+	{
+		const auto found = m->commands.find(id);
+		return found == m->commands.end() ? QKeySequence() : found->second.setting->getValue().value<QKeySequence>();
+	}
+
+	bool AppSettingsStore::setShortcut(const QString& id, const QKeySequence& sequence, QString* clash)
+	{
+		const auto found = m->commands.find(id);
+		if (found == m->commands.end())
+			return false;
+		AS::Setting& setting = *found->second.setting;
+		const QVariant old = setting.getValue();
+		{
+			const QSignalBlocker blocker(&setting);
+			setting.setValue(QVariant::fromValue(sequence));
+		}
+		const QString problem = findClash();
+		if (!problem.isEmpty())
+		{
+			const QSignalBlocker blocker(&setting);
+			setting.setValue(old);
+			if (clash)
+				*clash = problem;
+			return false;
+		}
+		save();
+		emit shortcutChanged(id, sequence);
+		return true;
+	}
+
+	void AppSettingsStore::resetShortcut(const QString& id)
+	{
+		const auto found = m->commands.find(id);
+		if (found == m->commands.end() || found->second.setting->isDefault())
+			return;
+		found->second.setting->resetToDefault();	// emits shortcutChanged
+		save();
+	}
+
+	void AppSettingsStore::resetAllShortcuts()
+	{
+		m->shortcuts.resetToDefault();
+		m->parts.resetToDefault();
+		save();
+	}
+
+	void AppSettingsStore::addParts(const std::vector<Part>& parts)
+	{
+		bool added = false;
+		for (const Part& part : parts)
+		{
+			if (m->partShortcuts.count(part.id))
+				continue;
+			Impl::Shortcut entry;
+			entry.label = part.name;
+			entry.setting = SettingPtr(entry.label, QVariant::fromValue(part.defaultShortcut));
+			entry.modes = CommandFlag::EditMode;
+			const QUuid id = part.id;
+			AS::Setting* setting = entry.setting.get();
+			watch(setting, [this, id, setting]() { emit partShortcutChanged(id, setting->getValue().value<QKeySequence>()); });
+			m->parts.add(*setting);
+			m->named.push_back({ setting, nullptr, id.toString(QUuid::WithoutBraces), entry.label });
+			m->partShortcuts.emplace(id, std::move(entry));
+			added = true;
+		}
+		if (added && QFileInfo::exists(m->settings.getFilePath()))
+			m->settings.load();
+	}
+
+	QKeySequence AppSettingsStore::partShortcut(const QUuid& id) const
+	{
+		const auto found = m->partShortcuts.find(id);
+		return found == m->partShortcuts.end() ? QKeySequence() : found->second.setting->getValue().value<QKeySequence>();
+	}
+
+	bool AppSettingsStore::setPartShortcut(const QUuid& id, const QKeySequence& sequence, QString* clash)
+	{
+		const auto found = m->partShortcuts.find(id);
+		if (found == m->partShortcuts.end())
+			return false;
+		AS::Setting& setting = *found->second.setting;
+		const QVariant old = setting.getValue();
+		{
+			const QSignalBlocker blocker(&setting);
+			setting.setValue(QVariant::fromValue(sequence));
+		}
+		const QString problem = findClash();
+		if (!problem.isEmpty())
+		{
+			const QSignalBlocker blocker(&setting);
+			setting.setValue(old);
+			if (clash)
+				*clash = problem;
+			return false;
+		}
+		save();
+		emit partShortcutChanged(id, sequence);
+		return true;
+	}
+
+	QString AppSettingsStore::findClash() const
+	{
+		struct Entry
+		{
+			QKeySequence sequence;
+			unsigned modes;
+			QString label;
+		};
+		std::vector<Entry> entries;
+		for (const std::map<QString, Impl::Shortcut>::value_type& command : m->commands)
+			entries.push_back({ command.second.setting->getValue().value<QKeySequence>(), command.second.modes, command.second.label });
+		for (const std::map<QUuid, Impl::Shortcut>::value_type& part : m->partShortcuts)
+			entries.push_back({ part.second.setting->getValue().value<QKeySequence>(), part.second.modes, part.second.label });
+		for (size_t i = 0; i < entries.size(); ++i)
+		{
+			if (entries[i].sequence.isEmpty())
+				continue;
+			for (size_t j = i + 1; j < entries.size(); ++j)
+				if (entries[j].sequence == entries[i].sequence && (entries[i].modes & entries[j].modes) != 0)
+					return tr("The shortcut %1 is used twice: %2 and %3.").arg(sequenceText(entries[i].sequence), entries[i].label, entries[j].label);
+		}
+		return QString();
+	}
+
+	QByteArray AppSettingsStore::windowGeometry() const
+	{
+		return QByteArray::fromBase64(m->geometry.getValue().toString().toLatin1());
+	}
+
+	QByteArray AppSettingsStore::windowState() const
+	{
+		return QByteArray::fromBase64(m->state.getValue().toString().toLatin1());
+	}
+
+	void AppSettingsStore::setWindowLayout(const QByteArray& geometry, const QByteArray& state)
+	{
+		m->geometry.setValue(QString::fromLatin1(geometry.toBase64()));
+		m->state.setValue(QString::fromLatin1(state.toBase64()));
+		save();
+	}
+
+	QStringList AppSettingsStore::recentFiles()
+	{
+		if (QFileInfo::exists(m->recent.getFilePath()))
+			m->recent.load();
+		QStringList list;
+		for (const QVariant& file : m->recentList.getData())
+			if (!file.toString().isEmpty())
+				list.append(file.toString());
+		return list;
+	}
+
+	void AppSettingsStore::setRecentFiles(const QStringList& files)
+	{
+		std::vector<QVariant> data;
+		for (const QString& file : files)
+			data.push_back(file);
+		m->recentList.setData(data);
+		m->recent.save();
+	}
+}

@@ -3,19 +3,26 @@
 #include "ui/MainWindow.h"
 #include "ui/AboutDialog.h"
 #include "ui/AppTheme.h"
+#include "ui/AppSettingsStore.h"
 #include "ui/FileWorkflow.h"
 #include "ui/MessagesPanel.h"
 #include "ui/PropertiesPanel.h"
+#include "ui/SettingsDialogs.h"
 #include "ui/SheetView.h"
+#include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
 #include "file/ProjectFile.h"
+#include "model/Binding.h"
 #include "RibbonWidget.h"
 #include <QAction>
 #include <QApplication>
+#include <QCloseEvent>
 #include <QDockWidget>
 #include <QLabel>
 #include <QStatusBar>
 #include <QToolBar>
+#include <QToolButton>
+#include <algorithm>
 #include <utility>
 
 namespace CircuitSimulator
@@ -46,6 +53,9 @@ namespace CircuitSimulator
 
 		m_session = new ProjectSession(this);
 		m_session->setThreaded(true);
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		m_session->setUndoLimit(settings.undoLimit());
+		connect(&settings, &AppSettingsStore::undoLimitChanged, m_session, &ProjectSession::setUndoLimit);
 		m_operateTool = std::make_unique<OperateTool>(*m_session);
 		Project library;
 		Diagnostic problem;
@@ -70,12 +80,14 @@ namespace CircuitSimulator
 		messagesDock->setWidget(m_messages);
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
+		m_properties->setActionHub(m_hub);	// action keys clashing with command shortcuts
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
 		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() { m_view->setSession(m_session); });	// fits the new sheet
 		connect(m_files, &FileWorkflow::failed, this, &MainWindow::showFailure);
 		m_selectTool = std::make_unique<SelectTool>(*m_hub);
 		m_wireTool = std::make_unique<WireTool>(*m_hub);
 		m_placeTool = std::make_unique<PlaceTool>(*m_hub);
+		m_bindTool = std::make_unique<BindTool>(*m_hub);
 		setUpActions();
 		createRibbon();
 		setUpThemes();
@@ -86,6 +98,7 @@ namespace CircuitSimulator
 		setStatusBar(m_status);
 		connect(m_messages, &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
 		connect(m_status, &StatusBar::messagesRequested, this, [this]() { showMessages(); });
+		connect(m_view, &SheetView::statusHintChanged, m_status, [this]() { m_status->setBindMode(&m_view->tool() == m_bindTool.get()); });
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
 		connect(m_session, &ProjectSession::commandFinished, this, [this]() { updateMode(); });	// pause, open
@@ -96,7 +109,7 @@ namespace CircuitSimulator
 				showMessages();	// compile errors keep the project in edit mode (D1)
 		});
 		updateMode();
-		statusBar()->showMessage(tr("Open a project, or an example from the File tab."));
+		statusBar()->showMessage(tr("Open a project, or an example from the File tab."), kMessageTimeout);
 	}
 
 	MainWindow::~MainWindow()
@@ -193,10 +206,42 @@ namespace CircuitSimulator
 						 m_view->setTool(m_placeTool.get());
 						 return success();
 					 });
-		// The bind tool comes with T-043; until then it is disabled.
-		registry.add({ QStringLiteral("tool.bind"), QStringLiteral("Binds contacts to a device."), {}, CommandFlag::EditMode, QStringLiteral("Bind"),
-					   QKeySequence(Qt::Key_B), iconPath("tool.bind") },
-					 [](const CommandContext&) { return false; }, [](CommandContext&, const QVariantMap&) { return success(); });
+		// Bind (T-043): the tool armed with the given instance, else the only selected one.
+		registry.add({ QStringLiteral("tool.bind"), QStringLiteral("Binds contacts to the device of a coil: armed with a coil or a contact."),
+					   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("instance id; default: the only selected instance") } },
+					   CommandFlag::EditMode, QStringLiteral("Bind"), QKeySequence(Qt::Key_B), iconPath("tool.bind") },
+					 {}, [this](CommandContext& context, const QVariantMap& args) {
+						 Id instance = Id(args.value(QStringLiteral("instance")).toULongLong());
+						 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
+							 instance = context.selection.front();
+						 if (!m_bindTool->setSource(instance))
+						 {
+							 CommandResult refused;
+							 refused.ok = false;
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notBindable"), {}, {}, Diagnostic::Source::Command });
+							 return refused;
+						 }
+						 m_view->setTool(m_bindTool.get());
+						 return success();
+					 });
+
+		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral("Opens the application settings: general, appearance, language and shortcuts."), {},
+					   anyMode, QStringLiteral("Settings"), {}, iconPath("dialog.settings") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 SettingsDialog dialog(this);
+						 dialog.exec();
+						 return success();
+					 });
+		registry.add({ QStringLiteral("dialog.projectSettings"), QStringLiteral("Opens the project settings; OK runs project.setSettings (one undo step)."), {},
+					   CommandFlag::EditMode, QStringLiteral("Project Settings"), {}, iconPath("dialog.projectSettings") },
+					 [](const CommandContext& context) { return !context.project.root.isNull(); },
+					 [this](CommandContext& context, const QVariantMap&) {
+						 ProjectSettingsDialog dialog(context.project, this);
+						 if (dialog.exec() != QDialog::Accepted || dialog.changes().isEmpty())
+							 return success();
+						 m_hub->run(QStringLiteral("project.setSettings"), dialog.changes());	// its own undo step; a failure is reported there
+						 return success();
+					 });
 
 		registry.add({ QStringLiteral("help.about"), QStringLiteral("Shows the version and the licences."), {}, anyMode, QStringLiteral("About"), {},
 					   iconPath("help.about") },
@@ -222,6 +267,21 @@ namespace CircuitSimulator
 			if (!m_placeTool->definition().isNull())
 				m_hub->run(QStringLiteral("tool.place"), { { "definition", m_placeTool->definition().toString(QUuid::WithoutBraces) } });
 		});
+		// Bind and unbind follow the selection: one coil or contact; a bound contact among it.
+		m_hub->setEnabledCondition(QStringLiteral("tool.bind"), [this]() {
+			const CommandContext& context = m_session->context();
+			const Definition* block = context.project.definition(context.block);
+			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
+			return instance && bindRole(context.project, *instance) != BindRole::None;
+		});
+		m_hub->setEnabledCondition(QStringLiteral("edit.unbind"), [this]() {
+			const CommandContext& context = m_session->context();
+			const Definition* block = context.project.definition(context.block);
+			return block && std::any_of(context.selection.begin(), context.selection.end(), [&context, block](Id id) {
+				const Instance* instance = block->instance(id);
+				return instance && instance->device() != 0 && bindRole(context.project, *instance) == BindRole::Follower;
+			});
+		});
 		m_hub->setEnabledCondition(QStringLiteral("erc.run"), projectOpen);
 		m_hub->setHandler(QStringLiteral("erc.run"), [this](bool) { check(); });
 		// Pause is a toggle; only a threaded run can run on (sim.notThreaded).
@@ -229,6 +289,7 @@ namespace CircuitSimulator
 		m_hub->setCheckedState(QStringLiteral("sim.pause"), [runner]() { return runner() && runner()->threaded() && !runner()->running(); });
 		m_hub->setHandler(QStringLiteral("sim.pause"), [this](bool paused) { m_hub->run(QStringLiteral("sim.pause"), { { "paused", paused } }); });
 		m_hub->setEnabledCondition(QStringLiteral("sim.step"), [runner]() { return runner() && !runner()->running(); });
+		m_simulation = new SimulationControls(*m_hub, this);	// speed (sim.start, sim.speed), Save Recording
 		for (const auto& [name, dock] : m_panels)
 		{
 			const QString id = QStringLiteral("view.panel.") + name;
@@ -284,6 +345,7 @@ namespace CircuitSimulator
 		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
 		for (QAction* example : { m_latch, m_starDelta })
 			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());
+		addButtons(new RibbonButtonGroup(tr("Settings"), file), { "dialog.projectSettings", "dialog.settings" });
 		addButtons(new RibbonButtonGroup(tr("Help"), file), { "help.about" });
 
 		m_homeTab = addTab(QStringLiteral("home"), tr("Home"));
@@ -309,7 +371,11 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.properties", "view.panel.messages" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
-		addButtons(new RibbonButtonGroup(tr("Run"), m_simulationTab), { "sim.start", "sim.stop", "sim.pause", "sim.step" });
+		RibbonButtonGroup* run = new RibbonButtonGroup(tr("Run"), m_simulationTab);
+		addButtons(run, { "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed" });
+		if (QToolButton* speed = m_ribbon->findChild<QToolButton*>(QStringLiteral("ribbon.sim.speed")))
+			speed->setPopupMode(QToolButton::InstantPopup);
+		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording" });
 		addButtons(new RibbonButtonGroup(tr("Check"), m_simulationTab), { "erc.run" });
 		// The same overlay switches as in the View tab; the object names keep the tab apart.
 		RibbonButtonGroup* overlays = new RibbonButtonGroup(tr("Overlays"), m_simulationTab);
@@ -364,6 +430,23 @@ namespace CircuitSimulator
 		for (const QString& id : ids)
 			if (QAction* action = m_hub->action(id))
 				(new RibbonWidget::RibbonButton(action, group))->setObjectName(QStringLiteral("ribbon.") + id);
+	}
+
+	void MainWindow::restoreLayout()
+	{
+		const AppSettingsStore& settings = AppSettingsStore::instance();
+		if (!settings.windowGeometry().isEmpty())
+			restoreGeometry(settings.windowGeometry());
+		if (!settings.windowState().isEmpty())
+			restoreState(settings.windowState());
+		m_saveLayout = true;
+	}
+
+	void MainWindow::closeEvent(QCloseEvent* event)
+	{
+		QMainWindow::closeEvent(event);
+		if (event->isAccepted() && m_saveLayout)
+			AppSettingsStore::instance().setWindowLayout(saveGeometry(), saveState());
 	}
 
 	bool MainWindow::openProject(const QString& path)

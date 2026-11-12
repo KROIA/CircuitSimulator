@@ -118,7 +118,23 @@ namespace CircuitSimulator
 		m_shortCircuit = active;
 		setProperty("shortCircuit", active);
 		m_short->setVisible(active);
-		setStyleSheet(active ? QStringLiteral("QStatusBar { background-color: #c62828; } QStatusBar QLabel, QStatusBar QToolButton { color: white; }")
-							 : QString());
+		updateStyle();
+	}
+
+	void StatusBar::setBindMode(bool on)
+	{
+		if (on == m_bindMode)
+			return;
+		m_bindMode = on;
+		setProperty("bindMode", on);
+		updateStyle();
+	}
+
+	void StatusBar::updateStyle()
+	{
+		// Red for a short circuit, the web app's orange in bind mode.
+		const QString colour = m_shortCircuit ? QStringLiteral("#c62828") : m_bindMode ? QStringLiteral("#e8590c") : QString();
+		setStyleSheet(colour.isEmpty() ? QString()
+									   : QStringLiteral("QStatusBar { background-color: %1; } QStatusBar QLabel, QStatusBar QToolButton { color: white; }").arg(colour));
 	}
 }

@@ -21,7 +21,8 @@ namespace CircuitSimulator
 	//   statusBar.time      while simulating: the simulation time, and while a run goes on the speed reached
 	//   statusBar.short     shown while a short circuit is active (a frame has over-current wire segments)
 	//   statusBar.counts    warnings and errors of the Messages panel (setCounts); a click emits messagesRequested
-	// While a short circuit is active the bar turns red and its "shortCircuit" property is true.
+	// While a short circuit is active the bar turns red and its "shortCircuit" property is true. In bind mode
+	// (setBindMode, the bind tool is active) it is orange and its "bindMode" property is true; red wins.
 	class CIRCUIT_SIMULATOR_API StatusBar : public QStatusBar
 	{
 		Q_OBJECT
@@ -30,12 +31,14 @@ namespace CircuitSimulator
 		~StatusBar() override;
 
 		bool shortCircuit() const { return m_shortCircuit; }
+		bool bindMode() const { return m_bindMode; }
 		int warnings() const { return m_warnings; }
 		int errors() const { return m_errors; }
 
 	public slots:
 		void setCounts(int warnings, int errors);
 		void setToolHint(const QString& hint);
+		void setBindMode(bool on);
 
 	signals:
 		void messagesRequested();
@@ -44,6 +47,7 @@ namespace CircuitSimulator
 		void updateMode();
 		void showFrame(const std::shared_ptr<const Frame>& frame);
 		void setShortCircuit(bool active);
+		void updateStyle();
 		QLabel* addField(const char* name, const QString& toolTip);
 
 		ProjectSession& m_session;
@@ -55,6 +59,7 @@ namespace CircuitSimulator
 		QLabel* m_short = nullptr;
 		QToolButton* m_counts = nullptr;
 		bool m_shortCircuit = false;
+		bool m_bindMode = false;
 		int m_warnings = 0;
 		int m_errors = 0;
 	};

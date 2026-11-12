@@ -3,30 +3,17 @@
 // View > Theme actions.
 #include "ui/AppTheme.h"
 #include "ui/ActionHub.h"
+#include "ui/AppSettingsStore.h"
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
 #include <QCoreApplication>
-#include <QSettings>
 #include <QStyleHints>
 
 namespace CircuitSimulator
 {
 	namespace
 	{
-		// Explicit names, so the app, the tests and the CLI share the setting whatever their application name is.
-		QVariant stored(const char* key)
-		{
-			const QSettings settings(QSettings::UserScope, QStringLiteral("CircuitSimulator"), QStringLiteral("CircuitSimulator"));
-			return settings.value(QLatin1String(key));
-		}
-
-		void store(const char* key, const QVariant& value)
-		{
-			QSettings settings(QSettings::UserScope, QStringLiteral("CircuitSimulator"), QStringLiteral("CircuitSimulator"));
-			settings.setValue(QLatin1String(key), value);
-		}
-
 		QColor mix(const QColor& a, const QColor& b)
 		{
 			return QColor((a.red() + b.red()) / 2, (a.green() + b.green()) / 2, (a.blue() + b.blue()) / 2);
@@ -38,7 +25,10 @@ namespace CircuitSimulator
 	AppTheme::AppTheme(QObject* parent)
 		: QObject(parent)
 	{
-		m_mode = themeModeFromName(stored(kSettingsKey).toString()).value_or(ThemeMode::System);
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		m_mode = themeModeFromName(settings.theme()).value_or(ThemeMode::System);
+		connect(&settings, &AppSettingsStore::themeChanged, this,
+				[this](const QString& name) { applyMode(themeModeFromName(name).value_or(ThemeMode::System)); });
 		connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this]()
 				{
 					if (!m_applying && m_mode == ThemeMode::System)
@@ -51,7 +41,12 @@ namespace CircuitSimulator
 
 	void AppTheme::setMode(ThemeMode mode)
 	{
-		store(kSettingsKey, themeModeName(mode));
+		AppSettingsStore::instance().setTheme(themeModeName(mode));	// themeChanged applies it
+		applyMode(mode);
+	}
+
+	void AppTheme::applyMode(ThemeMode mode)
+	{
 		if (mode == m_mode)
 			return;
 		m_mode = mode;

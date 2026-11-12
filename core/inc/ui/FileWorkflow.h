@@ -18,7 +18,6 @@ namespace CircuitSimulator
 {
 	class ActionHub;
 	class ProjectLock;
-	class RecentFilesSettings;
 
 	// Drives file.new, file.open, file.save, file.saveAs and file.close for one window (their ribbon actions get
 	// handlers here) and adds the "Recent" action with its menu.
@@ -30,8 +29,8 @@ namespace CircuitSimulator
 	//   A stale lock is taken over. New, Close and closing the window remove the lock.
 	// - Failures show their diagnostics in a message box ("fileWorkflow.error"); before it opens, `failed` reports
 	//   them (the main window adds them to the Messages panel).
-	// - Opened and saved-as files go to the front of the recent files (kRecentCount, application settings file
-	//   `recentFiles.json` in settingsDirectory()); the menu "menu.file.openRecent" holds one action per file,
+	// - Opened and saved-as files go to the front of the recent files (kRecentCount, AppSettingsStore: file
+	//   `recentFiles.json` in the settings folder); the menu "menu.file.openRecent" holds one action per file,
 	//   named "file.recent.<n>".
 	// - The window title: the file's name (untitled: the root block's name, or "Untitled"), "*" while not clean,
 	//   "(read-only)", then the application name.
@@ -70,7 +69,7 @@ namespace CircuitSimulator
 
 		void setPathPrompt(PathPrompt prompt) { m_pathPrompt = std::move(prompt); }
 
-		// Folder of the application settings file; default: the application's data folder. Tests set a temporary one.
+		// The folder of the application settings (AppSettingsStore::directory / setDirectory). Tests set a temporary one.
 		static void setSettingsDirectory(const QString& directory);
 		static QString settingsDirectory();
 
@@ -98,7 +97,6 @@ namespace CircuitSimulator
 		ProjectSession& m_session;
 		ActionHub& m_hub;
 		std::unique_ptr<ProjectLock> m_lock;
-		std::unique_ptr<RecentFilesSettings> m_recent;
 		bool m_readOnly = false;
 		QAction* m_recentAction = nullptr;
 		QMenu* m_recentMenu = nullptr;

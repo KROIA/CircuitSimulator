@@ -55,15 +55,16 @@ namespace CircuitSimulator
 		// The default part shortcuts of the web app (D-039 Q5), keyed by the definition id of the standard library:
 		// 1 DC supply, 2 pushbutton NO, 3 pushbutton NC, 4 switch NO, 5 switch NC, 6 coil, 7 aux contact NO, 8 aux
 		// contact NC, 9 timer on-delay, 0 timer off-delay, G mains 3/N/PE, E earth, T transformer 1~, Q main switch
-		// 3-pole, K main contacts 3-pole, L lamp, M motor DC / 1~, D motor 3~ Y/Delta. The shortcut settings (T-052)
-		// make them editable.
+		// 3-pole, K main contacts 3-pole, L lamp, M motor DC / 1~, D motor 3~ Y/Delta. The settings dialog's "Part
+		// shortcuts" make them editable (T-052).
 		static const std::map<QUuid, QKeySequence>& defaultPartShortcuts();
 
 		// One action per part definition of `library`, in Insert-tab order: grouped by category in the web app's
 		// order (sources, transformers, manual controls, contactors and timers, loads; others after them by name),
 		// within a category in the web app's order. Object name "tool.place.<definition id without braces>", text
 		// the part name in the UI language, icon a thumbnail of its symbol (renderThumbnail, in the dark or light
-		// theme as the palette is), shortcut from defaultPartShortcuts. A trigger runs tool.place {definition}. Each
+		// theme as the palette is), shortcut: the part's setting in AppSettingsStore (default from defaultPartShortcuts; the
+		// parts are registered there; a changed setting applies at once). A trigger runs tool.place {definition}. Each
 		// action is enabled while tool.place is. `category` is the shown category name.
 		struct PartAction
 		{

@@ -3,6 +3,7 @@
 #include "commands/CommandRegistry.h"
 #include "edit/Operations.h"
 #include "file/ProjectFile.h"
+#include "model/Binding.h"
 #include "model/Keys.h"
 #include "simulation/Compile.h"
 #include "simulation/SignalNotation.h"
@@ -459,6 +460,30 @@ namespace CircuitSimulator
 							 });
 						 }));
 
+			registry.add({ QStringLiteral("edit.unbind"), QStringLiteral("Unbinds contacts from their device; other elements are left as they are."),
+						   { elements }, kEdit, QStringLiteral("Unbind"), {}, {} },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.unbind"), QStringLiteral("elements") });
+							 const Definition* block = context.project.definition(context.block);
+							 std::vector<Id> bound;
+							 for (Id id : *ids)
+							 {
+								 const Instance* instance = block ? block->instance(id) : nullptr;
+								 if (instance && instance->device() != 0 && bindRole(context.project, *instance) == BindRole::Follower)
+									 bound.push_back(id);
+							 }
+							 if (bound.empty())
+								 return failure({ error(Diagnostic::Source::Edit, QStringLiteral("edit.notBound"), {}) });
+							 return commitEdit(context, QStringLiteral("edit.unbind"), [&](Transaction& t) {
+								 for (Id id : bound)
+									 if (!bindToDevice(t, context.block, id, 0))
+										 return std::optional<QVariant>();
+								 return std::optional<QVariant>(QVariant());
+							 });
+						 });
+
 			registry.add({ QStringLiteral("edit.setTag"), QStringLiteral("Renames a device."),
 						   { { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit, QStringLiteral("Rename Device"), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setTag"), [](CommandContext& context, const Args& args) {
@@ -480,9 +505,13 @@ namespace CircuitSimulator
 							 });
 						 }));
 
-			registry.add({ QStringLiteral("edit.setActionBinding"), QStringLiteral("Replaces an action's binding; without binding it returns to the default."),
-						   { instance, key, { QStringLiteral("binding"), Type::Binding, false, {} } }, kEdit, QStringLiteral("Set Action Binding"), {}, {} },
+			registry.add({ QStringLiteral("edit.setActionBinding"), QStringLiteral("Replaces an action's binding of instances in one step; without binding it returns to the default."),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation S1, #17); default: the selection") },
+							 key, { QStringLiteral("binding"), Type::Binding, false, {} } }, kEdit, QStringLiteral("Set Action Binding"), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setActionBinding"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setActionBinding"), QStringLiteral("instance") });
 							 std::optional<ActionBinding> binding;
 							 if (args.contains(QStringLiteral("binding")))
 							 {
@@ -491,7 +520,7 @@ namespace CircuitSimulator
 									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setActionBinding"), QStringLiteral("binding") });
 							 }
 							 return commitEdit(context, QStringLiteral("edit.setActionBinding"), [&](Transaction& t) {
-								 return done(setActionBinding(t, context.block, idOf(args, "instance"), args.value(QStringLiteral("key")).toString(), binding));
+								 return done(setActionBinding(t, context.block, *ids, args.value(QStringLiteral("key")).toString(), binding));
 							 });
 						 }));
 
@@ -679,7 +708,7 @@ namespace CircuitSimulator
 
 			registry.add({ QStringLiteral("sim.speed"), QStringLiteral("Sets the real-time factor of the run; 0 runs as fast as possible."),
 						   { { QStringLiteral("factor"), Type::Number, true, QStringLiteral("1 = real time, 0 = as fast as possible") } },
-						   CommandFlag::SimulationMode, QStringLiteral("Simulation Speed"), {}, {} },
+						   CommandFlag::SimulationMode, QStringLiteral("Simulation Speed"), {}, iconOf("sim.speed") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const double factor = args.value(QStringLiteral("factor")).toDouble();
 							 if (!(factor >= 0) || !std::isfinite(factor))

@@ -1,12 +1,60 @@
 // @file OperateTool.cpp
-// @brief OperateTool: mouse-bound actions of the part under the cursor to sim.input; pan on empty space.
+// @brief OperateTool: mouse and key sources of the action bindings to sim.input, lock-press, reset of a tripped
+// source, selection for inspection, pan on empty space and the hover probe.
 #include "ui/OperateTool.h"
+#include "model/Keys.h"
 #include "ui/SheetView.h"
 #include <QCoreApplication>
+#include <QKeyEvent>
+#include <QLocale>
 #include <QMouseEvent>
+#include <algorithm>
+#include <cmath>
+#include <complex>
 
 namespace CircuitSimulator
 {
+	namespace
+	{
+		constexpr double kPi = 3.14159265358979323846;
+		constexpr double kZero = 1e-9;	// values below this read as 0
+
+		QString number(double value)
+		{
+			return QLocale().toString(std::abs(value) < kZero ? 0.0 : value, 'g', 4);
+		}
+
+		// "24 V", "230 V ∠ -120°", "230 V ∠ 0° + 12 V DC" (the AC phasors are RMS).
+		QString quantityText(const NetworkSolver::Value& value, const QString& unit)
+		{
+			const double ac = std::abs(value.ac);
+			if (ac < kZero)
+				return number(value.dc) + QLatin1Char(' ') + unit;
+			QString text = number(ac) + QLatin1Char(' ') + unit + QStringLiteral(" ∠ ") + number(std::round(std::arg(value.ac) * 180 / kPi))
+						   + QChar(0x00B0);
+			if (std::abs(value.dc) >= kZero)
+				text += QStringLiteral(" + ") + number(value.dc) + QLatin1Char(' ') + unit + QStringLiteral(" DC");
+			return text;
+		}
+
+		QString language()
+		{
+			return QLocale().name().section(QLatin1Char('_'), 0, 0);
+		}
+
+		// "K1" (the device tag), else "#17".
+		QString nameOf(const Definition& block, const Instance& instance)
+		{
+			const Device* device = block.device(instance.device());
+			return device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(instance.id());
+		}
+
+		bool isKeyOnly(int key)
+		{
+			return key == Qt::Key_Shift || key == Qt::Key_Control || key == Qt::Key_Alt || key == Qt::Key_Meta || key == Qt::Key_unknown;
+		}
+	}
+
 	OperateTool::OperateTool(ProjectSession& session)
 		: m_session(session)
 	{}
@@ -15,22 +63,57 @@ namespace CircuitSimulator
 	{
 		CS_UNUSED(view);
 		releaseHeld();
+		release(m_locked);
+		for (auto& [key, targets] : m_keysHeld)
+			release(targets);
+		m_keysHeld.clear();
 		m_panning = false;
+	}
+
+	bool OperateTool::simulatingOn(const SheetView& view) const
+	{
+		const CommandContext& context = m_session.context();
+		return context.simulating() && view.block() == context.project.root;
 	}
 
 	bool OperateTool::mousePress(SheetView& view, QMouseEvent* event)
 	{
 		const CommandContext& context = m_session.context();
-		if (event->button() != Qt::LeftButton || !context.simulating() || view.block() != context.project.root)
+		if (event->button() != Qt::LeftButton || !simulatingOn(view))
 			return false;
 		releaseHeld();	// a second button while one is held
+		event->accept();
 
 		const Definition* block = context.project.definition(view.block());
 		const Instance* instance = block ? block->instance(view.elementAt(event->position())) : nullptr;
 		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+
+		// The next press after a lock-press releases it; on a locked part that is all it does.
+		const QString prefix = instance ? QStringLiteral("#%1.").arg(instance->id()) : QString();
+		const bool onLocked = instance && std::any_of(m_locked.begin(), m_locked.end(), [&prefix](const QString& target) { return target.startsWith(prefix); });
+		release(m_locked);
+		if (onLocked)
+			return true;
+
+		const bool lock = event->modifiers().testFlag(Qt::ShiftModifier);
 		bool operated = false;
 		if (part)
 		{
+			// A tripped source: the press resets it.
+			const std::shared_ptr<const Frame> frame = context.runner->frame();
+			SignalRef tripped;
+			tripped.instance = instance->id();
+			tripped.name = Keys::kTripped;
+			const std::optional<SignalValue> trippedValue = frame ? frame->value(tripped) : std::nullopt;
+			const bool hasReset = std::any_of(part->actions.begin(), part->actions.end(), [](const ActionDecl& action) { return action.key == Keys::kReset; });
+			if (hasReset && trippedValue && std::holds_alternative<bool>(*trippedValue) && std::get<bool>(*trippedValue))
+			{
+				const QString target = prefix + Keys::kReset;
+				if (m_session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok)
+					m_held.append(target);
+				return true;
+			}
+
 			for (const ActionDecl& action : part->actions)
 			{
 				const auto custom = instance->actions.find(action.key);
@@ -39,11 +122,11 @@ namespace CircuitSimulator
 				{
 					if (source.kind != ActionSource::Kind::Mouse)
 						continue;
-					const QString target = QStringLiteral("#%1.%2").arg(instance->id()).arg(action.key);
+					const QString target = prefix + action.key;
 					if (source.mode == ActionSource::Mode::Hold)
 					{
 						if (m_session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok)
-							m_held.append(target);
+							(lock ? m_locked : m_held).append(target);
 					}
 					else
 						m_session.run(QStringLiteral("sim.input"), { { "target", target }, { "kind", QStringLiteral("toggle") } });
@@ -51,13 +134,18 @@ namespace CircuitSimulator
 					break;	// one mouse source per action is enough
 				}
 			}
+			if (!operated)
+			{
+				// Nothing to operate: select it for inspection (Properties panel, live values).
+				m_session.setSelection({ instance->id() });
+				return true;
+			}
 		}
 		if (!operated)
 		{
 			m_panning = true;
 			m_panFrom = event->position();
 		}
-		event->accept();
 		return true;
 	}
 
@@ -73,8 +161,7 @@ namespace CircuitSimulator
 
 	bool OperateTool::mouseRelease(SheetView& view, QMouseEvent* event)
 	{
-		CS_UNUSED(view);
-		if (event->button() != Qt::LeftButton || (m_held.isEmpty() && !m_panning))
+		if (event->button() != Qt::LeftButton || !simulatingOn(view))
 			return false;
 		releaseHeld();
 		m_panning = false;
@@ -82,12 +169,86 @@ namespace CircuitSimulator
 		return true;
 	}
 
-	void OperateTool::releaseHeld()
+	std::vector<OperateTool::KeyAction> OperateTool::keyActions(const QKeyEvent* event) const
+	{
+		std::vector<KeyAction> found;
+		const CommandContext& context = m_session.context();
+		const std::shared_ptr<const Frame> frame = context.simulating() ? context.runner->frame() : nullptr;
+		if (!frame || !frame->model || isKeyOnly(event->key()))
+			return found;
+		const QKeyCombination pressed(event->modifiers() & ~Qt::KeypadModifier, Qt::Key(event->key()));
+		for (const RuntimeModel::Component& component : frame->model->components)
+			for (const auto& [action, binding] : component.actions)
+				for (const ActionSource& source : binding)
+				{
+					if (source.kind != ActionSource::Kind::Key)
+						continue;
+					const QKeySequence sequence = QKeySequence::fromString(source.key, QKeySequence::PortableText);
+					if (sequence.count() != 1 || sequence[0] != pressed)
+						continue;
+					SignalRef ref;
+					ref.path.assign(component.path.begin(), component.path.end() - 1);
+					ref.instance = component.path.back();
+					ref.name = action;
+					const QString target = signalToText(context.project, context.project.root, ref);
+					if (!target.isEmpty())
+						found.push_back({ target, source.mode == ActionSource::Mode::Toggle });
+					break;	// one matching source per action
+				}
+		return found;
+	}
+
+	bool OperateTool::shortcutOverride(SheetView& view, QKeyEvent* event)
+	{
+		return simulatingOn(view) && !keyActions(event).empty();
+	}
+
+	bool OperateTool::keyPress(SheetView& view, QKeyEvent* event)
+	{
+		if (!simulatingOn(view))
+			return false;
+		const std::vector<KeyAction> actions = keyActions(event);
+		if (actions.empty())
+			return false;
+		event->accept();
+		if (event->isAutoRepeat() || m_keysHeld.count(event->key()))
+			return true;
+		QStringList& held = m_keysHeld[event->key()];
+		for (const KeyAction& action : actions)
+		{
+			if (action.toggle)
+				m_session.run(QStringLiteral("sim.input"), { { "target", action.target }, { "kind", QStringLiteral("toggle") } });
+			else if (m_session.run(QStringLiteral("sim.input"), { { "target", action.target }, { "value", true } }).ok)
+				held.append(action.target);
+		}
+		return true;
+	}
+
+	bool OperateTool::keyRelease(SheetView& view, QKeyEvent* event)
+	{
+		CS_UNUSED(view);
+		const auto held = m_keysHeld.find(event->key());
+		if (held == m_keysHeld.end())
+			return false;
+		event->accept();
+		if (event->isAutoRepeat())
+			return true;
+		release(held->second);
+		m_keysHeld.erase(held);
+		return true;
+	}
+
+	void OperateTool::release(QStringList& targets)
 	{
 		if (m_session.context().simulating())
-			for (const QString& target : m_held)
+			for (const QString& target : targets)
 				m_session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } });
-		m_held.clear();
+		targets.clear();
+	}
+
+	void OperateTool::releaseHeld()
+	{
+		release(m_held);
 	}
 
 	QCursor OperateTool::cursor() const
@@ -97,6 +258,62 @@ namespace CircuitSimulator
 
 	QString OperateTool::statusHint() const
 	{
-		return QCoreApplication::translate("CircuitSimulator::OperateTool", "Click a part to operate it; drag empty space to pan");
+		return tr("Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan");
+	}
+
+	QString OperateTool::toolTip(const SheetView& view, const QPointF& position) const
+	{
+		const CommandContext& context = m_session.context();
+		const Definition* block = context.project.definition(view.block());
+		if (!simulatingOn(view) || !block)
+			return QString();
+		const std::shared_ptr<const Frame> frame = context.runner->frame();
+		if (!frame)
+			return QString();
+		const double tolerance = std::max(0.3, 4 / view.pixelsPerGrid());
+		return probeText(probe(*frame, context.project, *block, view.sheet(), {}, view.toGrid(position), tolerance, std::max(0.4, 6 / view.pixelsPerGrid())),
+						 context.project, *block);
+	}
+
+	QString OperateTool::probeText(const ProbeResult& probe, const Project& project, const Definition& block)
+	{
+		QStringList lines;
+		const Instance* instance = probe.instance ? block.instance(probe.instance) : nullptr;
+		switch (probe.kind)
+		{
+		case ProbeResult::Kind::None:
+			return QString();
+		case ProbeResult::Kind::Pin:
+		{
+			QString terminal = instance ? block.terminal(project, PinRef{ probe.instance, probe.pin }) : QString();
+			if (terminal.isEmpty())
+				if (const Definition* part = instance ? project.definition(instance->definition) : nullptr)
+					for (const PinDecl& pin : part->pins())
+						if (pin.id() == probe.pin)
+							terminal = pin.name;
+			lines.append(tr("Pin %1").arg((instance ? nameOf(block, *instance) : QString()) + QLatin1Char('.') + terminal));
+			break;
+		}
+		case ProbeResult::Kind::Wire:
+			lines.append(tr("Wire"));
+			break;
+		case ProbeResult::Kind::Part:
+		{
+			const Definition* part = instance ? project.definition(instance->definition) : nullptr;
+			QString title = instance ? nameOf(block, *instance) : QString();
+			if (part)
+				title += QStringLiteral(" (") + localized(part->name, language()) + QLatin1Char(')');
+			lines.append(title);
+			break;
+		}
+		}
+		if (probe.potential)
+			lines.append(tr("Potential: %1").arg(quantityText(*probe.potential, QStringLiteral("V")))
+						 + (probe.label.isEmpty() ? QString() : QStringLiteral(" (") + probe.label + QLatin1Char(')')));
+		if (probe.current)
+			lines.append(tr("Current into the pin: %1").arg(quantityText(*probe.current, QStringLiteral("A"))));
+		for (const auto& [name, value] : probe.values)
+			lines.append(name + QStringLiteral(": ") + valueText(value));
+		return lines.join(QLatin1Char('\n'));
 	}
 }

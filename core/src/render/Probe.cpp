@@ -1,0 +1,76 @@
+// @file Probe.cpp
+// @brief probe(): hit test, then the node, element and signal values of the frame.
+#include "render/Probe.h"
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		// Potential and label of a model node; nothing when the frame has no solution for it.
+		void readNode(const Frame& frame, int node, ProbeResult& result)
+		{
+			const ElectricalSolution* electrical = frame.electrical.get();
+			if (!electrical || node < 0 || std::size_t(node) >= electrical->nodes.size())
+				return;
+			result.potential = electrical->nodes[std::size_t(node)];
+			if (std::size_t(node) < electrical->labels.size())
+				result.label = electrical->labels[std::size_t(node)];
+		}
+	}
+
+	ProbeResult probe(const Frame& frame, const Project& project, const Definition& block, Id sheet, const InstancePath& blockPath,
+					  const QPointF& point, double tolerance, double pinDistance)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		ProbeResult result;
+		if (!frame.model)
+			return result;
+		const RuntimeModel& model = *frame.model;
+
+		if (const std::optional<PinHit> pin = nearestPin(project, block, sheet, point, pinDistance))
+		{
+			result.kind = ProbeResult::Kind::Pin;
+			result.instance = pin->pin.instance;
+			result.pin = pin->pin.pin;
+			InstancePath path = blockPath;
+			path.push_back(pin->pin.instance);
+			const int component = model.component(path);
+			if (component >= 0)
+			{
+				const RuntimeModel::Component& part = model.components[std::size_t(component)];
+				for (std::size_t k = 0; k < part.pins.size(); ++k)
+				{
+					if (part.pins[k] != pin->pin.pin)
+						continue;
+					readNode(frame, part.nodes[k], result);
+					const ElectricalSolution* electrical = frame.electrical.get();
+					if (electrical && std::size_t(component) < electrical->pinCurrents.size() && k < electrical->pinCurrents[std::size_t(component)].size())
+						result.current = electrical->pinCurrents[std::size_t(component)][k];
+				}
+			}
+			return result;
+		}
+
+		const Id hit = elementAt(project, block, sheet, point, tolerance);
+		if (hit == 0)
+			return result;
+		if (block.instance(hit))
+		{
+			result.kind = ProbeResult::Kind::Part;
+			result.instance = hit;
+			for (std::size_t k = 0; k < model.signalTable.size() && k < frame.signalValues.size(); ++k)
+			{
+				const SignalRef& ref = model.signalTable[k];
+				if (ref.kind == SignalRef::Kind::Signal && ref.instance == hit && ref.path == blockPath)
+					result.values.emplace_back(ref.name, frame.signalValues[k]);
+			}
+			return result;
+		}
+		result.kind = ProbeResult::Kind::Wire;
+		result.wire = hit;
+		const int segment = model.segment(blockPath, hit, 0);
+		if (segment >= 0)
+			readNode(frame, model.segments[std::size_t(segment)].a, result);
+		return result;
+	}
+}

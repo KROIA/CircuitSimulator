@@ -1,6 +1,7 @@
 // @file ActionHub.cpp
 // @brief ActionHub: the QActions of the registry, their enabled and checked state, menus and command icons.
 #include "ui/ActionHub.h"
+#include "ui/AppSettingsStore.h"
 #include <QAction>
 #include <QFile>
 #include <QMenu>
@@ -22,6 +23,18 @@ namespace CircuitSimulator
 		connect(&m_session, &ProjectSession::documentChanged, this, [this]() { refresh(); });
 		connect(&m_session, &ProjectSession::modeChanged, this, [this]() { refresh(); });
 		connect(&m_session, &ProjectSession::selectionChanged, this, [this]() { refresh(); });
+		// The shortcuts are application settings; a change applies to the actions at once.
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		std::vector<AppSettingsStore::Command> commands;
+		for (const CommandInfo& info : m_session.registry().all())
+			if (!(info.flags & CommandFlag::Query))
+				commands.push_back(shortcutSetting(info));
+		settings.addCommands(commands);
+		connect(&settings, &AppSettingsStore::shortcutChanged, this, [this](const QString& id, const QKeySequence& sequence) {
+			const auto found = m_actions.find(id);
+			if (found != m_actions.end())
+				found->second->setShortcut(sequence);
+		});
 		actions();
 	}
 
@@ -41,7 +54,10 @@ namespace CircuitSimulator
 		action->setObjectName(id);
 		action->setToolTip(tr(info->description.toUtf8().constData()));
 		action->setStatusTip(action->toolTip());
-		action->setShortcut(info->defaultShortcut);
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		if (!(info->flags & CommandFlag::Query) && !settings.hasCommand(id))
+			settings.addCommands({ shortcutSetting(*info) });	// registered after the hub
+		action->setShortcut(settings.hasCommand(id) ? settings.shortcut(id) : info->defaultShortcut);
 		connect(action, &QAction::triggered, this, [this, id](bool checked) { trigger(id, checked); });
 		m_actions.emplace(id, action);
 		refresh(id, action);
@@ -114,6 +130,12 @@ namespace CircuitSimulator
 			menu->addAction(known);
 		}
 		return menu;
+	}
+
+	AppSettingsStore::Command ActionHub::shortcutSetting(const CommandInfo& info)
+	{
+		return { info.id, tr((info.title.isEmpty() ? info.id : info.title).toUtf8().constData()), info.defaultShortcut,
+				 info.flags & (CommandFlag::EditMode | CommandFlag::SimulationMode) };
 	}
 
 	QIcon ActionHub::iconFor(const CommandInfo* info)

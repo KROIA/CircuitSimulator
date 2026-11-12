@@ -1,7 +1,8 @@
 // @file TST_projectSession.h
 // @brief Tests of the ProjectSession (T-031): undo and redo restore the project byte for byte, the clean state
 // follows save and undo, the undo limit, undo refused while simulating, frames delivered on the session's thread,
-// coalesced, and dropped when the runner goes. No sleeps: waits are a bounded local event loop.
+// coalesced, and dropped when the runner goes; edit.setActionBinding on several instances in one step (T-046).
+// No sleeps: waits are a bounded local event loop.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -53,6 +54,7 @@ public:
 		ADD_TEST(TST_projectSession::startPublishesFirstFrame);
 		ADD_TEST(TST_projectSession::commandMetadata);
 		ADD_TEST(TST_projectSession::selectionChangedByCommands);
+		ADD_TEST(TST_projectSession::actionBindingOfSeveral);
 	}
 
 private:
@@ -383,6 +385,60 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);	// undoes the place: the id goes
 		TEST_ASSERT(session.context().selection.empty());
 		TEST_COMPARE(changes, 4);
+	}
+
+	// T-046: edit.setActionBinding takes a list of instances (notation or ids, default the selection) and sets them
+	// in one undo step; a refusal on one of them leaves all unchanged.
+	TEST_FUNCTION(actionBindingOfSeveral)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		const qulonglong s1 = partWithTag(session, "S1");
+		const qulonglong s2 = partWithTag(session, "S2");
+		TEST_ASSERT(s1 != 0 && s2 != 0);
+		const QUuid root = session.context().project.root;
+		const auto bindingOf = [&session, &root](qulonglong id) -> std::optional<ActionBinding> {
+			const Instance* instance = session.context().project.definition(root)->instance(Id(id));
+			if (!instance || !instance->actions.count(Keys::kSwitchManual))
+				return std::nullopt;
+			return instance->actions.at(Keys::kSwitchManual);
+		};
+		const QByteArray before = bytesOf(session);
+		const QVariantList f5{ QVariantMap{ { "kind", "key" }, { "key", "F5" } } };
+
+		TEST_ASSERT(session.run(QStringLiteral("edit.setActionBinding"), { { "instance", QVariantList{ "S1", s2 } }, { "key", "switchManual" }, { "binding", f5 } }).ok);
+		TEST_COMPARE(session.undoStack().count(), 1);
+		for (qulonglong id : { s1, s2 })
+		{
+			const std::optional<ActionBinding> binding = bindingOf(id);
+			TEST_ASSERT(binding && binding->size() == 1 && binding->front().kind == ActionSource::Kind::Key && binding->front().key == QStringLiteral("F5")
+						&& binding->front().mode == ActionSource::Mode::Hold);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(!bindingOf(s1) && !bindingOf(s2));
+		TEST_ASSERT(bytesOf(session) == before);
+
+		// A lamp has no switchManual: refused, S1 stays unchanged, no undo step.
+		const CommandResult refused = session.run(QStringLiteral("edit.setActionBinding"),
+												  { { "instance", QVariantList{ s1, "H1" } }, { "key", "switchManual" }, { "binding", f5 } });
+		TEST_COMPARE(firstCode(refused), QString("edit.unknownKey"));
+		TEST_ASSERT(!bindingOf(s1));
+		TEST_COMPARE(session.undoStack().count(), 1);	// the undone step is still on the stack (redo)
+		TEST_ASSERT(bytesOf(session) == before);
+		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.setActionBinding"), { { "instance", QVariantList{} }, { "key", "switchManual" } })),
+					 QString("edit.noElements"));
+
+		// Without instance: the selection; without binding: back to the default.
+		session.setSelection({ Id(s1), Id(s2) });
+		TEST_ASSERT(session.run(QStringLiteral("edit.setActionBinding"),
+								{ { "key", "switchManual" }, { "binding", QVariantList{ QVariantMap{ { "kind", "mouse" }, { "mode", "toggle" } } } } }).ok);
+		TEST_ASSERT(bindingOf(s1) && bindingOf(s1)->front().mode == ActionSource::Mode::Toggle && bindingOf(s2) == bindingOf(s1));
+		TEST_ASSERT(session.run(QStringLiteral("edit.setActionBinding"), { { "key", "switchManual" } }).ok);
+		TEST_ASSERT(!bindingOf(s1) && !bindingOf(s2));
+		TEST_ASSERT(bytesOf(session) == before);
 	}
 };
 

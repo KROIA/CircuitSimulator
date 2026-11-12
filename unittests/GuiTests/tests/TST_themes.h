@@ -1,44 +1,48 @@
 // @file TST_themes.h
 // @brief Tests of the app theme (T-050): view.theme and the View > Theme buttons switch the sheet view's paper and
-// the panels' palette, the choice is stored under appearance/theme. The stored choice of the user is restored at
-// the end. No sleeps; synthetic input only.
+// the panels' palette, the choice is the application setting appearance/theme (AppSettingsStore, T-052); the
+// settings dialog and AppSettingsStore::setTheme switch the theme and the ribbon buttons follow. The settings folder
+// is the temporary one of GuiTests/main.cpp; the theme is set back at the end. No sleeps; synthetic input only.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "RibbonWidget.h"
+#include "TST_settings.h"
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDockWidget>
-#include <QSettings>
+#include <QLabel>
 #include <QStyleHints>
 
 namespace ThemesTestHelpers
 {
 	using namespace CircuitSimulator;
 
-	// The stored theme setting (AppTheme's QSettings).
-	inline QVariant storedMode()
+	// The theme as written to settings.json.
+	inline QString storedMode()
 	{
-		const QSettings settings(QSettings::UserScope, QStringLiteral("CircuitSimulator"), QStringLiteral("CircuitSimulator"));
-		return settings.value(QLatin1String(AppTheme::kSettingsKey));
+		return SettingsTestHelpers::settingsFile().value("appearance").toObject().value("theme").toObject().value("selected").toString();
 	}
 
-	// Puts the user's stored theme back when the test ends, also on a failed assertion.
+	// Puts the theme setting back when the test ends, also on a failed assertion.
 	struct StoredModeGuard
 	{
-		QVariant original = storedMode();
-		~StoredModeGuard()
-		{
-			QSettings settings(QSettings::UserScope, QStringLiteral("CircuitSimulator"), QStringLiteral("CircuitSimulator"));
-			if (original.isValid())
-				settings.setValue(QLatin1String(AppTheme::kSettingsKey), original);
-			else
-				settings.remove(QLatin1String(AppTheme::kSettingsKey));
-		}
+		QString original = AppSettingsStore::instance().theme();
+		~StoredModeGuard() { AppSettingsStore::instance().setTheme(original); }
 	};
+
+	// The combo box of the settings dialog's row labelled `label`.
+	inline QComboBox* comboOf(QWidget* dialog, const QString& label)
+	{
+		for (QLabel* text : dialog->findChildren<QLabel*>())
+			if (text->text() == label && text->isVisible() && text->parentWidget())
+				return text->parentWidget()->findChild<QComboBox*>();
+		return nullptr;
+	}
 
 	// A pixel of the view as drawn now; with no project open the view is all paper.
 	inline QColor viewPixel(SheetView& view)
@@ -55,6 +59,7 @@ public:
 		: Test("TST_themes")
 	{
 		ADD_TEST(TST_themes::switchRepaintsViewAndPanels);
+		ADD_TEST(TST_themes::settingsDialogSwitchesTheme);
 	}
 
 private:
@@ -83,7 +88,8 @@ private:
 		TEST_ASSERT(view.theme() == Theme::Kind::Light);
 		TEST_COMPARE(viewPixel(view), Theme::get(Theme::Kind::Light).bg);
 		TEST_COMPARE(panel->palette().color(QPalette::Window), lightWindow);
-		TEST_COMPARE(storedMode().toString(), QStringLiteral("light"));
+		TEST_COMPARE(AppSettingsStore::instance().theme(), QStringLiteral("light"));
+		TEST_COMPARE(storedMode(), QStringLiteral("light"));
 
 		// Dark through the ribbon button; the checked button follows.
 		QAbstractButton* darkButton = window.findChild<QAbstractButton*>(QStringLiteral("ribbon.view.theme.dark"));
@@ -114,8 +120,55 @@ private:
 		TEST_ASSERT(window.appTheme().kind() == resolveTheme(ThemeMode::System, QGuiApplication::styleHints()->colorScheme()));
 		TEST_ASSERT(!window.session().run(QStringLiteral("view.theme"), { { "mode", QStringLiteral("print") } }).ok);
 
-		// The user's choice back for the rest of the run (the guard restores the stored value).
-		window.appTheme().setMode(themeModeFromName(guard.original.toString()).value_or(ThemeMode::System));
+		TEST_COMPARE(AppSettingsStore::instance().theme(), QStringLiteral("system"));
+	}
+
+	// Appearance > Theme = Dark in the settings dialog: the view turns dark and the ribbon's Dark button is checked.
+	// AppSettingsStore::setTheme("light") does the same for light.
+	TEST_FUNCTION(settingsDialogSwitchesTheme)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ThemesTestHelpers;
+		using namespace SettingsTestHelpers;
+
+		const StoredModeGuard guard;
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		SheetView& view = window.sheetView();
+		QAction* darkAction = window.findChild<QAction*>(QStringLiteral("view.theme.dark"));
+		QAction* lightAction = window.findChild<QAction*>(QStringLiteral("view.theme.light"));
+		TEST_ASSERT(darkAction && lightAction);
+		if (!darkAction || !lightAction)
+			return;
+		TEST_ASSERT(window.session().run(QStringLiteral("view.theme"), { { "mode", QStringLiteral("light") } }).ok);
+		QCoreApplication::processEvents();
+		TEST_ASSERT(lightAction->isChecked() && !darkAction->isChecked());
+		TEST_COMPARE(viewPixel(view), Theme::get(Theme::Kind::Light).bg);
+
+		bool saved = false;
+		UnitTest::Gui::onNextWindow("settingsDialog", [&saved](QWidget* dialog) {
+			QComboBox* theme = showGroup(dialog, QStringLiteral("Appearance")) ? comboOf(dialog, QStringLiteral("Theme")) : nullptr;
+			if (theme && UnitTest::Gui::selectComboText(theme, QStringLiteral("Dark")))
+				saved = UnitTest::Gui::click(button(dialog, "save_pushButton"));
+			closeIfOpen(dialog);
+		});
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("dialog.settings"))));
+		TEST_ASSERT_M(saved, "the dialog shows the Theme row and saves");
+		QCoreApplication::processEvents();
+		TEST_COMPARE(AppSettingsStore::instance().theme(), QStringLiteral("dark"));
+		TEST_ASSERT(window.appTheme().mode() == ThemeMode::Dark);
+		TEST_ASSERT(darkAction->isChecked() && !lightAction->isChecked());
+		TEST_ASSERT(view.theme() == Theme::Kind::Dark);
+		TEST_COMPARE(viewPixel(view), Theme::get(Theme::Kind::Dark).bg);
+		TEST_COMPARE(storedMode(), QStringLiteral("dark"));
+
+		// The store directly (what the dialog's Save does too).
+		AppSettingsStore::instance().setTheme(QStringLiteral("light"));
+		QCoreApplication::processEvents();
+		TEST_ASSERT(window.appTheme().mode() == ThemeMode::Light);
+		TEST_ASSERT(lightAction->isChecked() && !darkAction->isChecked());
+		TEST_COMPARE(viewPixel(view), Theme::get(Theme::Kind::Light).bg);
 	}
 };
 

@@ -8,6 +8,7 @@
 #include <QString>
 
 class QKeyEvent;
+class QPointF;
 class QMouseEvent;
 class QPainter;
 class QWheelEvent;
@@ -50,5 +51,7 @@ namespace CircuitSimulator
 		// Cursor over the sheet and the status-bar hint (B1). After a change call SheetView::toolStateChanged.
 		virtual QCursor cursor() const;
 		virtual QString statusHint() const;
+		// The tooltip at a viewport point (QEvent::ToolTip); empty shows none.
+		virtual QString toolTip(const SheetView& view, const QPointF& position) const;
 	};
 }

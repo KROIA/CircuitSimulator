@@ -348,12 +348,13 @@ private:
 		ActionHub& hub = window.actionHub();
 		const Id k1 = elementOf(window, QStringLiteral("K1"));
 
-		// On a part: it becomes the selection. Bind is there but disabled until T-043; commands not registered yet
-		// (unbind, duplicate, copy) are left out.
+		// On a part: it becomes the selection. Bind is enabled for the coil K1, Unbind only for a bound contact
+		// (T-043); commands not registered yet (duplicate, copy) are left out.
 		std::unique_ptr<QMenu> part(tool->contextMenu(view, positionOf(window, QStringLiteral("K1"))));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
-		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "-", "edit.rotate", "edit.mirror", "-", "edit.delete" }));
-		TEST_ASSERT(!hub.action(QStringLiteral("tool.bind"))->isEnabled());
+		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.rotate", "edit.mirror", "-", "edit.delete" }));
+		TEST_ASSERT(hub.action(QStringLiteral("tool.bind"))->isEnabled());
+		TEST_ASSERT(!hub.action(QStringLiteral("edit.unbind"))->isEnabled());
 		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
 			TEST_ASSERT_M(hub.action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " enabled");
 		TEST_COMPARE(part->objectName(), QString::fromLatin1(SelectTool::kMenuName));

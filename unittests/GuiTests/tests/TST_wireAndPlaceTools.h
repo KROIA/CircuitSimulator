@@ -301,7 +301,7 @@ private:
 		clickGrid(view, QPointF(5, 16), Qt::RightButton);
 		TEST_ASSERT(toolOf<SelectTool>(window) != nullptr);
 
-		// Tags and binding through the edit commands (the bind tool is T-043): the timer got K2, the lamp P1.
+		// Tags and binding through the edit commands: the timer got K2, the lamp P1.
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "K2" }, { "tag", "T1" } }).ok);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "P1" }, { "tag", "H1" } }).ok);
 		for (const QPoint& contact : { QPoint(12, 12), QPoint(18, 8), QPoint(24, 8) })

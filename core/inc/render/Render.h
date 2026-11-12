@@ -7,5 +7,6 @@
 #include "render/AnimationState.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
+#include "render/Probe.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"

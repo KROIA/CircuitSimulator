@@ -2,6 +2,7 @@
 // @brief PlaceTool: the ghost, R to turn it, a click runs edit.place; the part actions and shortcuts of the
 // Insert tab.
 #include "ui/PlaceTool.h"
+#include "ui/AppSettingsStore.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
@@ -303,6 +304,15 @@ namespace CircuitSimulator
 
 		const Theme& theme = Theme::get(QApplication::palette().color(QPalette::Window).lightness() < 128 ? Theme::Kind::Dark : Theme::Kind::Light);
 		QAction* place = hub.action(QStringLiteral("tool.place"));
+		// The part shortcuts are application settings; a change applies to the actions at once.
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		std::vector<AppSettingsStore::Part> settingParts;
+		for (const Definition* part : parts)
+		{
+			const auto shortcut = defaultPartShortcuts().find(part->id());
+			settingParts.push_back({ part->id(), localized(part->name, shown), shortcut != defaultPartShortcuts().end() ? shortcut->second : QKeySequence() });
+		}
+		settings.addParts(settingParts);
 		std::vector<PartAction> actions;
 		for (const Definition* part : parts)
 		{
@@ -310,9 +320,11 @@ namespace CircuitSimulator
 			QAction* action = new QAction(QIcon(QPixmap::fromImage(renderThumbnail(*part, QSize(kThumbnailPixels, kThumbnailPixels), theme))),
 										  localized(part->name, shown), parent);
 			action->setObjectName(QStringLiteral("tool.place.") + id);
-			const auto shortcut = defaultPartShortcuts().find(part->id());
-			if (shortcut != defaultPartShortcuts().end())
-				action->setShortcut(shortcut->second);
+			action->setShortcut(settings.partShortcut(part->id()));
+			QObject::connect(&settings, &AppSettingsStore::partShortcutChanged, action, [action, partId = part->id()](const QUuid& changed, const QKeySequence& sequence) {
+				if (changed == partId)
+					action->setShortcut(sequence);
+			});
 			action->setToolTip(text("Place: %1").arg(action->text()));
 			action->setStatusTip(action->toolTip());
 			QObject::connect(action, &QAction::triggered, &hub, [&hub, id]() { hub.run(QStringLiteral("tool.place"), { { "definition", id } }); });

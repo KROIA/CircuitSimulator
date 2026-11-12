@@ -6,6 +6,7 @@
 #include "CircuitSimulator_base.h"
 #include "commands/ProjectSession.h"
 #include "ui/ActionHub.h"
+#include "ui/BindTool.h"
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
 #include "ui/SelectTool.h"
@@ -15,6 +16,7 @@
 #include <memory>
 
 class QAction;
+class QCloseEvent;
 class QDockWidget;
 
 namespace RibbonWidget
@@ -31,6 +33,7 @@ namespace CircuitSimulator
 	class MessagesPanel;
 	class PropertiesPanel;
 	class SheetView;
+	class SimulationControls;
 	class StatusBar;
 
 	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
@@ -47,7 +50,11 @@ namespace CircuitSimulator
 	// Registers the window's commands into the session's registry: view.fit, view.zoomIn, view.zoomOut,
 	// view.panel.<library|properties|messages> {visible?}, tool.select (the select tool, T-041), tool.wire (the
 	// wire tool, T-042), tool.place {definition} (the place tool armed with a part, by id or English name; the
-	// action alone re-arms the last part), tool.bind (disabled until T-043), help.about. The window loads the
+	// action alone re-arms the last part), tool.bind {instance?} (the bind tool armed with a coil or contact, default
+	// the only selected instance; enabled for one selected coil or contact, T-043), dialog.settings (SettingsDialog),
+	// dialog.projectSettings (ProjectSettingsDialog; OK runs project.setSettings with the changed values, one undo
+	// step), help.about. The File tab's group "Settings" has the two dialog buttons.
+	// The undo limit follows the application settings (AppSettingsStore::undoLimitChanged). The window loads the
 	// standard library (:/library/electrical-basics.csim) as the session's library: edit.place embeds from it.
 	// The Insert tab has one button per part of the standard library, one group per category (PlaceTool::
 	// createPartActions): the action "tool.place.<definition id without braces>", its button
@@ -55,9 +62,12 @@ namespace CircuitSimulator
 	// window shortcuts of these actions.
 	// The session runs sim.start threaded (tests switch it off through session()). In simulation mode the view's
 	// tool is the operate tool, Home and Insert are hidden and the Simulation tab is current; back in edit mode it is
-	// the select tool. The active tool's status hint shows in the status bar field "statusBar.hint".
+	// the select tool. The active tool's status hint shows in the status bar field "statusBar.hint"; while the bind
+	// tool is active the status bar is in bind mode (orange). edit.unbind is enabled for a bound contact in the selection.
 	// App theme (T-050): view.theme and the View tab's group "Theme" with the buttons "ribbon.view.theme.<system|
 	// light|dark>"; a switch repaints the view and the panels (application palette) and re-colours the ribbon tabs.
+	// The Simulation tab's Run group also has the speed menu button "ribbon.sim.speed" and a Recording group with
+	// "ribbon.sim.saveRecording" (SimulationControls).
 	class CIRCUIT_SIMULATOR_API MainWindow : public QMainWindow
 	{
 		Q_OBJECT
@@ -72,12 +82,19 @@ namespace CircuitSimulator
 		RibbonWidget::Ribbon& ribbon() { return *m_ribbon; }
 		MessagesPanel& messages() { return *m_messages; }
 		StatusBar& status() { return *m_status; }
+		SimulationControls& simulationControls() { return *m_simulation; }
 		FileWorkflow& files() { return *m_files; }
 		AppTheme& appTheme() { return *m_theme; }
 
 		// Opens through the file workflow (save prompt, lock; a failure in a message box and the Messages panel); a
 		// resource path opens as an untitled copy. Used by the examples and the command line.
 		bool openProject(const QString& path);
+		// Restores the window layout (geometry, panels, ribbon) saved in the application settings, and saves it again
+		// when the window closes. The app calls it at start; tests don't, so their windows start with the defaults.
+		void restoreLayout();
+
+	protected:
+		void closeEvent(QCloseEvent* event) override;
 
 	private:
 		void addWindowCommands();
@@ -102,6 +119,7 @@ namespace CircuitSimulator
 		std::unique_ptr<SelectTool> m_selectTool;
 		std::unique_ptr<WireTool> m_wireTool;
 		std::unique_ptr<PlaceTool> m_placeTool;
+		std::unique_ptr<BindTool> m_bindTool;
 		std::vector<PlaceTool::PartAction> m_partActions;
 		std::map<QString, QDockWidget*> m_panels;	// by name: library, properties, messages
 		RibbonWidget::Ribbon* m_ribbon = nullptr;
@@ -113,5 +131,7 @@ namespace CircuitSimulator
 		MessagesPanel* m_messages = nullptr;
 		StatusBar* m_status = nullptr;
 		AppTheme* m_theme = nullptr;
+		bool m_saveLayout = false;
+		SimulationControls* m_simulation = nullptr;
 	};
 }

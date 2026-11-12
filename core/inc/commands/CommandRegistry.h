@@ -123,10 +123,11 @@ namespace CircuitSimulator
 	//   edit.addWire {points, sheet?} -> wire id
 	//   edit.move {elements?, dx, dy}        edit.rotate {elements?, steps?}        edit.mirror {elements?}
 	//   edit.delete {element?}               edit.bindDevice {instance, device}
+	//   edit.unbind {elements?} (the bound contacts among them lose their device; none: edit.notBound)
 	//   edit.setTag {device, tag}            edit.setParameter {instance?, key, value?}
-	//     (`elements`, `element` of edit.delete and `instance` of edit.setParameter take one element or a list;
-	//      without it, the selection)
-	//   edit.setActionBinding {instance, key, binding?}               edit.setTerminal {instance, pin, designation}
+	//   edit.setActionBinding {instance?, key, binding?}              edit.setTerminal {instance, pin, designation}
+	//     (`elements`, `element` of edit.delete and `instance` of edit.setParameter and edit.setActionBinding take one
+	//      element or a list; without it, the selection)
 	//     (`instance` and `device` take the id or notation: `K1`, `-k1`, `#17`; none or several is command.badArgument)
 	//   project.setProperties {title?, author?}
 	//   project.setSettings {symbolStandard?, gridMm?, simulationStepMs?, tagPrefixSign?}

@@ -1,0 +1,138 @@
+// @file AppSettingsStore.h
+// @brief The application settings (06-ui-layout section 4, 07-open-checks section 1, A16): one AppSettings store per
+// process in an explicit folder, with the groups the settings dialog edits, the window layout and the recent files.
+#pragma once
+
+#include "CircuitSimulator_base.h"
+#include <QByteArray>
+#include <QKeySequence>
+#include <QObject>
+#include <QStringList>
+#include <QUuid>
+#include <functional>
+#include <map>
+#include <memory>
+#include <vector>
+
+namespace CircuitSimulator
+{
+	// The application settings, through the user's AppSettings library.
+	// - Folder (directory()): next to the executable when a file named `portable` is there; otherwise the user
+	//   config folder (QStandardPaths::AppConfigLocation). setDirectory() overrides it (tests use a temporary one).
+	// - `settings.json`, groups in the order the settings dialog shows them:
+	//   general       undoLimit (steps, 0 = unlimited), autosaveMinutes (0 = off; stored only, used by T-054)
+	//   appearance    theme (system | light | dark), uiScale (percent; QT_SCALE_FACTOR at the next start)
+	//   language      language (de | en; at the next start)
+	//   shortcuts     one key sequence per registry command (not the queries), key = command id
+	//   partShortcuts one key sequence per part of the standard library, key = definition id without braces
+	//   window        geometry and state of the main window (base64; not shown in the dialog)
+	// - `recentFiles.json`: the recent files (not shown in the dialog), read again before each change, so windows of
+	//   other instances do not lose each other's entries.
+	// The files use stable keys; the dialog shows translated names (they are swapped in around each save and load).
+	// Choice values (theme, uiScale, language) are stored as their stable value too.
+	// Shortcuts: the defaults come from the registry (ActionHub registers the commands) and from
+	// PlaceTool::defaultPartShortcuts (PlaceTool registers the parts). Two entries clash when they have the same key
+	// sequence and can be active in the same mode (edit or simulation; parts are edit mode): the dialog refuses to
+	// save a clash (the group's validator), setShortcut refuses it too. Every change is saved at once and announced
+	// by a signal, so the actions follow live.
+	class CIRCUIT_SIMULATOR_API AppSettingsStore : public QObject
+	{
+		Q_OBJECT
+	public:
+		static constexpr int kDefaultUndoLimit = 200;
+		static constexpr int kMaxUndoLimit = 100000;
+		static constexpr int kDefaultAutosaveMinutes = 2;
+		static constexpr int kMaxAutosaveMinutes = 1440;
+
+		// A command whose shortcut is a setting. `modes`: CommandFlag::EditMode | SimulationMode (0 = both).
+		struct Command
+		{
+			QString id;
+			QString title;	// translated; the dialog shows "title (id)"
+			QKeySequence defaultShortcut;
+			unsigned modes = 0;
+		};
+		// A part whose shortcut is a setting (always edit mode).
+		struct Part
+		{
+			QUuid id;
+			QString name;	// in the UI language
+			QKeySequence defaultShortcut;
+		};
+
+		// The store of this process, made and loaded on first use. Deleted with the application object.
+		static AppSettingsStore& instance();
+		static bool exists();
+
+		// The folder of the files (see above). Changing it while the store exists resets every value to its default
+		// and loads the files of the new folder.
+		static QString directory();
+		static void setDirectory(const QString& directory);
+		// Name of the marker file next to the executable that makes the settings portable.
+		static QString portableMarker() { return QStringLiteral("portable"); }
+
+		explicit AppSettingsStore(const QString& directory);
+		~AppSettingsStore() override;
+
+		QString folder() const { return m_directory; }
+		// Writes settings.json; false when it could not be written.
+		bool save();
+
+		int undoLimit() const;
+		int autosaveMinutes() const;
+		// system | light | dark
+		QString theme() const;
+		void setTheme(const QString& theme);
+		// 100, 125, 150, 175 or 200
+		int uiScalePercent() const;
+		// de | en
+		QString language() const;
+
+		// Adds the commands that have no setting yet (and loads their saved values).
+		void addCommands(const std::vector<Command>& commands);
+		bool hasCommand(const QString& id) const;
+		// The command's key sequence; empty for an unknown id.
+		QKeySequence shortcut(const QString& id) const;
+		// Refused (false, `clash` names the other entry) when another entry has it in an overlapping mode.
+		bool setShortcut(const QString& id, const QKeySequence& sequence, QString* clash = nullptr);
+		void resetShortcut(const QString& id);
+		// Every command and part shortcut back to its default.
+		void resetAllShortcuts();
+
+		void addParts(const std::vector<Part>& parts);
+		QKeySequence partShortcut(const QUuid& id) const;
+		bool setPartShortcut(const QUuid& id, const QKeySequence& sequence, QString* clash = nullptr);
+
+		// The first clash of the current shortcut values: "<sequence>: <entry> / <entry>"; empty when none.
+		QString findClash() const;
+
+		// QMainWindow::saveGeometry / saveState; empty while none was saved.
+		QByteArray windowGeometry() const;
+		QByteArray windowState() const;
+		void setWindowLayout(const QByteArray& geometry, const QByteArray& state);
+
+		QStringList recentFiles();
+		void setRecentFiles(const QStringList& files);
+
+	signals:
+		void shortcutChanged(const QString& id, const QKeySequence& sequence);
+		void partShortcutChanged(const QUuid& id, const QKeySequence& sequence);
+		void undoLimitChanged(int limit);
+		// system | light | dark; AppTheme applies it.
+		void themeChanged(const QString& theme);
+
+	private slots:
+		void onSettingChanged();
+
+	private:
+		struct Impl;
+		void load();
+		void emitAll();
+		// Calls `changed` when the setting's value changes, except while loading, saving or switching.
+		void watch(QObject* setting, std::function<void()> changed);
+		std::unique_ptr<Impl> m;
+		std::map<QObject*, std::function<void()>> m_watched;
+		QString m_directory;
+		bool m_busy = false;	// while loading, saving or switching: no per-setting signals
+	};
+}

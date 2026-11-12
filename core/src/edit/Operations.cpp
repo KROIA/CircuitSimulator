@@ -627,6 +627,29 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	bool setActionBinding(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
+						  const std::optional<ActionBinding>& binding)
+	{
+		if (instances.empty())
+		{
+			transaction.refuse(QStringLiteral("edit.noElements"));
+			return false;
+		}
+		const Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		const Definition before = *target;
+		for (Id instance : instances)
+		{
+			if (!setActionBinding(transaction, block, instance, key, binding))
+			{
+				*transaction.edit(block) = before;	// a refused operation leaves the document unchanged
+				return false;
+			}
+		}
+		return true;
+	}
+
 	bool setTerminalOverride(Transaction& transaction, const QUuid& block, PinRef pin, const QString& designation)
 	{
 		const auto [i, definition] = placed(transaction, block, pin.instance);

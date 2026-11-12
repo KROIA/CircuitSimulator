@@ -63,6 +63,8 @@ namespace CircuitSimulator
 			{ "edit.unknownElement", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The element %1 does not exist.") },
 			{ "edit.unknownDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The definition %1 is missing.") },
 			{ "edit.noElements", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Nothing is selected.") },
+			{ "edit.notBound", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The selection has no bound contact.") },
+			{ "edit.notBindable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Select one coil or contact to bind.") },
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },
 			{ "edit.badParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This value does not fit the parameter %1.") },

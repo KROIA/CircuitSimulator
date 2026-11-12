@@ -1,14 +1,16 @@
 // @file PropertiesPanel.h
 // @brief Content of the Properties panel (06-ui-layout section 3, `dock.properties`): the selected element's tag or
-// device binding, parameters by exposure, terminals, linked contacts and live values; sheet and project properties
-// when nothing is selected.
+// device binding, parameters by exposure, action bindings, terminals, linked contacts and live values; the shared
+// parameters and actions of several selected parts (B4); sheet and project properties when nothing is selected.
 #pragma once
 
 #include "commands/ProjectSession.h"
+#include "ui/ActionHub.h"
 #include <QPointer>
 #include <QWidget>
 #include <map>
 #include <memory>
+#include <optional>
 
 class QFormLayout;
 class QLabel;
@@ -23,11 +25,20 @@ namespace CircuitSimulator
 	//     whose action follows the device, e.g. an aux contact)
 	//   parameter (editable; read-only ones are disabled,       edit.setParameter
 	//     hidden ones are not shown)
+	//   action binding (editable actions only; 02 section 4):   edit.setActionBinding
+	//     a list of sources (mouse, key, device; hold or
+	//     toggle), add, remove, reset to the default
 	//   terminal designation override (empty = automatic)       edit.setTerminal
 	//   project title and author (nothing selected)             project.setProperties
 	// Number entry goes through parseQuantity with the parameter's unit (SI prefixes, decimal comma or point); a value
 	// outside the declared range is refused here. A refused edit shows its reason in `properties.message` and the
 	// field returns to the model's value.
+	// Several selected parts: only the parameters and editable actions all of them have are shown; a value that
+	// differs between them shows empty with the placeholder "mixed" (a check box partly checked). One edit sets it on
+	// all of them in one command (one undo step). A selection with a wire shows only the count.
+	// Action bindings: "Add" opens an unsaved key row; the binding is set when a key is entered (or the row is switched
+	// to the mouse). A key that is also a command shortcut shows a warning (`.clash`; while simulating the action
+	// wins), a key that other instances in the block also use shows an info (`.shared`).
 	// The form is rebuilt (queued, coalesced) on selectionChanged, documentChanged and modeChanged. While simulating
 	// the editors are disabled and a live section shows the part's signals and pin potentials; framePublished only
 	// sets the texts of those labels.
@@ -39,6 +50,16 @@ namespace CircuitSimulator
 	//   properties.tag                   QLineEdit, device tag
 	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
 	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit
+	//   properties.action.<key>          QWidget, the binding editor of an editable action
+	//   properties.action.<key>.<n>.kind QComboBox of source n, item data "mouse", "key" or "device"
+	//   properties.action.<key>.<n>.key  QKeySequenceEdit of a key source (one chord)
+	//   properties.action.<key>.<n>.mode QComboBox of a mouse or key source, item data "hold" or "toggle"
+	//   properties.action.<key>.<n>.remove  QPushButton, removes source n
+	//   properties.action.<key>.add      QPushButton, adds a key source
+	//   properties.action.<key>.reset    QPushButton, returns to the part's default binding
+	//   properties.action.<key>.mixed    QLabel, the selected parts have different bindings
+	//   properties.action.<key>.clash    QLabel, warning: a key is also a command shortcut
+	//   properties.action.<key>.shared   QLabel, info: other instances use the same key
 	//   properties.terminal.<pin name>   QLineEdit, the pin's designation
 	//   properties.linked.<instance id>  QPushButton chip of an instance bound to the same device; a click selects it
 	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
@@ -58,6 +79,9 @@ namespace CircuitSimulator
 		// Focuses and selects the tag field, else the "Bound to" combo (double-click on a part, T-041). False when the
 		// shown element has neither.
 		bool focusTag();
+		// Shortcut clashes are checked against the hub's actions (their current shortcuts; the form is rebuilt when a
+		// shortcut setting changes, AppSettingsStore::shortcutChanged); without a hub against the registry's default shortcuts.
+		void setActionHub(ActionHub* hub);
 
 	private:
 		struct Live;
@@ -66,7 +90,14 @@ namespace CircuitSimulator
 		void build(QFormLayout* form);
 		void buildNothingSelected(QFormLayout* form);
 		void buildInstance(QFormLayout* form, const Definition& block, const Instance& instance);
-		void addParameterRow(QFormLayout* form, const Instance& instance, const ParameterDecl& parameter, const QString& language);
+		// Several instances (all with a definition): their shared parameters and actions.
+		void buildShared(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances);
+		void addParameterRow(QFormLayout* form, const std::vector<const Instance*>& instances, const ParameterDecl& parameter, const QString& language);
+		void addActionRows(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances, const QString& language);
+		QWidget* actionEditor(QWidget* parent, const Definition& block, const std::vector<Id>& instances, const QString& key, const ActionBinding& binding,
+							  bool mixed, bool overridden);
+		// The titles of the commands whose shortcut is `key`, comma-separated; empty when none.
+		QString commandWithShortcut(const QKeySequence& key) const;
 		void buildLive(QFormLayout* form, const Definition& block, const Instance& instance);
 		void updateLive();
 		void setFrame(const std::shared_ptr<const Frame>& frame);
@@ -77,12 +108,23 @@ namespace CircuitSimulator
 		// The refusal text: MessagesPanel::messageText of the first diagnostic.
 		QString messageOf(const CommandResult& result) const;
 		// Parses and checks a typed number of `parameter`, then sets it; refuses a bad entry.
-		void commitNumber(Id instance, const ParameterDecl& parameter, const QString& text);
-		void commitParameter(Id instance, const QString& key, const QVariant& value);
+		void commitNumber(const std::vector<Id>& instances, const ParameterDecl& parameter, const QString& text);
+		void commitParameter(const std::vector<Id>& instances, const QString& key, const QVariant& value);
+		void commitBinding(const std::vector<Id>& instances, const QString& key, const std::optional<ActionBinding>& binding);
 		// The editor list: disabled while simulating.
 		void addEditor(QWidget* editor);
 
+		// An added source not yet set (a key row waiting for its key), for the action `key` of the shown parts.
+		struct PendingSource
+		{
+			QString action;
+			ActionSource source;
+		};
+
 		ProjectSession& m_session;
+		QPointer<ActionHub> m_hub;
+		std::optional<PendingSource> m_pending;
+		QString m_focusAfterRebuild;	// object name of the field to focus after the next rebuild
 		QLabel* m_title = nullptr;
 		QLabel* m_message = nullptr;
 		QScrollArea* m_scroll = nullptr;

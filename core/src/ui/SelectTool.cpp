@@ -47,8 +47,8 @@ namespace CircuitSimulator
 		}
 	}
 
-	// Ids not registered yet are left out by ActionHub::createMenu: edit.unbind, edit.duplicate, edit.copy and
-	// edit.paste come with the clipboard and bind work. tool.bind is shown disabled until T-043.
+	// Ids not registered yet are left out by ActionHub::createMenu: edit.duplicate, edit.copy and edit.paste come with
+	// the clipboard work. tool.bind is enabled for a coil or contact, edit.unbind for a bound contact (MainWindow).
 	const QStringList SelectTool::kPartMenu = { QStringLiteral("tool.bind"), QStringLiteral("edit.unbind"), QStringLiteral("-"),
 												QStringLiteral("edit.rotate"), QStringLiteral("edit.mirror"), QStringLiteral("edit.duplicate"),
 												QStringLiteral("edit.copy"), QStringLiteral("-"), QStringLiteral("edit.delete") };

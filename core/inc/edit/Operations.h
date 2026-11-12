@@ -68,6 +68,9 @@ namespace CircuitSimulator
 	// Refused like setParameter for an unknown or not editable action (edit.unknownKey, edit.notEditable).
 	CIRCUIT_SIMULATOR_API bool setActionBinding(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
 												const std::optional<ActionBinding>& binding);
+	// The same for several instances (B4). Refused for an empty list (edit.noElements) or when one of them refuses.
+	CIRCUIT_SIMULATOR_API bool setActionBinding(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
+												const std::optional<ActionBinding>& binding);
 
 	// Overrides a pin's terminal designation; empty removes the override. Refused when the designation collides with
 	// one the device shows (D-031) (edit.terminalCollision, the designation and the device tag, empty if unbound).

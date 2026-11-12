@@ -86,4 +86,11 @@ namespace CircuitSimulator
 	{
 		return QCoreApplication::translate("CircuitSimulator::SheetTool", "Middle button: pan, wheel: zoom, F: fit");
 	}
+
+	QString SheetTool::toolTip(const SheetView& view, const QPointF& position) const
+	{
+		CS_UNUSED(view);
+		CS_UNUSED(position);
+		return QString();
+	}
 }

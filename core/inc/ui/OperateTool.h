@@ -1,36 +1,73 @@
 // @file OperateTool.h
-// @brief The operate tool v0 (05-editor-architecture, section 6): in simulation mode a left click on a part works
-// its mouse-bound actions through sim.input, as in the web app's mousedown while running.
+// @brief The operate tool (05-editor-architecture, section 6; 02 section 4; T-048): in simulation mode mouse and key
+// sources of the running model's action bindings drive their actions through sim.input; hover shows live values.
 #pragma once
 
 #include "commands/ProjectSession.h"
+#include "render/Probe.h"
 #include "ui/SheetTool.h"
+#include <QCoreApplication>
 #include <QPointF>
 #include <QStringList>
+#include <map>
 
 namespace CircuitSimulator
 {
-	// Press on a part: every action whose binding (the instance's, else the definition's default) has a mouse
-	// source is sent as sim.input, target `#<instance>.<action>`. Hold: set true on press and false on release
-	// (wherever the mouse is then). Toggle: one toggle per press. A press on empty space pans the sheet.
+	// Mouse (left button, on a part of the shown root block): every action whose binding (the instance's, else the
+	// definition's default) has a mouse source is sent as sim.input, target `#<instance>.<action>`.
+	//   Hold: true on press, false on release (wherever the mouse is then). Shift+press locks it: it stays on after
+	//   the release until the next press anywhere, which releases every locked action (lock-press, D5). A press on a
+	//   part that was locked only releases it.
+	//   Toggle: one toggle per press.
+	//   A part whose `tripped` signal is on and that has a `reset` action (a source after a short circuit): the press
+	//   holds `reset` instead (a rising edge resets it).
+	//   A part with no mouse binding becomes the selection, so the Properties panel shows its live values.
+	//   A press on empty space pans the sheet.
+	// Keys (the focused view): a key bound as a key source of any action of the running model (all block levels)
+	// wins over the window's shortcuts (shortcutOverride) and drives the action like a mouse source, with press and
+	// release; auto-repeat is ignored. The same key on several actions operates all of them. A key no action uses
+	// goes on to the window's shortcuts (Space, F, C, ...).
+	// Hover: the tooltip probes the point (probe()): a pin's net potential (magnitude, phase, label) and current, a
+	// wire's net potential, a part's signals.
 	// In edit mode, and on a block other than the project's root (v0), it takes nothing.
 	class CIRCUIT_SIMULATOR_API OperateTool : public SheetTool
 	{
+		Q_DECLARE_TR_FUNCTIONS(CircuitSimulator::OperateTool)
 	public:
 		explicit OperateTool(ProjectSession& session);
 
-		void deactivate(SheetView& view) override;	// releases held actions
+		void deactivate(SheetView& view) override;	// releases held and locked actions
 		bool mousePress(SheetView& view, QMouseEvent* event) override;
 		bool mouseMove(SheetView& view, QMouseEvent* event) override;
 		bool mouseRelease(SheetView& view, QMouseEvent* event) override;
+		bool keyPress(SheetView& view, QKeyEvent* event) override;
+		bool keyRelease(SheetView& view, QKeyEvent* event) override;
+		bool shortcutOverride(SheetView& view, QKeyEvent* event) override;
 		QCursor cursor() const override;
 		QString statusHint() const override;
+		QString toolTip(const SheetView& view, const QPointF& position) const override;
+
+		// The actions held by a Shift+press (sim.input targets).
+		const QStringList& locked() const { return m_locked; }
+		// The tooltip text of a probe result in `project` (root block); empty for kind None.
+		static QString probeText(const ProbeResult& probe, const Project& project, const Definition& block);
 
 	private:
+		// A key source of the running model: its sim.input target and mode.
+		struct KeyAction
+		{
+			QString target;
+			bool toggle = false;
+		};
+		std::vector<KeyAction> keyActions(const QKeyEvent* event) const;
+		bool simulatingOn(const SheetView& view) const;
+		void release(QStringList& targets);
 		void releaseHeld();
 
 		ProjectSession& m_session;
-		QStringList m_held;	// hold targets set true by the current press
+		QStringList m_held;		// hold targets set true by the current press
+		QStringList m_locked;	// hold targets set true by a Shift+press, until the next press
+		std::map<int, QStringList> m_keysHeld;	// Qt key -> hold targets it set true
 		bool m_panning = false;
 		QPointF m_panFrom;
 	};

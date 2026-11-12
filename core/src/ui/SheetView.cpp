@@ -8,6 +8,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
+#include <QToolTip>
 #include <QWheelEvent>
 #include <algorithm>
 #include <cmath>
@@ -315,6 +316,16 @@ namespace CircuitSimulator
 		if (event->type() == QEvent::ShortcutOverride && m_tool->shortcutOverride(*this, static_cast<QKeyEvent*>(event)))
 		{
 			event->accept();
+			return true;
+		}
+		if (event->type() == QEvent::ToolTip)
+		{
+			const QHelpEvent* help = static_cast<QHelpEvent*>(event);
+			const QString text = m_tool->toolTip(*this, help->pos());
+			if (text.isEmpty())
+				QToolTip::hideText();
+			else
+				QToolTip::showText(help->globalPos(), text, this);
 			return true;
 		}
 		return QWidget::event(event);

@@ -1,5 +1,7 @@
 <RCC>
     <qresource prefix="/">
+        <file>icons/commands/dialog.projectSettings.svg</file>
+        <file>icons/commands/dialog.settings.svg</file>
         <file>icons/commands/edit.addWire.svg</file>
         <file>icons/commands/edit.delete.svg</file>
         <file>icons/commands/edit.mirror.svg</file>
@@ -22,6 +24,7 @@
         <file>icons/commands/project.setSettings.svg</file>
         <file>icons/commands/sim.pause.svg</file>
         <file>icons/commands/sim.saveRecording.svg</file>
+        <file>icons/commands/sim.speed.svg</file>
         <file>icons/commands/sim.start.svg</file>
         <file>icons/commands/sim.step.svg</file>
         <file>icons/commands/sim.stop.svg</file>

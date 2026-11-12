@@ -1,13 +1,19 @@
 // @file PropertiesPanel.cpp
-// @brief PropertiesPanel: the form of the selected element, its edits through commands and the live values.
+// @brief PropertiesPanel: the form of the selected element (or the shared fields of several), its edits through
+// commands and the live values.
 #include "ui/PropertiesPanel.h"
+#include "ui/AppSettingsStore.h"
 #include "ui/MessagesPanel.h"
+#include "model/Binding.h"
 #include "model/Quantity.h"
+#include <QAction>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QGridLayout>
+#include <QHBoxLayout>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -54,15 +60,49 @@ namespace CircuitSimulator
 			return parameter.exposure == Exposure::Editable && it != instance.parameters.end() ? it->second : parameter.defaultValue;
 		}
 
-		// A part without a tag letter that drives nothing and has an action following its device (02 section 5).
-		bool isFollower(const Definition& definition)
+		const ActionDecl* actionOf(const Definition& definition, const QString& key)
 		{
-			if (definition.kind() != Definition::Kind::Part || !definition.tagLetter.isEmpty() || !definition.drives.isEmpty())
-				return false;
-			return std::any_of(definition.actions.begin(), definition.actions.end(), [](const ActionDecl& action) {
-				return std::any_of(action.defaultBinding.begin(), action.defaultBinding.end(),
-								   [](const ActionSource& source) { return source.kind == ActionSource::Kind::Device; });
-			});
+			const auto found = std::find_if(definition.actions.begin(), definition.actions.end(), [&key](const ActionDecl& action) { return action.key == key; });
+			return found == definition.actions.end() ? nullptr : &*found;
+		}
+
+		// The binding in effect: the instance's own for an editable action, else the definition's default.
+		const ActionBinding& bindingOf(const Instance& instance, const ActionDecl& action)
+		{
+			const auto it = instance.actions.find(action.key);
+			return action.exposure == Exposure::Editable && it != instance.actions.end() ? it->second : action.defaultBinding;
+		}
+
+		// The binding argument of edit.setActionBinding.
+		QVariantList bindingArgument(const ActionBinding& binding)
+		{
+			QVariantList list;
+			for (const ActionSource& source : binding)
+			{
+				QVariantMap map;
+				map.insert(QStringLiteral("kind"), source.kind == ActionSource::Kind::Mouse ? QStringLiteral("mouse")
+												   : source.kind == ActionSource::Kind::Key	? QStringLiteral("key")
+																							: QStringLiteral("device"));
+				if (source.kind == ActionSource::Kind::Key)
+					map.insert(QStringLiteral("key"), source.key);
+				if (source.kind != ActionSource::Kind::Device)
+					map.insert(QStringLiteral("mode"), source.mode == ActionSource::Mode::Toggle ? QStringLiteral("toggle") : QStringLiteral("hold"));
+				list.append(map);
+			}
+			return list;
+		}
+
+		QVariantList idList(const std::vector<Id>& ids)
+		{
+			QVariantList list;
+			for (Id id : ids)
+				list.append(qulonglong(id));
+			return list;
+		}
+
+		QKeySequence keyOf(const ActionSource& source)
+		{
+			return QKeySequence(source.key, QKeySequence::PortableText);
 		}
 
 		std::vector<const Instance*> instancesOf(const Definition& block, Id device)
@@ -121,6 +161,7 @@ namespace CircuitSimulator
 
 		connect(&m_session, &ProjectSession::selectionChanged, this, [this]() {
 			refuse(QString());
+			m_pending.reset();
 			scheduleRebuild();
 		});
 		connect(&m_session, &ProjectSession::documentChanged, this, [this]() { scheduleRebuild(); });
@@ -134,6 +175,14 @@ namespace CircuitSimulator
 	}
 
 	PropertiesPanel::~PropertiesPanel() = default;
+
+	void PropertiesPanel::setActionHub(ActionHub* hub)
+	{
+		m_hub = hub;
+		// The hub's actions follow the shortcut settings; the clash check is built into the form, so rebuild it.
+		connect(&AppSettingsStore::instance(), &AppSettingsStore::shortcutChanged, this, &PropertiesPanel::scheduleRebuild, Qt::UniqueConnection);
+		scheduleRebuild();
+	}
 
 	void PropertiesPanel::scheduleRebuild()
 	{
@@ -182,8 +231,11 @@ namespace CircuitSimulator
 
 		const bool simulating = m_session.context().simulating();
 		for (const QPointer<QWidget>& editor : m_editors)
-			if (editor)
-				editor->setEnabled(!simulating);
+			if (editor && simulating)
+				editor->setEnabled(false);	// a new form: editors start enabled unless the form disabled them
+		if (!m_focusAfterRebuild.isEmpty())
+			focused = m_focusAfterRebuild;
+		m_focusAfterRebuild.clear();
 		if (!focused.isEmpty())
 			if (QWidget* again = content->findChild<QWidget*>(focused); again && again->isEnabled())
 				again->setFocus(Qt::OtherFocusReason);
@@ -220,6 +272,15 @@ namespace CircuitSimulator
 		if (selection.size() > 1)
 		{
 			m_title->setText(tr("%n element(s) selected", nullptr, int(selection.size())));
+			std::vector<const Instance*> instances;
+			for (Id id : selection)
+			{
+				const Instance* instance = block->instance(id);
+				if (!instance || !context.project.definition(instance->definition))
+					return;	// a wire or a missing part: nothing is shared
+				instances.push_back(instance);
+			}
+			buildShared(form, *block, instances);
 			return;
 		}
 		if (const Instance* instance = block->instance(selection.front()))
@@ -329,8 +390,9 @@ namespace CircuitSimulator
 			if (!header)
 				form->addRow(sectionLabel(tr("Parameters"), parent));
 			header = true;
-			addParameterRow(form, instance, parameter, lang);
+			addParameterRow(form, { &instance }, parameter, lang);
 		}
+		addActionRows(form, block, { &instance }, lang);
 
 		if (!definition->pins().empty())
 		{
@@ -388,20 +450,72 @@ namespace CircuitSimulator
 			buildLive(form, block, instance);
 	}
 
-	void PropertiesPanel::addParameterRow(QFormLayout* form, const Instance& instance, const ParameterDecl& parameter, const QString& lang)
+	void PropertiesPanel::buildShared(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances)
 	{
+		const Project& project = m_session.context().project;
+		const QString lang = language();
+		const Definition* first = project.definition(instances.front()->definition);
+		bool header = false;
+		for (const ParameterDecl& parameter : first->parameters)
+		{
+			// Shown when every part has it with the same type and unit; editable only when it is editable on all.
+			std::optional<ParameterDecl> shared = parameter;
+			for (const Instance* instance : instances)
+			{
+				const ParameterDecl* other = project.definition(instance->definition)->parameter(parameter.key);
+				if (!other || other->exposure == Exposure::Hidden || other->defaultValue.index() != parameter.defaultValue.index() || other->unit != parameter.unit)
+				{
+					shared.reset();
+					break;
+				}
+				if (other->exposure != Exposure::Editable)
+					shared->exposure = Exposure::ReadOnly;
+				if (!(other->choices == shared->choices))
+					shared->choices.clear();
+				if (other->minimum)
+					shared->minimum = shared->minimum ? std::max(*shared->minimum, *other->minimum) : *other->minimum;
+				if (other->maximum)
+					shared->maximum = shared->maximum ? std::min(*shared->maximum, *other->maximum) : *other->maximum;
+			}
+			if (!shared)
+				continue;
+			if (!header)
+				form->addRow(sectionLabel(tr("Parameters"), form->parentWidget()));
+			header = true;
+			addParameterRow(form, instances, *shared, lang);
+		}
+		addActionRows(form, block, instances, lang);
+	}
+
+	void PropertiesPanel::addParameterRow(QFormLayout* form, const std::vector<const Instance*>& instances, const ParameterDecl& parameter, const QString& lang)
+	{
+		const Project& project = m_session.context().project;
 		QWidget* parent = form->parentWidget();
 		const QString name = QStringLiteral("properties.parameter.") + parameter.key;
-		const ParameterValue value = valueOf(instance, parameter);
-		const Id id = instance.id();
+		std::vector<Id> ids;
+		std::optional<ParameterValue> shown;
+		bool mixed = false;
+		for (const Instance* instance : instances)
+		{
+			ids.push_back(instance->id());
+			const ParameterValue own = valueOf(*instance, *project.definition(instance->definition)->parameter(parameter.key));
+			if (!shown)
+				shown = own;
+			else if (!(*shown == own))
+				mixed = true;
+		}
+		const ParameterValue value = *shown;
 		const QString key = parameter.key;
 		QWidget* editor = nullptr;
 
 		if (const bool* on = std::get_if<bool>(&value))
 		{
 			QCheckBox* box = new QCheckBox(parent);
-			box->setChecked(*on);
-			connect(box, &QCheckBox::toggled, this, [this, id, key](bool checked) { commitParameter(id, key, checked); });
+			box->setCheckState(mixed ? Qt::PartiallyChecked : *on ? Qt::Checked : Qt::Unchecked);	// a click from mixed checks it
+			connect(box, &QCheckBox::checkStateChanged, this, [this, ids, key](Qt::CheckState state) {
+				if (state != Qt::PartiallyChecked)
+					commitParameter(ids, key, state == Qt::Checked);
+			});
 			editor = box;
 		}
 		else if (!parameter.choices.empty())
@@ -414,9 +528,10 @@ namespace CircuitSimulator
 				combo->addItem(label.isEmpty() ? valueLabel(choice.value, parameter.unit) : label, toVariant(choice.value));
 			}
 			int current = -1;
-			for (int i = 0; i < int(parameter.choices.size()); ++i)
-				if (parameter.choices[size_t(i)].value == value)
-					current = i;
+			if (!mixed)
+				for (int i = 0; i < int(parameter.choices.size()); ++i)
+					if (parameter.choices[size_t(i)].value == value)
+						current = i;
 			if (number)
 			{
 				// Suggested values; any other number may be typed.
@@ -424,34 +539,45 @@ namespace CircuitSimulator
 				combo->setInsertPolicy(QComboBox::NoInsert);
 				combo->setCompleter(nullptr);
 				combo->setCurrentIndex(current);
-				combo->setEditText(valueLabel(value, parameter.unit));
+				combo->setEditText(mixed ? QString() : valueLabel(value, parameter.unit));
+				if (mixed)
+					combo->lineEdit()->setPlaceholderText(tr("mixed"));
 				const ParameterDecl decl = parameter;
-				connect(combo->lineEdit(), &QLineEdit::editingFinished, this, [this, combo, id, decl]() { commitNumber(id, decl, combo->currentText()); });
+				connect(combo->lineEdit(), &QLineEdit::editingFinished, this, [this, combo, ids, decl, mixed]() {
+					if (!mixed || !combo->currentText().trimmed().isEmpty())
+						commitNumber(ids, decl, combo->currentText());
+				});
 			}
 			else
 			{
-				if (current < 0)
+				if (mixed)
+					combo->setPlaceholderText(tr("mixed"));
+				else if (current < 0)
 				{
 					combo->addItem(valueLabel(value, parameter.unit), toVariant(value));
 					current = combo->count() - 1;
 				}
 				combo->setCurrentIndex(current);
 			}
-			connect(combo, &QComboBox::currentIndexChanged, this, [this, combo, id, key](int index) {
+			connect(combo, &QComboBox::currentIndexChanged, this, [this, combo, ids, key](int index) {
 				if (index >= 0)
-					commitParameter(id, key, combo->itemData(index));
+					commitParameter(ids, key, combo->itemData(index));
 			});
 			editor = combo;
 		}
 		else
 		{
-			QLineEdit* line = new QLineEdit(valueLabel(value, parameter.unit), parent);
+			QLineEdit* line = new QLineEdit(mixed ? QString() : valueLabel(value, parameter.unit), parent);
+			if (mixed)
+				line->setPlaceholderText(tr("mixed"));
 			const ParameterDecl decl = parameter;
-			connect(line, &QLineEdit::editingFinished, this, [this, line, id, decl]() {
+			connect(line, &QLineEdit::editingFinished, this, [this, line, ids, decl, mixed]() {
+				if (mixed && line->text().isEmpty())
+					return;
 				if (std::holds_alternative<double>(decl.defaultValue))
-					commitNumber(id, decl, line->text());
+					commitNumber(ids, decl, line->text());
 				else
-					commitParameter(id, decl.key, line->text());
+					commitParameter(ids, decl.key, line->text());
 			});
 			editor = line;
 		}
@@ -466,6 +592,261 @@ namespace CircuitSimulator
 		}
 		const QString label = localized(parameter.label, lang);
 		form->addRow(label.isEmpty() ? parameter.key : label, editor);
+	}
+
+	void PropertiesPanel::addActionRows(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances, const QString& lang)
+	{
+		const Project& project = m_session.context().project;
+		QWidget* parent = form->parentWidget();
+		std::vector<Id> ids;
+		for (const Instance* instance : instances)
+			ids.push_back(instance->id());
+		bool header = false;
+		for (const ActionDecl& action : project.definition(instances.front()->definition)->actions)
+		{
+			// Editable actions only (02 section 4): read-only and hidden bindings are fixed by the part.
+			if (action.exposure != Exposure::Editable)
+				continue;
+			bool shared = true;
+			bool overridden = false;
+			bool mixed = false;
+			std::optional<ActionBinding> binding;
+			for (const Instance* instance : instances)
+			{
+				const ActionDecl* own = actionOf(*project.definition(instance->definition), action.key);
+				if (!own || own->exposure != Exposure::Editable)
+				{
+					shared = false;
+					break;
+				}
+				overridden = overridden || instance->actions.count(action.key) > 0;
+				const ActionBinding& current = bindingOf(*instance, *own);
+				if (!binding)
+					binding = current;
+				else if (!(*binding == current))
+					mixed = true;
+			}
+			if (!shared)
+				continue;
+			if (!header)
+				form->addRow(sectionLabel(tr("Actions"), parent));
+			header = true;
+			const QString label = localized(action.label, lang);
+			form->addRow(label.isEmpty() ? action.key : label, actionEditor(parent, block, ids, action.key, mixed ? ActionBinding() : *binding, mixed, overridden));
+		}
+	}
+
+	QWidget* PropertiesPanel::actionEditor(QWidget* parent, const Definition& block, const std::vector<Id>& ids, const QString& key, const ActionBinding& binding,
+										   bool mixed, bool overridden)
+	{
+		const QString name = QStringLiteral("properties.action.") + key;
+		QWidget* box = new QWidget(parent);
+		box->setObjectName(name);
+		QVBoxLayout* layout = new QVBoxLayout(box);
+		layout->setContentsMargins(0, 0, 0, 0);
+
+		const bool pending = m_pending && m_pending->action == key;
+		ActionBinding rows = binding;
+		if (pending)
+			rows.push_back(m_pending->source);
+		for (size_t index = 0; index < rows.size(); ++index)
+		{
+			const ActionSource source = rows[index];
+			const bool unsaved = index == binding.size();
+			const QString prefix = name + QStringLiteral(".%1.").arg(index);
+			// The binding with this row changed; the unsaved row waits until its source is complete.
+			const auto change = [this, ids, key, binding, index, unsaved](const ActionSource& changed) {
+				if (unsaved && changed.kind == ActionSource::Kind::Key && changed.key.isEmpty())
+				{
+					if (m_pending)
+						m_pending->source = changed;
+					scheduleRebuild();
+					return;
+				}
+				ActionBinding next = binding;
+				if (unsaved)
+					next.push_back(changed);
+				else
+					next[index] = changed;
+				if (!(next == binding))
+					commitBinding(ids, key, next);
+			};
+
+			QWidget* row = new QWidget(box);
+			QHBoxLayout* rowLayout = new QHBoxLayout(row);
+			rowLayout->setContentsMargins(0, 0, 0, 0);
+			QComboBox* kind = new QComboBox(row);
+			kind->setObjectName(prefix + QStringLiteral("kind"));
+			kind->addItem(tr("Mouse"), QStringLiteral("mouse"));
+			kind->addItem(tr("Key"), QStringLiteral("key"));
+			kind->addItem(tr("Device"), QStringLiteral("device"));
+			kind->setCurrentIndex(source.kind == ActionSource::Kind::Mouse ? 0 : source.kind == ActionSource::Kind::Key ? 1 : 2);
+			kind->setToolTip(tr("Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part's device."));
+			connect(kind, &QComboBox::currentIndexChanged, this, [change, source](int chosen) {
+				ActionSource changed = source;
+				changed.kind = chosen == 0 ? ActionSource::Kind::Mouse : chosen == 1 ? ActionSource::Kind::Key : ActionSource::Kind::Device;
+				if (changed.kind != ActionSource::Kind::Key)
+					changed.key.clear();
+				if (changed.kind == ActionSource::Kind::Device)
+					changed.mode = ActionSource::Mode::Hold;
+				change(changed);
+			});
+			rowLayout->addWidget(kind);
+			addEditor(kind);
+
+			if (source.kind == ActionSource::Kind::Key)
+			{
+				QKeySequenceEdit* keyEdit = new QKeySequenceEdit(keyOf(source), row);
+				keyEdit->setObjectName(prefix + QStringLiteral("key"));
+				keyEdit->setMaximumSequenceLength(1);
+				keyEdit->setToolTip(tr("Press the key"));
+				connect(keyEdit, &QKeySequenceEdit::editingFinished, this, [keyEdit, change, source]() {
+					if (keyEdit->keySequence().isEmpty())
+						return;
+					ActionSource changed = source;
+					changed.key = keyEdit->keySequence().toString(QKeySequence::PortableText);
+					change(changed);
+				});
+				rowLayout->addWidget(keyEdit, 1);
+				addEditor(keyEdit);
+			}
+			if (source.kind != ActionSource::Kind::Device)
+			{
+				QComboBox* mode = new QComboBox(row);
+				mode->setObjectName(prefix + QStringLiteral("mode"));
+				mode->addItem(tr("Hold"), QStringLiteral("hold"));
+				mode->addItem(tr("Toggle"), QStringLiteral("toggle"));
+				mode->setCurrentIndex(source.mode == ActionSource::Mode::Toggle ? 1 : 0);
+				mode->setToolTip(tr("Hold: on while pressed. Toggle: every press switches it."));
+				connect(mode, &QComboBox::currentIndexChanged, this, [change, source](int chosen) {
+					ActionSource changed = source;
+					changed.mode = chosen == 1 ? ActionSource::Mode::Toggle : ActionSource::Mode::Hold;
+					change(changed);
+				});
+				rowLayout->addWidget(mode);
+				addEditor(mode);
+			}
+			else
+				rowLayout->addStretch(1);
+			QPushButton* remove = new QPushButton(tr("Remove"), row);
+			remove->setObjectName(prefix + QStringLiteral("remove"));
+			connect(remove, &QPushButton::clicked, this, [this, ids, key, binding, index, unsaved]() {
+				if (unsaved)
+				{
+					m_pending.reset();
+					scheduleRebuild();
+					return;
+				}
+				ActionBinding next = binding;
+				next.erase(next.begin() + std::ptrdiff_t(index));
+				commitBinding(ids, key, next);
+			});
+			rowLayout->addWidget(remove);
+			addEditor(remove);
+			layout->addWidget(row);
+		}
+		if (mixed)
+		{
+			QLabel* label = new QLabel(tr("mixed"), box);
+			label->setObjectName(name + QStringLiteral(".mixed"));
+			label->setToolTip(tr("The selected parts have different bindings; a change sets the same binding on all of them."));
+			layout->addWidget(label);
+		}
+		else if (rows.empty())
+			layout->addWidget(new QLabel(tr("none"), box));
+
+		QWidget* buttons = new QWidget(box);
+		QHBoxLayout* buttonLayout = new QHBoxLayout(buttons);
+		buttonLayout->setContentsMargins(0, 0, 0, 0);
+		QPushButton* add = new QPushButton(tr("Add key"), buttons);
+		add->setObjectName(name + QStringLiteral(".add"));
+		const QString focusName = name + QStringLiteral(".%1.key").arg(binding.size());
+		connect(add, &QPushButton::clicked, this, [this, key, focusName]() {
+			ActionSource source;
+			source.kind = ActionSource::Kind::Key;
+			m_pending = PendingSource{ key, source };
+			m_focusAfterRebuild = focusName;
+			scheduleRebuild();
+		});
+		QPushButton* reset = new QPushButton(tr("Reset to default"), buttons);
+		reset->setObjectName(name + QStringLiteral(".reset"));
+		connect(reset, &QPushButton::clicked, this, [this, ids, key]() { commitBinding(ids, key, std::nullopt); });
+		buttonLayout->addWidget(add);
+		buttonLayout->addWidget(reset);
+		buttonLayout->addStretch(1);
+		layout->addWidget(buttons);
+		addEditor(add);
+		addEditor(reset);
+		add->setEnabled(!pending);
+		reset->setEnabled(overridden);
+
+		// Keys: a command shortcut (warning) and other instances with the same key (info).
+		const Project& project = m_session.context().project;
+		QStringList warnings;
+		QStringList infos;
+		for (const ActionSource& source : binding)
+		{
+			const QKeySequence sequence = keyOf(source);
+			if (source.kind != ActionSource::Kind::Key || sequence.isEmpty())
+				continue;
+			const QString text = sequence.toString(QKeySequence::NativeText);
+			if (const QString command = commandWithShortcut(sequence); !command.isEmpty())
+				warnings.append(tr("%1 is also the shortcut of \"%2\"; while simulating, the action wins.").arg(text, command));
+			QStringList others;
+			for (const Sheet& sheet : block.sheets())
+				for (const Instance& other : sheet.instances())
+				{
+					const Definition* part = project.definition(other.definition);
+					if (!part || std::find(ids.begin(), ids.end(), other.id()) != ids.end())
+						continue;
+					const bool uses = std::any_of(part->actions.begin(), part->actions.end(), [&other, &sequence](const ActionDecl& action) {
+						const ActionBinding& sources = bindingOf(other, action);
+						return std::any_of(sources.begin(), sources.end(), [&sequence](const ActionSource& candidate) {
+							return candidate.kind == ActionSource::Kind::Key && keyOf(candidate) == sequence;
+						});
+					});
+					const Device* device = block.device(other.device());
+					const QString otherName = device ? device->tag : QStringLiteral("#%1").arg(other.id());
+					if (uses && !others.contains(otherName))
+						others.append(otherName);
+				}
+			if (!others.isEmpty())
+				infos.append(tr("%1 also operates %2.").arg(text, others.join(QStringLiteral(", "))));
+		}
+		if (!warnings.isEmpty())
+		{
+			QLabel* clash = new QLabel(warnings.join(QLatin1Char('\n')), box);
+			clash->setObjectName(name + QStringLiteral(".clash"));
+			clash->setWordWrap(true);
+			clash->setStyleSheet(QStringLiteral("color: #c07000;"));
+			layout->addWidget(clash);
+		}
+		if (!infos.isEmpty())
+		{
+			QLabel* info = new QLabel(infos.join(QLatin1Char('\n')), box);
+			info->setObjectName(name + QStringLiteral(".shared"));
+			info->setWordWrap(true);
+			layout->addWidget(info);
+		}
+		return box;
+	}
+
+	QString PropertiesPanel::commandWithShortcut(const QKeySequence& key) const
+	{
+		QStringList titles;
+		if (m_hub)
+		{
+			for (QAction* action : m_hub->actions())
+				if (action->shortcuts().contains(key) && !titles.contains(action->text()))
+					titles.append(action->text());
+		}
+		else
+		{
+			for (const CommandInfo& info : m_session.registry().all())
+				if (!info.defaultShortcut.isEmpty() && info.defaultShortcut == key)
+					titles.append(ActionHub::tr((info.title.isEmpty() ? info.id : info.title).toUtf8().constData()));
+		}
+		return titles.join(QStringLiteral(", "));
 	}
 
 	void PropertiesPanel::buildLive(QFormLayout* form, const Definition& block, const Instance& instance)
@@ -568,7 +949,7 @@ namespace CircuitSimulator
 		return MessagesPanel::messageText(diagnostic);	// the shared code -> message table
 	}
 
-	void PropertiesPanel::commitNumber(Id instance, const ParameterDecl& parameter, const QString& text)
+	void PropertiesPanel::commitNumber(const std::vector<Id>& instances, const ParameterDecl& parameter, const QString& text)
 	{
 		const std::optional<double> number = parseQuantity(text, parameter.unit);
 		if (!number)
@@ -587,23 +968,40 @@ namespace CircuitSimulator
 			scheduleRebuild();
 			return;
 		}
-		commitParameter(instance, parameter.key, *number);
+		commitParameter(instances, parameter.key, *number);
 	}
 
-	void PropertiesPanel::commitParameter(Id instance, const QString& key, const QVariant& value)
+	void PropertiesPanel::commitParameter(const std::vector<Id>& instances, const QString& key, const QVariant& value)
 	{
 		const CommandContext& context = m_session.context();
 		const Definition* block = context.project.definition(context.block);
-		const Instance* current = block ? block->instance(instance) : nullptr;
-		const Definition* definition = current ? context.project.definition(current->definition) : nullptr;
-		const ParameterDecl* parameter = definition ? definition->parameter(key) : nullptr;
 		const std::optional<SignalValue> wanted = toSignalValue(value);
-		if (!parameter || !wanted)
+		if (!block || !wanted)
 			return;
-		// Unchanged: no command. No rebuild either: an editable combo's line edit also finishes when its popup opens.
-		if (valueOf(*current, *parameter) == *wanted)
-			return;
-		edit(QStringLiteral("edit.setParameter"), { { "instance", qulonglong(instance) }, { "key", key }, { "value", value } });
+		// Unchanged on all: no command. No rebuild either: an editable combo's line edit also finishes when its popup
+		// opens.
+		bool changed = false;
+		for (Id id : instances)
+		{
+			const Instance* current = block->instance(id);
+			const Definition* definition = current ? context.project.definition(current->definition) : nullptr;
+			const ParameterDecl* parameter = definition ? definition->parameter(key) : nullptr;
+			if (!parameter)
+				return;
+			changed = changed || !(valueOf(*current, *parameter) == *wanted);
+		}
+		if (changed)
+			edit(QStringLiteral("edit.setParameter"), { { "instance", idList(instances) }, { "key", key }, { "value", value } });
+	}
+
+	void PropertiesPanel::commitBinding(const std::vector<Id>& instances, const QString& key, const std::optional<ActionBinding>& binding)
+	{
+		m_pending.reset();
+		QVariantMap arguments{ { "instance", idList(instances) }, { "key", key } };
+		if (binding)
+			arguments.insert(QStringLiteral("binding"), bindingArgument(*binding));
+		if (edit(QStringLiteral("edit.setActionBinding"), arguments))
+			scheduleRebuild();	// also when the document did not change: the unsaved row goes
 	}
 
 	void PropertiesPanel::addEditor(QWidget* editor)

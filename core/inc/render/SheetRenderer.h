@@ -23,7 +23,8 @@ namespace CircuitSimulator
 	// texts stay upright. A part without a symbol is drawn as the stand-in box of renderer v0; a missing definition
 	// as a dashed placeholder. Text fields fill their templates from `{tag}`, the instance's parameters (else the
 	// definition's defaults) and, while simulating, the part's signals. Terminal designations sit beside the leads
-	// as in the web app; a symbol without a `{tag}` field gets the tag right of its bounds.
+	// as in the web app; a symbol without a `{tag}` field gets the tag right of its bounds. A contact without a device
+	// (isUnboundFollower()) shows "unbound" in `warn` where the tag goes (T-043).
 	class CIRCUIT_SIMULATOR_API SheetRenderer
 	{
 	public:
@@ -53,7 +54,8 @@ namespace CircuitSimulator
 		// Texts (tags) can be switched off; the sheet view does so at very low zoom (T-032).
 		void setTextsVisible(bool visible) { m_textsVisible = visible; }
 		// Selected instances and wires (T-041): instances get a backdrop in `sel` behind them (the web app's
-		// backdrop), wires are drawn over in `sel` at double width.
+		// backdrop), wires are drawn over in `sel` at double width. A single selected coil or contact (T-043): its
+		// linked parts on the sheet (linkedInstances()) get a backdrop in `hl` and a dashed `hl` line from its origin.
 		void setSelection(std::vector<Id> selection) { m_selection = std::move(selection); }
 
 		// Draws everything that touches `visible` (grid units).

@@ -2,10 +2,12 @@
 // @brief The sheet renderer: paper and grid, wires and junction dots, symbols (stand-in boxes for parts without
 // one), text fields, tags and terminal designations, simulation overlays; and symbol thumbnails.
 #include "render/SheetRenderer.h"
+#include "model/Binding.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
+#include <QCoreApplication>
 #include <QPainter>
 #include <QPolygonF>
 #include <algorithm>
@@ -35,6 +37,19 @@ namespace CircuitSimulator
 		constexpr double kOverCurrentAlpha = 0.6;
 		constexpr double kWarningInset = 4 * kPixel;		// the warning sign: its centre from the top-right corner of the part
 		constexpr double kWarningSize = 14 * kPixel;		// its side
+		constexpr double kLinkWidth = 1.5 * kPixel;			// dashed link line from a selected coil to its contacts
+
+		// The label of a contact without a device (web app drawComp()).
+		QString unboundText()
+		{
+			return QCoreApplication::translate("CircuitSimulator::SheetRenderer", "unbound");
+		}
+
+		// The backdrop of an instance: its box grown by 4 px across and 2 px along, rounded.
+		QRectF backdropOf(const QRectF& box)
+		{
+			return box.adjusted(-4 * kPixel, -2 * kPixel, 4 * kPixel, 2 * kPixel);
+		}
 
 		using GridKey = std::pair<int, int>;
 
@@ -271,10 +286,33 @@ namespace CircuitSimulator
 			painter.setBrush(backdrop);
 			for (const Instance& instance : sheet->instances())
 				if (selected(instance.id()))
-					painter.drawRoundedRect(instanceBounds(m_project, instance, m_standard).adjusted(-4 * kPixel, -2 * kPixel, 4 * kPixel, 2 * kPixel),
-											8 * kPixel, 8 * kPixel);
+					painter.drawRoundedRect(backdropOf(instanceBounds(m_project, instance, m_standard)), 8 * kPixel, 8 * kPixel);
 			painter.setBrush(Qt::NoBrush);
 		}
+		// One selected coil or contact (T-043): its linked parts on this sheet get a backdrop in `hl` and a dashed line
+		// from its origin (web app linked()).
+		if (m_selection.size() == 1)
+			if (const Instance* source = m_block.instance(m_selection.front()))
+			{
+				QColor backdrop = m_theme.hl;
+				backdrop.setAlpha(kBackdropAlpha);
+				QPen link(m_theme.hl, kLinkWidth);
+				link.setDashPattern({ 6 * kPixel / kLinkWidth, 5 * kPixel / kLinkWidth });
+				for (Id id : linkedInstances(m_project, m_block, source->id()))
+				{
+					const auto found = std::find_if(sheet->instances().begin(), sheet->instances().end(),
+													[id](const Instance& instance) { return instance.id() == id; });
+					if (found == sheet->instances().end())
+						continue;	// on another sheet
+					const Instance* linked = &*found;
+					painter.setPen(Qt::NoPen);
+					painter.setBrush(backdrop);
+					painter.drawRoundedRect(backdropOf(instanceBounds(m_project, *linked, m_standard)), 8 * kPixel, 8 * kPixel);
+					painter.setBrush(Qt::NoBrush);
+					painter.setPen(link);
+					painter.drawLine(QPointF(source->position), QPointF(linked->position));
+				}
+			}
 
 		// Layer 4: wires, coloured by the potential of their first point, and junction dots.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("wires", CS_COLOR_STAGE_2);
@@ -357,6 +395,7 @@ namespace CircuitSimulator
 		std::vector<Placed> placed;
 		std::vector<std::pair<QRectF, QString>> tags;
 		std::vector<std::pair<QRectF, QString>> pinNames;	// bench symbols only
+		std::vector<QRectF> unbound;						// stand-ins of contacts without a device
 		for (const Instance& instance : sheet->instances())
 		{
 			const Definition* definition = m_project.definition(instance.definition);
@@ -451,8 +490,12 @@ namespace CircuitSimulator
 			}
 
 			if (const Device* device = m_textsVisible ? m_block.device(instance.device()) : nullptr)
+			{
 				if (!device->tag.isEmpty())
 					tags.emplace_back(box, device->tag);
+			}
+			else if (m_textsVisible && isUnboundFollower(m_project, instance))
+				unbound.push_back(box);
 		}
 		painter.setBrush(Qt::NoBrush);
 		CS_RENDER_PROFILING_END_BLOCK;
@@ -462,6 +505,9 @@ namespace CircuitSimulator
 		for (const auto& [box, tag] : tags)
 			drawUprightText(painter, fonts, base, QPointF(box.right() + kTagGap, box.center().y()), tag, TextAnchor::Left, kLabelSize,
 							QFont::DemiBold, m_theme.label);
+		for (const QRectF& box : unbound)
+			drawUprightText(painter, fonts, base, QPointF(box.right() + kTagGap, box.center().y()), unboundText(), TextAnchor::Left, kLabelSize,
+							QFont::DemiBold, m_theme.warn);
 		for (const auto& [box, name] : pinNames)
 			drawUprightText(painter, fonts, base, QPointF(box.left() - kTagGap, box.top()), name, TextAnchor::Right, kTerminalSize,
 							QFont::Normal, m_theme.label);
@@ -473,11 +519,13 @@ namespace CircuitSimulator
 			const Instance& instance = *part.instance;
 			const int turns = quarterTurns(instance);
 			const Device* device = m_block.device(instance.device());
+			const bool unboundContact = isUnboundFollower(m_project, instance);	// "unbound" in `warn` where the tag goes
 
 			bool tagShown = false;
 			for (const SymbolText& field : part.symbol->texts)
 			{
-				tagShown = tagShown || field.text.contains(QLatin1String("{tag}"));
+				const bool tagField = field.text.contains(QLatin1String("{tag}"));
+				tagShown = tagShown || tagField;
 				QPointF offset;
 				const auto placement = instance.texts.find(field.key);
 				if (placement != instance.texts.end())
@@ -486,15 +534,16 @@ namespace CircuitSimulator
 						continue;
 					offset = placement->second.offset;
 				}
-				const QString text = instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath).trimmed();
+				const bool markUnbound = unboundContact && tagField;
+				const QString text = markUnbound ? unboundText() : instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath).trimmed();
 				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, field.position) + offset, text,
 								orientAnchor(field.anchor, turns, instance.mirrored), field.size > 0 ? field.size : kLabelSize,
-								QFont::DemiBold, m_theme.label);
+								QFont::DemiBold, markUnbound ? m_theme.warn : m_theme.label);
 			}
-			if (!tagShown && device && !device->tag.isEmpty())
+			if (!tagShown && ((device && !device->tag.isEmpty()) || unboundContact))
 				drawUprightText(painter, fonts, base, Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0)),
-								device->tag, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize, QFont::DemiBold,
-								m_theme.label);
+								unboundContact ? unboundText() : device->tag, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
+								QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label);
 
 			// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
 			// aligned away from the lead.

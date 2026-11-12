@@ -21,14 +21,13 @@ namespace CircuitSimulator
 	// from the sheet's token table, so the panels match the sheet. In System mode a change of the system's scheme
 	// switches along. Emits changed() when the resolved kind changes; the window passes it on to its sheet views and
 	// its own style sheets.
-	// The mode is stored in QSettings (user scope, organisation and application "CircuitSimulator"), key
-	// "appearance/theme" = "system" | "light" | "dark". T-052 moves it into the app settings dialog.
+	// The mode is the application setting AppSettingsStore::theme() ("system" | "light" | "dark"; the settings
+	// dialog's Appearance > Theme): read at construction, written by setMode(), and a change of the setting
+	// (AppSettingsStore::themeChanged, also from the dialog) is applied at once.
 	class CIRCUIT_SIMULATOR_API AppTheme : public QObject
 	{
 		Q_OBJECT
 	public:
-		static constexpr const char* kSettingsKey = "appearance/theme";
-
 		// Reads the stored mode (System when there is none) and applies it.
 		explicit AppTheme(QObject* parent = nullptr);
 		~AppTheme() override;
@@ -47,6 +46,8 @@ namespace CircuitSimulator
 		void modeChanged(ThemeMode mode);
 
 	private:
+		// Takes `mode` as the current one and applies it; nothing when it is the current one already.
+		void applyMode(ThemeMode mode);
 		void apply(bool force);
 
 		ThemeMode m_mode = ThemeMode::System;

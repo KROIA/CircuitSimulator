@@ -3,7 +3,7 @@
 #include "ui/FileWorkflow.h"
 #include "file/ProjectLock.h"
 #include "ui/ActionHub.h"
-#include "AppSettings.h"
+#include "ui/AppSettingsStore.h"
 #include <QAction>
 #include <QCloseEvent>
 #include <QDir>
@@ -24,12 +24,6 @@ namespace CircuitSimulator
 	{
 		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
 
-		QString& settingsDirectoryOverride()
-		{
-			static QString directory;
-			return directory;
-		}
-
 		bool isResource(const QString& path)
 		{
 			return path.startsWith(QLatin1Char(':'));
@@ -46,59 +40,12 @@ namespace CircuitSimulator
 		}
 	}
 
-	// The application settings file of the recent files (recentFiles.json). Read before each change, so windows of
-	// other instances do not lose each other's entries.
-	class RecentFilesSettings : public AppSettings::ApplicationSettings
-	{
-	public:
-		class Files : public AppSettings::SettingsGroup
-		{
-		public:
-			Files()
-				: SettingsGroup(QStringLiteral("Files"))
-			{
-				addSetting(recent);
-			}
-			AppSettings::ListSetting recent = AppSettings::ListSetting(QStringLiteral("Recent files"));
-		};
-
-		explicit RecentFilesSettings(const QString& directory)
-			: ApplicationSettings(directory, QStringLiteral("recentFiles"))
-		{
-			addGroup(m_files);
-		}
-
-		QStringList files()
-		{
-			if (QFileInfo::exists(getFilePath()))
-				load();
-			QStringList list;
-			for (const QVariant& file : m_files.recent.getData())
-				if (!file.toString().isEmpty())
-					list.append(file.toString());
-			return list;
-		}
-
-		void setFiles(const QStringList& files)
-		{
-			std::vector<QVariant> data;
-			for (const QString& file : files)
-				data.push_back(file);
-			m_files.recent.setData(data);
-			save();
-		}
-
-	private:
-		Files m_files;
-	};
-
 	FileWorkflow::FileWorkflow(QMainWindow& window, ProjectSession& session, ActionHub& hub)
 		: QObject(&window)
 		, m_window(window)
 		, m_session(session)
 		, m_hub(hub)
 		, m_lock(std::make_unique<ProjectLock>())
-		, m_recent(std::make_unique<RecentFilesSettings>(settingsDirectory()))
 	{
 		const auto projectOpen = [this]() { return !m_session.context().project.root.isNull(); };
 		m_hub.setHandler(QStringLiteral("file.new"), [this](bool) { newProject(); });
@@ -133,13 +80,12 @@ namespace CircuitSimulator
 
 	void FileWorkflow::setSettingsDirectory(const QString& directory)
 	{
-		settingsDirectoryOverride() = directory;
+		AppSettingsStore::setDirectory(directory);
 	}
 
 	QString FileWorkflow::settingsDirectory()
 	{
-		const QString& directory = settingsDirectoryOverride();
-		return directory.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : directory;
+		return AppSettingsStore::directory();
 	}
 
 	bool FileWorkflow::newProject()
@@ -290,7 +236,7 @@ namespace CircuitSimulator
 
 	QStringList FileWorkflow::recentFiles() const
 	{
-		return m_recent->files();
+		return AppSettingsStore::instance().recentFiles();
 	}
 
 	QString FileWorkflow::documentName() const
@@ -387,10 +333,10 @@ namespace CircuitSimulator
 
 	void FileWorkflow::addRecent(const QString& path)
 	{
-		QStringList files = m_recent->files();
+		QStringList files = AppSettingsStore::instance().recentFiles();
 		files.erase(std::remove_if(files.begin(), files.end(), [&path](const QString& file) { return sameFile(file, path); }), files.end());
 		files.prepend(QDir::toNativeSeparators(path));
-		m_recent->setFiles(files.mid(0, kRecentCount));
+		AppSettingsStore::instance().setRecentFiles(files.mid(0, kRecentCount));
 		fillRecentMenu();
 	}
 
@@ -402,7 +348,7 @@ namespace CircuitSimulator
 			m_recentMenu->removeAction(old);
 			old->deleteLater();
 		}
-		const QStringList files = m_recent->files();
+		const QStringList files = AppSettingsStore::instance().recentFiles();
 		for (int i = 0; i < files.size(); ++i)
 		{
 			const QString file = files.at(i);
@@ -421,7 +367,7 @@ namespace CircuitSimulator
 		const QString path = m_session.context().path;
 		if (!path.isEmpty())
 			return QFileInfo(path).absolutePath();
-		const QStringList files = m_recent->files();
+		const QStringList files = AppSettingsStore::instance().recentFiles();
 		if (!files.isEmpty())
 			return QFileInfo(files.front()).absolutePath();
 		return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
