@@ -48,7 +48,7 @@ namespace CircuitSimulator
 	}
 
 	// Ids not registered yet are left out by ActionHub::createMenu: edit.unbind, edit.duplicate, edit.copy and
-	// edit.paste come with the clipboard and bind work. tool.bind and tool.wire are shown disabled until T-043/T-042.
+	// edit.paste come with the clipboard and bind work. tool.bind is shown disabled until T-043.
 	const QStringList SelectTool::kPartMenu = { QStringLiteral("tool.bind"), QStringLiteral("edit.unbind"), QStringLiteral("-"),
 												QStringLiteral("edit.rotate"), QStringLiteral("edit.mirror"), QStringLiteral("edit.duplicate"),
 												QStringLiteral("edit.copy"), QStringLiteral("-"), QStringLiteral("edit.delete") };
@@ -231,6 +231,22 @@ namespace CircuitSimulator
 		}
 		m_offset = QPoint();
 		setState(view, State::Idle);
+		event->accept();
+		return true;
+	}
+
+	bool SelectTool::mouseDoubleClick(SheetView& view, QMouseEvent* event)
+	{
+		if (m_hub.session().context().simulating() || event->button() != Qt::LeftButton || event->modifiers() != Qt::NoModifier)
+			return false;
+		const Definition* block = nullptr;
+		const Sheet* sheet = shownSheet(view, &block);
+		const Id hit = view.elementAt(event->position());
+		if (!sheet || hit == 0 || !block->instance(hit))
+			return false;	// a wire or empty space: a plain press
+		setState(view, State::Idle);	// the release that follows does nothing
+		select({ hit });
+		view.activateElement(hit);
 		event->accept();
 		return true;
 	}

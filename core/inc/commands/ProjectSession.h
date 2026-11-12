@@ -16,7 +16,8 @@ namespace CircuitSimulator
 	// Owns the CommandContext and a QUndoStack and runs every command through its registry (the standard commands
 	// plus edit.undo and edit.redo). A ChangesDocument command whose result carries DefinitionChanges or a
 	// ProjectChange becomes one undo step with them and the current (block, sheet); edit.undo and edit.redo swap the
-	// snapshots back (undo removes added definitions, redo adds them again) and make that block and sheet current. file.open clears the stack. Both are edit-mode commands, so undo is refused
+	// snapshots back (undo removes added definitions, redo adds them again) and make that block and sheet current. file.open, file.new and
+	// file.close clear the stack (clean again); file.save and file.saveAs mark it clean. edit.undo and edit.redo are edit-mode commands, so undo is refused
 	// (command.disabled) while simulating.
 	// Frames: the runner's listener posts a queued call to the session's thread, at most one at a time; it emits
 	// framePublished with the latest frame. A new runner gets one such call at once, so a view sees the start frame
@@ -63,15 +64,17 @@ namespace CircuitSimulator
 		bool isClean() const { return m_undoStack.isClean(); }
 
 	signals:
-		// After a committed edit, undo or redo: the definitions whose content changed. After file.open: all of them.
+		// After a committed edit, undo or redo: the definitions whose content changed. After file.open, file.new and
+		// file.close: all of them (none after file.close).
 		// Empty for a change of the project only (properties, settings): views redraw all of it.
 		void documentChanged(const QList<QUuid>& definitions);
 		// After every run, whatever its result (front ends refresh their enabled states).
 		void commandFinished(const QString& id, bool ok);
-		// setSelection was called.
+		// setSelection was called, or a command changed the selection (file.open, edit.delete, undo, redo).
 		void selectionChanged();
 		void modeChanged(bool simulating);
-		// The document equals the saved one (file.save, file.open, or undo back to the saved step).
+		// The document equals the saved one (file.save, file.saveAs, file.open, file.new, file.close, or undo back to
+		// the saved step).
 		void cleanChanged(bool clean);
 		// On the session's thread; coalesced, so `frame` is the latest one, not every one.
 		void framePublished(const std::shared_ptr<const Frame>& frame);

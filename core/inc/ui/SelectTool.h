@@ -24,6 +24,8 @@ namespace CircuitSimulator
 	//   selection (with Ctrl it keeps it).
 	// - Shift+press anywhere: rubber band; the release selects what lies wholly inside (HitTest elementsIn).
 	//   Ctrl+Shift adds to the selection. A Shift+click without moving acts as a click.
+	// - double click on a part (instance): it becomes the only selection and the view reports it
+	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field).
 	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse.
 	// Keys: Esc cancels a drag or rubber band, else clears the selection. The keys of edit.rotate (R), edit.mirror
 	// (Shift+M) and edit.delete (Del) trigger these actions when the window's shortcuts did not take the key first.
@@ -44,6 +46,7 @@ namespace CircuitSimulator
 		bool mousePress(SheetView& view, QMouseEvent* event) override;
 		bool mouseMove(SheetView& view, QMouseEvent* event) override;
 		bool mouseRelease(SheetView& view, QMouseEvent* event) override;
+		bool mouseDoubleClick(SheetView& view, QMouseEvent* event) override;
 		bool keyPress(SheetView& view, QKeyEvent* event) override;
 		void paintOverlay(const SheetView& view, QPainter& painter) const override;
 		QCursor cursor() const override;

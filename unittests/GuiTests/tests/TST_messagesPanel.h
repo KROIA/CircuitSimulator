@@ -1,0 +1,269 @@
+// @file TST_messagesPanel.h
+// @brief The Messages panel and the status bar (T-047): ERC rows that jump to their element, the short-circuit
+// state, the counts, the source filter, failed commands and the status-bar fields. Unthreaded simulation; no sleeps.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include "UnitTest_Gui.h"
+#include <QAction>
+#include <QDockWidget>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QLabel>
+#include <QTableWidget>
+#include <QToolButton>
+
+namespace MessagesPanelTestHelpers
+{
+	using namespace CircuitSimulator;
+
+	inline QTableWidget* table()
+	{
+		return UnitTest::Gui::find<QTableWidget>("messages.table");
+	}
+
+	// The first row with `code` (and `element` as jump target when not 0); -1 when there is none.
+	inline int rowOf(const QString& code, Id element = 0)
+	{
+		QTableWidget* rows = table();
+		for (int row = 0; rows && row < rows->rowCount(); ++row)
+		{
+			const QTableWidgetItem* item = rows->item(row, 0);
+			if (item && item->data(Qt::UserRole).toString() == code
+				&& (element == 0 || item->data(MessagesPanel::kElementRole).toULongLong() == element))
+				return row;
+		}
+		return -1;
+	}
+
+	// Opens the latch example unthreaded.
+	inline bool openLatch(MainWindow& window)
+	{
+		window.session().setThreaded(false);
+		return window.openProject(QStringLiteral(":/examples/latch.csim"));
+	}
+}
+
+class TST_messagesPanel : public UnitTest::Test
+{
+	TEST_CLASS(TST_messagesPanel)
+public:
+	TST_messagesPanel()
+		: Test("TST_messagesPanel")
+	{
+		ADD_TEST(TST_messagesPanel::statusBarFields);
+		ADD_TEST(TST_messagesPanel::unboundContactJumps);
+		ADD_TEST(TST_messagesPanel::shortCircuitShowsErrorState);
+		ADD_TEST(TST_messagesPanel::countsUpdate);
+		ADD_TEST(TST_messagesPanel::filterBySource);
+		ADD_TEST(TST_messagesPanel::compileErrorBlocksStart);
+	}
+
+private:
+	TEST_FUNCTION(statusBarFields)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		for (const char* name : { "statusBar.hint", "statusBar.position", "statusBar.zoom", "statusBar.mode", "statusBar.time", "statusBar.short" })
+			TEST_ASSERT_M(UnitTest::Gui::find<QLabel>(name) != nullptr, std::string("status-bar field ") + name);
+		TEST_ASSERT(UnitTest::Gui::find<QToolButton>("statusBar.counts") != nullptr);
+		TEST_ASSERT(UnitTest::Gui::find<MessagesPanel>("messages") == &window.messages());
+		TEST_ASSERT(openLatch(window));
+
+		// Zoom follows the view; the time shows only while simulating.
+		QLabel* zoom = UnitTest::Gui::find<QLabel>("statusBar.zoom");
+		window.sheetView().setZoom(1.5, QPointF(10, 10));
+		TEST_COMPARE(zoom->text(), QStringLiteral("150 %"));
+		QLabel* time = UnitTest::Gui::find<QLabel>("statusBar.time");
+		TEST_ASSERT(!time->isVisible());
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(time->isVisible());
+		TEST_ASSERT(window.session().run(QStringLiteral("sim.advance"), { { "seconds", 0.25 } }).ok);
+		TEST_ASSERT(UnitTest::Gui::waitFor([time]() { return time->text().contains(QStringLiteral("0.250")); }));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.stop")).ok);
+		TEST_ASSERT(!time->isVisible());
+
+		// The tool hint follows the view's tool.
+		QLabel* hint = UnitTest::Gui::find<QLabel>("statusBar.hint");
+		window.status().setToolHint(QStringLiteral("hint text"));
+		TEST_COMPARE(hint->text(), QStringLiteral("hint text"));
+	}
+
+	// An unbound contact gives an ERC row; activating it selects the contact and centres the view on it.
+	TEST_FUNCTION(unboundContactJumps)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		const CommandResult placed = window.session().run(QStringLiteral("edit.place"), { { "definition", "Aux contact NO" }, { "x", 60 }, { "y", 30 } });
+		TEST_ASSERT(placed.ok);
+		const Id contact = Id(placed.data.toULongLong());
+		TEST_ASSERT(contact != 0);
+
+		// Simulation > Check fills the table and shows the panel.
+		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.messages");
+		TEST_ASSERT(dock && dock->isHidden());
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("erc.run"))));
+		TEST_ASSERT(UnitTest::Gui::waitFor([dock]() { return dock->isVisible(); }));
+		const int row = rowOf(QStringLiteral("erc.requiredActionWithoutSource"), contact);
+		TEST_ASSERT_M(row >= 0, "an ERC row for the unbound contact");
+		if (row < 0)
+			return;
+		TEST_ASSERT(table()->item(row, 3)->text() == QStringLiteral("ERC"));
+
+		window.session().setSelection({});
+		TEST_ASSERT(UnitTest::Gui::doubleClickCell(table(), row, 1));
+		TEST_ASSERT(UnitTest::Gui::waitFor([&window, contact]() { return window.session().context().selection == std::vector<Id>{ contact }; }));
+		const std::optional<QPointF> at = window.sheetView().viewportPosition(contact);
+		const QPointF centre = QPointF(window.sheetView().width(), window.sheetView().height()) / 2;
+		TEST_ASSERT(at.has_value());
+		if (at)
+			TEST_ASSERT_M((*at - centre).manhattanLength() < 1.0, "the view is centred on the contact");
+	}
+
+	// A wire across the supply G1 trips it: a runtime error row and the red status bar until the simulation stops.
+	TEST_FUNCTION(shortCircuitShowsErrorState)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		TEST_ASSERT(window.session().run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 2, 8 }, QVariantList{ 2, 12 } } } }).ok);
+		QLabel* indicator = UnitTest::Gui::find<QLabel>("statusBar.short");
+		TEST_ASSERT(!window.status().shortCircuit() && !indicator->isVisible());
+
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(window.session().run(QStringLiteral("sim.advance"), { { "seconds", 0.05 } }).ok);
+		TEST_ASSERT(UnitTest::Gui::waitFor([&window]() { return window.status().shortCircuit(); }));
+		TEST_ASSERT(indicator->isVisible());
+		TEST_ASSERT(window.status().property("shortCircuit").toBool());
+		TEST_ASSERT(rowOf(QStringLiteral("runtime.shortCircuit")) >= 0);
+		TEST_ASSERT(window.status().errors() >= 1);
+
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.stop")).ok);
+		TEST_ASSERT(!window.status().shortCircuit() && !indicator->isVisible());
+		TEST_ASSERT(rowOf(QStringLiteral("runtime.shortCircuit")) >= 0);	// the log stays until the next start
+	}
+
+	TEST_FUNCTION(countsUpdate)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		QToolButton* counts = UnitTest::Gui::find<QToolButton>("statusBar.counts");
+		TEST_ASSERT(window.status().warnings() == 0 && window.status().errors() == 0);
+
+		// The unbound contact: one error (no source) and two warnings (open pins).
+		TEST_ASSERT(window.session().run(QStringLiteral("edit.place"), { { "definition", "Aux contact NO" }, { "x", 60 }, { "y", 30 } }).ok);
+		const QString before = counts->text();
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("erc.run"))));
+		MessagesPanel& messages = window.messages();
+		TEST_ASSERT(messages.count(Diagnostic::Severity::Error) >= 1 && messages.count(Diagnostic::Severity::Warning) >= 2);
+		TEST_COMPARE(window.status().errors(), messages.count(Diagnostic::Severity::Error));
+		TEST_COMPARE(window.status().warnings(), messages.count(Diagnostic::Severity::Warning));
+		TEST_ASSERT(counts->text() != before);
+		TEST_ASSERT(counts->text().contains(QString::number(messages.count(Diagnostic::Severity::Warning))));
+
+		// A refused command adds an error row.
+		const int errors = window.status().errors();
+		TEST_ASSERT(!window.actionHub().run(QStringLiteral("view.fit"), { { "bogus", 1 } }).ok);
+		TEST_COMPARE(window.status().errors(), errors + 1);
+
+		// Clear empties the table; a click on the counts opens the panel.
+		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("messages.clear")));
+		TEST_COMPARE(messages.rowCount(), 0);
+		TEST_ASSERT(window.status().warnings() == 0 && window.status().errors() == 0);
+		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.messages");
+		dock->hide();
+		TEST_ASSERT(UnitTest::Gui::click(counts));
+		TEST_ASSERT(UnitTest::Gui::waitFor([dock]() { return dock->isVisible(); }));
+	}
+
+	TEST_FUNCTION(filterBySource)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		TEST_ASSERT(window.session().run(QStringLiteral("edit.place"), { { "definition", "Aux contact NO" }, { "x", 60 }, { "y", 30 } }).ok);
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("erc.run"))));
+		TEST_ASSERT(!window.actionHub().run(QStringLiteral("view.fit"), { { "bogus", 1 } }).ok);	// a command row
+		MessagesPanel& messages = window.messages();
+		const int all = messages.rowCount();
+		const int command = rowOf(QStringLiteral("command.unknownArgument"));
+		TEST_ASSERT(command >= 0);
+		TEST_ASSERT(all >= 4);
+		TEST_COMPARE(messages.shownRowCount(), all);
+
+		// ERC off: only the command row stays.
+		QToolButton* erc = UnitTest::Gui::find<QToolButton>("messages.filter.erc");
+		TEST_ASSERT(erc && erc->isChecked());
+		TEST_ASSERT(UnitTest::Gui::click(erc));
+		TEST_ASSERT(!messages.categoryShown(MessagesPanel::Category::Erc));
+		TEST_COMPARE(messages.shownRowCount(), 1);
+		TEST_ASSERT(!table()->isRowHidden(command));
+		// Command off too: nothing; the counts still cover every row.
+		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("messages.filter.command")));
+		TEST_COMPARE(messages.shownRowCount(), 0);
+		TEST_ASSERT(window.status().errors() >= 2);
+		// Both on again.
+		messages.setCategoryShown(MessagesPanel::Category::Erc, true);
+		messages.setCategoryShown(MessagesPanel::Category::Command, true);
+		TEST_COMPARE(messages.shownRowCount(), all);
+	}
+
+	// A compile error keeps the project in edit mode and shows the error in the panel (D1).
+	TEST_FUNCTION(compileErrorBlocksStart)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+
+		// The latch with an unknown behaviour for its lamp and motor (Load).
+		QFile example(QStringLiteral(":/examples/latch.csim"));
+		TEST_ASSERT(example.open(QIODevice::ReadOnly));
+		QByteArray content = example.readAll();
+		TEST_ASSERT(content.contains("\"behaviour\": \"Load\""));
+		content.replace("\"behaviour\": \"Load\"", "\"behaviour\": \"NoSuchBehaviour\"");
+		QTemporaryDir dir;
+		TEST_ASSERT(dir.isValid());
+		const QString path = dir.filePath(QStringLiteral("broken.csim"));
+		QFile broken(path);
+		TEST_ASSERT(broken.open(QIODevice::WriteOnly) && broken.write(content) == content.size());
+		broken.close();
+
+		MainWindow window;
+		window.session().setThreaded(false);
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(window.openProject(path));
+		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.messages");
+		TEST_ASSERT(dock->isHidden());
+		QLabel* mode = UnitTest::Gui::find<QLabel>("statusBar.mode");
+		const QString editText = mode->text();
+
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("sim.start"))));
+		TEST_ASSERT(!window.session().context().simulating());
+		TEST_COMPARE(mode->text(), editText);
+		TEST_ASSERT(UnitTest::Gui::waitFor([dock]() { return dock->isVisible(); }));
+		const int row = rowOf(QStringLiteral("compile.unknownBehaviour"));
+		TEST_ASSERT(row >= 0);
+		if (row >= 0)
+			TEST_COMPARE(table()->item(row, 3)->text(), QStringLiteral("Compile"));
+		TEST_ASSERT(window.status().errors() >= 1);
+	}
+};
+
+TEST_INSTANTIATE(TST_messagesPanel);

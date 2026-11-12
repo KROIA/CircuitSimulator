@@ -15,6 +15,7 @@
 #include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
+#include <algorithm>
 
 namespace CommandFrontEndTestHelpers
 {
@@ -108,7 +109,7 @@ private:
 		for (const char* tab : { "file", "home", "insert", "view", "simulation" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("ribbon.tab.") + tab) != nullptr, std::string("ribbon tab ") + tab);
 
-		const QStringList expected = { "file.open", "file.save", "file.example.latch", "file.example.stardelta", "help.about",
+		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.example.latch", "file.example.stardelta", "help.about",
 									   "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror",
 									   "view.fit", "view.zoomIn", "view.zoomOut", "view.panel.library", "view.panel.properties", "view.panel.messages",
 									   "view.toggleFlow", "view.toggleLegend", "sim.start", "sim.stop", "sim.pause", "sim.step", "erc.run" };
@@ -122,7 +123,11 @@ private:
 
 		// Every other button is named "ribbon.<id>" after its action; a command's icon file exists.
 		const QList<QToolButton*> buttons = ribbonButtons();
-		TEST_COMPARE(buttons.size(), expected.size() + simulation.size());
+		// Besides these, the Insert tab's part buttons "ribbon.tool.place.<definition id>" (TST_wireAndPlaceTools).
+		const qsizetype partButtons = std::count_if(buttons.begin(), buttons.end(), [](QToolButton* button) {
+			return button->objectName().startsWith(QStringLiteral("ribbon.tool.place."));
+		});
+		TEST_COMPARE(buttons.size() - partButtons, expected.size() + simulation.size());
 		for (QToolButton* button : buttons)
 		{
 			QAction* action = button->defaultAction();

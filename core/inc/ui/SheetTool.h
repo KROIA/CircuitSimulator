@@ -33,9 +33,15 @@ namespace CircuitSimulator
 		virtual bool mousePress(SheetView& view, QMouseEvent* event);
 		virtual bool mouseMove(SheetView& view, QMouseEvent* event);
 		virtual bool mouseRelease(SheetView& view, QMouseEvent* event);
+		// The second press of a double click (its release follows as mouseRelease). Not taken, it reaches
+		// mousePress like any press.
+		virtual bool mouseDoubleClick(SheetView& view, QMouseEvent* event);
 		virtual bool keyPress(SheetView& view, QKeyEvent* event);
 		virtual bool keyRelease(SheetView& view, QKeyEvent* event);
 		virtual bool wheel(SheetView& view, QWheelEvent* event);
+		// A key the window's shortcuts would take (R, Esc, ...): return true to have it delivered to keyPress
+		// instead (QEvent::ShortcutOverride). Do not change state here; keyPress follows.
+		virtual bool shortcutOverride(SheetView& view, QKeyEvent* event);
 
 		// Draws temporary state (rubber band, preview) after the sheet. The painter is in grid units like the
 		// renderer; SheetView::pixelsPerGrid converts pixel sizes.

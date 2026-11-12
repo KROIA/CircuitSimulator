@@ -71,6 +71,8 @@ namespace CircuitSimulator
 		SheetTool& tool() const { return *m_tool; }
 		// The active tool changed its cursor or status hint.
 		void toolStateChanged();
+		// The active tool opened `element` (a double click on a part, SelectTool): emits elementActivated.
+		void activateElement(Id element);
 
 		// Pan and zoom: `origin` is the grid point at the top-left corner of the viewport.
 		double zoom() const { return m_zoom; }
@@ -81,6 +83,9 @@ namespace CircuitSimulator
 		void setOrigin(const QPointF& origin);
 		// Fits the sheet's content into the view (zoom 100 % on an empty sheet).
 		void fit();
+		// Pans (zoom unchanged) so that `element` (as viewportPosition finds it) is in the centre of the view; false
+		// when it is not on the shown sheet.
+		bool centreOn(Id element);
 
 		QPointF toGrid(const QPointF& viewport) const;
 		QPointF toViewport(const QPointF& grid) const;
@@ -101,13 +106,17 @@ namespace CircuitSimulator
 		void cursorGridPositionChanged(const QPoint& grid);
 		void zoomChanged(double zoom);
 		void statusHintChanged(const QString& hint);
+		// A part was opened for editing (activateElement); the main window shows its properties.
+		void elementActivated(Id element);
 
 	protected:
+		bool event(QEvent* event) override;	// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride)
 		void paintEvent(QPaintEvent* event) override;
 		void resizeEvent(QResizeEvent* event) override;
 		void mousePressEvent(QMouseEvent* event) override;
 		void mouseMoveEvent(QMouseEvent* event) override;
 		void mouseReleaseEvent(QMouseEvent* event) override;
+		void mouseDoubleClickEvent(QMouseEvent* event) override;
 		void wheelEvent(QWheelEvent* event) override;
 		void keyPressEvent(QKeyEvent* event) override;
 		void keyReleaseEvent(QKeyEvent* event) override;

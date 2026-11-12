@@ -235,10 +235,52 @@ namespace CircuitSimulator
 			return std::visit([](const auto& v) { return QVariant::fromValue(v); }, value);
 		}
 
+		// file.open, file.new, file.close: the project and its file replace the old ones; the runner, findings and
+		// selection go; the root block and its first sheet become current.
+		void replaceProject(CommandContext& context, Project project, const QString& path)
+		{
+			context.runner.reset();
+			context.findings.clear();
+			context.selection.clear();
+			context.project = std::move(project);
+			context.path = path;
+			context.block = context.project.root;
+			const Definition* root = context.project.definition(context.block);
+			context.sheet = root && !root->sheets().empty() ? root->sheets().front().id() : 0;
+		}
+
+		// file.save, file.saveAs.
+		CommandResult saveTo(CommandContext& context, const QString& path)
+		{
+			if (path.isEmpty())
+				return failure(QStringLiteral("file.noPath"), {});
+			// The save stamps the modified date (UTC, whole seconds) and gives a project without an id one;
+			// a failed save keeps both as they were.
+			Project& project = context.project;
+			const QUuid oldId = project.id;
+			const QDateTime oldModified = project.properties.modified;
+			QDateTime now = QDateTime::currentDateTimeUtc();
+			now.setTime(QTime(now.time().hour(), now.time().minute(), now.time().second()));
+			if (project.id.isNull())
+				project.id = QUuid::createUuid();
+			project.properties.modified = now;
+			Diagnostic problem;
+			if (!saveProject(path, project, problem))
+			{
+				project.id = oldId;
+				project.properties.modified = oldModified;
+				return failure({ problem });
+			}
+			context.path = path;
+			return success(path);
+		}
+
 		void addFileCommands(CommandRegistry& registry)
 		{
-			registry.add({ QStringLiteral("file.open"), QStringLiteral("Opens a project file or resource; the root block becomes current."),
-						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file or resource path") } },
+			registry.add({ QStringLiteral("file.open"),
+						   QStringLiteral("Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one)."),
+						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file or resource path") },
+							 { QStringLiteral("untitled"), Type::Bool, false, QStringLiteral("open as an untitled copy; default false") } },
 						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive, QStringLiteral("Open"), QKeySequence(Qt::CTRL | Qt::Key_O), iconOf("file.open") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 Project project;
@@ -246,42 +288,43 @@ namespace CircuitSimulator
 							 const QString path = args.value(QStringLiteral("path")).toString();
 							 if (!loadProject(path, project, problem))
 								 return failure({ problem });
-							 context.runner.reset();
-							 context.findings.clear();
-							 context.selection.clear();
-							 context.project = std::move(project);
-							 context.path = path;
-							 context.block = context.project.root;
-							 const Definition* root = context.project.definition(context.block);
-							 context.sheet = root && !root->sheets().empty() ? root->sheets().front().id() : 0;
+							 replaceProject(context, std::move(project), args.value(QStringLiteral("untitled"), false).toBool() ? QString() : path);
 							 return success(path);
+						 });
+
+			registry.add({ QStringLiteral("file.new"), QStringLiteral("Starts a new, untitled project: a root block with one empty sheet."), {},
+						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive, QStringLiteral("New"), QKeySequence(Qt::CTRL | Qt::Key_N), iconOf("file.new") },
+						 {}, [](CommandContext& context, const Args&) {
+							 Project project;
+							 project.id = QUuid::createUuid();
+							 Definition root(Definition::Kind::Block);
+							 const Id sheet = root.addSheet(QStringLiteral("Main"));
+							 project.root = root.id();
+							 project.addDefinition(root);
+							 replaceProject(context, std::move(project), QString());
+							 context.sheet = sheet;
+							 return success();
+						 });
+
+			registry.add({ QStringLiteral("file.close"), QStringLiteral("Closes the project; no project is open afterwards."), {},
+						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive, QStringLiteral("Close"), QKeySequence(Qt::CTRL | Qt::Key_W), iconOf("file.close") },
+						 [](const CommandContext& context) { return !context.project.root.isNull(); },
+						 [](CommandContext& context, const Args&) {
+							 replaceProject(context, Project(), QString());
+							 return success();
 						 });
 
 			registry.add({ QStringLiteral("file.save"), QStringLiteral("Saves the project, to `path` when given (it becomes the project's file)."),
 						   { { QStringLiteral("path"), Type::Text, false, QStringLiteral("file path; default: the project's file") } }, kAnyMode, QStringLiteral("Save"), QKeySequence(Qt::CTRL | Qt::Key_S), iconOf("file.save") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 const QString path = args.value(QStringLiteral("path"), context.path).toString();
-							 if (path.isEmpty())
-								 return failure(QStringLiteral("file.noPath"), {});
-							 // The save stamps the modified date (UTC, whole seconds) and gives a project without an id one;
-							 // a failed save keeps both as they were.
-							 Project& project = context.project;
-							 const QUuid oldId = project.id;
-							 const QDateTime oldModified = project.properties.modified;
-							 QDateTime now = QDateTime::currentDateTimeUtc();
-							 now.setTime(QTime(now.time().hour(), now.time().minute(), now.time().second()));
-							 if (project.id.isNull())
-								 project.id = QUuid::createUuid();
-							 project.properties.modified = now;
-							 Diagnostic problem;
-							 if (!saveProject(path, project, problem))
-							 {
-								 project.id = oldId;
-								 project.properties.modified = oldModified;
-								 return failure({ problem });
-							 }
-							 context.path = path;
-							 return success(path);
+							 return saveTo(context, args.value(QStringLiteral("path"), context.path).toString());
+						 });
+
+			registry.add({ QStringLiteral("file.saveAs"), QStringLiteral("Saves the project to `path`; it becomes the project's file."),
+						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file path") } }, kAnyMode, QStringLiteral("Save As"),
+						   QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), iconOf("file.saveAs") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 return saveTo(context, args.value(QStringLiteral("path")).toString());
 						 });
 
 			// Dev command (T-034), seed of M3's "update from library": whole definitions are replaced, ids kept.

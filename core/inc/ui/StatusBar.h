@@ -1,0 +1,61 @@
+// @file StatusBar.h
+// @brief The main window's status bar (06-ui-layout, section 1; B1): tool hint, cursor position, zoom, mode,
+// simulation time and speed reached, warning and error counts, and the red short-circuit state.
+#pragma once
+
+#include "commands/ProjectSession.h"
+#include <QStatusBar>
+
+class QLabel;
+class QToolButton;
+
+namespace CircuitSimulator
+{
+	class SheetView;
+
+	// Fields from left to right, by object name:
+	//   statusBar.hint      the active tool's hint (SheetView::statusHintChanged); temporary messages cover it
+	//   statusBar.position  the cursor in grid units, "x, y" (SheetView::cursorGridPositionChanged)
+	//   statusBar.zoom      "150 %" (SheetView::zoomChanged)
+	//   statusBar.mode      Edit / Simulation / Simulation (paused)
+	//   statusBar.time      while simulating: the simulation time, and while a run goes on the speed reached
+	//   statusBar.short     shown while a short circuit is active (a frame has over-current wire segments)
+	//   statusBar.counts    warnings and errors of the Messages panel (setCounts); a click emits messagesRequested
+	// While a short circuit is active the bar turns red and its "shortCircuit" property is true.
+	class CIRCUIT_SIMULATOR_API StatusBar : public QStatusBar
+	{
+		Q_OBJECT
+	public:
+		StatusBar(ProjectSession& session, SheetView& view, QWidget* parent = nullptr);
+		~StatusBar() override;
+
+		bool shortCircuit() const { return m_shortCircuit; }
+		int warnings() const { return m_warnings; }
+		int errors() const { return m_errors; }
+
+	public slots:
+		void setCounts(int warnings, int errors);
+		void setToolHint(const QString& hint);
+
+	signals:
+		void messagesRequested();
+
+	private:
+		void updateMode();
+		void showFrame(const std::shared_ptr<const Frame>& frame);
+		void setShortCircuit(bool active);
+		QLabel* addField(const char* name, const QString& toolTip);
+
+		ProjectSession& m_session;
+		QLabel* m_hint = nullptr;
+		QLabel* m_position = nullptr;
+		QLabel* m_zoom = nullptr;
+		QLabel* m_mode = nullptr;
+		QLabel* m_time = nullptr;
+		QLabel* m_short = nullptr;
+		QToolButton* m_counts = nullptr;
+		bool m_shortCircuit = false;
+		int m_warnings = 0;
+		int m_errors = 0;
+	};
+}

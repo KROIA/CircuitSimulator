@@ -71,12 +71,14 @@ namespace CircuitSimulator
 		const SimulationRunner* runnerBefore = m_context.runner.get();
 		const QUuid block = m_context.block;
 		const Id sheet = m_context.sheet;
+		const std::vector<Id> selection = m_context.selection;
 
 		CommandResult result = m_registry.run(id, m_context, args);
 
 		if (m_context.runner.get() != runnerBefore)
 			watchRunner();
-		if (result.ok && id == QLatin1String("file.open"))
+		// Commands that replace the document start a new history (file.open, file.new, file.close).
+		if (result.ok && (id == QLatin1String("file.open") || id == QLatin1String("file.new") || id == QLatin1String("file.close")))
 		{
 			m_undoStack.clear();
 			m_undoStack.setUndoLimit(m_undoLimit);
@@ -85,7 +87,7 @@ namespace CircuitSimulator
 				all.append(entry.first);
 			emit documentChanged(all);
 		}
-		else if (result.ok && id == QLatin1String("file.save"))
+		else if (result.ok && (id == QLatin1String("file.save") || id == QLatin1String("file.saveAs")))
 			m_undoStack.setClean();
 		else if (result.ok && (!result.changes.empty() || !result.project.empty()))
 		{
@@ -101,6 +103,8 @@ namespace CircuitSimulator
 		}
 		if (m_context.simulating() != wasSimulating)
 			emit modeChanged(m_context.simulating());
+		if (m_context.selection != selection)	// file.open, edit.delete, undo and redo drop ids
+			emit selectionChanged();
 		emit commandFinished(id, result.ok);
 		return result;
 	}

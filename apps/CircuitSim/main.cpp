@@ -1,6 +1,6 @@
 // @file main.cpp
 // @brief CircuitSim: the window app. Creates the application and the main window from the library; a project path
-// given as the first argument is opened (file.open) once the window shows.
+// given as the first argument is opened through the file workflow (save prompt, lock, errors in a message box).
 #include "CircuitSimulator.h"
 #include <QApplication>
 

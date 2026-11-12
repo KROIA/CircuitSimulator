@@ -115,7 +115,8 @@ namespace CircuitSimulator
 	};
 
 	// Adds the M1 commands and queries:
-	//   file.open {path}                     file.save {path?}
+	//   file.open {path, untitled?}          file.save {path?}        file.saveAs {path}
+	//   file.new (root block with one sheet, new id, no file)            file.close (no project afterwards)
 	//   file.updateDefinitions {library} -> replaced definition ids (dev command, T-034)
 	//   edit.place {definition, x?, y?, rotation?, mirrored?, sheet?} -> instance id
 	//     (x, y default to the cursor; a definition the project lacks is embedded from the first library that has it)

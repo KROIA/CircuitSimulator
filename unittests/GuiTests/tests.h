@@ -9,3 +9,7 @@
 #include "tests/TST_commandFrontEnd.h"
 #include "tests/TST_selectTool.h"
 #include "tests/TST_sheetOverlays.h"
+#include "tests/TST_propertiesPanel.h"
+#include "tests/TST_messagesPanel.h"
+#include "tests/TST_fileWorkflow.h"
+#include "tests/TST_wireAndPlaceTools.h"

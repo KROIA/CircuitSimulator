@@ -365,13 +365,13 @@ private:
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ 21 });
 		TEST_COMPARE(menuItems(*wireMenu), QStringList{ "edit.delete" });
 
-		// On empty space: the selection is cleared, the cursor is the grid point; draw wire (disabled until T-042)
+		// On empty space: the selection is cleared, the cursor is the grid point; draw wire (T-042)
 		// and fit.
 		std::unique_ptr<QMenu> empty(tool->contextMenu(view, emptyPoint(window)));
 		TEST_ASSERT(window.session().context().selection.empty());
 		TEST_COMPARE(window.session().context().cursor, QPoint(5, 16));
 		TEST_COMPARE(menuItems(*empty), (QStringList{ "tool.wire", "view.fit" }));
-		TEST_ASSERT(!hub.action(QStringLiteral("tool.wire"))->isEnabled());
+		TEST_ASSERT(hub.action(QStringLiteral("tool.wire"))->isEnabled());
 		TEST_ASSERT(hub.action(QStringLiteral("view.fit"))->isEnabled());
 
 		// A real right click pops the menu up; Rotate in it rotates K1.

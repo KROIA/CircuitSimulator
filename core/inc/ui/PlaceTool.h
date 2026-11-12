@@ -1,0 +1,92 @@
+// @file PlaceTool.h
+// @brief The place tool (05-editor-architecture, section 4; T-042; web app ghost and place): a ghost of the part
+// follows the mouse, a click places it through edit.place. Also the part actions of the Insert tab and the part
+// shortcuts (D-039 Q5).
+#pragma once
+
+#include "model/Project.h"
+#include "ui/ActionHub.h"
+#include "ui/SheetTool.h"
+#include <QKeySequence>
+#include <QPoint>
+#include <QUuid>
+#include <map>
+#include <vector>
+
+class QAction;
+
+namespace CircuitSimulator
+{
+	// Armed with a definition (setDefinition, the command tool.place {definition}); edit mode only.
+	// - A ghost of the part at 50 % opacity, in the selection colour, follows the mouse snapped to the grid.
+	// - R turns the ghost clockwise by 90 degrees (the view claims R from the window's edit.rotate shortcut).
+	// - A left click runs edit.place with the definition, the grid point and the rotation: the part gets its tag
+	//   (K1, K2, ...), a definition of a library is embedded, a wire under a pin is split (all edit.place, T-038).
+	//   The placed part becomes the selection; the tool stays armed for the next one.
+	// - Esc or a right click returns to the select tool (tool.select), as the web app does.
+	class CIRCUIT_SIMULATOR_API PlaceTool : public SheetTool
+	{
+	public:
+		static constexpr double kGhostOpacity = 0.5;
+
+		explicit PlaceTool(ActionHub& hub);
+
+		// Arms the tool with a definition of the session's project, else of one of its libraries, given by id or
+		// English name (as edit.place takes it). Keeps the ghost's rotation. False when there is no such definition.
+		bool setDefinition(const QString& definition);
+		QUuid definition() const { return m_definition; }
+		// Rotation of the ghost and of the next part, in degrees clockwise.
+		int rotation() const { return m_rotation; }
+		// Grid point of the ghost; shown once the mouse moved over the view (or was there on activation).
+		QPoint ghostPosition() const { return m_position; }
+		bool ghostVisible() const { return m_visible; }
+
+		void activate(SheetView& view) override;
+		void deactivate(SheetView& view) override;
+		bool mousePress(SheetView& view, QMouseEvent* event) override;
+		bool mouseMove(SheetView& view, QMouseEvent* event) override;
+		bool mouseRelease(SheetView& view, QMouseEvent* event) override;
+		bool keyPress(SheetView& view, QKeyEvent* event) override;
+		bool shortcutOverride(SheetView& view, QKeyEvent* event) override;
+		void paintOverlay(const SheetView& view, QPainter& painter) const override;
+		QCursor cursor() const override;
+		QString statusHint() const override;
+
+		// The default part shortcuts of the web app (D-039 Q5), keyed by the definition id of the standard library:
+		// 1 DC supply, 2 pushbutton NO, 3 pushbutton NC, 4 switch NO, 5 switch NC, 6 coil, 7 aux contact NO, 8 aux
+		// contact NC, 9 timer on-delay, 0 timer off-delay, G mains 3/N/PE, E earth, T transformer 1~, Q main switch
+		// 3-pole, K main contacts 3-pole, L lamp, M motor DC / 1~, D motor 3~ Y/Delta. The shortcut settings (T-052)
+		// make them editable.
+		static const std::map<QUuid, QKeySequence>& defaultPartShortcuts();
+
+		// One action per part definition of `library`, in Insert-tab order: grouped by category in the web app's
+		// order (sources, transformers, manual controls, contactors and timers, loads; others after them by name),
+		// within a category in the web app's order. Object name "tool.place.<definition id without braces>", text
+		// the part name in the UI language, icon a thumbnail of its symbol (renderThumbnail, in the dark or light
+		// theme as the palette is), shortcut from defaultPartShortcuts. A trigger runs tool.place {definition}. Each
+		// action is enabled while tool.place is. `category` is the shown category name.
+		struct PartAction
+		{
+			QString category;
+			QAction* action = nullptr;
+		};
+		static std::vector<PartAction> createPartActions(ActionHub& hub, const Project& library, QObject* parent);
+
+	private:
+		const Definition* findDefinition(const QString& text) const;
+		void buildGhost(const Definition& definition);
+		bool active() const;
+		void leave();
+
+		ActionHub& m_hub;
+		QUuid m_definition;
+		QString m_name;		// shown in the status hint
+		int m_rotation = 0;
+		QPoint m_position;
+		bool m_visible = false;
+		Project m_ghost;	// the definition and a block with one instance of it at the origin
+		QUuid m_ghostBlock;
+		Id m_ghostSheet = 0;
+		Id m_ghostInstance = 0;
+	};
+}

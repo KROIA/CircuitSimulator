@@ -1,0 +1,328 @@
+// @file PlaceTool.cpp
+// @brief PlaceTool: the ghost, R to turn it, a click runs edit.place; the part actions and shortcuts of the
+// Insert tab.
+#include "ui/PlaceTool.h"
+#include "render/HitTest.h"
+#include "render/SheetRenderer.h"
+#include "render/Theme.h"
+#include "ui/SheetView.h"
+#include <QAction>
+#include <QApplication>
+#include <QCoreApplication>
+#include <QKeyEvent>
+#include <QLocale>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPalette>
+#include <QPixmap>
+#include <algorithm>
+#include <cmath>
+#include <tuple>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		constexpr int kThumbnailPixels = 64;	// icon source; the ribbon scales it down
+
+		QString text(const char* source)
+		{
+			return QCoreApplication::translate("CircuitSimulator::PlaceTool", source);
+		}
+
+		QString language()
+		{
+			return QLocale().name().section(QLatin1Char('_'), 0, 0);
+		}
+
+		QPoint rounded(const QPointF& p)
+		{
+			return QPoint(int(std::lround(p.x())), int(std::lround(p.y())));
+		}
+
+		// A definition by id text, else by English name (as edit.place resolves it).
+		const Definition* lookUp(const Project& project, const QString& text)
+		{
+			if (const Definition* byId = project.definition(QUuid::fromString(text)))
+				return byId;
+			for (const auto& entry : project.definitions())
+				if (entry.second.name.count(QStringLiteral("en")) && entry.second.name.at(QStringLiteral("en")) == text)
+					return &entry.second;
+			return nullptr;
+		}
+
+		// The standard library's parts in the web app's order (DEFS) with their keys (D-039 Q5); "" = no key.
+		struct StandardPart
+		{
+			const char* id;
+			const char* key;
+		};
+		const StandardPart kStandardParts[] = {
+			{ "c1cc93bc-a863-5e40-8b0c-f91219ff4e77", "G" },	// Mains 3/N/PE 400/230 V
+			{ "6dc0010d-51ae-5bce-aec9-c01012c95513", "" },		// Mains 1/N/PE 230 V
+			{ "4b09b051-b238-513a-9539-39ffd9d43662", "1" },	// DC supply
+			{ "1be89187-d939-5169-a9ab-1d018ad736dc", "E" },	// Earth (PE)
+			{ "59b8945e-17c0-5504-be7e-dd1d3464339c", "T" },	// Transformer 1~
+			{ "64ef16b6-7f75-5bf7-b07d-1c78edd387d9", "" },		// Transformer 3~ (Yyn)
+			{ "bcdeff93-a58a-5773-b4ca-d4e99aea198d", "2" },	// Pushbutton NO
+			{ "2a000b75-15d1-56ee-8396-ded8e8cd261c", "3" },	// Pushbutton NC
+			{ "bdd1aa7c-137c-518e-b17d-21b73daf42ed", "4" },	// Switch NO
+			{ "88e1b01f-f84b-5280-be7b-db0183fbe504", "5" },	// Switch NC
+			{ "fc8faa10-c7b8-58e7-84ba-8a8474c8dec3", "Q" },	// Main switch 3-pole
+			{ "1410d0ad-08bc-54da-8118-09f866f5b249", "6" },	// Contactor / relay coil
+			{ "0851a98f-c79d-5ff2-881b-035d11a1f750", "7" },	// Aux contact NO
+			{ "f318a0dd-2d56-5007-ae2b-c5bc2a3a8a3c", "8" },	// Aux contact NC
+			{ "b15eef73-2555-50d4-baba-d04c7acce62d", "K" },	// Main contacts 3-pole
+			{ "f415e688-4179-578d-88d0-9e22a1376eae", "9" },	// Timer on-delay
+			{ "7e1600ed-9992-55f5-90c0-1c4b8afb030c", "0" },	// Timer off-delay
+			{ "76be6b17-8096-53d4-bd53-6a2a5777b27a", "L" },	// Lamp
+			{ "bec06456-8384-5d27-a455-ed51c254350a", "M" },	// Motor DC / 1~
+			{ "e5cfa0ec-cd41-5d40-a2e9-9b1d889a97eb", "" },		// Motor 3~ (U V W)
+			{ "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e", "D" },	// Motor 3~ Y/Delta (6 terminals)
+		};
+		const char* const kCategoryOrder[] = { "sources", "transformers", "manualControls", "contactorsTimers", "loads" };
+
+		int rankOf(const QUuid& id)
+		{
+			const auto found = std::find_if(std::begin(kStandardParts), std::end(kStandardParts),
+											[&id](const StandardPart& part) { return QUuid::fromString(QLatin1String(part.id)) == id; });
+			return int(found - std::begin(kStandardParts));	// unknown: after all known ones
+		}
+
+		int categoryRankOf(const QString& category)
+		{
+			const auto found = std::find_if(std::begin(kCategoryOrder), std::end(kCategoryOrder),
+											[&category](const char* key) { return category == QLatin1String(key); });
+			return int(found - std::begin(kCategoryOrder));
+		}
+	}
+
+	PlaceTool::PlaceTool(ActionHub& hub)
+		: m_hub(hub)
+	{}
+
+	bool PlaceTool::active() const
+	{
+		return !m_hub.session().context().simulating() && !m_definition.isNull();
+	}
+
+	const Definition* PlaceTool::findDefinition(const QString& definition) const
+	{
+		const CommandContext& context = m_hub.session().context();
+		if (const Definition* own = lookUp(context.project, definition))
+			return own;
+		for (const Project& library : context.libraries)
+			if (const Definition* found = lookUp(library, definition))
+				return found;
+		return nullptr;
+	}
+
+	bool PlaceTool::setDefinition(const QString& definition)
+	{
+		const Definition* found = findDefinition(definition);
+		if (!found || found->kind() != Definition::Kind::Part)
+			return false;
+		m_definition = found->id();
+		m_name = localized(found->name, language());
+		buildGhost(*found);
+		return true;
+	}
+
+	void PlaceTool::buildGhost(const Definition& definition)
+	{
+		m_ghost = Project();
+		m_ghost.addDefinition(definition);
+		Definition block(Definition::Kind::Block);
+		m_ghostSheet = block.addSheet(QStringLiteral("ghost"));
+		Instance instance;
+		instance.definition = definition.id();
+		instance.rotation = m_rotation;
+		m_ghostInstance = block.addInstance(m_ghostSheet, instance);
+		m_ghostBlock = block.id();
+		m_ghost.root = m_ghostBlock;
+		m_ghost.addDefinition(block);
+	}
+
+	void PlaceTool::activate(SheetView& view)
+	{
+		view.setFocus(Qt::OtherFocusReason);	// R and Esc reach the view, not the ribbon
+		const QPoint mouse = view.mapFromGlobal(QCursor::pos());
+		m_visible = view.rect().contains(mouse);
+		if (m_visible)
+			m_position = rounded(view.toGrid(mouse));
+	}
+
+	void PlaceTool::deactivate(SheetView& view)
+	{
+		CS_UNUSED(view);
+		m_rotation = 0;	// the web app keeps the turn only while switching between parts
+		m_visible = false;
+		if (const Definition* definition = m_ghost.definition(m_definition))
+			buildGhost(Definition(*definition));
+	}
+
+	void PlaceTool::leave()
+	{
+		m_hub.run(QStringLiteral("tool.select"));	// replaces this tool; nothing may follow
+	}
+
+	bool PlaceTool::mousePress(SheetView& view, QMouseEvent* event)
+	{
+		if (!active())
+			return false;
+		if (event->button() == Qt::RightButton)
+		{
+			event->accept();	// leaves on release, so the release does not reach the select tool
+			return true;
+		}
+		if (event->button() != Qt::LeftButton)
+			return false;
+		event->accept();
+		m_position = rounded(view.toGrid(event->position()));
+		m_visible = true;
+		const CommandResult result = m_hub.run(QStringLiteral("edit.place"), { { "definition", m_definition.toString(QUuid::WithoutBraces) },
+																			   { "x", m_position.x() },
+																			   { "y", m_position.y() },
+																			   { "rotation", m_rotation } });
+		if (result.ok)
+			m_hub.session().setSelection({ Id(result.data.toULongLong()) });
+		view.update();
+		return true;
+	}
+
+	bool PlaceTool::mouseMove(SheetView& view, QMouseEvent* event)
+	{
+		if (!active())
+			return false;
+		const QPoint position = rounded(view.toGrid(event->position()));
+		if (position != m_position || !m_visible)
+		{
+			m_position = position;
+			m_visible = true;
+			view.update();
+		}
+		event->accept();
+		return true;
+	}
+
+	bool PlaceTool::mouseRelease(SheetView& view, QMouseEvent* event)
+	{
+		CS_UNUSED(view);
+		if (!active())
+			return false;
+		event->accept();
+		if (event->button() == Qt::RightButton)
+		{
+			leave();
+			return true;
+		}
+		return event->button() == Qt::LeftButton;
+	}
+
+	bool PlaceTool::shortcutOverride(SheetView& view, QKeyEvent* event)
+	{
+		CS_UNUSED(view);
+		if (!active() || event->modifiers() != Qt::NoModifier)
+			return false;
+		return event->key() == Qt::Key_R || event->key() == Qt::Key_Escape;
+	}
+
+	bool PlaceTool::keyPress(SheetView& view, QKeyEvent* event)
+	{
+		if (!shortcutOverride(view, event))
+			return false;
+		event->accept();
+		if (event->key() == Qt::Key_Escape)
+		{
+			leave();
+			return true;
+		}
+		m_rotation = (m_rotation + 90) % 360;
+		if (const Definition* definition = m_ghost.definition(m_definition))
+			buildGhost(Definition(*definition));
+		view.toolStateChanged();
+		view.update();
+		return true;
+	}
+
+	void PlaceTool::paintOverlay(const SheetView& view, QPainter& painter) const
+	{
+		const Definition* block = m_ghost.definition(m_ghostBlock);
+		const Instance* instance = block ? block->instance(m_ghostInstance) : nullptr;
+		if (!active() || !m_visible || !instance)
+			return;
+		// The web app draws the ghost in the selection colour at half opacity.
+		Theme theme = Theme::get(view.theme());
+		theme.bg = Qt::transparent;
+		theme.showGrid = false;
+		theme.ink = theme.sel;
+		theme.label = theme.sel;
+		painter.save();
+		painter.translate(QPointF(m_position));
+		painter.setOpacity(kGhostOpacity);
+		SheetRenderer renderer(m_ghost, *block, m_ghostSheet, theme);
+		renderer.setGridVisible(false);
+		renderer.setTextsVisible(view.zoom() >= SheetView::kTextMinZoom);
+		renderer.paint(painter, instanceBounds(m_ghost, *instance).adjusted(-1, -1, 1, 1));
+		painter.restore();
+	}
+
+	QCursor PlaceTool::cursor() const
+	{
+		return QCursor(Qt::CrossCursor);
+	}
+
+	QString PlaceTool::statusHint() const
+	{
+		return text("Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop").arg(m_name).arg(m_rotation);
+	}
+
+	const std::map<QUuid, QKeySequence>& PlaceTool::defaultPartShortcuts()
+	{
+		static const std::map<QUuid, QKeySequence> shortcuts = []() {
+			std::map<QUuid, QKeySequence> keys;
+			for (const StandardPart& part : kStandardParts)
+				if (*part.key)
+					keys.emplace(QUuid::fromString(QLatin1String(part.id)), QKeySequence(QString::fromLatin1(part.key)));
+			return keys;
+		}();
+		return shortcuts;
+	}
+
+	std::vector<PlaceTool::PartAction> PlaceTool::createPartActions(ActionHub& hub, const Project& library, QObject* parent)
+	{
+		std::vector<const Definition*> parts;
+		for (const auto& entry : library.definitions())
+			if (entry.second.kind() == Definition::Kind::Part)
+				parts.push_back(&entry.second);
+		const QString shown = language();
+		std::stable_sort(parts.begin(), parts.end(), [&shown](const Definition* a, const Definition* b) {
+			return std::make_tuple(categoryRankOf(a->category), a->category, rankOf(a->id()), localized(a->name, shown))
+				   < std::make_tuple(categoryRankOf(b->category), b->category, rankOf(b->id()), localized(b->name, shown));
+		});
+
+		const Theme& theme = Theme::get(QApplication::palette().color(QPalette::Window).lightness() < 128 ? Theme::Kind::Dark : Theme::Kind::Light);
+		QAction* place = hub.action(QStringLiteral("tool.place"));
+		std::vector<PartAction> actions;
+		for (const Definition* part : parts)
+		{
+			const QString id = part->id().toString(QUuid::WithoutBraces);
+			QAction* action = new QAction(QIcon(QPixmap::fromImage(renderThumbnail(*part, QSize(kThumbnailPixels, kThumbnailPixels), theme))),
+										  localized(part->name, shown), parent);
+			action->setObjectName(QStringLiteral("tool.place.") + id);
+			const auto shortcut = defaultPartShortcuts().find(part->id());
+			if (shortcut != defaultPartShortcuts().end())
+				action->setShortcut(shortcut->second);
+			action->setToolTip(text("Place: %1").arg(action->text()));
+			action->setStatusTip(action->toolTip());
+			QObject::connect(action, &QAction::triggered, &hub, [&hub, id]() { hub.run(QStringLiteral("tool.place"), { { "definition", id } }); });
+			if (place)
+			{
+				action->setEnabled(place->isEnabled());
+				QObject::connect(place, &QAction::changed, action, [action, place]() { action->setEnabled(place->isEnabled()); });
+			}
+			actions.push_back({ localized(part->categoryName, shown), action });
+		}
+		return actions;
+	}
+}

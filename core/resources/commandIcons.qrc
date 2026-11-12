@@ -9,9 +9,13 @@
         <file>icons/commands/edit.rotate.svg</file>
         <file>icons/commands/edit.undo.svg</file>
         <file>icons/commands/erc.run.svg</file>
+        <file>icons/commands/file.close.svg</file>
         <file>icons/commands/file.example.svg</file>
+        <file>icons/commands/file.new.svg</file>
         <file>icons/commands/file.open.svg</file>
+        <file>icons/commands/file.openRecent.svg</file>
         <file>icons/commands/file.save.svg</file>
+        <file>icons/commands/file.saveAs.svg</file>
         <file>icons/commands/generic.svg</file>
         <file>icons/commands/help.about.svg</file>
         <file>icons/commands/project.setProperties.svg</file>

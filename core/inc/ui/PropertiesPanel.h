@@ -1,0 +1,96 @@
+// @file PropertiesPanel.h
+// @brief Content of the Properties panel (06-ui-layout section 3, `dock.properties`): the selected element's tag or
+// device binding, parameters by exposure, terminals, linked contacts and live values; sheet and project properties
+// when nothing is selected.
+#pragma once
+
+#include "commands/ProjectSession.h"
+#include <QPointer>
+#include <QWidget>
+#include <map>
+#include <memory>
+
+class QFormLayout;
+class QLabel;
+class QScrollArea;
+
+namespace CircuitSimulator
+{
+	// Shows what the session's selection names in the current block and edits it through commands, one command (one
+	// undo step) per edit:
+	//   tag of the device (parts that drive one)                edit.setTag
+	//   "Bound to" of a follower (a part without a tag letter    edit.bindDevice
+	//     whose action follows the device, e.g. an aux contact)
+	//   parameter (editable; read-only ones are disabled,       edit.setParameter
+	//     hidden ones are not shown)
+	//   terminal designation override (empty = automatic)       edit.setTerminal
+	//   project title and author (nothing selected)             project.setProperties
+	// Number entry goes through parseQuantity with the parameter's unit (SI prefixes, decimal comma or point); a value
+	// outside the declared range is refused here. A refused edit shows its reason in `properties.message` and the
+	// field returns to the model's value.
+	// The form is rebuilt (queued, coalesced) on selectionChanged, documentChanged and modeChanged. While simulating
+	// the editors are disabled and a live section shows the part's signals and pin potentials; framePublished only
+	// sets the texts of those labels.
+	//
+	// Object names (GUI tests, 06 section 7):
+	//   properties                       this panel
+	//   properties.title                 heading: part name, "Sheet", "Wire", or the selection count
+	//   properties.message               reason of the last refused edit; empty otherwise
+	//   properties.tag                   QLineEdit, device tag
+	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
+	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit
+	//   properties.terminal.<pin name>   QLineEdit, the pin's designation
+	//   properties.linked.<instance id>  QPushButton chip of an instance bound to the same device; a click selects it
+	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
+	//   properties.live.pin.<pin name>   QLabel, live potential of a pin (simulation only)
+	//   properties.sheet.name            QLineEdit (read-only), name of the current sheet
+	//   properties.project.title         QLineEdit, project title
+	//   properties.project.author        QLineEdit, project author
+	class CIRCUIT_SIMULATOR_API PropertiesPanel : public QWidget
+	{
+		Q_OBJECT
+	public:
+		explicit PropertiesPanel(ProjectSession& session, QWidget* parent = nullptr);
+		~PropertiesPanel() override;
+
+		// Builds the form now (a queued rebuild is dropped).
+		void rebuild();
+		// Focuses and selects the tag field, else the "Bound to" combo (double-click on a part, T-041). False when the
+		// shown element has neither.
+		bool focusTag();
+
+	private:
+		struct Live;
+
+		void scheduleRebuild();
+		void build(QFormLayout* form);
+		void buildNothingSelected(QFormLayout* form);
+		void buildInstance(QFormLayout* form, const Definition& block, const Instance& instance);
+		void addParameterRow(QFormLayout* form, const Instance& instance, const ParameterDecl& parameter, const QString& language);
+		void buildLive(QFormLayout* form, const Definition& block, const Instance& instance);
+		void updateLive();
+		void setFrame(const std::shared_ptr<const Frame>& frame);
+
+		// Runs a command; on failure shows its reason and rebuilds (the fields return to the model).
+		bool edit(const QString& id, const QVariantMap& arguments);
+		void refuse(const QString& message);
+		// The refusal text: MessagesPanel::messageText of the first diagnostic.
+		QString messageOf(const CommandResult& result) const;
+		// Parses and checks a typed number of `parameter`, then sets it; refuses a bad entry.
+		void commitNumber(Id instance, const ParameterDecl& parameter, const QString& text);
+		void commitParameter(Id instance, const QString& key, const QVariant& value);
+		// The editor list: disabled while simulating.
+		void addEditor(QWidget* editor);
+
+		ProjectSession& m_session;
+		QLabel* m_title = nullptr;
+		QLabel* m_message = nullptr;
+		QScrollArea* m_scroll = nullptr;
+		QPointer<QWidget> m_tagField;	// tag edit or bound-to combo of the shown element
+		std::vector<QPointer<QWidget>> m_editors;
+		std::unique_ptr<Live> m_live;
+		std::shared_ptr<const Frame> m_frame;	// latest frame while simulating
+		bool m_liveWaitsForFrame = false;	// simulating, a part shown, no frame yet
+		bool m_rebuildPending = false;
+	};
+}

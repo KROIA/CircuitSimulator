@@ -36,6 +36,13 @@ namespace CircuitSimulator
 		return false;
 	}
 
+	bool SheetTool::mouseDoubleClick(SheetView& view, QMouseEvent* event)
+	{
+		CS_UNUSED(view);
+		CS_UNUSED(event);
+		return false;
+	}
+
 	bool SheetTool::keyPress(SheetView& view, QKeyEvent* event)
 	{
 		CS_UNUSED(view);
@@ -44,6 +51,13 @@ namespace CircuitSimulator
 	}
 
 	bool SheetTool::keyRelease(SheetView& view, QKeyEvent* event)
+	{
+		CS_UNUSED(view);
+		CS_UNUSED(event);
+		return false;
+	}
+
+	bool SheetTool::shortcutOverride(SheetView& view, QKeyEvent* event)
 	{
 		CS_UNUSED(view);
 		CS_UNUSED(event);

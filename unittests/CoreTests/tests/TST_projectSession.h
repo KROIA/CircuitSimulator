@@ -52,6 +52,7 @@ public:
 		ADD_TEST(TST_projectSession::threadedFramesOnSessionThread);
 		ADD_TEST(TST_projectSession::startPublishesFirstFrame);
 		ADD_TEST(TST_projectSession::commandMetadata);
+		ADD_TEST(TST_projectSession::selectionChangedByCommands);
 	}
 
 private:
@@ -347,6 +348,41 @@ private:
 		TEST_ASSERT(start && start->defaultShortcut == QKeySequence(Qt::Key_Space));
 		const CommandInfo* query = session.registry().info(QStringLiteral("query.speed"));
 		TEST_ASSERT(query && query->defaultShortcut.isEmpty() && query->icon.isEmpty());
+	}
+
+	// T-045: a command that drops selected ids (edit.delete, undo, redo, file.open) emits selectionChanged; one that
+	// keeps the selection does not.
+	TEST_FUNCTION(selectionChangedByCommands)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		int changes = 0;
+		QObject::connect(&session, &ProjectSession::selectionChanged, [&changes]() { ++changes; });
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_COMPARE(changes, 0);	// nothing was selected
+		const CommandResult placed = session.run(QStringLiteral("edit.place"), { { "definition", "Lamp" }, { "x", 40 }, { "y", 10 } });
+		TEST_ASSERT(placed.ok);
+		const Id lamp = Id(placed.data.toULongLong());
+		session.setSelection({ lamp });
+		TEST_COMPARE(changes, 1);
+
+		TEST_ASSERT(session.run(QStringLiteral("edit.setParameter"), { { "key", "ratedVoltage" }, { "value", 230.0 } }).ok);
+		TEST_COMPARE(changes, 1);
+		TEST_ASSERT(session.run(QStringLiteral("edit.delete")).ok);
+		TEST_ASSERT(session.context().selection.empty());
+		TEST_COMPARE(changes, 2);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);	// the lamp is back, not selected
+		TEST_COMPARE(changes, 2);
+
+		session.setSelection({ lamp });
+		TEST_COMPARE(changes, 3);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);	// undoes setParameter: the lamp stays
+		TEST_COMPARE(changes, 3);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);	// undoes the place: the id goes
+		TEST_ASSERT(session.context().selection.empty());
+		TEST_COMPARE(changes, 4);
 	}
 };
 

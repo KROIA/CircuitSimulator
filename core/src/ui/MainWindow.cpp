@@ -2,27 +2,27 @@
 // @brief MainWindow: window commands, panels, ribbon on the action hub, session wiring, mode status and title.
 #include "ui/MainWindow.h"
 #include "ui/AboutDialog.h"
+#include "ui/FileWorkflow.h"
+#include "ui/MessagesPanel.h"
+#include "ui/PropertiesPanel.h"
 #include "ui/SheetView.h"
+#include "ui/StatusBar.h"
+#include "file/ProjectFile.h"
 #include "RibbonWidget.h"
 #include <QAction>
 #include <QApplication>
-#include <QDir>
 #include <QDockWidget>
-#include <QFileDialog>
-#include <QFileInfo>
 #include <QLabel>
-#include <QLocale>
 #include <QStatusBar>
 #include <QToolBar>
-#include <tuple>
 #include <utility>
 
 namespace CircuitSimulator
 {
 	namespace
 	{
-		constexpr int kMessageTimeout = 15000;	// ms a failure stays in the status bar
-		constexpr int kShownFindings = 3;		// ERC lines shown in the status bar
+		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
+		const char* const kStandardLibrary = ":/library/electrical-basics.csim";
 
 		using Type = ArgumentInfo::Type;
 
@@ -46,6 +46,10 @@ namespace CircuitSimulator
 		m_session = new ProjectSession(this);
 		m_session->setThreaded(true);
 		m_operateTool = std::make_unique<OperateTool>(*m_session);
+		Project library;
+		Diagnostic problem;
+		if (loadProject(QString::fromLatin1(kStandardLibrary), library, problem))
+			m_session->addLibrary(library);
 
 		m_view = new SheetView(1, this);
 		m_view->setSession(m_session);
@@ -54,36 +58,52 @@ namespace CircuitSimulator
 		addPanel(QStringLiteral("library"), tr("Library"), Qt::LeftDockWidgetArea);
 		addPanel(QStringLiteral("properties"), tr("Properties"), Qt::RightDockWidgetArea);
 		addPanel(QStringLiteral("messages"), tr("Messages"), Qt::BottomDockWidgetArea);
+		QDockWidget* properties = m_panels.at(QStringLiteral("properties"));
+		delete properties->widget();
+		m_properties = new PropertiesPanel(*m_session, properties);
+		properties->setWidget(m_properties);
+		QDockWidget* messagesDock = m_panels.at(QStringLiteral("messages"));
+		delete messagesDock->widget();
+		m_messages = new MessagesPanel(*m_session, messagesDock);
+		m_messages->setView(m_view);
+		messagesDock->setWidget(m_messages);
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
+		m_files = new FileWorkflow(*this, *m_session, *m_hub);
+		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() { m_view->setSession(m_session); });	// fits the new sheet
+		connect(m_files, &FileWorkflow::failed, this, &MainWindow::showFailure);
+		m_selectTool = std::make_unique<SelectTool>(*m_hub);
+		m_wireTool = std::make_unique<WireTool>(*m_hub);
+		m_placeTool = std::make_unique<PlaceTool>(*m_hub);
 		setUpActions();
 		createRibbon();
-		m_selectTool = std::make_unique<SelectTool>(*m_hub);
-		connect(m_view, &SheetView::statusHintChanged, this, [this](const QString& hint) { statusBar()->showMessage(hint); });
 		m_view->setTool(m_selectTool.get());
+		connect(m_view, &SheetView::elementActivated, this, [this]() { showProperties(); });
 
-		m_modeLabel = new QLabel(this);
-		m_modeLabel->setObjectName("statusBar.mode");
-		statusBar()->addPermanentWidget(m_modeLabel);
+		m_status = new StatusBar(*m_session, *m_view, this);
+		setStatusBar(m_status);
+		connect(m_messages, &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
+		connect(m_status, &StatusBar::messagesRequested, this, [this]() { showMessages(); });
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
 		connect(m_session, &ProjectSession::commandFinished, this, [this]() { updateMode(); });	// pause, open
-		connect(m_session, &ProjectSession::documentChanged, this, [this]() { updateTitle(); });
-		connect(m_session, &ProjectSession::cleanChanged, this, [this](bool clean) { setWindowModified(!clean); });
 		connect(m_hub, &ActionHub::commandFailed, this, [this](const QString& id, const CommandResult& result) {
 			QAction* failed = m_hub->action(id);
-			showFailure(tr("%1 failed").arg(failed ? failed->text() : id), result);
+			showFailure(tr("%1 failed").arg(failed ? failed->text() : id), id, result);
+			if (id == QLatin1String("sim.start"))
+				showMessages();	// compile errors keep the project in edit mode (D1)
 		});
 		updateMode();
-		updateTitle();
 		statusBar()->showMessage(tr("Open a project, or an example from the File tab."));
 	}
 
 	MainWindow::~MainWindow()
 	{
 		m_view->setTool(nullptr);	// the operate tool goes before the view
-		// The hub's conditions read the session, which as the first child is deleted first; panels hidden while
-		// being deleted must not refresh it then.
+		// The hub's conditions and the file workflow read the session, which as the first child is deleted first;
+		// panels hidden while being deleted must not refresh it then.
+		delete m_files;
+		m_files = nullptr;
 		delete m_hub;
 		m_hub = nullptr;
 	}
@@ -149,15 +169,32 @@ namespace CircuitSimulator
 						 m_view->setTool(m_selectTool.get());
 						 return success();
 					 });
-		// The other tools come with T-042 (wire) and T-043 (bind); until then they are disabled.
-		const std::tuple<const char*, const char*, const char*, Qt::Key> tools[] = {
-			{ "tool.wire", "Wire", "Draws wires.", Qt::Key_W },
-			{ "tool.bind", "Bind", "Binds contacts to a device.", Qt::Key_B },
-		};
-		for (const auto& [id, title, description, key] : tools)
-			registry.add({ QString::fromLatin1(id), QString::fromLatin1(description), {}, CommandFlag::EditMode, QString::fromLatin1(title), QKeySequence(key),
-						   iconPath(id) },
-						 [](const CommandContext&) { return false; }, [](CommandContext&, const QVariantMap&) { return success(); });
+		registry.add({ QStringLiteral("tool.wire"), QStringLiteral("Draws wires."), {}, CommandFlag::EditMode, QStringLiteral("Wire"), QKeySequence(Qt::Key_W),
+					   iconPath("tool.wire") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 m_view->setTool(m_wireTool.get());
+						 return success();
+					 });
+		registry.add({ QStringLiteral("tool.place"), QStringLiteral("Places parts of a definition (id or English name) with the mouse."),
+					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") } }, CommandFlag::EditMode,
+					   QStringLiteral("Place Part"), {}, iconPath("tool.place") },
+					 {}, [this](CommandContext&, const QVariantMap& args) {
+						 const QString definition = args.value(QStringLiteral("definition")).toString();
+						 if (!m_placeTool->setDefinition(definition))
+						 {
+							 CommandResult unknown;
+							 unknown.ok = false;
+							 unknown.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.unknownDefinition"), { definition }, {},
+															 Diagnostic::Source::Command });
+							 return unknown;
+						 }
+						 m_view->setTool(m_placeTool.get());
+						 return success();
+					 });
+		// The bind tool comes with T-043; until then it is disabled.
+		registry.add({ QStringLiteral("tool.bind"), QStringLiteral("Binds contacts to a device."), {}, CommandFlag::EditMode, QStringLiteral("Bind"),
+					   QKeySequence(Qt::Key_B), iconPath("tool.bind") },
+					 [](const CommandContext&) { return false; }, [](CommandContext&, const QVariantMap&) { return success(); });
 
 		registry.add({ QStringLiteral("help.about"), QStringLiteral("Shows the version and the licences."), {}, anyMode, QStringLiteral("About"), {},
 					   iconPath("help.about") },
@@ -174,12 +211,15 @@ namespace CircuitSimulator
 		const auto hasSelection = [this]() { return !m_session->context().selection.empty(); };
 		const auto runner = [this]() { return m_session->context().runner.get(); };
 
-		m_hub->setHandler(QStringLiteral("file.open"), [this](bool) { openWithDialog(); });
-		m_hub->setHandler(QStringLiteral("file.save"), [this](bool) { save(); });
-		m_hub->setEnabledCondition(QStringLiteral("file.save"), projectOpen);
 		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
 			m_hub->setEnabledCondition(QString::fromLatin1(id), hasSelection);
 		m_hub->setEnabledCondition(QStringLiteral("sim.start"), projectOpen);
+		m_hub->setEnabledCondition(QStringLiteral("tool.wire"), projectOpen);
+		m_hub->setEnabledCondition(QStringLiteral("tool.place"), projectOpen);
+		m_hub->setHandler(QStringLiteral("tool.place"), [this](bool) {	// without a part: the last one again
+			if (!m_placeTool->definition().isNull())
+				m_hub->run(QStringLiteral("tool.place"), { { "definition", m_placeTool->definition().toString(QUuid::WithoutBraces) } });
+		});
 		m_hub->setEnabledCondition(QStringLiteral("erc.run"), projectOpen);
 		m_hub->setHandler(QStringLiteral("erc.run"), [this](bool) { check(); });
 		// Pause is a toggle; only a threaded run can run on (sim.notThreaded).
@@ -203,8 +243,12 @@ namespace CircuitSimulator
 
 		// Shortcuts work while the ribbon tab of a button is hidden or another one is current.
 		addActions(m_hub->actions());
+		if (!m_session->context().libraries.empty())
+			m_partActions = PlaceTool::createPartActions(*m_hub, m_session->context().libraries.front(), this);
+		for (const PlaceTool::PartAction& part : m_partActions)
+			addAction(part.action);
 
-		// The examples are not commands (T-053 makes them "open as untitled copy").
+		// The examples are not commands; they open as untitled copies (FileWorkflow).
 		const QIcon example = ActionHub::iconFor(iconPath("file.example"));
 		m_latch = new QAction(example, tr("Latch"), this);
 		m_latch->setObjectName("file.example.latch");
@@ -236,7 +280,12 @@ namespace CircuitSimulator
 
 		// 06 section 2, with the groups that have commands so far.
 		RibbonTab* file = addTab(QStringLiteral("file"), tr("File"));
-		addButtons(new RibbonButtonGroup(tr("Project"), file), { "file.open", "file.save" });
+		RibbonButtonGroup* project = new RibbonButtonGroup(tr("Project"), file);
+		addButtons(project, { "file.new", "file.open" });
+		RibbonButton* recent = new RibbonButton(m_files->recentAction(), project);
+		recent->setObjectName(QStringLiteral("ribbon.") + m_files->recentAction()->objectName());
+		recent->setPopupMode(QToolButton::InstantPopup);
+		addButtons(project, { "file.save", "file.saveAs", "file.close" });
 		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
 		for (QAction* example : { m_latch, m_starDelta })
 			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());
@@ -248,7 +297,16 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Tools"), m_homeTab), { "tool.select", "tool.wire", "tool.bind" });
 		addButtons(new RibbonButtonGroup(tr("Arrange"), m_homeTab), { "edit.rotate", "edit.mirror" });
 
-		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));	// parts come with the library panel (T-044)
+		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));	// the standard library's parts, one group per category
+		RibbonButtonGroup* parts = nullptr;
+		QString category;
+		for (const PlaceTool::PartAction& part : m_partActions)
+		{
+			if (!parts || part.category != category)
+				parts = new RibbonButtonGroup(part.category, m_insertTab);
+			category = part.category;
+			(new RibbonButton(part.action, parts))->setObjectName(QStringLiteral("ribbon.") + part.action->objectName());
+		}
 
 		RibbonTab* view = addTab(QStringLiteral("view"), tr("View"));
 		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.zoomIn", "view.zoomOut" });
@@ -281,60 +339,28 @@ namespace CircuitSimulator
 
 	bool MainWindow::openProject(const QString& path)
 	{
-		const CommandResult result = m_session->run(QStringLiteral("file.open"), { { "path", path } });
-		if (!result.ok)
-		{
-			showFailure(tr("Could not open %1").arg(QDir::toNativeSeparators(path)), result);
-			return false;
-		}
-		m_view->setSession(m_session);	// fits the new sheet, also when the view has no size yet
-		statusBar()->showMessage(tr("Opened %1. Press Space or Start to simulate.").arg(QFileInfo(path).fileName()), kMessageTimeout);
-		return true;
-	}
-
-	void MainWindow::openWithDialog()
-	{
-		const QString path = QFileDialog::getOpenFileName(this, tr("Open Project"), QFileInfo(m_session->context().path).absolutePath(),
-														  tr("Circuit projects (*.csim);;All files (*)"));
-		if (!path.isEmpty())
-			openProject(path);
-	}
-
-	void MainWindow::save()
-	{
-		// A project that was never saved, or one opened from the resources (an example), asks for a file first.
-		QVariantMap arguments;
-		const QString current = m_session->context().path;
-		if (current.isEmpty() || current.startsWith(QLatin1Char(':')))
-		{
-			const QString path = QFileDialog::getSaveFileName(this, tr("Save Project"), QString(), tr("Circuit projects (*.csim)"));
-			if (path.isEmpty())
-				return;
-			arguments.insert(QStringLiteral("path"), path);
-		}
-		if (m_hub->run(QStringLiteral("file.save"), arguments).ok)
-			statusBar()->showMessage(tr("Saved %1.").arg(QDir::toNativeSeparators(m_session->context().path)), kMessageTimeout);
+		return m_files->open(path);
 	}
 
 	void MainWindow::check()
 	{
-		// Until the Messages panel shows them (T-047): the count and the first lines in the status bar.
 		const CommandResult result = m_hub->run(QStringLiteral("erc.run"));
 		if (!result.ok)
 			return;
-		const QStringList lines = result.data.toStringList();
-		if (lines.isEmpty())
+		m_messages->setCheckResults(result.diagnostics);
+		if (result.diagnostics.empty())
 			statusBar()->showMessage(tr("Check: no problems found."), kMessageTimeout);
 		else
-			statusBar()->showMessage(tr("Check: %n problem(s): %1", nullptr, int(lines.size())).arg(lines.mid(0, kShownFindings).join(QStringLiteral("; "))),
-									 kMessageTimeout);
+		{
+			statusBar()->showMessage(tr("Check: %n problem(s).", nullptr, int(result.diagnostics.size())), kMessageTimeout);
+			showMessages();
+		}
 	}
 
 	void MainWindow::updateMode()
 	{
 		const CommandContext& context = m_session->context();
 		const bool simulating = context.simulating();
-		const bool paused = simulating && context.runner->threaded() && !context.runner->running();
 
 		if (simulating)
 			m_view->setTool(m_operateTool.get());
@@ -347,25 +373,27 @@ namespace CircuitSimulator
 		m_ribbon->setTabVisible(m_insertTab, !simulating);
 		if (simulating)
 			m_ribbon->setCurrentTab(m_simulationTab);
-		m_modeLabel->setText(!simulating ? tr("Edit") : paused ? tr("Simulation (paused)") : tr("Simulation"));
 	}
 
-	void MainWindow::updateTitle()
+	void MainWindow::showFailure(const QString& what, const QString& command, const CommandResult& result)
 	{
-		const CommandContext& context = m_session->context();
-		const Definition* root = context.project.definition(context.project.root);
-		QString name = root ? localized(root->name, QLocale().name().section(QLatin1Char('_'), 0, 0)) : QString();
-		if (name.isEmpty() && !context.path.isEmpty())
-			name = QFileInfo(context.path).completeBaseName();
-		// "[*]" shows the modified mark (setWindowModified).
-		setWindowTitle(name.isEmpty() ? tr("Circuit Simulator") : tr("%1[*] - Circuit Simulator").arg(name));
+		m_messages->addFailure(command, result);
+		const QString first = result.diagnostics.empty() ? QString() : MessagesPanel::messageText(result.diagnostics.front());
+		statusBar()->showMessage(first.isEmpty() ? what : what + QStringLiteral(": ") + first, kMessageTimeout);
 	}
 
-	void MainWindow::showFailure(const QString& what, const CommandResult& result)
+	void MainWindow::showProperties()
 	{
-		QStringList lines;
-		for (const Diagnostic& diagnostic : result.diagnostics)
-			lines.append(diagnosticLine(diagnostic));
-		statusBar()->showMessage(lines.isEmpty() ? what : what + QStringLiteral(": ") + lines.join(QStringLiteral("; ")), kMessageTimeout);
+		QDockWidget* dock = m_panels.at(QStringLiteral("properties"));
+		dock->show();
+		dock->raise();
+		m_properties->focusTag();
+	}
+
+	void MainWindow::showMessages()
+	{
+		QDockWidget* dock = m_panels.at(QStringLiteral("messages"));
+		dock->show();
+		dock->raise();
 	}
 }

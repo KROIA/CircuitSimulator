@@ -95,7 +95,8 @@ private:
 		TEST_ASSERT_M(title.contains(localized(root->name, "en")) || title.contains(localized(root->name, "de")), "the title names the project");
 		TEST_ASSERT(start->isEnabled());
 
-		// A file that does not exist is refused and the project stays.
+		// A file that does not exist is refused (a message box) and the project stays.
+		UnitTest::Gui::onNextMessageBox(QStringLiteral("OK"));
 		TEST_ASSERT(!window.openProject(QStringLiteral("no/such/file.csim")));
 		TEST_COMPARE(window.windowTitle(), title);
 	}

@@ -168,6 +168,11 @@ namespace CircuitSimulator
 		emit statusHintChanged(m_tool->statusHint());
 	}
 
+	void SheetView::activateElement(Id element)
+	{
+		emit elementActivated(element);
+	}
+
 	void SheetView::setZoom(double zoom, const QPointF& anchor)
 	{
 		const QPointF fixed = toGrid(anchor);
@@ -217,6 +222,15 @@ namespace CircuitSimulator
 		}
 		update();
 		emit zoomChanged(m_zoom);
+	}
+
+	bool SheetView::centreOn(Id element)
+	{
+		const std::optional<QPointF> at = viewportPosition(element);
+		if (!at)
+			return false;
+		setOrigin(m_origin + (*at - QPointF(width(), height()) / 2) / pixelsPerGrid());
+		return true;
 	}
 
 	QPointF SheetView::toGrid(const QPointF& viewport) const
@@ -294,6 +308,16 @@ namespace CircuitSimulator
 			return 0;
 		const double tolerance = std::max(0.3, kHitTolerancePixels / pixelsPerGrid());
 		return CircuitSimulator::elementAt(*m_project, *definition, sheet(), toGrid(viewport), tolerance);
+	}
+
+	bool SheetView::event(QEvent* event)
+	{
+		if (event->type() == QEvent::ShortcutOverride && m_tool->shortcutOverride(*this, static_cast<QKeyEvent*>(event)))
+		{
+			event->accept();
+			return true;
+		}
+		return QWidget::event(event);
 	}
 
 	void SheetView::paintEvent(QPaintEvent* event)
@@ -381,6 +405,12 @@ namespace CircuitSimulator
 		}
 		if (!m_tool->mouseRelease(*this, event))
 			QWidget::mouseReleaseEvent(event);
+	}
+
+	void SheetView::mouseDoubleClickEvent(QMouseEvent* event)
+	{
+		if (event->button() == Qt::MiddleButton || !m_tool->mouseDoubleClick(*this, event))
+			mousePressEvent(event);	// as QWidget does: a press
 	}
 
 	void SheetView::wheelEvent(QWheelEvent* event)

@@ -11,6 +11,7 @@
 #include "tests/TST_edit.h"
 #include "tests/TST_editOperations.h"
 #include "tests/TST_file.h"
+#include "tests/TST_fileCommands.h"
 #include "tests/TST_includeRule.h"
 #include "tests/TST_library.h"
 #include "tests/TST_model.h"
