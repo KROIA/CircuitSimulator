@@ -20,6 +20,17 @@ namespace CircuitSimulator
 			transaction.refuse(QStringLiteral("edit.unknownDefinition"), { id.toString(QUuid::WithoutBraces) });
 		}
 
+		// A sheet of an unknown kind (T-069, 04 section 5) is not editable: true after refusing with
+		// edit.unsupportedSheet (sheet id, kind text).
+		bool refuseUnsupportedSheet(Transaction& transaction, const Definition& block, Id sheet)
+		{
+			const Sheet* target = block.sheet(sheet);
+			if (!target || target->kind == Sheet::Kind::Schematic)
+				return false;
+			transaction.refuse(QStringLiteral("edit.unsupportedSheet"), { QString::number(sheet), target->unknownKind() });
+			return true;
+		}
+
 		// The block to change; nullptr (refused with edit.unknownDefinition) when the project has no such definition.
 		Definition* edited(Transaction& transaction, const QUuid& block)
 		{
@@ -419,6 +430,8 @@ namespace CircuitSimulator
 			refuseUnknownElement(transaction, !target->sheet(sheet) ? sheet : instance.device());
 			return 0;
 		}
+		if (refuseUnsupportedSheet(transaction, *target, sheet))
+			return 0;
 		Instance added = instance;
 		if (placedDefinition->kind() == Definition::Kind::Part && placedDefinition->behaviour == Keys::kPort)
 		{
@@ -441,22 +454,35 @@ namespace CircuitSimulator
 		return id;
 	}
 
+	namespace
+	{
+		// embedDefinition; `withOrigin` false for a clipboard fragment, whose definitions keep the origin they have.
+		bool embed(Transaction& transaction, const Project& library, const QUuid& definition, bool withOrigin)
+		{
+			if (transaction.project().definition(definition))
+				return true;
+			const Definition* source = library.definition(definition);
+			if (!source)
+			{
+				refuseUnknownDefinition(transaction, definition);
+				return false;
+			}
+			Definition added = *source;
+			// T-069: a definition authored in the library remembers it; one the library embedded keeps its own origin.
+			if (withOrigin && added.origin.empty() && added.kind() != Definition::Kind::Unknown)
+				added.origin = DefinitionOrigin{ library.id, library.properties.title, added.revision, {} };
+			transaction.addDefinition(added);
+			for (const Sheet& s : source->sheets())
+				for (const Instance& i : s.instances())
+					if (library.definition(i.definition) && !embed(transaction, library, i.definition, withOrigin))
+						return false;
+			return true;
+		}
+	}
+
 	bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition)
 	{
-		if (transaction.project().definition(definition))
-			return true;
-		const Definition* source = library.definition(definition);
-		if (!source)
-		{
-			refuseUnknownDefinition(transaction, definition);
-			return false;
-		}
-		transaction.addDefinition(*source);
-		for (const Sheet& s : source->sheets())
-			for (const Instance& i : s.instances())
-				if (library.definition(i.definition) && !embedDefinition(transaction, library, i.definition))
-					return false;
-		return true;
+		return embed(transaction, library, definition, true);
 	}
 
 	std::vector<Id> pasteFragment(Transaction& transaction, const QUuid& block, Id sheet, const Project& fragment, const QPoint& offset)
@@ -469,7 +495,7 @@ namespace CircuitSimulator
 		}
 		const Sheet& content = source->sheets().front();
 		for (const Instance& instance : content.instances())
-			if (fragment.definition(instance.definition) && !embedDefinition(transaction, fragment, instance.definition))
+			if (fragment.definition(instance.definition) && !embed(transaction, fragment, instance.definition, false))
 				return {};
 		Definition* target = edited(transaction, block);
 		if (!target)
@@ -479,6 +505,8 @@ namespace CircuitSimulator
 			refuseUnknownElement(transaction, sheet);
 			return {};
 		}
+		if (refuseUnsupportedSheet(transaction, *target, sheet))
+			return {};
 		const Definition before = *target;
 		const Project& project = transaction.project();
 
@@ -605,6 +633,8 @@ namespace CircuitSimulator
 			refuseUnknownElement(transaction, sheet);
 			return 0;
 		}
+		if (refuseUnsupportedSheet(transaction, *target, sheet))
+			return 0;
 		return target->addWire(sheet, wire);
 	}
 

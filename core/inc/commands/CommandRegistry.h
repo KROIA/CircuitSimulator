@@ -65,6 +65,13 @@ namespace CircuitSimulator
 
 	// What commands act on. The CLI and tests set it through commands (file.open, sim.start); the UI from the
 	// focused view (M2).
+	// What file.save compares a definition with (T-069): its stamp and revision at the last load or save.
+	struct SavedDefinition
+	{
+		quint64 stamp = 0;	// 0 = changed since (a recovered autosave that differs from the project's file)
+		int revision = 1;
+	};
+
 	struct CommandContext
 	{
 		Project project;
@@ -82,6 +89,9 @@ namespace CircuitSimulator
 		QPoint cursor;				// grid point
 		std::vector<Project> libraries;	// sources edit.place takes a definition from that the project lacks
 		QByteArray clipboard;			// the fragment edit.copy and edit.cut made last; edit.paste without `fragment` pastes it
+		// Every definition of the project at the last file.open, file.new or save (T-069). file.save bumps the revision of
+		// each one listed here whose stamp differs, once per save; one added since is not listed and keeps its revision.
+		std::map<QUuid, SavedDefinition> saved;
 
 		bool simulating() const { return runner != nullptr; }
 	};
@@ -124,6 +134,8 @@ namespace CircuitSimulator
 
 	// Adds the M1 commands and queries:
 	//   file.open {path, untitled?}          file.save {path?}        file.saveAs {path}
+	//     (a save bumps the revision of every definition changed since the last load or save by one, T-069: to one more
+	//     than the higher of its current and its saved revision; not for a definition with an origin or of unknown kind)
 	//   file.new (root block with one sheet, new id, no file)            file.close (no project afterwards)
 	//   file.updateDefinitions {library} -> replaced definition ids (dev command, T-034)
 	//   edit.place {definition, x?, y?, rotation?, mirrored?, sheet?} -> instance id

@@ -26,6 +26,20 @@ namespace CircuitSimulator
 			}
 			return false;
 		}
+
+		// A sheet of an unknown kind (T-069) that `after` changed; 0 when none. Removing it is allowed.
+		Id changedUnknownSheet(const Definition& before, const Definition& after)
+		{
+			for (const Sheet& s : after.sheets())
+			{
+				if (s.kind == Sheet::Kind::Schematic)
+					continue;
+				const Sheet* old = before.sheet(s.id());
+				if (!old || !(*old == s))
+					return s.id();
+			}
+			return 0;
+		}
 	}
 
 	Definition* Transaction::edit(const QUuid& definition)
@@ -102,6 +116,19 @@ namespace CircuitSimulator
 				result.errors.push_back(error);
 			}
 		}
+		// A sheet of an unknown kind is not editable (04 section 5): nothing may change it, nor add one.
+		for (const auto& [id, before] : m_before)
+		{
+			if (const Id sheet = changedUnknownSheet(before, *m_project.definition(id)))
+			{
+				Diagnostic error;
+				error.code = QStringLiteral("edit.unsupportedSheet");
+				error.source = Diagnostic::Source::Edit;
+				error.arguments = { QString::number(sheet), m_project.definition(id)->sheet(sheet)->unknownKind() };
+				error.locations.push_back({ id, sheet });
+				result.errors.push_back(error);
+			}
+		}
 		if (!result.errors.empty())
 		{
 			rollBack();
@@ -115,9 +142,15 @@ namespace CircuitSimulator
 		result.project.removed = std::move(m_removed);
 		for (auto& [id, before] : m_before)
 		{
-			const Definition& after = *m_project.definition(id);
-			if (!(before == after))	// touched but not changed: no undo step
+			Definition& after = *m_project.definition(id);
+			if (before == after)	// touched but not changed: no undo step, and the stamp it had (file.save compares it)
+				after = std::move(before);
+			else
+			{
+				if (after.stamp() == before.stamp())	// only public fields changed
+					after.renewStamp();
 				result.changes.push_back({ std::move(before), after });
+			}
 		}
 		if (m_propertiesBefore && *m_propertiesBefore != m_project.properties)
 			result.project.properties = ProjectChange::Swap<ProjectProperties>{ *m_propertiesBefore, m_project.properties };

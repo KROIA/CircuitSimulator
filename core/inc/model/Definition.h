@@ -13,6 +13,9 @@
 // piece of a wire split by a placed pin) starts without extras.
 // Unknown kind (T-061, 04 section 5): a definition whose `kind` this app does not know keeps its whole JSON object in
 // `raw` and is written back unchanged. Only its id is read; it has no pins, sheets or devices and cannot be edited.
+// Identity (T-069, 04 sections 2 and 6): `revision` counts content changes (file.save bumps it), `changeNotes` describe
+// revisions, `origin` names the library a definition was embedded from. A sheet of an unknown kind (A14) is kept like
+// an unknown definition: raw JSON, id and name read, no content, not editable.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -231,7 +234,18 @@ namespace CircuitSimulator
 	class Sheet : public Element
 	{
 	public:
+		enum class Kind
+		{
+			Schematic,
+			Unknown	// placeholder of a newer kind (T-069, A14); the data is in `raw`, the sheet has no content
+		};
+
 		QString name;
+		Kind kind = Kind::Schematic;
+		QJsonObject raw;	// Kind::Unknown only: the sheet's JSON object as read
+
+		// The `kind` text of an unknown sheet, as in the file; empty for a schematic.
+		QString unknownKind() const { return kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
 
 		const std::vector<Instance>& instances() const { return m_instances; }
 		const std::vector<Wire>& wires() const { return m_wires; }
@@ -240,6 +254,26 @@ namespace CircuitSimulator
 		friend class Definition;
 		std::vector<Instance> m_instances;
 		std::vector<Wire> m_wires;
+	};
+
+	// A note on one revision of a definition (04 section 6), shown by the update dialog.
+	struct ChangeNote
+	{
+		int revision = 1;
+		LocalizedText text;
+		QJsonObject extra;	// unknown keys (T-022)
+	};
+
+	// The library a definition was embedded from (01 rule 4, 04 section 2): its id, its name and the definition's
+	// revision there. Never a path. Empty for a definition authored in this file.
+	struct DefinitionOrigin
+	{
+		QUuid library;
+		QString name;
+		int revision = 0;	// 0 = not known
+		QJsonObject extra;	// unknown keys (T-022)
+
+		bool empty() const { return library.isNull() && name.isEmpty() && revision == 0 && extra.isEmpty(); }
 	};
 
 	// A pin is addressed as (instance id, pin id) (rule 7).
@@ -292,6 +326,9 @@ namespace CircuitSimulator
 		std::vector<Resource> resources;	// embedded images; ids unique
 		QJsonObject extra;	// unknown keys (T-022), e.g. busTypes or variables of a newer version
 		QJsonObject raw;	// Kind::Unknown only: the definition's JSON object as read (T-061)
+		int revision = 1;	// content revision (04 section 6), >= 1; file.save bumps it for a changed definition
+		std::vector<ChangeNote> changeNotes;	// at most one per revision; written sorted by revision
+		DefinitionOrigin origin;				// empty = authored here
 
 		// The `kind` text of an unknown definition, as in the file; empty for a part or block.
 		QString unknownKind() const { return m_kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
@@ -310,8 +347,11 @@ namespace CircuitSimulator
 		// Content stamp (T-060): renewed by every member function that may change the definition, the non-const
 		// accessors included, and copied with it. Stamps are unique across all definitions of the process, so an
 		// equal stamp means equal pins, sheets and devices; the public fields (name, symbols, ...) do not renew it.
-		// Not part of operator==.
-		quint64 revision() const { return m_revision; }
+		// Not part of operator==. Transaction::commit renews it for a definition whose public fields changed, so a
+		// committed edit always gives a new stamp (file.save compares them, T-069). It is not the library `revision`
+		// above, which file.save, undo and redo set without renewing it.
+		quint64 stamp() const { return m_stamp; }
+		void renewStamp() { touch(); }
 
 		// The add functions return the new id, or 0 when the change is refused.
 		// `id` 0 takes the next number; any other id must not be in use in this definition.
@@ -319,6 +359,7 @@ namespace CircuitSimulator
 		Id addSheet(const QString& name, Id id = 0);		// block only
 		Id addDevice(const QString& tag, Id id = 0);		// block only
 		Id addWire(Id sheet, const Wire& wire, Id id = 0);
+		// addWire and addInstance are refused on a sheet of an unknown kind.
 		// Refused when the instance carries a device that is not in this block.
 		Id addInstance(Id sheet, const Instance& instance, Id id = 0);
 		// Removes a sheet (with its content), an instance, a wire, or a device no instance is bound to.
@@ -359,8 +400,8 @@ namespace CircuitSimulator
 		bool setTerminalOverride(const Project& project, PinRef pin, const QString& designation);
 
 	private:
-		static quint64 newRevision();
-		void touch() { m_revision = newRevision(); }
+		static quint64 newStamp();
+		void touch() { m_stamp = newStamp(); }
 		bool isUsed(Id id) const;
 		Id claim(Id id);
 
@@ -370,7 +411,7 @@ namespace CircuitSimulator
 		std::vector<PinDecl> m_pins;
 		std::vector<Sheet> m_sheets;
 		std::vector<Device> m_devices;
-		quint64 m_revision = newRevision();
+		quint64 m_stamp = newStamp();
 	};
 
 	// The pins of `definition` as its instances show them; the pins of a placed instance are always these.
@@ -445,15 +486,24 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const Sheet& a, const Sheet& b)
 	{
-		return a.id() == b.id() && a.name == b.name && a.instances() == b.instances() && a.wires() == b.wires() && a.extra == b.extra;
+		return a.id() == b.id() && a.name == b.name && a.kind == b.kind && a.raw == b.raw && a.instances() == b.instances() && a.wires() == b.wires()
+			&& a.extra == b.extra;
+	}
+	inline bool operator==(const ChangeNote& a, const ChangeNote& b)
+	{
+		return std::tie(a.revision, a.text, a.extra) == std::tie(b.revision, b.text, b.extra);
+	}
+	inline bool operator==(const DefinitionOrigin& a, const DefinitionOrigin& b)
+	{
+		return std::tie(a.library, a.name, a.revision, a.extra) == std::tie(b.library, b.name, b.revision, b.extra);
 	}
 	inline bool operator==(const Definition& a, const Definition& b)
 	{
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
 			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
-						   a.symbols, a.appearance, a.resources, a.extra, a.raw)
+						   a.symbols, a.appearance, a.resources, a.extra, a.raw, a.revision, a.changeNotes, a.origin)
 				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
-							   b.symbols, b.appearance, b.resources, b.extra, b.raw);
+							   b.symbols, b.appearance, b.resources, b.extra, b.raw, b.revision, b.changeNotes, b.origin);
 	}
 }

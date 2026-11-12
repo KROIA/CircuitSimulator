@@ -18,7 +18,8 @@ namespace CircuitSimulator
 	// ProjectChange becomes one undo step with them and the location before it (block, sheet, instance path);
 	// edit.undo and edit.redo swap the snapshots back (undo removes added definitions and puts removed ones back, redo
 	// does the reverse) and make that location current (a block that no longer exists: the root). file.open, file.new and
-	// file.close clear the stack (clean again); file.save and file.saveAs mark it clean. edit.undo and edit.redo are edit-mode commands, so undo is refused
+	// file.close clear the stack (clean again); file.save and file.saveAs mark it clean. Undo and redo keep a
+	// definition's revision (T-069: it belongs to the last save) unless the step itself changed it. edit.undo and edit.redo are edit-mode commands, so undo is refused
 	// (command.disabled) while simulating.
 	// Frames: the runner's listener posts a queued call to the session's thread, at most one at a time; it emits
 	// framePublished with the latest frame. A new runner gets one such call at once, so a view sees the start frame

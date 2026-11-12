@@ -23,7 +23,9 @@ namespace CircuitSimulator
 
 	// Adds a definition of `library` to the project (project-level unit), with the definitions its sheets place that
 	// the project lacks. True when the project has it already. Refused (edit.unknownDefinition) when the library
-	// lacks it.
+	// lacks it. Each added definition without an origin gets the library's id and title and its revision as origin
+	// (T-069); pasteFragment embeds without setting one.
+	// placeInstance, pasteFragment and addWire refuse a sheet of an unknown kind with edit.unsupportedSheet (T-069).
 	CIRCUIT_SIMULATOR_API bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition);
 
 	// Pastes a clipboard fragment (file/Fragment.h: its root block's first sheet) into `sheet`, every point shifted

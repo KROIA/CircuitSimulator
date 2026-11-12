@@ -663,9 +663,9 @@ namespace CircuitSimulator
 		// their pins) mean equal dots. Comparing them costs one step per definition of the project, not per part.
 		std::vector<quint64> revisions;
 		revisions.reserve(project.definitions().size() + 1);
-		revisions.push_back(block.revision());
+		revisions.push_back(block.stamp());
 		for (const auto& entry : project.definitions())
-			revisions.push_back(entry.second.revision());
+			revisions.push_back(entry.second.stamp());
 
 		static std::mutex mutex;
 		static std::vector<JunctionEntry> cache;	// most recently used first

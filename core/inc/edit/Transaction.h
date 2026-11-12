@@ -74,9 +74,11 @@ namespace CircuitSimulator
 		ProjectProperties& editProperties();
 		ProjectSettings& editSettings();
 
-		// Checks the hard invariants that the model cannot check on its own (a definition never contains itself).
+		// Checks the hard invariants that the model cannot check on its own (a definition never contains itself:
+		// edit.recursiveDefinition; a sheet of an unknown kind is not changed: edit.unsupportedSheet, T-069).
 		// A violation rolls back and returns the errors; otherwise returns the before/after pair of every touched definition
-		// and the added and removed definitions, properties and settings.
+		// and the added and removed definitions, properties and settings. A touched definition that did not change gets
+		// its snapshot back (so its stamp too); a changed one whose stamp stayed (only public fields) gets a new stamp.
 		CommitResult commit();
 		void rollBack();
 

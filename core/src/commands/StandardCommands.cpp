@@ -238,6 +238,14 @@ namespace CircuitSimulator
 			return std::visit([](const auto& v) { return QVariant::fromValue(v); }, value);
 		}
 
+		// T-069: every definition of the project as it is now counts as saved.
+		void recordSaved(CommandContext& context)
+		{
+			context.saved.clear();
+			for (const auto& [id, definition] : context.project.definitions())
+				context.saved[id] = SavedDefinition{ definition.stamp(), definition.revision };
+		}
+
 		// file.open, file.new, file.close: the project and its file replace the old ones; the runner, findings and
 		// selection go; the root block and its first sheet become current.
 		void replaceProject(CommandContext& context, Project project, const QString& path)
@@ -251,6 +259,7 @@ namespace CircuitSimulator
 			context.instancePath.clear();
 			const Definition* root = context.project.definition(context.block);
 			context.sheet = root && !root->sheets().empty() ? root->sheets().front().id() : 0;
+			recordSaved(context);
 		}
 
 		// file.save, file.saveAs.
@@ -268,14 +277,29 @@ namespace CircuitSimulator
 			if (project.id.isNull())
 				project.id = QUuid::createUuid();
 			project.properties.modified = now;
+			// T-069 (04 section 6): one revision step for each definition changed since the last load or save. A library
+			// definition (with an origin) keeps the library's revision; an unknown kind keeps its raw data.
+			std::vector<std::pair<Definition*, int>> bumped;	// with the revision before
+			for (const auto& [id, saved] : context.saved)
+			{
+				Definition* definition = project.definition(id);
+				if (!definition || definition->stamp() == saved.stamp || !definition->origin.empty()
+					|| definition->kind() == Definition::Kind::Unknown)
+					continue;
+				bumped.emplace_back(definition, definition->revision);
+				definition->revision = std::max(definition->revision, saved.revision) + 1;
+			}
 			Diagnostic problem;
 			if (!saveProject(path, project, problem))
 			{
 				project.id = oldId;
 				project.properties.modified = oldModified;
+				for (const auto& [definition, revision] : bumped)
+					definition->revision = revision;
 				return failure({ problem });
 			}
 			context.path = path;
+			recordSaved(context);
 			return success(path);
 		}
 
@@ -293,8 +317,22 @@ namespace CircuitSimulator
 							 const QString path = args.value(QStringLiteral("path")).toString();
 							 if (!loadProject(path, project, problem))
 								 return failure({ problem });
-							 replaceProject(context, std::move(project),
-											args.value(QStringLiteral("untitled"), false).toBool() ? QString() : args.value(QStringLiteral("file"), path).toString());
+							 const bool untitled = args.value(QStringLiteral("untitled"), false).toBool();
+							 const QString file = args.value(QStringLiteral("file"), path).toString();
+							 replaceProject(context, std::move(project), untitled ? QString() : file);
+							 // A recovered autosave (T-069): what differs from the project's file counts as changed since the last save.
+							 Project onDisk;
+							 if (!untitled && file != path && loadProject(file, onDisk, problem))
+							 {
+								 for (const auto& [id, definition] : context.project.definitions())
+								 {
+									 const Definition* saved = onDisk.definition(id);
+									 if (!saved)
+										 context.saved.erase(id);
+									 else if (!(*saved == definition))
+										 context.saved[id] = SavedDefinition{ 0, saved->revision };
+								 }
+							 }
 							 return success(path);
 						 });
 

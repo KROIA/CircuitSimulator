@@ -20,6 +20,10 @@
 // `appearance` (only when not empty; each key only when set) and a definition's `resources` (only when there are any,
 // sorted by id, data as base64) are optional when read, so files without them keep their bytes. A resource above the I6
 // caps refuses the file with file.tooLarge.
+// Definition identity (T-069): `revision` (written only when not 1), `changeNotes` (only when there are any, sorted by
+// revision) and `origin` (only when not empty; each key only when set) are optional when read, and so is a sheet's
+// `kind` (written only for a kind other than schematic). A sheet of an unknown kind is kept as its raw JSON object (id
+// and name read) and written back unchanged.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include <QDateTime>
@@ -100,6 +104,8 @@ namespace CircuitSimulator
 			{ "right", PinSide::Right },
 			{ "top", PinSide::Top },
 			{ "bottom", PinSide::Bottom } };
+
+		const QString kSchematic = QStringLiteral("schematic");
 
 		// Largest body side and pin offset of a block appearance, in grid units.
 		constexpr qint64 kMaxBlockSide = 10000;
@@ -706,6 +712,40 @@ namespace CircuitSimulator
 			return appearance;
 		}
 
+		// ---- read: definition identity (T-069) ----
+
+		int readRevision(const Node& node) { return int(node.integer(1, std::numeric_limits<int>::max())); }
+
+		void readIdentity(const Node& node, Definition& definition)
+		{
+			if (node["revision"].present())
+				definition.revision = readRevision(node["revision"]);
+			const Node notes = node["changeNotes"];
+			for (qsizetype k = 0; notes.present() && k < notes.size(); ++k)
+			{
+				const Node item = notes[k];
+				ChangeNote note;
+				note.revision = readRevision(item["revision"]);
+				if (std::any_of(definition.changeNotes.begin(), definition.changeNotes.end(),
+								[&note](const ChangeNote& other) { return other.revision == note.revision; }))
+					refuse("file.invalid", item["revision"].path);
+				note.text = readText(item["text"]);
+				note.extra = extrasOf(item);
+				definition.changeNotes.push_back(note);
+			}
+			const Node origin = node["origin"];
+			if (origin.present())
+			{
+				origin.object();	// refuses anything but an object
+				if (origin["library"].present())
+					definition.origin.library = origin["library"].uuid();
+				definition.origin.name = readOptionalString(origin["name"]);
+				if (origin["revision"].present())
+					definition.origin.revision = readRevision(origin["revision"]);
+				definition.origin.extra = extrasOf(origin);
+			}
+		}
+
 		Definition readDefinition(const Node& node)
 		{
 			const std::optional<Definition::Kind> kind = find(kKinds, node["kind"].string());
@@ -725,6 +765,7 @@ namespace CircuitSimulator
 			for (const QString& standard : symbols.present() ? symbols.object().keys() : QStringList())
 				definition.symbols[standard] = readSymbol(symbols[standard]);
 			definition.resources = readResources(node["resources"]);
+			readIdentity(node, definition);
 
 			const Node parameters = node["parameters"];
 			for (qsizetype k = 0; k < parameters.size(); ++k)
@@ -797,6 +838,16 @@ namespace CircuitSimulator
 				{
 					const Node sheet = sheets[s];
 					const Id sheetId = sheet["id"].id();
+					if (sheet["kind"].present() && sheet["kind"].string() != kSchematic)
+					{
+						// Unknown kind (A14): kept raw, only id and name read; it has no content.
+						const QJsonValue name = sheet.value.toObject().value(QStringLiteral("name"));
+						require(definition.addSheet(name.toString(), sheetId), sheet["id"]);
+						Sheet* unknown = definition.sheet(sheetId);
+						unknown->kind = Sheet::Kind::Unknown;
+						unknown->raw = sheet.object();
+						continue;
+					}
 					require(definition.addSheet(sheet["name"].string(), sheetId), sheet["id"]);
 					const Node instances = sheet["instances"];
 					for (qsizetype k = 0; k < instances.size(); ++k)
@@ -1129,6 +1180,36 @@ namespace CircuitSimulator
 			return array;
 		}
 
+		// T-069: each key only when not at its default, so files without them keep their bytes.
+		void writeIdentity(const Definition& definition, QJsonObject& object)
+		{
+			if (definition.revision != 1)
+				object["revision"] = definition.revision;
+			if (!definition.changeNotes.empty())
+			{
+				std::vector<const ChangeNote*> sorted;
+				for (const ChangeNote& note : definition.changeNotes)
+					sorted.push_back(&note);
+				std::sort(sorted.begin(), sorted.end(), [](const ChangeNote* a, const ChangeNote* b) { return a->revision < b->revision; });
+				QJsonArray notes;
+				for (const ChangeNote* note : sorted)
+					notes.append(withExtras({ { "revision", note->revision }, { "text", writeText(note->text) } }, note->extra));
+				object["changeNotes"] = notes;
+			}
+			const DefinitionOrigin& origin = definition.origin;
+			if (!origin.empty())
+			{
+				QJsonObject item;
+				if (!origin.library.isNull())
+					item["library"] = uuidText(origin.library);
+				if (!origin.name.isEmpty())
+					item["name"] = origin.name;
+				if (origin.revision > 0)
+					item["revision"] = origin.revision;
+				object["origin"] = withExtras(item, origin.extra);
+			}
+		}
+
 		QJsonObject writeDefinition(const Definition& definition)
 		{
 			if (definition.kind() == Definition::Kind::Unknown)
@@ -1146,6 +1227,7 @@ namespace CircuitSimulator
 				object["symbols"] = writeSymbols(definition.symbols);
 			if (!definition.resources.empty())	// absent in files without resources
 				object["resources"] = writeResources(definition.resources);
+			writeIdentity(definition, object);
 
 			QJsonArray parameters;
 			for (const ParameterDecl& decl : definition.parameters)
@@ -1200,6 +1282,11 @@ namespace CircuitSimulator
 				QJsonArray sheets;
 				for (const Sheet* sheet : sortedById(definition.sheets()))
 				{
+					if (sheet->kind == Sheet::Kind::Unknown)
+					{
+						sheets.append(sheet->raw);
+						continue;
+					}
 					QJsonArray instances;
 					for (const Instance* instance : sortedById(sheet->instances()))
 						instances.append(writeInstance(*instance));

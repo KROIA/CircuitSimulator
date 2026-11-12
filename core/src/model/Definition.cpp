@@ -73,7 +73,7 @@ namespace CircuitSimulator
 		return nullptr;
 	}
 
-	quint64 Definition::newRevision()
+	quint64 Definition::newStamp()
 	{
 		static std::atomic<quint64> last{ 0 };
 		return ++last;
@@ -129,7 +129,7 @@ namespace CircuitSimulator
 	Id Definition::addWire(Id sheetId, const Wire& wire, Id id)
 	{
 		Sheet* target = sheet(sheetId);
-		if (!target || !(id = claim(id)))
+		if (!target || target->kind != Sheet::Kind::Schematic || !(id = claim(id)))
 			return 0;
 		target->m_wires.push_back(wire);
 		target->m_wires.back().m_id = id;
@@ -139,7 +139,7 @@ namespace CircuitSimulator
 	Id Definition::addInstance(Id sheetId, const Instance& instance, Id id)
 	{
 		Sheet* target = sheet(sheetId);
-		if (!target || (instance.device() != 0 && !device(instance.device())) || !(id = claim(id)))
+		if (!target || target->kind != Sheet::Kind::Schematic || (instance.device() != 0 && !device(instance.device())) || !(id = claim(id)))
 			return 0;
 		target->m_instances.push_back(instance);
 		target->m_instances.back().m_id = id;

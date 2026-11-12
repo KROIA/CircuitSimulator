@@ -81,7 +81,7 @@ namespace CircuitSimulator
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
 	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. Empty for an
 	// unknown sheet. Cached per sheet (T-060): computed again only when `block` or a definition of `project` changed,
-	// which their Definition::revision() tells.
+	// which their Definition::stamp() tells.
 	CIRCUIT_SIMULATOR_API std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block,
 																				  Id sheet);
 

@@ -136,7 +136,13 @@ namespace CircuitSimulator
 		{
 			const Definition& snapshot = undo ? change.before : change.after;
 			if (Definition* definition = m_context.project.definition(snapshot.id()))
+			{
+				// The revision belongs to the last save (T-069), unless the edit itself changed it.
+				const int revision = definition->revision;
 				*definition = snapshot;
+				if (change.before.revision == change.after.revision)
+					definition->revision = revision;
+			}
 			changed.append(snapshot.id());
 		}
 		for (const Definition& definition : undo ? project.added : project.removed)
