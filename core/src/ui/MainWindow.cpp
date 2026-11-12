@@ -1,5 +1,5 @@
 // @file MainWindow.cpp
-// @brief MainWindow: window commands, panels, ribbon on the action hub, session wiring, mode status and title.
+// @brief MainWindow: window commands, panels, sheet tabs, ribbon on the action hub, session wiring, mode status and title.
 #include "ui/MainWindow.h"
 #include "ui/AboutDialog.h"
 #include "ui/AppTheme.h"
@@ -14,6 +14,7 @@
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
+#include "ui/Translations.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "RibbonWidget.h"
@@ -27,6 +28,7 @@
 #include <QStatusBar>
 #include <QTabBar>
 #include <QToolBar>
+#include <QTimer>
 #include <QToolButton>
 #include <algorithm>
 #include <utility>
@@ -166,9 +168,19 @@ namespace CircuitSimulator
 		if (loadProject(QString::fromLatin1(kStandardLibrary), library, problem))
 			m_session->addLibrary(library);
 
-		m_view = new SheetView(1, this);
-		m_view->setSession(m_session);
-		setCentralWidget(m_view);
+		// Sheet tabs (T-065): an inner main window whose docks are the sheet views; no central widget, so the docks
+		// take all of its space.
+		m_sheetArea = new QMainWindow(this);
+		m_sheetArea->setObjectName(QStringLiteral("sheetArea"));
+		m_sheetArea->setWindowFlags(Qt::Widget);
+		m_sheetArea->setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks | QMainWindow::GroupedDragging);
+		m_sheetArea->setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
+		setCentralWidget(m_sheetArea);
+		connect(m_sheetArea, &QMainWindow::tabifiedDockWidgetActivated, this, [this](QDockWidget* dock) {
+			if (SheetView* view = qobject_cast<SheetView*>(dock->widget()))
+				setCurrentView(view);
+		});
+		setCurrentView(addView({}, 0, nullptr));	// follows the session until a project opens
 
 		addPanel(QStringLiteral("library"), tr("Library"), Qt::LeftDockWidgetArea);
 		addPanel(QStringLiteral("properties"), tr("Properties"), Qt::RightDockWidgetArea);
@@ -186,7 +198,10 @@ namespace CircuitSimulator
 		m_hub = new ActionHub(*m_session, this);
 		m_properties->setActionHub(m_hub);	// action keys clashing with command shortcuts
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
-		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() { m_view->setSession(m_session); });	// fits the new sheet
+		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() {	// fits the new sheets
+			for (SheetView* view : m_views)
+				view->setLocation(view->block(), view->sheet(), true);
+		});
 		connect(m_files, &FileWorkflow::failed, this, &MainWindow::showFailure);
 		m_selectTool = std::make_unique<SelectTool>(*m_hub);
 		m_wireTool = std::make_unique<WireTool>(*m_hub);
@@ -196,22 +211,25 @@ namespace CircuitSimulator
 		delete libraryDock->widget();
 		m_library = new LibraryPanel(*m_hub, libraryDock);
 		libraryDock->setWidget(m_library);
-		connect(m_view, &SheetView::definitionDropped, this, [this](const QString& definition, const QPoint& grid) { placeDropped(definition, grid); });
 		setUpActions();
 		createRibbon();
 		m_focusFrame = new FocusFrame(this);
 		setUpThemes();
-		m_view->setTool(m_selectTool.get());
-		connect(m_view, &SheetView::elementActivated, this, [this]() { showProperties(); });
+		for (SheetView* view : m_views)
+			view->setTool(m_selectTool.get());
 
 		m_status = new StatusBar(*m_session, *m_view, this);
 		setStatusBar(m_status);
 		connect(m_messages, &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
 		connect(m_status, &StatusBar::messagesRequested, this, [this]() { showMessages(); });
-		connect(m_view, &SheetView::statusHintChanged, m_status, [this]() { m_status->setBindMode(&m_view->tool() == m_bindTool.get()); });
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
-		connect(m_session, &ProjectSession::commandFinished, this, [this]() { updateMode(); });	// pause, open
+		connect(m_session, &ProjectSession::commandFinished, this, [this](const QString& id) {
+			followSession(id);	// before the mode: a replaced project has its views again
+			updateMode();		// pause, open
+		});
+		connect(m_session, &ProjectSession::locationChanged, this, [this](const QUuid& block, Id sheet) { showLocation(block, sheet); });
+		connect(m_session, &ProjectSession::documentChanged, this, [this]() { updateTabs(); });	// renamed blocks and sheets
 		connect(m_hub, &ActionHub::commandFailed, this, [this](const QString& id, const CommandResult& result) {
 			QAction* failed = m_hub->action(id);
 			showFailure(tr("%1 failed").arg(failed ? failed->text() : id), id, result);
@@ -226,6 +244,9 @@ namespace CircuitSimulator
 			for (QAbstractItemView* items : dock->findChildren<QAbstractItemView*>())
 				items->setTabKeyNavigation(false);
 		connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget* now) {
+			for (SheetView* view : m_views)	// the focused view becomes current
+				if (now && (view == now || view->isAncestorOf(now)))
+					setCurrentView(view);
 			if (QWidget* pane = paneOf(now))
 				m_lastFocus[pane] = now;
 			updateFocusFrame();
@@ -237,7 +258,8 @@ namespace CircuitSimulator
 		disconnect(qApp, &QApplication::focusChanged, this, nullptr);
 		delete m_focusFrame;
 		m_focusFrame = nullptr;
-		m_view->setTool(nullptr);	// the operate tool goes before the view
+		for (SheetView* view : m_views)
+			view->setTool(nullptr);	// the tools go before the views
 		// The hub's conditions and the file workflow read the session, which as the first child is deleted first;
 		// panels hidden while being deleted must not refresh it then. The library panel reads the hub.
 		delete m_library;
@@ -283,6 +305,23 @@ namespace CircuitSimulator
 					   QKeySequence(QKeySequence::ZoomOut), iconPath("view.zoomOut") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_view->setZoom(m_view->zoom() / SheetView::kWheelFactor, QPointF(m_view->width(), m_view->height()) / 2);
+						 return success();
+					 });
+		// Sheet tabs (T-065).
+		registry.add({ QStringLiteral("view.split"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the current sheet in a second view beside the current one.")), {},
+					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Split")), {}, iconPath("view.split") },
+					 [](const CommandContext& context) { return !context.project.root.isNull(); },
+					 [this](CommandContext&, const QVariantMap&) {
+						 SheetView* view = addView(m_view->block(), m_view->sheet(), m_view);
+						 updateTabs();
+						 activateView(*view);
+						 return success();
+					 });
+		registry.add({ QStringLiteral("view.closeTab"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Closes the current sheet tab; the last one stays.")), {}, anyMode,
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Close Tab")), QKeySequence(Qt::CTRL | Qt::Key_F4), iconPath("view.closeTab") },
+					 [this](const CommandContext&) { return m_views.size() > 1; },
+					 [this](CommandContext&, const QVariantMap&) {
+						 closeView(m_view);
 						 return success();
 					 });
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
@@ -575,6 +614,7 @@ namespace CircuitSimulator
 		RibbonTab* view = addTab(QStringLiteral("view"), tr("View"));
 		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.zoomIn", "view.zoomOut" });
 		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
+		addButtons(new RibbonButtonGroup(tr("Window"), view), { "view.split", "view.closeTab" });
 		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.properties", "view.panel.messages" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
@@ -611,7 +651,8 @@ namespace CircuitSimulator
 		const QString libraryStyle = tabs->styleSheet();
 		const auto apply = [this, tabs, libraryStyle](Theme::Kind kind)
 		{
-			m_view->setTheme(kind);
+			for (SheetView* sheet : m_views)
+				sheet->setTheme(kind);
 			m_focusFrame->setColour(Theme::get(kind).sel);
 			if (m_library)
 				m_library->setTheme(kind);	// part thumbnails in the new theme
@@ -658,7 +699,10 @@ namespace CircuitSimulator
 	{
 		QMainWindow::closeEvent(event);
 		if (event->isAccepted() && m_saveLayout)
+		{
 			AppSettingsStore::instance().setWindowLayout(saveGeometry(), saveState());
+			saveTabs();
+		}
 	}
 
 	std::vector<QWidget*> MainWindow::panes() const
@@ -790,10 +834,14 @@ namespace CircuitSimulator
 		const CommandContext& context = m_session->context();
 		const bool simulating = context.simulating();
 
-		if (simulating)
-			m_view->setTool(m_operateTool.get());
-		else if (&m_view->tool() == m_operateTool.get())
-			m_view->setTool(m_selectTool.get());
+		// Every view operates while simulating; the current one last, as a tool may take the focus.
+		std::vector<SheetView*> views = m_views;
+		std::stable_partition(views.begin(), views.end(), [this](const SheetView* view) { return view != m_view; });
+		for (SheetView* view : views)
+			if (simulating)
+				view->setTool(m_operateTool.get());
+			else if (&view->tool() == m_operateTool.get())
+				view->setTool(m_selectTool.get());
 		const bool canOpen = m_session->isEnabled(QStringLiteral("file.open"));
 		m_latch->setEnabled(canOpen);
 		m_starDelta->setEnabled(canOpen);
@@ -823,5 +871,271 @@ namespace CircuitSimulator
 		QDockWidget* dock = m_panels.at(QStringLiteral("messages"));
 		dock->show();
 		dock->raise();
+	}
+
+	SheetView* MainWindow::addView(const QUuid& block, Id sheet, SheetView* splitFrom)
+	{
+		const int number = m_nextViewNumber++;
+		QDockWidget* dock = new QDockWidget(m_sheetArea);
+		dock->setObjectName(QStringLiteral("sheetTab.%1").arg(number));
+		dock->installEventFilter(this);	// its close button
+		SheetView* view = new SheetView(number, dock);
+		view->setCurrent(false);	// setCurrentView decides
+		view->setSession(m_session);
+		if (!block.isNull())
+			view->setLocation(block, sheet, true);
+		dock->setWidget(view);
+		if (m_theme)
+			view->setTheme(m_theme->kind());
+		if (m_selectTool)
+			view->setTool(m_session->context().simulating() ? static_cast<SheetTool*>(m_operateTool.get()) : m_selectTool.get());
+		if (const SimulationRunner* runner = m_session->context().runner.get())
+			view->setFrame(runner->frame());
+
+		// Tabbed with the current view; a split goes beside it (splitDockWidget would tab it into a tabbed group).
+		if (m_views.empty() || !m_view)
+			m_sheetArea->addDockWidget(Qt::TopDockWidgetArea, dock);
+		else if (splitFrom)
+		{
+			const Qt::DockWidgetArea area = m_sheetArea->dockWidgetArea(dockOf(splitFrom));
+			QDockWidget* beside = dockOf(splitFrom);
+			const int half = std::max(1, beside->width() / 2);
+			m_sheetArea->addDockWidget(area == Qt::NoDockWidgetArea ? Qt::TopDockWidgetArea : area, dock, Qt::Horizontal);
+			m_sheetArea->resizeDocks({ beside, dock }, { half, half }, Qt::Horizontal);	// halves, not the new one's minimum
+		}
+		else
+			m_sheetArea->tabifyDockWidget(dockOf(m_view), dock);
+		m_views.push_back(view);
+
+		connect(view, &SheetView::definitionDropped, this, [this, view](const QString& definition, const QPoint& grid) {
+			setCurrentView(view);
+			placeDropped(definition, grid);
+		});
+		connect(view, &SheetView::elementActivated, this, [this, view]() {
+			setCurrentView(view);
+			showProperties();
+		});
+		connect(view, &SheetView::statusHintChanged, this, [this, view]() {
+			if (view == m_view && m_status)
+				m_status->setBindMode(&view->tool() == m_bindTool.get());
+		});
+		return view;
+	}
+
+	bool MainWindow::closeView(SheetView* view)
+	{
+		if (std::find(m_views.begin(), m_views.end(), view) == m_views.end() || m_views.size() <= 1)
+			return false;
+		QDockWidget* dock = dockOf(view);
+		if (view == m_view)
+		{
+			// Another tab of its group, else the newest other view.
+			SheetView* next = nullptr;
+			for (QDockWidget* sibling : m_sheetArea->tabifiedDockWidgets(dock))
+				if (SheetView* other = qobject_cast<SheetView*>(sibling->widget()); other && other != view && !next)
+					next = other;
+			if (!next)
+				for (SheetView* other : m_views)
+					if (other != view)
+						next = other;
+			activateView(*next);
+		}
+		m_views.erase(std::find(m_views.begin(), m_views.end(), view));
+		// Deleted later: the close may come from inside the dock (its button) or from a key the view is handling.
+		view->setTool(nullptr);
+		view->setSession(nullptr);
+		view->setObjectName(QString());
+		dock->setObjectName(QString());
+		m_sheetArea->removeDockWidget(dock);
+		dock->hide();
+		dock->deleteLater();
+		updateTabs();
+		return true;
+	}
+
+	void MainWindow::setCurrentView(SheetView* view)
+	{
+		if (!view || view == m_view)
+			return;
+		SheetView* previous = m_view;
+		m_view = view;
+		if (previous)
+			previous->setCurrent(false);
+		view->setCurrent(true);	// writes its location, selection and cursor into the session
+		if (m_status)
+		{
+			m_status->setView(*view);
+			m_status->setBindMode(&view->tool() == m_bindTool.get());
+		}
+		if (m_messages)
+			m_messages->setView(view);
+		if (m_hub)
+			m_hub->refresh();
+		updateFocusFrame();
+	}
+
+	void MainWindow::activateView(SheetView& view)
+	{
+		QDockWidget* dock = dockOf(&view);
+		dock->show();
+		dock->raise();
+		setCurrentView(&view);
+		if (dock->isFloating())
+			dock->activateWindow();
+		view.setFocus(Qt::OtherFocusReason);
+	}
+
+	SheetView* MainWindow::showLocation(const QUuid& block, Id sheet)
+	{
+		const auto shows = [&block, sheet](const SheetView* view) { return view->block() == block && view->sheet() == sheet; };
+		if (m_view && shows(m_view))
+			return m_view;
+		for (SheetView* view : m_views)
+			if (shows(view))
+			{
+				activateView(*view);
+				return view;
+			}
+		SheetView* view = addView(block, sheet, nullptr);
+		updateTabs();
+		activateView(*view);
+		return view;
+	}
+
+	QDockWidget* MainWindow::dockOf(const SheetView* view) const
+	{
+		return view ? qobject_cast<QDockWidget*>(view->parentWidget()) : nullptr;
+	}
+
+	QString MainWindow::tabTitle(const SheetView& view) const
+	{
+		const Project* project = view.project();
+		const Definition* block = project ? project->definition(view.block()) : nullptr;
+		if (!block)
+			return tr("Sheet");
+		QString name;
+		int number = 0;
+		for (const Sheet& sheet : block->sheets())
+		{
+			++number;
+			if (sheet.id() == view.sheet())
+			{
+				name = sheet.name.isEmpty() ? tr("Sheet %1").arg(number) : sheet.name;
+				break;
+			}
+		}
+		if (block->id() == project->root)
+			return name;
+		return tr("%1 / %2").arg(localized(block->name, uiLanguage()), name);
+	}
+
+	void MainWindow::updateTabs()
+	{
+		const bool closable = m_views.size() > 1;	// the last tab stays
+		for (SheetView* view : m_views)
+		{
+			QDockWidget* dock = dockOf(view);
+			dock->setWindowTitle(tabTitle(*view));
+			QDockWidget::DockWidgetFeatures features = QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable;
+			if (closable)
+				features |= QDockWidget::DockWidgetClosable;
+			dock->setFeatures(features);
+		}
+		if (m_hub)
+			m_hub->refresh();
+	}
+
+	void MainWindow::followSession(const QString& id)
+	{
+		if (!m_view)
+			return;
+		const CommandContext& context = m_session->context();
+		if (id == QLatin1String("file.open") || id == QLatin1String("file.new") || id == QLatin1String("file.close"))
+		{
+			resetViews();
+			return;
+		}
+		// Undo and redo (later also view.open) move the session: show the place they moved to.
+		if (!context.block.isNull() && context.project.definition(context.block) && (m_view->block() != context.block || m_view->sheet() != context.sheet))
+			showLocation(context.block, context.sheet);
+	}
+
+	void MainWindow::resetViews()
+	{
+		saveTabs();	// of the project before
+		const CommandContext& context = m_session->context();
+		m_tabsProject = context.project.id;
+		// The first view goes to the new project's location before it becomes current (and writes it back).
+		SheetView* first = m_views.front();
+		first->setLocation(context.block, context.sheet, false);
+		setCurrentView(first);
+		while (m_views.size() > 1)
+			closeView(m_views.back());
+		restoreTabs();
+		updateTabs();
+	}
+
+	void MainWindow::saveTabs() const
+	{
+		if (!m_saveLayout || m_tabsProject.isNull())
+			return;
+		AppSettingsStore::OpenTabs open;
+		for (const SheetView* view : m_views)
+			if (!view->block().isNull())
+			{
+				if (view == m_view)
+					open.current = int(open.tabs.size());
+				open.tabs.emplace_back(view->block(), view->sheet());
+			}
+		if (!open.tabs.empty())
+			AppSettingsStore::instance().setOpenTabs(m_tabsProject, open);
+	}
+
+	void MainWindow::restoreTabs()
+	{
+		const Project& project = m_session->context().project;
+		if (!m_saveLayout || project.id.isNull())
+			return;
+		const AppSettingsStore::OpenTabs open = AppSettingsStore::instance().openTabs(project.id);
+		bool first = true;
+		SheetView* current = nullptr;
+		for (std::size_t index = 0; index < open.tabs.size(); ++index)
+		{
+			const auto& [block, sheet] = open.tabs[index];
+			const Definition* definition = project.definition(block);
+			if (!definition || !definition->sheet(sheet))
+				continue;	// removed since
+			SheetView* view = m_view;
+			if (first)
+			{
+				m_view->setLocation(block, sheet, true);
+				m_session->setLocation(block, sheet);	// the current view's location
+				first = false;
+			}
+			else
+				view = addView(block, sheet, nullptr);
+			if (int(index) == open.current)
+				current = view;
+		}
+		if (current && current != m_view)
+			activateView(*current);
+	}
+
+	bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+	{
+		// The close button of a sheet tab: closeView, after the dock's own event handling.
+		if (event->type() == QEvent::Close)
+			for (SheetView* view : m_views)
+				if (dockOf(view) == watched)
+				{
+					event->ignore();
+					QPointer<SheetView> closing(view);
+					QTimer::singleShot(0, this, [this, closing]() {
+						if (closing)
+							closeView(closing);
+					});
+					return true;
+				}
+		return QMainWindow::eventFilter(watched, event);
 	}
 }

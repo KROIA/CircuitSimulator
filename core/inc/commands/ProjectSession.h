@@ -46,6 +46,13 @@ namespace CircuitSimulator
 			emit selectionChanged();
 		}
 		void setCursor(const QPoint& cursor) { m_context.cursor = cursor; }
+		// Set by the focused view when it becomes the focused one (05 section 5): the block and sheet it shows. Emits
+		// nothing (locationChanged is for moves the session makes itself).
+		void setLocation(const QUuid& block, Id sheet)
+		{
+			m_context.block = block;
+			m_context.sheet = sheet;
+		}
 		// A library source edit.place embeds missing definitions from (searched in the order added).
 		void addLibrary(const Project& library) { m_context.libraries.push_back(library); }
 

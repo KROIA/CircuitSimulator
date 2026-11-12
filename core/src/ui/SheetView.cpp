@@ -124,10 +124,61 @@ namespace CircuitSimulator
 		m_project = session ? &session->context().project : nullptr;
 		m_block = block;
 		m_sheet = sheet;
+		m_selection.clear();
 		m_frame.reset();
 		m_animation.clear();
 		m_animatedBlock = QUuid();
 		requestFit();
+	}
+
+	void SheetView::setLocation(const QUuid& block, Id sheet, bool fit)
+	{
+		m_selection.clear();
+		if (block != m_block || sheet != m_sheet)
+		{
+			m_frame.reset();
+			m_animation.clear();
+			m_animatedBlock = QUuid();
+		}
+		m_block = block;
+		m_sheet = sheet;
+		if (fit)
+			requestFit();
+		update();
+	}
+
+	void SheetView::setCurrent(bool current)
+	{
+		if (current == m_current)
+			return;
+		if (!current && sharesSelection())
+			m_selection = m_session->context().selection;
+		m_current = current;
+		if (current && m_session)
+		{
+			const Definition* definition = blockDefinition();	// an undo may have removed some of its selection
+			m_selection.erase(std::remove_if(m_selection.begin(), m_selection.end(),
+											 [definition](Id id) { return !definition || (!definition->instance(id) && !definition->wire(id)); }),
+							  m_selection.end());
+			if (!m_block.isNull())
+				m_session->setLocation(m_block, m_sheet);
+			m_session->setCursor(m_cursorGrid);
+			m_session->setSelection(m_selection);
+		}
+		update();
+	}
+
+	bool SheetView::sharesSelection() const
+	{
+		if (!m_current || !m_session)
+			return false;
+		const CommandContext& context = m_session->context();
+		return m_block.isNull() || (context.block == m_block && context.sheet == m_sheet);
+	}
+
+	const std::vector<Id>& SheetView::selection() const
+	{
+		return sharesSelection() ? m_session->context().selection : m_selection;
 	}
 
 	void SheetView::attachSession(ProjectSession* session)
@@ -139,7 +190,14 @@ namespace CircuitSimulator
 		if (!session)
 			return;
 		m_connections.push_back(connect(session, &ProjectSession::documentChanged, this, [this]() { update(); }));
-		m_connections.push_back(connect(session, &ProjectSession::selectionChanged, this, [this]() { update(); }));
+		m_connections.push_back(connect(session, &ProjectSession::selectionChanged, this, [this]()
+										{
+											if (sharesSelection())
+											{
+												m_selection = m_session->context().selection;
+												update();
+											}
+										}));
 		m_connections.push_back(connect(session, &ProjectSession::framePublished, this,
 										[this](const std::shared_ptr<const Frame>& frame) { setFrame(frame, m_blockPath); }));
 		m_connections.push_back(connect(session, &ProjectSession::modeChanged, this, [this](bool simulating)
@@ -277,7 +335,7 @@ namespace CircuitSimulator
 	void SheetView::setSessionCursor(const QPointF& viewport)
 	{
 		const QPoint nearest = nearestGrid(toGrid(viewport));
-		if (m_session)
+		if (m_session && m_current)
 			m_session->setCursor(nearest);
 		if (nearest != m_cursorGrid)
 		{
@@ -573,8 +631,7 @@ namespace CircuitSimulator
 				renderer.setAnimation(&m_animation);
 			renderer.setGridVisible(m_zoom >= kGridMinZoom);
 			renderer.setTextsVisible(m_zoom >= kTextMinZoom);
-			if (m_session)
-				renderer.setSelection(m_session->context().selection);
+			renderer.setSelection(selection());
 			renderer.setFlowVisible(m_flowVisible);
 			renderer.paint(painter, visible);
 		}

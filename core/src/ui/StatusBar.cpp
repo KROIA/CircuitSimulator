@@ -45,10 +45,7 @@ namespace CircuitSimulator
 		connect(m_counts, &QToolButton::clicked, this, &StatusBar::messagesRequested);
 		setCounts(0, 0);
 
-		connect(&view, &SheetView::statusHintChanged, this, &StatusBar::setToolHint);
-		connect(&view, &SheetView::cursorGridPositionChanged, this,
-				[this](const QPoint& grid) { m_position->setText(tr("%1, %2").arg(grid.x()).arg(grid.y())); });
-		connect(&view, &SheetView::zoomChanged, this, [this](double zoom) { m_zoom->setText(tr("%1 %").arg(std::lround(zoom * 100))); });
+		setView(view);
 		connect(&m_session, &ProjectSession::modeChanged, this, [this](bool simulating) {
 			updateMode();
 			if (!simulating)
@@ -60,10 +57,23 @@ namespace CircuitSimulator
 		connect(&m_session, &ProjectSession::commandFinished, this, [this]() { updateMode(); });	// pause
 		connect(&m_session, &ProjectSession::framePublished, this, [this](const std::shared_ptr<const Frame>& frame) { showFrame(frame); });
 
-		setToolHint(view.tool().statusHint());
 		m_position->setText(tr("%1, %2").arg(0).arg(0));
-		m_zoom->setText(tr("%1 %").arg(std::lround(view.zoom() * 100)));
 		updateMode();
+	}
+
+	void StatusBar::setView(SheetView& view)
+	{
+		for (const QMetaObject::Connection& connection : m_viewConnections)
+			disconnect(connection);
+		m_viewConnections = {
+			connect(&view, &SheetView::statusHintChanged, this, &StatusBar::setToolHint),
+			connect(&view, &SheetView::cursorGridPositionChanged, this,
+					[this](const QPoint& grid) { m_position->setText(tr("%1, %2").arg(grid.x()).arg(grid.y())); }),
+			connect(&view, &SheetView::zoomChanged, this, [this](double zoom) { m_zoom->setText(tr("%1 %").arg(std::lround(zoom * 100))); }),
+		};
+		setToolHint(view.tool().statusHint());
+		m_position->setText(tr("%1, %2").arg(view.cursorGrid().x()).arg(view.cursorGrid().y()));
+		m_zoom->setText(tr("%1 %").arg(std::lround(view.zoom() * 100)));
 	}
 
 	StatusBar::~StatusBar() = default;

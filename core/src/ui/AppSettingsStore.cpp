@@ -6,12 +6,16 @@
 #include "file/AppFolders.h"
 #include "AppSettings.h"
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaMethod>
 #include <QLocale>
 #include <QSignalBlocker>
+#include <algorithm>
 #include <map>
 
 namespace CircuitSimulator
@@ -26,6 +30,16 @@ namespace CircuitSimulator
 		{
 			static AppSettingsStore* store = nullptr;
 			return store;
+		}
+
+		const char* const kViewStateFile = "viewState.json";
+
+		QJsonObject readJsonFile(const QString& path)
+		{
+			QFile file(path);
+			if (!file.open(QIODevice::ReadOnly))
+				return QJsonObject();
+			return QJsonDocument::fromJson(file.readAll()).object();
 		}
 
 		QString& directoryOverride()
@@ -619,5 +633,39 @@ namespace CircuitSimulator
 			data.push_back(file);
 		m->recentList.setData(data);
 		m->recent.save();
+	}
+
+	AppSettingsStore::OpenTabs AppSettingsStore::openTabs(const QUuid& project) const
+	{
+		OpenTabs open;
+		const QJsonObject entry = readJsonFile(QDir(m_directory).filePath(QLatin1String(kViewStateFile)))
+									  .value(project.toString(QUuid::WithoutBraces)).toObject();
+		for (const QJsonValue& tab : entry.value(QStringLiteral("tabs")).toArray())
+		{
+			const QJsonObject fields = tab.toObject();
+			const QUuid block = QUuid::fromString(fields.value(QStringLiteral("block")).toString());
+			const double sheet = fields.value(QStringLiteral("sheet")).toDouble(-1);
+			if (!block.isNull() && sheet >= 0)
+				open.tabs.emplace_back(block, std::uint32_t(sheet));
+		}
+		open.current = std::clamp(entry.value(QStringLiteral("current")).toInt(), 0, std::max(0, int(open.tabs.size()) - 1));
+		return open;
+	}
+
+	bool AppSettingsStore::setOpenTabs(const QUuid& project, const OpenTabs& tabs)
+	{
+		if (project.isNull())
+			return false;
+		const QString path = QDir(m_directory).filePath(QLatin1String(kViewStateFile));
+		QJsonObject all = readJsonFile(path);
+		QJsonArray list;
+		for (const auto& [block, sheet] : tabs.tabs)
+			list.append(QJsonObject{ { QStringLiteral("block"), block.toString(QUuid::WithoutBraces) }, { QStringLiteral("sheet"), double(sheet) } });
+		all.insert(project.toString(QUuid::WithoutBraces), QJsonObject{ { QStringLiteral("tabs"), list }, { QStringLiteral("current"), tabs.current } });
+		QDir().mkpath(m_directory);
+		QFile file(path);
+		if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+			return false;
+		return file.write(QJsonDocument(all).toJson()) >= 0;
 	}
 }

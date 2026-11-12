@@ -382,6 +382,10 @@
         <translation>Anzeigen</translation>
     </message>
     <message>
+        <source>Window</source>
+        <translation>Fenster</translation>
+    </message>
+    <message>
         <source>Panels</source>
         <translation>Bereiche</translation>
     </message>
@@ -419,6 +423,18 @@
             <numerusform>Prüfung: %n Problem.</numerusform>
             <numerusform>Prüfung: %n Probleme.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation>Blatt</translation>
+    </message>
+    <message>
+        <source>Sheet %1</source>
+        <translation>Blatt %1</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
     </message>
 </context>
 <context>
@@ -1533,6 +1549,22 @@
     <message>
         <source>Zoom Out</source>
         <translation>Verkleinern</translation>
+    </message>
+    <message>
+        <source>Opens the current sheet in a second view beside the current one.</source>
+        <translation>Öffnet das aktuelle Blatt in einer zweiten Ansicht neben der aktuellen.</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Teilen</translation>
+    </message>
+    <message>
+        <source>Closes the current sheet tab; the last one stays.</source>
+        <translation>Schließt den aktuellen Blatt-Reiter; der letzte bleibt.</translation>
+    </message>
+    <message>
+        <source>Close Tab</source>
+        <translation>Reiter schließen</translation>
     </message>
     <message>
         <source>Moves the focus to the next pane: ribbon, Library, sheet, Properties, Messages.</source>

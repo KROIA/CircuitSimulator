@@ -1,6 +1,6 @@
 // @file MainWindow.h
-// @brief Main window of the window app (06-ui-layout, sections 1-3): the ribbon on the action hub, one sheet view in
-// the centre driven by a ProjectSession, the panels, a mode status bar.
+// @brief Main window of the window app (06-ui-layout, sections 1-3): the ribbon on the action hub, sheet views as
+// tabs in the centre driven by a ProjectSession, the panels, a mode status bar.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -45,7 +45,19 @@ namespace CircuitSimulator
 	// (the examples: "ribbon.file.example.latch", "ribbon.file.example.stardelta"; the recent files menu button
 	// "ribbon.file.openRecent", see FileWorkflow); the QAction behind a button is named like the command; the panels
 	// "dock.library", "dock.properties" (with the PropertiesPanel), "dock.messages" (with the MessagesPanel); the sheet
-	// view "sheetView.1"; the status bar "statusBar" and its fields (StatusBar).
+	// views "sheetView.<n>" (the first "sheetView.1"); the status bar "statusBar" and its fields (StatusBar).
+	// Sheet tabs and split view (T-065, 06 section 1, 07 section 2): the central widget is an inner QMainWindow
+	// "sheetArea" whose dock widgets "sheetTab.<n>" each hold the sheet view "sheetView.<n>"; they are tabbed by
+	// default and can be split side by side and floated. sheetView() is the current view: the focused one, else the
+	// one focused last. Each view keeps its own location, selection, tool and zoom; the current one writes the
+	// session's context (SheetView::setCurrent). Every view repaints on each published frame. view.split opens the
+	// current location in a new view beside the current one (it becomes current); view.closeTab (Ctrl+F4) closes the
+	// current view and is disabled for the last one (the last tab has no close button either). Both are in the View
+	// tab's group "Window". When the session moves to another location (ProjectSession::locationChanged, or the
+	// context after a command such as undo or redo differs from the current view), the tab that shows it becomes
+	// current, else a new tab opens. file.open, file.new and file.close keep only the first view, on the new
+	// project's root. With restoreLayout() the open tabs are saved per project id (AppSettingsStore::openTabs) and
+	// restored when the project opens again.
 	// Diagnostics go to the Messages panel: Simulation > Check (erc.run) and a failed start show it; failed commands
 	// (ActionHub::commandFailed) and failed file workflows (FileWorkflow::failed, which also shows a message box) add
 	// rows, through one path (showFailure). A click on the status-bar counts opens the panel.
@@ -93,7 +105,17 @@ namespace CircuitSimulator
 		~MainWindow() override;
 
 		ProjectSession& session() { return *m_session; }
+		// The current sheet view: the focused one, else the one focused last.
 		SheetView& sheetView() { return *m_view; }
+		// All sheet views, oldest first.
+		const std::vector<SheetView*>& sheetViews() const { return m_views; }
+		// The inner main window holding the sheet tabs.
+		QMainWindow& sheetArea() { return *m_sheetArea; }
+		// Shows `sheet` of `block`: makes the view that shows it current (raising its tab), else opens it in a new
+		// tab beside the current one. Returns that view.
+		SheetView* showLocation(const QUuid& block, Id sheet);
+		// Raises the tab of `view`, makes it current and gives it the focus.
+		void activateView(SheetView& view);
 		ActionHub& actionHub() { return *m_hub; }
 		PropertiesPanel& propertiesPanel() { return *m_properties; }
 		RibbonWidget::Ribbon& ribbon() { return *m_ribbon; }
@@ -120,10 +142,24 @@ namespace CircuitSimulator
 	protected:
 		void closeEvent(QCloseEvent* event) override;
 		bool focusNextPrevChild(bool next) override;
+		bool eventFilter(QObject* watched, QEvent* event) override;	// the close button of a sheet tab
 
 	private:
 		void addWindowCommands();
 		void addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area);
+		// Sheet tabs: a new view (tabbed with the current one, or beside `splitFrom`); closing; the current view.
+		SheetView* addView(const QUuid& block, Id sheet, SheetView* splitFrom);
+		bool closeView(SheetView* view);
+		void setCurrentView(SheetView* view);
+		QDockWidget* dockOf(const SheetView* view) const;
+		// Titles and close buttons of the tabs, the enabled state of view.closeTab.
+		void updateTabs();
+		QString tabTitle(const SheetView& view) const;
+		// After a command: a replaced project resets the tabs; another location shows its tab.
+		void followSession(const QString& id);
+		void resetViews();
+		void saveTabs() const;
+		void restoreTabs();
 		void setUpActions();
 		void createRibbon();
 		void setUpThemes();
@@ -146,7 +182,11 @@ namespace CircuitSimulator
 		ProjectSession* m_session = nullptr;
 		ActionHub* m_hub = nullptr;
 		FileWorkflow* m_files = nullptr;
-		SheetView* m_view = nullptr;
+		SheetView* m_view = nullptr;	// the current one of m_views
+		std::vector<SheetView*> m_views;
+		QMainWindow* m_sheetArea = nullptr;
+		int m_nextViewNumber = 1;
+		QUuid m_tabsProject;	// the project the open tabs belong to (saveTabs)
 		PropertiesPanel* m_properties = nullptr;
 		std::unique_ptr<OperateTool> m_operateTool;
 		std::unique_ptr<SelectTool> m_selectTool;

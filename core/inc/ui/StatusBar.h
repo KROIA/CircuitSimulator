@@ -35,6 +35,9 @@ namespace CircuitSimulator
 
 		~StatusBar() override;
 
+		// Follows `view` (hint, position, zoom) instead of the one before: the current sheet view (T-065).
+		void setView(SheetView& view);
+
 		bool shortCircuit() const { return m_shortCircuit; }
 		bool bindMode() const { return m_bindMode; }
 		int warnings() const { return m_warnings; }
@@ -57,6 +60,7 @@ namespace CircuitSimulator
 		QLabel* addField(const char* name, const QString& toolTip);
 
 		ProjectSession& m_session;
+		std::vector<QMetaObject::Connection> m_viewConnections;
 		QLabel* m_hint = nullptr;
 		QLabel* m_position = nullptr;
 		QLabel* m_zoom = nullptr;

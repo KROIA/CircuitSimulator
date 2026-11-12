@@ -40,6 +40,10 @@ namespace CircuitSimulator
 	// Attention (I-009): attend() draws an element of the shown sheet in the theme's highlight colour (orange), its
 	// intensity pulsing like a sine for kAttentionSeconds, so a message's location catches the eye. It runs on the
 	// wall clock with a timer of its own (in edit and simulation mode); another attend() replaces it.
+	// Several views (T-065, 05 section 5): each view keeps its own location, selection, tool and zoom. Only the
+	// current view (setCurrent, the focused or last focused one; a lone view is current) writes the session's
+	// context: on becoming current its block, sheet, selection and cursor, afterwards the cursor as the mouse moves
+	// and the selection the session reports while the session is at the view's location.
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -68,6 +72,15 @@ namespace CircuitSimulator
 		// Shows the session's project and repaints on documentChanged and framePublished; the frame is dropped when
 		// the simulation stops. A null `block` follows the session's current block and sheet. Fits the sheet.
 		void setSession(ProjectSession* session, const QUuid& block = {}, Id sheet = 0);
+		// Shows `sheet` of `block` of the session's project (a null block follows the session again). Drops the view's own
+		// selection, and the frame when the location changes; fits the sheet when `fit` is set.
+		void setLocation(const QUuid& block, Id sheet, bool fit);
+		// The current view writes the session's context (see above). Becoming current writes the view's block,
+		// sheet, selection and cursor into it.
+		void setCurrent(bool current);
+		bool isCurrent() const { return m_current; }
+		// The view's selection: the session's while it is current at the session's location, else its own copy.
+		const std::vector<Id>& selection() const;
 		// The frame to colour from (null = edit mode) and the instance path of the block in the frame's model.
 		// Each frame advances the view's animation state (I-005) on the frame's simulation time: rate rules (the
 		// motor's turning arc) move by the simulated time since the last frame and transitions ease, so the symbols
@@ -174,6 +187,8 @@ namespace CircuitSimulator
 	private:
 		const Definition* blockDefinition() const;
 		void attachSession(ProjectSession* session);
+		// Current and the session is at this view's location: the session's selection is the view's.
+		bool sharesSelection() const;
 		void requestFit();
 		// The session's cursor (edit.paste, edit.place) and the keyboard cursor to the grid point nearest to `viewport`.
 		void setSessionCursor(const QPointF& viewport);
@@ -192,6 +207,8 @@ namespace CircuitSimulator
 		const Project* m_project = nullptr;
 		QUuid m_block;	// null with a session: the session's current block and sheet
 		Id m_sheet = 0;
+		bool m_current = true;
+		std::vector<Id> m_selection;	// kept while not sharing the session's (sharesSelection)
 		std::shared_ptr<const Frame> m_frame;
 		InstancePath m_blockPath;
 		AnimationState m_animation;	// advanced by setFrame

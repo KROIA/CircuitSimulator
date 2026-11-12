@@ -9,9 +9,11 @@
 #include <QObject>
 #include <QStringList>
 #include <QUuid>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace CircuitSimulator
@@ -29,6 +31,8 @@ namespace CircuitSimulator
 	//   window        geometry and state of the main window (base64; not shown in the dialog)
 	// - `recentFiles.json`: the recent files (not shown in the dialog), read again before each change, so windows of
 	//   other instances do not lose each other's entries.
+	// - `viewState.json`: the open sheet tabs per project id (04 section 9: view state is never in the project file),
+	//   read again before each change like the recent files.
 	// The files use stable keys; the dialog shows translated names (they are swapped in around each save and load).
 	// Choice values (theme, uiScale, language) are stored as their stable value too.
 	// Shortcuts: the defaults come from the registry (ActionHub registers the commands) and from
@@ -116,6 +120,17 @@ namespace CircuitSimulator
 
 		QStringList recentFiles();
 		void setRecentFiles(const QStringList& files);
+
+		// The sheet tabs a project had open (T-065): (block, sheet) in tab order and the index of the current one.
+		struct OpenTabs
+		{
+			std::vector<std::pair<QUuid, std::uint32_t>> tabs;
+			int current = 0;
+		};
+		// Empty when none were saved for `project`.
+		OpenTabs openTabs(const QUuid& project) const;
+		// Replaces the entry of `project` (a null id is not stored); false when the file could not be written.
+		bool setOpenTabs(const QUuid& project, const OpenTabs& tabs);
 
 	signals:
 		void shortcutChanged(const QString& id, const QKeySequence& sequence);

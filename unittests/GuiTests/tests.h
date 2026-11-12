@@ -27,3 +27,4 @@
 #include "tests/TST_paritySimulation.h"
 #include "tests/TST_motorAnimation.h"
 #include "tests/TST_appArguments.h"
+#include "tests/TST_sheetTabs.h"
