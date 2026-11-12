@@ -103,8 +103,12 @@ namespace CircuitSimulator
 		QKeySequence partShortcut(const QUuid& id) const;
 		bool setPartShortcut(const QUuid& id, const QKeySequence& sequence, QString* clash = nullptr);
 
-		// The first clash of the current shortcut values: "<sequence>: <entry> / <entry>"; empty when none.
+		// The first clash of the current shortcut values: "<sequence>: <entry> / <entry>"; empty when none. A reserved
+		// key (isReservedShortcut) is a clash too.
 		QString findClash() const;
+		// The keys of keyboard navigation (T-056), plain or with Shift: the arrows (the sheet view's keyboard cursor),
+		// Esc, Tab; and Enter, also with Ctrl (a click at the keyboard cursor). No command or part may have them.
+		static bool isReservedShortcut(const QKeySequence& sequence);
 
 		// QMainWindow::saveGeometry / saveState; empty while none was saved.
 		QByteArray windowGeometry() const;

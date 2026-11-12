@@ -539,6 +539,31 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	bool AppSettingsStore::isReservedShortcut(const QKeySequence& sequence)
+	{
+		if (sequence.count() != 1)
+			return false;
+		const Qt::KeyboardModifiers modifiers = sequence[0].keyboardModifiers() & ~Qt::KeypadModifier;
+		const Qt::Key key = sequence[0].key();
+		if (key == Qt::Key_Return || key == Qt::Key_Enter)
+			return (modifiers & ~(Qt::ShiftModifier | Qt::ControlModifier)) == Qt::NoModifier;	// a click, Shift- or Ctrl-click
+		if (modifiers != Qt::NoModifier && modifiers != Qt::ShiftModifier)
+			return false;
+		switch (key)
+		{
+		case Qt::Key_Left:
+		case Qt::Key_Right:
+		case Qt::Key_Up:
+		case Qt::Key_Down:
+		case Qt::Key_Escape:
+		case Qt::Key_Tab:
+		case Qt::Key_Backtab:
+			return true;
+		default:
+			return false;
+		}
+	}
+
 	QString AppSettingsStore::findClash() const
 	{
 		struct Entry
@@ -552,6 +577,9 @@ namespace CircuitSimulator
 			entries.push_back({ command.second.setting->getValue().value<QKeySequence>(), command.second.modes, command.second.label });
 		for (const std::map<QUuid, Impl::Shortcut>::value_type& part : m->partShortcuts)
 			entries.push_back({ part.second.setting->getValue().value<QKeySequence>(), part.second.modes, part.second.label });
+		for (const Entry& entry : entries)
+			if (isReservedShortcut(entry.sequence))
+				return tr("The shortcut %1 is reserved for keyboard navigation: %2.").arg(sequenceText(entry.sequence), entry.label);
 		for (size_t i = 0; i < entries.size(); ++i)
 		{
 			if (entries[i].sequence.isEmpty())

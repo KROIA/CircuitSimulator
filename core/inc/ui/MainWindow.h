@@ -12,12 +12,14 @@
 #include "ui/SelectTool.h"
 #include "ui/WireTool.h"
 #include <QMainWindow>
+#include <QPointer>
 #include <map>
 #include <memory>
 
 class QAction;
 class QCloseEvent;
 class QDockWidget;
+class QToolBar;
 
 namespace RibbonWidget
 {
@@ -30,6 +32,7 @@ namespace CircuitSimulator
 {
 	class AppTheme;
 	class FileWorkflow;
+	class FocusFrame;
 	class LibraryPanel;
 	class MessagesPanel;
 	class PropertiesPanel;
@@ -74,6 +77,14 @@ namespace CircuitSimulator
 	// light|dark>"; a switch repaints the view and the panels (application palette) and re-colours the ribbon tabs.
 	// The Simulation tab's Run group also has the speed menu button "ribbon.sim.speed" and a Recording group with
 	// "ribbon.sim.saveRecording" (SimulationControls).
+	// Keyboard-only operation (T-056, I9): the panes are, in this order, the ribbon, the Library panel, the sheet view,
+	// the Properties panel and the Messages panel (hidden panels are left out). view.nextPanel (F6) and
+	// view.previousPanel (Shift+F6) move the focus to the next or previous pane: to the widget there that had it last,
+	// else the ribbon's tab bar or the pane's first widget that takes Tab. Tab and Shift+Tab walk the widgets of the
+	// panes in the same order (item views in the panels leave Tab to this). The pane holding the focus gets a frame
+	// in the theme's selection colour (the widget "focusFrame", focusedPane()). edit.nudgeLeft, edit.nudgeRight,
+	// edit.nudgeUp and edit.nudgeDown (Ctrl+arrows) move the selection by one grid step (edit.move, one undo step).
+	// The sheet view's keyboard cursor: SheetView.
 	class CIRCUIT_SIMULATOR_API MainWindow : public QMainWindow
 	{
 		Q_OBJECT
@@ -103,9 +114,12 @@ namespace CircuitSimulator
 		// Restores the window layout (geometry, panels, ribbon) saved in the application settings, and saves it again
 		// when the window closes. The app calls it at start; tests don't, so their windows start with the defaults.
 		void restoreLayout();
+		// The pane with the focus frame (the pane of the window's focus widget); null when none.
+		QWidget* focusedPane() const;
 
 	protected:
 		void closeEvent(QCloseEvent* event) override;
+		bool focusNextPrevChild(bool next) override;
 
 	private:
 		void addWindowCommands();
@@ -121,6 +135,13 @@ namespace CircuitSimulator
 		void showMessages();
 		void showProperties();
 		void placeDropped(const QString& definition, const QPoint& grid);
+		// Keyboard-only operation: the panes in their order, the pane of a widget, where F6 puts the focus in a pane.
+		std::vector<QWidget*> panes() const;
+		QWidget* paneOf(const QWidget* widget) const;
+		QWidget* focusTarget(QWidget* pane) const;
+		void focusPanel(int step);
+		void giveFocus(QWidget* widget, Qt::FocusReason reason);
+		void updateFocusFrame();
 
 		ProjectSession* m_session = nullptr;
 		ActionHub* m_hub = nullptr;
@@ -146,5 +167,8 @@ namespace CircuitSimulator
 		bool m_saveLayout = false;
 		SimulationControls* m_simulation = nullptr;
 		LibraryPanel* m_library = nullptr;
+		QToolBar* m_ribbonBar = nullptr;
+		FocusFrame* m_focusFrame = nullptr;
+		std::map<QWidget*, QPointer<QWidget>> m_lastFocus;	// by pane
 	};
 }

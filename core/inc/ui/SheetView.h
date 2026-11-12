@@ -8,6 +8,7 @@
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
 #include "ui/SheetTool.h"
+#include <QEvent>
 #include <QPointer>
 #include <QWidget>
 #include <functional>
@@ -25,6 +26,13 @@ namespace CircuitSimulator
 	// Simulation overlays (T-049): current-flow dots and the net colour legend in the bottom-right corner, shown only
 	// while a frame is shown and the legend is switched on. Both are on by default. The view handles no key for them:
 	// view.toggleFlow (C) and view.toggleLegend go through the window's actions (addSheetViewCommands()).
+	// Keyboard cursor (T-056, I9): the session's cursor is also the keyboard cursor, drawn as a cross in the theme's
+	// selection colour while the view has focus. The arrow keys move it by one grid step, Shift+arrow by
+	// kCursorBigStep; the view pans to keep it inside. Enter (Return) is a left click at the cursor for the active
+	// tool: the press on the key press, the release on the key release, Shift and Ctrl go along as with the mouse.
+	// Both go through the tool's mouse handlers (a synthetic move, press, release), so they do what a click does.
+	// The view claims these keys from the window's shortcuts (AppSettingsStore reserves them); a key the active tool
+	// claims (an action key of the operate tool) goes to the tool first.
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -36,6 +44,7 @@ namespace CircuitSimulator
 		static constexpr double kGridMinZoom = 0.4;
 		static constexpr double kTextMinZoom = 0.05;
 		static constexpr double kWheelFactor = 1.2;	// zoom step per wheel notch
+		static constexpr int kCursorBigStep = 5;	// grid steps of Shift+arrow
 		// Drag and drop of a part (library panel, T-044): the definition id as UTF-8 text. In edit mode the view
 		// accepts it and emits definitionDropped with the grid point nearest to the drop.
 		static constexpr const char* kDefinitionMimeType = "application/x-circuitsimulator-definition";
@@ -96,6 +105,12 @@ namespace CircuitSimulator
 		QPointF toGrid(const QPointF& viewport) const;
 		QPointF toViewport(const QPointF& grid) const;
 
+		// The keyboard cursor (the grid point the mouse or the arrow keys left it at).
+		QPoint cursorGrid() const { return m_cursorGrid; }
+		// Moves the keyboard cursor to `grid` like the arrow keys: pans to keep it inside and moves the tool's
+		// mouse there.
+		void setCursorGrid(const QPoint& grid);
+
 		// Test hooks (section 9). The viewport position of an element of the shown sheet, given by id or notation:
 		// an instance: the centre of its box; a device: its first instance on this sheet; a wire: the middle of its
 		// first segment. With `pin` (terminal designation or pin name, case-insensitive) the pin of the instance;
@@ -129,6 +144,8 @@ namespace CircuitSimulator
 		void wheelEvent(QWheelEvent* event) override;
 		void keyPressEvent(QKeyEvent* event) override;
 		void keyReleaseEvent(QKeyEvent* event) override;
+		void focusInEvent(QFocusEvent* event) override;
+		void focusOutEvent(QFocusEvent* event) override;
 		void dragEnterEvent(QDragEnterEvent* event) override;
 		void dragMoveEvent(QDragMoveEvent* event) override;
 		void dropEvent(QDropEvent* event) override;
@@ -137,8 +154,13 @@ namespace CircuitSimulator
 		const Definition* blockDefinition() const;
 		void attachSession(ProjectSession* session);
 		void requestFit();
-		// The session's cursor (edit.paste, edit.place) to the grid point nearest to `viewport`.
+		// The session's cursor (edit.paste, edit.place) and the keyboard cursor to the grid point nearest to `viewport`.
 		void setSessionCursor(const QPointF& viewport);
+		// Arrows and Enter (keyboard cursor); true when taken.
+		bool cursorKeyPress(QKeyEvent* event);
+		// A synthetic mouse event of the keyboard cursor at `grid`, through the same handlers as the mouse.
+		void sendCursorMouse(QEvent::Type type, const QPoint& grid, Qt::KeyboardModifiers modifiers);
+		void releaseCursorKey();
 		bool acceptsDrop(const QDropEvent* event) const;
 
 		SheetTool m_defaultTool;
@@ -160,6 +182,7 @@ namespace CircuitSimulator
 		bool m_panning = false;
 		QPointF m_panFrom;
 		QPoint m_cursorGrid;
+		bool m_cursorKeyDown = false;	// Enter is held: the tool got the press, the release is due
 	};
 
 	// Adds the overlay commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation

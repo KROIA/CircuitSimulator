@@ -21,6 +21,37 @@ namespace CircuitSimulator
 	{
 		constexpr double kFitMargin = 2;			// grid units around the content when fitting
 		constexpr double kHitTolerancePixels = 4;	// wires are hit within this many pixels (at least 0.3 grid)
+		constexpr double kCursorArmPixels = 7;		// half the keyboard cursor's cross
+		constexpr double kCursorPenPixels = 1.5;
+
+		QPoint nearestGrid(const QPointF& grid)
+		{
+			return QPoint(int(std::lround(grid.x())), int(std::lround(grid.y())));
+		}
+
+		bool isEnter(int key)
+		{
+			return key == Qt::Key_Return || key == Qt::Key_Enter;
+		}
+
+		// The arrows (plain or with Shift) and Enter (plain, Shift or Ctrl, as a click) of the keyboard cursor.
+		bool isCursorKey(const QKeyEvent* event)
+		{
+			const Qt::KeyboardModifiers modifiers = event->modifiers() & ~Qt::KeypadModifier;
+			switch (event->key())
+			{
+			case Qt::Key_Left:
+			case Qt::Key_Right:
+			case Qt::Key_Up:
+			case Qt::Key_Down:
+				return modifiers == Qt::NoModifier || modifiers == Qt::ShiftModifier;
+			case Qt::Key_Return:
+			case Qt::Key_Enter:
+				return (modifiers & ~(Qt::ShiftModifier | Qt::ControlModifier)) == Qt::NoModifier;
+			default:
+				return false;
+			}
+		}
 
 		const Instance* instanceOn(const Sheet& sheet, Id id)
 		{
@@ -162,6 +193,8 @@ namespace CircuitSimulator
 		m_tool->deactivate(*this);
 		m_tool = next;
 		m_tool->activate(*this);
+		if (next != &m_defaultTool && !underMouse())
+			sendCursorMouse(QEvent::MouseMove, m_cursorGrid, Qt::NoModifier);	// a ghost or preview at the keyboard cursor
 		toolStateChanged();
 		update();
 	}
@@ -224,9 +257,108 @@ namespace CircuitSimulator
 
 	void SheetView::setSessionCursor(const QPointF& viewport)
 	{
-		const QPointF grid = toGrid(viewport);
+		const QPoint nearest = nearestGrid(toGrid(viewport));
 		if (m_session)
-			m_session->setCursor(QPoint(int(std::lround(grid.x())), int(std::lround(grid.y()))));
+			m_session->setCursor(nearest);
+		if (nearest != m_cursorGrid)
+		{
+			m_cursorGrid = nearest;
+			emit cursorGridPositionChanged(nearest);
+			if (hasFocus())
+				update();	// the keyboard cursor
+		}
+	}
+
+	void SheetView::setCursorGrid(const QPoint& grid)
+	{
+		// Pan so that the cursor keeps one grid step from the edges (when the view is that large).
+		const double margin = pixelsPerGrid();
+		const QPointF at = toViewport(QPointF(grid));
+		QPointF shift;
+		if (width() > 2 * margin)
+		{
+			if (at.x() < margin)
+				shift.setX(at.x() - margin);
+			else if (at.x() > width() - margin)
+				shift.setX(at.x() - (width() - margin));
+		}
+		if (height() > 2 * margin)
+		{
+			if (at.y() < margin)
+				shift.setY(at.y() - margin);
+			else if (at.y() > height() - margin)
+				shift.setY(at.y() - (height() - margin));
+		}
+		if (!shift.isNull())
+			setOrigin(m_origin + shift / pixelsPerGrid());
+		sendCursorMouse(QEvent::MouseMove, grid, Qt::NoModifier);
+	}
+
+	void SheetView::sendCursorMouse(QEvent::Type type, const QPoint& grid, Qt::KeyboardModifiers modifiers)
+	{
+		const QPointF at = toViewport(QPointF(grid));
+		const Qt::MouseButton button = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
+		const Qt::MouseButtons buttons = type == QEvent::MouseButtonPress || (type == QEvent::MouseMove && m_cursorKeyDown) ? Qt::LeftButton : Qt::NoButton;
+		QMouseEvent event(type, at, mapToGlobal(at), button, buttons, modifiers);
+		switch (type)
+		{
+		case QEvent::MouseButtonPress:
+			mousePressEvent(&event);
+			break;
+		case QEvent::MouseButtonRelease:
+			mouseReleaseEvent(&event);
+			break;
+		default:
+			mouseMoveEvent(&event);
+			break;
+		}
+	}
+
+	void SheetView::releaseCursorKey()
+	{
+		if (!m_cursorKeyDown)
+			return;
+		m_cursorKeyDown = false;
+		sendCursorMouse(QEvent::MouseButtonRelease, m_cursorGrid, Qt::NoModifier);
+	}
+
+	bool SheetView::cursorKeyPress(QKeyEvent* event)
+	{
+		if (!isCursorKey(event) || m_panning)
+			return false;
+		event->accept();
+		const Qt::KeyboardModifiers modifiers = event->modifiers() & ~Qt::KeypadModifier;
+		if (isEnter(event->key()))
+		{
+			if (event->isAutoRepeat())
+				return true;
+			releaseCursorKey();	// a press whose release never came (the key went up elsewhere)
+			sendCursorMouse(QEvent::MouseMove, m_cursorGrid, Qt::NoModifier);	// the tool's mouse is at the cursor
+			m_cursorKeyDown = true;
+			sendCursorMouse(QEvent::MouseButtonPress, m_cursorGrid, modifiers);
+			return true;
+		}
+		if (m_cursorKeyDown)
+			return true;	// no drag with the keys: Ctrl+arrow moves the selection (edit.nudge*)
+		const int step = modifiers.testFlag(Qt::ShiftModifier) ? kCursorBigStep : 1;
+		QPoint delta;
+		switch (event->key())
+		{
+		case Qt::Key_Left:
+			delta.setX(-step);
+			break;
+		case Qt::Key_Right:
+			delta.setX(step);
+			break;
+		case Qt::Key_Up:
+			delta.setY(-step);
+			break;
+		default:
+			delta.setY(step);
+			break;
+		}
+		setCursorGrid(m_cursorGrid + delta);
+		return true;
 	}
 
 	bool SheetView::centreOn(Id element)
@@ -317,7 +449,8 @@ namespace CircuitSimulator
 
 	bool SheetView::event(QEvent* event)
 	{
-		if (event->type() == QEvent::ShortcutOverride && m_tool->shortcutOverride(*this, static_cast<QKeyEvent*>(event)))
+		if (event->type() == QEvent::ShortcutOverride
+			&& (m_tool->shortcutOverride(*this, static_cast<QKeyEvent*>(event)) || isCursorKey(static_cast<QKeyEvent*>(event))))
 		{
 			event->accept();
 			return true;
@@ -361,6 +494,21 @@ namespace CircuitSimulator
 		else
 			painter.fillRect(visible, theme.bg);
 		m_tool->paintOverlay(*this, painter);
+		if (hasFocus())
+		{
+			// The keyboard cursor: a cross with a small square at the grid point.
+			const double pixel = 1 / scale;
+			const QPointF at(m_cursorGrid);
+			const double arm = kCursorArmPixels * pixel;
+			painter.save();
+			painter.setRenderHint(QPainter::Antialiasing);
+			painter.setPen(QPen(theme.sel, kCursorPenPixels * pixel));
+			painter.setBrush(Qt::NoBrush);
+			painter.drawLine(at - QPointF(arm, 0), at + QPointF(arm, 0));
+			painter.drawLine(at - QPointF(0, arm), at + QPointF(0, arm));
+			painter.drawRect(QRectF(at - QPointF(arm, arm) / 2, at + QPointF(arm, arm) / 2));
+			painter.restore();
+		}
 		if (legendVisible())
 		{
 			painter.resetTransform();
@@ -391,14 +539,7 @@ namespace CircuitSimulator
 
 	void SheetView::mouseMoveEvent(QMouseEvent* event)
 	{
-		const QPointF grid = toGrid(event->position());
-		const QPoint nearest(int(std::lround(grid.x())), int(std::lround(grid.y())));
-		if (nearest != m_cursorGrid)
-		{
-			m_cursorGrid = nearest;
-			emit cursorGridPositionChanged(nearest);
-		}
-		setSessionCursor(event->position());	// edit.paste and edit.place go to the mouse
+		setSessionCursor(event->position());	// edit.paste, edit.place and the keyboard cursor go to the mouse
 		if (m_panning)
 		{
 			setOrigin(m_origin - (event->position() - m_panFrom) / pixelsPerGrid());
@@ -451,7 +592,7 @@ namespace CircuitSimulator
 
 	void SheetView::keyPressEvent(QKeyEvent* event)
 	{
-		if (m_tool->keyPress(*this, event))
+		if (m_tool->keyPress(*this, event) || cursorKeyPress(event))
 			return;
 		if (event->key() == Qt::Key_F && event->modifiers() == Qt::NoModifier)
 		{
@@ -464,8 +605,29 @@ namespace CircuitSimulator
 
 	void SheetView::keyReleaseEvent(QKeyEvent* event)
 	{
-		if (!m_tool->keyRelease(*this, event))
-			QWidget::keyReleaseEvent(event);
+		if (m_tool->keyRelease(*this, event))
+			return;
+		if (isEnter(event->key()) && m_cursorKeyDown)
+		{
+			event->accept();
+			if (!event->isAutoRepeat())
+				releaseCursorKey();
+			return;
+		}
+		QWidget::keyReleaseEvent(event);
+	}
+
+	void SheetView::focusInEvent(QFocusEvent* event)
+	{
+		QWidget::focusInEvent(event);
+		update();	// the keyboard cursor
+	}
+
+	void SheetView::focusOutEvent(QFocusEvent* event)
+	{
+		releaseCursorKey();
+		QWidget::focusOutEvent(event);
+		update();
 	}
 
 	void addSheetViewCommands(CommandRegistry& registry, std::function<SheetView*()> view)

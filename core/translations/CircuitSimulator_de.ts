@@ -110,6 +110,10 @@
         <translation>%1 (%2)</translation>
     </message>
     <message>
+        <source>The shortcut %1 is reserved for keyboard navigation: %2.</source>
+        <translation>Das Tastenkürzel %1 ist für die Tastaturnavigation reserviert: %2.</translation>
+    </message>
+    <message>
         <source>The shortcut %1 is used twice: %2 and %3.</source>
         <translation>Das Tastenkürzel %1 ist doppelt vergeben: %2 und %3.</translation>
     </message>
@@ -1434,6 +1438,54 @@
     <message>
         <source>Zoom Out</source>
         <translation>Verkleinern</translation>
+    </message>
+    <message>
+        <source>Moves the focus to the next pane: ribbon, Library, sheet, Properties, Messages.</source>
+        <translation>Setzt den Fokus in den nächsten Bereich: Menüband, Bibliothek, Blatt, Eigenschaften, Meldungen.</translation>
+    </message>
+    <message>
+        <source>Next Pane</source>
+        <translation>Nächster Bereich</translation>
+    </message>
+    <message>
+        <source>Moves the focus to the previous pane.</source>
+        <translation>Setzt den Fokus in den vorherigen Bereich.</translation>
+    </message>
+    <message>
+        <source>Previous Pane</source>
+        <translation>Vorheriger Bereich</translation>
+    </message>
+    <message>
+        <source>Moves the selection one grid step to the left.</source>
+        <translation>Verschiebt die Auswahl um einen Rasterschritt nach links.</translation>
+    </message>
+    <message>
+        <source>Move Left</source>
+        <translation>Nach links verschieben</translation>
+    </message>
+    <message>
+        <source>Moves the selection one grid step to the right.</source>
+        <translation>Verschiebt die Auswahl um einen Rasterschritt nach rechts.</translation>
+    </message>
+    <message>
+        <source>Move Right</source>
+        <translation>Nach rechts verschieben</translation>
+    </message>
+    <message>
+        <source>Moves the selection one grid step up.</source>
+        <translation>Verschiebt die Auswahl um einen Rasterschritt nach oben.</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Nach oben verschieben</translation>
+    </message>
+    <message>
+        <source>Moves the selection one grid step down.</source>
+        <translation>Verschiebt die Auswahl um einen Rasterschritt nach unten.</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Nach unten verschieben</translation>
     </message>
     <message>
         <source>Library</source>

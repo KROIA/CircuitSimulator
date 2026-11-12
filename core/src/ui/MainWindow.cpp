@@ -17,12 +17,15 @@
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "RibbonWidget.h"
+#include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDockWidget>
 #include <QLabel>
+#include <QPainter>
 #include <QStatusBar>
+#include <QTabBar>
 #include <QToolBar>
 #include <QToolButton>
 #include <algorithm>
@@ -46,7 +49,105 @@ namespace CircuitSimulator
 		{
 			return CommandResult();
 		}
+
+		constexpr int kFocusFrameWidth = 2;	// pixels
+
+		// The widgets of `pane` that Tab stops at, in the window's focus chain order.
+		QList<QWidget*> focusables(QWidget* pane)
+		{
+			QList<QWidget*> found;
+			QWidget* widget = pane;
+			do
+			{
+				if ((widget == pane || pane->isAncestorOf(widget)) && widget->isVisible() && widget->isEnabled()
+					&& (widget->focusPolicy() & Qt::TabFocus) == Qt::TabFocus && !widget->focusProxy())
+					found.append(widget);
+				widget = widget->nextInFocusChain();
+			} while (widget && widget != pane);
+			return found;
+		}
 	}
+
+	// The focus indicator: a frame over the pane that holds the focus, following its geometry.
+	class FocusFrame : public QWidget
+	{
+	public:
+		explicit FocusFrame(QWidget* parent)
+			: QWidget(parent)
+		{
+			setObjectName(QStringLiteral("focusFrame"));
+			setAttribute(Qt::WA_TransparentForMouseEvents);
+			setFocusPolicy(Qt::NoFocus);
+			hide();
+		}
+
+		QWidget* target() const { return m_target; }
+
+		void setTarget(QWidget* target)
+		{
+			if (target != m_target)
+			{
+				if (m_target)
+					m_target->removeEventFilter(this);
+				m_target = target;
+				if (target)
+					target->installEventFilter(this);
+			}
+			follow();
+		}
+
+		void setColour(const QColor& colour)
+		{
+			m_colour = colour;
+			update();
+		}
+
+	protected:
+		bool eventFilter(QObject* watched, QEvent* event) override
+		{
+			if (watched == m_target)
+				switch (event->type())
+				{
+				case QEvent::Move:
+				case QEvent::Resize:
+				case QEvent::Show:
+				case QEvent::Hide:
+				case QEvent::ParentChange:
+					follow();
+					break;
+				default:
+					break;
+				}
+			return QWidget::eventFilter(watched, event);
+		}
+
+		void paintEvent(QPaintEvent* event) override
+		{
+			CS_UNUSED(event);
+			QPainter painter(this);
+			painter.setPen(QPen(m_colour, kFocusFrameWidth, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
+			painter.setBrush(Qt::NoBrush);
+			const double inset = kFocusFrameWidth / 2.0;
+			painter.drawRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset));
+		}
+
+	private:
+		void follow()
+		{
+			QWidget* host = parentWidget();
+			if (!m_target || !host || !m_target->isVisible() || m_target->window() != host->window())
+			{
+				hide();
+				return;
+			}
+			setGeometry(QRect(m_target->mapTo(host, QPoint(0, 0)), m_target->size()));
+			raise();
+			show();
+		}
+
+		QPointer<QWidget> m_target;
+		QColor m_colour = Qt::blue;
+	};
 
 	MainWindow::MainWindow(QWidget* parent)
 		: QMainWindow(parent)
@@ -98,6 +199,7 @@ namespace CircuitSimulator
 		connect(m_view, &SheetView::definitionDropped, this, [this](const QString& definition, const QPoint& grid) { placeDropped(definition, grid); });
 		setUpActions();
 		createRibbon();
+		m_focusFrame = new FocusFrame(this);
 		setUpThemes();
 		m_view->setTool(m_selectTool.get());
 		connect(m_view, &SheetView::elementActivated, this, [this]() { showProperties(); });
@@ -118,10 +220,23 @@ namespace CircuitSimulator
 		});
 		updateMode();
 		statusBar()->showMessage(tr("Open a project, or an example from the File tab."), kMessageTimeout);
+
+		// Keyboard-only operation: Tab leaves the panels' item views (F6 and Tab move between panes).
+		for (const auto& [name, dock] : m_panels)
+			for (QAbstractItemView* items : dock->findChildren<QAbstractItemView*>())
+				items->setTabKeyNavigation(false);
+		connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget* now) {
+			if (QWidget* pane = paneOf(now))
+				m_lastFocus[pane] = now;
+			updateFocusFrame();
+		});
 	}
 
 	MainWindow::~MainWindow()
 	{
+		disconnect(qApp, &QApplication::focusChanged, this, nullptr);
+		delete m_focusFrame;
+		m_focusFrame = nullptr;
 		m_view->setTool(nullptr);	// the operate tool goes before the view
 		// The hub's conditions and the file workflow read the session, which as the first child is deleted first;
 		// panels hidden while being deleted must not refresh it then. The library panel reads the hub.
@@ -172,6 +287,54 @@ namespace CircuitSimulator
 					 });
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
 		addSheetViewCommands(registry, [this]() { return m_view; });
+
+		// Keyboard-only operation (T-056): the focus from pane to pane; the selection by one grid step.
+		registry.add({ QStringLiteral("view.nextPanel"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves the focus to the next pane: ribbon, Library, sheet, Properties, Messages.")), {},
+					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Next Pane")), QKeySequence(Qt::Key_F6), iconPath("view.nextPanel") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 focusPanel(1);
+						 return success();
+					 });
+		registry.add({ QStringLiteral("view.previousPanel"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves the focus to the previous pane.")), {}, anyMode,
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Previous Pane")),
+					   QKeySequence(Qt::SHIFT | Qt::Key_F6), iconPath("view.previousPanel") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 focusPanel(-1);
+						 return success();
+					 });
+		const struct
+		{
+			const char* id;
+			const char* description;
+			const char* title;
+			Qt::Key key;
+			int dx;
+			int dy;
+		} nudges[] = {
+			{ "edit.nudgeLeft", QT_TRANSLATE_NOOP("Commands", "Moves the selection one grid step to the left."), QT_TRANSLATE_NOOP("Commands", "Move Left"),
+			  Qt::Key_Left, -1, 0 },
+			{ "edit.nudgeRight", QT_TRANSLATE_NOOP("Commands", "Moves the selection one grid step to the right."), QT_TRANSLATE_NOOP("Commands", "Move Right"),
+			  Qt::Key_Right, 1, 0 },
+			{ "edit.nudgeUp", QT_TRANSLATE_NOOP("Commands", "Moves the selection one grid step up."), QT_TRANSLATE_NOOP("Commands", "Move Up"), Qt::Key_Up, 0, -1 },
+			{ "edit.nudgeDown", QT_TRANSLATE_NOOP("Commands", "Moves the selection one grid step down."), QT_TRANSLATE_NOOP("Commands", "Move Down"), Qt::Key_Down,
+			  0, 1 },
+		};
+		for (const auto& nudge : nudges)
+		{
+			const int dx = nudge.dx;
+			const int dy = nudge.dy;
+			// English source texts, marked for translation above (QT_TRANSLATE_NOOP "Commands").
+			registry.add({ QString::fromLatin1(nudge.id), QString::fromLatin1(nudge.description), {}, CommandFlag::EditMode, QString::fromLatin1(nudge.title),
+						   QKeySequence(Qt::CTRL | nudge.key), iconPath("edit.move") },
+						 [](const CommandContext& context) { return !context.selection.empty(); },
+						 [this, dx, dy](CommandContext& context, const QVariantMap&) {
+							 QVariantList elements;
+							 for (Id id : context.selection)
+								 elements.append(qulonglong(id));
+							 return m_session->registry().run(QStringLiteral("edit.move"), context, { { "elements", elements }, { "dx", dx }, { "dy", dy } });
+						 });
+		}
 
 		// English source texts; the action hub translates titles and descriptions (context "Commands").
 		struct Panel
@@ -367,6 +530,7 @@ namespace CircuitSimulator
 		bar->setFloatable(false);
 		bar->toggleViewAction()->setVisible(false);	// no "hide the ribbon" in the toolbar context menu
 		addToolBar(Qt::TopToolBarArea, bar);
+		m_ribbonBar = bar;
 		m_ribbon = new Ribbon(bar);	// tab colours: setUpThemes() (BUG-4)
 
 		// 06 section 2, with the groups that have commands so far.
@@ -448,6 +612,7 @@ namespace CircuitSimulator
 		const auto apply = [this, tabs, libraryStyle](Theme::Kind kind)
 		{
 			m_view->setTheme(kind);
+			m_focusFrame->setColour(Theme::get(kind).sel);
 			if (m_library)
 				m_library->setTheme(kind);	// part thumbnails in the new theme
 			if (!m_session->context().libraries.empty())
@@ -494,6 +659,91 @@ namespace CircuitSimulator
 		QMainWindow::closeEvent(event);
 		if (event->isAccepted() && m_saveLayout)
 			AppSettingsStore::instance().setWindowLayout(saveGeometry(), saveState());
+	}
+
+	std::vector<QWidget*> MainWindow::panes() const
+	{
+		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_view, m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("messages")) };
+	}
+
+	QWidget* MainWindow::paneOf(const QWidget* widget) const
+	{
+		if (!widget || !m_view || !m_ribbonBar)
+			return nullptr;
+		for (QWidget* pane : panes())
+			if (pane == widget || pane->isAncestorOf(widget))
+				return pane;
+		return nullptr;
+	}
+
+	QWidget* MainWindow::focusTarget(QWidget* pane) const
+	{
+		if (!pane->isVisible())
+			return nullptr;
+		if (pane == m_view)
+			return m_view;
+		const auto last = m_lastFocus.find(pane);
+		if (last != m_lastFocus.end() && last->second && last->second->isVisible() && last->second->isEnabled() && pane->isAncestorOf(last->second)
+			&& last->second->focusPolicy() != Qt::NoFocus)
+			return last->second;
+		if (pane == m_ribbonBar)
+			if (QTabBar* tabs = m_ribbon->getTabWidget()->findChild<QTabBar*>(); tabs && tabs->isVisible())
+				return tabs;
+		const QList<QWidget*> widgets = focusables(pane);
+		return widgets.isEmpty() ? nullptr : widgets.front();
+	}
+
+	void MainWindow::focusPanel(int step)
+	{
+		const std::vector<QWidget*> all = panes();
+		const int count = int(all.size());
+		const auto current = std::find(all.begin(), all.end(), paneOf(focusWidget()));
+		int index = current == all.end() ? (step > 0 ? count - 1 : 0) : int(current - all.begin());
+		for (int tried = 0; tried < count; ++tried)
+		{
+			index = (index + step + count) % count;
+			if (QWidget* target = focusTarget(all[std::size_t(index)]))
+			{
+				if (target->window() != this)
+					target->window()->activateWindow();	// a floating panel
+				giveFocus(target, Qt::ShortcutFocusReason);
+				return;
+			}
+		}
+	}
+
+	void MainWindow::giveFocus(QWidget* widget, Qt::FocusReason reason)
+	{
+		widget->setFocus(reason);
+		if (QWidget* pane = paneOf(widget))
+			m_lastFocus[pane] = widget;
+		updateFocusFrame();
+	}
+
+	void MainWindow::updateFocusFrame()
+	{
+		if (m_focusFrame)
+			m_focusFrame->setTarget(paneOf(focusWidget()));
+	}
+
+	QWidget* MainWindow::focusedPane() const
+	{
+		return m_focusFrame ? m_focusFrame->target() : nullptr;
+	}
+
+	bool MainWindow::focusNextPrevChild(bool next)
+	{
+		// Tab walks the panes in their order, not in the order the widgets were made.
+		QList<QWidget*> order;
+		for (QWidget* pane : panes())
+			if (pane->isVisible() && pane->window() == this)
+				order += focusables(pane);
+		const qsizetype at = order.indexOf(focusWidget());
+		if (at < 0)
+			return QMainWindow::focusNextPrevChild(next);
+		const qsizetype count = order.size();
+		giveFocus(order[(at + (next ? 1 : count - 1)) % count], next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+		return true;
 	}
 
 	void MainWindow::placeDropped(const QString& definition, const QPoint& grid)
