@@ -8,6 +8,8 @@
 #include "simulation/Runtime.h"
 #include <QImage>
 #include <QRectF>
+#include <memory>
+#include <vector>
 
 class QPainter;
 
@@ -61,6 +63,13 @@ namespace CircuitSimulator
 		bool m_benchSymbols = false;
 		bool m_textsVisible = true;
 	};
+
+	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
+	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. Empty for an
+	// unknown sheet. Cached per sheet (T-060): computed again only when `block` or a definition of `project` changed,
+	// which their Definition::revision() tells.
+	CIRCUIT_SIMULATOR_API std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block,
+																				  Id sheet);
 
 	// A text template of an instance's symbol filled in: "{tag}" is the device tag, "{key}" the instance's parameter
 	// (else the definition's default), else, with a frame, the part's signal; any other name is empty. Numbers are

@@ -3,8 +3,10 @@
 #include "model/Definition.h"
 #include "model/Keys.h"
 #include "model/Project.h"
+#include <atomic>
 #include <numeric>
 #include <set>
+#include <utility>
 
 namespace CircuitSimulator
 {
@@ -71,6 +73,12 @@ namespace CircuitSimulator
 		return nullptr;
 	}
 
+	quint64 Definition::newRevision()
+	{
+		static std::atomic<quint64> last{ 0 };
+		return ++last;
+	}
+
 	bool Definition::isUsed(Id id) const
 	{
 		return pin(id) || sheet(id) || device(id) || instance(id) || wire(id);
@@ -92,6 +100,7 @@ namespace CircuitSimulator
 			return 0;
 		m_pins.push_back(pin);
 		m_pins.back().m_id = id;
+		touch();
 		return id;
 	}
 
@@ -102,6 +111,7 @@ namespace CircuitSimulator
 		m_sheets.emplace_back();
 		m_sheets.back().m_id = id;
 		m_sheets.back().name = name;
+		touch();
 		return id;
 	}
 
@@ -112,6 +122,7 @@ namespace CircuitSimulator
 		m_devices.emplace_back();
 		m_devices.back().m_id = id;
 		m_devices.back().tag = tag;
+		touch();
 		return id;
 	}
 
@@ -139,6 +150,7 @@ namespace CircuitSimulator
 	{
 		if (id == 0)
 			return false;
+		touch();
 		if (eraseById(m_sheets, id))
 			return true;
 		for (Sheet& s : m_sheets)
@@ -163,33 +175,45 @@ namespace CircuitSimulator
 	const PinDecl* Definition::pin(Id id) const { return findById(m_pins, id); }
 	const Sheet* Definition::sheet(Id id) const { return findById(m_sheets, id); }
 	const Device* Definition::device(Id id) const { return findById(m_devices, id); }
-	Sheet* Definition::sheet(Id id) { return findById(m_sheets, id); }
-	Device* Definition::device(Id id) { return findById(m_devices, id); }
+	// The non-const accessors hand out the element to change: they renew the stamp.
+	Sheet* Definition::sheet(Id id)
+	{
+		touch();
+		return findById(m_sheets, id);
+	}
+
+	Device* Definition::device(Id id)
+	{
+		touch();
+		return findById(m_devices, id);
+	}
 
 	const Instance* Definition::instance(Id id) const
 	{
-		return const_cast<Definition*>(this)->instance(id);
+		for (const Sheet& s : m_sheets)
+			if (const Instance* found = findById(s.m_instances, id))
+				return found;
+		return nullptr;
 	}
 
 	const Wire* Definition::wire(Id id) const
 	{
-		return const_cast<Definition*>(this)->wire(id);
+		for (const Sheet& s : m_sheets)
+			if (const Wire* found = findById(s.m_wires, id))
+				return found;
+		return nullptr;
 	}
 
 	Instance* Definition::instance(Id id)
 	{
-		for (Sheet& s : m_sheets)
-			if (Instance* found = findById(s.m_instances, id))
-				return found;
-		return nullptr;
+		touch();
+		return const_cast<Instance*>(std::as_const(*this).instance(id));
 	}
 
 	Wire* Definition::wire(Id id)
 	{
-		for (Sheet& s : m_sheets)
-			if (Wire* found = findById(s.m_wires, id))
-				return found;
-		return nullptr;
+		touch();
+		return const_cast<Wire*>(std::as_const(*this).wire(id));
 	}
 
 	std::vector<Net> Definition::nets(const Project& project) const

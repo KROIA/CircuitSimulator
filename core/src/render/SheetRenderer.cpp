@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
-#include <set>
+#include <mutex>
+#include <numeric>
+#include <unordered_map>
 
 namespace CircuitSimulator
 {
@@ -32,18 +34,72 @@ namespace CircuitSimulator
 			return { p.x(), p.y() };
 		}
 
-		// p lies inside segment a-b, not at its ends (web app onSeg()).
-		bool insideSegment(const QPoint& p, const QPoint& a, const QPoint& b)
+		quint64 packed(const QPoint& p)
 		{
-			if (p == a || p == b)
-				return false;
-			const QPoint ab = b - a;
-			const QPoint ap = p - a;
-			if (static_cast<long long>(ab.x()) * ap.y() != static_cast<long long>(ab.y()) * ap.x())
-				return false;
-			return p.x() >= std::min(a.x(), b.x()) && p.x() <= std::max(a.x(), b.x()) && p.y() >= std::min(a.y(), b.y())
-				&& p.y() <= std::max(a.y(), b.y());
+			return (quint64(quint32(p.x())) << 32) | quint32(p.y());
 		}
+
+		// Junction dots computed from scratch (see junctionDots()): one hash lookup per pin, segment end and grid step
+		// of a segment, instead of every segment end against every segment.
+		// ponytail: one lookup per grid step of a segment, as in Compile; a per-row/column index if wires get very long.
+		std::vector<QPoint> computeJunctionDots(const Project& project, const Sheet& sheet)
+		{
+			struct Point
+			{
+				int degree = 0;
+				bool end = false;	// a segment end
+			};
+			std::unordered_map<quint64, Point> points;
+			for (const Wire& wire : sheet.wires())
+				for (std::size_t i = 1; i < wire.points.size(); ++i)
+					for (const QPoint& p : { wire.points[i - 1], wire.points[i] })
+					{
+						Point& point = points[packed(p)];
+						++point.degree;
+						point.end = true;
+					}
+			for (const Instance& instance : sheet.instances())
+				if (const Definition* definition = project.definition(instance.definition))
+					for (const PinDecl& pin : definition->pins())
+						++points[packed(instance.pinPosition(pin))].degree;
+
+			// A segment end inside another segment: the segment's inner grid points (the lattice points strictly between
+			// its ends, the same points as the web app's onSeg()).
+			for (const Wire& wire : sheet.wires())
+				for (std::size_t i = 1; i < wire.points.size(); ++i)
+				{
+					const QPoint& a = wire.points[i - 1];
+					const QPoint& b = wire.points[i];
+					const int steps = std::gcd(std::abs(b.x() - a.x()), std::abs(b.y() - a.y()));
+					if (steps < 2)
+						continue;
+					const QPoint step((b.x() - a.x()) / steps, (b.y() - a.y()) / steps);
+					for (int j = 1; j < steps; ++j)
+					{
+						const auto found = points.find(packed(a + step * j));
+						if (found != points.end() && found->second.end)
+							found->second.degree += 2;
+					}
+				}
+
+			std::vector<QPoint> dots;
+			for (const auto& [key, point] : points)
+				if (point.degree >= 3)
+					dots.emplace_back(int(qint32(quint32(key >> 32))), int(qint32(quint32(key & 0xffffffffu))));
+			std::sort(dots.begin(), dots.end(), [](const QPoint& l, const QPoint& r)
+					  { return l.x() < r.x() || (l.x() == r.x() && l.y() < r.y()); });
+			return dots;
+		}
+
+		// An entry of the junctionDots() cache: one sheet with the revisions its dots were computed from.
+		struct JunctionEntry
+		{
+			QUuid block;
+			Id sheet = 0;
+			std::vector<quint64> revisions;	// `block`, then every definition of the project in map order
+			std::shared_ptr<const std::vector<QPoint>> dots;
+		};
+		constexpr std::size_t kJunctionCacheSize = 8;	// sheets kept; a view draws one, a session has a few open
 
 		// Potential colours of the grid points of one sheet in one frame.
 		class Potentials
@@ -199,37 +255,18 @@ namespace CircuitSimulator
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 
-		// Junction dots where 3+ connections meet (web app draw()): each segment end and each pin counts 1,
-		// a segment end inside another segment counts 2 more.
+		// Junction dots, cached per sheet edit; only those in view (the dots are sorted by x).
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("junction dots", CS_COLOR_STAGE_2);
-		std::map<GridKey, int> degree;
-		std::set<GridKey> ends;
-		for (const Wire& wire : sheet->wires())
-			for (std::size_t i = 1; i < wire.points.size(); ++i)
-				for (const QPoint& p : { wire.points[i - 1], wire.points[i] })
-				{
-					++degree[keyOf(p)];
-					ends.insert(keyOf(p));
-				}
-		for (const Instance& instance : sheet->instances())
-			if (const Definition* definition = m_project.definition(instance.definition))
-				for (const PinDecl& pin : definition->pins())
-					++degree[keyOf(instance.pinPosition(pin))];
-		for (const GridKey& end : ends)
-		{
-			const QPoint p(end.first, end.second);
-			for (const Wire& wire : sheet->wires())
-				for (std::size_t i = 1; i < wire.points.size(); ++i)
-					if (insideSegment(p, wire.points[i - 1], wire.points[i]))
-						degree[end] += 2;
-		}
+		const std::shared_ptr<const std::vector<QPoint>> dots = junctionDots(m_project, m_block, m_sheet);
 		painter.setPen(Qt::NoPen);
-		for (const auto& [key, count] : degree)
+		const auto first = std::lower_bound(dots->begin(), dots->end(), margin.left(),
+											[](const QPoint& dot, double left) { return dot.x() < left; });
+		for (auto it = first; it != dots->end() && it->x() <= margin.right(); ++it)
 		{
-			const QPointF centre(key.first, key.second);
-			if (count < 3 || !margin.contains(centre))
+			const QPointF centre(*it);
+			if (!margin.contains(centre))
 				continue;
-			painter.setBrush(potentials.at(QPoint(key.first, key.second)).colour);
+			painter.setBrush(potentials.at(*it).colour);
 			painter.drawEllipse(centre, kJunctionRadius, kJunctionRadius);
 		}
 		painter.setBrush(Qt::NoBrush);
@@ -407,6 +444,41 @@ namespace CircuitSimulator
 		CS_RENDER_PROFILING_END_BLOCK;
 
 		painter.restore();
+	}
+
+	std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block, Id sheet)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
+		// A revision stands for one content, so equal revisions of the block and of every definition (the parts and
+		// their pins) mean equal dots. Comparing them costs one step per definition of the project, not per part.
+		std::vector<quint64> revisions;
+		revisions.reserve(project.definitions().size() + 1);
+		revisions.push_back(block.revision());
+		for (const auto& entry : project.definitions())
+			revisions.push_back(entry.second.revision());
+
+		static std::mutex mutex;
+		static std::vector<JunctionEntry> cache;	// most recently used first
+		const std::lock_guard<std::mutex> lock(mutex);
+		const auto hit = std::find_if(cache.begin(), cache.end(), [&](const JunctionEntry& entry)
+									  { return entry.block == block.id() && entry.sheet == sheet && entry.revisions == revisions; });
+		if (hit != cache.end())
+		{
+			std::rotate(cache.begin(), hit, hit + 1);
+			return cache.front().dots;
+		}
+
+		CS_RENDER_PROFILING_BLOCK("compute junction dots", CS_COLOR_STAGE_4);
+		const Sheet* drawn = block.sheet(sheet);
+		auto dots = std::make_shared<const std::vector<QPoint>>(drawn ? computeJunctionDots(project, *drawn) : std::vector<QPoint>());
+		// A sheet keeps one entry: the stale one goes.
+		cache.erase(std::remove_if(cache.begin(), cache.end(),
+								   [&](const JunctionEntry& entry) { return entry.block == block.id() && entry.sheet == sheet; }),
+					cache.end());
+		cache.insert(cache.begin(), JunctionEntry{ block.id(), sheet, std::move(revisions), dots });
+		if (cache.size() > kJunctionCacheSize)
+			cache.pop_back();
+		return dots;
 	}
 
 	QString instanceText(const Project& project, const Definition& block, const Instance& instance, const QString& text, const Frame* frame,

@@ -1,6 +1,6 @@
 // @file TST_render.h
 // @brief Tests of the render module (05-editor-architecture section 7): theme tokens, hit testing on the latch,
-// the latch rendered into a QImage in every theme, frame colouring.
+// the latch rendered into a QImage in every theme, frame colouring, junction dots against the pairwise oracle.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -9,6 +9,8 @@
 #include <QImage>
 #include <QPainter>
 #include <algorithm>
+#include <map>
+#include <set>
 
 namespace RenderTestHelpers
 {
@@ -82,6 +84,65 @@ namespace RenderTestHelpers
 	}
 
 	// The middle of the lead from the instance's topmost pin to its body: a stroke of the symbol, not a wire.
+	// The junction dots of renderer v1 before T-060, kept as the oracle: every segment end against every segment.
+	inline std::vector<QPoint> pairwiseJunctionDots(const Project& project, const Sheet& sheet)
+	{
+		using GridKey = std::pair<int, int>;
+		const auto keyOf = [](const QPoint& p) { return GridKey(p.x(), p.y()); };
+		const auto insideSegment = [](const QPoint& p, const QPoint& a, const QPoint& b)
+		{
+			if (p == a || p == b)
+				return false;
+			const QPoint ab = b - a;
+			const QPoint ap = p - a;
+			if (static_cast<long long>(ab.x()) * ap.y() != static_cast<long long>(ab.y()) * ap.x())
+				return false;
+			return p.x() >= std::min(a.x(), b.x()) && p.x() <= std::max(a.x(), b.x()) && p.y() >= std::min(a.y(), b.y())
+				&& p.y() <= std::max(a.y(), b.y());
+		};
+		std::map<GridKey, int> degree;
+		std::set<GridKey> ends;
+		for (const Wire& wire : sheet.wires())
+			for (std::size_t i = 1; i < wire.points.size(); ++i)
+				for (const QPoint& p : { wire.points[i - 1], wire.points[i] })
+				{
+					++degree[keyOf(p)];
+					ends.insert(keyOf(p));
+				}
+		for (const Instance& instance : sheet.instances())
+			if (const Definition* definition = project.definition(instance.definition))
+				for (const PinDecl& pin : definition->pins())
+					++degree[keyOf(instance.pinPosition(pin))];
+		for (const GridKey& end : ends)
+		{
+			const QPoint p(end.first, end.second);
+			for (const Wire& wire : sheet.wires())
+				for (std::size_t i = 1; i < wire.points.size(); ++i)
+					if (insideSegment(p, wire.points[i - 1], wire.points[i]))
+						degree[end] += 2;
+		}
+		std::vector<QPoint> dots;
+		for (const auto& [key, count] : degree)
+			if (count >= 3)
+				dots.emplace_back(key.first, key.second);	// std::map order: by x, then y
+		return dots;
+	}
+
+	// Every sheet of every block of `project` has the oracle's dots; returns the number of dots.
+	inline std::size_t dotsMatchOracle(const Project& project, bool& match)
+	{
+		std::size_t count = 0;
+		match = true;
+		for (const auto& [id, definition] : project.definitions())
+			for (const Sheet& sheet : definition.sheets())
+			{
+				const std::vector<QPoint> expected = pairwiseJunctionDots(project, sheet);
+				match = match && *junctionDots(project, definition, sheet.id()) == expected;
+				count += expected.size();
+			}
+		return count;
+	}
+
 	inline QPointF upperLeadMiddle(const Project& project, const Instance& instance, const QRectF& body)
 	{
 		QPoint pin = instance.position;
@@ -103,6 +164,8 @@ public:
 		ADD_TEST(TST_render::hitTestingOnLatch);
 		ADD_TEST(TST_render::latchRendersInAllThemes);
 		ADD_TEST(TST_render::frameColouring);
+		ADD_TEST(TST_render::junctionDotsMatchPairwise);
+		ADD_TEST(TST_render::junctionDotsFollowEdits);
 	}
 
 private:
@@ -188,6 +251,78 @@ private:
 		TEST_COMPARE(wirePoint->wire, topRail);
 		TEST_ASSERT(wirePoint->position == QPoint(15, 4));
 		TEST_ASSERT(!nearestWirePoint(*block, sheet, QPointF(15, 6)).has_value());
+	}
+
+	// T-060: the hashed, cached junction dots are the pairwise ones of renderer v1 on both examples.
+	TEST_FUNCTION(junctionDotsMatchPairwise)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+		using namespace RenderTestHelpers;
+
+		for (const QString& path : { kLatchPath, kStarDeltaPath })
+		{
+			const Project project = loadOrEmpty(path);
+			TEST_ASSERT(project.definition(project.root) != nullptr);
+			bool match = false;
+			const std::size_t count = dotsMatchOracle(project, match);
+			TEST_ASSERT_M(match, path.toStdString());
+			TEST_ASSERT_M(count > 0, path.toStdString());
+		}
+	}
+
+	// The cache: the same dots object while nothing changes; an edit of the block (a wire, a moved part) or of a
+	// part's pins gives new dots, again the oracle's; undoing it by copying the old definition back gives the old dots.
+	TEST_FUNCTION(junctionDotsFollowEdits)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+		using namespace RenderTestHelpers;
+
+		Project project = loadOrEmpty(kLatchPath);
+		Definition* block = project.definition(project.root);
+		TEST_ASSERT(block != nullptr);
+		const Id sheet = block->sheets().front().id();
+		const auto before = junctionDots(project, *block, sheet);
+		TEST_ASSERT(junctionDots(project, *block, sheet) == before);	// cache hit
+		TEST_ASSERT(junctionDots(project, *block, 9999)->empty());		// unknown sheet
+
+		// A wire from inside the top rail down: a new T-junction at (20, 4).
+		const Definition saved = *block;
+		Wire branch;
+		branch.points = { QPoint(20, 4), QPoint(20, 6) };
+		TEST_ASSERT(block->addWire(sheet, branch) != 0);
+		const auto branched = junctionDots(project, *block, sheet);
+		TEST_ASSERT(branched != before);
+		TEST_ASSERT(std::find(branched->begin(), branched->end(), QPoint(20, 4)) != branched->end());
+		TEST_ASSERT(std::find(before->begin(), before->end(), QPoint(20, 4)) == before->end());
+		bool match = false;
+		dotsMatchOracle(project, match);
+		TEST_ASSERT(match);
+
+		// A moved part, through the non-const accessor.
+		const Id coil = instanceAt(*block, sheet, { 8, 17 });
+		TEST_ASSERT(coil != 0);
+		block->instance(coil)->position += QPoint(3, 0);
+		dotsMatchOracle(project, match);
+		TEST_ASSERT(match);
+
+		// Undo: the old copy back; the dots are the first ones again.
+		*block = saved;
+		TEST_ASSERT(*junctionDots(project, *block, sheet) == *before);
+
+		// A part's pin moves the pins of every instance of it.
+		const Instance& any = block->sheets().front().instances().front();
+		Definition* part = project.definition(any.definition);
+		TEST_ASSERT(part != nullptr);
+		PinDecl extra;
+		extra.name = QStringLiteral("x");
+		extra.position = QPoint(0, 0);
+		TEST_ASSERT(part->addPin(extra) != 0);
+		dotsMatchOracle(project, match);
+		TEST_ASSERT(match);
 	}
 
 	TEST_FUNCTION(latchRendersInAllThemes)

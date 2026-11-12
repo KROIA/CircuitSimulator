@@ -240,7 +240,17 @@ namespace CircuitSimulator
 		// Next number of the counter. Numbers are never reused.
 		Id nextId() const { return m_nextId; }
 		// Restores a saved counter; it only ever goes up.
-		void setNextId(Id next) { m_nextId = std::max(m_nextId, next); }
+		void setNextId(Id next)
+		{
+			m_nextId = std::max(m_nextId, next);
+			touch();
+		}
+
+		// Content stamp (T-060): renewed by every member function that may change the definition, the non-const
+		// accessors included, and copied with it. Stamps are unique across all definitions of the process, so an
+		// equal stamp means equal pins, sheets and devices; the public fields (name, symbols, ...) do not renew it.
+		// Not part of operator==.
+		quint64 revision() const { return m_revision; }
 
 		// The add functions return the new id, or 0 when the change is refused.
 		// `id` 0 takes the next number; any other id must not be in use in this definition.
@@ -287,6 +297,8 @@ namespace CircuitSimulator
 		bool setTerminalOverride(const Project& project, PinRef pin, const QString& designation);
 
 	private:
+		static quint64 newRevision();
+		void touch() { m_revision = newRevision(); }
 		bool isUsed(Id id) const;
 		Id claim(Id id);
 
@@ -296,6 +308,7 @@ namespace CircuitSimulator
 		std::vector<PinDecl> m_pins;
 		std::vector<Sheet> m_sheets;
 		std::vector<Device> m_devices;
+		quint64 m_revision = newRevision();
 	};
 
 	// Field-wise equality of the model entities, all in one place (a transaction drops definitions it did not change).
