@@ -158,8 +158,8 @@ private:
 		if (!search || !tree || !list)
 			return;
 
-		// Nothing open: the standard library's 21 parts, each with a thumbnail; the shortcut in the tooltip.
-		TEST_COMPARE(shownParts(*list).size(), std::size_t(21));
+		// Nothing open: the standard library's 24 parts, each with a thumbnail; the shortcut in the tooltip.
+		TEST_COMPARE(shownParts(*list).size(), std::size_t(24));
 		TEST_ASSERT(!shownItem(*list, kLamp)->icon().isNull());
 		TEST_ASSERT(shownItem(*list, kLamp)->toolTip().contains(QStringLiteral("(L)")));
 		// An edited part shortcut (T-052 settings) shows in the tooltip at once.
@@ -196,7 +196,7 @@ private:
 		setSearch(*search, QStringLiteral("no such part"));
 		TEST_ASSERT(shownParts(*list).empty());
 		search->clear();
-		TEST_COMPARE(shownParts(*list).size(), std::size_t(21));
+		TEST_COMPARE(shownParts(*list).size(), std::size_t(24));
 
 		// The tree narrows to a category; tree items without a shown part hide, except the selected one.
 		QTreeWidgetItem* sources = nullptr;
@@ -224,7 +224,7 @@ private:
 
 		// With a project open, its parts form a source of their own; the list still shows every part once.
 		TEST_ASSERT(openLatch(window));
-		TEST_COMPARE(shownParts(*list).size(), std::size_t(21));
+		TEST_COMPARE(shownParts(*list).size(), std::size_t(24));
 		bool projectSource = false;
 		for (int t = 0; t < tree->topLevelItemCount(); ++t)
 			projectSource = projectSource || tree->topLevelItem(t)->data(0, LibraryPanel::kSourceRole).toInt() == LibraryPanel::kProjectSource;

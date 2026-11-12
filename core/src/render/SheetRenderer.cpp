@@ -86,7 +86,7 @@ namespace CircuitSimulator
 					}
 			for (const Instance& instance : sheet.instances())
 				if (const Definition* definition = project.definition(instance.definition))
-					for (const PinDecl& pin : definition->pins())
+					for (const PinDecl& pin : pinsOf(project, *definition))
 						++points[packed(instance.pinPosition(pin))].degree;
 
 			// A segment end inside another segment: the segment's inner grid points (the lattice points strictly between
@@ -404,6 +404,7 @@ namespace CircuitSimulator
 			const Definition* definition = m_project.definition(instance.definition);
 			const Symbol* symbol = definition ? symbolOf(*definition, m_standard) : nullptr;
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
+			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
 			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
 				continue;
 			if (warned.count(instance.id()) != 0)
@@ -422,7 +423,7 @@ namespace CircuitSimulator
 				context.path = &m_blockPath;
 				context.instance = instance.id();
 				if (m_frame)
-					for (const PinDecl& pin : definition->pins())
+					for (const PinDecl& pin : pins)
 						context.leads.emplace_back(QPointF(pin.position), potentials.at(instance.pinPosition(pin)));
 				painter.save();
 				painter.translate(QPointF(instance.position));
@@ -434,9 +435,9 @@ namespace CircuitSimulator
 				placed.push_back({ &instance, definition, symbol });
 				// Current flows along each lead, into the part.
 				if (currents)
-					for (std::size_t k = 0; k < definition->pins().size() && k < currents->size(); ++k)
+					for (std::size_t k = 0; k < pins.size() && k < currents->size(); ++k)
 					{
-						const PinDecl& pin = definition->pins()[k];
+						const PinDecl& pin = pins[k];
 						const QPointF start(instance.pinPosition(pin));
 						const QPointF end = Geometry::toSheet(instance, leadEnd(*symbol, QPointF(pin.position)));
 						if (carries((*currents)[k]) && end != start)
@@ -445,19 +446,18 @@ namespace CircuitSimulator
 				continue;
 			}
 
-			if (definition)
-				for (std::size_t k = 0; k < definition->pins().size(); ++k)
-				{
-					const QPoint position = instance.pinPosition(definition->pins()[k]);
-					const QPointF end(std::clamp<double>(position.x(), box.left(), box.right()),
-									  std::clamp<double>(position.y(), box.top(), box.bottom()));
-					if (end == QPointF(position))
-						continue;
-					stroked(painter, potentials.at(position), m_theme,
-							[&painter, &position, &end]() { painter.drawLine(QPointF(position), end); });
-					if (currents && k < currents->size() && carries((*currents)[k]))
-						flow.push_back({ QPointF(position), end, (*currents)[k] });
-				}
+			for (std::size_t k = 0; k < pins.size(); ++k)
+			{
+				const QPoint position = instance.pinPosition(pins[k]);
+				const QPointF end(std::clamp<double>(position.x(), box.left(), box.right()),
+								  std::clamp<double>(position.y(), box.top(), box.bottom()));
+				if (end == QPointF(position))
+					continue;
+				stroked(painter, potentials.at(position), m_theme,
+						[&painter, &position, &end]() { painter.drawLine(QPointF(position), end); });
+				if (currents && k < currents->size() && carries((*currents)[k]))
+					flow.push_back({ QPointF(position), end, (*currents)[k] });
+			}
 
 			bool on = false;
 			if (m_frame)
@@ -493,8 +493,8 @@ namespace CircuitSimulator
 				painter.drawLine(QPointF(box.left(), centre.y()), QPointF(box.right(), centre.y()));
 				painter.drawLine(QPointF(centre.x() - dx, box.top()), QPointF(centre.x() - dx, box.top() + dy));
 				painter.drawLine(QPointF(centre.x() + dx, box.bottom()), QPointF(centre.x() + dx, box.bottom() - dy));
-				if (!definition->pins().empty())
-					pinNames.emplace_back(box, definition->pins().front().name);
+				if (!pins.empty())
+					pinNames.emplace_back(box, pins.front().name);
 			}
 
 			if (const Device* device = m_textsVisible ? m_block.device(instance.device()) : nullptr)
@@ -561,7 +561,7 @@ namespace CircuitSimulator
 
 				// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
 				// aligned away from the lead.
-				for (const PinDecl& pin : part.definition->pins())
+				for (const PinDecl& pin : pinsOf(m_project, *part.definition))
 				{
 					QString name;
 					if (instance.device() != 0)
@@ -776,7 +776,7 @@ namespace CircuitSimulator
 
 		const Symbol* symbol = symbolOf(definition, standard);
 		QRectF area = instanceBounds(project, instance, standard);
-		for (const PinDecl& pin : definition.pins())
+		for (const PinDecl& pin : pinsOf(project, definition))
 			area |= QRectF(QPointF(pin.position) - QPointF(0.05, 0.05), QSizeF(0.1, 0.1));	// a QRectF without size unites as nothing
 		area.adjust(-0.2, -0.2, 0.2, 0.2);
 		const double scale = std::min(size.width() / area.width(), size.height() / area.height());
@@ -798,7 +798,7 @@ namespace CircuitSimulator
 		else
 		{
 			const QRectF box = standInBox(project, instance);
-			for (const PinDecl& pin : definition.pins())
+			for (const PinDecl& pin : pinsOf(project, definition))
 			{
 				const QPointF position(pin.position);
 				const QPointF end(std::clamp(position.x(), box.left(), box.right()), std::clamp(position.y(), box.top(), box.bottom()));

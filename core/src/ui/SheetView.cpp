@@ -81,7 +81,7 @@ namespace CircuitSimulator
 			const Definition* definition = project.definition(instance.definition);
 			if (!definition)
 				return std::nullopt;
-			for (const PinDecl& decl : definition->pins())
+			for (const PinDecl& decl : pinsOf(project, *definition))
 				if (block.terminal(project, PinRef{ instance.id(), decl.id() }).compare(pin, Qt::CaseInsensitive) == 0
 					|| decl.name.compare(pin, Qt::CaseInsensitive) == 0)
 					return QPointF(instance.pinPosition(decl));

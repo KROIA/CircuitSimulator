@@ -402,10 +402,10 @@ namespace CircuitSimulator
 		}
 		addActionRows(form, block, { &instance }, lang);
 
-		if (!definition->pins().empty())
+		if (const std::vector<PinDecl> pins = pinsOf(project, *definition); !pins.empty())
 		{
 			form->addRow(sectionLabel(tr("Terminals"), parent));
-			for (const PinDecl& pin : definition->pins())
+			for (const PinDecl& pin : pins)
 			{
 				const PinRef ref{ id, pin.id() };
 				QLineEdit* terminal = new QLineEdit(block.terminal(project, ref), parent);
@@ -437,7 +437,7 @@ namespace CircuitSimulator
 			{
 				QStringList terminals;
 				if (const Definition* part = project.definition(other->definition))
-					for (const PinDecl& pin : part->pins())
+					for (const PinDecl& pin : pinsOf(project, *part))
 						if (const QString text = block.terminal(project, { other->id(), pin.id() }); !text.isEmpty())
 							terminals.append(text);
 				QPushButton* chip = new QPushButton(terminals.isEmpty() ? QStringLiteral("#%1").arg(other->id()) : terminals.join(QLatin1Char('-')), chips);
@@ -915,7 +915,7 @@ namespace CircuitSimulator
 				ref.name = signal;
 				addEntry(ref, QStringLiteral("properties.live.") + signal, signal, false);
 			}
-		for (const PinDecl& pin : definition->pins())
+		for (const PinDecl& pin : pinsOf(project, *definition))
 		{
 			SignalRef ref;
 			ref.kind = SignalRef::Kind::Potential;

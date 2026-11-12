@@ -144,7 +144,7 @@ namespace CircuitSimulator
 					component.drives = definition->drives;
 					component.parameters = resolvedParameters(*definition, *instance);
 					component.actions = resolvedActions(*definition, *instance);
-					for (const PinDecl& pin : definition->pins())
+					for (const PinDecl& pin : pinsOf(m_project, *definition))
 					{
 						component.pins.push_back(pin.id());
 						component.nodes.push_back(topology.pinNodes.at({ instance->id(), pin.id() }) + offset);
@@ -175,7 +175,7 @@ namespace CircuitSimulator
 					const std::vector<const Wire*> wires = byId(sheet->wires());
 					for (const Instance& instance : sheet->instances())
 						if (const Definition* part = m_project.definition(instance.definition))
-							for (const PinDecl& pin : part->pins())
+							for (const PinDecl& pin : pinsOf(m_project, *part))
 								nodeAt.emplace(key(instance.pinPosition(pin)), -1);
 					for (const Wire* wire : wires)
 						for (const QPoint& point : wire->points)
@@ -187,7 +187,7 @@ namespace CircuitSimulator
 					}
 					for (const Instance& instance : sheet->instances())
 						if (const Definition* part = m_project.definition(instance.definition))
-							for (const PinDecl& pin : part->pins())
+							for (const PinDecl& pin : pinsOf(m_project, *part))
 								topology.pinNodes[{ instance.id(), pin.id() }] = nodeAt.at(key(instance.pinPosition(pin)));
 
 					// Segments: each polyline segment split at every node on it (T-junction); crossings share no node.
@@ -261,7 +261,7 @@ namespace CircuitSimulator
 						m_diagnostics.push_back(finding(Source::Compile, Severity::Error, QStringLiteral("compile.unknownBehaviour"), { part->behaviour },
 														{ { block.id(), instance->id(), {} }, { part->id(), 0, {} } }));
 
-					for (const PinDecl& pin : part->pins())
+					for (const PinDecl& pin : pinsOf(m_project, *part))
 					{
 						const std::size_t node = std::size_t(topology.pinNodes.at({ instance->id(), pin.id() }));
 						if (pinsAt[node] == 1 && segmentsAt[node] == 0)
@@ -315,7 +315,7 @@ namespace CircuitSimulator
 					const Device* device = instance->device() != 0 ? block.device(instance->device()) : nullptr;
 					const QString tag = device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(instance->id());
 					QString terminal = block.terminal(m_project, pin);
-					for (const PinDecl& decl : part->pins())
+					for (const PinDecl& decl : pinsOf(m_project, *part))
 						if (terminal.isEmpty() && decl.id() == pin.pin)
 							terminal = decl.name;
 					netNames[net] = { source, tag + QLatin1Char(':') + terminal };

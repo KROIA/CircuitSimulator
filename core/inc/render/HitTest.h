@@ -24,7 +24,8 @@ namespace CircuitSimulator
 	};
 
 	// The stand-in box of an instance on the sheet, from its pin extents and the symbol origin (renderer v0).
-	// Instances without pins (missing definitions, blocks) get a box of 1.6 grid around their origin.
+	// Pins are those of pinsOf(), so a block gets its box from its port pins. Instances without pins (missing
+	// definitions, blocks without ports) get a box of 1.6 grid around their origin.
 	CIRCUIT_SIMULATOR_API QRectF standInBox(const Project& project, const Instance& instance);
 
 	// The box around the content of a sheet: the stand-in boxes of its instances and the points of its wires; with

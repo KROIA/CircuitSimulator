@@ -18,6 +18,7 @@ namespace CircuitSimulator
 		inline const QString kCoil = QStringLiteral("Coil");
 		inline const QString kLoad = QStringLiteral("Load");
 		inline const QString kMotor3 = QStringLiteral("Motor3");
+		inline const QString kPort = QStringLiteral("Port");	// block port (01 rule 5): its instances are the block's pins
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -43,6 +44,17 @@ namespace CircuitSimulator
 		inline const QString kPullInDelay = QStringLiteral("pullInDelay");
 		inline const QString kDropOutDelay = QStringLiteral("dropOutDelay");
 		inline const QString kWindingResistance = QStringLiteral("windingResistance");
+		// Port: the pin's name, direction (kIn, kOut, kBidir), domain (kElectrical, ...) and bus type (empty = none).
+		inline const QString kName = QStringLiteral("name");
+		inline const QString kDirection = QStringLiteral("direction");
+		inline const QString kIn = QStringLiteral("in");
+		inline const QString kOut = QStringLiteral("out");
+		inline const QString kBidir = QStringLiteral("bidir");
+		inline const QString kDomain = QStringLiteral("domain");
+		inline const QString kBusType = QStringLiteral("busType");
+
+		// Domains of pins (01): electrical is the default.
+		inline const QString kElectrical = QStringLiteral("electrical");
 
 		// Actions (02 section 4).
 		inline const QString kReset = QStringLiteral("reset");

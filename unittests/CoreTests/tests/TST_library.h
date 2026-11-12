@@ -237,8 +237,8 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(21));
-		const QStringList behaviours = { Keys::kSource, Keys::kEarth, Keys::kTransformer, Keys::kContact, Keys::kCoil, Keys::kLoad, Keys::kMotor3 };
+		TEST_COMPARE(library.definitions().size(), std::size_t(24));
+		const QStringList behaviours = { Keys::kSource, Keys::kEarth, Keys::kTransformer, Keys::kContact, Keys::kCoil, Keys::kLoad, Keys::kMotor3, Keys::kPort };
 		for (const auto& entry : library.definitions())
 		{
 			const Definition& part = entry.second;
@@ -338,6 +338,9 @@ private:
 			{ "motor", "M" },		// M
 			{ "motor3", "M" },		// M
 			{ "motor3yd", "M" },	// M
+			{ "port_in", "" },		// block ports have no device
+			{ "port_out", "" },
+			{ "port_bidir", "" },
 		};
 		const CircuitSimulator::Project library = loadOrEmpty(kLibraryPath);
 		for (const auto& [type, letter] : letters)
@@ -430,7 +433,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(21));
+		TEST_COMPARE(library.definitions().size(), std::size_t(24));
 		std::string problems;
 		std::size_t rules = 0;
 		for (const auto& [id, part] : library.definitions())

@@ -284,7 +284,7 @@ namespace CircuitSimulator
 			QString terminal = instance ? block.terminal(project, PinRef{ probe.instance, probe.pin }) : QString();
 			if (terminal.isEmpty())
 				if (const Definition* part = instance ? project.definition(instance->definition) : nullptr)
-					for (const PinDecl& pin : part->pins())
+					for (const PinDecl& pin : pinsOf(project, *part))
 						if (pin.id() == probe.pin)
 							terminal = pin.name;
 			lines.append(tr("Pin %1").arg((instance ? nameOf(block, *instance) : QString()) + QLatin1Char('.') + terminal));

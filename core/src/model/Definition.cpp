@@ -229,7 +229,7 @@ namespace CircuitSimulator
 			{
 				if (const Definition* definition = project.definition(i.definition))
 				{
-					for (const PinDecl& p : definition->pins())
+					for (const PinDecl& p : pinsOf(project, *definition))
 					{
 						pins.push_back({ i.id(), p.id() });
 						pinPoints.push_back(i.pinPosition(p));
@@ -311,7 +311,7 @@ namespace CircuitSimulator
 		for (const auto& [i, definition] : bound)
 		{
 			timer = timer || isTimer(*definition, *i);
-			for (const PinDecl& p : definition->pins())
+			for (const PinDecl& p : pinsOf(project, *definition))
 			{
 				const auto over = i->terminalOverrides().find(p.id());
 				const QString& manual = over != i->terminalOverrides().end() ? over->second : p.designation;
@@ -334,7 +334,7 @@ namespace CircuitSimulator
 			const bool normallyOpen = isNormallyOpen(*definition, *i);
 			const char digits[2] = { normallyOpen ? (timer ? '7' : '3') : (timer ? '5' : '1'),
 									 normallyOpen ? (timer ? '8' : '4') : (timer ? '6' : '2') };
-			const std::vector<PinDecl>& pins = definition->pins();
+			const std::vector<PinDecl> pins = pinsOf(project, *definition);
 			for (std::size_t first = 0; first < pins.size(); first += 2)
 			{
 				auto isOpen = [&](std::size_t k) { return k < pins.size() && !result.count({ i->id(), pins[k].id() }); };
@@ -367,7 +367,7 @@ namespace CircuitSimulator
 		if (over != i->terminalOverrides().end())
 			return over->second;
 		const Definition* definition = project.definition(i->definition);
-		const PinDecl* p = definition ? definition->pin(ref.pin) : nullptr;
+		const std::optional<PinDecl> p = definition ? pinOf(project, *definition, ref.pin) : std::nullopt;
 		return p ? p->designation : QString();
 	}
 
@@ -375,7 +375,7 @@ namespace CircuitSimulator
 	{
 		Instance* i = instance(ref.instance);
 		const Definition* definition = i ? project.definition(i->definition) : nullptr;
-		if (!definition || !definition->pin(ref.pin))
+		if (!definition || !pinOf(project, *definition, ref.pin))
 			return false;
 		if (designation.isEmpty())
 		{
@@ -387,5 +387,249 @@ namespace CircuitSimulator
 				return false;
 		i->m_terminalOverrides[ref.pin] = designation;
 		return true;
+	}
+
+	// Numbers the derived pins of a block (friend of Element).
+	struct ElementIds
+	{
+		static void set(Element& element, Id id) { element.m_id = id; }
+	};
+
+	namespace
+	{
+		// A Port instance of a block with its resolved parameters (01 rule 5).
+		struct Port
+		{
+			const Instance* instance = nullptr;
+			QString name;
+			QString direction;
+			QString domain;
+			QString busType;
+		};
+
+		// A text parameter of an instance: its own value where the definition lets it have one, else the default.
+		QString textOf(const Definition& part, const Instance& instance, const QString& key)
+		{
+			const ParameterDecl* decl = part.parameter(key);
+			const auto own = instance.parameters.find(key);
+			const ParameterValue* value = decl ? &decl->defaultValue : nullptr;
+			if (own != instance.parameters.end() && (!decl || decl->exposure == Exposure::Editable))
+				value = &own->second;
+			const QString* text = value ? std::get_if<QString>(value) : nullptr;
+			return text ? *text : QString();
+		}
+
+		QString portPrefix(const QString& direction)
+		{
+			if (direction == Keys::kIn)
+				return QStringLiteral("IN");
+			if (direction == Keys::kOut)
+				return QStringLiteral("OUT");
+			return QStringLiteral("IO");
+		}
+
+		// Prefix plus the lowest number not in `taken` (case-folded names).
+		QString freeName(const QString& prefix, const std::set<QString>& taken)
+		{
+			for (int number = 1;; ++number)
+			{
+				const QString name = prefix + QString::number(number);
+				if (!taken.count(name.toCaseFolded()))
+					return name;
+			}
+		}
+
+		// The ports of a block in instance id order; an empty name gets its default (freePortName) in that order.
+		std::vector<Port> portsOf(const Project& project, const Definition& block)
+		{
+			std::vector<Port> ports;
+			for (const Sheet& sheet : block.sheets())
+				for (const Instance& instance : sheet.instances())
+				{
+					const Definition* part = project.definition(instance.definition);
+					if (!part || part->kind() != Definition::Kind::Part || part->behaviour != Keys::kPort)
+						continue;
+					Port port;
+					port.instance = &instance;
+					port.name = textOf(*part, instance, Keys::kName).trimmed();
+					port.direction = textOf(*part, instance, Keys::kDirection);
+					// Domain and bus from the parameters, else from the port part's own pin.
+					const std::vector<PinDecl>& partPins = part->pins();
+					const PinDecl* own = partPins.empty() ? nullptr : &partPins.front();
+					port.domain = textOf(*part, instance, Keys::kDomain);
+					if (port.domain.isEmpty())
+						port.domain = own ? own->domain : QString(Keys::kElectrical);
+					port.busType = textOf(*part, instance, Keys::kBusType);
+					if (port.busType.isEmpty() && own)
+						port.busType = own->busType;
+					ports.push_back(port);
+				}
+			std::sort(ports.begin(), ports.end(), [](const Port& a, const Port& b) { return a.instance->id() < b.instance->id(); });
+			std::set<QString> taken;
+			for (const Port& port : ports)
+				if (!port.name.isEmpty())
+					taken.insert(port.name.toCaseFolded());
+			for (Port& port : ports)
+				if (port.name.isEmpty())
+				{
+					port.name = freeName(portPrefix(port.direction), taken);
+					taken.insert(port.name.toCaseFolded());
+				}
+			return ports;
+		}
+
+		PinSide defaultSide(const QString& direction)
+		{
+			if (direction == Keys::kIn)
+				return PinSide::Left;
+			if (direction == Keys::kOut)
+				return PinSide::Right;
+			return PinSide::Bottom;
+		}
+
+		bool vertical(PinSide side)
+		{
+			return side == PinSide::Left || side == PinSide::Right;
+		}
+
+		// Body size and outer pin positions of a block (see pinsOf).
+		struct Layout
+		{
+			QSize size;
+			std::map<Id, QPoint> positions;	// port instance id -> pin
+		};
+
+		Layout layoutOf(const Definition& block, const std::vector<Port>& ports)
+		{
+			constexpr int kMinSide = 4;
+			constexpr int kPitch = 2;
+			const BlockAppearance& appearance = block.appearance;
+			std::map<PinSide, std::vector<Id>> unplaced;
+			std::map<PinSide, std::set<int>> taken;
+			std::map<PinSide, int> count;
+			std::map<PinSide, int> farthest;
+			std::map<Id, std::pair<PinSide, int>> placement;
+			for (const Port& port : ports)
+			{
+				const Id id = port.instance->id();
+				const auto placed = appearance.pins.find(id);
+				if (placed != appearance.pins.end())
+				{
+					const PinSide side = placed->second.side;
+					placement[id] = { side, placed->second.offset };
+					taken[side].insert(placed->second.offset);
+					farthest[side] = std::max(farthest[side], placed->second.offset);
+					++count[side];
+				}
+				else
+				{
+					const PinSide side = defaultSide(port.direction);
+					unplaced[side].push_back(id);
+					++count[side];
+				}
+			}
+
+			const auto fit = [&](PinSide a, PinSide b) {
+				return std::max({ kMinSide, kPitch * count[a] + kPitch, kPitch * count[b] + kPitch, farthest[a] + kPitch, farthest[b] + kPitch });
+			};
+			Layout layout;
+			layout.size = QSize(appearance.size.width() > 0 ? appearance.size.width() : fit(PinSide::Top, PinSide::Bottom),
+								appearance.size.height() > 0 ? appearance.size.height() : fit(PinSide::Left, PinSide::Right));
+
+			for (auto& [side, ids] : unplaced)
+			{
+				const int length = vertical(side) ? layout.size.height() : layout.size.width();
+				std::set<int>& used = taken[side];
+				const bool even = used.empty();
+				const int n = int(ids.size());
+				for (int k = 0; k < n; ++k)
+				{
+					int offset = (length * (k + 1) + (n + 1) / 2) / (n + 1);	// evenly spaced, rounded
+					if (!even || used.count(offset))
+					{
+						// The first free offset: on the pitch first, then any grid point, else past the last one.
+						offset = -1;
+						for (int start : { kPitch, 1 })
+							for (int candidate = start; offset < 0 && candidate < length; candidate += start == kPitch ? kPitch : 1)
+								if (!used.count(candidate))
+									offset = candidate;
+						if (offset < 0)
+							offset = *used.rbegin() + kPitch;
+					}
+					used.insert(offset);
+					placement[ids[std::size_t(k)]] = { side, offset };
+				}
+			}
+
+			for (const auto& [id, at] : placement)
+			{
+				const int offset = at.second;
+				switch (at.first)
+				{
+				case PinSide::Left:
+					layout.positions[id] = QPoint(-1, offset);
+					break;
+				case PinSide::Right:
+					layout.positions[id] = QPoint(layout.size.width() + 1, offset);
+					break;
+				case PinSide::Top:
+					layout.positions[id] = QPoint(offset, -1);
+					break;
+				case PinSide::Bottom:
+					layout.positions[id] = QPoint(offset, layout.size.height() + 1);
+					break;
+				}
+			}
+			return layout;
+		}
+	}
+
+	std::vector<PinDecl> pinsOf(const Project& project, const Definition& definition)
+	{
+		if (definition.kind() == Definition::Kind::Part)
+			return definition.pins();
+		if (definition.kind() != Definition::Kind::Block)
+			return {};
+		const std::vector<Port> ports = portsOf(project, definition);
+		const Layout layout = layoutOf(definition, ports);
+		std::vector<PinDecl> pins;
+		pins.reserve(ports.size());
+		for (const Port& port : ports)
+		{
+			PinDecl pin;
+			ElementIds::set(pin, port.instance->id());
+			pin.name = port.name;
+			pin.position = layout.positions.at(port.instance->id());
+			pin.domain = port.domain;
+			pin.busType = port.busType;
+			pins.push_back(pin);
+		}
+		return pins;
+	}
+
+	std::optional<PinDecl> pinOf(const Project& project, const Definition& definition, Id pin)
+	{
+		if (definition.kind() == Definition::Kind::Part)
+		{
+			const PinDecl* declared = definition.pin(pin);
+			return declared ? std::optional<PinDecl>(*declared) : std::nullopt;
+		}
+		for (const PinDecl& candidate : pinsOf(project, definition))
+			if (candidate.id() == pin)
+				return candidate;
+		return std::nullopt;
+	}
+
+	QSize blockSize(const Project& project, const Definition& block)
+	{
+		return block.kind() == Definition::Kind::Block ? layoutOf(block, portsOf(project, block)).size : QSize();
+	}
+
+	QString freePortName(const Project& project, const Definition& block, const QString& direction)
+	{
+		std::set<QString> taken;
+		for (const Port& port : portsOf(project, block))
+			taken.insert(port.name.toCaseFolded());
+		return freeName(portPrefix(direction), taken);
 	}
 }

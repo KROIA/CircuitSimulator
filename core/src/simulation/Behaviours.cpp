@@ -514,6 +514,8 @@ namespace CircuitSimulator
 				{ Keys::kCoil, { { Keys::kOn, Keys::kOutput, Keys::kProgress }, &make<Coil> } },
 				{ Keys::kLoad, { { Keys::kOn, Keys::kWarning }, &make<Load> } },
 				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning }, &make<Motor3> } },
+				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).
+				{ Keys::kPort, { {}, nullptr } },
 			};
 			return types;
 		}

@@ -634,6 +634,180 @@
         },
         {
             "actions": [
+            ],
+            "behaviour": "Port",
+            "category": "blocks",
+            "categoryName": {
+                "de": "Blöcke",
+                "en": "Blocks"
+            },
+            "description": {
+                "de": "Bidirektionaler Anschluss eines Blocks: wird ein Anschluss unten am Blocksymbol.",
+                "en": "Bidirectional connection of a block: becomes a pin at the bottom of the block symbol."
+            },
+            "drives": "",
+            "id": "2cb40a1c-64e7-56ae-ad1c-31217cba669e",
+            "kind": "part",
+            "name": {
+                "de": "Bidirektionaler Port",
+                "en": "Bidirectional port"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "name",
+                    "label": {
+                        "de": "Name",
+                        "en": "Name"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Eingang",
+                                "en": "Input"
+                            },
+                            "value": "in"
+                        },
+                        {
+                            "label": {
+                                "de": "Ausgang",
+                                "en": "Output"
+                            },
+                            "value": "out"
+                        },
+                        {
+                            "label": {
+                                "de": "Bidirektional",
+                                "en": "Bidirectional"
+                            },
+                            "value": "bidir"
+                        }
+                    ],
+                    "default": "bidir",
+                    "exposure": "readOnly",
+                    "key": "direction",
+                    "label": {
+                        "de": "Richtung",
+                        "en": "Direction"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Elektrisch",
+                                "en": "Electrical"
+                            },
+                            "value": "electrical"
+                        },
+                        {
+                            "label": {
+                                "de": "Logik",
+                                "en": "Logic"
+                            },
+                            "value": "logic"
+                        },
+                        {
+                            "label": {
+                                "de": "Pneumatik",
+                                "en": "Pneumatic"
+                            },
+                            "value": "pneumatic"
+                        },
+                        {
+                            "label": {
+                                "de": "Hydraulik",
+                                "en": "Hydraulic"
+                            },
+                            "value": "hydraulic"
+                        },
+                        {
+                            "label": {
+                                "de": "Mechanik",
+                                "en": "Mechanical"
+                            },
+                            "value": "mechanical"
+                        },
+                        {
+                            "label": {
+                                "de": "Elektronik",
+                                "en": "Electronics"
+                            },
+                            "value": "electronics"
+                        }
+                    ],
+                    "default": "electrical",
+                    "exposure": "editable",
+                    "key": "domain",
+                    "label": {
+                        "de": "Domäne",
+                        "en": "Domain"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "busType",
+                    "label": {
+                        "de": "Bustyp",
+                        "en": "Bus type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": -2,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 1.4,
+                        "width": 4.2,
+                        "x": -2.1,
+                        "y": -0.7
+                    },
+                    "shapes": [
+                        {
+                            "closed": true,
+                            "fill": "fill",
+                            "points": "-1,0 -0.4,-0.6 1.4,-0.6 2,0 1.4,0.6 -0.4,0.6",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "-2,0 -1,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0.5,0",
+                            "key": "name",
+                            "text": "{name}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": ""
+        },
+        {
+            "actions": [
                 {
                     "default": [
                     ],
@@ -1488,6 +1662,180 @@
         {
             "actions": [
             ],
+            "behaviour": "Port",
+            "category": "blocks",
+            "categoryName": {
+                "de": "Blöcke",
+                "en": "Blocks"
+            },
+            "description": {
+                "de": "Ausgang eines Blocks: wird ein Anschluss rechts am Blocksymbol.",
+                "en": "Output of a block: becomes a pin on the right of the block symbol."
+            },
+            "drives": "",
+            "id": "7995e1c7-2d99-5b38-be6a-a63079fbd221",
+            "kind": "part",
+            "name": {
+                "de": "Ausgangsport",
+                "en": "Output port"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "name",
+                    "label": {
+                        "de": "Name",
+                        "en": "Name"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Eingang",
+                                "en": "Input"
+                            },
+                            "value": "in"
+                        },
+                        {
+                            "label": {
+                                "de": "Ausgang",
+                                "en": "Output"
+                            },
+                            "value": "out"
+                        },
+                        {
+                            "label": {
+                                "de": "Bidirektional",
+                                "en": "Bidirectional"
+                            },
+                            "value": "bidir"
+                        }
+                    ],
+                    "default": "out",
+                    "exposure": "readOnly",
+                    "key": "direction",
+                    "label": {
+                        "de": "Richtung",
+                        "en": "Direction"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Elektrisch",
+                                "en": "Electrical"
+                            },
+                            "value": "electrical"
+                        },
+                        {
+                            "label": {
+                                "de": "Logik",
+                                "en": "Logic"
+                            },
+                            "value": "logic"
+                        },
+                        {
+                            "label": {
+                                "de": "Pneumatik",
+                                "en": "Pneumatic"
+                            },
+                            "value": "pneumatic"
+                        },
+                        {
+                            "label": {
+                                "de": "Hydraulik",
+                                "en": "Hydraulic"
+                            },
+                            "value": "hydraulic"
+                        },
+                        {
+                            "label": {
+                                "de": "Mechanik",
+                                "en": "Mechanical"
+                            },
+                            "value": "mechanical"
+                        },
+                        {
+                            "label": {
+                                "de": "Elektronik",
+                                "en": "Electronics"
+                            },
+                            "value": "electronics"
+                        }
+                    ],
+                    "default": "electrical",
+                    "exposure": "editable",
+                    "key": "domain",
+                    "label": {
+                        "de": "Domäne",
+                        "en": "Domain"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "busType",
+                    "label": {
+                        "de": "Bustyp",
+                        "en": "Bus type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": -2,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 1.4,
+                        "width": 4.2,
+                        "x": -2.1,
+                        "y": -0.7
+                    },
+                    "shapes": [
+                        {
+                            "closed": true,
+                            "fill": "fill",
+                            "points": "-1,-0.6 1.4,-0.6 2,0 1.4,0.6 -1,0.6",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "-2,0 -1,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0.2,0",
+                            "key": "name",
+                            "text": "{name}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
             "behaviour": "Coil",
             "category": "contactorsTimers",
             "categoryName": {
@@ -2258,6 +2606,180 @@
                 }
             },
             "tagLetter": "M"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Port",
+            "category": "blocks",
+            "categoryName": {
+                "de": "Blöcke",
+                "en": "Blocks"
+            },
+            "description": {
+                "de": "Eingang eines Blocks: wird ein Anschluss links am Blocksymbol.",
+                "en": "Input of a block: becomes a pin on the left of the block symbol."
+            },
+            "drives": "",
+            "id": "9770506c-9e87-5429-8b56-89c1cbd148c5",
+            "kind": "part",
+            "name": {
+                "de": "Eingangsport",
+                "en": "Input port"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "name",
+                    "label": {
+                        "de": "Name",
+                        "en": "Name"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Eingang",
+                                "en": "Input"
+                            },
+                            "value": "in"
+                        },
+                        {
+                            "label": {
+                                "de": "Ausgang",
+                                "en": "Output"
+                            },
+                            "value": "out"
+                        },
+                        {
+                            "label": {
+                                "de": "Bidirektional",
+                                "en": "Bidirectional"
+                            },
+                            "value": "bidir"
+                        }
+                    ],
+                    "default": "in",
+                    "exposure": "readOnly",
+                    "key": "direction",
+                    "label": {
+                        "de": "Richtung",
+                        "en": "Direction"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Elektrisch",
+                                "en": "Electrical"
+                            },
+                            "value": "electrical"
+                        },
+                        {
+                            "label": {
+                                "de": "Logik",
+                                "en": "Logic"
+                            },
+                            "value": "logic"
+                        },
+                        {
+                            "label": {
+                                "de": "Pneumatik",
+                                "en": "Pneumatic"
+                            },
+                            "value": "pneumatic"
+                        },
+                        {
+                            "label": {
+                                "de": "Hydraulik",
+                                "en": "Hydraulic"
+                            },
+                            "value": "hydraulic"
+                        },
+                        {
+                            "label": {
+                                "de": "Mechanik",
+                                "en": "Mechanical"
+                            },
+                            "value": "mechanical"
+                        },
+                        {
+                            "label": {
+                                "de": "Elektronik",
+                                "en": "Electronics"
+                            },
+                            "value": "electronics"
+                        }
+                    ],
+                    "default": "electrical",
+                    "exposure": "editable",
+                    "key": "domain",
+                    "label": {
+                        "de": "Domäne",
+                        "en": "Domain"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "busType",
+                    "label": {
+                        "de": "Bustyp",
+                        "en": "Bus type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 2,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 1.4,
+                        "width": 4.2,
+                        "x": -2.1,
+                        "y": -0.7
+                    },
+                    "shapes": [
+                        {
+                            "closed": true,
+                            "fill": "fill",
+                            "points": "-2,-0.6 0.4,-0.6 1,0 0.4,0.6 -2,0.6",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "1,0 2,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "-0.6,0",
+                            "key": "name",
+                            "text": "{name}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": ""
         },
         {
             "actions": [

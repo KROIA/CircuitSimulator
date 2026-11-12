@@ -75,7 +75,7 @@ namespace CircuitSimulator
 		QString firstTerminal(const Project& project, const Definition& scope, const Instance& part)
 		{
 			if (const Definition* definition = project.definition(part.definition))
-				for (const PinDecl& pin : definition->pins())
+				for (const PinDecl& pin : pinsOf(project, *definition))
 				{
 					const QString designation = scope.terminal(project, { part.id(), pin.id() });
 					if (!designation.isEmpty())
@@ -141,7 +141,7 @@ namespace CircuitSimulator
 				return fail(owner, {});
 			parts.push_back(numbered);
 			if (const Definition* definition = project.definition(numbered->definition))
-				for (const PinDecl& pin : definition->pins())
+				for (const PinDecl& pin : pinsOf(project, *definition))
 					terminals[{ numbered->id(), pin.id() }] = scope->terminal(project, { numbered->id(), pin.id() });
 		}
 		else

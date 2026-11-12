@@ -16,7 +16,12 @@
 // Project id, properties and settings (T-039) are optional when read. The id is written when set; a property only when
 // not empty and a setting only when not at its default, and the `properties` and `settings` objects only when they
 // have a key, so files without them keep their bytes. The reader keeps a missing id null; loadProject assigns one.
+// Block interface (T-063): a pin's `domain` (written only when not electrical) and `busType` (only when set), a block's
+// `appearance` (only when not empty; each key only when set) and a definition's `resources` (only when there are any,
+// sorted by id, data as base64) are optional when read, so files without them keep their bytes. A resource above the I6
+// caps refuses the file with file.tooLarge.
 #include "file/ProjectFile.h"
+#include "model/Keys.h"
 #include <QDateTime>
 #include <QFile>
 #include <QJsonArray>
@@ -90,6 +95,14 @@ namespace CircuitSimulator
 		const std::pair<const char*, SymbolTransition::Easing> kEasings[] = {
 			{ "linear", SymbolTransition::Easing::Linear },
 			{ "easeInOut", SymbolTransition::Easing::EaseInOut } };
+		const std::pair<const char*, PinSide> kSides[] = {
+			{ "left", PinSide::Left },
+			{ "right", PinSide::Right },
+			{ "top", PinSide::Top },
+			{ "bottom", PinSide::Bottom } };
+
+		// Largest body side and pin offset of a block appearance, in grid units.
+		constexpr qint64 kMaxBlockSide = 10000;
 
 		Diagnostic fileError(const QString& code, const QStringList& arguments)
 		{
@@ -599,6 +612,100 @@ namespace CircuitSimulator
 			return instance;	// the caller reads id and device, then the extras
 		}
 
+		// ---- read: block interface (T-063) ----
+
+		// Width and height in pixels from a PNG, GIF or JPEG header; nullopt for other data.
+		std::optional<std::pair<qint64, qint64>> imagePixels(const QByteArray& data)
+		{
+			const auto byte = [&data](qsizetype at) { return at < data.size() ? qint64(uchar(data[at])) : qint64(0); };
+			const auto big16 = [&byte](qsizetype at) { return (byte(at) << 8) | byte(at + 1); };
+			const auto big32 = [&big16](qsizetype at) { return (big16(at) << 16) | big16(at + 2); };
+			if (data.startsWith("\x89PNG\r\n\x1a\n") && data.size() >= 24)
+				return std::make_pair(big32(16), big32(20));
+			if ((data.startsWith("GIF87a") || data.startsWith("GIF89a")) && data.size() >= 10)
+				return std::make_pair(byte(6) | (byte(7) << 8), byte(8) | (byte(9) << 8));
+			if (data.startsWith("\xff\xd8"))
+			{
+				// Segments up to the first start-of-frame marker (C0 to CF without C4, C8 and CC).
+				for (qsizetype at = 2; at + 9 < data.size() && byte(at) == 0xff;)
+				{
+					const qint64 marker = byte(at + 1);
+					if (marker == 0xff)
+					{
+						++at;	// fill byte
+						continue;
+					}
+					if (marker >= 0xc0 && marker <= 0xcf && marker != 0xc4 && marker != 0xc8 && marker != 0xcc)
+						return std::make_pair(big16(at + 7), big16(at + 5));
+					const qint64 length = big16(at + 2);
+					if (length < 2)
+						break;
+					at += 2 + qsizetype(length);
+				}
+			}
+			return std::nullopt;
+		}
+
+		std::vector<Resource> readResources(const Node& node)
+		{
+			std::vector<Resource> resources;
+			for (qsizetype k = 0; node.present() && k < node.size(); ++k)
+			{
+				const Node item = node[k];
+				Resource resource;
+				resource.id = item["id"].string();
+				if (resource.id.isEmpty()
+					|| std::any_of(resources.begin(), resources.end(), [&resource](const Resource& other) { return other.id == resource.id; }))
+					refuse("file.invalid", item["id"].path);
+				resource.type = item["type"].string();
+				const Node data = item["data"];
+				const QByteArray encoded = data.string().toLatin1();
+				if (encoded.size() / 4 * 3 > kMaxResourceBytes + 3)	// refused before decoding
+					refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
+				const QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+				if (!decoded)
+					refuse("file.invalid", data.path);
+				resource.data = decoded.decoded;
+				if (resource.data.size() > kMaxResourceBytes)
+					refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
+				const std::optional<std::pair<qint64, qint64>> pixels = imagePixels(resource.data);
+				if (pixels && (pixels->first > kMaxImagePixels || pixels->second > kMaxImagePixels))
+					refuse("file.tooLarge", data.path, { QString::number(kMaxImagePixels) });
+				resource.extra = extrasOf(item);
+				resources.push_back(resource);
+			}
+			return resources;
+		}
+
+		BlockAppearance readAppearance(const Node& node)
+		{
+			BlockAppearance appearance;
+			if (!node.present())
+				return appearance;
+			node.object();
+			appearance.size = QSize(node["width"].present() ? int(node["width"].integer(0, kMaxBlockSide)) : 0,
+									node["height"].present() ? int(node["height"].integer(0, kMaxBlockSide)) : 0);
+			appearance.title = readOptionalText(node["title"]);
+			appearance.description = readOptionalText(node["description"]);
+			appearance.image = readOptionalString(node["image"]);
+			const Node pins = node["pins"];
+			for (const QString& key : pins.present() ? pins.object().keys() : QStringList())
+			{
+				bool ok = false;
+				const uint port = key.toUInt(&ok);
+				if (!ok || port == 0 || QString::number(port) != key)
+					refuse("file.invalid", pins.path + '/' + key);
+				const Node item = pins[key];
+				PinPlacement placement;
+				placement.side = item["side"].oneOf(kSides);
+				placement.offset = int(item["offset"].integer(0, kMaxBlockSide));
+				placement.extra = extrasOf(item);
+				appearance.pins[port] = placement;
+			}
+			appearance.extra = extrasOf(node);
+			return appearance;
+		}
+
 		Definition readDefinition(const Node& node)
 		{
 			const std::optional<Definition::Kind> kind = find(kKinds, node["kind"].string());
@@ -617,6 +724,7 @@ namespace CircuitSimulator
 			const Node symbols = node["symbols"];
 			for (const QString& standard : symbols.present() ? symbols.object().keys() : QStringList())
 				definition.symbols[standard] = readSymbol(symbols[standard]);
+			definition.resources = readResources(node["resources"]);
 
 			const Node parameters = node["parameters"];
 			for (qsizetype k = 0; k < parameters.size(); ++k)
@@ -661,6 +769,13 @@ namespace CircuitSimulator
 					pin.name = item["name"].string();
 					pin.position = QPoint(item["x"].coordinate(), item["y"].coordinate());
 					pin.designation = item["designation"].string();
+					if (item["domain"].present())
+					{
+						pin.domain = item["domain"].string();
+						if (pin.domain.isEmpty())
+							refuse("file.invalid", item["domain"].path);
+					}
+					pin.busType = readOptionalString(item["busType"]);
 					const Id pinId = item["id"].id();
 					pin.extra = extrasOf(item);
 					require(definition.addPin(pin, pinId), item["id"]);
@@ -668,6 +783,7 @@ namespace CircuitSimulator
 			}
 			else
 			{
+				definition.appearance = readAppearance(node["appearance"]);
 				// Devices first: an instance may only be bound to a device of its block.
 				const Node devices = node["devices"];
 				for (qsizetype k = 0; k < devices.size(); ++k)
@@ -976,6 +1092,43 @@ namespace CircuitSimulator
 			return withExtras(object, instance.extra);
 		}
 
+		QJsonObject writeAppearance(const BlockAppearance& appearance)
+		{
+			QJsonObject object;
+			if (appearance.size.width() > 0)
+				object["width"] = appearance.size.width();
+			if (appearance.size.height() > 0)
+				object["height"] = appearance.size.height();
+			if (!appearance.title.empty())
+				object["title"] = writeText(appearance.title);
+			if (!appearance.description.empty())
+				object["description"] = writeText(appearance.description);
+			if (!appearance.image.isEmpty())
+				object["image"] = appearance.image;
+			if (!appearance.pins.empty())
+			{
+				QJsonObject pins;
+				for (const auto& [port, placement] : appearance.pins)
+					pins[QString::number(port)] = withExtras({ { "side", nameOf(kSides, placement.side) }, { "offset", placement.offset } }, placement.extra);
+				object["pins"] = pins;
+			}
+			return withExtras(object, appearance.extra);
+		}
+
+		// Sorted by id, so the bytes do not depend on the order they were added in.
+		QJsonArray writeResources(const std::vector<Resource>& resources)
+		{
+			std::vector<const Resource*> sorted;
+			for (const Resource& resource : resources)
+				sorted.push_back(&resource);
+			std::sort(sorted.begin(), sorted.end(), [](const Resource* a, const Resource* b) { return a->id < b->id; });
+			QJsonArray array;
+			for (const Resource* resource : sorted)
+				array.append(withExtras({ { "id", resource->id }, { "type", resource->type }, { "data", QString::fromLatin1(resource->data.toBase64()) } },
+										resource->extra));
+			return array;
+		}
+
 		QJsonObject writeDefinition(const Definition& definition)
 		{
 			if (definition.kind() == Definition::Kind::Unknown)
@@ -991,6 +1144,8 @@ namespace CircuitSimulator
 			object["description"] = writeText(definition.description);
 			if (!definition.symbols.empty())	// absent in files without symbols
 				object["symbols"] = writeSymbols(definition.symbols);
+			if (!definition.resources.empty())	// absent in files without resources
+				object["resources"] = writeResources(definition.resources);
 
 			QJsonArray parameters;
 			for (const ParameterDecl& decl : definition.parameters)
@@ -1023,13 +1178,21 @@ namespace CircuitSimulator
 				object["drives"] = definition.drives;
 				QJsonArray pins;
 				for (const PinDecl* pin : sortedById(definition.pins()))
-					pins.append(withExtras({ { "id", qint64(pin->id()) }, { "name", pin->name }, { "x", pin->position.x() },
-											 { "y", pin->position.y() }, { "designation", pin->designation } },
-										   pin->extra));
+				{
+					QJsonObject item{ { "id", qint64(pin->id()) }, { "name", pin->name }, { "x", pin->position.x() }, { "y", pin->position.y() },
+									  { "designation", pin->designation } };
+					if (pin->domain != Keys::kElectrical)
+						item["domain"] = pin->domain;
+					if (!pin->busType.isEmpty())
+						item["busType"] = pin->busType;
+					pins.append(withExtras(item, pin->extra));
+				}
 				object["pins"] = pins;
 			}
 			else
 			{
+				if (!definition.appearance.empty())	// absent in files without one
+					object["appearance"] = writeAppearance(definition.appearance);
 				QJsonArray devices;
 				for (const Device* device : sortedById(definition.devices()))
 					devices.append(withExtras({ { "id", qint64(device->id()) }, { "tag", device->tag } }, device->extra));

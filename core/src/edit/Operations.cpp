@@ -1,6 +1,7 @@
 // @file Operations.cpp
 // @brief Edit operations on a transaction.
 #include "edit/Operations.h"
+#include "model/Keys.h"
 #include <algorithm>
 #include <map>
 #include <set>
@@ -106,7 +107,7 @@ namespace CircuitSimulator
 		{
 			std::vector<QPoint> points;
 			if (const Definition* definition = project.definition(instance.definition))
-				for (const PinDecl& pin : definition->pins())
+				for (const PinDecl& pin : pinsOf(project, *definition))
 					points.push_back(instance.pinPosition(pin));
 			return points;
 		}
@@ -418,7 +419,21 @@ namespace CircuitSimulator
 			refuseUnknownElement(transaction, !target->sheet(sheet) ? sheet : instance.device());
 			return 0;
 		}
-		const Id id = target->addInstance(sheet, instance);
+		Instance added = instance;
+		if (placedDefinition->kind() == Definition::Kind::Part && placedDefinition->behaviour == Keys::kPort)
+		{
+			// A port without a name gets IN1, OUT1, IO1, ... unique in the block (D-042), so its pin keeps the name.
+			const auto name = added.parameters.find(Keys::kName);
+			if (name == added.parameters.end() || !std::holds_alternative<QString>(name->second) || std::get<QString>(name->second).trimmed().isEmpty())
+			{
+				const ParameterDecl* direction = placedDefinition->parameter(Keys::kDirection);
+				const auto own = added.parameters.find(Keys::kDirection);
+				const ParameterValue* value = own != added.parameters.end() ? &own->second : direction ? &direction->defaultValue : nullptr;
+				const QString* text = value ? std::get_if<QString>(value) : nullptr;
+				added.parameters[Keys::kName] = freePortName(transaction.project(), *target, text ? *text : Keys::kBidir);
+			}
+		}
+		const Id id = target->addInstance(sheet, added);
 		if (id != 0 && instance.device() == 0 && !placedDefinition->tagLetter.isEmpty())
 			target->setDevice(id, target->addDevice(freeTag(*target, placedDefinition->tagLetter)));
 		if (id != 0)
@@ -747,7 +762,7 @@ namespace CircuitSimulator
 		const auto [i, definition] = placed(transaction, block, pin.instance);
 		if (!definition)
 			return false;
-		if (!definition->pin(pin.pin))
+		if (!pinOf(transaction.project(), *definition, pin.pin))
 		{
 			refuseUnknownElement(transaction, pin.pin);
 			return false;

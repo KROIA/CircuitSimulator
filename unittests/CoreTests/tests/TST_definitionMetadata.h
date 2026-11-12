@@ -150,7 +150,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(21));
+		TEST_COMPARE(library.definitions().size(), std::size_t(24));
 		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
 		const std::map<QString, std::vector<const char*>> categories = {
 			{ "sources", { "grid3", "grid1", "supply", "earth" } },
@@ -158,6 +158,7 @@ private:
 			{ "manualControls", { "pb_no", "pb_nc", "sw_no", "sw_nc", "sw3" } },
 			{ "contactorsTimers", { "coil", "no", "nc", "main3", "ton", "tof" } },
 			{ "loads", { "lamp", "motor", "motor3", "motor3yd" } },
+			{ "blocks", { "port_in", "port_out", "port_bidir" } },
 		};
 		std::string problems;
 		std::size_t parts = 0;
@@ -195,7 +196,7 @@ private:
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
 			}
 		}
-		TEST_COMPARE(parts, std::size_t(21));
+		TEST_COMPARE(parts, std::size_t(24));
 		TEST_ASSERT_M(problems.empty(), "library metadata:" + problems);
 
 		const std::vector<ParameterValue> volts = { 12.0, 24.0, 48.0, 110.0, 230.0, 400.0 };

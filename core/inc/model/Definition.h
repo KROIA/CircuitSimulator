@@ -3,7 +3,8 @@
 //
 // Domain model: 01-domain-model.md; definition format: 02-definition-format.md sections 1-6.
 // UI metadata (labels, units, ranges, choices, category, description) per 02 sections 3, 4 and 8; symbols per 02
-// section 7 (Symbol.h). Buses, variables, block appearance and formulas come with their milestone.
+// section 7 (Symbol.h). Block interface (T-063): pin domain and bus type, block appearance, embedded resources, and the
+// derived pins of a block (pinsOf). Buses, variables and formulas come with their milestone.
 //
 // Unknown content (T-022): every object the file reader parses keeps the keys it does not know in `extra` (a newer
 // app version or a plug-in wrote them); the writer merges them back, known keys win. An empty `extra` costs one null
@@ -16,7 +17,9 @@
 
 #include "CircuitSimulator_base.h"
 #include "model/Symbol.h"
+#include <QByteArray>
 #include <QPoint>
+#include <QSize>
 #include <QString>
 #include <QUuid>
 #include <algorithm>
@@ -122,6 +125,7 @@ namespace CircuitSimulator
 
 	private:
 		friend class Definition;
+		friend struct ElementIds;	// pinsOf() numbers the derived pins of a block
 		Id m_id = 0;
 	};
 
@@ -130,6 +134,54 @@ namespace CircuitSimulator
 		QString name;
 		QPoint position;		// grid point relative to the symbol origin
 		QString designation;	// default terminal designation; empty = numbered from the device
+		QString domain = QStringLiteral("electrical");	// Keys::kElectrical, logic, pneumatic, ... (01)
+		QString busType;		// id of a bus type of the project; empty = a single conductor
+	};
+
+	// Side of the block symbol an outer pin sits on.
+	enum class PinSide
+	{
+		Left,
+		Right,
+		Top,
+		Bottom
+	};
+
+	// Where the outer pin of one port sits on the block symbol (01 rule 5).
+	struct PinPlacement
+	{
+		PinSide side = PinSide::Left;
+		int offset = 0;		// grid units along the side, from the top (left, right) or the left (top, bottom) corner
+		QJsonObject extra;	// unknown keys (T-022)
+	};
+
+	// How a block looks where it is placed (01 BlockAppearance). The body is the rectangle (0, 0) to (width, height) in
+	// grid units from the symbol origin (its top-left corner); each outer pin ends one grid outside the body, at its
+	// side and offset. Ports without a placement are placed automatically (pinsOf()).
+	struct BlockAppearance
+	{
+		QSize size{ 0, 0 };			// body in grid units; a side of 0 is sized from the ports
+		LocalizedText title;		// shown on the body; empty = the definition's name
+		LocalizedText description;
+		QString image;				// id of a resource of the definition; empty = none
+		std::map<Id, PinPlacement> pins;	// port instance id -> placement of its outer pin
+		QJsonObject extra;			// unknown keys (T-022)
+
+		bool empty() const
+		{
+			return size.width() == 0 && size.height() == 0 && title.empty() && description.empty() && image.isEmpty() && pins.empty()
+				&& extra.isEmpty();
+		}
+	};
+
+	// Binary data embedded in a definition, e.g. a block image (04 section 2). Kept inside the definition, so it stays
+	// self-contained. The file reader refuses one above the I6 caps (ProjectFile.h).
+	struct Resource
+	{
+		QString id;			// unique in the definition
+		QString type;		// media type, e.g. "image/png"
+		QByteArray data;
+		QJsonObject extra;	// unknown keys (T-022)
 	};
 
 	// Holds the tag. Coil and contacts of one relay are instances bound to the same device (rule 3).
@@ -236,6 +288,8 @@ namespace CircuitSimulator
 		LocalizedText categoryName;	// shown name of the category
 		LocalizedText description;
 		Symbols symbols;	// one symbol per standard; a block without one is drawn from its appearance
+		BlockAppearance appearance;			// block only
+		std::vector<Resource> resources;	// embedded images; ids unique
 		QJsonObject extra;	// unknown keys (T-022), e.g. busTypes or variables of a newer version
 		QJsonObject raw;	// Kind::Unknown only: the definition's JSON object as read (T-061)
 
@@ -272,6 +326,7 @@ namespace CircuitSimulator
 		// Binds an instance to a device of this block; device 0 unbinds.
 		bool setDevice(Id instance, Id device);
 
+		// The declared pins of a part. Where the pins of an instance are meant, use pinsOf(), which covers blocks too.
 		const std::vector<PinDecl>& pins() const { return m_pins; }
 		const std::vector<Sheet>& sheets() const { return m_sheets; }
 		const std::vector<Device>& devices() const { return m_devices; }
@@ -318,6 +373,24 @@ namespace CircuitSimulator
 		quint64 m_revision = newRevision();
 	};
 
+	// The pins of `definition` as its instances show them; the pins of a placed instance are always these.
+	//   - Part: its declared pins().
+	//   - Block (01 rule 5): one pin per Port instance on its sheets, in instance id order. Id = the port instance id;
+	//     name = its `name` parameter (empty: IN<n>, OUT<n> or IO<n> by direction, the lowest n no other port of the
+	//     block shows); domain and bus type from its parameters. The position comes from the appearance placement. A
+	//     port without one is placed automatically: inputs left, outputs right, bidirectional ones at the bottom; evenly
+	//     spaced on a side without placed pins, else on the first free grid offsets. A side of the body that is 0 in the
+	//     appearance is sized from the ports: 2 grid per pin plus 2, at least 4, and beyond the farthest placed offset.
+	//   - Unknown kind: none.
+	CIRCUIT_SIMULATOR_API std::vector<PinDecl> pinsOf(const Project& project, const Definition& definition);
+	// The pin `pin` of pinsOf(); nullopt when there is none.
+	CIRCUIT_SIMULATOR_API std::optional<PinDecl> pinOf(const Project& project, const Definition& definition, Id pin);
+	// The body size of a block as pinsOf() lays it out: the appearance size, a side of 0 sized from the ports.
+	CIRCUIT_SIMULATOR_API QSize blockSize(const Project& project, const Definition& block);
+	// Default name of a new port of `direction` in `block`: IN<n>, OUT<n> or IO<n> with the lowest n no port of the
+	// block shows (D-042).
+	CIRCUIT_SIMULATOR_API QString freePortName(const Project& project, const Definition& block, const QString& direction);
+
 	// Field-wise equality of the model entities, all in one place (a transaction drops definitions it did not change).
 	// Every field counts, the id counter and the order of the lists included.
 	inline bool operator==(const ParameterChoice& a, const ParameterChoice& b)
@@ -340,7 +413,21 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const PinDecl& a, const PinDecl& b)
 	{
-		return a.id() == b.id() && std::tie(a.name, a.position, a.designation, a.extra) == std::tie(b.name, b.position, b.designation, b.extra);
+		return a.id() == b.id()
+			&& std::tie(a.name, a.position, a.designation, a.domain, a.busType, a.extra)
+				   == std::tie(b.name, b.position, b.designation, b.domain, b.busType, b.extra);
+	}
+	inline bool operator==(const PinPlacement& a, const PinPlacement& b)
+	{
+		return std::tie(a.side, a.offset, a.extra) == std::tie(b.side, b.offset, b.extra);
+	}
+	inline bool operator==(const BlockAppearance& a, const BlockAppearance& b)
+	{
+		return std::tie(a.size, a.title, a.description, a.image, a.pins, a.extra) == std::tie(b.size, b.title, b.description, b.image, b.pins, b.extra);
+	}
+	inline bool operator==(const Resource& a, const Resource& b)
+	{
+		return std::tie(a.id, a.type, a.data, a.extra) == std::tie(b.id, b.type, b.data, b.extra);
 	}
 	inline bool operator==(const Device& a, const Device& b)
 	{
@@ -365,8 +452,8 @@ namespace CircuitSimulator
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
 			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
-						   a.symbols, a.extra, a.raw)
+						   a.symbols, a.appearance, a.resources, a.extra, a.raw)
 				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
-							   b.symbols, b.extra, b.raw);
+							   b.symbols, b.appearance, b.resources, b.extra, b.raw);
 	}
 }

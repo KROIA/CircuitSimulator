@@ -13,6 +13,11 @@ namespace CircuitSimulator
 	// Format version this app reads and writes (04 section 4).
 	constexpr int kFormatVersion = 1;
 
+	// Limits of untrusted files (I6, 04 section 10) for embedded resources: the decoded bytes of one resource, and the
+	// width and height in pixels of an image (PNG, JPEG and GIF headers are read; other types have the byte cap only).
+	constexpr qsizetype kMaxResourceBytes = 4 * 1024 * 1024;
+	constexpr int kMaxImagePixels = 4096;
+
 	// A refused file gives one Diagnostic (source File, severity Error); arguments[0] is the position:
 	// "line:column" for broken JSON, else the JSON pointer of the offending value (e.g. "/definitions/1/sheets/0/id").
 	//   file.notJson       position, parser message
@@ -20,6 +25,7 @@ namespace CircuitSimulator
 	//   file.newerVersion  position, found formatVersion, writtenBy
 	//   file.invalid       position (missing or wrong value, duplicate id, broken reference)
 	//   file.unsupported   position (formula, unknown kind or enum value; comes with a later milestone)
+	//   file.tooLarge      position, the cap exceeded (a resource above kMaxResourceBytes or kMaxImagePixels)
 	//   file.readFailed    path, system message
 	//   file.writeFailed   path, system message
 	//   file.backupFailed  backup path (nothing was saved)

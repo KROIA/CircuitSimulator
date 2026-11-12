@@ -37,8 +37,7 @@ namespace CircuitSimulator
 	QRectF standInBox(const Project& project, const Instance& instance)
 	{
 		const Definition* definition = project.definition(instance.definition);
-		static const std::vector<PinDecl> noPins;
-		const std::vector<PinDecl>& pins = definition ? definition->pins() : noPins;
+		const std::vector<PinDecl> pins = definition ? pinsOf(project, *definition) : std::vector<PinDecl>();
 
 		// Per axis: the extent of the pins and the origin, pulled in by one grid (the lead) on each side a pin sits on,
 		// at least 1.6 grid wide.
@@ -122,7 +121,7 @@ namespace CircuitSimulator
 		{
 			bool inside = rect.contains(instanceBounds(project, instance, standard));
 			if (const Definition* definition = project.definition(instance.definition))
-				for (const PinDecl& pin : definition->pins())
+				for (const PinDecl& pin : pinsOf(project, *definition))
 					inside = inside && rect.contains(QPointF(instance.pinPosition(pin)));
 			if (inside)
 				found.push_back(instance.id());
@@ -147,7 +146,7 @@ namespace CircuitSimulator
 			const Definition* definition = project.definition(instance.definition);
 			if (!definition)
 				continue;
-			for (const PinDecl& pin : definition->pins())
+			for (const PinDecl& pin : pinsOf(project, *definition))
 			{
 				const QPoint position = instance.pinPosition(pin);
 				const double d = Geometry::distance(point, position);
