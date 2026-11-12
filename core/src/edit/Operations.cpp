@@ -1,6 +1,7 @@
 // @file Operations.cpp
 // @brief Edit operations on a transaction.
 #include "edit/Operations.h"
+#include <set>
 
 namespace CircuitSimulator
 {
@@ -76,6 +77,322 @@ namespace CircuitSimulator
 					return tag;
 			}
 		}
+
+		// p lies on the segment a-b (end points included), as in the model's connectivity (rule 1).
+		bool onSegment(const QPoint& p, const QPoint& a, const QPoint& b)
+		{
+			const qint64 cross = qint64(p.x() - a.x()) * (b.y() - a.y()) - qint64(p.y() - a.y()) * (b.x() - a.x());
+			return cross == 0
+				&& p.x() >= std::min(a.x(), b.x()) && p.x() <= std::max(a.x(), b.x())
+				&& p.y() >= std::min(a.y(), b.y()) && p.y() <= std::max(a.y(), b.y());
+		}
+
+		bool onWire(const QPoint& p, const std::vector<QPoint>& points)
+		{
+			for (std::size_t k = 1; k < points.size(); ++k)
+				if (onSegment(p, points[k - 1], points[k]))
+					return true;
+			return false;
+		}
+
+		std::pair<int, int> keyOf(const QPoint& p)
+		{
+			return { p.x(), p.y() };
+		}
+
+		std::vector<QPoint> pinPoints(const Project& project, const Instance& instance)
+		{
+			std::vector<QPoint> points;
+			if (const Definition* definition = project.definition(instance.definition))
+				for (const PinDecl& pin : definition->pins())
+					points.push_back(instance.pinPosition(pin));
+			return points;
+		}
+
+		// x flipped if `mirror`, then `turns` clockwise quarter turns about `pivot`, then shifted by `offset`.
+		struct Transform
+		{
+			QPoint pivot;
+			int turns = 0;	// 0 to 3
+			bool mirror = false;
+			QPoint offset;
+
+			QPoint linear(QPoint v) const
+			{
+				if (mirror)
+					v.setX(-v.x());
+				for (int turn = 0; turn < turns; ++turn)
+					v = QPoint(-v.y(), v.x());
+				return v;
+			}
+			QPoint operator()(const QPoint& p) const { return linear(p - pivot) + pivot + offset; }
+
+			// The instance's pins land where the transform takes them (see Instance::pinPosition). Texts are kept.
+			void apply(Instance& instance) const
+			{
+				if (mirror)
+				{
+					instance.mirrored = !instance.mirrored;
+					instance.rotation = (360 - instance.rotation) % 360;
+				}
+				instance.rotation = (instance.rotation + 90 * turns) % 360;
+				instance.position = (*this)(instance.position);
+			}
+		};
+
+		void append(std::vector<QPoint>& points, const QPoint& p)
+		{
+			if (points.empty() || points.back() != p)
+				points.push_back(p);
+		}
+
+		// Drops repeated points and corners that the wire runs straight through; a dropped corner stays inside a
+		// segment, so whatever connected there still does (rule 1). Among the first `turnBacks` points it also drops
+		// corners where the wire turns back on itself (left by an earlier reroute). Keeps at least two points.
+		void simplify(std::vector<QPoint>& points, std::size_t turnBacks)
+		{
+			for (bool dropped = true; dropped;)
+			{
+				dropped = false;
+				points.erase(std::unique(points.begin(), points.end()), points.end());
+				for (std::size_t k = 1; k + 1 < points.size() && !dropped; ++k)
+				{
+					const QPoint& a = points[k - 1];
+					const QPoint& b = points[k];
+					const QPoint& c = points[k + 1];
+					const bool collinear = (a.x() == b.x() && b.x() == c.x()) || (a.y() == b.y() && b.y() == c.y());
+					if (onSegment(b, a, c) || (collinear && k < turnBacks))
+					{
+						points.erase(points.begin() + std::ptrdiff_t(k));
+						dropped = true;
+					}
+				}
+			}
+			if (points.size() == 1)
+				points.push_back(points.front());
+		}
+
+		int sign(int value)
+		{
+			return (value > 0) - (value < 0);
+		}
+
+		// Moves the first point of a wire to `to`, keeping it orthogonal (D-037). `leg` is the direction the first
+		// segment had, after the transform. A wire that leaves that way gets one bend; one that would run back over
+		// the part leaves one grid step that way first and goes around.
+		void reroute(std::vector<QPoint>& points, const QPoint& to, const QPoint& leg)
+		{
+			const QPoint next = points[1];
+			const bool horizontal = leg.y() == 0;
+			points[0] = to;
+			const QPoint ahead = next - to;
+			if (ahead.x() * leg.x() + ahead.y() * leg.y() >= 0)
+			{
+				if (to.x() != next.x() && to.y() != next.y())
+					points.insert(points.begin() + 1, horizontal ? QPoint(next.x(), to.y()) : QPoint(to.x(), next.y()));
+			}
+			else
+			{
+				const QPoint step(sign(leg.x()), sign(leg.y()));
+				const QPoint stub = to + step;
+				if (horizontal ? stub.y() != next.y() : stub.x() != next.x())
+					points.insert(points.begin() + 1, { stub, horizontal ? QPoint(stub.x(), next.y()) : QPoint(next.x(), stub.y()) });
+				else
+				{
+					const QPoint aside(-step.y(), step.x());	// same line as the part's pins: one step aside
+					points.insert(points.begin() + 1, { stub, stub + aside, next + aside });
+				}
+			}
+			simplify(points, 5);
+		}
+
+		// Splits each wire of `sheet` (except `skip`) that a point of `pins` lies inside (B2). Pieces that lead away
+		// from the pins stay; a piece between two of them lies under the part and goes.
+		void splitAtPins(Definition& block, Id sheet, const std::vector<QPoint>& pins, const std::set<Id>& skip)
+		{
+			struct Cut
+			{
+				std::size_t segment;
+				int distance;	// from the segment's start
+				QPoint point;
+			};
+			std::vector<Id> wires;
+			for (const Wire& w : block.sheet(sheet)->wires())
+				if (!skip.count(w.id()))
+					wires.push_back(w.id());
+			for (Id id : wires)
+			{
+				const std::vector<QPoint> points = block.wire(id)->points;
+				std::vector<Cut> cuts;
+				bool inside = false;
+				for (const QPoint& pin : pins)
+				{
+					for (std::size_t k = 1; k < points.size(); ++k)
+					{
+						if (!onSegment(pin, points[k - 1], points[k]))
+							continue;
+						cuts.push_back({ k - 1, (pin - points[k - 1]).manhattanLength(), pin });
+						inside = inside || (pin != points.front() && pin != points.back());
+						break;
+					}
+				}
+				if (!inside)
+					continue;
+				std::sort(cuts.begin(), cuts.end(), [](const Cut& a, const Cut& b) { return std::tie(a.segment, a.distance) < std::tie(b.segment, b.distance); });
+				cuts.erase(std::unique(cuts.begin(), cuts.end(), [](const Cut& a, const Cut& b) { return a.point == b.point; }), cuts.end());
+
+				std::vector<std::vector<QPoint>> pieces(1, { points.front() });
+				std::size_t cut = 0;
+				for (std::size_t k = 1; k < points.size(); ++k)
+				{
+					for (; cut < cuts.size() && cuts[cut].segment == k - 1; ++cut)
+					{
+						append(pieces.back(), cuts[cut].point);
+						pieces.push_back({ cuts[cut].point });
+					}
+					append(pieces.back(), points[k]);
+				}
+				std::vector<std::vector<QPoint>> kept;
+				for (const std::vector<QPoint>* piece : { &pieces.front(), &pieces.back() })
+					if (piece->size() >= 2)
+						kept.push_back(*piece);
+				if (kept.empty())
+				{
+					block.remove(id);
+					continue;
+				}
+				block.wire(id)->points = kept.front();
+				for (std::size_t k = 1; k < kept.size(); ++k)
+				{
+					Wire piece;
+					piece.points = kept[k];
+					block.addWire(sheet, piece);
+				}
+			}
+		}
+
+		// Moves instances and wires of one sheet (see moveElements).
+		void transformSheet(const Project& project, Definition& block, Id sheet, const std::set<Id>& instances, std::set<Id> whole,
+							const Transform& transform)
+		{
+			const Sheet& s = *block.sheet(sheet);
+			std::set<std::pair<int, int>> movedPins;
+			for (const Instance& i : s.instances())
+				if (instances.count(i.id()))
+					for (const QPoint& p : pinPoints(project, i))
+						movedPins.insert(keyOf(p));
+			const auto attached = [&](const QPoint& p) {
+				if (movedPins.count(keyOf(p)))
+					return true;
+				return std::any_of(whole.begin(), whole.end(), [&](Id w) { return onWire(p, block.wire(w)->points); });
+			};
+			// A wire whose ends all sit on moved things moves as a whole; that can take further wires along.
+			for (bool grown = true; grown;)
+			{
+				grown = false;
+				for (const Wire& w : s.wires())
+					if (!whole.count(w.id()) && !w.points.empty() && attached(w.points.front()) && attached(w.points.back()))
+						grown = whole.insert(w.id()).second || grown;
+			}
+			struct Follow
+			{
+				Id wire;
+				bool back;	// the last point follows, else the first
+			};
+			std::vector<Follow> follows;
+			std::set<Id> touched = whole;
+			for (const Wire& w : s.wires())
+			{
+				if (whole.count(w.id()) || w.points.size() < 2)
+					continue;
+				const bool front = attached(w.points.front());
+				if (front || attached(w.points.back()))
+				{
+					follows.push_back({ w.id(), !front });
+					touched.insert(w.id());
+				}
+			}
+
+			for (Id w : whole)
+				for (QPoint& p : block.wire(w)->points)
+					p = transform(p);
+			for (const Follow& follow : follows)
+			{
+				std::vector<QPoint>& points = block.wire(follow.wire)->points;
+				if (follow.back)
+					std::reverse(points.begin(), points.end());
+				reroute(points, transform(points[0]), transform.linear(points[1] - points[0]));
+				if (follow.back)
+					std::reverse(points.begin(), points.end());
+			}
+			std::vector<QPoint> landed;
+			for (Id id : instances)
+			{
+				Instance& i = *block.instance(id);
+				transform.apply(i);
+				for (const QPoint& p : pinPoints(project, i))
+					landed.push_back(p);
+			}
+			splitAtPins(block, sheet, landed, touched);
+		}
+
+		// The listed instances and wires, by sheet.
+		struct Selection
+		{
+			std::set<Id> instances;
+			std::set<Id> wires;
+		};
+
+		// Refused for an empty list or an id that is neither an instance nor a wire of the block.
+		std::optional<std::map<Id, Selection>> selectionOf(Transaction& transaction, const Definition& block, const std::vector<Id>& elements)
+		{
+			if (elements.empty())
+			{
+				transaction.refuse(QStringLiteral("edit.noElements"));
+				return std::nullopt;
+			}
+			std::map<Id, Selection> sheets;
+			for (Id id : elements)
+			{
+				const auto sheet = std::find_if(block.sheets().begin(), block.sheets().end(), [id](const Sheet& s) {
+					return std::any_of(s.instances().begin(), s.instances().end(), [id](const Instance& i) { return i.id() == id; })
+						|| std::any_of(s.wires().begin(), s.wires().end(), [id](const Wire& w) { return w.id() == id; });
+				});
+				if (id == 0 || sheet == block.sheets().end())
+				{
+					transaction.refuse(QStringLiteral("edit.notMovable"), { QString::number(id) });
+					return std::nullopt;
+				}
+				Selection& selection = sheets[sheet->id()];
+				(block.instance(id) ? selection.instances : selection.wires).insert(id);
+			}
+			return sheets;
+		}
+
+		// Rotate and mirror turn about the origin of the selection's first instance (lowest id), else the first point
+		// of its first wire. The pivot stays put, so four quarter turns or two mirrors give the selection back exactly.
+		QPoint pivotOf(const Definition& block, const Selection& selection)
+		{
+			if (!selection.instances.empty())
+				return block.instance(*selection.instances.begin())->position;
+			const Wire& first = *block.wire(*selection.wires.begin());
+			return first.points.empty() ? QPoint() : first.points.front();
+		}
+
+		// Moves the listed elements of each sheet by the transform `transformOf` gives for that sheet's selection.
+		template<typename TransformOf>
+		bool transformElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, TransformOf transformOf)
+		{
+			Definition* target = edited(transaction, block);
+			if (!target)
+				return false;
+			const std::optional<std::map<Id, Selection>> sheets = selectionOf(transaction, *target, elements);
+			if (!sheets)
+				return false;
+			for (const auto& [sheet, selection] : *sheets)
+				transformSheet(transaction.project(), *target, sheet, selection.instances, selection.wires, transformOf(*target, selection));
+			return true;
+		}
 	}
 
 	Id placeInstance(Transaction& transaction, const QUuid& block, Id sheet, const Instance& instance)
@@ -102,7 +419,56 @@ namespace CircuitSimulator
 		const Id id = target->addInstance(sheet, instance);
 		if (id != 0 && instance.device() == 0 && !placedDefinition->tagLetter.isEmpty())
 			target->setDevice(id, target->addDevice(freeTag(*target, placedDefinition->tagLetter)));
+		if (id != 0)
+			splitAtPins(*target, sheet, pinPoints(transaction.project(), *target->instance(id)), {});
 		return id;
+	}
+
+	bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition)
+	{
+		if (transaction.project().definition(definition))
+			return true;
+		const Definition* source = library.definition(definition);
+		if (!source)
+		{
+			refuseUnknownDefinition(transaction, definition);
+			return false;
+		}
+		transaction.addDefinition(*source);
+		for (const Sheet& s : source->sheets())
+			for (const Instance& i : s.instances())
+				if (library.definition(i.definition) && !embedDefinition(transaction, library, i.definition))
+					return false;
+		return true;
+	}
+
+	bool moveElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QPoint& offset)
+	{
+		return transformElements(transaction, block, elements, [&offset](const Definition&, const Selection&) {
+			Transform transform;
+			transform.offset = offset;
+			return transform;
+		});
+	}
+
+	bool rotateElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, int steps)
+	{
+		return transformElements(transaction, block, elements, [steps](const Definition& target, const Selection& selection) {
+			Transform transform;
+			transform.pivot = pivotOf(target, selection);
+			transform.turns = (steps % 4 + 4) % 4;
+			return transform;
+		});
+	}
+
+	bool mirrorElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements)
+	{
+		return transformElements(transaction, block, elements, [](const Definition& target, const Selection& selection) {
+			Transform transform;
+			transform.pivot = pivotOf(target, selection);
+			transform.mirror = true;
+			return transform;
+		});
 	}
 
 	Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire)
@@ -152,6 +518,28 @@ namespace CircuitSimulator
 		return false;
 	}
 
+	bool deleteElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements)
+	{
+		if (elements.empty())
+		{
+			transaction.refuse(QStringLiteral("edit.noElements"));
+			return false;
+		}
+		const Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		const Definition before = *target;
+		for (Id element : elements)
+		{
+			if (!deleteElement(transaction, block, element))
+			{
+				*transaction.edit(block) = before;	// a refused operation leaves the document unchanged
+				return false;
+			}
+		}
+		return true;
+	}
+
 	bool bindToDevice(Transaction& transaction, const QUuid& block, Id instance, Id device)
 	{
 		Definition* target = edited(transaction, block);
@@ -196,6 +584,29 @@ namespace CircuitSimulator
 			i->parameters[key] = *value;
 		else
 			i->parameters.erase(key);
+		return true;
+	}
+
+	bool setParameter(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
+					  const std::optional<ParameterValue>& value)
+	{
+		if (instances.empty())
+		{
+			transaction.refuse(QStringLiteral("edit.noElements"));
+			return false;
+		}
+		const Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		const Definition before = *target;
+		for (Id instance : instances)
+		{
+			if (!setParameter(transaction, block, instance, key, value))
+			{
+				*transaction.edit(block) = before;	// a refused operation leaves the document unchanged
+				return false;
+			}
+		}
 		return true;
 	}
 

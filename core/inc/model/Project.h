@@ -17,6 +17,8 @@ namespace CircuitSimulator
 		{
 			return !definition.id().isNull() && m_definitions.emplace(definition.id(), definition).second;
 		}
+		// False when the project has no such definition. Instances of it become placeholders.
+		bool removeDefinition(const QUuid& id) { return m_definitions.erase(id) != 0; }
 
 		// nullptr when the project has no such definition; instances of it are kept as placeholders (rule 9).
 		const Definition* definition(const QUuid& id) const

@@ -16,8 +16,28 @@ namespace CircuitSimulator
 {
 	// Places an instance of a definition of the project. A part or block with a tag letter that is placed without a
 	// device gets a new device tagged with the letter and the lowest free number (K1, K2, ...) (02 section 5).
-	// Returns the new instance id. Refused (edit.badRotation) for a rotation other than 0, 90, 180 or 270.
+	// A wire with a pin of the new instance inside it is split there (B2): a wire passing through two pins loses the
+	// piece between them. Returns the new instance id. Refused (edit.badRotation) for a rotation other than 0, 90,
+	// 180 or 270.
 	CIRCUIT_SIMULATOR_API Id placeInstance(Transaction& transaction, const QUuid& block, Id sheet, const Instance& instance);
+
+	// Adds a definition of `library` to the project (project-level unit), with the definitions its sheets place that
+	// the project lacks. True when the project has it already. Refused (edit.unknownDefinition) when the library
+	// lacks it.
+	CIRCUIT_SIMULATOR_API bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition);
+
+	// Move, rotate and mirror act on instances and wires of the block (B2), per sheet:
+	//   - a wire in the list, or one whose ends all sit on moved pins or moved wires, moves as a whole;
+	//   - an end of any other wire that sits on a moved pin or wire follows it; a bend keeps the wire orthogonal;
+	//   - a wire that a moved pin lands inside is split there, as on placing.
+	// Rotate and mirror turn about the origin of the sheet's listed instance with the lowest id (no instance: the
+	// first point of the listed wire with the lowest id); that point stays, so four quarter turns or two mirrors give
+	// the elements back. Rotation is clockwise in 90 degree steps (negative: counter-clockwise); mirror flips x.
+	// Instance texts keep their offsets. Refused for an empty list (edit.noElements) and for an id that is not an
+	// instance or wire (edit.notMovable, the id).
+	CIRCUIT_SIMULATOR_API bool moveElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QPoint& offset);
+	CIRCUIT_SIMULATOR_API bool rotateElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, int steps);
+	CIRCUIT_SIMULATOR_API bool mirrorElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements);
 
 	// Returns the new wire id. Refused for fewer than two points (edit.wireTooShort, the point count) and for a
 	// segment that is neither horizontal nor vertical (edit.wireNotOrthogonal, its x1, y1, x2, y2) (D-037).
@@ -26,6 +46,8 @@ namespace CircuitSimulator
 	// Deletes a sheet (with its content), an instance, a wire or a device. A device that instances are bound to
 	// unbinds them first (D-032); ERC then reports them. Refused (edit.unknownElement) for an id the block lacks.
 	CIRCUIT_SIMULATOR_API bool deleteElement(Transaction& transaction, const QUuid& block, Id element);
+	// Deletes each element as above. Refused for an empty list (edit.noElements) or when one delete is refused.
+	CIRCUIT_SIMULATOR_API bool deleteElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements);
 
 	// Binds an instance to a device of the same block; device 0 unbinds.
 	CIRCUIT_SIMULATOR_API bool bindToDevice(Transaction& transaction, const QUuid& block, Id instance, Id device);
@@ -37,6 +59,9 @@ namespace CircuitSimulator
 	// Refused for an unknown (edit.unknownKey, the key) or not editable (edit.notEditable, the key) parameter and for a
 	// value of another type than the default (edit.badParameterValue, the key and the value).
 	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
+											const std::optional<ParameterValue>& value);
+	// The same for several instances (B4). Refused for an empty list (edit.noElements) or when one of them refuses.
+	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
 											const std::optional<ParameterValue>& value);
 
 	// Replaces the binding of an editable action of the instance's definition; nullopt returns to the default binding.

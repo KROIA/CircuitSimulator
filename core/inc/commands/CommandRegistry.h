@@ -9,6 +9,7 @@
 #include "model/Project.h"
 #include "simulation/SimulationRunner.h"
 #include <QKeySequence>
+#include <QPoint>
 #include <QVariant>
 #include <functional>
 #include <map>
@@ -27,7 +28,8 @@ namespace CircuitSimulator
 			Element,	// a device or instance of the current block: its id, or notation `K1`, `-k1`, `#17` (D-037)
 			Value,		// bool, number or text (a parameter or signal value)
 			Points,		// list of grid points: QPoint or [x, y]
-			Binding		// list of action sources: { kind: mouse|key|device, mode: hold|toggle, key }
+			Binding,	// list of action sources: { kind: mouse|key|device, mode: hold|toggle, key }
+			Elements	// list of elements of the current block (ids, or instance notation as for Element), or one of them
 		};
 
 		QString name;
@@ -67,6 +69,11 @@ namespace CircuitSimulator
 		Id sheet = 0;		// the current sheet; the block's first after file.open
 		std::unique_ptr<SimulationRunner> runner;	// simulation mode while set (sim.start)
 		std::vector<Diagnostic> findings;			// ERC findings of the compile at sim.start
+		// Set by the focused view before each run (05 section 2). Commands run without `elements` (`instance`,
+		// `element`) act on the selection; edit.place without x, y places at the cursor. file.open clears the selection.
+		std::vector<Id> selection;	// instances and wires of the current block
+		QPoint cursor;				// grid point
+		std::vector<Project> libraries;	// sources edit.place takes a definition from that the project lacks
 
 		bool simulating() const { return runner != nullptr; }
 	};
@@ -77,6 +84,7 @@ namespace CircuitSimulator
 		std::vector<Diagnostic> diagnostics;	// why it failed, or the findings of a query
 		QVariant data;							// query result, new element id, ...
 		std::vector<DefinitionChange> changes;	// what a committed edit changed; ProjectSession makes it an undo step
+		ProjectChange project;					// the project-level part of it (added definitions)
 	};
 
 	class CIRCUIT_SIMULATOR_API CommandRegistry
@@ -109,10 +117,14 @@ namespace CircuitSimulator
 	// Adds the M1 commands and queries:
 	//   file.open {path}                     file.save {path?}
 	//   file.updateDefinitions {library} -> replaced definition ids (dev command, T-034)
-	//   edit.place {definition, x, y, rotation?, mirrored?, sheet?} -> instance id
+	//   edit.place {definition, x?, y?, rotation?, mirrored?, sheet?} -> instance id
+	//     (x, y default to the cursor; a definition the project lacks is embedded from the first library that has it)
 	//   edit.addWire {points, sheet?} -> wire id
-	//   edit.delete {element}                edit.bindDevice {instance, device}
-	//   edit.setTag {device, tag}            edit.setParameter {instance, key, value?}
+	//   edit.move {elements?, dx, dy}        edit.rotate {elements?, steps?}        edit.mirror {elements?}
+	//   edit.delete {element?}               edit.bindDevice {instance, device}
+	//   edit.setTag {device, tag}            edit.setParameter {instance?, key, value?}
+	//     (`elements`, `element` of edit.delete and `instance` of edit.setParameter take one element or a list;
+	//      without it, the selection)
 	//   edit.setActionBinding {instance, key, binding?}               edit.setTerminal {instance, pin, designation}
 	//     (`instance` and `device` take the id or notation: `K1`, `-k1`, `#17`; none or several is command.badArgument)
 	//   erc.run -> finding lines

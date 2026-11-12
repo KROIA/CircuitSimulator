@@ -146,6 +146,41 @@ namespace CircuitSimulator
 			};
 		}
 
+		// An Elements argument as ids: numbers as they are, text as instance notation; absent, the selection.
+		// nullopt when notation names no instance or more than one.
+		std::optional<std::vector<Id>> elementsOf(const CommandContext& context, const Args& args, const QString& name)
+		{
+			if (!args.contains(name))
+				return context.selection;
+			const QVariant value = args.value(name);
+			const QVariantList items = value.typeId() == QMetaType::QVariantList ? value.toList() : QVariantList{ value };
+			std::vector<Id> ids;
+			for (const QVariant& item : items)
+			{
+				if (item.typeId() != QMetaType::QString)
+				{
+					ids.push_back(Id(item.toULongLong()));
+					continue;
+				}
+				const std::optional<Id> element = elementOf(context, item.toString(), false);
+				if (!element)
+					return std::nullopt;
+				ids.push_back(*element);
+			}
+			return ids;
+		}
+
+		// A definition the project has, else one of a library (to embed), by id text or English name.
+		std::pair<const Definition*, const Project*> findPlaceable(const CommandContext& context, const QString& text)
+		{
+			if (const Definition* own = findDefinition(context.project, text))
+				return { own, nullptr };
+			for (const Project& library : context.libraries)
+				if (const Definition* found = findDefinition(library, text))
+					return { found, &library };
+			return { nullptr, nullptr };
+		}
+
 		std::optional<ActionBinding> bindingOf(const QVariant& value)
 		{
 			static const std::map<QString, ActionSource::Kind> kinds = {
@@ -180,6 +215,7 @@ namespace CircuitSimulator
 				return failure(std::move(commit.errors));
 			CommandResult result = success(*data);
 			result.changes = std::move(commit.changes);
+			result.project = std::move(commit.project);
 			return result;
 		}
 
@@ -211,6 +247,7 @@ namespace CircuitSimulator
 								 return failure({ problem });
 							 context.runner.reset();
 							 context.findings.clear();
+							 context.selection.clear();
 							 context.project = std::move(project);
 							 context.path = path;
 							 context.block = context.project.root;
@@ -266,21 +303,63 @@ namespace CircuitSimulator
 
 			registry.add({ QStringLiteral("edit.place"), QStringLiteral("Places an instance of a definition (id or English name) at a grid point."),
 						   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") },
-							 { QStringLiteral("x"), Type::Number, true, {} }, { QStringLiteral("y"), Type::Number, true, {} },
+							 { QStringLiteral("x"), Type::Number, false, QStringLiteral("default: the cursor") },
+							 { QStringLiteral("y"), Type::Number, false, QStringLiteral("default: the cursor") },
 							 { QStringLiteral("rotation"), Type::Number, false, QStringLiteral("0, 90, 180 or 270") },
 							 { QStringLiteral("mirrored"), Type::Bool, false, {} }, sheet },
 						   kEdit, QStringLiteral("Place Part"), {}, iconOf("edit.place") },
 						 {}, [sheetOf](CommandContext& context, const Args& args) {
-							 const Definition* definition = findDefinition(context.project, args.value(QStringLiteral("definition")).toString());
+							 const auto [definition, library] = findPlaceable(context, args.value(QStringLiteral("definition")).toString());
 							 if (!definition)
 								 return failure(QStringLiteral("edit.unknownDefinition"), { args.value(QStringLiteral("definition")).toString() });
 							 Instance placed;
 							 placed.definition = definition->id();
-							 placed.position = QPoint(int(std::lround(args.value(QStringLiteral("x")).toDouble())), int(std::lround(args.value(QStringLiteral("y")).toDouble())));
+							 placed.position = QPoint(int(std::lround(args.value(QStringLiteral("x"), context.cursor.x()).toDouble())),
+													  int(std::lround(args.value(QStringLiteral("y"), context.cursor.y()).toDouble())));
 							 placed.rotation = args.value(QStringLiteral("rotation"), 0).toInt();
 							 placed.mirrored = args.value(QStringLiteral("mirrored"), false).toBool();
+							 const Project* source = library;
 							 return commitEdit(context, QStringLiteral("edit.place"), [&](Transaction& t) {
+								 if (source && !embedDefinition(t, *source, placed.definition))
+									 return std::optional<QVariant>();
 								 return newId(placeInstance(t, context.block, sheetOf(context, args), placed));
+							 });
+						 });
+
+			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances and wires (ids or notation); default: the selection") };
+			registry.add({ QStringLiteral("edit.move"), QStringLiteral("Moves instances and wires by a grid offset; attached wire ends follow."),
+						   { elements, { QStringLiteral("dx"), Type::Number, true, {} }, { QStringLiteral("dy"), Type::Number, true, {} } }, kEdit, QStringLiteral("Move"), {}, iconOf("edit.move") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.move"), QStringLiteral("elements") });
+							 const QPoint offset(int(std::lround(args.value(QStringLiteral("dx")).toDouble())), int(std::lround(args.value(QStringLiteral("dy")).toDouble())));
+							 return commitEdit(context, QStringLiteral("edit.move"), [&](Transaction& t) {
+								 return done(moveElements(t, context.block, *ids, offset));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.rotate"), QStringLiteral("Rotates instances and wires clockwise by quarter turns; attached wire ends follow."),
+						   { elements, { QStringLiteral("steps"), Type::Number, false, QStringLiteral("quarter turns, default 1; negative: counter-clockwise") } },
+						   kEdit, QStringLiteral("Rotate"), QKeySequence(Qt::Key_R), iconOf("edit.rotate") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.rotate"), QStringLiteral("elements") });
+							 const int steps = int(std::lround(args.value(QStringLiteral("steps"), 1).toDouble()));
+							 return commitEdit(context, QStringLiteral("edit.rotate"), [&](Transaction& t) {
+								 return done(rotateElements(t, context.block, *ids, steps));
+							 });
+						 });
+
+			registry.add({ QStringLiteral("edit.mirror"), QStringLiteral("Mirrors instances and wires left to right; attached wire ends follow."),
+						   { elements }, kEdit, QStringLiteral("Mirror"), QKeySequence(Qt::Key_M), iconOf("edit.mirror") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.mirror"), QStringLiteral("elements") });
+							 return commitEdit(context, QStringLiteral("edit.mirror"), [&](Transaction& t) {
+								 return done(mirrorElements(t, context.block, *ids));
 							 });
 						 });
 
@@ -295,12 +374,23 @@ namespace CircuitSimulator
 							 });
 						 });
 
-			registry.add({ QStringLiteral("edit.delete"), QStringLiteral("Deletes a sheet, instance, wire or device."),
-						   { { QStringLiteral("element"), Type::Id, true, {} } }, kEdit | CommandFlag::Destructive, QStringLiteral("Delete"), QKeySequence(Qt::Key_Delete), iconOf("edit.delete") },
+			registry.add({ QStringLiteral("edit.delete"), QStringLiteral("Deletes sheets, instances, wires or devices."),
+						   { { QStringLiteral("element"), Type::Elements, false, QStringLiteral("one or a list (ids or notation); default: the selection") } },
+						   kEdit | CommandFlag::Destructive, QStringLiteral("Delete"), QKeySequence(Qt::Key_Delete), iconOf("edit.delete") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 return commitEdit(context, QStringLiteral("edit.delete"), [&](Transaction& t) {
-								 return done(deleteElement(t, context.block, idOf(args, "element")));
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("element"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.delete"), QStringLiteral("element") });
+							 CommandResult result = commitEdit(context, QStringLiteral("edit.delete"), [&](Transaction& t) {
+								 return done(deleteElements(t, context.block, *ids));
 							 });
+							 if (result.ok)
+							 {
+								 std::vector<Id>& selection = context.selection;
+								 selection.erase(std::remove_if(selection.begin(), selection.end(), [&ids](Id id) { return std::find(ids->begin(), ids->end(), id) != ids->end(); }),
+												 selection.end());
+							 }
+							 return result;
 						 });
 
 			registry.add({ QStringLiteral("edit.bindDevice"), QStringLiteral("Binds an instance to a device; device 0 unbinds."),
@@ -319,12 +409,16 @@ namespace CircuitSimulator
 							 });
 						 }));
 
-			registry.add({ QStringLiteral("edit.setParameter"), QStringLiteral("Sets an editable parameter; without value it returns to the default."),
-						   { instance, key, { QStringLiteral("value"), Type::Value, false, {} } }, kEdit, QStringLiteral("Set Parameter"), {}, {} },
+			registry.add({ QStringLiteral("edit.setParameter"), QStringLiteral("Sets an editable parameter of instances in one step; without value it returns to the default."),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation K1, #17); default: the selection") },
+							 key, { QStringLiteral("value"), Type::Value, false, {} } }, kEdit, QStringLiteral("Set Parameter"), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setParameter"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setParameter"), QStringLiteral("instance") });
 							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? toSignalValue(args.value(QStringLiteral("value"))) : std::nullopt;
 							 return commitEdit(context, QStringLiteral("edit.setParameter"), [&](Transaction& t) {
-								 return done(setParameter(t, context.block, idOf(args, "instance"), args.value(QStringLiteral("key")).toString(), value));
+								 return done(setParameter(t, context.block, *ids, args.value(QStringLiteral("key")).toString(), value));
 							 });
 						 }));
 

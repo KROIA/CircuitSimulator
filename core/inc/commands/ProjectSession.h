@@ -14,9 +14,9 @@ namespace CircuitSimulator
 	struct FrameRelay;
 
 	// Owns the CommandContext and a QUndoStack and runs every command through its registry (the standard commands
-	// plus edit.undo and edit.redo). A ChangesDocument command whose result carries DefinitionChanges becomes one
-	// undo step with them and the current (block, sheet); edit.undo and edit.redo swap the snapshots back and make
-	// that block and sheet current. file.open clears the stack. Both are edit-mode commands, so undo is refused
+	// plus edit.undo and edit.redo). A ChangesDocument command whose result carries DefinitionChanges or a
+	// ProjectChange becomes one undo step with them and the current (block, sheet); edit.undo and edit.redo swap the
+	// snapshots back (undo removes added definitions, redo adds them again) and make that block and sheet current. file.open clears the stack. Both are edit-mode commands, so undo is refused
 	// (command.disabled) while simulating.
 	// Frames: the runner's listener posts a queued call to the session's thread, at most one at a time; it emits
 	// framePublished with the latest frame. A call still queued when sim.stop (or file.open) drops the runner is
@@ -35,6 +35,12 @@ namespace CircuitSimulator
 		const CommandRegistry& registry() const { return m_registry; }
 		const CommandContext& context() const { return m_context; }
 		bool isEnabled(const QString& id) const { return m_registry.isEnabled(id, m_context); }
+
+		// Set by the focused view before running a command (05 section 2).
+		void setSelection(const std::vector<Id>& selection) { m_context.selection = selection; }
+		void setCursor(const QPoint& cursor) { m_context.cursor = cursor; }
+		// A library source edit.place embeds missing definitions from (searched in the order added).
+		void addLibrary(const Project& library) { m_context.libraries.push_back(library); }
 
 		// Runs a command on the context. sim.start without `threaded` gets the session's threaded option.
 		CommandResult run(const QString& id, const QVariantMap& arguments = {});
@@ -62,8 +68,9 @@ namespace CircuitSimulator
 
 	private:
 		friend class EditStep;
-		// Puts one snapshot of each change back (undo: `before`, redo: `after`) and makes (block, sheet) current.
-		void apply(const std::vector<DefinitionChange>& changes, bool undo, const QUuid& block, Id sheet);
+		// Puts one snapshot of each change back (undo: `before`, redo: `after`), removes (undo) or adds (redo) the
+		// project's added definitions, makes (block, sheet) current and drops selected ids the block no longer has.
+		void apply(const std::vector<DefinitionChange>& changes, const ProjectChange& project, bool undo, const QUuid& block, Id sheet);
 		void addUndoCommands();
 		void watchRunner();
 		void deliverFrame(const std::shared_ptr<FrameRelay>& relay);

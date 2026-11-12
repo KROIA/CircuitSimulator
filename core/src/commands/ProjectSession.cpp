@@ -2,6 +2,7 @@
 // @brief ProjectSession: commands through the registry, undo steps from DefinitionChanges, frames to the session thread.
 #include "commands/ProjectSession.h"
 #include <QUndoCommand>
+#include <algorithm>
 #include <atomic>
 
 namespace CircuitSimulator
@@ -18,25 +19,28 @@ namespace CircuitSimulator
 	class EditStep : public QUndoCommand
 	{
 	public:
-		EditStep(ProjectSession& session, const QString& label, std::vector<DefinitionChange> changes, const QUuid& block, Id sheet)
+		EditStep(ProjectSession& session, const QString& label, std::vector<DefinitionChange> changes, ProjectChange project, const QUuid& block,
+				 Id sheet)
 			: QUndoCommand(label)
 			, m_session(session)
 			, m_changes(std::move(changes))
+			, m_project(std::move(project))
 			, m_block(block)
 			, m_sheet(sheet)
 		{}
 
-		void undo() override { m_session.apply(m_changes, true, m_block, m_sheet); }
+		void undo() override { m_session.apply(m_changes, m_project, true, m_block, m_sheet); }
 		void redo() override
 		{
 			if (m_pushed)
-				m_session.apply(m_changes, false, m_block, m_sheet);
+				m_session.apply(m_changes, m_project, false, m_block, m_sheet);
 			m_pushed = true;
 		}
 
 	private:
 		ProjectSession& m_session;
 		std::vector<DefinitionChange> m_changes;
+		ProjectChange m_project;
 		QUuid m_block;
 		Id m_sheet;
 		bool m_pushed = false;
@@ -83,13 +87,16 @@ namespace CircuitSimulator
 		}
 		else if (result.ok && id == QLatin1String("file.save"))
 			m_undoStack.setClean();
-		else if (result.ok && !result.changes.empty())
+		else if (result.ok && (!result.changes.empty() || !result.project.empty()))
 		{
 			QList<QUuid> changed;
 			for (const DefinitionChange& change : result.changes)
 				changed.append(change.after.id());
-			m_undoStack.push(new EditStep(*this, id, std::move(result.changes), block, sheet));
+			for (const Definition& added : result.project.added)
+				changed.append(added.id());
+			m_undoStack.push(new EditStep(*this, id, std::move(result.changes), std::move(result.project), block, sheet));
 			result.changes.clear();
+			result.project = {};
 			emit documentChanged(changed);
 		}
 		if (m_context.simulating() != wasSimulating)
@@ -104,9 +111,13 @@ namespace CircuitSimulator
 			m_undoStack.setUndoLimit(limit);
 	}
 
-	void ProjectSession::apply(const std::vector<DefinitionChange>& changes, bool undo, const QUuid& block, Id sheet)
+	void ProjectSession::apply(const std::vector<DefinitionChange>& changes, const ProjectChange& project, bool undo, const QUuid& block, Id sheet)
 	{
 		QList<QUuid> changed;
+		// Redo adds the definitions before the changes that place them; undo removes them after.
+		if (!undo)
+			for (const Definition& added : project.added)
+				m_context.project.addDefinition(added);
 		for (const DefinitionChange& change : changes)
 		{
 			const Definition& snapshot = undo ? change.before : change.after;
@@ -114,8 +125,19 @@ namespace CircuitSimulator
 				*definition = snapshot;
 			changed.append(snapshot.id());
 		}
+		for (const Definition& added : project.added)
+		{
+			if (undo)
+				m_context.project.removeDefinition(added.id());
+			changed.append(added.id());
+		}
 		m_context.block = block;
 		m_context.sheet = sheet;
+		const Definition* current = m_context.project.definition(block);
+		std::vector<Id>& selection = m_context.selection;
+		selection.erase(std::remove_if(selection.begin(), selection.end(),
+									   [current](Id id) { return !current || (!current->instance(id) && !current->wire(id)); }),
+						selection.end());
 		emit documentChanged(changed);
 	}
 

@@ -75,6 +75,13 @@ namespace CircuitSimulator
 					const QVariantList sources = value.toList();
 					return std::all_of(sources.begin(), sources.end(), [](const QVariant& source) { return source.typeId() == QMetaType::QVariantMap; });
 				}
+				case ArgumentInfo::Type::Elements:
+				{
+					if (value.typeId() != QMetaType::QVariantList)
+						return hasType(value, ArgumentInfo::Type::Element);
+					const QVariantList elements = value.toList();
+					return std::all_of(elements.begin(), elements.end(), [](const QVariant& element) { return hasType(element, ArgumentInfo::Type::Element); });
+				}
 			}
 			return false;
 		}

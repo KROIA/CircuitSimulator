@@ -8,6 +8,7 @@
 #include "tests/TST_compile.h"
 #include "tests/TST_definitionMetadata.h"
 #include "tests/TST_edit.h"
+#include "tests/TST_editOperations.h"
 #include "tests/TST_file.h"
 #include "tests/TST_includeRule.h"
 #include "tests/TST_library.h"

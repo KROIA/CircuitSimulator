@@ -15,14 +15,24 @@ namespace CircuitSimulator
 		Definition after;
 	};
 
+	// The project-level snapshot unit (05 section 3): the list of definitions. Properties, settings and bus types
+	// join it with their milestone. Undo removes the added definitions, redo adds them back.
+	struct ProjectChange
+	{
+		std::vector<Definition> added;	// as committed, in the order they were added
+
+		bool empty() const { return added.empty(); }
+	};
+
 	struct CommitResult
 	{
 		std::vector<DefinitionChange> changes;	// one per definition the transaction changed (touched but equal: none)
+		ProjectChange project;					// added definitions are here, not in `changes`
 		std::vector<Diagnostic> errors;			// violated hard invariants; the transaction was rolled back
 	};
 
 	// Begin with a label, change, then commit or roll back. On first access the transaction keeps a copy of the
-	// definition it changes; roll back puts the copies back. Destroying an open transaction rolls it back.
+	// definition it changes; roll back puts the copies back and removes the definitions it added. Destroying an open transaction rolls it back.
 	// After commit or roll back the transaction is empty; a later edit() starts a new one under the same label.
 	class CIRCUIT_SIMULATOR_API Transaction
 	{
@@ -40,9 +50,12 @@ namespace CircuitSimulator
 
 		// The definition to change; the first access keeps a copy. nullptr when the project has no such definition.
 		Definition* edit(const QUuid& definition);
+		// Adds a definition to the project (the project-level unit). Refused (false) for a null or used id.
+		bool addDefinition(const Definition& definition);
 
 		// Checks the hard invariants that the model cannot check on its own (a definition never contains itself).
-		// A violation rolls back and returns the errors; otherwise returns the before/after pair of every touched definition.
+		// A violation rolls back and returns the errors; otherwise returns the before/after pair of every touched definition
+		// and the added definitions.
 		CommitResult commit();
 		void rollBack();
 
@@ -55,6 +68,7 @@ namespace CircuitSimulator
 		Project& m_project;
 		QString m_label;
 		std::map<QUuid, Definition> m_before;
+		std::vector<QUuid> m_added;
 		std::optional<Diagnostic> m_refusal;
 	};
 }

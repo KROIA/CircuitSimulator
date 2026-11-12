@@ -36,15 +36,26 @@ namespace CircuitSimulator
 		return target;
 	}
 
+	bool Transaction::addDefinition(const Definition& definition)
+	{
+		if (!m_project.addDefinition(definition))
+			return false;
+		m_added.push_back(definition.id());
+		return true;
+	}
+
 	CommitResult Transaction::commit()
 	{
 		CS_EDIT_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		CommitResult result;
 		// Ids and the device's block are refused by the model on every change; a cycle needs the whole project.
-		// A new cycle passes through a changed definition, so only those are checked.
+		// A new cycle passes through a changed or added definition, so only those are checked.
+		std::vector<QUuid> touched = m_added;
 		for (const auto& entry : m_before)
+			touched.push_back(entry.first);
+		for (const QUuid& id : touched)
 		{
-			const Definition& changed = *m_project.definition(entry.first);
+			const Definition& changed = *m_project.definition(id);
 			std::set<QUuid> visited;
 			if (contains(m_project, changed, changed.id(), visited))
 			{
@@ -60,6 +71,11 @@ namespace CircuitSimulator
 			rollBack();
 			return result;
 		}
+		for (const QUuid& id : m_added)
+		{
+			result.project.added.push_back(*m_project.definition(id));
+			m_before.erase(id);	// edited after adding: the added snapshot holds it
+		}
 		for (auto& [id, before] : m_before)
 		{
 			const Definition& after = *m_project.definition(id);
@@ -67,6 +83,7 @@ namespace CircuitSimulator
 				result.changes.push_back({ std::move(before), after });
 		}
 		m_before.clear();
+		m_added.clear();
 		return result;
 	}
 
@@ -81,8 +98,14 @@ namespace CircuitSimulator
 
 	void Transaction::rollBack()
 	{
+		for (const QUuid& id : m_added)
+		{
+			m_project.removeDefinition(id);
+			m_before.erase(id);
+		}
 		for (auto& [id, before] : m_before)
 			*m_project.definition(id) = std::move(before);
 		m_before.clear();
+		m_added.clear();
 	}
 }
