@@ -29,7 +29,8 @@ namespace CircuitSimulator
 	// The autosave folder holds per project `<id>.csim` (the project, written atomically without a backup, like a
 	// save) and `<id>.json` (the metadata: appVersion, host, originalPath, pid, projectId, saved, title). The front
 	// end writes while a project is not clean and removes both files on save and on a clean close (FileWorkflow).
-	// - Folder (directory()): `<QStandardPaths::AppDataLocation>/autosave`; setDirectory() overrides it (tests).
+	// - Folder (directory()): `<AppFolders::dataDirectory()>/autosave` (next to the executable in portable mode);
+	//   setDirectory() overrides it (tests).
 	// - leftovers(): the autosaves no running process of this machine writes (its pid is gone): what a crash left.
 	class CIRCUIT_SIMULATOR_API Autosave
 	{

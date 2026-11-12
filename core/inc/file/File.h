@@ -4,6 +4,7 @@
 // Include rule (06-ui-layout, section 6): may include model; Qt Core only.
 #pragma once
 
+#include "file/AppFolders.h"
 #include "file/Autosave.h"
 #include "file/Fragment.h"
 #include "file/ProjectFile.h"

@@ -1,0 +1,35 @@
+Qt - licence, source code and replacement
+=========================================
+
+Circuit Simulator uses the Qt framework @QT_VERSION@ (Copyright (C) The Qt
+Company Ltd. and other contributors) under the GNU Lesser General Public
+License version 3 (LGPL-3.0-only). The licence text is LGPL-3.0.txt; it adds
+permissions to the GNU General Public License version 3 in GPL-3.0.txt.
+
+Dynamic linking
+- Qt is linked dynamically. The Qt libraries are these files of the program
+  folder:
+@QT_FILES@
+- They are the unmodified binaries of the official Qt @QT_VERSION@ release for
+  Windows (MSVC 2022, 64 bit) by The Qt Company. Circuit Simulator does not
+  change Qt.
+
+Source code of Qt @QT_VERSION@
+- Archive:
+  https://download.qt.io/official_releases/qt/@QT_MAJOR_MINOR@/@QT_VERSION@/single/qt-everywhere-src-@QT_VERSION@.zip
+  (older versions move to https://download.qt.io/archive/qt/@QT_MAJOR_MINOR@/@QT_VERSION@/)
+- Git: https://code.qt.io/qt/qt5.git, tag v@QT_VERSION@ (the source modules
+  used here: @QT_SOURCE_MODULES@).
+
+Replacing Qt
+- You may replace the Qt libraries with your own build of Qt @QT_VERSION@ (for
+  example a modified one): build Qt @QT_VERSION@ for Windows x64 with MSVC 2022
+  and copy its DLLs and plugins over the files listed above. The program
+  loads them from its own folder.
+
+Third-party code in Qt
+- Qt contains third-party components under their own licences (for example
+  zlib, libpng, libjpeg, PCRE2, HarfBuzz, FreeType, double-conversion). The
+  licence texts of the Qt modules used here are in the subfolders of this
+  folder (one per Qt module); the full list with versions is at
+  https://doc.qt.io/qt-6/licenses-used-in-qt.html

@@ -3,16 +3,15 @@
 // window layout and the recent files.
 #include "ui/AppSettingsStore.h"
 #include "commands/CommandRegistry.h"
+#include "file/AppFolders.h"
 #include "AppSettings.h"
 #include <QCoreApplication>
-#include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QMetaMethod>
 #include <QLocale>
 #include <QSignalBlocker>
-#include <QStandardPaths>
 #include <map>
 
 namespace CircuitSimulator
@@ -263,13 +262,7 @@ namespace CircuitSimulator
 	{
 		if (!directoryOverride().isEmpty())
 			return directoryOverride();
-		if (QCoreApplication::instance())
-		{
-			const QString application = QCoreApplication::applicationDirPath();
-			if (QFileInfo::exists(QDir(application).filePath(portableMarker())))
-				return application;
-		}
-		return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+		return AppFolders::configDirectory();
 	}
 
 	void AppSettingsStore::setDirectory(const QString& directory)

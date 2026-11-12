@@ -4,6 +4,7 @@
 
 #include "UnitTest.h"
 #include "tests/TST_animation.h"
+#include "tests/TST_appFolders.h"
 #include "tests/TST_autosave.h"
 #include "tests/TST_behaviours.h"
 #include "tests/TST_binding.h"

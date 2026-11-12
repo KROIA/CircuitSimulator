@@ -1,5 +1,6 @@
 // @file AboutDialog.cpp
-// @brief AboutDialog: the template's info widget and the licence list.
+// @brief AboutDialog: the template's info widget and the licence list; the full notices are in the portable
+// folder's `licenses` (T-057).
 #include "ui/AboutDialog.h"
 #include "CircuitSimulator_info.h"
 #include <QDialogButtonBox>
@@ -39,7 +40,10 @@ namespace CircuitSimulator
 							 "<p>OpenXLSX: BSD 3-Clause licence.</p>"
 							 "<p>RibbonWidget, AppSettings, Logger, CrashReport, CommandLineParser, QtLLM (Alex Krieg).</p>"
 							 "<p>easy_profiler, pugixml: MIT licence. Boost.Nowide: Boost Software License 1.0. miniz: MIT licence.</p>"
-							 "<p>The command icons are part of Circuit Simulator.</p>"));
+							 "<p>The command icons are part of Circuit Simulator.</p>")
+						  + tr("<p>Icons of the RibbonWidget library: icons8.com.</p>"
+							   "<p>The licence texts, the version of each component and where to get the Qt source code are "
+							   "in the <i>licenses</i> folder next to the program (start with licenses/README.txt).</p>"));
 		layout->addWidget(licences);
 
 		QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);

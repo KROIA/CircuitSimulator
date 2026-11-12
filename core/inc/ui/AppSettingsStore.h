@@ -17,8 +17,9 @@
 namespace CircuitSimulator
 {
 	// The application settings, through the user's AppSettings library.
-	// - Folder (directory()): next to the executable when a file named `portable` is there; otherwise the user
-	//   config folder (QStandardPaths::AppConfigLocation). setDirectory() overrides it (tests use a temporary one).
+	// - Folder (directory()): AppFolders::configDirectory(): next to the executable when a file named `portable` is
+	//   there; otherwise the user config folder (QStandardPaths::AppConfigLocation). setDirectory() overrides it (tests
+	//   use a temporary one).
 	// - `settings.json`, groups in the order the settings dialog shows them:
 	//   general       undoLimit (steps, 0 = unlimited), autosaveMinutes (0 = off; FileWorkflow's autosave timer)
 	//   appearance    theme (system | light | dark), uiScale (percent; QT_SCALE_FACTOR at the next start)
@@ -68,8 +69,6 @@ namespace CircuitSimulator
 		// and loads the files of the new folder.
 		static QString directory();
 		static void setDirectory(const QString& directory);
-		// Name of the marker file next to the executable that makes the settings portable.
-		static QString portableMarker() { return QStringLiteral("portable"); }
 
 		explicit AppSettingsStore(const QString& directory);
 		~AppSettingsStore() override;

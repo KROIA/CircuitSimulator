@@ -3,12 +3,12 @@
 // given as the first argument is opened through the file workflow (save prompt, lock, errors in a message box).
 // At start (T-054): the crash handler (Windows) writes crash dumps to `<app data>/crashes`, the log goes to
 // `<app data>/logs/CircuitSim.log` (the previous run's log is kept as CircuitSim.previous.log), and once the window
-// shows, autosaves left by a crash are offered for recovery.
+// shows, autosaves left by a crash are offered for recovery. `<app data>` is AppFolders::dataDirectory(): the
+// executable's folder in portable mode (T-057).
 #include "CircuitSimulator.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
-#include <QStandardPaths>
 #include <QTimer>
 #include <memory>
 
@@ -44,7 +44,7 @@ int main(int argc, char* argv[])
 	CircuitSimulator::initResources();
 	CircuitSimulator::installTranslators(language);	// before the settings store and the window make their texts
 
-	const QDir appData(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+	const QDir appData(CircuitSimulator::AppFolders::dataDirectory());
 	const std::string version = CircuitSimulator::LibraryInfo::version.toString();
 
 #ifdef Q_OS_WIN

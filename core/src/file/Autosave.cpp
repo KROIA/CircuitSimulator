@@ -1,6 +1,7 @@
 // @file Autosave.cpp
 // @brief Autosave: write and remove the project copy and its metadata, list the leftovers of a crash.
 #include "file/Autosave.h"
+#include "file/AppFolders.h"
 #include "file/ProjectFile.h"
 #include "file/ProjectLock.h"
 #include <QDir>
@@ -9,7 +10,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
-#include <QStandardPaths>
 #include <QSysInfo>
 #include <algorithm>
 
@@ -44,7 +44,7 @@ namespace CircuitSimulator
 	{
 		if (!directoryOverride().isEmpty())
 			return directoryOverride();
-		return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("autosave"));
+		return QDir(AppFolders::dataDirectory()).filePath(QStringLiteral("autosave"));
 	}
 
 	void Autosave::setDirectory(const QString& directory)

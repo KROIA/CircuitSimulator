@@ -1,0 +1,45 @@
+Circuit Simulator - licences and third-party notices
+====================================================
+
+Circuit Simulator is free for personal and school use. See CircuitSimulator.txt.
+
+This folder lists every component that ships with the program, its version
+(for libraries fetched from git: the exact commit) and its licence. The
+licence texts are the files named in the table.
+
+Package: @PACKAGE_NAME@, built @BUILD_DATE@ from Circuit Simulator commit
+@APP_COMMIT@ (@PRESET@ build).
+
+
+Components
+----------
+
+@COMPONENT_TABLE@
+
+Qt
+--
+
+Qt @QT_VERSION@ is used under the GNU LGPL version 3 and linked dynamically:
+the Qt6*.dll files and the plugin folders next to the program are the
+unmodified Qt libraries and can be replaced by your own build of the same Qt
+version. Where to get the Qt source code: Qt\SOURCE.txt.
+
+
+Microsoft Visual C++ runtime
+----------------------------
+
+The runtime DLLs next to the program (concrt140.dll, msvcp140*.dll,
+vccorlib140.dll, vcruntime140*.dll) are Microsoft's redistributable files.
+See MSVC-Runtime.txt.
+
+
+Portable mode
+-------------
+
+The program runs from its folder without installation and without
+administrator rights. The empty file "portable" next to CircuitSim.exe keeps
+everything the program writes in that folder: the settings (settings.json,
+recentFiles.json), the autosaves (autosave\), the logs (logs\) and crash
+reports (crashes\). Without the file "portable" the program uses the user
+folders (%LOCALAPPDATA% and %APPDATA%) instead. The program sends nothing
+over the network (no telemetry).

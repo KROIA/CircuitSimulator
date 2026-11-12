@@ -1,0 +1,12 @@
+Microsoft Visual C++ runtime
+============================
+
+The files concrt140.dll, msvcp140*.dll, vccorlib140.dll and vcruntime140*.dll
+next to the program are the Microsoft Visual C++ 2015-2022 runtime (x64). They are
+"Distributable Code" of Microsoft Visual Studio and are distributed with the
+program under the Microsoft Software License Terms of Visual Studio, which
+allow copying them next to an application ("app-local deployment").
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+The same files are installed system-wide by the Microsoft Visual C++
+Redistributable: https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist
