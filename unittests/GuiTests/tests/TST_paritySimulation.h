@@ -1,6 +1,6 @@
 // @file TST_paritySimulation.h
 // @brief Web-app parity, simulation side (T-058; design-planning "Web-app parity baseline"): the legend's net
-// colours, the timer progress bar, the star-delta sequence with the Y / delta display, the direction of rotation,
+// colours, the timer progress bar, the star-delta sequence with the Y / delta display, the direction of rotation, the turning motor arc,
 // the overvoltage and phase-loss warnings, PE green / yellow and the phase colours with their sine brightness in
 // AC slow motion. MainWindow, unthreaded: sim.advance drives the simulation time; the drawn sheet is probed by
 // pixel in grid units (ParityHelpers.h). No sleeps.
@@ -194,9 +194,9 @@ public:
 		ADD_TEST(TST_paritySimulation::phaseLossWarning);
 		ADD_TEST(TST_paritySimulation::peAndPhaseColours);
 		ADD_TEST(TST_paritySimulation::acSlowMotion);
+		ADD_TEST(TST_paritySimulation::motorArcTurns);
 		if (qEnvironmentVariableIsSet("CS_PARITY_GAPS"))
 		{
-			ADD_TEST(TST_paritySimulation::gapMotorArcTurns);
 			ADD_TEST(TST_paritySimulation::gapStatusBarNamesWarning);
 			ADD_TEST(TST_paritySimulation::gapDirectionInWords);
 		}
@@ -620,11 +620,10 @@ private:
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
 	}
 
-	// GAP. Web app drawSymbol() (index.html, the motor: `if (o.on) { const a = (o.dir || 1) * performance.now() /
+	// Web app drawSymbol() (index.html, the motor: `if (o.on) { const a = (o.dir || 1) * performance.now() /
 	// (o.mode === 'Y' ? 260 : 130); g.arc(0,0,30,a,a+1.2) }`): the running motor's arc turns with the direction of
-	// rotation, slower in star. The sheet view draws a frame without animation state (SheetRenderer: "a frame is
-	// drawn in its settled state"), so the rate rules stand still and the arc never moves.
-	TEST_FUNCTION(gapMotorArcTurns)
+	// rotation, slower in star. Was gap I-005; the sheet view now keeps an animation state per frame.
+	TEST_FUNCTION(motorArcTurns)
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;

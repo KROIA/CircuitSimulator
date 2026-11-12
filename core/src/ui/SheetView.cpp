@@ -107,6 +107,8 @@ namespace CircuitSimulator
 		m_block = block;
 		m_sheet = sheet;
 		m_frame.reset();
+		m_animation.clear();
+		m_animatedBlock = QUuid();
 		requestFit();
 	}
 
@@ -117,6 +119,8 @@ namespace CircuitSimulator
 		m_block = block;
 		m_sheet = sheet;
 		m_frame.reset();
+		m_animation.clear();
+		m_animatedBlock = QUuid();
 		requestFit();
 	}
 
@@ -142,8 +146,16 @@ namespace CircuitSimulator
 
 	void SheetView::setFrame(std::shared_ptr<const Frame> frame, const InstancePath& blockPath)
 	{
+		const Definition* definition = frame ? blockDefinition() : nullptr;
+		if (!definition || definition->id() != m_animatedBlock || blockPath != m_blockPath)
+		{
+			m_animation.clear();
+			m_animatedBlock = definition ? definition->id() : QUuid();
+		}
 		m_frame = std::move(frame);
 		m_blockPath = blockPath;
+		if (definition)
+			m_animation.update(*m_project, *definition, m_blockPath, *m_frame);
 		update();
 	}
 
@@ -484,6 +496,8 @@ namespace CircuitSimulator
 		{
 			SheetRenderer renderer(*m_project, *definition, sheet(), theme);
 			renderer.setFrame(m_frame.get(), m_blockPath);
+			if (m_frame && definition->id() == m_animatedBlock)
+				renderer.setAnimation(&m_animation);
 			renderer.setGridVisible(m_zoom >= kGridMinZoom);
 			renderer.setTextsVisible(m_zoom >= kTextMinZoom);
 			if (m_session)

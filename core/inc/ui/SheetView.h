@@ -5,6 +5,7 @@
 
 #include "commands/ProjectSession.h"
 #include "commands/CommandRegistry.h"
+#include "render/AnimationState.h"
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
 #include "ui/SheetTool.h"
@@ -60,9 +61,15 @@ namespace CircuitSimulator
 		// the simulation stops. A null `block` follows the session's current block and sheet. Fits the sheet.
 		void setSession(ProjectSession* session, const QUuid& block = {}, Id sheet = 0);
 		// The frame to colour from (null = edit mode) and the instance path of the block in the frame's model.
+		// Each frame advances the view's animation state (I-005) on the frame's simulation time: rate rules (the
+		// motor's turning arc) move by the simulated time since the last frame and transitions ease, so the symbols
+		// move only while frames arrive (running or single steps) and stand still while paused; the view has no
+		// timer of its own. Null, another block or a jump back in time starts the animation over.
 		void setFrame(std::shared_ptr<const Frame> frame, const InstancePath& blockPath = {});
 		// The frame shown; null in edit mode.
 		const std::shared_ptr<const Frame>& frame() const { return m_frame; }
+		// Test hook: the animation values the view draws (empty in edit mode).
+		const AnimationState& animation() const { return m_animation; }
 		void setTheme(Theme::Kind theme);
 		Theme::Kind theme() const { return m_theme; }
 
@@ -172,6 +179,8 @@ namespace CircuitSimulator
 		Id m_sheet = 0;
 		std::shared_ptr<const Frame> m_frame;
 		InstancePath m_blockPath;
+		AnimationState m_animation;	// advanced by setFrame
+		QUuid m_animatedBlock;		// the block m_animation holds values of
 		Theme::Kind m_theme = Theme::Kind::Dark;
 		bool m_flowVisible = true;
 		bool m_legendEnabled = true;
