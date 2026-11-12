@@ -2,11 +2,12 @@
 // @brief JSON layout of 04-file-format section 2 for everything the model holds today.
 //
 // Placeholders (04 section 5): a behaviour is kept as its key and an instance keeps the id of a missing
-// definition, so both survive load and save unchanged.
+// definition, so both survive load and save unchanged. A definition of an unknown kind (T-061) is kept as its raw JSON
+// object; only its id is read, and the writer writes the object back as it was.
 // Unknown content (T-022): the reader notes every key it looks at; the other keys of each object it reads into a model
 // item are kept in that item's `extra` and merged back by the writer (known keys win), so a file of a newer version or
-// with plug-in data survives load and save. Not kept: unknown keys inside symbol bounds, states, conditions and
-// transitions. Objects that are maps (names, parameter values, actions, terminals, symbols by standard) have no
+// with plug-in data survives load and save, symbol bounds, rule states, conditions and transitions included (T-061).
+// Objects that are maps (names, parameter values, actions, terminals, symbols by standard) have no
 // unknown keys.
 // The UI metadata of T-034 (label, unit, min, max, choices, category, categoryName, description) is optional when
 // read, so files written before it still load; the writer always writes it (min and max only when set).
@@ -404,6 +405,7 @@ namespace CircuitSimulator
 				transition.leave = readSize(node["leave"]);
 			if (node["easing"].present())
 				transition.easing = node["easing"].oneOf(kEasings);
+			transition.extra = extrasOf(node);
 			return transition;
 		}
 
@@ -417,6 +419,7 @@ namespace CircuitSimulator
 				condition.value = readValue(node["value"]);
 			else if (condition.test != SymbolCondition::Test::On && condition.test != SymbolCondition::Test::Off)
 				condition.value = node["value"].number();
+			condition.extra = extrasOf(node);
 			return condition;
 		}
 
@@ -438,8 +441,12 @@ namespace CircuitSimulator
 			{
 				const Node states = node["states"];
 				for (qsizetype k = 0; k < states.size(); ++k)
-					rule.states.push_back({ readCondition(states[k]["when"]), readSymbolValue(states[k]["value"], rule.target),
-											readTransition(states[k]["transition"]) });
+				{
+					SymbolState state{ readCondition(states[k]["when"]), readSymbolValue(states[k]["value"], rule.target),
+									   readTransition(states[k]["transition"]) };
+					state.extra = extrasOf(states[k]);
+					rule.states.push_back(state);
+				}
 			}
 			else
 			{
@@ -534,6 +541,7 @@ namespace CircuitSimulator
 			Symbol symbol;
 			const Node bounds = node["bounds"];
 			symbol.bounds = QRectF(bounds["x"].number(), bounds["y"].number(), readSize(bounds["width"], -1.0), readSize(bounds["height"], -1.0));
+			symbol.boundsExtra = extrasOf(bounds);
 			const Node shapes = node["shapes"];
 			for (qsizetype k = 0; k < shapes.size(); ++k)
 				symbol.shapes.push_back(readShape(shapes[k]));
@@ -593,8 +601,14 @@ namespace CircuitSimulator
 
 		Definition readDefinition(const Node& node)
 		{
-			const Definition::Kind kind = node["kind"].oneOf(kKinds);
-			Definition definition(kind, node["id"].uuid());
+			const std::optional<Definition::Kind> kind = find(kKinds, node["kind"].string());
+			if (!kind)
+			{
+				Definition placeholder(Definition::Kind::Unknown, node["id"].uuid());
+				placeholder.raw = node.object();
+				return placeholder;
+			}
+			Definition definition(*kind, node["id"].uuid());
 			definition.name = readText(node["name"]);
 			definition.tagLetter = node["tagLetter"].string();
 			definition.category = readOptionalString(node["category"]);
@@ -786,7 +800,7 @@ namespace CircuitSimulator
 				object["leave"] = *transition.leave;
 			if (transition.easing != SymbolTransition::Easing::Linear)
 				object["easing"] = nameOf(kEasings, transition.easing);
-			return object;
+			return withExtras(object, transition.extra);
 		}
 
 		QJsonObject writeRule(const SymbolRule& rule)
@@ -804,10 +818,10 @@ namespace CircuitSimulator
 						when["test"] = nameOf(kTests, state.when.test);
 					if (state.when.test != SymbolCondition::Test::On && state.when.test != SymbolCondition::Test::Off)
 						when["value"] = writeValue(state.when.value);
-					QJsonObject item{ { "when", when }, { "value", writeSymbolValue(state.value) } };
+					QJsonObject item{ { "when", withExtras(when, state.when.extra) }, { "value", writeSymbolValue(state.value) } };
 					if (state.transition)
 						item["transition"] = writeTransition(*state.transition);
-					states.append(item);
+					states.append(withExtras(item, state.extra));
 				}
 				object["states"] = states;
 			}
@@ -922,7 +936,7 @@ namespace CircuitSimulator
 					texts.append(withExtras(item, text.extra));
 				}
 				const QRectF& b = symbol.bounds;
-				object[standard] = withExtras({ { "bounds", QJsonObject{ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } } },
+				object[standard] = withExtras({ { "bounds", withExtras({ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } }, symbol.boundsExtra) },
 												{ "shapes", shapes },
 												{ "texts", texts } },
 											  symbol.extra);
@@ -964,6 +978,8 @@ namespace CircuitSimulator
 
 		QJsonObject writeDefinition(const Definition& definition)
 		{
+			if (definition.kind() == Definition::Kind::Unknown)
+				return definition.raw;
 			QJsonObject object;
 			object["id"] = uuidText(definition.id());
 			object["kind"] = nameOf(kKinds, definition.kind());

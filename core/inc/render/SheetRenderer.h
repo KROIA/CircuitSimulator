@@ -21,7 +21,7 @@ namespace CircuitSimulator
 	//
 	// A part is drawn from its symbol in the chosen standard (missing: IEC), rotated and mirrored with the instance;
 	// texts stay upright. A part without a symbol is drawn as the stand-in box of renderer v0; a missing definition
-	// as a dashed placeholder. Text fields fill their templates from `{tag}`, the instance's parameters (else the
+	// or one of an unknown kind (T-061) as a dashed placeholder in `warn`, marked "?". Text fields fill their templates from `{tag}`, the instance's parameters (else the
 	// definition's defaults) and, while simulating, the part's signals. Terminal designations sit beside the leads
 	// as in the web app; a symbol without a `{tag}` field gets the tag right of its bounds. A contact without a device
 	// (isUnboundFollower()) shows "unbound" in `warn` where the tag goes (T-043).

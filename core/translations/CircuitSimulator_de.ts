@@ -456,16 +456,16 @@
         <translation>Unbekanntes Verhalten &quot;%1&quot;.</translation>
     </message>
     <message>
+        <source>Unknown definition kind &quot;%1&quot;: the part is kept, but this version cannot simulate it.</source>
+        <translation>Unbekannte Definitionsart &quot;%1&quot;: das Bauteil bleibt erhalten, kann in dieser Version aber nicht simuliert werden.</translation>
+    </message>
+    <message>
         <source>The block %1 contains itself.</source>
         <translation>Der Block %1 enthält sich selbst.</translation>
     </message>
     <message>
         <source>Overvoltage: %1 V at a rating of %2 V.</source>
         <translation>Überspannung: %1 V bei einer Bemessungsspannung von %2 V.</translation>
-    </message>
-    <message>
-        <source>Phase loss: only %1 windings are live.</source>
-        <translation>Phasenausfall: nur %1 Wicklungen stehen unter Spannung.</translation>
     </message>
     <message>
         <source>Short circuit: %1 A over the limit of %2 A; the source tripped.</source>
@@ -610,6 +610,13 @@
     <message>
         <source>A wire end is not connected; its wire reaches no part.</source>
         <translation>Ein Leitungsende ist nicht verbunden; die Leitung erreicht kein Bauteil.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Phase loss: only %n winding(s) are live.</source>
+        <translation>
+            <numerusform>Phasenausfall: nur %n Wicklung steht unter Spannung.</numerusform>
+            <numerusform>Phasenausfall: nur %n Wicklungen stehen unter Spannung.</numerusform>
+        </translation>
     </message>
     <message>
         <source>(t = %1 s)</source>

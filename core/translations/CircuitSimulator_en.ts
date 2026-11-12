@@ -456,15 +456,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Unknown definition kind &quot;%1&quot;: the part is kept, but this version cannot simulate it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The block %1 contains itself.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Overvoltage: %1 V at a rating of %2 V.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Phase loss: only %1 windings are live.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -610,6 +610,13 @@
     <message>
         <source>A wire end is not connected; its wire reaches no part.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Phase loss: only %n winding(s) are live.</source>
+        <translation>
+            <numerusform>Phase loss: only %n winding is live.</numerusform>
+            <numerusform>Phase loss: only %n windings are live.</numerusform>
+        </translation>
     </message>
     <message>
         <source>(t = %1 s)</source>

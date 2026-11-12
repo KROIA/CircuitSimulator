@@ -685,7 +685,7 @@ private:
 		QApplication::processEvents();
 		TEST_ASSERT(field->isVisible());
 		TEST_ASSERT_M(field->text().startsWith(QChar(0x26A0)) && field->text().contains(QStringLiteral("M1: Phase loss")), field->text().toStdString());
-		TEST_ASSERT_M(field->toolTip().startsWith(QStringLiteral("M1: Phase loss: only ")) && field->toolTip().endsWith(QStringLiteral(" windings are live.")), field->toolTip().toStdString());
+		TEST_ASSERT_M(field->toolTip().startsWith(QStringLiteral("M1: Phase loss: only ")) && field->toolTip().endsWith(QStringLiteral(" live.")), field->toolTip().toStdString());
 
 		// S0: K1 drops, no phase is live, the warning clears and with it the field.
 		TEST_ASSERT(pushButton(window, QStringLiteral("S0")));

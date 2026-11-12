@@ -10,6 +10,8 @@
 // pointer. The extras belong to their element: deleting the element drops them, a C++ copy of the element (so any
 // future duplicate or paste that copies it) carries them along. An element created new (placed, drawn, or the second
 // piece of a wire split by a placed pin) starts without extras.
+// Unknown kind (T-061, 04 section 5): a definition whose `kind` this app does not know keeps its whole JSON object in
+// `raw` and is written back unchanged. Only its id is read; it has no pins, sheets or devices and cannot be edited.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -212,7 +214,8 @@ namespace CircuitSimulator
 		enum class Kind
 		{
 			Part,
-			Block
+			Block,
+			Unknown	// placeholder of a newer kind (T-061); the data is in `raw`
 		};
 
 		explicit Definition(Kind kind, const QUuid& id = QUuid::createUuid())
@@ -234,6 +237,10 @@ namespace CircuitSimulator
 		LocalizedText description;
 		Symbols symbols;	// one symbol per standard; a block without one is drawn from its appearance
 		QJsonObject extra;	// unknown keys (T-022), e.g. busTypes or variables of a newer version
+		QJsonObject raw;	// Kind::Unknown only: the definition's JSON object as read (T-061)
+
+		// The `kind` text of an unknown definition, as in the file; empty for a part or block.
+		QString unknownKind() const { return m_kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
 
 		const ParameterDecl* parameter(const QString& key) const;
 
@@ -358,8 +365,8 @@ namespace CircuitSimulator
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
 			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
-						   a.symbols, a.extra)
+						   a.symbols, a.extra, a.raw)
 				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
-							   b.symbols, b.extra);
+							   b.symbols, b.extra, b.raw);
 	}
 }

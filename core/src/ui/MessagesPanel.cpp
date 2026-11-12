@@ -42,9 +42,10 @@ namespace CircuitSimulator
 			{ "erc.multipleDrivers", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 is driven by more than one part.") },
 			{ "compile.missingDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The definition %1 is missing.") },
 			{ "compile.unknownBehaviour", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Unknown behaviour \"%1\".") },
+			{ "compile.unknownDefinitionKind",
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Unknown definition kind \"%1\": the part is kept, but this version cannot simulate it.") },
 			{ "compile.recursiveDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The block %1 contains itself.") },
 			{ "runtime.overvoltage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Overvoltage: %1 V at a rating of %2 V.") },
-			{ "runtime.phaseMissing", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Phase loss: only %1 windings are live.") },
 			{ "runtime.shortCircuit", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Short circuit: %1 A over the limit of %2 A; the source tripped.") },
 			{ "runtime.singular", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The circuit has no unique solution.") },
 			{ "runtime.noConvergence", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The solver did not converge.") },
@@ -303,6 +304,9 @@ namespace CircuitSimulator
 		// A dangling wire whose net reaches no pin has no net name.
 		else if (diagnostic.code == QLatin1String("erc.danglingWireEnd") && (diagnostic.arguments.size() < 3 || diagnostic.arguments[2].isEmpty()))
 			text = tr("A wire end is not connected; its wire reaches no part.");
+		// The number of live windings picks the plural form.
+		else if (diagnostic.code == QLatin1String("runtime.phaseMissing"))
+			text = tr("Phase loss: only %n winding(s) are live.", nullptr, diagnostic.arguments.value(0).toInt());
 		else
 			for (const MessageEntry& entry : kMessages)
 				if (diagnostic.code == QLatin1String(entry.code))

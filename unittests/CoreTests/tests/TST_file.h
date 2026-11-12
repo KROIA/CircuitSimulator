@@ -21,6 +21,7 @@ namespace FileTestHelpers
 	const QUuid kLamp("1a300000-0000-4000-8000-000000000003");
 	const QUuid kUnknownBehaviour("e7e70000-0000-4000-8000-000000000004");
 	const QUuid kMissing("dead0000-0000-4000-8000-000000000005");	// referenced, not in the file
+	const QUuid kScript("f00d0000-0000-4000-8000-000000000006");	// a definition of a kind this app does not know
 
 	// Everything the model holds today, including both placeholders: a part with a behaviour this app
 	// does not have and an instance of a definition that is not in the file.
@@ -497,7 +498,8 @@ namespace FileTestHelpers
 		project.settings.gridMm = 5.0;
 
 		SymbolRule rule;
-		rule.states = { { SymbolCondition{ "on" }, true, std::nullopt } };
+		rule.states = { { SymbolCondition{ "on" }, true, SymbolTransition{ 0.25 } } };
+		rule.transition = SymbolTransition{ 0.5 };
 		SymbolShape line;
 		line.points = { QPointF(0, -2), QPointF(0, 2) };
 		line.rules = { rule };
@@ -514,22 +516,18 @@ namespace FileTestHelpers
 		return project;
 	}
 
-	// Objects whose keys are all data (maps): not sprinkled, but their values are. Objects the reader does not keep
-	// unknown keys of (04 2b sub-objects): left alone.
+	// Objects whose keys are all data (maps): not sprinkled, but their values are.
 	inline bool isMap(const QString& key, const QJsonValue& value)
 	{
 		static const QStringList maps = { "name", "categoryName", "description", "label", "terminals", "symbols" };
 		static const QStringList mapsWhenObject = { "parameters", "actions", "texts" };	// arrays in definitions and symbols
 		return maps.contains(key) || (value.isObject() && mapsWhenObject.contains(key));
 	}
-	inline bool isLeftAlone(const QString& key) { return key == "bounds" || key == "states" || key == "transition"; }
 
 	// Adds "zPlugin": { "from": <JSON pointer>, ... } to every object the reader parses into a model item and
 	// collects the pointers. The value mixes JSON types so the round trip checks more than strings.
 	inline QJsonValue sprinkle(const QJsonValue& value, const QString& key, const QString& path, QStringList& marked)
 	{
-		if (isLeftAlone(key))
-			return value;
 		if (value.isArray())
 		{
 			QJsonArray array = value.toArray();
@@ -584,6 +582,7 @@ public:
 		ADD_TEST(TST_file::unknownContentSurvivesEdits);
 		ADD_TEST(TST_file::deletingDropsUnknownContent);
 		ADD_TEST(TST_file::knownKeysWin);
+		ADD_TEST(TST_file::unknownDefinitionKindKept);
 	}
 
 private:
@@ -684,7 +683,9 @@ private:
 		expect("\"nextId\": 20,", "", "file.invalid", "/definitions/1/nextId");
 		expect("\"-4,0 4,0\"", "\"-4,0 4\"", "file.invalid", "/definitions/1/sheets/0/wires/1/points");
 		expect("\"mirrored\": true", "\"mirrored\": 1", "file.invalid", "/definitions/1/sheets/0/instances/1/mirrored");
-		expect("\"kind\": \"block\"", "\"kind\": \"script\"", "file.unsupported", "/definitions/1/kind");
+		expect("\"exposure\": \"readOnly\"", "\"exposure\": \"secret\"", "file.unsupported", "/definitions/2/parameters/0/exposure");
+		expect("\"id\": \"9a1e0000-0000-4000-8000-000000000001\",\n            \"kind\": \"block\"",
+			   "\"id\": \"not a uuid\",\n            \"kind\": \"script\"", "file.invalid", "/definitions/1/id");	// a placeholder needs its id
 		expect("\"ratedVoltage\": 230", "\"ratedVoltage\": { \"formula\": \"preset*2\" }", "file.unsupported",
 			   "/definitions/1/sheets/0/instances/1/parameters/ratedVoltage");
 		expect("\"tag\": \"H1\"", "\"tag\": \"H1\" }, { \"id\": 2, \"tag\": \"H2\"", "file.invalid", "/definitions/1/devices/2/id");
@@ -753,12 +754,17 @@ private:
 		QStringList marked;
 		const QByteArray file = sprinkledFile(marked);
 		// Every level: top, properties, settings, definitions, parameters, choices, actions, binding sources, pins,
-		// symbols, shapes, rules, symbol texts, an unknown shape, sheets, instances, instance texts, devices, wires.
+		// symbols, symbol bounds, shapes, rules, rule states, conditions, transitions, symbol texts, an unknown shape,
+		// sheets, instances, instance texts, devices, wires.
 		std::string missing;
 		for (const QString& path : { "", "/properties", "/settings", "/definitions/0", "/definitions/0/parameters/0",
 									 "/definitions/0/parameters/0/choices/0", "/definitions/2/actions/1",
 									 "/definitions/2/actions/1/default/0", "/definitions/0/pins/0", "/definitions/0/symbols/IEC",
-									 "/definitions/0/symbols/IEC/shapes/0", "/definitions/0/symbols/IEC/shapes/0/rules/0",
+									 "/definitions/0/symbols/IEC/bounds", "/definitions/0/symbols/IEC/shapes/0",
+									 "/definitions/0/symbols/IEC/shapes/0/rules/0", "/definitions/0/symbols/IEC/shapes/0/rules/0/transition",
+									 "/definitions/0/symbols/IEC/shapes/0/rules/0/states/0",
+									 "/definitions/0/symbols/IEC/shapes/0/rules/0/states/0/when",
+									 "/definitions/0/symbols/IEC/shapes/0/rules/0/states/0/transition",
 									 "/definitions/0/symbols/IEC/shapes/1", "/definitions/0/symbols/IEC/texts/0", "/definitions/1",
 									 "/definitions/1/sheets/0", "/definitions/1/sheets/0/instances/1", "/definitions/1/sheets/0/instances/1/texts/tag",
 									 "/definitions/1/sheets/0/instances/0/actions/switchManual/1", "/definitions/1/devices/0",
@@ -870,6 +876,77 @@ private:
 		// A newer format version is refused even when everything else is readable (04 section 4, no minor versions).
 		const QByteArray newer = QString::fromUtf8(written).replace("\"formatVersion\": 1", "\"formatVersion\": 2").toUtf8();
 		TEST_ASSERT(refusal(newer).code == "file.newerVersion");
+	}
+
+	// T-061 (04 section 5): a definition of an unknown kind is kept as raw JSON, written back unchanged, its instance
+	// keeps everything, and compiling reports the kind at the instance.
+	TEST_FUNCTION(unknownDefinitionKindKept)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FileTestHelpers;
+
+		// Written by a "newer" app: nested data and a key the reader knows ("pins") in a form it would refuse.
+		const QJsonObject script{ { "kind", "script" }, { "id", kScript.toString(QUuid::WithoutBraces) }, { "name", QJsonObject{ { "en", "Script" } } },
+								  { "source", "x = 1\n" }, { "pins", "not an array" }, { "nested", QJsonObject{ { "b", QJsonArray{ 1.5, true, QJsonValue::Null } } } } };
+		Project project = sampleProject();
+		Definition placeholder(Definition::Kind::Unknown, kScript);
+		placeholder.raw = script;
+		TEST_ASSERT(project.addDefinition(placeholder));
+		Instance instance;
+		instance.definition = kScript;
+		instance.position = QPoint(40, 8);
+		instance.parameters["speed"] = 2.0;
+		const Id instanceId = project.definition(kRoot)->addInstance(project.definition(kRoot)->sheets().front().id(), instance);
+		TEST_ASSERT(instanceId != 0);
+		const QByteArray file = writeProject(project);
+		TEST_ASSERT(file.contains("\"source\": \"x = 1\\n\"") && file.contains("\"pins\": \"not an array\""));
+
+		// Opens, keeps the object and round-trips byte for byte.
+		Project loaded;
+		Diagnostic error;
+		TEST_ASSERT_M(readProject(file, loaded, error), (error.code + " " + error.arguments.join(' ')).toStdString());
+		const Definition* kept = loaded.definition(kScript);
+		TEST_ASSERT(kept != nullptr);
+		if (!kept)
+			return;
+		TEST_ASSERT(kept->kind() == Definition::Kind::Unknown);
+		TEST_COMPARE(kept->unknownKind(), QString("script"));
+		TEST_ASSERT(kept->raw == script);
+		TEST_ASSERT(kept->pins().empty() && kept->sheets().empty() && kept->extra.isEmpty());
+		TEST_ASSERT(*kept == placeholder);
+		const QByteArray written = writeProject(loaded);
+		TEST_ASSERT_M(written == file, firstDifference(written, file));
+		const Instance* kept1 = loaded.definition(kRoot)->instance(instanceId);
+		TEST_ASSERT(kept1 && kept1->definition == kScript && std::get<double>(kept1->parameters.at("speed")) == 2.0);
+
+		// Compile: an error naming the kind, at the instance; the other placeholders are reported as before.
+		const CompileResult result = compile(loaded, kRoot);
+		TEST_ASSERT(!result.model);
+		const auto found = std::find_if(result.diagnostics.begin(), result.diagnostics.end(),
+										[](const Diagnostic& d) { return d.code == "compile.unknownDefinitionKind"; });
+		TEST_ASSERT(found != result.diagnostics.end());
+		if (found != result.diagnostics.end())
+		{
+			TEST_ASSERT(found->severity == Diagnostic::Severity::Error && found->source == Diagnostic::Source::Compile);
+			TEST_COMPARE(found->arguments, QStringList({ "script" }));
+			TEST_ASSERT(!found->locations.empty() && found->locations.front().definition == kRoot && found->locations.front().element == instanceId);
+		}
+		TEST_COMPARE(std::count_if(result.diagnostics.begin(), result.diagnostics.end(),
+								   [](const Diagnostic& d) { return d.code == "compile.unknownDefinitionKind"; }),
+					 std::ptrdiff_t(1));
+		TEST_ASSERT(std::any_of(result.diagnostics.begin(), result.diagnostics.end(), [](const Diagnostic& d) { return d.code == "compile.missingDefinition"; }));
+
+		// A root of an unknown kind opens too, and compiling it reports the kind at the root.
+		Project unknownRoot;
+		unknownRoot.root = kScript;
+		unknownRoot.addDefinition(placeholder);
+		Project reopened;
+		TEST_ASSERT(readProject(writeProject(unknownRoot), reopened, error));
+		const CompileResult rootResult = compile(reopened, kScript);
+		TEST_ASSERT(!rootResult.model && rootResult.diagnostics.size() == 1);
+		TEST_ASSERT(!rootResult.diagnostics.empty() && rootResult.diagnostics.front().code == "compile.unknownDefinitionKind"
+					&& rootResult.diagnostics.front().locations.front().definition == kScript);
 	}
 };
 

@@ -95,6 +95,7 @@ namespace CircuitSimulator
 	//   errors (source Compile, block the start):
 	//     compile.missingDefinition     definition id         at the instance (or at the missing root, element 0)
 	//     compile.unknownBehaviour      behaviour key         at the instance and at the part
+	//     compile.unknownDefinitionKind kind text          at the instance (or at the root, element 0); T-061 placeholder
 	//     compile.recursiveDefinition   definition id         at the instance that closes the cycle
 	//   ERC findings (source Erc, do not block):
 	//     erc.unconnectedPin            pin name              warning, at the instance and at the part's pin

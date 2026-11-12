@@ -1,7 +1,8 @@
 // @file TST_translations.h
 // @brief The interface language (T-051): a window made with the German translators installed shows German ribbon
 // tabs, command titles and library names (Insert tab, Library panel); with the English ones it shows English again,
-// the AppSettings editor's texts included. Every command of the window has a German title and description. The
+// the AppSettings editor's texts included. Every command of the window has a German title and description. Messages
+// use the plural form of their count and translate the placeholder of an unknown definition kind (T-061). The
 // translators are removed at the end.
 #pragma once
 
@@ -75,9 +76,43 @@ public:
 	{
 		ADD_TEST(TST_translations::germanThenEnglish);
 		ADD_TEST(TST_translations::windowCommandsTranslated);
+		ADD_TEST(TST_translations::messagePluralsAndPlaceholder);
 	}
 
 private:
+	// "Phase loss: only %n winding(s) are live." picks its form from the count, in English and German.
+	TEST_FUNCTION(messagePluralsAndPlaceholder)
+	{
+		TEST_START;
+		using namespace TranslationsGuiTestHelpers;
+		const TranslatorGuard guard;
+
+		Diagnostic phase;
+		phase.source = Diagnostic::Source::Runtime;
+		phase.code = QStringLiteral("runtime.phaseMissing");
+		Diagnostic unknown;
+		unknown.source = Diagnostic::Source::Compile;
+		unknown.code = QStringLiteral("compile.unknownDefinitionKind");
+		unknown.arguments = QStringList{ QStringLiteral("script") };
+		const auto phaseText = [&phase](int live)
+		{
+			phase.arguments = QStringList{ QString::number(live) };
+			return MessagesPanel::messageText(phase, false);
+		};
+
+		TEST_ASSERT(installTranslators(QStringLiteral("en")));
+		TEST_COMPARE(phaseText(1), QStringLiteral("Phase loss: only 1 winding is live."));
+		TEST_COMPARE(phaseText(2), QStringLiteral("Phase loss: only 2 windings are live."));
+		TEST_COMPARE(MessagesPanel::messageText(unknown, false),
+					 QStringLiteral("Unknown definition kind \"script\": the part is kept, but this version cannot simulate it."));
+
+		TEST_ASSERT(installTranslators(QStringLiteral("de")));
+		TEST_COMPARE(phaseText(1), QStringLiteral("Phasenausfall: nur 1 Wicklung steht unter Spannung."));
+		TEST_COMPARE(phaseText(2), QStringLiteral("Phasenausfall: nur 2 Wicklungen stehen unter Spannung."));
+		TEST_COMPARE(MessagesPanel::messageText(unknown, false),
+					 QStringLiteral("Unbekannte Definitionsart \"script\": das Bauteil bleibt erhalten, kann in dieser Version aber nicht simuliert werden."));
+	}
+
 	TEST_FUNCTION(germanThenEnglish)
 	{
 		TEST_START;

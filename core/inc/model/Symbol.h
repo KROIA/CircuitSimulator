@@ -60,6 +60,7 @@ namespace CircuitSimulator
 		QString signal;
 		Test test = Test::On;
 		std::variant<bool, double, QString> value = false;	// Equal, Greater and Less only
+		QJsonObject extra;	// unknown keys (T-061)
 	};
 
 	// Value of a driven property: bool (visible), number (opacity, rotation, dash offset),
@@ -78,6 +79,7 @@ namespace CircuitSimulator
 		double duration = 0.0;			// entering (moving to this target)
 		std::optional<double> leave;	// leaving a state; nullopt = duration
 		Easing easing = Easing::Linear;
+		QJsonObject extra;	// unknown keys (T-061)
 	};
 
 	// One "when condition -> value" entry of a state rule.
@@ -86,6 +88,7 @@ namespace CircuitSimulator
 		SymbolCondition when;
 		SymbolValue value;
 		std::optional<SymbolTransition> transition;	// nullopt = the rule's transition
+		QJsonObject extra;	// unknown keys (T-061)
 	};
 
 	// Sets one property of a shape or group from the signals of the component.
@@ -166,6 +169,7 @@ namespace CircuitSimulator
 		std::vector<SymbolShape> shapes;	// drawing order
 		std::vector<SymbolText> texts;
 		QJsonObject extra;	// unknown keys (T-022)
+		QJsonObject boundsExtra;	// unknown keys of `bounds` (T-061)
 	};
 
 	// Standard ("IEC", "ANSI") -> symbol. A missing standard falls back to IEC.
@@ -185,15 +189,15 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const SymbolCondition& a, const SymbolCondition& b)
 	{
-		return std::tie(a.signal, a.test, a.value) == std::tie(b.signal, b.test, b.value);
+		return std::tie(a.signal, a.test, a.value, a.extra) == std::tie(b.signal, b.test, b.value, b.extra);
 	}
 	inline bool operator==(const SymbolTransition& a, const SymbolTransition& b)
 	{
-		return std::tie(a.duration, a.leave, a.easing) == std::tie(b.duration, b.leave, b.easing);
+		return std::tie(a.duration, a.leave, a.easing, a.extra) == std::tie(b.duration, b.leave, b.easing, b.extra);
 	}
 	inline bool operator==(const SymbolState& a, const SymbolState& b)
 	{
-		return std::tie(a.when, a.value, a.transition) == std::tie(b.when, b.value, b.transition);
+		return std::tie(a.when, a.value, a.transition, a.extra) == std::tie(b.when, b.value, b.transition, b.extra);
 	}
 	inline bool operator==(const SymbolRule& a, const SymbolRule& b)
 	{
@@ -209,7 +213,7 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const Symbol& a, const Symbol& b)
 	{
-		return std::tie(a.bounds, a.shapes, a.texts, a.extra) == std::tie(b.bounds, b.shapes, b.texts, b.extra);
+		return std::tie(a.bounds, a.shapes, a.texts, a.extra, a.boundsExtra) == std::tie(b.bounds, b.shapes, b.texts, b.extra, b.boundsExtra);
 	}
 	inline bool operator==(const InstanceText& a, const InstanceText& b)
 	{

@@ -123,7 +123,7 @@ namespace CircuitSimulator
 				for (const Instance* instance : instancesById(block))
 				{
 					const Definition* definition = m_project.definition(instance->definition);
-					if (!definition)
+					if (!definition || definition->kind() == Definition::Kind::Unknown)
 						continue;	// reported by topologyOf()
 					InstancePath child = path;
 					child.push_back(instance->id());
@@ -252,6 +252,9 @@ namespace CircuitSimulator
 														{ instance->definition.toString(QUuid::WithoutBraces) }, { { block.id(), instance->id(), {} } }));
 						continue;
 					}
+					if (part->kind() == Definition::Kind::Unknown)
+						m_diagnostics.push_back(finding(Source::Compile, Severity::Error, QStringLiteral("compile.unknownDefinitionKind"), { part->unknownKind() },
+														{ { block.id(), instance->id(), {} } }));
 					if (part->kind() != Definition::Kind::Part)
 						continue;
 					if (!behaviourSignals(part->behaviour))
@@ -418,6 +421,12 @@ namespace CircuitSimulator
 		{
 			result.diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.missingDefinition"),
 												 { root.toString(QUuid::WithoutBraces) }, { { root, 0, {} } }));
+			return result;
+		}
+		if (rootDefinition->kind() == Definition::Kind::Unknown)
+		{
+			result.diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.unknownDefinitionKind"),
+												 { rootDefinition->unknownKind() }, { { root, 0, {} } }));
 			return result;
 		}
 

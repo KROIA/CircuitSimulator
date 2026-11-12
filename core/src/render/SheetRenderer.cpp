@@ -398,6 +398,7 @@ namespace CircuitSimulator
 		std::vector<std::pair<QRectF, QString>> tags;
 		std::vector<std::pair<QRectF, QString>> pinNames;	// bench symbols only
 		std::vector<QRectF> unbound;						// stand-ins of contacts without a device
+		std::vector<QRectF> unknown;						// placeholders: missing definition or unknown kind (T-061)
 		for (const Instance& instance : sheet->instances())
 		{
 			const Definition* definition = m_project.definition(instance.definition);
@@ -470,9 +471,14 @@ namespace CircuitSimulator
 				const bool* flag = value ? std::get_if<bool>(&*value) : nullptr;
 				on = flag && *flag;
 			}
-			QPen outline = linePen(definition ? m_theme.ink : m_theme.warn);	// a missing definition shows as a dashed placeholder
-			if (!definition)
+			// A missing definition or one of an unknown kind (T-061) shows as a dashed placeholder marked "?".
+			const bool placeholder = !definition || definition->kind() == Definition::Kind::Unknown;
+			QPen outline = linePen(placeholder ? m_theme.warn : m_theme.ink);
+			if (placeholder)
+			{
 				outline.setStyle(Qt::DashLine);
+				unknown.push_back(box);
+			}
 			painter.setPen(outline);
 			painter.setBrush(on ? m_theme.on : m_theme.fill);
 			painter.drawRect(box);
@@ -510,6 +516,9 @@ namespace CircuitSimulator
 		for (const QRectF& box : unbound)
 			drawUprightText(painter, fonts, base, QPointF(box.right() + kTagGap, box.center().y()), unboundText(), TextAnchor::Left, kLabelSize,
 							QFont::DemiBold, m_theme.warn);
+		for (const QRectF& box : unknown)
+			if (m_textsVisible)
+				drawUprightText(painter, fonts, base, box.center(), QStringLiteral("?"), TextAnchor::Center, kLabelSize, QFont::DemiBold, m_theme.warn);
 		for (const auto& [box, name] : pinNames)
 			drawUprightText(painter, fonts, base, QPointF(box.left() - kTagGap, box.top()), name, TextAnchor::Right, kTerminalSize,
 							QFont::Normal, m_theme.label);
