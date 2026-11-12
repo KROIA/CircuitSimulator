@@ -1,14 +1,17 @@
 // @file SheetRenderer.cpp
-// @brief The sheet renderer: paper and grid, wires and junction dots, symbols (stand-in boxes for parts without
-// one), text fields, tags and terminal designations, simulation overlays; and symbol thumbnails.
+// @brief The sheet renderer: paper and grid, wires and junction dots, symbols (blocks without one from their
+// appearance, stand-in boxes for parts without one), text fields, tags and terminal designations, simulation
+// overlays; and symbol thumbnails.
 #include "render/SheetRenderer.h"
 #include "model/Binding.h"
+#include "model/Keys.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
 #include <QBuffer>
 #include <QCoreApplication>
+#include <QLocale>
 #include <QPainter>
 #include <QPolygonF>
 #include <QSvgGenerator>
@@ -233,6 +236,19 @@ namespace CircuitSimulator
 			const Definition* definition;
 			const Symbol* symbol;
 		};
+
+		// A block without a symbol of its own, drawn from its appearance (T-067): the symbol built once per paint.
+		struct BlockLook
+		{
+			Symbol symbol;
+			QImage image;
+			QRectF imageArea;	// symbol coordinates
+		};
+	}
+
+	QString defaultLanguage()
+	{
+		return QLocale().language() == QLocale::German ? QStringLiteral("de") : QStringLiteral("en");
 	}
 
 	SheetRenderer::SheetRenderer(const Project& project, const Definition& block, Id sheet, const Theme& theme)
@@ -395,8 +411,10 @@ namespace CircuitSimulator
 			return &electrical->pinCurrents[std::size_t(component)];
 		};
 
-		// Layer 5: symbols; parts without one as a stand-in box from the pin extents with a lead to every pin.
+		// Layer 5: symbols; blocks without one from their appearance; parts without one as a stand-in box from the pin
+		// extents with a lead to every pin.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
+		std::map<QUuid, BlockLook> blockLooks;
 		std::vector<Placed> placed;
 		std::vector<std::pair<QRectF, QString>> tags;
 		std::vector<std::pair<QRectF, QString>> pinNames;	// bench symbols only
@@ -407,9 +425,24 @@ namespace CircuitSimulator
 			const Definition* definition = m_project.definition(instance.definition);
 			const Symbol* symbol = definition ? symbolOf(*definition, m_standard) : nullptr;
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
-			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
 			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
 				continue;
+			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
+			const BlockLook* look = nullptr;
+			if (!symbol && definition && definition->kind() == Definition::Kind::Block)
+			{
+				auto found = blockLooks.find(definition->id());
+				if (found == blockLooks.end())
+				{
+					const QSize size = blockSize(m_project, *definition);
+					found = blockLooks
+								.emplace(definition->id(), BlockLook{ blockSymbol(*definition, pins, size, m_language), blockImage(*definition),
+																	   blockImageArea(pins, size) })
+								.first;
+				}
+				look = &found->second;
+				symbol = &look->symbol;
+			}
 			if (warned.count(instance.id()) != 0)
 				warnings.push_back(box);
 			const std::vector<NetworkSolver::Value>* currents = flowing && definition ? pinCurrents(instance) : nullptr;
@@ -435,7 +468,12 @@ namespace CircuitSimulator
 					painter.scale(-1, 1);
 				drawSymbol(painter, *symbol, context);
 				painter.restore();
-				placed.push_back({ &instance, definition, symbol });
+				if (look && !look->image.isNull())
+				{
+					const QRectF& area = look->imageArea;
+					drawImageFitted(painter, look->image,
+									QRectF(Geometry::toSheet(instance, area.topLeft()), Geometry::toSheet(instance, area.bottomRight())).normalized());
+				}
 				// Current flows along each lead, into the part.
 				if (currents)
 					for (std::size_t k = 0; k < pins.size() && k < currents->size(); ++k)
@@ -446,6 +484,7 @@ namespace CircuitSimulator
 						if (carries((*currents)[k]) && end != start)
 							flow.push_back({ start, end, (*currents)[k] });
 					}
+				placed.push_back({ &instance, definition, symbol });
 				continue;
 			}
 
@@ -705,6 +744,10 @@ namespace CircuitSimulator
 				const Device* device = block.device(instance.device());
 				return device ? device->tag : QString();
 			}
+			// A port shows the name of the block pin it makes, a default name (IN1, ...) included (T-067).
+			if (name == Keys::kName && definition && definition->kind() == Definition::Kind::Part && definition->behaviour == Keys::kPort)
+				if (const std::optional<PinDecl> pin = pinOf(project, block, instance.id()))
+					return pin->name;
 			const auto value = instance.parameters.find(name);
 			if (value != instance.parameters.end())
 				return valueText(value->second);
@@ -763,7 +806,8 @@ namespace CircuitSimulator
 		return buffer.data();
 	}
 
-	QImage renderThumbnail(const Definition& definition, const QSize& size, const Theme& theme, const QString& standard)
+	QImage renderThumbnail(const Definition& definition, const QSize& size, const Theme& theme, const QString& standard, const Project* source,
+							 const QString& language)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		QImage image(size, QImage::Format_ARGB32_Premultiplied);
@@ -771,15 +815,31 @@ namespace CircuitSimulator
 		if (size.isEmpty())
 			return image;
 
-		// The stand-in box needs a placed instance.
+		// The stand-in box needs a placed instance. A block's pins come from the Port parts on its sheets: those are
+		// taken from `source`.
 		Project project;
 		project.addDefinition(definition);
+		if (source && definition.kind() == Definition::Kind::Block)
+			for (const Sheet& sheet : definition.sheets())
+				for (const Instance& inner : sheet.instances())
+					if (!project.definition(inner.definition))
+						if (const Definition* used = source->definition(inner.definition))
+							project.addDefinition(*used);
 		Instance instance;
 		instance.definition = definition.id();
 
+		const std::vector<PinDecl> pins = pinsOf(project, definition);
 		const Symbol* symbol = symbolOf(definition, standard);
+		Symbol appearance;
+		QImage picture;
+		if (!symbol && definition.kind() == Definition::Kind::Block)
+		{
+			appearance = blockSymbol(definition, pins, blockSize(project, definition), language.isEmpty() ? defaultLanguage() : language);
+			symbol = &appearance;
+			picture = blockImage(definition);
+		}
 		QRectF area = instanceBounds(project, instance, standard);
-		for (const PinDecl& pin : pinsOf(project, definition))
+		for (const PinDecl& pin : pins)
 			area |= QRectF(QPointF(pin.position) - QPointF(0.05, 0.05), QSizeF(0.1, 0.1));	// a QRectF without size unites as nothing
 		area.adjust(-0.2, -0.2, 0.2, 0.2);
 		const double scale = std::min(size.width() / area.width(), size.height() / area.height());
@@ -797,11 +857,12 @@ namespace CircuitSimulator
 			context.fonts = &fonts;
 			context.base = painter.worldTransform();
 			drawSymbol(painter, *symbol, context);
+			drawImageFitted(painter, picture, blockImageArea(pins, blockSize(project, definition)));
 		}
 		else
 		{
 			const QRectF box = standInBox(project, instance);
-			for (const PinDecl& pin : pinsOf(project, definition))
+			for (const PinDecl& pin : pins)
 			{
 				const QPointF position(pin.position);
 				const QPointF end(std::clamp(position.x(), box.left(), box.right()), std::clamp(position.y(), box.top(), box.bottom()));

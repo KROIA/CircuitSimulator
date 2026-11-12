@@ -24,8 +24,8 @@ namespace CircuitSimulator
 	};
 
 	// The stand-in box of an instance on the sheet, from its pin extents and the symbol origin (renderer v0).
-	// Pins are those of pinsOf(), so a block gets its box from its port pins. Instances without pins (missing
-	// definitions, blocks without ports) get a box of 1.6 grid around their origin.
+	// Instances without pins (missing definitions) get a box of 1.6 grid around their origin. A block gets the body
+	// of its appearance instead: (0, 0) to blockSize() from its origin, rotated and mirrored with the instance (T-067).
 	CIRCUIT_SIMULATOR_API QRectF standInBox(const Project& project, const Instance& instance);
 
 	// The box around the content of a sheet: the stand-in boxes of its instances and the points of its wires; with
@@ -33,7 +33,7 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API QRectF contentBounds(const Project& project, const Definition& block, Id sheet, const std::vector<Id>& elements = {});
 
 	// The box of an instance on the sheet: the `bounds` of its symbol in `standard` (else IEC), rotated and mirrored
-	// with the instance; the stand-in box when its definition has no symbol.
+	// with the instance; the stand-in box when its definition has no symbol (for a block: its appearance body).
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
 												const QString& standard = QStringLiteral("IEC"));
 

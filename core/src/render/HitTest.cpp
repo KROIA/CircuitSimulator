@@ -1,5 +1,6 @@
 // @file HitTest.cpp
-// @brief Hit testing on symbol bounds, or the stand-in box of a part without a symbol.
+// @brief Hit testing on symbol bounds, the body of a block drawn from its appearance, or the stand-in box of a part
+// without a symbol.
 #include "render/HitTest.h"
 #include "render/AnimationState.h"
 #include "Geometry.h"
@@ -37,6 +38,12 @@ namespace CircuitSimulator
 	QRectF standInBox(const Project& project, const Instance& instance)
 	{
 		const Definition* definition = project.definition(instance.definition);
+		// A block: its body from the appearance (T-067).
+		if (definition && definition->kind() == Definition::Kind::Block)
+		{
+			const QSize size = blockSize(project, *definition);
+			return QRectF(Geometry::toSheet(instance, QPointF(0, 0)), Geometry::toSheet(instance, QPointF(size.width(), size.height()))).normalized();
+		}
 		const std::vector<PinDecl> pins = definition ? pinsOf(project, *definition) : std::vector<PinDecl>();
 
 		// Per axis: the extent of the pins and the origin, pulled in by one grid (the lead) on each side a pin sits on,

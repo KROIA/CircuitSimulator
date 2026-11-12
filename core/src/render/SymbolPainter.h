@@ -3,9 +3,11 @@
 // their animation values (02-definition-format section 7, 04-file-format section 2b). All sizes in grid units.
 #pragma once
 
+#include "model/Definition.h"
 #include "render/AnimationState.h"
 #include "render/Theme.h"
 #include <QFont>
+#include <QImage>
 #include <QPainter>
 #include <QTransform>
 #include <map>
@@ -97,5 +99,24 @@ namespace CircuitSimulator
 		// The inner end of the lead (a top-level line or polyline starting or ending on `pin`): the line's other end,
 		// the polyline's next point; `pin` itself when there is no lead.
 		QPointF leadEnd(const Symbol& symbol, const QPointF& pin);
+
+		// The symbol of a block without one of its own, from its appearance (02 section 7, T-067), in symbol
+		// coordinates (origin = top-left corner of the body):
+		//   - the body (0, 0)-(size) filled with `fill`; bounds = the body;
+		//   - a lead from each pin (pinsOf(), one grid outside) to the body edge, with the port name inside the edge;
+		//   - the title (appearance title in `language`, else the definition's name) in the middle of the body, or at
+		//     its top when the block has an image (blockImageArea());
+		//   - a text field "tag" ("{tag}") above the top-left corner.
+		// Names and title are text shapes: upright, not templates.
+		Symbol blockSymbol(const Definition& block, const std::vector<PinDecl>& pins, const QSize& size, const QString& language);
+		// Where blockSymbol() leaves room for the image, in symbol coordinates.
+		QRectF blockImageArea(const std::vector<PinDecl>& pins, const QSize& size);
+		// The appearance image of a block decoded (PNG, JPEG, GIF, ... as the Qt image plug-ins allow; SVG rendered to
+		// 512 px on its long side); null when it has none or it does not decode. Decoded images are cached by their
+		// data, so a frame costs a lookup.
+		QImage blockImage(const Definition& block);
+		// Draws `image` upright and centred in `area` (sheet coordinates of the painter's transform), keeping its
+		// aspect ratio.
+		void drawImageFitted(QPainter& painter, const QImage& image, const QRectF& area);
 	}
 }

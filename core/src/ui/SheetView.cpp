@@ -4,6 +4,7 @@
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "render/SheetRenderer.h"
+#include "ui/Translations.h"
 #include <QDropEvent>
 #include <QKeyEvent>
 #include <QMimeData>
@@ -633,6 +634,7 @@ namespace CircuitSimulator
 			renderer.setTextsVisible(m_zoom >= kTextMinZoom);
 			renderer.setSelection(selection());
 			renderer.setFlowVisible(m_flowVisible);
+			renderer.setLanguage(uiLanguage());
 			renderer.paint(painter, visible);
 		}
 		else

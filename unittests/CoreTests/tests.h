@@ -11,6 +11,7 @@
 #include "tests/TST_blockCommands.h"
 #include "tests/TST_blockCompile.h"
 #include "tests/TST_blockInterface.h"
+#include "tests/TST_blockRender.h"
 #include "tests/TST_commands.h"
 #include "tests/TST_compile.h"
 #include "tests/TST_definitionIdentity.h"

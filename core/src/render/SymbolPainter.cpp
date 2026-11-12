@@ -1,9 +1,12 @@
 // @file SymbolPainter.cpp
-// @brief Draws symbols with their animation values, and upright texts in the schematic font.
+// @brief Draws symbols with their animation values, and upright texts in the schematic font; builds the symbol of a
+// block from its appearance and decodes its image.
 #include "SymbolPainter.h"
 #include <QPainterPath>
+#include <QSvgRenderer>
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 
 namespace CircuitSimulator
 {
@@ -458,6 +461,175 @@ namespace CircuitSimulator
 			if (std::abs(d.x()) > std::abs(d.y()))
 				return QPointF(d.x() > 0 ? 1 : -1, 0);
 			return QPointF(0, d.y() < 0 ? -1 : 1);
+		}
+		namespace
+		{
+			constexpr double kNameInset = 0.25;	// a port name from the body edge
+			constexpr double kImageMargin = 0.5;	// the image from the body edge
+			constexpr double kTitleStrip = 0.75;	// height of the title above the image
+			constexpr int kSvgPixels = 512;		// an SVG image is rendered to this long side
+
+			SymbolShape textShape(const QString& text, const QPointF& at, TextAnchor anchor, double size, bool bold)
+			{
+				SymbolShape shape;
+				shape.type = SymbolShape::Type::Text;
+				shape.text = text;
+				shape.position = at;
+				shape.anchor = anchor;
+				shape.size = size;
+				shape.bold = bold;
+				shape.stroke = QStringLiteral("label");
+				return shape;
+			}
+
+			// The top of the title: below the names of top pins.
+			double titleTop(bool topPins)
+			{
+				return topPins ? kNameInset + kTerminalSize + 0.15 : kNameInset;
+			}
+
+			QImage decoded(const Resource& resource)
+			{
+				if (resource.type.contains(QLatin1String("svg")) || resource.id.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive))
+				{
+					QSvgRenderer svg(resource.data);
+					if (!svg.isValid() || svg.defaultSize().isEmpty())
+						return QImage();
+					const QSize size = svg.defaultSize().scaled(kSvgPixels, kSvgPixels, Qt::KeepAspectRatio);
+					QImage image(size, QImage::Format_ARGB32_Premultiplied);
+					image.fill(Qt::transparent);
+					QPainter painter(&image);
+					svg.render(&painter);
+					painter.end();
+					return image;
+				}
+				return QImage::fromData(resource.data);
+			}
+		}
+
+		Symbol blockSymbol(const Definition& block, const std::vector<PinDecl>& pins, const QSize& size, const QString& language)
+		{
+			const double w = size.width();
+			const double h = size.height();
+			Symbol symbol;
+			symbol.bounds = QRectF(0, 0, w, h);
+
+			SymbolShape body;
+			body.type = SymbolShape::Type::Rect;
+			body.points = { QPointF(0, 0), QPointF(w, h) };
+			body.fill = QStringLiteral("fill");
+			symbol.shapes.push_back(body);
+
+			bool topPins = false;
+			for (const PinDecl& pin : pins)
+			{
+				const QPointF at(pin.position);
+				QPointF edge = at;
+				QPointF name = at;
+				TextAnchor anchor = TextAnchor::Center;
+				if (at.x() < 0)
+				{
+					edge.setX(0);
+					name.setX(kNameInset);
+					anchor = TextAnchor::Left;
+				}
+				else if (at.x() > w)
+				{
+					edge.setX(w);
+					name.setX(w - kNameInset);
+					anchor = TextAnchor::Right;
+				}
+				else if (at.y() < 0)
+				{
+					edge.setY(0);
+					name.setY(kNameInset);
+					anchor = TextAnchor::Top;
+					topPins = true;
+				}
+				else
+				{
+					edge.setY(h);
+					name.setY(h - kNameInset);
+					anchor = TextAnchor::Bottom;
+				}
+				SymbolShape lead;
+				lead.type = SymbolShape::Type::Line;
+				lead.points = { at, edge };
+				symbol.shapes.push_back(lead);
+				symbol.shapes.push_back(textShape(pin.name, name, anchor, kTerminalSize, false));
+			}
+
+			QString title = localized(block.appearance.title, language);
+			if (title.isEmpty())
+				title = localized(block.name, language);
+			if (block.appearance.image.isEmpty())
+				symbol.shapes.push_back(textShape(title, QPointF(w / 2, h / 2), TextAnchor::Center, kLabelSize, true));
+			else
+				symbol.shapes.push_back(textShape(title, QPointF(w / 2, titleTop(topPins)), TextAnchor::Top, kLabelSize, true));
+
+			SymbolText tag;
+			tag.key = QStringLiteral("tag");
+			tag.text = QStringLiteral("{tag}");
+			tag.position = QPointF(-kNameInset, -kNameInset);
+			tag.anchor = TextAnchor::BottomRight;
+			symbol.texts.push_back(tag);
+			return symbol;
+		}
+
+		QRectF blockImageArea(const std::vector<PinDecl>& pins, const QSize& size)
+		{
+			const bool topPins = std::any_of(pins.begin(), pins.end(), [](const PinDecl& pin) { return pin.position.y() < 0; });
+			const double top = titleTop(topPins) + kTitleStrip;
+			const QRectF area(kImageMargin, top, size.width() - 2 * kImageMargin, size.height() - top - kImageMargin);
+			return area.isValid() ? area : QRectF();
+		}
+
+		QImage blockImage(const Definition& block)
+		{
+			if (block.appearance.image.isEmpty())
+				return QImage();
+			const auto found = std::find_if(block.resources.begin(), block.resources.end(),
+											[&block](const Resource& resource) { return resource.id == block.appearance.image; });
+			if (found == block.resources.end() || found->data.isEmpty())
+				return QImage();
+
+			// The cache holds a copy of each decoded data, so a shared buffer it holds is never freed or written
+			// while cached: the same address and size means the same bytes.
+			struct Entry
+			{
+				QByteArray data;
+				QString type;
+				QImage image;
+			};
+			constexpr std::size_t kCacheSize = 16;
+			static std::mutex mutex;
+			static std::vector<Entry> cache;	// most recently used first
+			const std::lock_guard<std::mutex> lock(mutex);
+			const auto hit = std::find_if(cache.begin(), cache.end(), [&found](const Entry& entry) {
+				return entry.type == found->type && entry.data.size() == found->data.size()
+					&& (entry.data.constData() == found->data.constData() || entry.data == found->data);
+			});
+			if (hit != cache.end())
+			{
+				std::rotate(cache.begin(), hit, hit + 1);
+				return cache.front().image;
+			}
+			cache.insert(cache.begin(), Entry{ found->data, found->type, decoded(*found) });
+			if (cache.size() > kCacheSize)
+				cache.pop_back();
+			return cache.front().image;
+		}
+
+		void drawImageFitted(QPainter& painter, const QImage& image, const QRectF& area)
+		{
+			if (image.isNull() || area.isEmpty())
+				return;
+			QSizeF size = QSizeF(image.size()).scaled(area.size(), Qt::KeepAspectRatio);
+			const QRectF target(area.center() - QPointF(size.width() / 2, size.height() / 2), size);
+			painter.save();
+			painter.setRenderHint(QPainter::SmoothPixmapTransform);
+			painter.drawImage(target, image);
+			painter.restore();
 		}
 	}
 }
