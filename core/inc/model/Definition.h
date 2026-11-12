@@ -2,11 +2,12 @@
 // @brief Definitions (parts and blocks) with their pins, parameters, actions, sheets, instances, wires and devices.
 //
 // Domain model: 01-domain-model.md; definition format: 02-definition-format.md sections 1-6.
-// UI metadata (labels, units, ranges, choices, category, description) per 02 sections 3, 4 and 8. Buses, variables,
-// block appearance, symbols and formulas come with their milestone.
+// UI metadata (labels, units, ranges, choices, category, description) per 02 sections 3, 4 and 8; symbols per 02
+// section 7 (Symbol.h). Buses, variables, block appearance and formulas come with their milestone.
 #pragma once
 
 #include "CircuitSimulator_base.h"
+#include "model/Symbol.h"
 #include <QPoint>
 #include <QString>
 #include <QUuid>
@@ -137,6 +138,7 @@ namespace CircuitSimulator
 		bool mirrored = false;		// symbol x flipped before rotating
 		std::map<QString, ParameterValue> parameters;
 		std::map<QString, ActionBinding> actions;	// replace the definition's default bindings
+		std::map<QString, InstanceText> texts;		// symbol text field key -> moved or hidden (B4)
 
 		Id device() const { return m_device; }
 		const std::map<Id, QString>& terminalOverrides() const { return m_terminalOverrides; }	// pin id -> designation
@@ -218,6 +220,7 @@ namespace CircuitSimulator
 		QString category;			// key of the library category, e.g. "sources"
 		LocalizedText categoryName;	// shown name of the category
 		LocalizedText description;
+		Symbols symbols;	// one symbol per standard; a block without one is drawn from its appearance
 
 		const ParameterDecl* parameter(const QString& key) const;
 
@@ -317,8 +320,8 @@ namespace CircuitSimulator
 	inline bool operator==(const Instance& a, const Instance& b)
 	{
 		return a.id() == b.id() && a.device() == b.device() && a.terminalOverrides() == b.terminalOverrides()
-			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions)
-				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions);
+			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts)
+				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts);
 	}
 	inline bool operator==(const Sheet& a, const Sheet& b)
 	{
@@ -328,7 +331,9 @@ namespace CircuitSimulator
 	{
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
-			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description)
-				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description);
+			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
+						   a.symbols)
+				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
+							   b.symbols);
 	}
 }

@@ -4,9 +4,11 @@
 #pragma once
 
 #include "CircuitSimulator_base.h"
+#include "edit/Transaction.h"
 #include "model/Diagnostic.h"
 #include "model/Project.h"
 #include "simulation/SimulationRunner.h"
+#include <QKeySequence>
 #include <QVariant>
 #include <functional>
 #include <map>
@@ -50,6 +52,9 @@ namespace CircuitSimulator
 		QString description;	// English; localized names come with the UI front ends (M2)
 		std::vector<ArgumentInfo> arguments;
 		unsigned flags = 0;
+		QString title;					// English source text of the menu/ribbon label; `ui` translates it
+		QKeySequence defaultShortcut;	// empty: none
+		QString icon;					// resource path; empty: none
 	};
 
 	// What commands act on. The CLI and tests set it through commands (file.open, sim.start); the UI from the
@@ -71,6 +76,7 @@ namespace CircuitSimulator
 		bool ok = true;
 		std::vector<Diagnostic> diagnostics;	// why it failed, or the findings of a query
 		QVariant data;							// query result, new element id, ...
+		std::vector<DefinitionChange> changes;	// what a committed edit changed; ProjectSession makes it an undo step
 	};
 
 	class CIRCUIT_SIMULATOR_API CommandRegistry

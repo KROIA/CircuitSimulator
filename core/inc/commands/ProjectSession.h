@@ -1,0 +1,78 @@
+// @file ProjectSession.h
+// @brief One open project for a front end (05-editor-architecture sections 3 and 6, 03 section 8): the command
+// context, the undo stack, the mode and the runner's frames forwarded to the session's thread.
+#pragma once
+
+#include "commands/CommandRegistry.h"
+#include <QList>
+#include <QObject>
+#include <QUndoStack>
+#include <QUuid>
+
+namespace CircuitSimulator
+{
+	struct FrameRelay;
+
+	// Owns the CommandContext and a QUndoStack and runs every command through its registry (the standard commands
+	// plus edit.undo and edit.redo). A ChangesDocument command whose result carries DefinitionChanges becomes one
+	// undo step with them and the current (block, sheet); edit.undo and edit.redo swap the snapshots back and make
+	// that block and sheet current. file.open clears the stack. Both are edit-mode commands, so undo is refused
+	// (command.disabled) while simulating.
+	// Frames: the runner's listener posts a queued call to the session's thread, at most one at a time; it emits
+	// framePublished with the latest frame. A call still queued when sim.stop (or file.open) drops the runner is
+	// discarded.
+	class CIRCUIT_SIMULATOR_API ProjectSession : public QObject
+	{
+		Q_OBJECT
+	public:
+		static constexpr int defaultUndoLimit = 200;
+
+		explicit ProjectSession(QObject* parent = nullptr);
+		~ProjectSession() override;
+
+		// Front ends add their own commands (view, tools) to the same registry.
+		CommandRegistry& registry() { return m_registry; }
+		const CommandRegistry& registry() const { return m_registry; }
+		const CommandContext& context() const { return m_context; }
+		bool isEnabled(const QString& id) const { return m_registry.isEnabled(id, m_context); }
+
+		// Runs a command on the context. sim.start without `threaded` gets the session's threaded option.
+		CommandResult run(const QString& id, const QVariantMap& arguments = {});
+
+		// Passed to sim.start: true in the app (worker thread), false in tests and the CLI (default).
+		void setThreaded(bool threaded) { m_threaded = threaded; }
+		bool threaded() const { return m_threaded; }
+
+		// Number of undo steps kept (0 = unlimited). QUndoStack only takes a new limit while it is empty, so a limit
+		// set while it has steps applies when it is next cleared (file.open).
+		void setUndoLimit(int limit);
+		int undoLimit() const { return m_undoLimit; }
+		// Read-only: count, index, clean index, step texts (the command ids).
+		const QUndoStack& undoStack() const { return m_undoStack; }
+		bool isClean() const { return m_undoStack.isClean(); }
+
+	signals:
+		// After a committed edit, undo or redo: the definitions whose content changed. After file.open: all of them.
+		void documentChanged(const QList<QUuid>& definitions);
+		void modeChanged(bool simulating);
+		// The document equals the saved one (file.save, file.open, or undo back to the saved step).
+		void cleanChanged(bool clean);
+		// On the session's thread; coalesced, so `frame` is the latest one, not every one.
+		void framePublished(const std::shared_ptr<const Frame>& frame);
+
+	private:
+		friend class EditStep;
+		// Puts one snapshot of each change back (undo: `before`, redo: `after`) and makes (block, sheet) current.
+		void apply(const std::vector<DefinitionChange>& changes, bool undo, const QUuid& block, Id sheet);
+		void addUndoCommands();
+		void watchRunner();
+		void deliverFrame(const std::shared_ptr<FrameRelay>& relay);
+
+		CommandRegistry m_registry;
+		CommandContext m_context;
+		QUndoStack m_undoStack;
+		int m_undoLimit = defaultUndoLimit;
+		bool m_threaded = false;
+		std::shared_ptr<FrameRelay> m_relay;	// of the current runner; null while editing
+	};
+}

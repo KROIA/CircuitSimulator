@@ -1,0 +1,317 @@
+// @file TST_projectSession.h
+// @brief Tests of the ProjectSession (T-031): undo and redo restore the project byte for byte, the clean state
+// follows save and undo, the undo limit, undo refused while simulating, frames delivered on the session's thread,
+// coalesced, and dropped when the runner goes. No sleeps: waits are a bounded local event loop.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include "tests/TST_commands.h"
+#include <QCoreApplication>
+#include <QEventLoop>
+#include <QTemporaryDir>
+#include <QThread>
+#include <QTimer>
+
+namespace ProjectSessionTestHelpers
+{
+	using namespace CircuitSimulator;
+	using namespace CommandTestHelpers;
+
+	inline QByteArray bytesOf(const ProjectSession& session)
+	{
+		return writeProject(session.context().project);
+	}
+
+	inline qulonglong partWithTag(ProjectSession& session, const QString& tag)
+	{
+		for (const QVariant& part : session.run(QStringLiteral("query.parts")).data.toList())
+			if (part.toMap().value(QStringLiteral("tag")).toString() == tag)
+				return part.toMap().value(QStringLiteral("id")).toULongLong();
+		return 0;
+	}
+
+	inline bool placeLamp(ProjectSession& session, int x)
+	{
+		return session.run(QStringLiteral("edit.place"), { { "definition", "Lamp" }, { "x", x }, { "y", 10 } }).ok;
+	}
+}
+
+class TST_projectSession : public UnitTest::Test
+{
+	TEST_CLASS(TST_projectSession)
+public:
+	TST_projectSession()
+		: Test("TST_projectSession")
+	{
+		ADD_TEST(TST_projectSession::undoRedoRestoresExactly);
+		ADD_TEST(TST_projectSession::cleanFollowsSaveAndUndo);
+		ADD_TEST(TST_projectSession::undoLimit);
+		ADD_TEST(TST_projectSession::undoRefusedWhileSimulating);
+		ADD_TEST(TST_projectSession::framesCoalescedAndDroppedOnStop);
+		ADD_TEST(TST_projectSession::threadedFramesOnSessionThread);
+		ADD_TEST(TST_projectSession::commandMetadata);
+	}
+
+private:
+	// T-027 bullet 1: every undo gives back the exact bytes before the edit, every redo the bytes after it.
+	TEST_FUNCTION(undoRedoRestoresExactly)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		int documentChanges = 0;
+		QObject::connect(&session, &ProjectSession::documentChanged, [&documentChanges](const QList<QUuid>& definitions) {
+			if (!definitions.isEmpty())
+				++documentChanges;
+		});
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_COMPARE(documentChanges, 1);
+		TEST_COMPARE(session.undoStack().count(), 0);
+
+		std::vector<QByteArray> states{ bytesOf(session) };
+		TEST_ASSERT(placeLamp(session, 40));
+		states.push_back(bytesOf(session));
+		TEST_ASSERT(session.run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 40, 8 }, QVariantList{ 40, 4 } } } }).ok);
+		states.push_back(bytesOf(session));
+		TEST_ASSERT(session.run(QStringLiteral("edit.setParameter"), { { "instance", "P1" }, { "key", "ratedVoltage" }, { "value", 230.0 } }).ok);
+		states.push_back(bytesOf(session));
+		TEST_ASSERT(session.run(QStringLiteral("edit.setTag"), { { "device", "P1" }, { "tag", "H9" } }).ok);
+		states.push_back(bytesOf(session));
+		const qulonglong s2 = partWithTag(session, "S2");
+		TEST_ASSERT(s2 != 0);
+		TEST_ASSERT(session.run(QStringLiteral("edit.delete"), { { "element", s2 } }).ok);
+		states.push_back(bytesOf(session));
+		const int edits = int(states.size()) - 1;
+		TEST_COMPARE(session.undoStack().count(), edits);
+		TEST_COMPARE(documentChanges, 1 + edits);
+		TEST_COMPARE(session.undoStack().text(0), QString("edit.place"));
+
+		// A refused edit and a query push nothing.
+		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.place"), { { "definition", "No such part" }, { "x", 0 }, { "y", 0 } })),
+					 QString("edit.unknownDefinition"));
+		TEST_ASSERT(session.run(QStringLiteral("query.parts")).ok);
+		TEST_COMPARE(session.undoStack().count(), edits);
+
+		for (int k = edits; k > 0; --k)
+		{
+			TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+			TEST_ASSERT_M(bytesOf(session) == states[size_t(k - 1)], "undo of step " + std::to_string(k) + " is not exact");
+		}
+		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.undo"))), QString("command.disabled"));
+		for (int k = 1; k <= edits; ++k)
+		{
+			TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+			TEST_ASSERT_M(bytesOf(session) == states[size_t(k)], "redo of step " + std::to_string(k) + " is not exact");
+		}
+		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.redo"))), QString("command.disabled"));
+		TEST_COMPARE(documentChanges, 1 + 3 * edits);
+
+		// A new edit after undo drops the redo branch.
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(placeLamp(session, 50));
+		TEST_ASSERT(!session.isEnabled(QStringLiteral("edit.redo")));
+		TEST_COMPARE(session.undoStack().count(), edits);
+	}
+
+	TEST_FUNCTION(cleanFollowsSaveAndUndo)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		QTemporaryDir dir;
+		TEST_ASSERT(dir.isValid());
+		ProjectSession session;
+		std::vector<bool> reported;
+		QObject::connect(&session, &ProjectSession::cleanChanged, [&reported](bool clean) { reported.push_back(clean); });
+
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_ASSERT(session.isClean());
+		TEST_ASSERT(placeLamp(session, 40));
+		TEST_ASSERT(!session.isClean());
+		TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", dir.filePath("latch.csim") } }).ok);
+		TEST_ASSERT(session.isClean());
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(!session.isClean());
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_ASSERT(session.isClean());
+		TEST_ASSERT(placeLamp(session, 50));
+		TEST_ASSERT(!session.isClean());
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(session.isClean());
+		TEST_ASSERT(reported == std::vector<bool>({ false, true, false, true, false, true }));
+
+		// Opening a file starts clean with an empty stack.
+		TEST_ASSERT(placeLamp(session, 60));
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_ASSERT(session.isClean());
+		TEST_COMPARE(session.undoStack().count(), 0);
+		TEST_ASSERT(!session.isEnabled(QStringLiteral("edit.undo")));
+	}
+
+	TEST_FUNCTION(undoLimit)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		TEST_COMPARE(session.undoLimit(), 200);
+		TEST_COMPARE(session.undoStack().undoLimit(), 200);
+		session.setUndoLimit(3);
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		const QByteArray opened = bytesOf(session);
+		TEST_ASSERT(placeLamp(session, 40));
+		const QByteArray afterFirst = bytesOf(session);
+		for (int x : { 44, 48, 52, 56 })
+			TEST_ASSERT(placeLamp(session, x));
+		TEST_COMPARE(session.undoStack().count(), 3);
+		int undone = 0;
+		while (session.run(QStringLiteral("edit.undo")).ok)
+			++undone;
+		TEST_COMPARE(undone, 3);
+		TEST_ASSERT(bytesOf(session) != opened);
+		// Two steps were dropped: the oldest kept one starts after the second edit.
+		TEST_ASSERT(bytesOf(session) != afterFirst);
+
+		// A limit set while the stack has steps applies at the next file.open.
+		session.setUndoLimit(2);
+		TEST_COMPARE(session.undoLimit(), 2);
+		TEST_COMPARE(session.undoStack().undoLimit(), 3);
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_COMPARE(session.undoStack().undoLimit(), 2);
+		for (int x : { 40, 44, 48 })
+			TEST_ASSERT(placeLamp(session, x));
+		TEST_COMPARE(session.undoStack().count(), 2);
+	}
+
+	TEST_FUNCTION(undoRefusedWhileSimulating)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		std::vector<bool> modes;
+		QObject::connect(&session, &ProjectSession::modeChanged, [&modes](bool simulating) { modes.push_back(simulating); });
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_ASSERT(placeLamp(session, 40));
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(session.context().simulating() && !session.context().runner->threaded());
+		const QByteArray running = bytesOf(session);
+		TEST_ASSERT(!session.isEnabled(QStringLiteral("edit.undo")));
+		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.undo"))), QString("command.disabled"));
+		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.redo"))), QString("command.disabled"));
+		TEST_ASSERT(bytesOf(session) == running);
+		TEST_COMPARE(session.undoStack().index(), 1);
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(modes == std::vector<bool>({ true, false }));
+	}
+
+	// Unthreaded, so the queued calls are exactly predictable: one per burst of frames, none after sim.stop.
+	TEST_FUNCTION(framesCoalescedAndDroppedOnStop)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		int frames = 0;
+		double lastTime = -1;
+		QObject::connect(&session, &ProjectSession::framePublished, [&](const std::shared_ptr<const Frame>& frame) {
+			++frames;
+			lastTime = frame ? frame->time : -1;
+		});
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.step"), { { "count", 5 } }).ok);
+		const CommandResult advanced = session.run(QStringLiteral("sim.advance"), { { "seconds", 0.5 } });
+		TEST_ASSERT(advanced.ok);
+		TEST_COMPARE(frames, 0);	// nothing is delivered synchronously
+		QCoreApplication::processEvents();
+		TEST_COMPARE(frames, 1);
+		TEST_COMPARE_F(lastTime, advanced.data.toDouble(), 1e-12);
+		QCoreApplication::processEvents();
+		TEST_COMPARE(frames, 1);
+
+		// A call queued for a runner that sim.stop dropped is discarded; a new run gets its frames again.
+		TEST_ASSERT(session.run(QStringLiteral("sim.step")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+		QCoreApplication::processEvents();
+		TEST_COMPARE(frames, 1);
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.step")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		QCoreApplication::processEvents();
+		TEST_COMPARE(frames, 1);
+		TEST_ASSERT(session.run(QStringLiteral("sim.step")).ok);
+		QCoreApplication::processEvents();
+		TEST_COMPARE(frames, 2);
+
+		// The session goes away with a call still queued.
+		{
+			ProjectSession shortLived;
+			TEST_ASSERT(shortLived.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+			TEST_ASSERT(shortLived.run(QStringLiteral("sim.start")).ok);
+			TEST_ASSERT(shortLived.run(QStringLiteral("sim.step")).ok);
+		}
+		QCoreApplication::processEvents();
+	}
+
+	TEST_FUNCTION(threadedFramesOnSessionThread)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		session.setThreaded(true);
+		int frames = 0;
+		bool otherThread = false;
+		QEventLoop loop;
+		QObject::connect(&session, &ProjectSession::framePublished, [&](const std::shared_ptr<const Frame>& frame) {
+			++frames;
+			otherThread = otherThread || QThread::currentThread() != session.thread() || !frame;
+			if (frames >= 3)
+				loop.quit();
+		});
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.start"), { { "speed", 0.0 } }).ok);
+		TEST_ASSERT(session.context().runner && session.context().runner->threaded());
+		QTimer::singleShot(10000, &loop, &QEventLoop::quit);	// bound only; the frames end the loop long before
+		if (frames < 3)
+			loop.exec();
+		TEST_ASSERT_M(frames >= 3, "no frames delivered within 10 s");
+		TEST_ASSERT(!otherThread);
+
+		// Stop while the worker keeps queuing calls: none of them arrives afterwards, nothing crashes.
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+		const int atStop = frames;
+		QCoreApplication::processEvents();
+		TEST_COMPARE(frames, atStop);
+
+		// Threaded explicitly off overrides the session option.
+		TEST_ASSERT(session.run(QStringLiteral("sim.start"), { { "threaded", false } }).ok);
+		TEST_ASSERT(!session.context().runner->threaded());
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+	}
+
+	TEST_FUNCTION(commandMetadata)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		for (const CommandInfo& info : session.registry().all())
+			TEST_ASSERT_M(!info.title.isEmpty(), "command " + info.id.toStdString() + " has no title");
+		const CommandInfo* undo = session.registry().info(QStringLiteral("edit.undo"));
+		TEST_ASSERT(undo && undo->defaultShortcut == QKeySequence(Qt::CTRL | Qt::Key_Z) && undo->icon == ":/icons/commands/edit.undo.png");
+		const CommandInfo* open = session.registry().info(QStringLiteral("file.open"));
+		TEST_ASSERT(open && open->title == "Open" && open->defaultShortcut == QKeySequence(Qt::CTRL | Qt::Key_O));
+		const CommandInfo* start = session.registry().info(QStringLiteral("sim.start"));
+		TEST_ASSERT(start && start->defaultShortcut == QKeySequence(Qt::Key_Space));
+		const CommandInfo* query = session.registry().info(QStringLiteral("query.speed"));
+		TEST_ASSERT(query && query->defaultShortcut.isEmpty() && query->icon.isEmpty());
+	}
+};
+
+TEST_INSTANTIATE(TST_projectSession);

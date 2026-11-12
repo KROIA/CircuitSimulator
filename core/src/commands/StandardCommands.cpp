@@ -48,6 +48,12 @@ namespace CircuitSimulator
 			return failure({ error(Diagnostic::Source::Command, code, arguments) });
 		}
 
+		// The resource path of a command's icon (ribbon, menus; the image files come with the ribbon, T-040).
+		QString iconOf(const char* id)
+		{
+			return QStringLiteral(":/icons/commands/") + QString::fromLatin1(id) + QStringLiteral(".png");
+		}
+
 		CommandResult success(const QVariant& data = {})
 		{
 			CommandResult result;
@@ -172,7 +178,9 @@ namespace CircuitSimulator
 			CommitResult commit = transaction.commit();
 			if (!commit.errors.empty())
 				return failure(std::move(commit.errors));
-			return success(*data);
+			CommandResult result = success(*data);
+			result.changes = std::move(commit.changes);
+			return result;
 		}
 
 		std::optional<QVariant> done(bool ok)
@@ -194,7 +202,7 @@ namespace CircuitSimulator
 		{
 			registry.add({ QStringLiteral("file.open"), QStringLiteral("Opens a project file or resource; the root block becomes current."),
 						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file or resource path") } },
-						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive },
+						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive, QStringLiteral("Open"), QKeySequence(Qt::CTRL | Qt::Key_O), iconOf("file.open") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 Project project;
 							 Diagnostic problem;
@@ -212,7 +220,7 @@ namespace CircuitSimulator
 						 });
 
 			registry.add({ QStringLiteral("file.save"), QStringLiteral("Saves the project, to `path` when given (it becomes the project's file)."),
-						   { { QStringLiteral("path"), Type::Text, false, QStringLiteral("file path; default: the project's file") } }, kAnyMode },
+						   { { QStringLiteral("path"), Type::Text, false, QStringLiteral("file path; default: the project's file") } }, kAnyMode, QStringLiteral("Save"), QKeySequence(Qt::CTRL | Qt::Key_S), iconOf("file.save") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString path = args.value(QStringLiteral("path"), context.path).toString();
 							 if (path.isEmpty())
@@ -228,7 +236,7 @@ namespace CircuitSimulator
 			registry.add({ QStringLiteral("file.updateDefinitions"),
 						   QStringLiteral("Replaces every definition of the project that the library project has (same id) by the library's; returns the replaced ids."),
 						   { { QStringLiteral("library"), Type::Text, true, QStringLiteral("library project: file or resource path") } },
-						   kEdit | CommandFlag::Destructive },
+						   kEdit | CommandFlag::Destructive, QStringLiteral("Update Definitions from Library"), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
 							 Project library;
 							 Diagnostic problem;
@@ -261,7 +269,7 @@ namespace CircuitSimulator
 							 { QStringLiteral("x"), Type::Number, true, {} }, { QStringLiteral("y"), Type::Number, true, {} },
 							 { QStringLiteral("rotation"), Type::Number, false, QStringLiteral("0, 90, 180 or 270") },
 							 { QStringLiteral("mirrored"), Type::Bool, false, {} }, sheet },
-						   kEdit },
+						   kEdit, QStringLiteral("Place Part"), {}, iconOf("edit.place") },
 						 {}, [sheetOf](CommandContext& context, const Args& args) {
 							 const Definition* definition = findDefinition(context.project, args.value(QStringLiteral("definition")).toString());
 							 if (!definition)
@@ -277,7 +285,7 @@ namespace CircuitSimulator
 						 });
 
 			registry.add({ QStringLiteral("edit.addWire"), QStringLiteral("Draws a wire through grid points."),
-						   { { QStringLiteral("points"), Type::Points, true, QStringLiteral("[[x, y], ...]") }, sheet }, kEdit },
+						   { { QStringLiteral("points"), Type::Points, true, QStringLiteral("[[x, y], ...]") }, sheet }, kEdit, QStringLiteral("Add Wire"), {}, iconOf("edit.addWire") },
 						 {}, [sheetOf](CommandContext& context, const Args& args) {
 							 Wire wire;
 							 for (const QVariant& point : args.value(QStringLiteral("points")).toList())
@@ -288,7 +296,7 @@ namespace CircuitSimulator
 						 });
 
 			registry.add({ QStringLiteral("edit.delete"), QStringLiteral("Deletes a sheet, instance, wire or device."),
-						   { { QStringLiteral("element"), Type::Id, true, {} } }, kEdit | CommandFlag::Destructive },
+						   { { QStringLiteral("element"), Type::Id, true, {} } }, kEdit | CommandFlag::Destructive, QStringLiteral("Delete"), QKeySequence(Qt::Key_Delete), iconOf("edit.delete") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 return commitEdit(context, QStringLiteral("edit.delete"), [&](Transaction& t) {
 								 return done(deleteElement(t, context.block, idOf(args, "element")));
@@ -296,7 +304,7 @@ namespace CircuitSimulator
 						 });
 
 			registry.add({ QStringLiteral("edit.bindDevice"), QStringLiteral("Binds an instance to a device; device 0 unbinds."),
-						   { instance, { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") } }, kEdit },
+						   { instance, { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") } }, kEdit, QStringLiteral("Bind to Device"), {}, iconOf("edit.bindDevice") },
 						 {}, resolvingElements(QStringLiteral("edit.bindDevice"), [](CommandContext& context, const Args& args) {
 							 return commitEdit(context, QStringLiteral("edit.bindDevice"), [&](Transaction& t) {
 								 return done(bindToDevice(t, context.block, idOf(args, "instance"), idOf(args, "device")));
@@ -304,7 +312,7 @@ namespace CircuitSimulator
 						 }));
 
 			registry.add({ QStringLiteral("edit.setTag"), QStringLiteral("Renames a device."),
-						   { { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit },
+						   { { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit, QStringLiteral("Rename Device"), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setTag"), [](CommandContext& context, const Args& args) {
 							 return commitEdit(context, QStringLiteral("edit.setTag"), [&](Transaction& t) {
 								 return done(setTag(t, context.block, idOf(args, "device"), args.value(QStringLiteral("tag")).toString()));
@@ -312,7 +320,7 @@ namespace CircuitSimulator
 						 }));
 
 			registry.add({ QStringLiteral("edit.setParameter"), QStringLiteral("Sets an editable parameter; without value it returns to the default."),
-						   { instance, key, { QStringLiteral("value"), Type::Value, false, {} } }, kEdit },
+						   { instance, key, { QStringLiteral("value"), Type::Value, false, {} } }, kEdit, QStringLiteral("Set Parameter"), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setParameter"), [](CommandContext& context, const Args& args) {
 							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? toSignalValue(args.value(QStringLiteral("value"))) : std::nullopt;
 							 return commitEdit(context, QStringLiteral("edit.setParameter"), [&](Transaction& t) {
@@ -321,7 +329,7 @@ namespace CircuitSimulator
 						 }));
 
 			registry.add({ QStringLiteral("edit.setActionBinding"), QStringLiteral("Replaces an action's binding; without binding it returns to the default."),
-						   { instance, key, { QStringLiteral("binding"), Type::Binding, false, {} } }, kEdit },
+						   { instance, key, { QStringLiteral("binding"), Type::Binding, false, {} } }, kEdit, QStringLiteral("Set Action Binding"), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setActionBinding"), [](CommandContext& context, const Args& args) {
 							 std::optional<ActionBinding> binding;
 							 if (args.contains(QStringLiteral("binding")))
@@ -336,7 +344,7 @@ namespace CircuitSimulator
 						 }));
 
 			registry.add({ QStringLiteral("edit.setTerminal"), QStringLiteral("Overrides a pin's terminal designation; empty removes the override."),
-						   { instance, { QStringLiteral("pin"), Type::Id, true, {} }, { QStringLiteral("designation"), Type::Text, true, {} } }, kEdit },
+						   { instance, { QStringLiteral("pin"), Type::Id, true, {} }, { QStringLiteral("designation"), Type::Text, true, {} } }, kEdit, QStringLiteral("Set Terminal Designation"), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setTerminal"), [](CommandContext& context, const Args& args) {
 							 return commitEdit(context, QStringLiteral("edit.setTerminal"), [&](Transaction& t) {
 								 return done(setTerminalOverride(t, context.block, { idOf(args, "instance"), idOf(args, "pin") }, args.value(QStringLiteral("designation")).toString()));
@@ -347,7 +355,7 @@ namespace CircuitSimulator
 		void addSimulationCommands(CommandRegistry& registry)
 		{
 			registry.add({ QStringLiteral("erc.run"), QStringLiteral("Checks the current block: ERC findings and compile errors, one line each."), {},
-						   kAnyMode | CommandFlag::Query },
+						   kAnyMode | CommandFlag::Query, QStringLiteral("Check Circuit"), {}, iconOf("erc.run") },
 						 {}, [](CommandContext& context, const Args&) {
 							 CommandResult result;
 							 result.diagnostics = compile(context.project, context.block).diagnostics;
@@ -362,7 +370,7 @@ namespace CircuitSimulator
 						   QStringLiteral("Compiles the project and enters simulation mode. Threaded, it runs at `speed`; unthreaded, sim.advance drives it."),
 						   { { QStringLiteral("threaded"), Type::Bool, false, QStringLiteral("default false") },
 							 { QStringLiteral("speed"), Type::Number, false, QStringLiteral("real-time factor when threaded, default 1") } },
-						   CommandFlag::EditMode },
+						   CommandFlag::EditMode, QStringLiteral("Start Simulation"), QKeySequence(Qt::Key_Space), iconOf("sim.start") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 CompileResult compiled = compile(context.project, context.project.root);
 							 if (!compiled.model)
@@ -378,7 +386,7 @@ namespace CircuitSimulator
 							 return success();
 						 });
 
-			registry.add({ QStringLiteral("sim.stop"), QStringLiteral("Leaves simulation mode."), {}, CommandFlag::SimulationMode },
+			registry.add({ QStringLiteral("sim.stop"), QStringLiteral("Leaves simulation mode."), {}, CommandFlag::SimulationMode, QStringLiteral("Stop Simulation"), QKeySequence(Qt::Key_Space), iconOf("sim.stop") },
 						 {}, [](CommandContext& context, const Args&) {
 							 context.runner.reset();
 							 context.findings.clear();
@@ -390,7 +398,7 @@ namespace CircuitSimulator
 						   { { QStringLiteral("seconds"), Type::Number, false, {} }, { QStringLiteral("to"), Type::Number, false, QStringLiteral("absolute time") },
 							 { QStringLiteral("signal"), Type::Text, false, QStringLiteral("notation: stop when it matches `value`") },
 							 { QStringLiteral("value"), Type::Value, false, {} }, { QStringLiteral("tolerance"), Type::Number, false, QStringLiteral("default 0") } },
-						   CommandFlag::SimulationMode },
+						   CommandFlag::SimulationMode, QStringLiteral("Advance Simulation"), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
 							 SimulationRunner& runner = *context.runner;
 							 const double now = runner.frame()->time;
@@ -430,7 +438,7 @@ namespace CircuitSimulator
 			registry.add({ QStringLiteral("sim.pause"),
 						   QStringLiteral("Pauses the simulation (default), or with `paused` false runs it on at its speed; returns the time."),
 						   { { QStringLiteral("paused"), Type::Bool, false, QStringLiteral("default true; false runs on (threaded only)") } },
-						   CommandFlag::SimulationMode },
+						   CommandFlag::SimulationMode, QStringLiteral("Pause"), {}, iconOf("sim.pause") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 SimulationRunner& runner = *context.runner;
 							 if (args.value(QStringLiteral("paused"), true).toBool())
@@ -448,7 +456,7 @@ namespace CircuitSimulator
 
 			registry.add({ QStringLiteral("sim.step"), QStringLiteral("While paused: `count` single steps, each publishing a frame; returns the time."),
 						   { { QStringLiteral("count"), Type::Number, false, QStringLiteral("whole steps, default 1") } },
-						   CommandFlag::SimulationMode },
+						   CommandFlag::SimulationMode, QStringLiteral("Single Step"), {}, iconOf("sim.step") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 SimulationRunner& runner = *context.runner;
 							 const double count = args.value(QStringLiteral("count"), 1.0).toDouble();
@@ -465,7 +473,7 @@ namespace CircuitSimulator
 
 			registry.add({ QStringLiteral("sim.speed"), QStringLiteral("Sets the real-time factor of the run; 0 runs as fast as possible."),
 						   { { QStringLiteral("factor"), Type::Number, true, QStringLiteral("1 = real time, 0 = as fast as possible") } },
-						   CommandFlag::SimulationMode },
+						   CommandFlag::SimulationMode, QStringLiteral("Simulation Speed"), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const double factor = args.value(QStringLiteral("factor")).toDouble();
 							 if (!(factor >= 0) || !std::isfinite(factor))
@@ -477,7 +485,7 @@ namespace CircuitSimulator
 			registry.add({ QStringLiteral("sim.saveRecording"),
 						   QStringLiteral("Saves the applied stimuli as a stimulus file (CliOptions) that replays the run; returns their number."),
 						   { { QStringLiteral("path"), Type::Text, true, {} } },
-						   CommandFlag::SimulationMode },
+						   CommandFlag::SimulationMode, QStringLiteral("Save Recording"), {}, iconOf("sim.saveRecording") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString path = args.value(QStringLiteral("path")).toString();
 							 QJsonArray stimuli;
@@ -515,7 +523,7 @@ namespace CircuitSimulator
 							 { QStringLiteral("kind"), Type::Text, false, QStringLiteral("set (default) or toggle") },
 							 { QStringLiteral("value"), Type::Bool, false, QStringLiteral("set only: pressed or released") },
 							 { QStringLiteral("time"), Type::Number, false, QStringLiteral("default: the next step") } },
-						   CommandFlag::SimulationMode },
+						   CommandFlag::SimulationMode, QStringLiteral("Operate Action"), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString target = args.value(QStringLiteral("target")).toString();
 							 const QString kind = args.value(QStringLiteral("kind"), QStringLiteral("set")).toString();
@@ -547,7 +555,7 @@ namespace CircuitSimulator
 		{
 			const unsigned query = kAnyMode | CommandFlag::Query;
 
-			registry.add({ QStringLiteral("query.parts"), QStringLiteral("Instances of the current block: id, sheet, definition, name, tag, x, y, rotation."), {}, query },
+			registry.add({ QStringLiteral("query.parts"), QStringLiteral("Instances of the current block: id, sheet, definition, name, tag, x, y, rotation."), {}, query, QStringLiteral("List Parts"), {}, {} },
 						 {}, [](CommandContext& context, const Args&) {
 							 const Definition* block = context.project.definition(context.block);
 							 QVariantList parts;
@@ -568,7 +576,7 @@ namespace CircuitSimulator
 							 return success(parts);
 						 });
 
-			registry.add({ QStringLiteral("query.devices"), QStringLiteral("Devices of the current block: id, tag, instance ids."), {}, query },
+			registry.add({ QStringLiteral("query.devices"), QStringLiteral("Devices of the current block: id, tag, instance ids."), {}, query, QStringLiteral("List Devices"), {}, {} },
 						 {}, [](CommandContext& context, const Args&) {
 							 const Definition* block = context.project.definition(context.block);
 							 QVariantList devices;
@@ -586,7 +594,7 @@ namespace CircuitSimulator
 						 });
 
 			registry.add({ QStringLiteral("query.diagnostics"),
-						   QStringLiteral("ERC findings, and while simulating the runtime log (event, raised, cleared), one line each."), {}, query },
+						   QStringLiteral("ERC findings, and while simulating the runtime log (event, raised, cleared), one line each."), {}, query, QStringLiteral("List Diagnostics"), {}, {} },
 						 {}, [](CommandContext& context, const Args&) {
 							 CommandResult result;
 							 QStringList lines;
@@ -608,7 +616,7 @@ namespace CircuitSimulator
 
 			registry.add({ QStringLiteral("query.speed"),
 						   QStringLiteral("The set speed (0 = as fast as possible), the speed reached (0 when not running) and whether it runs."), {},
-						   CommandFlag::SimulationMode | CommandFlag::Query },
+						   CommandFlag::SimulationMode | CommandFlag::Query, QStringLiteral("Speed Status"), {}, {} },
 						 {}, [](CommandContext& context, const Args&) {
 							 const SimulationRunner& runner = *context.runner;
 							 return success(QVariantMap{ { QStringLiteral("speed"), runner.speed() },
@@ -618,7 +626,7 @@ namespace CircuitSimulator
 
 			registry.add({ QStringLiteral("query.signal"), QStringLiteral("The value of a signal in the latest frame."),
 						   { { QStringLiteral("signal"), Type::Text, true, QStringLiteral("notation, e.g. K1.output or Q1.13.i") } },
-						   CommandFlag::SimulationMode | CommandFlag::Query },
+						   CommandFlag::SimulationMode | CommandFlag::Query, QStringLiteral("Signal Value"), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString notation = args.value(QStringLiteral("signal")).toString();
 							 const std::optional<SignalValue> value = context.runner->frame()->value(context.project, context.project.root, notation);

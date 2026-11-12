@@ -5,11 +5,15 @@
 // definition, so both survive load and save unchanged. Keys the model does not hold are not kept.
 // The UI metadata of T-034 (label, unit, min, max, choices, category, categoryName, description) is optional when
 // read, so files written before it still load; the writer always writes it (min and max only when set).
+// Symbols and instance text placements (T-035) are optional when read and written only when present, so files
+// without them keep their bytes. Unknown shape and rule types are kept as raw JSON.
 #include "file/ProjectFile.h"
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <cmath>
 #include <limits>
@@ -35,6 +39,46 @@ namespace CircuitSimulator
 		const std::pair<const char*, ActionSource::Mode> kModes[] = {
 			{ "hold", ActionSource::Mode::Hold },
 			{ "toggle", ActionSource::Mode::Toggle } };
+		const std::pair<const char*, SymbolShape::Type> kShapeTypes[] = {
+			{ "line", SymbolShape::Type::Line },
+			{ "polyline", SymbolShape::Type::Polyline },
+			{ "rect", SymbolShape::Type::Rect },
+			{ "circle", SymbolShape::Type::Circle },
+			{ "arc", SymbolShape::Type::Arc },
+			{ "text", SymbolShape::Type::Text },
+			{ "group", SymbolShape::Type::Group } };
+		const std::pair<const char*, TextAnchor> kAnchors[] = {
+			{ "center", TextAnchor::Center },
+			{ "left", TextAnchor::Left },
+			{ "right", TextAnchor::Right },
+			{ "top", TextAnchor::Top },
+			{ "bottom", TextAnchor::Bottom },
+			{ "topLeft", TextAnchor::TopLeft },
+			{ "topRight", TextAnchor::TopRight },
+			{ "bottomLeft", TextAnchor::BottomLeft },
+			{ "bottomRight", TextAnchor::BottomRight } };
+		const std::pair<const char*, SymbolRule::Kind> kRuleKinds[] = {
+			{ "state", SymbolRule::Kind::State },
+			{ "proportional", SymbolRule::Kind::Proportional },
+			{ "rate", SymbolRule::Kind::Rate } };
+		const std::pair<const char*, SymbolRule::Target> kTargets[] = {
+			{ "visible", SymbolRule::Target::Visible },
+			{ "opacity", SymbolRule::Target::Opacity },
+			{ "stroke", SymbolRule::Target::Stroke },
+			{ "fill", SymbolRule::Target::Fill },
+			{ "offset", SymbolRule::Target::Offset },
+			{ "rotation", SymbolRule::Target::Rotation },
+			{ "scale", SymbolRule::Target::Scale },
+			{ "dashOffset", SymbolRule::Target::DashOffset } };
+		const std::pair<const char*, SymbolCondition::Test> kTests[] = {
+			{ "on", SymbolCondition::Test::On },
+			{ "off", SymbolCondition::Test::Off },
+			{ "==", SymbolCondition::Test::Equal },
+			{ ">", SymbolCondition::Test::Greater },
+			{ "<", SymbolCondition::Test::Less } };
+		const std::pair<const char*, SymbolTransition::Easing> kEasings[] = {
+			{ "linear", SymbolTransition::Easing::Linear },
+			{ "easeInOut", SymbolTransition::Easing::EaseInOut } };
 
 		Diagnostic fileError(const QString& code, const QStringList& arguments)
 		{
@@ -126,6 +170,16 @@ namespace CircuitSimulator
 			}
 		};
 
+		// The item named `text`, nullopt when the name is unknown.
+		template <typename E, std::size_t N>
+		std::optional<E> find(const std::pair<const char*, E> (&names)[N], const QString& text)
+		{
+			for (const auto& [name, item] : names)
+				if (text == QLatin1String(name))
+					return item;
+			return std::nullopt;
+		}
+
 		template <typename E, std::size_t N>
 		QString nameOf(const std::pair<const char*, E> (&names)[N], E item)
 		{
@@ -198,6 +252,223 @@ namespace CircuitSimulator
 			return points;
 		}
 
+		// ---- read: symbols (T-035) ----
+
+		// "x,y x,y ..." with decimals; refused unless the count is in [minCount, maxCount].
+		std::vector<QPointF> readPointsF(const Node& node, std::size_t minCount, std::size_t maxCount)
+		{
+			std::vector<QPointF> points;
+			for (const QString& pair : node.string().split(' ', Qt::SkipEmptyParts))
+			{
+				const QStringList xy = pair.split(',');
+				bool okX = false;
+				bool okY = false;
+				const double x = xy.size() == 2 ? xy[0].toDouble(&okX) : 0.0;
+				const double y = xy.size() == 2 ? xy[1].toDouble(&okY) : 0.0;
+				if (!okX || !okY || !std::isfinite(x) || !std::isfinite(y))
+					refuse("file.invalid", node.path);
+				points.emplace_back(x, y);
+			}
+			if (points.size() < minCount || points.size() > maxCount)
+				refuse("file.invalid", node.path);
+			return points;
+		}
+		QPointF readPointF(const Node& node) { return readPointsF(node, 1, 1).front(); }
+
+		// Optional number that must not be negative.
+		double readSize(const Node& node, double fallback = 0.0)
+		{
+			const double value = node.present() ? node.number() : fallback;
+			if (value < 0.0)
+				refuse("file.invalid", node.path);
+			return value;
+		}
+
+		// A theme token ("ink", "on"; empty = none); literal colours are refused.
+		QString readToken(const Node& node)
+		{
+			static const QRegularExpression token(QStringLiteral("^([A-Za-z][A-Za-z0-9]*)?$"));
+			const QString text = node.string();
+			if (!token.match(text).hasMatch())
+				refuse("file.invalid", node.path);
+			return text;
+		}
+
+		bool isPointTarget(SymbolRule::Target target) { return target == SymbolRule::Target::Offset || target == SymbolRule::Target::Scale; }
+		bool isNumberTarget(SymbolRule::Target target)
+		{
+			return target == SymbolRule::Target::Opacity || target == SymbolRule::Target::Rotation || target == SymbolRule::Target::DashOffset;
+		}
+
+		// The value type follows the target: bool, number, theme token or "x,y".
+		SymbolValue readSymbolValue(const Node& node, SymbolRule::Target target)
+		{
+			if (target == SymbolRule::Target::Visible)
+				return node.boolean();
+			if (isNumberTarget(target))
+				return node.number();
+			if (isPointTarget(target))
+				return readPointF(node);
+			return readToken(node);
+		}
+
+		std::optional<SymbolTransition> readTransition(const Node& node)
+		{
+			if (!node.present())
+				return std::nullopt;
+			SymbolTransition transition;
+			transition.duration = readSize(node["duration"], -1.0);	// required
+			if (node["leave"].present())
+				transition.leave = readSize(node["leave"]);
+			if (node["easing"].present())
+				transition.easing = node["easing"].oneOf(kEasings);
+			return transition;
+		}
+
+		SymbolCondition readCondition(const Node& node)
+		{
+			SymbolCondition condition;
+			condition.signal = node["signal"].string();
+			if (node["test"].present())
+				condition.test = node["test"].oneOf(kTests);
+			if (condition.test == SymbolCondition::Test::Equal)
+				condition.value = readValue(node["value"]);
+			else if (condition.test != SymbolCondition::Test::On && condition.test != SymbolCondition::Test::Off)
+				condition.value = node["value"].number();
+			return condition;
+		}
+
+		// A rule of an unknown kind or target is kept as raw JSON (04 section 5).
+		SymbolRule readRule(const Node& node)
+		{
+			SymbolRule rule;
+			const std::optional<SymbolRule::Kind> kind = find(kRuleKinds, node["kind"].string());
+			const std::optional<SymbolRule::Target> target = kind ? find(kTargets, node["target"].string()) : std::nullopt;
+			if (!kind || !target)
+			{
+				rule.kind = SymbolRule::Kind::Unknown;
+				rule.raw = node.object();
+				return rule;
+			}
+			rule.kind = *kind;
+			rule.target = *target;
+			if (rule.kind == SymbolRule::Kind::State)
+			{
+				const Node states = node["states"];
+				for (qsizetype k = 0; k < states.size(); ++k)
+					rule.states.push_back({ readCondition(states[k]["when"]), readSymbolValue(states[k]["value"], rule.target),
+											readTransition(states[k]["transition"]) });
+			}
+			else
+			{
+				// Only numbers and points can follow a signal.
+				if (!isNumberTarget(rule.target) && !isPointTarget(rule.target))
+					refuse("file.invalid", node["target"].path);
+				rule.signal = node["signal"].string();
+				if (rule.kind == SymbolRule::Kind::Proportional)
+					rule.base = readSymbolValue(node["base"], rule.target);
+				rule.factor = readSymbolValue(node["factor"], rule.target);
+			}
+			rule.transition = readTransition(node["transition"]);
+			return rule;
+		}
+
+		// A shape of an unknown type is kept as raw JSON (04 section 5).
+		SymbolShape readShape(const Node& node)
+		{
+			SymbolShape shape;
+			const std::optional<SymbolShape::Type> type = find(kShapeTypes, node["type"].string());
+			if (!type)
+			{
+				shape.type = SymbolShape::Type::Unknown;
+				shape.raw = node.object();
+				return shape;
+			}
+			shape.type = *type;
+			switch (shape.type)
+			{
+			case SymbolShape::Type::Line:
+				shape.points = readPointsF(node["points"], 2, 2);
+				break;
+			case SymbolShape::Type::Polyline:
+				shape.points = readPointsF(node["points"], 2, std::numeric_limits<std::size_t>::max());
+				shape.closed = node["closed"].present() && node["closed"].boolean();
+				break;
+			case SymbolShape::Type::Rect:
+				shape.points = readPointsF(node["points"], 2, 2);
+				shape.radius = readSize(node["radius"]);
+				break;
+			case SymbolShape::Type::Circle:
+				shape.position = readPointF(node["center"]);
+				shape.radius = readSize(node["radius"], -1.0);	// required
+				break;
+			case SymbolShape::Type::Arc:
+				shape.position = readPointF(node["center"]);
+				shape.radius = readSize(node["radius"], -1.0);
+				shape.startAngle = node["start"].number();
+				shape.sweepAngle = node["sweep"].number();
+				break;
+			case SymbolShape::Type::Text:
+				shape.position = readPointF(node["at"]);
+				shape.text = node["text"].string();
+				if (node["anchor"].present())
+					shape.anchor = node["anchor"].oneOf(kAnchors);
+				shape.size = readSize(node["size"]);
+				shape.bold = node["bold"].present() && node["bold"].boolean();
+				shape.angle = node["angle"].present() ? node["angle"].number() : 0.0;
+				break;
+			case SymbolShape::Type::Group:
+			{
+				shape.pivot = readPointF(node["pivot"]);
+				const Node shapes = node["shapes"];
+				for (qsizetype k = 0; k < shapes.size(); ++k)
+					shape.shapes.push_back(readShape(shapes[k]));
+				break;
+			}
+			case SymbolShape::Type::Unknown:
+				break;
+			}
+			if (shape.type != SymbolShape::Type::Group)
+			{
+				if (node["stroke"].present())
+					shape.stroke = readToken(node["stroke"]);
+				if (node["fill"].present())
+					shape.fill = readToken(node["fill"]);
+				shape.width = readSize(node["width"]);
+				const Node dash = node["dash"];
+				for (qsizetype k = 0; dash.present() && k < dash.size(); ++k)
+					shape.dash.push_back(readSize(dash[k], -1.0));
+			}
+			const Node rules = node["rules"];
+			for (qsizetype k = 0; rules.present() && k < rules.size(); ++k)
+				shape.rules.push_back(readRule(rules[k]));
+			return shape;
+		}
+
+		Symbol readSymbol(const Node& node)
+		{
+			Symbol symbol;
+			const Node bounds = node["bounds"];
+			symbol.bounds = QRectF(bounds["x"].number(), bounds["y"].number(), readSize(bounds["width"], -1.0), readSize(bounds["height"], -1.0));
+			const Node shapes = node["shapes"];
+			for (qsizetype k = 0; k < shapes.size(); ++k)
+				symbol.shapes.push_back(readShape(shapes[k]));
+			const Node texts = node["texts"];
+			for (qsizetype k = 0; k < texts.size(); ++k)
+			{
+				const Node item = texts[k];
+				SymbolText text;
+				text.key = item["key"].string();
+				text.text = item["text"].string();
+				text.position = readPointF(item["at"]);
+				if (item["anchor"].present())
+					text.anchor = item["anchor"].oneOf(kAnchors);
+				text.size = readSize(item["size"]);
+				symbol.texts.push_back(text);
+			}
+			return symbol;
+		}
+
 		Instance readInstance(const Node& node)
 		{
 			Instance instance;
@@ -222,6 +493,14 @@ namespace CircuitSimulator
 				overrides[pinId] = terminals[pin].string();
 			}
 			instance.restoreTerminalOverrides(overrides);
+			const Node texts = node["texts"];
+			for (const QString& key : texts.present() ? texts.object().keys() : QStringList())
+			{
+				InstanceText& text = instance.texts[key];
+				if (texts[key]["offset"].present())
+					text.offset = readPointF(texts[key]["offset"]);
+				text.hidden = texts[key]["hidden"].present() && texts[key]["hidden"].boolean();
+			}
 			return instance;
 		}
 
@@ -234,6 +513,9 @@ namespace CircuitSimulator
 			definition.category = readOptionalString(node["category"]);
 			definition.categoryName = readOptionalText(node["categoryName"]);
 			definition.description = readOptionalText(node["description"]);
+			const Node symbols = node["symbols"];
+			for (const QString& standard : symbols.present() ? symbols.object().keys() : QStringList())
+				definition.symbols[standard] = readSymbol(symbols[standard]);
 
 			const Node parameters = node["parameters"];
 			for (qsizetype k = 0; k < parameters.size(); ++k)
@@ -362,6 +644,181 @@ namespace CircuitSimulator
 			return pairs.join(' ');
 		}
 
+		// ---- write: symbols (T-035). Optional attributes are written only when they differ from their default. ----
+
+		// Shortest text that reads back to the same double, like Qt's JSON writer.
+		QString numberText(double value) { return QString::number(value, 'g', QLocale::FloatingPointShortest); }
+
+		QString writePointsF(const std::vector<QPointF>& points)
+		{
+			QStringList pairs;
+			for (const QPointF& point : points)
+				pairs.append(numberText(point.x()) + ',' + numberText(point.y()));
+			return pairs.join(' ');
+		}
+		QString writePointF(const QPointF& point) { return writePointsF({ point }); }
+
+		QJsonValue writeSymbolValue(const SymbolValue& value)
+		{
+			if (const QPointF* point = std::get_if<QPointF>(&value))
+				return writePointF(*point);
+			if (const QString* token = std::get_if<QString>(&value))
+				return *token;
+			if (const bool* flag = std::get_if<bool>(&value))
+				return *flag;
+			return std::get<double>(value);
+		}
+
+		QJsonObject writeTransition(const SymbolTransition& transition)
+		{
+			QJsonObject object{ { "duration", transition.duration } };
+			if (transition.leave)
+				object["leave"] = *transition.leave;
+			if (transition.easing != SymbolTransition::Easing::Linear)
+				object["easing"] = nameOf(kEasings, transition.easing);
+			return object;
+		}
+
+		QJsonObject writeRule(const SymbolRule& rule)
+		{
+			if (rule.kind == SymbolRule::Kind::Unknown)
+				return rule.raw;
+			QJsonObject object{ { "kind", nameOf(kRuleKinds, rule.kind) }, { "target", nameOf(kTargets, rule.target) } };
+			if (rule.kind == SymbolRule::Kind::State)
+			{
+				QJsonArray states;
+				for (const SymbolState& state : rule.states)
+				{
+					QJsonObject when{ { "signal", state.when.signal } };
+					if (state.when.test != SymbolCondition::Test::On)
+						when["test"] = nameOf(kTests, state.when.test);
+					if (state.when.test != SymbolCondition::Test::On && state.when.test != SymbolCondition::Test::Off)
+						when["value"] = writeValue(state.when.value);
+					QJsonObject item{ { "when", when }, { "value", writeSymbolValue(state.value) } };
+					if (state.transition)
+						item["transition"] = writeTransition(*state.transition);
+					states.append(item);
+				}
+				object["states"] = states;
+			}
+			else
+			{
+				object["signal"] = rule.signal;
+				if (rule.kind == SymbolRule::Kind::Proportional)
+					object["base"] = writeSymbolValue(rule.base);
+				object["factor"] = writeSymbolValue(rule.factor);
+			}
+			if (rule.transition)
+				object["transition"] = writeTransition(*rule.transition);
+			return object;
+		}
+
+		QJsonObject writeShape(const SymbolShape& shape)
+		{
+			if (shape.type == SymbolShape::Type::Unknown)
+				return shape.raw;
+			QJsonObject object{ { "type", nameOf(kShapeTypes, shape.type) } };
+			switch (shape.type)
+			{
+			case SymbolShape::Type::Line:
+				object["points"] = writePointsF(shape.points);
+				break;
+			case SymbolShape::Type::Polyline:
+				object["points"] = writePointsF(shape.points);
+				if (shape.closed)
+					object["closed"] = true;
+				break;
+			case SymbolShape::Type::Rect:
+				object["points"] = writePointsF(shape.points);
+				if (shape.radius != 0.0)
+					object["radius"] = shape.radius;
+				break;
+			case SymbolShape::Type::Circle:
+				object["center"] = writePointF(shape.position);
+				object["radius"] = shape.radius;
+				break;
+			case SymbolShape::Type::Arc:
+				object["center"] = writePointF(shape.position);
+				object["radius"] = shape.radius;
+				object["start"] = shape.startAngle;
+				object["sweep"] = shape.sweepAngle;
+				break;
+			case SymbolShape::Type::Text:
+				object["at"] = writePointF(shape.position);
+				object["text"] = shape.text;
+				if (shape.anchor != TextAnchor::Center)
+					object["anchor"] = nameOf(kAnchors, shape.anchor);
+				if (shape.size != 0.0)
+					object["size"] = shape.size;
+				if (shape.bold)
+					object["bold"] = true;
+				if (shape.angle != 0.0)
+					object["angle"] = shape.angle;
+				break;
+			case SymbolShape::Type::Group:
+			{
+				object["pivot"] = writePointF(shape.pivot);
+				QJsonArray shapes;
+				for (const SymbolShape& child : shape.shapes)
+					shapes.append(writeShape(child));
+				object["shapes"] = shapes;
+				break;
+			}
+			case SymbolShape::Type::Unknown:
+				break;
+			}
+			if (shape.type != SymbolShape::Type::Group)
+			{
+				if (shape.stroke != QLatin1String("ink"))
+					object["stroke"] = shape.stroke;
+				if (!shape.fill.isEmpty())
+					object["fill"] = shape.fill;
+				if (shape.width != 0.0)
+					object["width"] = shape.width;
+				if (!shape.dash.empty())
+				{
+					QJsonArray dash;
+					for (double length : shape.dash)
+						dash.append(length);
+					object["dash"] = dash;
+				}
+			}
+			if (!shape.rules.empty())
+			{
+				QJsonArray rules;
+				for (const SymbolRule& rule : shape.rules)
+					rules.append(writeRule(rule));
+				object["rules"] = rules;
+			}
+			return object;
+		}
+
+		QJsonObject writeSymbols(const Symbols& symbols)
+		{
+			QJsonObject object;
+			for (const auto& [standard, symbol] : symbols)
+			{
+				QJsonArray shapes;
+				for (const SymbolShape& shape : symbol.shapes)
+					shapes.append(writeShape(shape));
+				QJsonArray texts;
+				for (const SymbolText& text : symbol.texts)
+				{
+					QJsonObject item{ { "key", text.key }, { "text", text.text }, { "at", writePointF(text.position) } };
+					if (text.anchor != TextAnchor::Center)
+						item["anchor"] = nameOf(kAnchors, text.anchor);
+					if (text.size != 0.0)
+						item["size"] = text.size;
+					texts.append(item);
+				}
+				const QRectF& b = symbol.bounds;
+				object[standard] = QJsonObject{ { "bounds", QJsonObject{ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } } },
+												{ "shapes", shapes },
+												{ "texts", texts } };
+			}
+			return object;
+		}
+
 		QJsonObject writeInstance(const Instance& instance)
 		{
 			QJsonObject object;
@@ -384,6 +841,13 @@ namespace CircuitSimulator
 			for (const auto& [pin, designation] : instance.terminalOverrides())
 				terminals[QString::number(pin)] = designation;
 			object["terminals"] = terminals;
+			if (!instance.texts.empty())	// absent in files without moved or hidden texts
+			{
+				QJsonObject texts;
+				for (const auto& [key, text] : instance.texts)
+					texts[key] = QJsonObject{ { "offset", writePointF(text.offset) }, { "hidden", text.hidden } };
+				object["texts"] = texts;
+			}
 			return object;
 		}
 
@@ -398,6 +862,8 @@ namespace CircuitSimulator
 			object["category"] = definition.category;
 			object["categoryName"] = writeText(definition.categoryName);
 			object["description"] = writeText(definition.description);
+			if (!definition.symbols.empty())	// absent in files without symbols
+				object["symbols"] = writeSymbols(definition.symbols);
 
 			QJsonArray parameters;
 			for (const ParameterDecl& decl : definition.parameters)

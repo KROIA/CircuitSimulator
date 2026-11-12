@@ -1,0 +1,162 @@
+// @file ProjectSession.cpp
+// @brief ProjectSession: commands through the registry, undo steps from DefinitionChanges, frames to the session thread.
+#include "commands/ProjectSession.h"
+#include <QUndoCommand>
+#include <atomic>
+
+namespace CircuitSimulator
+{
+	// Per runner: whether a frame call is queued. A queued call whose relay is no longer the session's (the runner
+	// was dropped) does nothing.
+	struct FrameRelay
+	{
+		std::atomic<bool> pending{ false };
+	};
+
+	// One undo step: the snapshots of one committed edit and where it happened. The edit is already applied when it
+	// is pushed, so the first redo (QUndoStack::push calls it) does nothing.
+	class EditStep : public QUndoCommand
+	{
+	public:
+		EditStep(ProjectSession& session, const QString& label, std::vector<DefinitionChange> changes, const QUuid& block, Id sheet)
+			: QUndoCommand(label)
+			, m_session(session)
+			, m_changes(std::move(changes))
+			, m_block(block)
+			, m_sheet(sheet)
+		{}
+
+		void undo() override { m_session.apply(m_changes, true, m_block, m_sheet); }
+		void redo() override
+		{
+			if (m_pushed)
+				m_session.apply(m_changes, false, m_block, m_sheet);
+			m_pushed = true;
+		}
+
+	private:
+		ProjectSession& m_session;
+		std::vector<DefinitionChange> m_changes;
+		QUuid m_block;
+		Id m_sheet;
+		bool m_pushed = false;
+	};
+
+	ProjectSession::ProjectSession(QObject* parent)
+		: QObject(parent)
+	{
+		addStandardCommands(m_registry);
+		addUndoCommands();
+		m_undoStack.setUndoLimit(m_undoLimit);
+		connect(&m_undoStack, &QUndoStack::cleanChanged, this, &ProjectSession::cleanChanged);
+	}
+
+	ProjectSession::~ProjectSession()
+	{
+		// Joins the worker before the session goes, so the listener never runs on a dead session.
+		m_context.runner.reset();
+	}
+
+	CommandResult ProjectSession::run(const QString& id, const QVariantMap& arguments)
+	{
+		QVariantMap args = arguments;
+		if (id == QLatin1String("sim.start") && !args.contains(QStringLiteral("threaded")))
+			args.insert(QStringLiteral("threaded"), m_threaded);
+
+		const bool wasSimulating = m_context.simulating();
+		const SimulationRunner* runnerBefore = m_context.runner.get();
+		const QUuid block = m_context.block;
+		const Id sheet = m_context.sheet;
+
+		CommandResult result = m_registry.run(id, m_context, args);
+
+		if (m_context.runner.get() != runnerBefore)
+			watchRunner();
+		if (result.ok && id == QLatin1String("file.open"))
+		{
+			m_undoStack.clear();
+			m_undoStack.setUndoLimit(m_undoLimit);
+			QList<QUuid> all;
+			for (const auto& entry : m_context.project.definitions())
+				all.append(entry.first);
+			emit documentChanged(all);
+		}
+		else if (result.ok && id == QLatin1String("file.save"))
+			m_undoStack.setClean();
+		else if (result.ok && !result.changes.empty())
+		{
+			QList<QUuid> changed;
+			for (const DefinitionChange& change : result.changes)
+				changed.append(change.after.id());
+			m_undoStack.push(new EditStep(*this, id, std::move(result.changes), block, sheet));
+			result.changes.clear();
+			emit documentChanged(changed);
+		}
+		if (m_context.simulating() != wasSimulating)
+			emit modeChanged(m_context.simulating());
+		return result;
+	}
+
+	void ProjectSession::setUndoLimit(int limit)
+	{
+		m_undoLimit = limit;
+		if (m_undoStack.count() == 0)
+			m_undoStack.setUndoLimit(limit);
+	}
+
+	void ProjectSession::apply(const std::vector<DefinitionChange>& changes, bool undo, const QUuid& block, Id sheet)
+	{
+		QList<QUuid> changed;
+		for (const DefinitionChange& change : changes)
+		{
+			const Definition& snapshot = undo ? change.before : change.after;
+			if (Definition* definition = m_context.project.definition(snapshot.id()))
+				*definition = snapshot;
+			changed.append(snapshot.id());
+		}
+		m_context.block = block;
+		m_context.sheet = sheet;
+		emit documentChanged(changed);
+	}
+
+	void ProjectSession::addUndoCommands()
+	{
+		const unsigned flags = CommandFlag::EditMode | CommandFlag::ChangesDocument;
+		m_registry.add({ QStringLiteral("edit.undo"), QStringLiteral("Undoes the last edit; its block and sheet become current."), {}, flags,
+						 QStringLiteral("Undo"), QKeySequence(Qt::CTRL | Qt::Key_Z), QStringLiteral(":/icons/commands/edit.undo.png") },
+					   [this](const CommandContext&) { return m_undoStack.canUndo(); },
+					   [this](CommandContext&, const QVariantMap&) {
+						   m_undoStack.undo();
+						   return CommandResult();
+					   });
+		m_registry.add({ QStringLiteral("edit.redo"), QStringLiteral("Redoes the last undone edit; its block and sheet become current."), {}, flags,
+						 QStringLiteral("Redo"), QKeySequence(Qt::CTRL | Qt::Key_Y), QStringLiteral(":/icons/commands/edit.redo.png") },
+					   [this](const CommandContext&) { return m_undoStack.canRedo(); },
+					   [this](CommandContext&, const QVariantMap&) {
+						   m_undoStack.redo();
+						   return CommandResult();
+					   });
+	}
+
+	void ProjectSession::watchRunner()
+	{
+		m_relay.reset();	// a call still queued for the old runner finds a different relay and does nothing
+		if (!m_context.runner)
+			return;
+		auto relay = std::make_shared<FrameRelay>();
+		m_relay = relay;
+		// Runs on the simulation's thread. The runner (and so this listener) dies before the session does.
+		m_context.runner->setListener([this, relay](const std::shared_ptr<const Frame>&) {
+			if (!relay->pending.exchange(true))
+				QMetaObject::invokeMethod(this, [this, relay]() { deliverFrame(relay); }, Qt::QueuedConnection);
+		});
+	}
+
+	void ProjectSession::deliverFrame(const std::shared_ptr<FrameRelay>& relay)
+	{
+		if (relay != m_relay || !m_context.runner)
+			return;
+		relay->pending = false;	// before reading the frame: a newer one queues the next call
+		emit framePublished(m_context.runner->frame());
+	}
+}

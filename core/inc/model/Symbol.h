@@ -1,0 +1,213 @@
+// @file Symbol.h
+// @brief Symbols of definitions: shapes, groups, text fields and animation rules (02-definition-format section 7).
+//
+// Coordinates are grid units (decimals allowed) around the symbol origin, y down; angles are degrees clockwise on
+// the sheet. Colours are theme tokens ("ink", "fill", "on", "lamp", "warn", ...), never literal colours.
+// A shape or rule of a type this app does not know is kept as its raw JSON and written back unchanged (04 section 5).
+#pragma once
+
+#include "CircuitSimulator_base.h"
+#include <QJsonObject>
+#include <QPointF>
+#include <QRectF>
+#include <QString>
+#include <map>
+#include <optional>
+#include <tuple>
+#include <variant>
+#include <vector>
+
+namespace CircuitSimulator
+{
+	// Which point of a text's box sits at its position.
+	enum class TextAnchor
+	{
+		Center,
+		Left,
+		Right,
+		Top,
+		Bottom,
+		TopLeft,
+		TopRight,
+		BottomLeft,
+		BottomRight
+	};
+
+	// A text placed with the symbol that stays upright when the part rotates. The template names signals or
+	// parameters in braces: "{tag}", "{volt} V". An instance can move or hide it by its key (InstanceText).
+	struct SymbolText
+	{
+		QString key;			// stable name; the same in every standard of the part
+		QString text;			// template
+		QPointF position;
+		TextAnchor anchor = TextAnchor::Center;
+		double size = 0.0;		// text height in grid units; 0 = the theme's label size
+	};
+
+	// "signal", "!signal", "signal == value", "signal > value", "signal < value". No formula language.
+	struct SymbolCondition
+	{
+		enum class Test
+		{
+			On,			// signal is true or non-zero
+			Off,		// signal is false or zero
+			Equal,
+			Greater,
+			Less
+		};
+
+		QString signal;
+		Test test = Test::On;
+		std::variant<bool, double, QString> value = false;	// Equal, Greater and Less only
+	};
+
+	// Value of a driven property: bool (visible), number (opacity, rotation, dash offset),
+	// theme token (stroke, fill) or point (offset, scale).
+	using SymbolValue = std::variant<bool, double, QString, QPointF>;
+
+	// How a property moves to a new target value, in seconds of simulation time.
+	struct SymbolTransition
+	{
+		enum class Easing
+		{
+			Linear,
+			EaseInOut
+		};
+
+		double duration = 0.0;			// entering (moving to this target)
+		std::optional<double> leave;	// leaving a state; nullopt = duration
+		Easing easing = Easing::Linear;
+	};
+
+	// One "when condition -> value" entry of a state rule.
+	struct SymbolState
+	{
+		SymbolCondition when;
+		SymbolValue value;
+		std::optional<SymbolTransition> transition;	// nullopt = the rule's transition
+	};
+
+	// Sets one property of a shape or group from the signals of the component.
+	struct SymbolRule
+	{
+		enum class Kind
+		{
+			State,			// first matching state wins, otherwise the drawn value
+			Proportional,	// base + factor * signal
+			Rate,			// changes by factor * signal per second
+			Unknown			// kind or target this app does not know: `raw` is kept
+		};
+		enum class Target
+		{
+			Visible,
+			Opacity,
+			Stroke,
+			Fill,
+			Offset,		// around the drawn position
+			Rotation,	// around the group's pivot
+			Scale,		// around the group's pivot
+			DashOffset
+		};
+
+		Kind kind = Kind::State;
+		Target target = Target::Visible;
+		std::vector<SymbolState> states;	// State
+		QString signal;						// Proportional and Rate
+		SymbolValue base = 0.0;				// Proportional
+		SymbolValue factor = 0.0;			// Proportional and Rate (per second)
+		std::optional<SymbolTransition> transition;
+		QJsonObject raw;					// Unknown only
+	};
+
+	// A drawn element or a group of them. The fields a type does not use stay at their defaults.
+	struct SymbolShape
+	{
+		enum class Type
+		{
+			Line,		// points: 2
+			Polyline,	// points: 2 or more; closed
+			Rect,		// points: 2 opposite corners; radius = corner radius
+			Circle,		// position = centre; radius
+			Arc,		// position = centre; radius; start and sweep angle
+			Text,		// position, text, anchor, size, bold, angle (static rotation); drawn in the stroke colour
+			Group,		// shapes, pivot
+			Unknown		// type this app does not know: `raw` is kept
+		};
+
+		Type type = Type::Line;
+		std::vector<QPointF> points;
+		bool closed = false;
+		QPointF position;
+		double radius = 0.0;
+		double startAngle = 0.0;
+		double sweepAngle = 0.0;
+		QString text;
+		TextAnchor anchor = TextAnchor::Center;
+		double size = 0.0;			// text height in grid units; 0 = the theme's text size
+		bool bold = false;
+		double angle = 0.0;
+		QString stroke = QStringLiteral("ink");	// theme token; empty = no stroke
+		QString fill;							// theme token; empty = no fill
+		double width = 0.0;						// line width in grid units; 0 = the theme's line width
+		std::vector<double> dash;				// dash pattern in grid units; empty = solid
+		QPointF pivot;							// Group
+		std::vector<SymbolShape> shapes;		// Group
+		std::vector<SymbolRule> rules;
+		QJsonObject raw;						// Unknown only
+	};
+
+	// One symbol of a part or block, in one standard.
+	struct Symbol
+	{
+		QRectF bounds;	// hit testing and selection highlight
+		std::vector<SymbolShape> shapes;	// drawing order
+		std::vector<SymbolText> texts;
+	};
+
+	// Standard ("IEC", "ANSI") -> symbol. A missing standard falls back to IEC.
+	using Symbols = std::map<QString, Symbol>;
+
+	// Per-instance placement of a symbol text field (B4).
+	struct InstanceText
+	{
+		QPointF offset;	// grid units on the sheet, added to the field's position
+		bool hidden = false;
+	};
+
+	inline bool operator==(const SymbolText& a, const SymbolText& b)
+	{
+		return std::tie(a.key, a.text, a.position, a.anchor, a.size) == std::tie(b.key, b.text, b.position, b.anchor, b.size);
+	}
+	inline bool operator==(const SymbolCondition& a, const SymbolCondition& b)
+	{
+		return std::tie(a.signal, a.test, a.value) == std::tie(b.signal, b.test, b.value);
+	}
+	inline bool operator==(const SymbolTransition& a, const SymbolTransition& b)
+	{
+		return std::tie(a.duration, a.leave, a.easing) == std::tie(b.duration, b.leave, b.easing);
+	}
+	inline bool operator==(const SymbolState& a, const SymbolState& b)
+	{
+		return std::tie(a.when, a.value, a.transition) == std::tie(b.when, b.value, b.transition);
+	}
+	inline bool operator==(const SymbolRule& a, const SymbolRule& b)
+	{
+		return std::tie(a.kind, a.target, a.states, a.signal, a.base, a.factor, a.transition, a.raw)
+			== std::tie(b.kind, b.target, b.states, b.signal, b.base, b.factor, b.transition, b.raw);
+	}
+	inline bool operator==(const SymbolShape& a, const SymbolShape& b)
+	{
+		return std::tie(a.type, a.points, a.closed, a.position, a.radius, a.startAngle, a.sweepAngle, a.text, a.anchor, a.size, a.bold,
+						a.angle, a.stroke, a.fill, a.width, a.dash, a.pivot, a.shapes, a.rules, a.raw)
+			== std::tie(b.type, b.points, b.closed, b.position, b.radius, b.startAngle, b.sweepAngle, b.text, b.anchor, b.size, b.bold,
+						b.angle, b.stroke, b.fill, b.width, b.dash, b.pivot, b.shapes, b.rules, b.raw);
+	}
+	inline bool operator==(const Symbol& a, const Symbol& b)
+	{
+		return std::tie(a.bounds, a.shapes, a.texts) == std::tie(b.bounds, b.shapes, b.texts);
+	}
+	inline bool operator==(const InstanceText& a, const InstanceText& b)
+	{
+		return std::tie(a.offset, a.hidden) == std::tie(b.offset, b.hidden);
+	}
+}
