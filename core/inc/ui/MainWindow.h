@@ -42,7 +42,7 @@ namespace CircuitSimulator
 
 	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
-	// (the examples: "ribbon.file.example.latch", "ribbon.file.example.stardelta"; the recent files menu button
+	// (the examples: "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.file.example.nested"; the recent files menu button
 	// "ribbon.file.openRecent", see FileWorkflow); the QAction behind a button is named like the command; the panels
 	// "dock.library", "dock.properties" (with the PropertiesPanel), "dock.messages" (with the MessagesPanel); the sheet
 	// views "sheetView.<n>" (the first "sheetView.1"); the status bar "statusBar" and its fields (StatusBar).
@@ -206,6 +206,7 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
 		QAction* m_latch = nullptr;
 		QAction* m_starDelta = nullptr;
+		QAction* m_nested = nullptr;
 		MessagesPanel* m_messages = nullptr;
 		StatusBar* m_status = nullptr;
 		AppTheme* m_theme = nullptr;

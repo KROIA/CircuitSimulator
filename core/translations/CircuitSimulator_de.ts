@@ -322,6 +322,14 @@
         <translation>Beispiel öffnen: Stern-Dreieck-Anlauf</translation>
     </message>
     <message>
+        <source>Nested blocks</source>
+        <translation>Verschachtelte Blöcke</translation>
+    </message>
+    <message>
+        <source>Open the example: two delayed lights from one nested block with different delays</source>
+        <translation>Beispiel öffnen: zwei verzögerte Lichter aus einem verschachtelten Block mit unterschiedlicher Verzögerung</translation>
+    </message>
+    <message>
         <source>Ribbon</source>
         <translation>Menüband</translation>
     </message>

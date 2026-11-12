@@ -560,6 +560,10 @@ namespace CircuitSimulator
 		m_starDelta->setObjectName("file.example.stardelta");
 		m_starDelta->setToolTip(tr("Open the example: star-delta starter"));
 		connect(m_starDelta, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/stardelta.csim")); });
+		m_nested = new QAction(example, tr("Nested blocks"), this);
+		m_nested->setObjectName("file.example.nested");
+		m_nested->setToolTip(tr("Open the example: two delayed lights from one nested block with different delays"));
+		connect(m_nested, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/nested.csim")); });
 	}
 
 	void MainWindow::createRibbon()
@@ -583,7 +587,7 @@ namespace CircuitSimulator
 		recent->setPopupMode(QToolButton::InstantPopup);
 		addButtons(project, { "file.save", "file.saveAs", "file.close" });
 		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
-		for (QAction* example : { m_latch, m_starDelta })
+		for (QAction* example : { m_latch, m_starDelta, m_nested })
 			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());
 		addButtons(new RibbonButtonGroup(tr("Settings"), file), { "dialog.projectSettings", "dialog.settings" });
 		addButtons(new RibbonButtonGroup(tr("Help"), file), { "help.about" });
@@ -847,6 +851,7 @@ namespace CircuitSimulator
 		const bool canOpen = m_session->isEnabled(QStringLiteral("file.open"));
 		m_latch->setEnabled(canOpen);
 		m_starDelta->setEnabled(canOpen);
+		m_nested->setEnabled(canOpen);
 		m_ribbon->setTabVisible(m_homeTab, !simulating);
 		m_ribbon->setTabVisible(m_insertTab, !simulating);
 		if (simulating)

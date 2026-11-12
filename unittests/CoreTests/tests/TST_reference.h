@@ -1,6 +1,6 @@
 // @file TST_reference.h
 // @brief The reference tests of T-020: one test per acceptance item (latch, wire stubs, terminal numbers,
-// star-delta, short circuit, transformer) and the CLI replay of both examples; T-024 adds AC, registry and
+// star-delta, short circuit, transformer) and the CLI replay of the examples; T-024 adds AC, registry and
 // edit-layer variants of the items. Headless, fixed step.
 #pragma once
 
@@ -8,6 +8,7 @@
 #include "UnitTest.h"
 #include "tests/TST_behaviours.h"
 #include "tests/TST_commands.h"
+#include "tests/TST_compile.h"
 
 namespace ReferenceTestHelpers
 {
@@ -15,6 +16,7 @@ namespace ReferenceTestHelpers
 	using namespace BehaviourTestHelpers;
 
 	const QString kStarDeltaStimuliPath = QStringLiteral(":/examples/stardelta.stim.json");
+	const QString kNestedStimuliPath = QStringLiteral(":/examples/nested.stim.json");
 
 	inline NetworkSolver::Value potential(const Frame& frame, const Project& project, const char* pin)
 	{
@@ -158,6 +160,7 @@ public:
 		ADD_TEST(TST_reference::ref5AcShortCircuit);
 		ADD_TEST(TST_reference::ref6Transformer);
 		ADD_TEST(TST_reference::ref6MismatchedPrimary);
+		ADD_TEST(TST_reference::ref7NestedDelays);
 		ADD_TEST(TST_reference::refCliReplay);
 	}
 
@@ -841,7 +844,71 @@ private:
 		TEST_ASSERT(!flag(simulation, project, "T1.tripped") && !flag(simulation, project, "X1.tripped"));
 	}
 
-	// Both examples replay their stimulus files through runCli: every expectation passes, and a second run
+	// Nested example (T-088, M3 done-when): one block "Delayed light" placed as A1 (delay 2 s) and A2 (delay 5 s), its
+	// nested "Timer stage" timing with preset =delay. S1 on at 0.5 s: A1's timer output comes `delay` (2 s) after its
+	// coil pulled in (the timer part's pull-in delay after S1), +-1 step, and A2's lamp stays off; S2 on at 1 s: A2's
+	// timer output 5 s after its pull-in. Each lamp lights at most 2 steps after its timer output (contact, then lamp).
+	// Step by step, 1 ms.
+	TEST_FUNCTION(ref7NestedDelays)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ReferenceTestHelpers;
+
+		const Project project = loadOrEmpty(kNestedPath);
+		const CompileResult result = compile(project, project.root);
+		TEST_ASSERT_M(result.model && result.diagnostics.empty(), CompileTestHelpers::codes(result));
+		if (!result.model)
+			return;
+		const Definition* timer = project.definition(stableId("ton"));
+		const ParameterDecl* pullInDecl = timer ? timer->parameter(Keys::kPullInDelay) : nullptr;
+		const double* pullIn = pullInDecl ? std::get_if<double>(&pullInDecl->defaultValue) : nullptr;
+		TEST_ASSERT(pullIn != nullptr);
+		if (!pullIn)
+			return;
+
+		Simulation simulation(result.model);
+		const double step = 0.001;	// the project's default simulation step
+		simulation.advance(0.5);
+		TEST_ASSERT(!flag(simulation, project, "A1/H1.on") && !flag(simulation, project, "A2/H1.on"));
+		post(simulation, project, "S1.switchManual", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		const double s1 = simulation.time();
+		double s2 = -1;
+		double a1Lit = -1;
+		double a2Lit = -1;
+		double a1Timed = -1;
+		double a2Timed = -1;
+		bool a2OffBeforeS2 = true;
+		while (simulation.time() < 7.0 && a2Lit < 0)
+		{
+			if (s2 < 0 && simulation.time() >= 1.0 - step / 2)
+			{
+				post(simulation, project, "S2.switchManual", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+				s2 = simulation.time();
+			}
+			simulation.advance(step);
+			if (a1Timed < 0 && flag(simulation, project, "A1/A3/T1.output"))
+				a1Timed = simulation.time();
+			if (a2Timed < 0 && flag(simulation, project, "A2/A3/T1.output"))
+				a2Timed = simulation.time();
+			if (a1Lit < 0 && flag(simulation, project, "A1/H1.on"))
+				a1Lit = simulation.time();
+			if (a2Lit < 0 && flag(simulation, project, "A2/H1.on"))
+				a2Lit = simulation.time();
+			a2OffBeforeS2 = a2OffBeforeS2 && (s2 >= 0 || !flag(simulation, project, "A2/H1.on"));
+		}
+		TEST_ASSERT(a2OffBeforeS2);
+		TEST_ASSERT_M(std::abs(a1Timed - s1 - (2.0 + *pullIn)) <= step * 1.5, "A1 timed " + std::to_string(a1Timed - s1) + " s after S1");
+		TEST_ASSERT_M(std::abs(a2Timed - s2 - (5.0 + *pullIn)) <= step * 1.5, "A2 timed " + std::to_string(a2Timed - s2) + " s after S2");
+		TEST_ASSERT_M(a1Lit >= a1Timed && a1Lit - a1Timed <= step * 2.5, "A1 lit " + std::to_string(a1Lit - s1) + " s after S1");
+		TEST_ASSERT_M(a2Lit >= a2Timed && a2Lit - a2Timed <= step * 2.5, "A2 lit " + std::to_string(a2Lit - s2) + " s after S2");
+		TEST_ASSERT(a2Lit > a1Lit);
+		TEST_ASSERT(flag(simulation, project, "A1/H1.on") && flag(simulation, project, "A1/A3/T1.output"));
+		TEST_ASSERT(number(simulation, project, "A1/H1.X1") > 23.9);	// the supply's 24 V less the drop over two contacts
+		TEST_ASSERT(simulation.frame()->log.empty());
+	}
+
+	// The examples replay their stimulus files through runCli: every expectation passes, and a second run
 	// prints the identical result (same frames at every checkpoint and at the end).
 	TEST_FUNCTION(refCliReplay)
 	{
@@ -860,6 +927,7 @@ private:
 		const Run runs[] = {
 			{ kLatchPath, kLatchStimuliPath, 10, { "K1.output", "M1.on", "T1.progress", "H1.on", "H1.X1", "G1.L+.i" } },
 			{ kStarDeltaPath, kStarDeltaStimuliPath, 23, { "K1.output", "K2.output", "K3.output", "M1.on", "M1.mode", "M1.speed", "T1.progress", "M1.U1.i" } },
+			{ kNestedPath, kNestedStimuliPath, 12, { "A1/H1.on", "A2/H1.on", "A1/A3/T1.progress", "A2/A3/T1.progress", "A2/H1.X1" } },
 		};
 		for (const Run& run : runs)
 		{

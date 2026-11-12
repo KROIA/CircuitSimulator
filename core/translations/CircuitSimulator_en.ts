@@ -322,6 +322,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Nested blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: two delayed lights from one nested block with different delays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Ribbon</source>
         <translation type="unfinished"></translation>
     </message>
