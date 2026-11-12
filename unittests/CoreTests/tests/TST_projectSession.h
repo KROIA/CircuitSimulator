@@ -46,6 +46,7 @@ public:
 		: Test("TST_projectSession")
 	{
 		ADD_TEST(TST_projectSession::undoRedoRestoresExactly);
+		ADD_TEST(TST_projectSession::placeWireDeleteUndoRedo);
 		ADD_TEST(TST_projectSession::cleanFollowsSaveAndUndo);
 		ADD_TEST(TST_projectSession::undoLimit);
 		ADD_TEST(TST_projectSession::undoRefusedWhileSimulating);
@@ -117,6 +118,65 @@ private:
 		TEST_ASSERT(placeLamp(session, 50));
 		TEST_ASSERT(!session.isEnabled(QStringLiteral("edit.redo")));
 		TEST_COMPARE(session.undoStack().count(), edits);
+	}
+
+	// T-027: place a lamp, draw a wire to it, delete the lamp; three undos and three redos through edit.undo and
+	// edit.redo, with the sheet's content checked after each step (the lamp keeps its id and position).
+	TEST_FUNCTION(placeWireDeleteUndoRedo)
+	{
+		TEST_START;
+		using namespace ProjectSessionTestHelpers;
+
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		const QUuid root = session.context().project.root;
+		const auto sheet = [&session, &root]() -> const Sheet& { return session.context().project.definition(root)->sheets().front(); };
+		const std::size_t instances = sheet().instances().size();
+		const std::size_t wires = sheet().wires().size();
+		const auto has = [&](std::size_t instanceCount, std::size_t wireCount, Id lamp, bool lampThere)
+		{
+			const Instance* found = lamp != 0 ? session.context().project.definition(root)->instance(lamp) : nullptr;
+			return sheet().instances().size() == instanceCount && sheet().wires().size() == wireCount
+				   && (found != nullptr) == lampThere && (!found || found->position == QPoint(40, 10));
+		};
+
+		std::vector<QByteArray> states{ bytesOf(session) };
+		const CommandResult placed = session.run(QStringLiteral("edit.place"), { { "definition", "Lamp" }, { "x", 40 }, { "y", 10 } });
+		TEST_ASSERT(placed.ok);
+		const Id lamp = Id(placed.data.toULongLong());
+		TEST_ASSERT(has(instances + 1, wires, lamp, true));
+		states.push_back(bytesOf(session));
+		TEST_ASSERT(session.run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 40, 8 }, QVariantList{ 40, 4 } } } }).ok);
+		TEST_ASSERT(has(instances + 1, wires + 1, lamp, true));
+		states.push_back(bytesOf(session));
+		TEST_ASSERT(session.run(QStringLiteral("edit.delete"), { { "element", qulonglong(lamp) } }).ok);
+		TEST_ASSERT(has(instances, wires + 1, lamp, false));	// the wire stays
+		states.push_back(bytesOf(session));
+		TEST_COMPARE(session.undoStack().count(), 3);
+
+		// After undo k (and before redo k) the document is as it was after step 3 - k.
+		const struct
+		{
+			std::size_t instances;
+			std::size_t wires;
+			bool lamp;
+		} expected[] = { { instances, wires, false }, { instances + 1, wires, true }, { instances + 1, wires + 1, true }, { instances, wires + 1, false } };
+		for (int k = 2; k >= 0; --k)
+		{
+			TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+			const auto& e = expected[std::size_t(k)];
+			TEST_ASSERT_M(has(e.instances, e.wires, lamp, e.lamp), "after undo to step " + std::to_string(k));
+			TEST_ASSERT_M(bytesOf(session) == states[std::size_t(k)], "undo to step " + std::to_string(k) + " is not exact");
+		}
+		TEST_ASSERT(!session.isEnabled(QStringLiteral("edit.undo")));
+		for (int k = 1; k <= 3; ++k)
+		{
+			TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+			const auto& e = expected[std::size_t(k)];
+			TEST_ASSERT_M(has(e.instances, e.wires, lamp, e.lamp), "after redo of step " + std::to_string(k));
+			TEST_ASSERT_M(bytesOf(session) == states[std::size_t(k)], "redo of step " + std::to_string(k) + " is not exact");
+		}
+		TEST_ASSERT(!session.isEnabled(QStringLiteral("edit.redo")));
 	}
 
 	TEST_FUNCTION(cleanFollowsSaveAndUndo)

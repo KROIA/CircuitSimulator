@@ -1,6 +1,7 @@
 // @file TST_behaviours.h
 // @brief Tests of the behaviours (02 section 1): coil thresholds, delays and timing, the relay buzzer, transformers,
-// the transformer's secondary protection, the three-phase motor, contacts, and both examples running.
+// the transformer's secondary protection and undervoltage, the trip delay of DC and AC sources, the three-phase motor,
+// contacts, and both examples running.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -78,7 +79,9 @@ public:
 		ADD_TEST(TST_behaviours::transformer1);
 		ADD_TEST(TST_behaviours::transformer3);
 		ADD_TEST(TST_behaviours::shortedSecondaryTrips);
+		ADD_TEST(TST_behaviours::transformerUndervoltage);
 		ADD_TEST(TST_behaviours::sourceTripDelay);
+		ADD_TEST(TST_behaviours::acGridTripDelay);
 		ADD_TEST(TST_behaviours::motor3);
 		ADD_TEST(TST_behaviours::contacts);
 		ADD_TEST(TST_behaviours::latchExample);
@@ -293,12 +296,21 @@ private:
 	}
 
 	// A 230/24 V secondary shorted through 10 wire segments (0.1 ohm): 240 A on the secondary, only 25 A on the
-	// primary, so the mains stay on and the transformer itself trips.
+	// primary, so the mains stay on and the transformer itself trips after the default 10 ms.
+	// tr1 and tr3 declare no `tripDelay` by design (T-027): the web app's transformer never trips (only voltage
+	// sources and earth ties are checked against I_SHORT, latched at once), so there is no reference for a delay.
 	TEST_FUNCTION(shortedSecondaryTrips)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BehaviourTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		for (const char* transformer : { "tr1", "tr3" })
+		{
+			const Definition* part = library.definition(stableId(transformer));
+			TEST_ASSERT_M(part && !part->parameter(Keys::kTripDelay), transformer);
+		}
 
 		std::vector<WireAt> wires = transformerFeed();
 		const std::vector<QPoint> chain = { { 10, 13 }, { 10, 14 }, { 10, 15 }, { 10, 16 }, { 10, 17 }, { 11, 17 },
@@ -364,6 +376,73 @@ private:
 			TEST_ASSERT_M(!flag(simulation, project, "G1.tripped"), std::to_string(delay));
 			simulation.advance(0.003);
 			TEST_ASSERT_M(flag(simulation, project, "G1.tripped"), std::to_string(delay));
+		}
+	}
+
+	// AC grids take the same `tripDelay` parameter: set to 20 ms, a short L-N on mains 1~ and L1-L2 on mains 3~ trips
+	// only after 20 ms (the library default is 10 ms).
+	TEST_FUNCTION(acGridTripDelay)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BehaviourTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		const double delay = 0.020;
+		const struct
+		{
+			const char* grid;
+			std::vector<WireAt> shortWires;
+		} cases[] = {
+			{ "grid1", { { 2, 8, 4, 8 }, { 4, 8, 4, 10 }, { 4, 10, 2, 10 } } },	// L (2,8) - N (2,10)
+			{ "grid3", { { 2, 6, 4, 6 }, { 4, 6, 4, 8 }, { 4, 8, 2, 8 } } },	// L1 (2,6) - L2 (2,8)
+		};
+		for (const auto& test : cases)
+		{
+			const Definition* part = library.definition(stableId(test.grid));
+			const ParameterDecl* decl = part ? part->parameter(Keys::kTripDelay) : nullptr;
+			TEST_ASSERT_M(decl && std::get<double>(decl->defaultValue) < delay, test.grid);
+			// tripDelay is read-only on the instance: the part's default says 20 ms.
+			Project project = buildCircuit(library, { { test.grid, 0, 10, "X1" } }, test.shortWires);
+			for (ParameterDecl& changed : project.definition(stableId(test.grid))->parameters)
+				if (changed.key == Keys::kTripDelay)
+					changed.defaultValue = delay;
+			Simulation simulation(compiled(project));
+			simulation.advance(delay - 0.0015);
+			TEST_ASSERT_M(!flag(simulation, project, "X1.tripped"), test.grid);
+			simulation.advance(0.003);
+			TEST_ASSERT_M(flag(simulation, project, "X1.tripped"), test.grid);
+			TEST_COMPARE(count(*simulation.frame(), LogEntry::Kind::Event, "runtime.shortCircuit"), 1);
+		}
+	}
+
+	// Primary voltage below the rating: an ideal transformer passes 230 V x 24 / rated to the secondary, and the 24 V
+	// lamp lights from 0.7 x 24 = 16.8 V, as the web app (X ratio vp / vs, lamp on at v >= 0.7 x volt).
+	TEST_FUNCTION(transformerUndervoltage)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BehaviourTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		std::vector<WireAt> wires = transformerFeed();
+		wires.insert(wires.end(), { { 10, 13, 10, 15 }, { 10, 19, 12, 19 }, { 12, 19, 12, 13 } });
+		const struct
+		{
+			double rated;	// primary rating of T1 (V)
+			bool on;
+		} cases[] = { { 230.0, true }, { 320.0, true }, { 340.0, false }, { 400.0, false } };	// 24, 17.25, 16.2, 13.8 V
+		for (const auto& test : cases)
+		{
+			const std::string name = std::to_string(test.rated);
+			const Project project = buildCircuit(library,
+				{ { "grid1", 0, 10, "X1" }, { "tr1", 11, 10, "T1", { { Keys::kPrimaryVoltage, test.rated } } }, { "lamp", 10, 17, "H1" } }, wires);
+			Simulation simulation(compiled(project));
+			simulation.advance(0.005);
+			const double volts = number(simulation, project, "H1.X1") - number(simulation, project, "H1.X2");
+			TEST_ASSERT_M(std::abs(volts - 230.0 * 24.0 / test.rated) <= 0.01 * 24.0, name + ": " + std::to_string(volts));
+			TEST_ASSERT_M(flag(simulation, project, "H1.on") == test.on, name);
+			TEST_ASSERT_M(!flag(simulation, project, "H1.warning") && !flag(simulation, project, "T1.tripped"), name);
 		}
 	}
 

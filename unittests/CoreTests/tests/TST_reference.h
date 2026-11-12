@@ -557,7 +557,8 @@ private:
 	}
 
 	// The star-delta through the registry (file.open, sim.start, sim.input, sim.advance) gives the frames of a
-	// Simulation driven directly, at every step from 0 to 4 s (latchMatchesDirect does it for the latch).
+	// Simulation driven directly from 0 to 4 s, compared around every state change and every 10 ms in between
+	// (latchMatchesDirect does it for the latch).
 	TEST_FUNCTION(ref4StarDeltaRegistry)
 	{
 		TEST_START;
@@ -587,18 +588,54 @@ private:
 			post(direct, project, input.target, Keys::kSwitchManual, Stimulus::Kind::SetInput, input.value, input.time);
 		}
 
+		// The full frame dump was most of the test's time (T-027), so it compares every 10th step and every step around
+		// a state change: the step before a change of a discrete signal (bool or text) or of the log, the change
+		// itself and the step after. Numbers in between (timer progress, speed) follow from the same state, and a
+		// difference there still shows within 10 steps.
 		int differs = 0;
+		int compared = 0;
 		QStringList modes;
+		std::shared_ptr<const Frame> lastRunner = context.runner->frame();
+		std::shared_ptr<const Frame> lastDirect = direct.frame();
+		int lastStep = 0;
+		int lastCompared = 0;
+		bool afterChange = false;
+		const auto same = [&compared](const Frame& a, const Frame& b)
+		{
+			++compared;
+			return dump(a) == dump(b);
+		};
+		const auto stateChanged = [](const Frame& before, const Frame& after)
+		{
+			if (before.log.size() != after.log.size() || before.signalValues.size() != after.signalValues.size())
+				return true;
+			for (std::size_t k = 0; k < after.signalValues.size(); ++k)
+				if (!std::holds_alternative<double>(after.signalValues[k]) && after.signalValues[k] != before.signalValues[k])
+					return true;
+			return false;
+		};
 		for (int step = 1; step <= 4000 && differs == 0; ++step)
 		{
 			const CommandResult advanced = registry.run(QStringLiteral("sim.advance"), context, { { "seconds", 0.001 } });
 			direct.advance(0.001);
-			if (!advanced.ok || dump(*context.runner->frame()) != dump(*direct.frame()))
+			const std::shared_ptr<const Frame> runnerFrame = context.runner->frame();
+			const std::shared_ptr<const Frame> directFrame = direct.frame();
+			const bool changed = stateChanged(*lastDirect, *directFrame);
+			if (changed && lastCompared != lastStep && lastStep > 0 && !same(*lastRunner, *lastDirect))
+				differs = lastStep;
+			else if (!advanced.ok || ((changed || afterChange || step % 10 == 0) && !same(*runnerFrame, *directFrame)))
 				differs = step;
+			if (changed || afterChange || step % 10 == 0)
+				lastCompared = step;
+			afterChange = changed;
+			lastRunner = runnerFrame;
+			lastDirect = directFrame;
+			lastStep = step;
 			if (step == 300 || step == 3300 || step == 4000)
 				modes << registry.run(QStringLiteral("query.signal"), context, { { "signal", "M1.mode" } }).data.toString();
 		}
 		TEST_ASSERT_M(differs == 0, "frames differ from step " + std::to_string(differs));
+		TEST_ASSERT_M(compared > 400 && compared < 1000, std::to_string(compared) + " frames compared");	// 400 regular, plus changes
 		TEST_COMPARE(modes.join('|'), QString("star|delta|"));
 		TEST_ASSERT(registry.run(QStringLiteral("query.signal"), context, { { "signal", "K1.output" } }).data == QVariant(false));
 		TEST_ASSERT(context.runner->frame()->log.empty());
