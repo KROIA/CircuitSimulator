@@ -23,3 +23,5 @@
 #include "tests/TST_recovery.h"
 #include "tests/TST_translations.h"
 #include "tests/TST_keyboard.h"
+#include "tests/TST_parityEdit.h"
+#include "tests/TST_paritySimulation.h"
