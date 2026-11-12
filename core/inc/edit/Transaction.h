@@ -79,6 +79,8 @@ namespace CircuitSimulator
 		// A violation rolls back and returns the errors; otherwise returns the before/after pair of every touched definition
 		// and the added and removed definitions, properties and settings. A touched definition that did not change gets
 		// its snapshot back (so its stamp too); a changed one whose stamp stayed (only public fields) gets a new stamp.
+		// Before that, every changed or added block gets the placement of each port that has none written into its
+		// appearance (pinPlacements), and drops the placements of ports it no longer has (01 rule 5; T-068).
 		CommitResult commit();
 		void rollBack();
 

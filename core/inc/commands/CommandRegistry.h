@@ -31,7 +31,8 @@ namespace CircuitSimulator
 			Points,		// list of grid points: QPoint or [x, y]
 			Binding,	// list of action sources: { kind: mouse|key|device, mode: hold|toggle, key }
 			Elements,	// list of elements of the current block (ids, or instance notation as for Element), or one of them
-			Point		// one grid point: QPoint or [x, y]
+			Point,		// one grid point: QPoint or [x, y]
+			Records		// list of objects (maps) with named fields, e.g. pin placements { port, side, offset }
 		};
 
 		QString name;

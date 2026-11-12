@@ -67,7 +67,7 @@ private:
 		for (const CommandInfo& info : registry.all())
 			ids.append(info.id);
 		// Stable names: the GUI, ScriptHost and the LLM bind to them.
-		TEST_COMPARE(ids.join(' '), QString("block.new block.rename definition.delete "
+		TEST_COMPARE(ids.join(' '), QString("block.new block.rename block.setAppearance block.setImage definition.delete "
 											"edit.addWire edit.bindDevice edit.copy edit.cut edit.delete edit.duplicate edit.mirror edit.move edit.paste edit.place edit.rotate edit.setActionBinding edit.setParameter "
 											"edit.setTag edit.setTerminal edit.unbind erc.run file.close file.new file.open file.save file.saveAs file.updateDefinitions project.setProperties "
 											"project.setSettings "

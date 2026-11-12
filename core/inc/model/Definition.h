@@ -428,6 +428,9 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API std::optional<PinDecl> pinOf(const Project& project, const Definition& definition, Id pin);
 	// The body size of a block as pinsOf() lays it out: the appearance size, a side of 0 sized from the ports.
 	CIRCUIT_SIMULATOR_API QSize blockSize(const Project& project, const Definition& block);
+	// The placement of every port's outer pin as pinsOf() lays it out, the automatic ones included (stored ones keep
+	// their extras); ports only, in instance id order. Empty for a part or unknown kind.
+	CIRCUIT_SIMULATOR_API std::map<Id, PinPlacement> pinPlacements(const Project& project, const Definition& block);
 	// Default name of a new port of `direction` in `block`: IN<n>, OUT<n> or IO<n> with the lowest n no port of the
 	// block shows (D-042).
 	CIRCUIT_SIMULATOR_API QString freePortName(const Project& project, const Definition& block, const QString& direction);

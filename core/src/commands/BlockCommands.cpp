@@ -1,8 +1,15 @@
 // @file BlockCommands.cpp
 // @brief Navigation and structure commands (T-064): view.open, sheets, block definitions, where-used.
 #include "BlockCommands.h"
+#include "edit/Operations.h"
+#include "file/ProjectFile.h"
+#include <QBuffer>
+#include <QFile>
+#include <QImageReader>
 #include <QStringList>
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <optional>
 #include <set>
 
@@ -476,6 +483,147 @@ namespace CircuitSimulator
 						 });
 		}
 
+		// Grid units of the file format's appearance (sizes and offsets): 0 to 10000.
+		constexpr double kMaxAppearanceUnits = 10000;
+
+		// A whole number (not text) in minimum..maximum; nullopt otherwise.
+		std::optional<double> wholeNumber(const QVariant& value, double minimum, double maximum)
+		{
+			bool ok = false;
+			const double number = value.toDouble(&ok);
+			if (!ok || value.typeId() == QMetaType::QString || value.typeId() == QMetaType::Bool || number < minimum || number > maximum
+				|| number != std::floor(number))
+				return std::nullopt;
+			return number;
+		}
+
+		std::optional<int> appearanceUnits(const QVariant& value)
+		{
+			const std::optional<double> number = wholeNumber(value, 0, kMaxAppearanceUnits);
+			return number ? std::optional<int>(int(*number)) : std::nullopt;
+		}
+
+		std::optional<PinSide> sideOf(const QString& text)
+		{
+			const std::pair<const char*, PinSide> sides[] = {
+				{ "left", PinSide::Left }, { "right", PinSide::Right }, { "top", PinSide::Top }, { "bottom", PinSide::Bottom } };
+			for (const auto& [name, side] : sides)
+				if (text == QLatin1String(name))
+					return side;
+			return std::nullopt;
+		}
+
+		// The `definition` argument, else the current block; edit.unknownDefinition (the text) when it names nothing.
+		std::optional<QUuid> definitionArgument(const CommandContext& context, const Args& args, CommandResult& refused)
+		{
+			if (!args.contains(QStringLiteral("definition")))
+				return context.block;
+			const QString text = args.value(QStringLiteral("definition")).toString();
+			const Definition* found = findDefinition(context.project, text);
+			if (!found)
+			{
+				refused = failure(Diagnostic::Source::Edit, QStringLiteral("edit.unknownDefinition"), { text });
+				return std::nullopt;
+			}
+			return found->id();
+		}
+
+		// An English text, other languages dropped; empty: none.
+		LocalizedText englishText(const QString& text)
+		{
+			return text.isEmpty() ? LocalizedText() : LocalizedText{ { QStringLiteral("en"), text } };
+		}
+
+		void addAppearanceCommands(CommandRegistry& registry)
+		{
+			registry.add({ QStringLiteral("block.setAppearance"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Changes how a block looks where it is placed: size, title, description, image and pin positions; arguments not given stay.")),
+						   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("block definition id or English name") },
+							 { QStringLiteral("size"), Type::Point, false, QStringLiteral("body [width, height] in grid units, 0 to 10000; a side of 0 is sized from the ports") },
+							 { QStringLiteral("title"), Type::Text, false, QStringLiteral("English title shown on the body; other languages are dropped; empty: the block's name") },
+							 { QStringLiteral("description"), Type::Text, false, QStringLiteral("English description; other languages are dropped; empty: none") },
+							 { QStringLiteral("image"), Type::Text, false, QStringLiteral("id of a resource of the block; empty removes the image and its resource") },
+							 { QStringLiteral("pins"), Type::Records, false,
+							   QStringLiteral("outer pin positions [{port, side, offset}]: port instance id, left|right|top|bottom, grid units along the side; "
+											  "ports not listed stay") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Block Appearance")), {}, {} },
+						 projectOpen, [](CommandContext& context, const Args& args) {
+							 const QString id = QStringLiteral("block.setAppearance");
+							 CommandResult refused;
+							 const std::optional<QUuid> definition = definitionArgument(context, args, refused);
+							 if (!definition)
+								 return refused;
+							 AppearanceChange change;
+							 if (args.contains(QStringLiteral("size")))
+							 {
+								 const QVariant value = args.value(QStringLiteral("size"));
+								 const QVariantList pair = value.toList();
+								 const std::optional<int> width = value.typeId() == QMetaType::QPoint ? appearanceUnits(value.toPoint().x()) : appearanceUnits(pair.value(0));
+								 const std::optional<int> height = value.typeId() == QMetaType::QPoint ? appearanceUnits(value.toPoint().y()) : appearanceUnits(pair.value(1));
+								 if (!width || !height)
+									 return badArgument(id, QStringLiteral("size"));
+								 change.size = QSize(*width, *height);
+							 }
+							 if (args.contains(QStringLiteral("title")))
+								 change.title = englishText(args.value(QStringLiteral("title")).toString().trimmed());
+							 if (args.contains(QStringLiteral("description")))
+								 change.description = englishText(args.value(QStringLiteral("description")).toString().trimmed());
+							 if (args.contains(QStringLiteral("image")))
+								 change.image = args.value(QStringLiteral("image")).toString().trimmed();
+							 for (const QVariant& item : args.value(QStringLiteral("pins")).toList())
+							 {
+								 const QVariantMap pin = item.toMap();
+								 const std::optional<double> port = wholeNumber(pin.value(QStringLiteral("port")), 1, double((std::numeric_limits<Id>::max)()));
+								 const std::optional<PinSide> side = sideOf(pin.value(QStringLiteral("side")).toString());
+								 const std::optional<int> offset = appearanceUnits(pin.value(QStringLiteral("offset")));
+								 if (!port || !side || !offset || pin.size() != 3 || change.pins.count(Id(*port)))
+									 return badArgument(id, QStringLiteral("pins"));
+								 change.pins[Id(*port)] = PinPlacement{ *side, *offset, {} };
+							 }
+							 return commitEdit(context, id, [&](Transaction& t) -> std::optional<QVariant> {
+								 return setAppearance(t, *definition, change) ? std::optional<QVariant>(QVariant()) : std::nullopt;
+							 });
+						 });
+
+			registry.add({ QStringLiteral("block.setImage"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Embeds an image file in a block and shows it on the body; the image it replaces is removed. Returns the resource id.")),
+						   { { QStringLiteral("definition"), Type::Text, false, QStringLiteral("block definition id or English name; default: the current block") },
+							 { QStringLiteral("file"), Type::Text, true, QStringLiteral("path of a PNG, JPEG, GIF, ... image; at most 4 MiB and 4096 x 4096 pixels") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Block Image")), {}, {} },
+						 projectOpen, [](CommandContext& context, const Args& args) {
+							 const QString id = QStringLiteral("block.setImage");
+							 CommandResult refused;
+							 const std::optional<QUuid> definition = definitionArgument(context, args, refused);
+							 if (!definition)
+								 return refused;
+							 const QString path = args.value(QStringLiteral("file")).toString();
+							 if (path.isEmpty())
+								 return badArgument(id, QStringLiteral("file"));
+							 QFile file(path);
+							 if (!file.open(QIODevice::ReadOnly))
+								 return failure(Diagnostic::Source::File, QStringLiteral("file.readFailed"), { path, file.errorString() });
+							 if (file.size() > kMaxResourceBytes)	// refused before reading
+								 return failure(Diagnostic::Source::File, QStringLiteral("file.tooLarge"), { path, QString::number(kMaxResourceBytes) });
+							 Resource image;
+							 image.data = file.readAll();
+							 if (image.data.size() > kMaxResourceBytes)
+								 return failure(Diagnostic::Source::File, QStringLiteral("file.tooLarge"), { path, QString::number(kMaxResourceBytes) });
+							 QBuffer buffer(&image.data);
+							 QImageReader reader(&buffer);
+							 const QByteArray format = reader.format();
+							 const QSize pixels = reader.size();
+							 if (format.isEmpty() || !pixels.isValid())
+								 return failure(Diagnostic::Source::File, QStringLiteral("file.notImage"), { path });
+							 if (pixels.width() > kMaxImagePixels || pixels.height() > kMaxImagePixels)
+								 return failure(Diagnostic::Source::File, QStringLiteral("file.tooLarge"), { path, QString::number(kMaxImagePixels) });
+							 image.type = QStringLiteral("image/") + QString::fromLatin1(format);
+							 return commitEdit(context, id, [&](Transaction& t) -> std::optional<QVariant> {
+								 const QString resource = setImage(t, *definition, image);
+								 return resource.isEmpty() ? std::nullopt : std::optional<QVariant>(resource);
+							 });
+						 });
+		}
+
 		void addStructureQueries(CommandRegistry& registry)
 		{
 			registry.add({ QStringLiteral("query.sheets"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sheets of a block (default: the current one): id, name.")),
@@ -558,6 +706,7 @@ namespace CircuitSimulator
 		addViewCommands(registry);
 		addSheetCommands(registry);
 		addDefinitionCommands(registry);
+		addAppearanceCommands(registry);
 		addStructureQueries(registry);
 	}
 }

@@ -134,6 +134,17 @@ namespace CircuitSimulator
 			rollBack();
 			return result;
 		}
+		// Every new port gets its automatic placement written down, so a later port does not shift it; a removed port
+		// drops its placement (01 rule 5). Its outer wire ends stay; ERC reports them.
+		for (const QUuid& id : touched)
+		{
+			Definition& changed = *m_project.definition(id);
+			if (changed.kind() != Definition::Kind::Block)
+				continue;
+			std::map<Id, PinPlacement> placements = pinPlacements(m_project, changed);
+			if (!(placements == changed.appearance.pins))
+				changed.appearance.pins = std::move(placements);
+		}
 		for (const QUuid& id : m_added)
 		{
 			result.project.added.push_back(*m_project.definition(id));

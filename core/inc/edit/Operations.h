@@ -89,4 +89,29 @@ namespace CircuitSimulator
 	// Overrides a pin's terminal designation; empty removes the override. Refused when the designation collides with
 	// one the device shows (D-031) (edit.terminalCollision, the designation and the device tag, empty if unbound).
 	CIRCUIT_SIMULATOR_API bool setTerminalOverride(Transaction& transaction, const QUuid& block, PinRef pin, const QString& designation);
+
+	// A partial change of a block's appearance: the fields that are set replace the block's ones; `pins` replaces the
+	// placements of the ports it names and keeps the others.
+	struct AppearanceChange
+	{
+		std::optional<QSize> size;					// grid units; a side of 0 is sized from the ports
+		std::optional<LocalizedText> title;
+		std::optional<LocalizedText> description;
+		std::optional<QString> image;				// a resource id of the block; empty removes the image
+		std::map<Id, PinPlacement> pins;			// port instance id -> placement
+	};
+
+	// Changes the appearance of a block (01 BlockAppearance). An image that is replaced or removed takes its resource
+	// with it when nothing else of the block uses it. Commit writes the placement of every port that has none, so the
+	// pins do not shift later. Refused for a definition that is not a block (edit.notBlock, its id), a pin id that is no
+	// port of the block (edit.unknownElement), an image id the block has no resource for (edit.unknownResource, the id),
+	// a negative size or offset (edit.badAppearance, "size" or "offset"), and a pin of `pins` on the side and offset of
+	// another port's outer pin (edit.pinPositionTaken, the side "left", "right", "top" or "bottom" and the offset).
+	CIRCUIT_SIMULATOR_API bool setAppearance(Transaction& transaction, const QUuid& block, const AppearanceChange& change);
+
+	// Embeds `image` as a resource of the block and makes it the appearance image; the image it replaces goes as in
+	// setAppearance. An empty resource id gets "image<n>", the lowest n the block does not use; returns the id, empty
+	// when refused. Refused for a definition that is not a block (edit.notBlock) and a used id (edit.resourceIdTaken,
+	// the id). The caller keeps the caps of the file format (kMaxResourceBytes, kMaxImagePixels; block.setImage).
+	CIRCUIT_SIMULATOR_API QString setImage(Transaction& transaction, const QUuid& block, const Resource& image);
 }

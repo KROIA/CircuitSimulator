@@ -497,6 +497,7 @@ namespace CircuitSimulator
 		{
 			QSize size;
 			std::map<Id, QPoint> positions;	// port instance id -> pin
+			std::map<Id, std::pair<PinSide, int>> placements;	// port instance id -> side and offset
 		};
 
 		Layout layoutOf(const Definition& block, const std::vector<Port>& ports)
@@ -580,6 +581,7 @@ namespace CircuitSimulator
 					break;
 				}
 			}
+			layout.placements = std::move(placement);
 			return layout;
 		}
 	}
@@ -623,6 +625,22 @@ namespace CircuitSimulator
 	QSize blockSize(const Project& project, const Definition& block)
 	{
 		return block.kind() == Definition::Kind::Block ? layoutOf(block, portsOf(project, block)).size : QSize();
+	}
+
+	std::map<Id, PinPlacement> pinPlacements(const Project& project, const Definition& block)
+	{
+		std::map<Id, PinPlacement> placements;
+		if (block.kind() != Definition::Kind::Block)
+			return placements;
+		for (const auto& [id, at] : layoutOf(block, portsOf(project, block)).placements)
+		{
+			const auto stored = block.appearance.pins.find(id);
+			PinPlacement placement = stored != block.appearance.pins.end() ? stored->second : PinPlacement();
+			placement.side = at.first;
+			placement.offset = at.second;
+			placements[id] = placement;
+		}
+		return placements;
 	}
 
 	QString freePortName(const Project& project, const Definition& block, const QString& direction)

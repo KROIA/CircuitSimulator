@@ -1798,6 +1798,22 @@
         <source>Where Used</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Changes how a block looks where it is placed: size, title, description, image and pin positions; arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Embeds an image file in a block and shows it on the body; the image it replaces is removed. Returns the resource id.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block Image</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

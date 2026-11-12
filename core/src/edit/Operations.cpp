@@ -804,4 +804,145 @@ namespace CircuitSimulator
 		transaction.refuse(QStringLiteral("edit.terminalCollision"), { designation, device ? device->tag : QString() });
 		return false;
 	}
+
+	namespace
+	{
+		QString sideText(PinSide side)
+		{
+			switch (side)
+			{
+			case PinSide::Left:
+				return QStringLiteral("left");
+			case PinSide::Right:
+				return QStringLiteral("right");
+			case PinSide::Top:
+				return QStringLiteral("top");
+			case PinSide::Bottom:
+				return QStringLiteral("bottom");
+			}
+			return QString();
+		}
+
+		// The block whose appearance changes; nullptr (refused) when it is missing or not a block.
+		Definition* editedBlock(Transaction& transaction, const QUuid& block)
+		{
+			Definition* target = edited(transaction, block);
+			if (target && target->kind() != Definition::Kind::Block)
+			{
+				transaction.refuse(QStringLiteral("edit.notBlock"), { block.toString(QUuid::WithoutBraces) });
+				return nullptr;
+			}
+			return target;
+		}
+
+		// Sets the appearance image; the resource of the image it replaces goes (only the image uses resources so far).
+		void replaceImage(Definition& block, const QString& image)
+		{
+			const QString old = block.appearance.image;
+			block.appearance.image = image;
+			if (old.isEmpty() || old == image)
+				return;
+			block.resources.erase(std::remove_if(block.resources.begin(), block.resources.end(),
+												 [&old](const Resource& resource) { return resource.id == old; }),
+								  block.resources.end());
+		}
+
+		// The pins of the block's instances moved: renews its content stamp, so the caches keyed by it notice (T-060).
+		void renewStamp(Definition& block)
+		{
+			block.renewStamp();
+		}
+	}
+
+	bool setAppearance(Transaction& transaction, const QUuid& block, const AppearanceChange& change)
+	{
+		Definition* target = editedBlock(transaction, block);
+		if (!target)
+			return false;
+		const Project& project = transaction.project();
+		if (change.size && (change.size->width() < 0 || change.size->height() < 0))
+		{
+			transaction.refuse(QStringLiteral("edit.badAppearance"), { QStringLiteral("size") });
+			return false;
+		}
+		const std::map<Id, PinPlacement> ports = pinPlacements(project, *target);
+		for (const auto& [id, placement] : change.pins)
+		{
+			if (!ports.count(id))
+			{
+				refuseUnknownElement(transaction, id);
+				return false;
+			}
+			if (placement.offset < 0)
+			{
+				transaction.refuse(QStringLiteral("edit.badAppearance"), { QStringLiteral("offset") });
+				return false;
+			}
+		}
+		if (change.image && !change.image->isEmpty()
+			&& std::none_of(target->resources.begin(), target->resources.end(), [&change](const Resource& r) { return r.id == *change.image; }))
+		{
+			transaction.refuse(QStringLiteral("edit.unknownResource"), { *change.image });
+			return false;
+		}
+
+		// Two outer pins on one spot: refused when one of them is a pin the change places.
+		std::map<Id, PinPlacement> placements = ports;
+		for (const auto& [id, placement] : change.pins)
+		{
+			placements[id].side = placement.side;
+			placements[id].offset = placement.offset;
+		}
+		for (const auto& [id, placement] : change.pins)
+		{
+			for (const auto& [other, at] : placements)
+			{
+				if (other != id && at.side == placement.side && at.offset == placement.offset)
+				{
+					transaction.refuse(QStringLiteral("edit.pinPositionTaken"), { sideText(placement.side), QString::number(placement.offset) });
+					return false;
+				}
+			}
+		}
+
+		const BlockAppearance before = target->appearance;
+		if (change.size)
+			target->appearance.size = *change.size;
+		if (change.title)
+			target->appearance.title = *change.title;
+		if (change.description)
+			target->appearance.description = *change.description;
+		for (const auto& [id, placement] : change.pins)
+			target->appearance.pins[id] = placements[id];
+		if (change.image)
+			replaceImage(*target, *change.image);
+		if (!(target->appearance.size == before.size) || !(target->appearance.pins == before.pins))
+			renewStamp(*target);
+		return true;
+	}
+
+	QString setImage(Transaction& transaction, const QUuid& block, const Resource& image)
+	{
+		Definition* target = editedBlock(transaction, block);
+		if (!target)
+			return QString();
+		const auto used = [target](const QString& id) {
+			return std::any_of(target->resources.begin(), target->resources.end(), [&id](const Resource& r) { return r.id == id; });
+		};
+		Resource resource = image;
+		if (resource.id.isEmpty())
+		{
+			for (int number = 1; resource.id.isEmpty(); ++number)
+				if (!used(QStringLiteral("image%1").arg(number)))
+					resource.id = QStringLiteral("image%1").arg(number);
+		}
+		else if (used(resource.id))
+		{
+			transaction.refuse(QStringLiteral("edit.resourceIdTaken"), { resource.id });
+			return QString();
+		}
+		target->resources.push_back(resource);
+		replaceImage(*target, resource.id);
+		return resource.id;
+	}
 }

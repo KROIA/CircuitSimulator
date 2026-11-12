@@ -1798,6 +1798,22 @@
         <source>Where Used</source>
         <translation>Verwendungsnachweis</translation>
     </message>
+    <message>
+        <source>Changes how a block looks where it is placed: size, title, description, image and pin positions; arguments not given stay.</source>
+        <translation>Ändert, wie ein Block dort aussieht, wo er platziert ist: Größe, Titel, Beschreibung, Bild und Anschlusspositionen; nicht angegebene Argumente bleiben.</translation>
+    </message>
+    <message>
+        <source>Block Appearance</source>
+        <translation>Blockaussehen</translation>
+    </message>
+    <message>
+        <source>Embeds an image file in a block and shows it on the body; the image it replaces is removed. Returns the resource id.</source>
+        <translation>Bettet eine Bilddatei in einen Block ein und zeigt sie auf dem Blocksymbol; das ersetzte Bild wird entfernt. Gibt die Ressourcen-ID zurück.</translation>
+    </message>
+    <message>
+        <source>Block Image</source>
+        <translation>Blockbild</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
