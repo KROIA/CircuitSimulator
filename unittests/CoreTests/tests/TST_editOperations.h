@@ -433,9 +433,9 @@ private:
 		TEST_ASSERT(session.context().selection.empty());
 
 		const CommandInfo* rotate = session.registry().info(QStringLiteral("edit.rotate"));
-		TEST_ASSERT(rotate && rotate->title == "Rotate" && rotate->defaultShortcut == QKeySequence(Qt::Key_R) && rotate->icon == ":/icons/commands/edit.rotate.png");
+		TEST_ASSERT(rotate && rotate->title == "Rotate" && rotate->defaultShortcut == QKeySequence(Qt::Key_R) && rotate->icon == ":/icons/commands/edit.rotate.svg");
 		const CommandInfo* mirror = session.registry().info(QStringLiteral("edit.mirror"));
-		TEST_ASSERT(mirror && mirror->defaultShortcut == QKeySequence(Qt::Key_M));
+		TEST_ASSERT(mirror && mirror->defaultShortcut == QKeySequence(Qt::SHIFT | Qt::Key_M));
 		// No two commands share a shortcut, except sim.start and sim.stop (one key toggles the mode).
 		std::map<QString, QString> shortcuts;
 		for (const CommandInfo& info : session.registry().all())

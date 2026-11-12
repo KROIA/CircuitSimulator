@@ -1,20 +1,24 @@
 // @file MainWindow.h
-// @brief Main window of the window app (06-ui-layout, section 1). T-033 slice: a ribbon with File (open, examples)
-// and Simulation (start/stop, pause), one sheet view in the centre driven by a ProjectSession, a mode status bar.
+// @brief Main window of the window app (06-ui-layout, sections 1-3): the ribbon on the action hub, one sheet view in
+// the centre driven by a ProjectSession, the panels, a mode status bar.
 #pragma once
 
 #include "CircuitSimulator_base.h"
 #include "commands/ProjectSession.h"
+#include "ui/ActionHub.h"
 #include "ui/OperateTool.h"
 #include <QMainWindow>
+#include <map>
 #include <memory>
 
 class QAction;
+class QDockWidget;
 class QLabel;
 
 namespace RibbonWidget
 {
 	class Ribbon;
+	class RibbonButtonGroup;
 	class RibbonTab;
 }
 
@@ -22,13 +26,16 @@ namespace CircuitSimulator
 {
 	class SheetView;
 
-	// Object names (GUI tests): "mainWindow"; ribbon "ribbon" with tabs "ribbon.tab.file" and
-	// "ribbon.tab.simulation"; buttons "ribbon.file.open", "ribbon.file.example.latch",
-	// "ribbon.file.example.stardelta", "ribbon.sim.start" (start/stop), "ribbon.sim.pause"; the QAction behind each
-	// button has the name without "ribbon." ("file.open", "sim.start", ...); the sheet view "sheetView.1"; the
-	// status-bar mode label "statusBar.mode".
+	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
+	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
+	// (the examples: "ribbon.file.example.latch", "ribbon.file.example.stardelta"); the QAction behind a button is
+	// named like the command; the panels "dock.library", "dock.properties", "dock.messages"; the sheet view
+	// "sheetView.1"; the status-bar mode label "statusBar.mode".
+	// Registers the window's commands into the session's registry: view.fit, view.zoomIn, view.zoomOut,
+	// view.panel.<library|properties|messages> {visible?}, tool.select, tool.wire, tool.bind (disabled until their
+	// tools exist), help.about.
 	// The session runs sim.start threaded (tests switch it off through session()). In simulation mode the view's
-	// tool is the operate tool and the Simulation tab is current.
+	// tool is the operate tool, Home and Insert are hidden and the Simulation tab is current.
 	class CIRCUIT_SIMULATOR_API MainWindow : public QMainWindow
 	{
 		Q_OBJECT
@@ -38,30 +45,37 @@ namespace CircuitSimulator
 
 		ProjectSession& session() { return *m_session; }
 		SheetView& sheetView() { return *m_view; }
+		ActionHub& actionHub() { return *m_hub; }
+		RibbonWidget::Ribbon& ribbon() { return *m_ribbon; }
 
 		// Runs file.open; a failure shows in the status bar. Used by File > Open, the examples and the command line.
 		bool openProject(const QString& path);
 
 	private:
+		void addWindowCommands();
+		void addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area);
+		void setUpActions();
 		void createRibbon();
+		RibbonWidget::RibbonTab* addTab(const QString& name, const QString& title);
+		void addButtons(RibbonWidget::RibbonButtonGroup* group, const QStringList& ids);
 		void openWithDialog();
-		void startStop();
-		void setPaused(bool paused);
+		void save();
+		void check();
 		void updateMode();
 		void updateTitle();
 		void showFailure(const QString& what, const CommandResult& result);
 
 		ProjectSession* m_session = nullptr;
+		ActionHub* m_hub = nullptr;
 		SheetView* m_view = nullptr;
 		std::unique_ptr<OperateTool> m_operateTool;
+		std::map<QString, QDockWidget*> m_panels;	// by name: library, properties, messages
 		RibbonWidget::Ribbon* m_ribbon = nullptr;
-		RibbonWidget::RibbonTab* m_fileTab = nullptr;
+		RibbonWidget::RibbonTab* m_homeTab = nullptr;
+		RibbonWidget::RibbonTab* m_insertTab = nullptr;
 		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
-		QAction* m_open = nullptr;
 		QAction* m_latch = nullptr;
 		QAction* m_starDelta = nullptr;
-		QAction* m_startStop = nullptr;
-		QAction* m_pause = nullptr;
 		QLabel* m_modeLabel = nullptr;
 	};
 }

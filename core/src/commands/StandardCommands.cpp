@@ -49,10 +49,10 @@ namespace CircuitSimulator
 			return failure({ error(Diagnostic::Source::Command, code, arguments) });
 		}
 
-		// The resource path of a command's icon (ribbon, menus; the image files come with the ribbon, T-040).
+		// The resource path of a command's icon (ribbon, menus): core/resources/icons/commands/<id>.svg (T-040).
 		QString iconOf(const char* id)
 		{
-			return QStringLiteral(":/icons/commands/") + QString::fromLatin1(id) + QStringLiteral(".png");
+			return QStringLiteral(":/icons/commands/") + QString::fromLatin1(id) + QStringLiteral(".svg");
 		}
 
 		CommandResult success(const QVariant& data = {})
@@ -368,7 +368,7 @@ namespace CircuitSimulator
 						 });
 
 			registry.add({ QStringLiteral("edit.mirror"), QStringLiteral("Mirrors instances and wires left to right; attached wire ends follow."),
-						   { elements }, kEdit, QStringLiteral("Mirror"), QKeySequence(Qt::Key_M), iconOf("edit.mirror") },
+						   { elements }, kEdit, QStringLiteral("Mirror"), QKeySequence(Qt::SHIFT | Qt::Key_M), iconOf("edit.mirror") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
 							 if (!ids)

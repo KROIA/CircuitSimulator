@@ -79,7 +79,7 @@ private:
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
-		for (const char* name : { "ribbon.file.open", "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.sim.start", "ribbon.sim.pause" })
+		for (const char* name : { "ribbon.file.open", "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.sim.start", "ribbon.sim.stop", "ribbon.sim.pause" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(name) != nullptr, std::string("ribbon button ") + name);
 		QToolButton* start = UnitTest::Gui::find<QToolButton>("ribbon.sim.start");
 		TEST_ASSERT(!start->isEnabled());	// nothing open yet
@@ -118,11 +118,12 @@ private:
 		// Start through the ribbon button: simulation mode, the start frame reaches the view.
 		TEST_ASSERT(selectRibbonTab("ribbon.tab.simulation"));
 		QToolButton* start = UnitTest::Gui::find<QToolButton>("ribbon.sim.start");
-		const QString startText = start->text();
+		QToolButton* stop = UnitTest::Gui::find<QToolButton>("ribbon.sim.stop");
+		TEST_ASSERT(start && stop && start->isEnabled() && !stop->isEnabled());
 		TEST_ASSERT(UnitTest::Gui::click(start));
 		TEST_ASSERT(session.context().simulating());
 		TEST_ASSERT(mode->text() != editText);
-		TEST_ASSERT(start->text() != startText);	// now "Stop"
+		TEST_ASSERT(!start->isEnabled() && stop->isEnabled());
 		QCoreApplication::processEvents();
 		TEST_ASSERT_M(view->frame() != nullptr, "the view got the start frame");
 		TEST_COMPARE_F(view->frame()->time, 0.0, 1e-12);
@@ -163,11 +164,11 @@ private:
 		// The recording holds exactly the four hook clicks.
 		TEST_COMPARE(session.context().runner->stimulusLog().size(), size_t(4));
 
-		// Stop through the same button: edit mode, the view drops the frame.
-		TEST_ASSERT(UnitTest::Gui::click(start));
+		// Stop through the stop button: edit mode, the view drops the frame.
+		TEST_ASSERT(UnitTest::Gui::click(stop));
 		TEST_ASSERT(!session.context().simulating());
 		TEST_COMPARE(mode->text(), editText);
-		TEST_COMPARE(start->text(), startText);
+		TEST_ASSERT(start->isEnabled() && !stop->isEnabled());
 		TEST_ASSERT(view->frame() == nullptr);
 	}
 

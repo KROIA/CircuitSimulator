@@ -1,0 +1,318 @@
+// @file TST_commandFrontEnd.h
+// @brief The command front end (T-040): action hub, ribbon names and icons, mode switch of the tabs, context menu
+// builder, panels and About. Unthreaded simulation; no sleeps.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include "UnitTest_Gui.h"
+#include <QAction>
+#include <QDockWidget>
+#include <QFile>
+#include <QMenu>
+#include <QPushButton>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QToolBar>
+#include <QToolButton>
+
+namespace CommandFrontEndTestHelpers
+{
+	using namespace CircuitSimulator;
+
+	// The buttons on the ribbon tabs (not the tab bar's scroll buttons or the toolbar's extension button).
+	inline QList<QToolButton*> ribbonButtons()
+	{
+		QList<QToolButton*> buttons;
+		QToolBar* ribbon = UnitTest::Gui::find<QToolBar>("ribbon");
+		if (!ribbon)
+			return buttons;
+		for (QToolButton* button : ribbon->findChildren<QToolButton*>())
+		{
+			QWidget* parent = button->parentWidget();
+			while (parent && !parent->objectName().startsWith(QLatin1String("ribbon.tab.")))
+				parent = parent->parentWidget();
+			if (parent)
+				buttons.append(button);
+		}
+		return buttons;
+	}
+
+	// The ribbon tab page with object name `tab` and its tab widget.
+	inline QTabWidget* tabsOf(QWidget* page)
+	{
+		QWidget* parent = page ? page->parentWidget() : nullptr;
+		while (parent && !qobject_cast<QTabWidget*>(parent))
+			parent = parent->parentWidget();
+		return qobject_cast<QTabWidget*>(parent);
+	}
+
+	inline bool tabVisible(const QString& tab)
+	{
+		QWidget* page = UnitTest::Gui::find<QWidget>(tab);
+		QTabWidget* tabs = tabsOf(page);
+		return tabs && tabs->isTabVisible(tabs->indexOf(page));
+	}
+
+	inline bool tabCurrent(const QString& tab)
+	{
+		QWidget* page = UnitTest::Gui::find<QWidget>(tab);
+		QTabWidget* tabs = tabsOf(page);
+		return tabs && tabs->currentWidget() == page;
+	}
+
+	inline bool buttonEnabled(const QString& id)
+	{
+		QToolButton* button = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id);
+		return button && button->isEnabled();
+	}
+
+	// Opens the latch example unthreaded and selects K1's first instance.
+	inline bool openLatchAndSelectK1(MainWindow& window)
+	{
+		window.session().setThreaded(false);
+		if (!window.openProject(QStringLiteral(":/examples/latch.csim")))
+			return false;
+		const std::optional<QPointF> k1 = window.sheetView().viewportPosition(QStringLiteral("K1"));
+		const Id element = k1 ? window.sheetView().elementAt(*k1) : 0;
+		if (element == 0)
+			return false;
+		window.session().setSelection({ element });
+		return true;
+	}
+}
+
+class TST_commandFrontEnd : public UnitTest::Test
+{
+	TEST_CLASS(TST_commandFrontEnd)
+public:
+	TST_commandFrontEnd()
+		: Test("TST_commandFrontEnd")
+	{
+		ADD_TEST(TST_commandFrontEnd::ribbonNamesAndIcons);
+		ADD_TEST(TST_commandFrontEnd::editButtonsDisabledWhileSimulating);
+		ADD_TEST(TST_commandFrontEnd::tabsSwitchWithMode);
+		ADD_TEST(TST_commandFrontEnd::actionFollowsEnabledCheck);
+		ADD_TEST(TST_commandFrontEnd::contextMenu);
+		ADD_TEST(TST_commandFrontEnd::panelsAndAbout);
+	}
+
+private:
+	TEST_FUNCTION(ribbonNamesAndIcons)
+	{
+		TEST_START;
+		using namespace CommandFrontEndTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		for (const char* tab : { "file", "home", "insert", "view", "simulation" })
+			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("ribbon.tab.") + tab) != nullptr, std::string("ribbon tab ") + tab);
+
+		const QStringList expected = { "file.open", "file.save", "file.example.latch", "file.example.stardelta", "help.about",
+									   "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror",
+									   "view.fit", "view.zoomIn", "view.zoomOut", "view.panel.library", "view.panel.properties", "view.panel.messages",
+									   "sim.start", "sim.stop", "sim.pause", "sim.step", "erc.run" };
+		for (const QString& id : expected)
+			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id) != nullptr, "ribbon button " + id.toStdString());
+
+		// Every button is named "ribbon.<id>" after its action; a command's icon file exists.
+		const QList<QToolButton*> buttons = ribbonButtons();
+		TEST_COMPARE(buttons.size(), expected.size());
+		for (QToolButton* button : buttons)
+		{
+			QAction* action = button->defaultAction();
+			TEST_ASSERT_M(action != nullptr, "button " + button->objectName().toStdString() + " has an action");
+			if (!action)
+				continue;
+			TEST_COMPARE(button->objectName(), QStringLiteral("ribbon.") + action->objectName());
+			TEST_ASSERT_M(!action->icon().isNull(), "icon of " + action->objectName().toStdString());
+			if (const CommandInfo* info = window.session().registry().info(action->objectName()))
+			{
+				TEST_ASSERT_M(QFile::exists(info->icon), "icon file of " + info->id.toStdString());
+				TEST_COMPARE(action, window.actionHub().action(info->id));
+			}
+		}
+		TEST_ASSERT(QFile::exists(ActionHub::genericIconPath()));
+		// A missing file falls back to the generic icon.
+		TEST_ASSERT(!ActionHub::iconFor(QStringLiteral(":/icons/commands/no.such.svg")).isNull());
+	}
+
+	TEST_FUNCTION(editButtonsDisabledWhileSimulating)
+	{
+		TEST_START;
+		using namespace CommandFrontEndTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(!buttonEnabled("edit.rotate"));	// nothing open, nothing selected
+		TEST_ASSERT(openLatchAndSelectK1(window));
+		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete", "file.open", "sim.start" })
+			TEST_ASSERT_M(buttonEnabled(id), std::string(id) + " enabled while editing");
+		TEST_ASSERT(!buttonEnabled("edit.undo"));
+		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.rotate"))->isEnabled());
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.rotate")).ok);	// one step to undo
+		TEST_ASSERT(buttonEnabled("edit.undo"));
+
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("sim.start"))));
+		TEST_ASSERT(window.session().context().simulating());
+		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete", "edit.undo", "edit.redo", "file.open", "sim.start", "tool.select",
+								"tool.wire", "tool.bind" })
+		{
+			TEST_ASSERT_M(!buttonEnabled(id), std::string(id) + " disabled while simulating");
+			TEST_ASSERT_M(!window.actionHub().action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " action disabled while simulating");
+		}
+		for (const char* id : { "sim.stop", "sim.step", "view.fit", "erc.run" })
+			TEST_ASSERT_M(buttonEnabled(id), std::string(id) + " enabled while simulating");
+		TEST_ASSERT(!buttonEnabled("sim.pause"));	// unthreaded runs cannot run on
+
+		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.stop")));	// the Simulation tab is current
+		TEST_ASSERT(!window.session().context().simulating());
+		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.rotate"))->isEnabled());
+		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.undo"))->isEnabled());
+	}
+
+	TEST_FUNCTION(tabsSwitchWithMode)
+	{
+		TEST_START;
+		using namespace CommandFrontEndTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatchAndSelectK1(window));
+		for (const char* tab : { "ribbon.tab.file", "ribbon.tab.home", "ribbon.tab.insert", "ribbon.tab.view", "ribbon.tab.simulation" })
+			TEST_ASSERT_M(tabVisible(tab), std::string(tab) + " visible while editing");
+		TEST_ASSERT(!tabCurrent("ribbon.tab.simulation"));
+
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(!tabVisible("ribbon.tab.home"));
+		TEST_ASSERT(!tabVisible("ribbon.tab.insert"));
+		TEST_ASSERT(tabVisible("ribbon.tab.file") && tabVisible("ribbon.tab.view") && tabVisible("ribbon.tab.simulation"));
+		TEST_ASSERT(tabCurrent("ribbon.tab.simulation"));
+
+		// Through the stop action, which has the start action's shortcut (Space).
+		QAction* stop = window.actionHub().action(QStringLiteral("sim.stop"));
+		TEST_COMPARE(stop->shortcut(), QKeySequence(Qt::Key_Space));
+		TEST_ASSERT(UnitTest::Gui::triggerAction(stop));
+		TEST_ASSERT(!window.session().context().simulating());
+		TEST_ASSERT(tabVisible("ribbon.tab.home") && tabVisible("ribbon.tab.insert"));
+	}
+
+	TEST_FUNCTION(actionFollowsEnabledCheck)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		ProjectSession session;
+		ActionHub hub(session);
+		bool allowed = false;
+		int runs = 0;
+		// Registered after the hub: its action is made on first use.
+		TEST_ASSERT(session.registry().add({ QStringLiteral("test.probe"), QStringLiteral("A probe."), {}, CommandFlag::EditMode, QStringLiteral("Probe"),
+											 QKeySequence(Qt::CTRL | Qt::Key_K), QStringLiteral(":/icons/commands/view.fit.svg") },
+										   [&allowed](const CommandContext&) { return allowed; },
+										   [&runs](CommandContext&, const QVariantMap&) {
+											   ++runs;
+											   return CommandResult();
+										   }));
+		QAction* probe = hub.action(QStringLiteral("test.probe"));
+		TEST_ASSERT(probe != nullptr);
+		TEST_ASSERT(hub.action(QStringLiteral("no.such.command")) == nullptr);
+		TEST_COMPARE(probe->objectName(), QStringLiteral("test.probe"));
+		TEST_COMPARE(probe->text(), QStringLiteral("Probe"));
+		TEST_COMPARE(probe->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_K));
+		TEST_ASSERT(!probe->icon().isNull());
+		TEST_ASSERT(!probe->isEnabled());
+
+		// After any command.
+		allowed = true;
+		TEST_ASSERT(session.run(QStringLiteral("query.parts")).ok);
+		TEST_ASSERT(probe->isEnabled());
+		// On a project-level change (documentChanged with an empty list).
+		allowed = false;
+		emit session.documentChanged(QList<QUuid>());
+		TEST_ASSERT(!probe->isEnabled());
+		// On a selection change.
+		allowed = true;
+		session.setSelection({});
+		TEST_ASSERT(probe->isEnabled());
+
+		// The UI condition is ANDed with the registry's check.
+		bool condition = false;
+		hub.setEnabledCondition(QStringLiteral("test.probe"), [&condition]() { return condition; });
+		TEST_ASSERT(!probe->isEnabled());
+		condition = true;
+		hub.refresh();
+		TEST_ASSERT(probe->isEnabled());
+
+		// A trigger runs the command, a handler replaces that.
+		probe->trigger();
+		TEST_COMPARE(runs, 1);
+		bool handled = false;
+		hub.setHandler(QStringLiteral("test.probe"), [&handled](bool) { handled = true; });
+		probe->trigger();
+		TEST_ASSERT(handled);
+		TEST_COMPARE(runs, 1);
+
+		// edit.undo follows the undo stack, also after a project-level undo.
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", QStringLiteral(":/examples/latch.csim") } }).ok);
+		QAction* undo = hub.action(QStringLiteral("edit.undo"));
+		TEST_ASSERT(!undo->isEnabled());
+		TEST_ASSERT(session.run(QStringLiteral("project.setSettings"), { { "gridMm", 7.5 } }).ok);
+		TEST_ASSERT(undo->isEnabled());
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(!undo->isEnabled());
+		TEST_ASSERT(hub.action(QStringLiteral("edit.redo"))->isEnabled());
+	}
+
+	TEST_FUNCTION(contextMenu)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		MainWindow window;
+		ActionHub& hub = window.actionHub();
+		std::unique_ptr<QMenu> menu(hub.createMenu({ "-", "edit.rotate", "-", "-", "edit.mirror", "no.such.command", "-", "view.fit", "-" }));
+		const QList<QAction*> items = menu->actions();
+		TEST_COMPARE(items.size(), qsizetype(5));
+		if (items.size() != 5)
+			return;
+		TEST_COMPARE(items[0], hub.action(QStringLiteral("edit.rotate")));
+		TEST_ASSERT(items[1]->isSeparator());
+		TEST_COMPARE(items[2], hub.action(QStringLiteral("edit.mirror")));
+		TEST_ASSERT(items[3]->isSeparator());
+		TEST_COMPARE(items[4], hub.action(QStringLiteral("view.fit")));
+		TEST_ASSERT(!items[0]->isEnabled());	// nothing selected
+		TEST_ASSERT(items[4]->isEnabled());
+	}
+
+	TEST_FUNCTION(panelsAndAbout)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		QDockWidget* messages = UnitTest::Gui::find<QDockWidget>("dock.messages");
+		TEST_ASSERT(messages && messages->isHidden());
+		TEST_ASSERT(UnitTest::Gui::find<QDockWidget>("dock.library") && UnitTest::Gui::find<QDockWidget>("dock.properties"));
+		QAction* toggle = window.actionHub().action(QStringLiteral("view.panel.messages"));
+		TEST_ASSERT(toggle->isCheckable() && !toggle->isChecked());
+		TEST_ASSERT(UnitTest::Gui::triggerAction(toggle));
+		TEST_ASSERT(!messages->isHidden());
+		TEST_ASSERT(toggle->isChecked());
+		TEST_ASSERT(window.session().run(QStringLiteral("view.panel.messages"), { { "visible", false } }).ok);
+		TEST_ASSERT(messages->isHidden());
+		TEST_ASSERT(!toggle->isChecked());
+
+		// About opens modal; the test closes it through its button.
+		bool seen = false;
+		UnitTest::Gui::onNextWindow(QStringLiteral("dialog.about"), [&seen](QWidget* dialog) {
+			seen = UnitTest::Gui::find<QWidget>("dialog.about.licences", dialog) != nullptr;
+			UnitTest::Gui::click(UnitTest::Gui::find<QPushButton>("dialog.about.ok", dialog));
+		});
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("help.about"))));
+		TEST_ASSERT(seen);
+	}
+};
+
+TEST_INSTANTIATE(TST_commandFrontEnd);

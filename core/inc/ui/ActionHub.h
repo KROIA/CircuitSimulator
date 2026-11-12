@@ -1,0 +1,83 @@
+// @file ActionHub.h
+// @brief The QAction hub of the registry (05-editor-architecture, section 10): one QAction per command with its
+// translated title, shortcut and icon; ribbon buttons, context menus and shortcuts all use these actions.
+#pragma once
+
+#include "commands/ProjectSession.h"
+#include <QIcon>
+#include <QObject>
+#include <QStringList>
+#include <functional>
+#include <map>
+
+class QAction;
+class QMenu;
+class QWidget;
+
+namespace CircuitSimulator
+{
+	// Owns one QAction per command of the session's registry (created on first use, so commands registered later get
+	// one too). An action's object name is the command id; text is the command's title through tr(), tooltip and
+	// status tip its description, shortcut the default shortcut, icon from iconFor().
+	// Enabled state = the registry's enabled check AND an optional UI condition (setEnabledCondition). It refreshes
+	// after every command (ProjectSession::commandFinished), on documentChanged (also the empty list of a
+	// project-level undo), on a mode change and on a selection change; refresh() does it by hand.
+	// A trigger runs the command without arguments through the session (it acts on the selection), unless a handler
+	// is set (a dialog first, a checked state as argument). A failed run is reported with commandFailed.
+	class CIRCUIT_SIMULATOR_API ActionHub : public QObject
+	{
+		Q_OBJECT
+	public:
+		using Handler = std::function<void(bool checked)>;
+		using Condition = std::function<bool()>;
+
+		explicit ActionHub(ProjectSession& session, QObject* parent = nullptr);
+		~ActionHub() override;
+
+		ProjectSession& session() const { return m_session; }
+
+		// The action of a registry command; null for an unknown id.
+		QAction* action(const QString& id);
+		// The actions of all registry commands, sorted by id.
+		QList<QAction*> actions();
+
+		// What a trigger does instead of running the command without arguments.
+		void setHandler(const QString& id, Handler handler);
+		// An extra condition for the enabled state (selection not empty, paused, ...).
+		void setEnabledCondition(const QString& id, Condition condition);
+		// Makes the action checkable; its checked state follows `checked` at each refresh.
+		void setCheckedState(const QString& id, Condition checked);
+
+		// The registry's check and the UI condition.
+		bool isEnabled(const QString& id) const;
+		// Runs a command through the session; a failure is emitted as commandFailed.
+		CommandResult run(const QString& id, const QVariantMap& arguments = {});
+
+		// A menu with the actions of `ids` in this order; "-" is a separator, an unknown id is left out, and so are
+		// leading, trailing and doubled separators. Disabled actions are shown disabled. The caller owns the menu.
+		QMenu* createMenu(const QStringList& ids, QWidget* parent = nullptr);
+
+		// The command's icon file (CommandInfo::icon, :/icons/commands/<id>.svg); the generic icon when the
+		// command names none or the file does not exist.
+		static QIcon iconFor(const CommandInfo* info);
+		static QIcon iconFor(const QString& resourcePath);
+		static QString genericIconPath();
+
+	public slots:
+		// Sets the enabled and checked state of every action.
+		void refresh();
+
+	signals:
+		void commandFailed(const QString& id, const CommandResult& result);
+
+	private:
+		void trigger(const QString& id, bool checked);
+		void refresh(const QString& id, QAction* action);
+
+		ProjectSession& m_session;
+		std::map<QString, QAction*> m_actions;
+		std::map<QString, Handler> m_handlers;
+		std::map<QString, Condition> m_conditions;
+		std::map<QString, Condition> m_checked;
+	};
+}

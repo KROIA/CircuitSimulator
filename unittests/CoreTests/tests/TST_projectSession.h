@@ -340,7 +340,7 @@ private:
 		for (const CommandInfo& info : session.registry().all())
 			TEST_ASSERT_M(!info.title.isEmpty(), "command " + info.id.toStdString() + " has no title");
 		const CommandInfo* undo = session.registry().info(QStringLiteral("edit.undo"));
-		TEST_ASSERT(undo && undo->defaultShortcut == QKeySequence(Qt::CTRL | Qt::Key_Z) && undo->icon == ":/icons/commands/edit.undo.png");
+		TEST_ASSERT(undo && undo->defaultShortcut == QKeySequence(Qt::CTRL | Qt::Key_Z) && undo->icon == ":/icons/commands/edit.undo.svg");
 		const CommandInfo* open = session.registry().info(QStringLiteral("file.open"));
 		TEST_ASSERT(open && open->title == "Open" && open->defaultShortcut == QKeySequence(Qt::CTRL | Qt::Key_O));
 		const CommandInfo* start = session.registry().info(QStringLiteral("sim.start"));

@@ -1,0 +1,34 @@
+<RCC>
+    <qresource prefix="/">
+        <file>icons/commands/edit.addWire.svg</file>
+        <file>icons/commands/edit.delete.svg</file>
+        <file>icons/commands/edit.mirror.svg</file>
+        <file>icons/commands/edit.move.svg</file>
+        <file>icons/commands/edit.place.svg</file>
+        <file>icons/commands/edit.redo.svg</file>
+        <file>icons/commands/edit.rotate.svg</file>
+        <file>icons/commands/edit.undo.svg</file>
+        <file>icons/commands/erc.run.svg</file>
+        <file>icons/commands/file.example.svg</file>
+        <file>icons/commands/file.open.svg</file>
+        <file>icons/commands/file.save.svg</file>
+        <file>icons/commands/generic.svg</file>
+        <file>icons/commands/help.about.svg</file>
+        <file>icons/commands/project.setProperties.svg</file>
+        <file>icons/commands/project.setSettings.svg</file>
+        <file>icons/commands/sim.pause.svg</file>
+        <file>icons/commands/sim.saveRecording.svg</file>
+        <file>icons/commands/sim.start.svg</file>
+        <file>icons/commands/sim.step.svg</file>
+        <file>icons/commands/sim.stop.svg</file>
+        <file>icons/commands/tool.bind.svg</file>
+        <file>icons/commands/tool.select.svg</file>
+        <file>icons/commands/tool.wire.svg</file>
+        <file>icons/commands/view.fit.svg</file>
+        <file>icons/commands/view.panel.library.svg</file>
+        <file>icons/commands/view.panel.messages.svg</file>
+        <file>icons/commands/view.panel.properties.svg</file>
+        <file>icons/commands/view.zoomIn.svg</file>
+        <file>icons/commands/view.zoomOut.svg</file>
+    </qresource>
+</RCC>

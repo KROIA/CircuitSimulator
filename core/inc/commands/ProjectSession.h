@@ -37,8 +37,12 @@ namespace CircuitSimulator
 		const CommandContext& context() const { return m_context; }
 		bool isEnabled(const QString& id) const { return m_registry.isEnabled(id, m_context); }
 
-		// Set by the focused view before running a command (05 section 2).
-		void setSelection(const std::vector<Id>& selection) { m_context.selection = selection; }
+		// Set by the focused view before running a command (05 section 2). Emits selectionChanged.
+		void setSelection(const std::vector<Id>& selection)
+		{
+			m_context.selection = selection;
+			emit selectionChanged();
+		}
 		void setCursor(const QPoint& cursor) { m_context.cursor = cursor; }
 		// A library source edit.place embeds missing definitions from (searched in the order added).
 		void addLibrary(const Project& library) { m_context.libraries.push_back(library); }
@@ -60,7 +64,12 @@ namespace CircuitSimulator
 
 	signals:
 		// After a committed edit, undo or redo: the definitions whose content changed. After file.open: all of them.
+		// Empty for a change of the project only (properties, settings): views redraw all of it.
 		void documentChanged(const QList<QUuid>& definitions);
+		// After every run, whatever its result (front ends refresh their enabled states).
+		void commandFinished(const QString& id, bool ok);
+		// setSelection was called.
+		void selectionChanged();
 		void modeChanged(bool simulating);
 		// The document equals the saved one (file.save, file.open, or undo back to the saved step).
 		void cleanChanged(bool clean);
