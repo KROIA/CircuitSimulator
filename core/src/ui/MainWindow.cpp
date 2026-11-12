@@ -4,7 +4,9 @@
 #include "ui/AboutDialog.h"
 #include "ui/AppTheme.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
+#include "ui/LibraryPanel.h"
 #include "ui/MessagesPanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/SettingsDialogs.h"
@@ -88,6 +90,11 @@ namespace CircuitSimulator
 		m_wireTool = std::make_unique<WireTool>(*m_hub);
 		m_placeTool = std::make_unique<PlaceTool>(*m_hub);
 		m_bindTool = std::make_unique<BindTool>(*m_hub);
+		QDockWidget* libraryDock = m_panels.at(QStringLiteral("library"));
+		delete libraryDock->widget();
+		m_library = new LibraryPanel(*m_hub, libraryDock);
+		libraryDock->setWidget(m_library);
+		connect(m_view, &SheetView::definitionDropped, this, [this](const QString& definition, const QPoint& grid) { placeDropped(definition, grid); });
 		setUpActions();
 		createRibbon();
 		setUpThemes();
@@ -116,7 +123,9 @@ namespace CircuitSimulator
 	{
 		m_view->setTool(nullptr);	// the operate tool goes before the view
 		// The hub's conditions and the file workflow read the session, which as the first child is deleted first;
-		// panels hidden while being deleted must not refresh it then.
+		// panels hidden while being deleted must not refresh it then. The library panel reads the hub.
+		delete m_library;
+		m_library = nullptr;
 		delete m_files;
 		m_files = nullptr;
 		delete m_hub;
@@ -243,6 +252,18 @@ namespace CircuitSimulator
 						 return success();
 					 });
 
+		// The library panel's name for tool.place (T-044).
+		registry.add({ QStringLiteral("insert.part"), QStringLiteral("Places parts of a definition (id or English name) with the mouse; same as tool.place."),
+					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") } }, CommandFlag::EditMode,
+					   QStringLiteral("Insert Part"), {}, iconPath("tool.place") },
+					 {}, [this](CommandContext& context, const QVariantMap& args) { return m_session->registry().run(QStringLiteral("tool.place"), context, args); });
+		registry.add({ QStringLiteral("view.searchParts"), QStringLiteral("Shows the Library panel and focuses its search field."), {}, CommandFlag::EditMode,
+					   QStringLiteral("Search Parts"), QKeySequence(Qt::Key_Slash), iconPath("view.searchParts") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 m_library->focusSearch();
+						 return success();
+					 });
+
 		registry.add({ QStringLiteral("help.about"), QStringLiteral("Shows the version and the licences."), {}, anyMode, QStringLiteral("About"), {},
 					   iconPath("help.about") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
@@ -257,6 +278,7 @@ namespace CircuitSimulator
 		const auto projectOpen = [this]() { return !m_session->context().project.root.isNull(); };
 		const auto hasSelection = [this]() { return !m_session->context().selection.empty(); };
 		const auto runner = [this]() { return m_session->context().runner.get(); };
+		setUpClipboard(*m_hub);	// edit.copyImage, and copy, cut and paste on the system clipboard
 
 		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
 			m_hub->setEnabledCondition(QString::fromLatin1(id), hasSelection);
@@ -310,6 +332,7 @@ namespace CircuitSimulator
 			m_partActions = PlaceTool::createPartActions(*m_hub, m_session->context().libraries.front(), this);
 		for (const PlaceTool::PartAction& part : m_partActions)
 			addAction(part.action);
+		m_library->setPartActions(m_partActions);
 
 		// The examples are not commands; they open as untitled copies (FileWorkflow).
 		const QIcon example = ActionHub::iconFor(iconPath("file.example"));
@@ -349,12 +372,20 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Help"), file), { "help.about" });
 
 		m_homeTab = addTab(QStringLiteral("home"), tr("Home"));
-		addButtons(new RibbonButtonGroup(tr("Clipboard"), m_homeTab), { "edit.delete" });
+		addButtons(new RibbonButtonGroup(tr("Clipboard"), m_homeTab), { "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete" });
 		addButtons(new RibbonButtonGroup(tr("History"), m_homeTab), { "edit.undo", "edit.redo" });
 		addButtons(new RibbonButtonGroup(tr("Tools"), m_homeTab), { "tool.select", "tool.wire", "tool.bind" });
 		addButtons(new RibbonButtonGroup(tr("Arrange"), m_homeTab), { "edit.rotate", "edit.mirror" });
 
 		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));	// the standard library's parts, one group per category
+		RibbonButtonGroup* recentParts = new RibbonButtonGroup(tr("Recently used"), m_insertTab);
+		for (QAction* action : m_library->recentActions())	// hidden while unused
+		{
+			RibbonButton* button = new RibbonButton(action, recentParts);
+			button->setObjectName(QStringLiteral("ribbon.") + action->objectName());
+			button->setVisible(action->isVisible());
+			connect(action, &QAction::changed, button, [button, action]() { button->setVisible(action->isVisible()); });
+		}
 		RibbonButtonGroup* parts = nullptr;
 		QString category;
 		for (const PlaceTool::PartAction& part : m_partActions)
@@ -405,6 +436,10 @@ namespace CircuitSimulator
 		const auto apply = [this, tabs, libraryStyle](Theme::Kind kind)
 		{
 			m_view->setTheme(kind);
+			if (m_library)
+				m_library->setTheme(kind);	// part thumbnails in the new theme
+			if (!m_session->context().libraries.empty())
+				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
 			const QPalette colours = AppTheme::palette(kind);
 			tabs->setStyleSheet(libraryStyle
 				+ QStringLiteral("QTabWidget::pane { border-top: 1px solid %3; }"
@@ -447,6 +482,14 @@ namespace CircuitSimulator
 		QMainWindow::closeEvent(event);
 		if (event->isAccepted() && m_saveLayout)
 			AppSettingsStore::instance().setWindowLayout(saveGeometry(), saveState());
+	}
+
+	void MainWindow::placeDropped(const QString& definition, const QPoint& grid)
+	{
+		// One edit.place, one undo step; the part becomes the selection as with the place tool.
+		const CommandResult result = m_hub->run(QStringLiteral("edit.place"), { { "definition", definition }, { "x", grid.x() }, { "y", grid.y() }, { "rotation", 0 } });
+		if (result.ok)
+			m_session->setSelection({ Id(result.data.toULongLong()) });
 	}
 
 	bool MainWindow::openProject(const QString& path)

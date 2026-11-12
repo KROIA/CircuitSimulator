@@ -5,8 +5,10 @@
 #pragma once
 
 #include "model/Project.h"
+#include "render/Theme.h"
 #include "ui/ActionHub.h"
 #include "ui/SheetTool.h"
+#include <QIcon>
 #include <QKeySequence>
 #include <QPoint>
 #include <QUuid>
@@ -72,6 +74,13 @@ namespace CircuitSimulator
 			QAction* action = nullptr;
 		};
 		static std::vector<PartAction> createPartActions(ActionHub& hub, const Project& library, QObject* parent);
+		// The part definitions of `project` in Insert-tab order (see createPartActions).
+		static std::vector<const Definition*> sortedParts(const Project& project);
+		// A thumbnail of the part's symbol in `theme` (renderThumbnail), `pixels` square.
+		static QIcon partIcon(const Definition& part, Theme::Kind theme, int pixels = kThumbnailPixels);
+		// Draws the icons of part actions (createPartActions) again in `theme`, e.g. after a theme switch (T-044).
+		static void setPartIcons(const std::vector<PartAction>& actions, const Project& library, Theme::Kind theme);
+		static constexpr int kThumbnailPixels = 64;	// icon source; the ribbon scales it down
 
 	private:
 		const Definition* findDefinition(const QString& text) const;

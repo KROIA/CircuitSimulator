@@ -1,6 +1,8 @@
 // @file Operations.cpp
 // @brief Edit operations on a transaction.
 #include "edit/Operations.h"
+#include <algorithm>
+#include <map>
 #include <set>
 
 namespace CircuitSimulator
@@ -440,6 +442,96 @@ namespace CircuitSimulator
 				if (library.definition(i.definition) && !embedDefinition(transaction, library, i.definition))
 					return false;
 		return true;
+	}
+
+	std::vector<Id> pasteFragment(Transaction& transaction, const QUuid& block, Id sheet, const Project& fragment, const QPoint& offset)
+	{
+		const Definition* source = fragment.definition(fragment.root);
+		if (!source || source->sheets().empty() || (source->sheets().front().instances().empty() && source->sheets().front().wires().empty()))
+		{
+			transaction.refuse(QStringLiteral("edit.noElements"));
+			return {};
+		}
+		const Sheet& content = source->sheets().front();
+		for (const Instance& instance : content.instances())
+			if (fragment.definition(instance.definition) && !embedDefinition(transaction, fragment, instance.definition))
+				return {};
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return {};
+		if (!target->sheet(sheet))
+		{
+			refuseUnknownElement(transaction, sheet);
+			return {};
+		}
+		const Definition before = *target;
+		const Project& project = transaction.project();
+
+		// Devices: the block's device for followers of a tag it has, else a new one (renumbered when the tag is used).
+		std::map<Id, Id> devices;	// fragment device -> block device
+		for (const Device& device : source->devices())
+		{
+			bool used = false;
+			bool followers = true;
+			for (const Instance& instance : content.instances())
+				if (instance.device() == device.id())
+				{
+					const Definition* definition = project.definition(instance.definition);
+					used = true;
+					followers = followers && definition && definition->tagLetter.isEmpty();
+				}
+			if (!used)
+				continue;
+			const auto same = std::find_if(target->devices().begin(), target->devices().end(), [&device](const Device& d) {
+				return !device.tag.isEmpty() && d.tag.compare(device.tag, Qt::CaseInsensitive) == 0;
+			});
+			if (same != target->devices().end() && followers)
+			{
+				devices[device.id()] = same->id();
+				continue;
+			}
+			QString tag = device.tag;
+			if (same != target->devices().end())
+			{
+				qsizetype letters = tag.size();
+				while (letters > 0 && tag[letters - 1].isDigit())
+					--letters;
+				tag = freeTag(*target, tag.left(letters));
+			}
+			const Id added = target->addDevice(tag);
+			target->device(added)->extra = device.extra;
+			devices[device.id()] = added;
+		}
+
+		std::vector<Id> instances;
+		std::set<Id> wires;
+		for (Wire wire : content.wires())
+		{
+			for (QPoint& point : wire.points)
+				point += offset;
+			const Id id = addWire(transaction, block, sheet, wire);
+			if (id == 0)
+			{
+				*target = before;
+				return {};
+			}
+			wires.insert(id);
+		}
+		// A copy of the fragment's block unbinds its instances, so they can go into a block without those devices.
+		Definition unbound = *source;
+		for (const Instance& instance : content.instances())
+		{
+			unbound.setDevice(instance.id(), 0);
+			Instance pasted = *unbound.instance(instance.id());
+			pasted.position += offset;
+			const Id id = target->addInstance(sheet, pasted);
+			if (instance.device() != 0)
+				target->setDevice(id, devices[instance.device()]);
+			splitAtPins(*target, sheet, pinPoints(project, *target->instance(id)), wires);
+			instances.push_back(id);
+		}
+		instances.insert(instances.end(), wires.begin(), wires.end());
+		return instances;
 	}
 
 	bool moveElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QPoint& offset)

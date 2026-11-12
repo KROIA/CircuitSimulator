@@ -3,9 +3,14 @@
         <file>icons/commands/dialog.projectSettings.svg</file>
         <file>icons/commands/dialog.settings.svg</file>
         <file>icons/commands/edit.addWire.svg</file>
+        <file>icons/commands/edit.copy.svg</file>
+        <file>icons/commands/edit.copyImage.svg</file>
+        <file>icons/commands/edit.cut.svg</file>
         <file>icons/commands/edit.delete.svg</file>
+        <file>icons/commands/edit.duplicate.svg</file>
         <file>icons/commands/edit.mirror.svg</file>
         <file>icons/commands/edit.move.svg</file>
+        <file>icons/commands/edit.paste.svg</file>
         <file>icons/commands/edit.place.svg</file>
         <file>icons/commands/edit.redo.svg</file>
         <file>icons/commands/edit.rotate.svg</file>

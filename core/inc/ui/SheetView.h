@@ -20,6 +20,8 @@ namespace CircuitSimulator
 	// makes the size DPI-aware. Wheel zoom stays within 20-300 %; fit (F) may go lower on a large sheet.
 	// The grid is hidden below 40 %, texts below 5 %. Only the region being repainted is drawn.
 	// Navigation: middle button pans, the wheel zooms around the cursor, F fits the sheet into the view.
+	// The session's cursor (CommandContext::cursor, where edit.paste puts a fragment) follows the mouse, snapped to
+	// the grid; when the mouse leaves the view it goes to the middle of the view.
 	// Simulation overlays (T-049): current-flow dots and the net colour legend in the bottom-right corner, shown only
 	// while a frame is shown and the legend is switched on. Both are on by default. The view handles no key for them:
 	// view.toggleFlow (C) and view.toggleLegend go through the window's actions (addSheetViewCommands()).
@@ -34,6 +36,9 @@ namespace CircuitSimulator
 		static constexpr double kGridMinZoom = 0.4;
 		static constexpr double kTextMinZoom = 0.05;
 		static constexpr double kWheelFactor = 1.2;	// zoom step per wheel notch
+		// Drag and drop of a part (library panel, T-044): the definition id as UTF-8 text. In edit mode the view
+		// accepts it and emits definitionDropped with the grid point nearest to the drop.
+		static constexpr const char* kDefinitionMimeType = "application/x-circuitsimulator-definition";
 
 		// The object name is "sheetView.<number>" (06-ui-layout, section 7).
 		explicit SheetView(int number, QWidget* parent = nullptr);
@@ -81,7 +86,8 @@ namespace CircuitSimulator
 		// Zooms to `zoom` (clamped to 20-300 %) keeping the grid point under `anchor` (viewport) in place.
 		void setZoom(double zoom, const QPointF& anchor);
 		void setOrigin(const QPointF& origin);
-		// Fits the sheet's content into the view (zoom 100 % on an empty sheet).
+		// Fits the sheet's content into the view (zoom 100 % on an empty sheet). Without the mouse over the view, the
+		// session's cursor goes to the middle of the view.
 		void fit();
 		// Pans (zoom unchanged) so that `element` (as viewportPosition finds it) is in the centre of the view; false
 		// when it is not on the shown sheet.
@@ -108,6 +114,8 @@ namespace CircuitSimulator
 		void statusHintChanged(const QString& hint);
 		// A part was opened for editing (activateElement); the main window shows its properties.
 		void elementActivated(Id element);
+		// A part was dropped on the view (kDefinitionMimeType); the main window places it there.
+		void definitionDropped(const QString& definition, const QPoint& grid);
 
 	protected:
 		bool event(QEvent* event) override;	// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride)
@@ -117,14 +125,21 @@ namespace CircuitSimulator
 		void mouseMoveEvent(QMouseEvent* event) override;
 		void mouseReleaseEvent(QMouseEvent* event) override;
 		void mouseDoubleClickEvent(QMouseEvent* event) override;
+		void leaveEvent(QEvent* event) override;
 		void wheelEvent(QWheelEvent* event) override;
 		void keyPressEvent(QKeyEvent* event) override;
 		void keyReleaseEvent(QKeyEvent* event) override;
+		void dragEnterEvent(QDragEnterEvent* event) override;
+		void dragMoveEvent(QDragMoveEvent* event) override;
+		void dropEvent(QDropEvent* event) override;
 
 	private:
 		const Definition* blockDefinition() const;
 		void attachSession(ProjectSession* session);
 		void requestFit();
+		// The session's cursor (edit.paste, edit.place) to the grid point nearest to `viewport`.
+		void setSessionCursor(const QPointF& viewport);
+		bool acceptsDrop(const QDropEvent* event) const;
 
 		SheetTool m_defaultTool;
 		SheetTool* m_tool = &m_defaultTool;

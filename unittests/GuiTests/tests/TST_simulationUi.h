@@ -9,6 +9,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "KeyRouting.h"
 #include <QAction>
 #include <QApplication>
 #include <QKeyEvent>
@@ -21,27 +22,10 @@ namespace SimulationUiTestHelpers
 {
 	using namespace CircuitSimulator;
 
-	// A key press as Qt routes it: the focused view gets ShortcutOverride first; when it claims the key it gets the
-	// key press, otherwise an enabled window action with that shortcut is triggered (and the view gets nothing).
+	// A key press routed as Qt does it (KeyRouting.h): the view may claim it, else a window action fires.
 	inline void keyPress(MainWindow& window, SheetView& view, Qt::Key key, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
 	{
-		QKeyEvent override(QEvent::ShortcutOverride, key, modifiers);
-		override.ignore();
-		QApplication::sendEvent(&view, &override);
-		if (!override.isAccepted())
-		{
-			const QKeySequence sequence(QKeyCombination(modifiers, key));
-			for (QAction* action : window.actions())
-				if (action->isEnabled() && action->shortcut() == sequence)
-				{
-					action->trigger();
-					QApplication::processEvents();
-					return;
-				}
-		}
-		QKeyEvent press(QEvent::KeyPress, key, modifiers);
-		QApplication::sendEvent(&view, &press);
-		QApplication::processEvents();
+		KeyRoutingTestHelpers::pressKey(window, view, QKeySequence(QKeyCombination(modifiers, key)));
 	}
 
 	inline void keyRelease(SheetView& view, Qt::Key key, Qt::KeyboardModifiers modifiers = Qt::NoModifier)

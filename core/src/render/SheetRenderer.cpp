@@ -7,9 +7,11 @@
 #include "render/Overlays.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QPainter>
 #include <QPolygonF>
+#include <QSvgGenerator>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -721,6 +723,28 @@ namespace CircuitSimulator
 		painter.translate(-area.topLeft());
 		SheetRenderer(project, block, sheet, theme).paint(painter, area);
 		return image;
+	}
+
+	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const QSize size = (area.size() * pixelsPerGrid).toSize();
+		if (area.isEmpty() || size.isEmpty())
+			return QByteArray();
+		const Theme& theme = Theme::get(Theme::Kind::Print);
+		QBuffer buffer;
+		buffer.open(QIODevice::WriteOnly);
+		QSvgGenerator generator;
+		generator.setOutputDevice(&buffer);
+		generator.setSize(size);
+		generator.setViewBox(QRect(QPoint(0, 0), size));
+		QPainter painter(&generator);
+		painter.fillRect(QRectF(QPointF(0, 0), QSizeF(size)), theme.bg);
+		painter.scale(pixelsPerGrid, pixelsPerGrid);
+		painter.translate(-area.topLeft());
+		SheetRenderer(project, block, sheet, theme).paint(painter, area);
+		painter.end();
+		return buffer.data();
 	}
 
 	QImage renderThumbnail(const Definition& definition, const QSize& size, const Theme& theme, const QString& standard)

@@ -30,6 +30,7 @@ namespace CircuitSimulator
 {
 	class AppTheme;
 	class FileWorkflow;
+	class LibraryPanel;
 	class MessagesPanel;
 	class PropertiesPanel;
 	class SheetView;
@@ -60,6 +61,11 @@ namespace CircuitSimulator
 	// createPartActions): the action "tool.place.<definition id without braces>", its button
 	// "ribbon.tool.place.<definition id without braces>"; the part shortcuts (1-0, G, E, T, Q, K, L, M, D) are
 	// window shortcuts of these actions.
+	// Library panel (T-044): "dock.library" holds the LibraryPanel; insert.part {definition} is tool.place under the
+	// panel's name; view.searchParts (key /) focuses its search field. A part dropped on the view
+	// (SheetView::definitionDropped) is placed there with one edit.place and selected. The Insert tab starts with the
+	// group "Recently used": the buttons "ribbon.insert.recent.<1..6>" (LibraryPanel::recentActions, hidden while
+	// unused). A theme switch draws the part thumbnails (panel and Insert tab) again.
 	// The session runs sim.start threaded (tests switch it off through session()). In simulation mode the view's
 	// tool is the operate tool, Home and Insert are hidden and the Simulation tab is current; back in edit mode it is
 	// the select tool. The active tool's status hint shows in the status bar field "statusBar.hint"; while the bind
@@ -85,6 +91,7 @@ namespace CircuitSimulator
 		SimulationControls& simulationControls() { return *m_simulation; }
 		FileWorkflow& files() { return *m_files; }
 		AppTheme& appTheme() { return *m_theme; }
+		LibraryPanel& libraryPanel() { return *m_library; }
 
 		// Opens through the file workflow (save prompt, lock; a failure in a message box and the Messages panel); a
 		// resource path opens as an untitled copy. Used by the examples and the command line.
@@ -109,6 +116,7 @@ namespace CircuitSimulator
 		void showFailure(const QString& what, const QString& command, const CommandResult& result);
 		void showMessages();
 		void showProperties();
+		void placeDropped(const QString& definition, const QPoint& grid);
 
 		ProjectSession* m_session = nullptr;
 		ActionHub* m_hub = nullptr;
@@ -133,5 +141,6 @@ namespace CircuitSimulator
 		AppTheme* m_theme = nullptr;
 		bool m_saveLayout = false;
 		SimulationControls* m_simulation = nullptr;
+		LibraryPanel* m_library = nullptr;
 	};
 }

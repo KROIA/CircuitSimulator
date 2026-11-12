@@ -1,0 +1,94 @@
+// @file LibraryPanel.h
+// @brief The Library panel (06-ui-layout, section 3, dock.library; T-044; web app buildLib): a search field, a
+// category tree and the part list with symbol thumbnails; a click arms the place tool, a drag drops the part on the
+// sheet. Also keeps the recently used parts of the Insert tab.
+#pragma once
+
+#include "render/Theme.h"
+#include "ui/ActionHub.h"
+#include "ui/PlaceTool.h"
+#include <QList>
+#include <QUuid>
+#include <QWidget>
+#include <map>
+#include <vector>
+
+class QAction;
+class QLineEdit;
+class QListWidget;
+class QListWidgetItem;
+class QTreeWidget;
+
+namespace CircuitSimulator
+{
+	// Sources: the part definitions of the session's project ("This project") and of its libraries (the shipped
+	// standard library). The tree has one top item per source with one child per category; selecting an item
+	// narrows the list to it. Without a selection the list shows every part once (a project part with the id of a
+	// library part only under its library). The search field narrows further: every word must be found in the part's
+	// name (UI language or English) or category name, or equal its tag letter (case-insensitive). Tree items without a
+	// shown part are hidden, except the selected one.
+	// List entries: the thumbnail (PlaceTool::partIcon in the current theme, drawn again by setTheme), the name, a
+	// tooltip with the part shortcut (the part action's, else PlaceTool::defaultPartShortcuts). A click (or Enter)
+	// runs tool.place {definition} while tool.place is enabled; a drag carries SheetView::kDefinitionMimeType.
+	// Recently used: the last kMaxRecent parts placed through the hub (ActionHub::commandSucceeded of edit.place),
+	// newest first, each part once. recentActions() are kMaxRecent actions "insert.recent.<1..6>" for the Insert tab:
+	// the n-th recent part (icon, name; a trigger runs tool.place), invisible while unused, enabled while tool.place
+	// is.
+	// Object names: "library", the search field "library.search", the tree "library.tree", the list "library.list".
+	// Items carry the definition id (kDefinitionRole, without braces) and the source (kSourceRole: -1 = project,
+	// else the library index); tree items also the category key (kCategoryRole; empty on a source item).
+	class CIRCUIT_SIMULATOR_API LibraryPanel : public QWidget
+	{
+		Q_OBJECT
+	public:
+		static constexpr int kMaxRecent = 6;
+		static constexpr int kThumbnailPixels = 40;
+		static constexpr int kDefinitionRole = Qt::UserRole;
+		static constexpr int kSourceRole = Qt::UserRole + 1;
+		static constexpr int kCategoryRole = Qt::UserRole + 2;
+		static constexpr int kProjectSource = -1;
+
+		explicit LibraryPanel(ActionHub& hub, QWidget* parent = nullptr);
+		~LibraryPanel() override;
+
+		// Draws the thumbnails (list and recent actions) in `theme`.
+		void setTheme(Theme::Kind theme);
+		Theme::Kind theme() const { return m_theme; }
+		// The part actions of the Insert tab; the list shows their shortcuts (and follows changes of them).
+		void setPartActions(const std::vector<PlaceTool::PartAction>& actions);
+		// Focuses the search field and selects its text (the key /).
+		void focusSearch();
+		// Rebuilds tree and list from the session (done on its own when the project's parts change).
+		void refresh();
+
+		// Recently used parts, newest first.
+		const QList<QUuid>& recentParts() const { return m_recent; }
+		QList<QAction*> recentActions() const { return m_recentActions; }
+		// Puts a part at the front of the recently used parts.
+		void notePlaced(const QUuid& definition);
+
+	signals:
+		void recentChanged();
+
+	private:
+		const Definition* definitionOf(int source, const QUuid& id) const;
+		QIcon iconOf(const Definition& definition);
+		QKeySequence shortcutOf(const QUuid& id) const;
+		void rebuildIfPartsChanged();
+		void applyFilter();
+		void updateTooltips();
+		void updateRecentActions();
+		void arm(QListWidgetItem* item);
+
+		ActionHub& m_hub;
+		QLineEdit* m_search = nullptr;
+		QTreeWidget* m_tree = nullptr;
+		QListWidget* m_list = nullptr;
+		Theme::Kind m_theme = Theme::Kind::Light;
+		std::map<QUuid, QIcon> m_icons;	// thumbnails in m_theme, by definition id
+		std::map<QUuid, QAction*> m_partActions;
+		std::vector<QUuid> m_projectParts;	// the project's part ids the list was built from
+		QList<QUuid> m_recent;
+		QList<QAction*> m_recentActions;
+	};
+}

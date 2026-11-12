@@ -194,12 +194,7 @@ namespace
 		const Id sheetId = block.sheets().front().id();
 		const Sheet& sheet = block.sheets().front();
 
-		QRectF bounds;
-		for (const Instance& instance : sheet.instances())
-			bounds |= standInBox(project, instance);
-		for (const Wire& wire : sheet.wires())
-			for (const QPoint& p : wire.points)
-				bounds |= QRectF(QPointF(p), QSizeF(0.001, 0.001));
+		QRectF bounds = contentBounds(project, block, sheetId);
 		bounds.adjust(-2, -2, 2, 2);
 
 		Clock::time_point start = Clock::now();

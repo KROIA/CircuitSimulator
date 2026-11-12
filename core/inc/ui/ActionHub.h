@@ -72,6 +72,8 @@ namespace CircuitSimulator
 
 	signals:
 		void commandFailed(const QString& id, const CommandResult& result);
+		// A run through run() succeeded (the library panel's recently used parts follow edit.place, T-044).
+		void commandSucceeded(const QString& id, const QVariantMap& arguments, const CommandResult& result);
 
 	private:
 		static AppSettingsStore::Command shortcutSetting(const CommandInfo& info);

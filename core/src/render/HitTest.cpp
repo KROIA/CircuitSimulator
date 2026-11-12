@@ -68,6 +68,23 @@ namespace CircuitSimulator
 		return QRectF(Geometry::toSheet(instance, QPointF(lo[0], lo[1])), Geometry::toSheet(instance, QPointF(hi[0], hi[1]))).normalized();
 	}
 
+	QRectF contentBounds(const Project& project, const Definition& block, Id sheet, const std::vector<Id>& elements)
+	{
+		QRectF bounds;
+		const Sheet* shown = block.sheet(sheet);
+		if (!shown)
+			return bounds;
+		const auto wanted = [&elements](Id id) { return elements.empty() || std::find(elements.begin(), elements.end(), id) != elements.end(); };
+		for (const Instance& instance : shown->instances())
+			if (wanted(instance.id()))
+				bounds |= standInBox(project, instance);
+		for (const Wire& wire : shown->wires())
+			if (wanted(wire.id()))
+				for (const QPoint& p : wire.points)
+					bounds |= QRectF(QPointF(p), QSizeF(0.001, 0.001));	// a QRectF without size unites as nothing
+		return bounds;
+	}
+
 	QRectF instanceBounds(const Project& project, const Instance& instance, const QString& standard)
 	{
 		const Definition* definition = project.definition(instance.definition);

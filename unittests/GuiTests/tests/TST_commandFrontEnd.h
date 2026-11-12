@@ -110,7 +110,7 @@ private:
 			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("ribbon.tab.") + tab) != nullptr, std::string("ribbon tab ") + tab);
 
 		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.example.latch", "file.example.stardelta", "dialog.projectSettings", "dialog.settings", "help.about",
-									   "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror",
+									   "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror",
 									   "view.fit", "view.zoomIn", "view.zoomOut", "view.panel.library", "view.panel.properties", "view.panel.messages",
 									   "view.toggleFlow", "view.toggleLegend", "view.theme.system", "view.theme.light", "view.theme.dark", "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "sim.saveRecording", "erc.run" };
 		for (const QString& id : expected)
@@ -123,16 +123,17 @@ private:
 
 		// Every other button is named "ribbon.<id>" after its action; a command's icon file exists.
 		const QList<QToolButton*> buttons = ribbonButtons();
-		// Besides these, the Insert tab's part buttons "ribbon.tool.place.<definition id>" (TST_wireAndPlaceTools).
+		// Besides these, the Insert tab's part buttons "ribbon.tool.place.<definition id>" (TST_wireAndPlaceTools) and
+		// its recently used parts "ribbon.insert.recent.<n>" (TST_libraryPanel; no icon while unused).
 		const qsizetype partButtons = std::count_if(buttons.begin(), buttons.end(), [](QToolButton* button) {
-			return button->objectName().startsWith(QStringLiteral("ribbon.tool.place."));
+			return button->objectName().startsWith(QStringLiteral("ribbon.tool.place.")) || button->objectName().startsWith(QStringLiteral("ribbon.insert.recent."));
 		});
 		TEST_COMPARE(buttons.size() - partButtons, expected.size() + simulation.size());
 		for (QToolButton* button : buttons)
 		{
 			QAction* action = button->defaultAction();
 			TEST_ASSERT_M(action != nullptr, "button " + button->objectName().toStdString() + " has an action");
-			if (!action)
+			if (!action || button->objectName().startsWith(QStringLiteral("ribbon.insert.recent.")))
 				continue;
 			const QString prefix = button->objectName().startsWith(QStringLiteral("ribbon.simulation.")) ? QStringLiteral("ribbon.simulation.")
 																										   : QStringLiteral("ribbon.");
@@ -158,6 +159,7 @@ private:
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
 		TEST_ASSERT(!buttonEnabled("edit.rotate"));	// nothing open, nothing selected
 		TEST_ASSERT(openLatchAndSelectK1(window));
+		const std::vector<Id> k1 = window.session().context().selection;
 		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete", "file.open", "sim.start" })
 			TEST_ASSERT_M(buttonEnabled(id), std::string(id) + " enabled while editing");
 		TEST_ASSERT(!buttonEnabled("edit.undo"));
@@ -175,6 +177,13 @@ private:
 		}
 		for (const char* id : { "sim.stop", "sim.step", "view.fit", "erc.run" })
 			TEST_ASSERT_M(buttonEnabled(id), std::string(id) + " enabled while simulating");
+		// Clipboard (T-055) and library (T-044): only copying is left while simulating.
+		window.session().setSelection(k1);
+		for (const char* id : { "edit.cut", "edit.paste", "edit.duplicate", "insert.part", "view.searchParts" })
+			TEST_ASSERT_M(!window.actionHub().action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " action disabled while simulating");
+		for (const char* id : { "edit.copy", "edit.copyImage" })
+			TEST_ASSERT_M(window.actionHub().action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " action enabled while simulating");
+		TEST_COMPARE(window.actionHub().run(QStringLiteral("edit.duplicate")).ok, false);
 		TEST_ASSERT(!buttonEnabled("sim.pause"));	// unthreaded runs cannot run on
 
 		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.stop")));	// the Simulation tab is current

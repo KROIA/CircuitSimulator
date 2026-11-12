@@ -45,6 +45,10 @@ FetchContent_GetProperties(UnitTest SOURCE_DIR _unitTestDir)
 include_directories("${_unitTestDir}/core/inc/gui")
 list(APPEND ADDITONAL_SOURCES "${_unitTestDir}/core/src/gui/UnitTest_Gui.cpp")
 add_compile_definitions(UNITTEST_GUI_ENABLED)
+## All test headers compile into main.cpp, one object file: it needs more sections than the MSVC default.
+if(MSVC)
+    add_compile_options(/bigobj)
+endif()
 ## USER_SECTION_END
 
 ## Do not change the first 2 parameters             

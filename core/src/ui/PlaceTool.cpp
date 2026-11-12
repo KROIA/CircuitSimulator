@@ -24,8 +24,6 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		constexpr int kThumbnailPixels = 64;	// icon source; the ribbon scales it down
-
 		QString text(const char* source)
 		{
 			return QCoreApplication::translate("CircuitSimulator::PlaceTool", source);
@@ -290,10 +288,10 @@ namespace CircuitSimulator
 		return shortcuts;
 	}
 
-	std::vector<PlaceTool::PartAction> PlaceTool::createPartActions(ActionHub& hub, const Project& library, QObject* parent)
+	std::vector<const Definition*> PlaceTool::sortedParts(const Project& project)
 	{
 		std::vector<const Definition*> parts;
-		for (const auto& entry : library.definitions())
+		for (const auto& entry : project.definitions())
 			if (entry.second.kind() == Definition::Kind::Part)
 				parts.push_back(&entry.second);
 		const QString shown = language();
@@ -301,8 +299,27 @@ namespace CircuitSimulator
 			return std::make_tuple(categoryRankOf(a->category), a->category, rankOf(a->id()), localized(a->name, shown))
 				   < std::make_tuple(categoryRankOf(b->category), b->category, rankOf(b->id()), localized(b->name, shown));
 		});
+		return parts;
+	}
 
-		const Theme& theme = Theme::get(QApplication::palette().color(QPalette::Window).lightness() < 128 ? Theme::Kind::Dark : Theme::Kind::Light);
+	QIcon PlaceTool::partIcon(const Definition& part, Theme::Kind theme, int pixels)
+	{
+		return QIcon(QPixmap::fromImage(renderThumbnail(part, QSize(pixels, pixels), Theme::get(theme))));
+	}
+
+	void PlaceTool::setPartIcons(const std::vector<PartAction>& actions, const Project& library, Theme::Kind theme)
+	{
+		const QString prefix = QStringLiteral("tool.place.");
+		for (const PartAction& part : actions)
+			if (const Definition* definition = library.definition(QUuid::fromString(part.action->objectName().mid(prefix.size()))))
+				part.action->setIcon(partIcon(*definition, theme));
+	}
+
+	std::vector<PlaceTool::PartAction> PlaceTool::createPartActions(ActionHub& hub, const Project& library, QObject* parent)
+	{
+		const QString shown = language();
+		const Theme::Kind theme = QApplication::palette().color(QPalette::Window).lightness() < 128 ? Theme::Kind::Dark : Theme::Kind::Light;
+		const std::vector<const Definition*> parts = sortedParts(library);
 		QAction* place = hub.action(QStringLiteral("tool.place"));
 		// The part shortcuts are application settings; a change applies to the actions at once.
 		AppSettingsStore& settings = AppSettingsStore::instance();
@@ -317,8 +334,7 @@ namespace CircuitSimulator
 		for (const Definition* part : parts)
 		{
 			const QString id = part->id().toString(QUuid::WithoutBraces);
-			QAction* action = new QAction(QIcon(QPixmap::fromImage(renderThumbnail(*part, QSize(kThumbnailPixels, kThumbnailPixels), theme))),
-										  localized(part->name, shown), parent);
+			QAction* action = new QAction(partIcon(*part, theme), localized(part->name, shown), parent);
 			action->setObjectName(QStringLiteral("tool.place.") + id);
 			action->setShortcut(settings.partShortcut(part->id()));
 			QObject::connect(&settings, &AppSettingsStore::partShortcutChanged, action, [action, partId = part->id()](const QUuid& changed, const QKeySequence& sequence) {

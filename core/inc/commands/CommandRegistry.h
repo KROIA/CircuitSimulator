@@ -29,7 +29,8 @@ namespace CircuitSimulator
 			Value,		// bool, number or text (a parameter or signal value)
 			Points,		// list of grid points: QPoint or [x, y]
 			Binding,	// list of action sources: { kind: mouse|key|device, mode: hold|toggle, key }
-			Elements	// list of elements of the current block (ids, or instance notation as for Element), or one of them
+			Elements,	// list of elements of the current block (ids, or instance notation as for Element), or one of them
+			Point		// one grid point: QPoint or [x, y]
 		};
 
 		QString name;
@@ -74,6 +75,7 @@ namespace CircuitSimulator
 		std::vector<Id> selection;	// instances and wires of the current block
 		QPoint cursor;				// grid point
 		std::vector<Project> libraries;	// sources edit.place takes a definition from that the project lacks
+		QByteArray clipboard;			// the fragment edit.copy and edit.cut made last; edit.paste without `fragment` pastes it
 
 		bool simulating() const { return runner != nullptr; }
 	};
@@ -129,6 +131,11 @@ namespace CircuitSimulator
 	//     (`elements`, `element` of edit.delete and `instance` of edit.setParameter and edit.setActionBinding take one
 	//      element or a list; without it, the selection)
 	//     (`instance` and `device` take the id or notation: `K1`, `-k1`, `#17`; none or several is command.badArgument)
+	//   edit.copy {elements?} -> fragment JSON text (file/Fragment.h; also kept in context.clipboard)
+	//   edit.cut {elements?} -> fragment JSON text (copy, then delete, one step)
+	//   edit.paste {fragment?, at?, sheet?} -> new ids (fragment: JSON text, default context.clipboard; at: the grid
+	//     point the fragment's anchor goes to, default the cursor; the pasted elements become the selection)
+	//   edit.duplicate {elements?} -> new ids (a copy pasted 2 grid right and down; it becomes the selection)
 	//   project.setProperties {title?, author?}
 	//   project.setSettings {symbolStandard?, gridMm?, simulationStepMs?, tagPrefixSign?}
 	//     (partial and undoable; a bad value is command.badArgument; file.save stamps properties.modified and gives a

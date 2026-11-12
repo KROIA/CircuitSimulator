@@ -107,6 +107,8 @@ namespace CircuitSimulator
 		const CommandResult result = m_session.run(id, arguments);
 		if (!result.ok)
 			emit commandFailed(id, result);
+		else
+			emit commandSucceeded(id, arguments, result);
 		return result;
 	}
 

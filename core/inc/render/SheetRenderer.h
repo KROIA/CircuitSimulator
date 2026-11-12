@@ -96,6 +96,11 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area,
 												  double pixelsPerGrid);
 
+	// The same as SVG text (QSvgGenerator; copy as image, export): `area` maps to a view box of its size at
+	// `pixelsPerGrid`. Empty for an empty area.
+	CIRCUIT_SIMULATOR_API QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area,
+													double pixelsPerGrid);
+
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box.
 	CIRCUIT_SIMULATOR_API QImage renderThumbnail(const Definition& definition, const QSize& size,

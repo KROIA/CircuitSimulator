@@ -4,7 +4,9 @@
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "render/SheetRenderer.h"
+#include <QDropEvent>
 #include <QKeyEvent>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
@@ -59,6 +61,7 @@ namespace CircuitSimulator
 		setMouseTracking(true);
 		setContextMenuPolicy(Qt::PreventContextMenu);	// right clicks belong to the tool (its context menu)
 		setCursor(m_tool->cursor());
+		setAcceptDrops(true);	// parts from the library panel
 	}
 
 	SheetView::~SheetView()
@@ -200,16 +203,8 @@ namespace CircuitSimulator
 	void SheetView::fit()
 	{
 		m_fitPending = false;
-		QRectF bounds;
 		const Definition* definition = blockDefinition();
-		if (const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr)
-		{
-			for (const Instance& instance : shown->instances())
-				bounds |= standInBox(*m_project, instance);
-			for (const Wire& wire : shown->wires())
-				for (const QPoint& p : wire.points)
-					bounds |= QRectF(QPointF(p), QSizeF(0.001, 0.001));
-		}
+		QRectF bounds = definition ? contentBounds(*m_project, *definition, sheet()) : QRectF();
 		if (bounds.isNull() || size().isEmpty())
 		{
 			m_zoom = 1;
@@ -223,6 +218,15 @@ namespace CircuitSimulator
 		}
 		update();
 		emit zoomChanged(m_zoom);
+		if (!underMouse())
+			setSessionCursor(QPointF(width(), height()) / 2);
+	}
+
+	void SheetView::setSessionCursor(const QPointF& viewport)
+	{
+		const QPointF grid = toGrid(viewport);
+		if (m_session)
+			m_session->setCursor(QPoint(int(std::lround(grid.x())), int(std::lround(grid.y()))));
 	}
 
 	bool SheetView::centreOn(Id element)
@@ -394,6 +398,7 @@ namespace CircuitSimulator
 			m_cursorGrid = nearest;
 			emit cursorGridPositionChanged(nearest);
 		}
+		setSessionCursor(event->position());	// edit.paste and edit.place go to the mouse
 		if (m_panning)
 		{
 			setOrigin(m_origin - (event->position() - m_panFrom) / pixelsPerGrid());
@@ -422,6 +427,12 @@ namespace CircuitSimulator
 	{
 		if (event->button() == Qt::MiddleButton || !m_tool->mouseDoubleClick(*this, event))
 			mousePressEvent(event);	// as QWidget does: a press
+	}
+
+	void SheetView::leaveEvent(QEvent* event)
+	{
+		setSessionCursor(QPointF(width(), height()) / 2);	// without the mouse, paste goes to the middle of the view
+		QWidget::leaveEvent(event);
 	}
 
 	void SheetView::wheelEvent(QWheelEvent* event)
@@ -493,5 +504,36 @@ namespace CircuitSimulator
 		legend.title = QStringLiteral("Legend");
 		legend.icon = QStringLiteral(":/icons/commands/view.toggleLegend.svg");
 		registry.add(legend, enabled, toggle(&SheetView::setLegendEnabled, &SheetView::legendEnabled));
+	}
+
+	bool SheetView::acceptsDrop(const QDropEvent* event) const
+	{
+		return event->mimeData() && event->mimeData()->hasFormat(QLatin1String(kDefinitionMimeType)) && project()
+			   && !(m_session && m_session->context().simulating());
+	}
+
+	void SheetView::dragEnterEvent(QDragEnterEvent* event)
+	{
+		if (acceptsDrop(event))
+			event->acceptProposedAction();
+	}
+
+	void SheetView::dragMoveEvent(QDragMoveEvent* event)
+	{
+		if (acceptsDrop(event))
+			event->acceptProposedAction();
+		else
+			event->ignore();
+	}
+
+	void SheetView::dropEvent(QDropEvent* event)
+	{
+		if (!acceptsDrop(event))
+			return;
+		event->acceptProposedAction();
+		const QPointF grid = toGrid(event->position());
+		const QString definition = QString::fromUtf8(event->mimeData()->data(QLatin1String(kDefinitionMimeType)));
+		setFocus(Qt::OtherFocusReason);
+		emit definitionDropped(definition, QPoint(int(std::lround(grid.x())), int(std::lround(grid.y()))));
 	}
 }

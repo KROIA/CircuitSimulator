@@ -18,3 +18,5 @@
 #include "tests/TST_settings.h"
 #include "tests/TST_bindTool.h"
 #include "tests/TST_simulationUi.h"
+#include "tests/TST_clipboard.h"
+#include "tests/TST_libraryPanel.h"

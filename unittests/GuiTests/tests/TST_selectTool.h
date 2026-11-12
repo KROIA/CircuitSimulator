@@ -349,13 +349,13 @@ private:
 		const Id k1 = elementOf(window, QStringLiteral("K1"));
 
 		// On a part: it becomes the selection. Bind is enabled for the coil K1, Unbind only for a bound contact
-		// (T-043); commands not registered yet (duplicate, copy) are left out.
+		// (T-043); duplicate and copy come with the clipboard (T-055).
 		std::unique_ptr<QMenu> part(tool->contextMenu(view, positionOf(window, QStringLiteral("K1"))));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
-		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.rotate", "edit.mirror", "-", "edit.delete" }));
+		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "-", "edit.delete" }));
 		TEST_ASSERT(hub.action(QStringLiteral("tool.bind"))->isEnabled());
 		TEST_ASSERT(!hub.action(QStringLiteral("edit.unbind"))->isEnabled());
-		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
+		for (const char* id : { "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "edit.delete" })
 			TEST_ASSERT_M(hub.action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " enabled");
 		TEST_COMPARE(part->objectName(), QString::fromLatin1(SelectTool::kMenuName));
 
@@ -366,12 +366,12 @@ private:
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ 21 });
 		TEST_COMPARE(menuItems(*wireMenu), QStringList{ "edit.delete" });
 
-		// On empty space: the selection is cleared, the cursor is the grid point; draw wire (T-042)
-		// and fit.
+		// On empty space: the selection is cleared, the cursor is the grid point; paste (T-055, disabled without a
+		// fragment on the clipboard), draw wire (T-042) and fit.
 		std::unique_ptr<QMenu> empty(tool->contextMenu(view, emptyPoint(window)));
 		TEST_ASSERT(window.session().context().selection.empty());
 		TEST_COMPARE(window.session().context().cursor, QPoint(5, 16));
-		TEST_COMPARE(menuItems(*empty), (QStringList{ "tool.wire", "view.fit" }));
+		TEST_COMPARE(menuItems(*empty), (QStringList{ "edit.paste", "tool.wire", "view.fit" }));
 		TEST_ASSERT(hub.action(QStringLiteral("tool.wire"))->isEnabled());
 		TEST_ASSERT(hub.action(QStringLiteral("view.fit"))->isEnabled());
 

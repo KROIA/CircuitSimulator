@@ -61,6 +61,8 @@ namespace CircuitSimulator
 					return hasType(value, ArgumentInfo::Type::Id) || value.typeId() == QMetaType::QString;
 				case ArgumentInfo::Type::Value:
 					return toSignalValue(value).has_value();
+				case ArgumentInfo::Type::Point:
+					return isPoint(value);
 				case ArgumentInfo::Type::Points:
 				{
 					if (value.typeId() != QMetaType::QVariantList)

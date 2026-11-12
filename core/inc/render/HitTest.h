@@ -27,6 +27,10 @@ namespace CircuitSimulator
 	// Instances without pins (missing definitions, blocks) get a box of 1.6 grid around their origin.
 	CIRCUIT_SIMULATOR_API QRectF standInBox(const Project& project, const Instance& instance);
 
+	// The box around the content of a sheet: the stand-in boxes of its instances and the points of its wires; with
+	// `elements` not empty only those of them. Null when there is nothing (sheet view fit, copy as image, CLI bench).
+	CIRCUIT_SIMULATOR_API QRectF contentBounds(const Project& project, const Definition& block, Id sheet, const std::vector<Id>& elements = {});
+
 	// The box of an instance on the sheet: the `bounds` of its symbol in `standard` (else IEC), rotated and mirrored
 	// with the instance; the stand-in box when its definition has no symbol.
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,

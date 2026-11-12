@@ -1,7 +1,8 @@
 // @file StandardCommands.cpp
-// @brief The M1 commands and queries (05-editor-architecture sections 2 and 11): file, edit, ERC, simulation, queries.
+// @brief The M1 commands and queries (05-editor-architecture sections 2 and 11): file, edit, clipboard, ERC, simulation, queries.
 #include "commands/CommandRegistry.h"
 #include "edit/Operations.h"
+#include "file/Fragment.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
@@ -533,6 +534,106 @@ namespace CircuitSimulator
 						 }));
 		}
 
+		// The elements of `args` (default: the selection) as a fragment in context.clipboard, their ids in `ids`; a
+		// failure when they name nothing to copy.
+		std::optional<CommandResult> copyElements(CommandContext& context, const Args& args, const QString& id, std::vector<Id>& ids)
+		{
+			const std::optional<std::vector<Id>> given = elementsOf(context, args, QStringLiteral("elements"));
+			if (!given)
+				return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("elements") });
+			const QByteArray fragment = writeFragment(context.project, context.block, *given);
+			if (fragment.isEmpty())
+				return failure({ error(Diagnostic::Source::Edit, QStringLiteral("edit.noElements"), {}) });
+			context.clipboard = fragment;
+			ids = *given;
+			return std::nullopt;
+		}
+
+		// Pastes `fragment` into `sheet` of the current block with its anchor at `at`; the new elements become the selection.
+		CommandResult pasteAt(CommandContext& context, const QString& id, const Project& fragment, const QPoint& at, Id sheet)
+		{
+			const QPoint offset = at - fragmentAnchor(fragment).value_or(at);
+			CommandResult result = commitEdit(context, id, [&](Transaction& t) {
+				const std::vector<Id> ids = pasteFragment(t, context.block, sheet, fragment, offset);
+				QVariantList list;
+				for (Id pasted : ids)
+					list.append(qulonglong(pasted));
+				return ids.empty() ? std::optional<QVariant>() : std::optional<QVariant>(list);
+			});
+			if (result.ok)
+			{
+				context.selection.clear();
+				for (const QVariant& pasted : result.data.toList())
+					context.selection.push_back(Id(pasted.toULongLong()));
+			}
+			return result;
+		}
+
+		// The clipboard commands (B8): they work on the fragment's JSON text; the GUI moves it to and from the system
+		// clipboard (MIME type kFragmentMimeType).
+		void addClipboardCommands(CommandRegistry& registry)
+		{
+			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances and wires (ids or notation); default: the selection") };
+
+			registry.add({ QStringLiteral("edit.copy"), QStringLiteral("Copies instances and wires with their devices and definitions; returns the fragment (JSON text)."),
+						   { elements }, kAnyMode | CommandFlag::Query, QStringLiteral("Copy"), QKeySequence(Qt::CTRL | Qt::Key_C), iconOf("edit.copy") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 std::vector<Id> ids;
+							 if (std::optional<CommandResult> failed = copyElements(context, args, QStringLiteral("edit.copy"), ids))
+								 return *failed;
+							 return success(QString::fromUtf8(context.clipboard));
+						 });
+
+			registry.add({ QStringLiteral("edit.cut"), QStringLiteral("Copies instances and wires, then deletes them; returns the fragment (JSON text)."),
+						   { elements }, kEdit | CommandFlag::Destructive, QStringLiteral("Cut"), QKeySequence(Qt::CTRL | Qt::Key_X), iconOf("edit.cut") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 std::vector<Id> ids;
+							 if (std::optional<CommandResult> failed = copyElements(context, args, QStringLiteral("edit.cut"), ids))
+								 return *failed;
+							 CommandResult result = commitEdit(context, QStringLiteral("edit.cut"), [&](Transaction& t) {
+								 return done(deleteElements(t, context.block, ids));
+							 });
+							 if (!result.ok)
+								 return result;
+							 result.data = QString::fromUtf8(context.clipboard);
+							 std::vector<Id>& selection = context.selection;
+							 selection.erase(std::remove_if(selection.begin(), selection.end(), [&ids](Id id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); }),
+											 selection.end());
+							 return result;
+						 });
+
+			registry.add({ QStringLiteral("edit.paste"),
+						   QStringLiteral("Pastes a fragment with new ids; a used tag gets the next free number, missing definitions are added. The pasted elements become the selection."),
+						   { { QStringLiteral("fragment"), Type::Text, false, QStringLiteral("fragment JSON text; default: the last one copied") },
+							 { QStringLiteral("at"), Type::Point, false, QStringLiteral("grid point of the fragment's top-left corner; default: the cursor") },
+							 { QStringLiteral("sheet"), Type::Id, false, QStringLiteral("sheet id; default: the current sheet") } },
+						   kEdit, QStringLiteral("Paste"), QKeySequence(Qt::CTRL | Qt::Key_V), iconOf("edit.paste") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QByteArray json = args.contains(QStringLiteral("fragment")) ? args.value(QStringLiteral("fragment")).toString().toUtf8() : context.clipboard;
+							 if (json.isEmpty())
+								 return failure({ error(Diagnostic::Source::Edit, QStringLiteral("edit.emptyClipboard"), {}) });
+							 Project fragment;
+							 Diagnostic problem;
+							 if (!readFragment(json, fragment, problem))
+								 return failure({ problem });
+							 const QPoint at = args.contains(QStringLiteral("at")) ? pointOf(args.value(QStringLiteral("at"))) : context.cursor;
+							 return pasteAt(context, QStringLiteral("edit.paste"), fragment, at, args.contains(QStringLiteral("sheet")) ? idOf(args, "sheet") : context.sheet);
+						 });
+
+			registry.add({ QStringLiteral("edit.duplicate"), QStringLiteral("Duplicates instances and wires 2 grid right and down; the copies become the selection."),
+						   { elements }, kEdit, QStringLiteral("Duplicate"), QKeySequence(Qt::CTRL | Qt::Key_D), iconOf("edit.duplicate") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.duplicate"), QStringLiteral("elements") });
+							 const Project fragment = makeFragment(context.project, context.block, *ids);
+							 const std::optional<QPoint> anchor = fragmentAnchor(fragment);
+							 if (!anchor)
+								 return failure({ error(Diagnostic::Source::Edit, QStringLiteral("edit.noElements"), {}) });
+							 return pasteAt(context, QStringLiteral("edit.duplicate"), fragment, *anchor + QPoint(2, 2), context.sheet);
+						 });
+		}
+
 		// One line of text without control characters (title block fields, settings).
 		bool isPlainLine(const QString& text)
 		{
@@ -894,6 +995,7 @@ namespace CircuitSimulator
 	{
 		addFileCommands(registry);
 		addEditCommands(registry);
+		addClipboardCommands(registry);
 		addProjectCommands(registry);
 		addSimulationCommands(registry);
 		addQueries(registry);

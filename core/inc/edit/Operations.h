@@ -26,6 +26,18 @@ namespace CircuitSimulator
 	// lacks it.
 	CIRCUIT_SIMULATOR_API bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition);
 
+	// Pastes a clipboard fragment (file/Fragment.h: its root block's first sheet) into `sheet`, every point shifted
+	// by `offset`; returns the new ids, instances first, then wires. Definitions the fragment places that the project
+	// lacks are embedded from it (an instance of a definition neither has stays a placeholder). Each device of the
+	// fragment becomes a new device of the block with its tag; a tag the block uses already gets the next free number
+	// of its letters (K1 -> the lowest free K<n>), and the instances pasted with it stay bound to it (D-039 Q9). Only
+	// a device whose pasted instances are all followers (their definition has no tag letter: contacts) binds to the
+	// block's device of the same tag instead, as in the web app. Pasted pins split the block's wires as placing does.
+	// Refused for a fragment without instances and wires (edit.noElements), a missing sheet (edit.unknownElement) and
+	// a wire that addWire refuses.
+	CIRCUIT_SIMULATOR_API std::vector<Id> pasteFragment(Transaction& transaction, const QUuid& block, Id sheet, const Project& fragment,
+														const QPoint& offset);
+
 	// Move, rotate and mirror act on instances and wires of the block (B2), per sheet:
 	//   - a wire in the list, or one whose ends all sit on moved pins or moved wires, moves as a whole;
 	//   - an end of any other wire that sits on a moved pin or wire follows it; a bend keeps the wire orthogonal;
