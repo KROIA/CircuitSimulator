@@ -49,6 +49,15 @@ namespace CircuitSimulator
 		{
 			return key == Qt::Key_Shift || key == Qt::Key_Control || key == Qt::Key_Alt || key == Qt::Key_Meta || key == Qt::Key_unknown;
 		}
+
+		// The notation prefix of a part at `path` in the running model: "#3/#7/" (block levels by number), then "#17.".
+		QString partPrefix(const InstancePath& path, Id instance)
+		{
+			QString prefix;
+			for (Id level : path)
+				prefix += QStringLiteral("#%1/").arg(level);
+			return prefix + QStringLiteral("#%1.").arg(instance);
+		}
 	}
 
 	OperateTool::OperateTool(ProjectSession& session)
@@ -66,16 +75,21 @@ namespace CircuitSimulator
 		m_panning = false;
 	}
 
+	std::optional<InstancePath> OperateTool::livePathOf(const SheetView& view) const
+	{
+		return livePath(m_session.context(), view.block(), view.instancePath());
+	}
+
 	bool OperateTool::simulatingOn(const SheetView& view) const
 	{
-		const CommandContext& context = m_session.context();
-		return context.simulating() && view.block() == context.project.root;
+		return livePathOf(view).has_value();
 	}
 
 	bool OperateTool::mousePress(SheetView& view, QMouseEvent* event)
 	{
 		const CommandContext& context = m_session.context();
-		if (event->button() != Qt::LeftButton || !simulatingOn(view))
+		const std::optional<InstancePath> path = livePathOf(view);
+		if (event->button() != Qt::LeftButton || !path)
 			return false;
 		releaseHeld();	// a second button while one is held
 		event->accept();
@@ -85,7 +99,7 @@ namespace CircuitSimulator
 		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
 
 		// The next press after a lock-press releases it; on a locked part that is all it does.
-		const QString prefix = instance ? QStringLiteral("#%1.").arg(instance->id()) : QString();
+		const QString prefix = instance ? partPrefix(*path, instance->id()) : QString();
 		const bool onLocked = instance && std::any_of(m_locked.begin(), m_locked.end(), [&prefix](const QString& target) { return target.startsWith(prefix); });
 		release(m_locked);
 		if (onLocked)
@@ -98,6 +112,7 @@ namespace CircuitSimulator
 			// A tripped source: the press resets it.
 			const std::shared_ptr<const Frame> frame = context.runner->frame();
 			SignalRef tripped;
+			tripped.path = *path;
 			tripped.instance = instance->id();
 			tripped.name = Keys::kTripped;
 			const std::optional<SignalValue> trippedValue = frame ? frame->value(tripped) : std::nullopt;
@@ -145,6 +160,18 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	bool OperateTool::mouseDoubleClick(SheetView& view, QMouseEvent* event)
+	{
+		if (event->button() != Qt::LeftButton || event->modifiers() != Qt::NoModifier || !simulatingOn(view))
+			return false;
+		if (!view.openInstance(view.elementAt(event->position())))
+			return false;	// not a block instance: a plain press
+		releaseHeld();
+		m_panning = false;
+		event->accept();
+		return true;
+	}
+
 	bool OperateTool::mouseMove(SheetView& view, QMouseEvent* event)
 	{
 		if (!m_panning)
@@ -186,7 +213,7 @@ namespace CircuitSimulator
 					ref.path.assign(component.path.begin(), component.path.end() - 1);
 					ref.instance = component.path.back();
 					ref.name = action;
-					const QString target = signalToText(context.project, context.project.root, ref);
+					const QString target = signalToText(context.project, context.simulationRoot, ref);
 					if (!target.isEmpty())
 						found.push_back({ target, source.mode == ActionSource::Mode::Toggle });
 					break;	// one matching source per action
@@ -261,13 +288,14 @@ namespace CircuitSimulator
 	{
 		const CommandContext& context = m_session.context();
 		const Definition* block = context.project.definition(view.block());
-		if (!simulatingOn(view) || !block)
+		const std::optional<InstancePath> path = livePathOf(view);
+		if (!path || !block)
 			return QString();
 		const std::shared_ptr<const Frame> frame = context.runner->frame();
 		if (!frame)
 			return QString();
 		const double tolerance = std::max(0.3, 4 / view.pixelsPerGrid());
-		return probeText(probe(*frame, context.project, *block, view.sheet(), {}, view.toGrid(position), tolerance, std::max(0.4, 6 / view.pixelsPerGrid())),
+		return probeText(probe(*frame, context.project, *block, view.sheet(), *path, view.toGrid(position), tolerance, std::max(0.4, 6 / view.pixelsPerGrid())),
 						 context.project, *block);
 	}
 

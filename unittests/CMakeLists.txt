@@ -13,7 +13,8 @@
 file(GLOB subdirectories RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *)
 
 ## USER_SECTION_START 2
-
+## Test data shared by the test executables (project files); not a target.
+list(REMOVE_ITEM subdirectories fixtures)
 ## USER_SECTION_END
 
 ## This is the unit test directory, the library UnitTest is included here

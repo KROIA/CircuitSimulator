@@ -200,7 +200,7 @@ namespace CircuitSimulator
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
 		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() {	// fits the new sheets
 			for (SheetView* view : m_views)
-				view->setLocation(view->block(), view->sheet(), true);
+				view->setLocation(view->block(), view->sheet(), true, view->instancePath());
 		});
 		connect(m_files, &FileWorkflow::failed, this, &MainWindow::showFailure);
 		m_selectTool = std::make_unique<SelectTool>(*m_hub);
@@ -228,7 +228,8 @@ namespace CircuitSimulator
 			followSession(id);	// before the mode: a replaced project has its views again
 			updateMode();		// pause, open
 		});
-		connect(m_session, &ProjectSession::locationChanged, this, [this](const QUuid& block, Id sheet) { showLocation(block, sheet); });
+		connect(m_session, &ProjectSession::locationChanged, this,
+				[this](const QUuid& block, Id sheet, const InstancePath& path) { showLocation(block, sheet, path); });
 		connect(m_session, &ProjectSession::documentChanged, this, [this]() { updateTabs(); });	// renamed blocks and sheets
 		connect(m_hub, &ActionHub::commandFailed, this, [this](const QString& id, const CommandResult& result) {
 			QAction* failed = m_hub->action(id);
@@ -312,7 +313,7 @@ namespace CircuitSimulator
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Split")), {}, iconPath("view.split") },
 					 [](const CommandContext& context) { return !context.project.root.isNull(); },
 					 [this](CommandContext&, const QVariantMap&) {
-						 SheetView* view = addView(m_view->block(), m_view->sheet(), m_view);
+						 SheetView* view = addView(m_view->block(), m_view->sheet(), m_view, m_view->instancePath());
 						 updateTabs();
 						 activateView(*view);
 						 return success();
@@ -873,7 +874,7 @@ namespace CircuitSimulator
 		dock->raise();
 	}
 
-	SheetView* MainWindow::addView(const QUuid& block, Id sheet, SheetView* splitFrom)
+	SheetView* MainWindow::addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path)
 	{
 		const int number = m_nextViewNumber++;
 		QDockWidget* dock = new QDockWidget(m_sheetArea);
@@ -883,14 +884,13 @@ namespace CircuitSimulator
 		view->setCurrent(false);	// setCurrentView decides
 		view->setSession(m_session);
 		if (!block.isNull())
-			view->setLocation(block, sheet, true);
+			view->setLocation(block, sheet, true, path);
 		dock->setWidget(view);
 		if (m_theme)
 			view->setTheme(m_theme->kind());
 		if (m_selectTool)
 			view->setTool(m_session->context().simulating() ? static_cast<SheetTool*>(m_operateTool.get()) : m_selectTool.get());
-		if (const SimulationRunner* runner = m_session->context().runner.get())
-			view->setFrame(runner->frame());
+		view->refreshFrame();	// the frame at its instance path while simulating
 
 		// Tabbed with the current view; a split goes beside it (splitDockWidget would tab it into a tabbed group).
 		if (m_views.empty() || !m_view)
@@ -915,6 +915,7 @@ namespace CircuitSimulator
 			setCurrentView(view);
 			showProperties();
 		});
+		connect(view, &SheetView::locationMoved, this, [this]() { updateTabs(); });	// pushed into or out of a block (T-070)
 		connect(view, &SheetView::statusHintChanged, this, [this, view]() {
 			if (view == m_view && m_status)
 				m_status->setBindMode(&view->tool() == m_bindTool.get());
@@ -985,18 +986,31 @@ namespace CircuitSimulator
 		view.setFocus(Qt::OtherFocusReason);
 	}
 
-	SheetView* MainWindow::showLocation(const QUuid& block, Id sheet)
+	SheetView* MainWindow::showLocation(const QUuid& block, Id sheet, const InstancePath& path)
 	{
-		const auto shows = [&block, sheet](const SheetView* view) { return view->block() == block && view->sheet() == sheet; };
-		if (m_view && shows(m_view))
-			return m_view;
-		for (SheetView* view : m_views)
-			if (shows(view))
+		// A view at the same instance path first; else one of the same sheet moves to the path.
+		for (const bool samePath : { true, false })
+		{
+			const auto shows = [&block, sheet, &path, samePath](const SheetView* view) {
+				return view->block() == block && view->sheet() == sheet && (!samePath || view->instancePath() == path);
+			};
+			SheetView* found = m_view && shows(m_view) ? m_view : nullptr;
+			for (SheetView* view : m_views)
+				if (!found && shows(view))
+					found = view;
+			if (!found)
+				continue;
+			if (found->instancePath() != path)
 			{
-				activateView(*view);
-				return view;
+				found->setLocation(block, sheet, false, path);
+				if (found == m_view)
+					m_session->setLocation(block, sheet, path);
 			}
-		SheetView* view = addView(block, sheet, nullptr);
+			if (found != m_view)
+				activateView(*found);
+			return found;
+		}
+		SheetView* view = addView(block, sheet, nullptr, path);
 		updateTabs();
 		activateView(*view);
 		return view;
@@ -1056,8 +1070,9 @@ namespace CircuitSimulator
 			return;
 		}
 		// Undo and redo (later also view.open) move the session: show the place they moved to.
-		if (!context.block.isNull() && context.project.definition(context.block) && (m_view->block() != context.block || m_view->sheet() != context.sheet))
-			showLocation(context.block, context.sheet);
+		if (!context.block.isNull() && context.project.definition(context.block)
+			&& (m_view->block() != context.block || m_view->sheet() != context.sheet || m_view->instancePath() != context.instancePath))
+			showLocation(context.block, context.sheet, context.instancePath);
 	}
 
 	void MainWindow::resetViews()
@@ -1067,7 +1082,7 @@ namespace CircuitSimulator
 		m_tabsProject = context.project.id;
 		// The first view goes to the new project's location before it becomes current (and writes it back).
 		SheetView* first = m_views.front();
-		first->setLocation(context.block, context.sheet, false);
+		first->setLocation(context.block, context.sheet, false, context.instancePath);
 		setCurrentView(first);
 		while (m_views.size() > 1)
 			closeView(m_views.back());

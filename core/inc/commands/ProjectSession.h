@@ -47,12 +47,13 @@ namespace CircuitSimulator
 			emit selectionChanged();
 		}
 		void setCursor(const QPoint& cursor) { m_context.cursor = cursor; }
-		// Set by the focused view when it becomes the focused one (05 section 5): the block and sheet it shows. Emits
-		// nothing (locationChanged is for moves the session makes itself).
-		void setLocation(const QUuid& block, Id sheet)
+		// Set by the focused view when it becomes the focused one (05 section 5): the block, sheet and instance path it
+		// shows. Emits nothing (locationChanged is for moves the session makes itself).
+		void setLocation(const QUuid& block, Id sheet, const InstancePath& path = {})
 		{
 			m_context.block = block;
 			m_context.sheet = sheet;
+			m_context.instancePath = path;
 		}
 		// A library source edit.place embeds missing definitions from (searched in the order added).
 		void addLibrary(const Project& library) { m_context.libraries.push_back(library); }
@@ -113,4 +114,15 @@ namespace CircuitSimulator
 		bool m_threaded = false;
 		std::shared_ptr<FrameRelay> m_relay;	// of the current runner; null while editing
 	};
+
+	// The block reached by walking the block instances `path` down from the block `from`; null when an id is not a
+	// block instance of the block it is looked up in. An empty path gives `from`.
+	CIRCUIT_SIMULATOR_API QUuid blockAtPath(const Project& project, const QUuid& from, const InstancePath& path);
+
+	// Per-instance live view (T-070, 03 section 6): the path in the running model's frames of `block` shown at `path`
+	// (block instances from the project's root, as CommandContext::instancePath). nullopt while not simulating, and
+	// when the view shows no instance of the simulated tree (a definition opened without an instance). With a block
+	// simulated standalone (sim.start {root}), the part of `path` below an instance of that block counts, and the
+	// simulated block itself has the empty path whatever `path` is.
+	CIRCUIT_SIMULATOR_API std::optional<InstancePath> livePath(const CommandContext& context, const QUuid& block, const InstancePath& path);
 }

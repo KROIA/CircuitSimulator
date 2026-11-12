@@ -10,11 +10,12 @@
 #include <QPointF>
 #include <QStringList>
 #include <map>
+#include <optional>
 
 namespace CircuitSimulator
 {
-	// Mouse (left button, on a part of the shown root block): every action whose binding (the instance's, else the
-	// definition's default) has a mouse source is sent as sim.input, target `#<instance>.<action>`.
+	// Mouse (left button, on a part of the shown block instance): every action whose binding (the instance's, else the
+	// definition's default) has a mouse source is sent as sim.input, target `#<instance>.<action>` (`#<block instance>/` per level before it).
 	//   Hold: true on press, false on release (wherever the mouse is then). Shift+press locks it: it stays on after
 	//   the release until the next press anywhere, which releases every locked action (lock-press, D5). A press on a
 	//   part that was locked only releases it.
@@ -29,7 +30,9 @@ namespace CircuitSimulator
 	// goes on to the window's shortcuts (Space, F, C, ...).
 	// Hover: the tooltip probes the point (probe()): a pin's net potential (magnitude, phase, label) and current, a
 	// wire's net potential, a part's signals.
-	// In edit mode, and on a block other than the project's root (v0), it takes nothing.
+	// Double click (T-070) on a block instance pushes the view into it (SheetView::openInstance); hover and operating
+	// use the view's instance path (livePath), so a view of A1/A3 operates and probes the parts of that instance.
+	// In edit mode, and on a view that shows no instance of the simulated tree (livePath is nullopt), it takes nothing.
 	class CIRCUIT_SIMULATOR_API OperateTool : public SheetTool
 	{
 		Q_DECLARE_TR_FUNCTIONS(CircuitSimulator::OperateTool)
@@ -40,6 +43,7 @@ namespace CircuitSimulator
 		bool mousePress(SheetView& view, QMouseEvent* event) override;
 		bool mouseMove(SheetView& view, QMouseEvent* event) override;
 		bool mouseRelease(SheetView& view, QMouseEvent* event) override;
+		bool mouseDoubleClick(SheetView& view, QMouseEvent* event) override;
 		bool keyPress(SheetView& view, QKeyEvent* event) override;
 		bool keyRelease(SheetView& view, QKeyEvent* event) override;
 		bool shortcutOverride(SheetView& view, QKeyEvent* event) override;
@@ -60,6 +64,8 @@ namespace CircuitSimulator
 			bool toggle = false;
 		};
 		std::vector<KeyAction> keyActions(const QKeyEvent* event) const;
+		// The view's path in the running model (livePath); nullopt while editing or without an instance.
+		std::optional<InstancePath> livePathOf(const SheetView& view) const;
 		bool simulatingOn(const SheetView& view) const;
 		void release(QStringList& targets);
 		void releaseHeld();

@@ -22,7 +22,10 @@ class QTreeWidget;
 namespace CircuitSimulator
 {
 	// Sources: the part definitions of the session's project ("This project") and of its libraries (the shipped
-	// standard library). The tree has one top item per source with one child per category; selecting an item
+	// standard library). "This project" also lists the project's block definitions except the root (T-070), after
+	// its parts under the category "Blocks" (kCategoryRole "@blocks"), drawn from their appearance with the project
+	// as the thumbnail's source; a click arms the place tool with the block like with a part. A changed block draws
+	// its thumbnail again. The tree has one top item per source with one child per category; selecting an item
 	// narrows the list to it. Without a selection the list shows every part once (a project part with the id of a
 	// library part only under its library). The search field narrows further: every word must be found in the part's
 	// name (UI language or English) or category name, or equal its tag letter (case-insensitive). Tree items without a

@@ -47,11 +47,43 @@ namespace CircuitSimulator
 			}
 		};
 
+		// The category of a list entry: a part's own; the project's blocks have one of their own (T-070).
+		const QString kBlockCategory = QStringLiteral("@blocks");
+
+		QString categoryOf(const Definition& definition)
+		{
+			return definition.kind() == Definition::Kind::Block ? kBlockCategory : definition.category;
+		}
+
+		QString categoryName(const Definition& definition, const QString& language)
+		{
+			if (definition.kind() == Definition::Kind::Block)
+				return language == QLatin1String("en") ? QStringLiteral("Blocks") : LibraryPanel::tr("Blocks");
+			return localized(definition.categoryName, language);
+		}
+
+		// The entries of a source: its parts (Insert-tab order); for the project also its blocks except the root, by name.
+		std::vector<const Definition*> entriesOf(const Project& project, bool withBlocks)
+		{
+			std::vector<const Definition*> entries = PlaceTool::sortedParts(project);
+			if (!withBlocks)
+				return entries;
+			std::vector<const Definition*> blocks;
+			for (const auto& entry : project.definitions())
+				if (entry.second.kind() == Definition::Kind::Block && entry.first != project.root)
+					blocks.push_back(&entry.second);
+			const QString shown = uiLanguage();
+			std::stable_sort(blocks.begin(), blocks.end(),
+							 [&shown](const Definition* a, const Definition* b) { return localized(a->name, shown) < localized(b->name, shown); });
+			entries.insert(entries.end(), blocks.begin(), blocks.end());
+			return entries;
+		}
+
 		// Every word of `query` is in the name or category name, or is the tag letter.
 		bool matches(const Definition& part, const QStringList& words, const QString& shown)
 		{
 			const QString name = localized(part.name, shown) + QLatin1Char(' ') + localized(part.name, QStringLiteral("en"));
-			const QString category = localized(part.categoryName, shown) + QLatin1Char(' ') + localized(part.categoryName, QStringLiteral("en"));
+			const QString category = categoryName(part, shown) + QLatin1Char(' ') + categoryName(part, QStringLiteral("en"));
 			for (const QString& word : words)
 				if (!name.contains(word, Qt::CaseInsensitive) && !category.contains(word, Qt::CaseInsensitive)
 					&& part.tagLetter.compare(word, Qt::CaseInsensitive) != 0)
@@ -102,7 +134,17 @@ namespace CircuitSimulator
 		// The part shortcuts in the tooltips follow the settings (T-052).
 		connect(&AppSettingsStore::instance(), &AppSettingsStore::partShortcutChanged, this, [this]() { updateTooltips(); });
 		ProjectSession& session = m_hub.session();
-		connect(&session, &ProjectSession::documentChanged, this, [this]() { rebuildIfPartsChanged(); });
+		connect(&session, &ProjectSession::documentChanged, this, [this](const QList<QUuid>& definitions) {
+			// A changed block draws its thumbnail again (its ports and appearance may have changed).
+			bool blockChanged = false;
+			for (const QUuid& id : definitions)
+				if (const Definition* changed = m_hub.session().context().project.definition(id); changed && changed->kind() == Definition::Kind::Block)
+					blockChanged = m_icons.erase(id) > 0 || blockChanged;
+			if (blockChanged)
+				refresh();
+			else
+				rebuildIfPartsChanged();
+		});
 		connect(&m_hub, &ActionHub::commandSucceeded, this, [this](const QString& id, const QVariantMap& arguments) {
 			if (id != QLatin1String("edit.place"))
 				return;
@@ -157,7 +199,11 @@ namespace CircuitSimulator
 	{
 		auto found = m_icons.find(definition.id());
 		if (found == m_icons.end())
-			found = m_icons.emplace(definition.id(), PlaceTool::partIcon(definition, m_theme, 2 * kThumbnailPixels)).first;
+		{
+			// A block is listed from the project only; the project supplies the Port parts its pins come from.
+			const Project* source = definition.kind() == Definition::Kind::Block ? &m_hub.session().context().project : nullptr;
+			found = m_icons.emplace(definition.id(), PlaceTool::partIcon(definition, m_theme, 2 * kThumbnailPixels, source)).first;
+		}
 		return found->second;
 	}
 
@@ -212,7 +258,7 @@ namespace CircuitSimulator
 		const CommandContext& context = m_hub.session().context();
 		const QString shown = uiLanguage();
 		m_projectParts.clear();
-		for (const Definition* part : PlaceTool::sortedParts(context.project))
+		for (const Definition* part : entriesOf(context.project, true))
 			m_projectParts.push_back(part->id());
 
 		QString selectedSource;	// keeps the tree selection across the rebuild
@@ -228,14 +274,14 @@ namespace CircuitSimulator
 			top->setData(0, kSourceRole, source);
 			top->setData(0, kCategoryRole, QString());
 			std::map<QString, QTreeWidgetItem*> categories;
-			for (const Definition* part : PlaceTool::sortedParts(project))
+			for (const Definition* part : entriesOf(project, source == kProjectSource))
 			{
-				QTreeWidgetItem*& category = categories[part->category];
+				QTreeWidgetItem*& category = categories[categoryOf(*part)];
 				if (!category)
 				{
-					category = new QTreeWidgetItem(top, { localized(part->categoryName, shown) });
+					category = new QTreeWidgetItem(top, { categoryName(*part, shown) });
 					category->setData(0, kSourceRole, source);
-					category->setData(0, kCategoryRole, part->category);
+					category->setData(0, kCategoryRole, categoryOf(*part));
 				}
 				QListWidgetItem* item = new QListWidgetItem(iconOf(*part), localized(part->name, shown), m_list);
 				item->setData(kDefinitionRole, idText(part->id()));
@@ -258,7 +304,7 @@ namespace CircuitSimulator
 	void LibraryPanel::rebuildIfPartsChanged()
 	{
 		std::vector<QUuid> parts;
-		for (const Definition* part : PlaceTool::sortedParts(m_hub.session().context().project))
+		for (const Definition* part : entriesOf(m_hub.session().context().project, true))
 			parts.push_back(part->id());
 		if (parts != m_projectParts)
 			refresh();
@@ -283,11 +329,11 @@ namespace CircuitSimulator
 			const Definition* part = definitionOf(source, id);
 			const bool found = part && matches(*part, words, shown);
 			if (found)
-				shownCategories.insert({ source, part->category });
+				shownCategories.insert({ source, categoryOf(*part) });
 			bool visible = found;
 			if (selected)
 				visible = visible && source == selected->data(0, kSourceRole).toInt()
-						  && (selected->data(0, kCategoryRole).toString().isEmpty() || part->category == selected->data(0, kCategoryRole).toString());
+						  && (selected->data(0, kCategoryRole).toString().isEmpty() || categoryOf(*part) == selected->data(0, kCategoryRole).toString());
 			else if (source == kProjectSource)
 				visible = visible && !inLibraries.count(id);
 			item->setHidden(!visible);
@@ -359,7 +405,7 @@ namespace CircuitSimulator
 			if (!part)
 				continue;
 			action->setText(localized(part->name, shown));
-			action->setIcon(PlaceTool::partIcon(*part, m_theme));
+			action->setIcon(PlaceTool::partIcon(*part, m_theme, PlaceTool::kThumbnailPixels, part->kind() == Definition::Kind::Block ? &context.project : nullptr));
 			action->setToolTip(tr("Place: %1").arg(action->text()));
 			action->setStatusTip(action->toolTip());
 		}

@@ -7,6 +7,7 @@
 #include "ui/Translations.h"
 #include <QDropEvent>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
@@ -30,6 +31,7 @@ namespace CircuitSimulator
 		constexpr double kAttentionBoxPixels = 3;		// pen of a pulsing part's box
 		constexpr double kAttentionMargin = 0.3;		// grid units around a pulsing part's box
 		const double kTwoPi = 2 * std::acos(-1.0);
+		constexpr int kBreadcrumbMargin = 6;			// px from the view's top-left corner
 
 		QPoint nearestGrid(const QPointF& grid)
 		{
@@ -113,6 +115,7 @@ namespace CircuitSimulator
 		m_project = project;
 		m_block = block;
 		m_sheet = sheet;
+		m_instancePath.clear();
 		m_frame.reset();
 		m_animation.clear();
 		m_animatedBlock = QUuid();
@@ -125,27 +128,138 @@ namespace CircuitSimulator
 		m_project = session ? &session->context().project : nullptr;
 		m_block = block;
 		m_sheet = sheet;
+		m_instancePath.clear();
 		m_selection.clear();
 		m_frame.reset();
 		m_animation.clear();
 		m_animatedBlock = QUuid();
+		updateBreadcrumb();
 		requestFit();
 	}
 
-	void SheetView::setLocation(const QUuid& block, Id sheet, bool fit)
+	void SheetView::setLocation(const QUuid& block, Id sheet, bool fit, const InstancePath& path)
 	{
 		m_selection.clear();
-		if (block != m_block || sheet != m_sheet)
+		const bool moved = block != m_block || sheet != m_sheet || path != m_instancePath;
+		m_block = block;
+		m_sheet = sheet;
+		m_instancePath = path;
+		if (moved)
 		{
 			m_frame.reset();
 			m_animation.clear();
 			m_animatedBlock = QUuid();
+			refreshFrame();
+			updateBreadcrumb();
 		}
-		m_block = block;
-		m_sheet = sheet;
 		if (fit)
 			requestFit();
 		update();
+		if (moved)
+			emit locationMoved();
+	}
+
+	InstancePath SheetView::instancePath() const
+	{
+		return m_block.isNull() && m_session ? m_session->context().instancePath : m_instancePath;
+	}
+
+	void SheetView::moveTo(const QUuid& block, Id sheet, const InstancePath& path)
+	{
+		setLocation(block, sheet, true, path);
+		if (m_current && m_session)
+		{
+			m_session->setLocation(block, sheet, path);
+			m_session->setSelection({});
+		}
+	}
+
+	bool SheetView::openInstance(Id instance)
+	{
+		const Definition* definition = blockDefinition();
+		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
+		const Instance* placed = shown ? instanceOn(*shown, instance) : nullptr;
+		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
+		if (!inner || inner->kind() != Definition::Kind::Block || inner->sheets().empty())
+			return false;
+		InstancePath path = instancePath();
+		path.push_back(instance);
+		moveTo(inner->id(), inner->sheets().front().id(), path);
+		return true;
+	}
+
+	bool SheetView::openParent()
+	{
+		InstancePath path = instancePath();
+		if (path.empty() || !m_project)
+			return false;
+		const Id instance = path.back();
+		path.pop_back();
+		const Definition* parent = m_project->definition(blockAtPath(*m_project, m_project->root, path));
+		if (!parent || parent->sheets().empty())
+			return false;
+		Id holder = parent->sheets().front().id();	// the sheet that holds the instance
+		for (const Sheet& candidate : parent->sheets())
+			if (instanceOn(candidate, instance))
+				holder = candidate.id();
+		moveTo(parent->id(), holder, path);
+		return true;
+	}
+
+	void SheetView::refreshFrame()
+	{
+		const SimulationRunner* runner = m_session ? m_session->context().runner.get() : nullptr;
+		showFrame(runner ? runner->frame() : nullptr);
+	}
+
+	void SheetView::showFrame(std::shared_ptr<const Frame> frame)
+	{
+		const std::optional<InstancePath> path = frame && m_session ? livePath(m_session->context(), block(), instancePath()) : std::nullopt;
+		if (path)
+			setFrame(std::move(frame), *path);
+		else
+			setFrame(nullptr, m_blockPath);
+	}
+
+	void SheetView::updateBreadcrumb()
+	{
+		const InstancePath path = instancePath();
+		if (path.empty() || !m_project)
+		{
+			if (m_breadcrumb)
+				m_breadcrumb->hide();
+			return;
+		}
+		if (!m_breadcrumb)
+		{
+			m_breadcrumb = new QLabel(this);
+			m_breadcrumb->setObjectName(objectName() + QStringLiteral(".breadcrumb"));
+			m_breadcrumb->setAutoFillBackground(true);
+			m_breadcrumb->setAttribute(Qt::WA_TransparentForMouseEvents);	// clicks belong to the tool
+			m_breadcrumb->setMargin(3);
+			m_breadcrumb->move(kBreadcrumbMargin, kBreadcrumbMargin);
+		}
+		const QString language = uiLanguage();
+		const Definition* root = m_project->definition(m_project->root);
+		const QString rootName = root ? localized(root->name, language) : QString();
+		QStringList levels{ rootName.isEmpty() ? tr("Root") : rootName };
+		QUuid at = m_project->root;
+		for (Id id : path)
+		{
+			const Definition* block = m_project->definition(at);
+			const Instance* instance = block ? block->instance(id) : nullptr;
+			const Definition* inner = instance ? m_project->definition(instance->definition) : nullptr;
+			if (!inner)
+				break;
+			const Device* device = block->device(instance->device());
+			const QString tag = device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(id);
+			levels.append(tag + QLatin1Char(' ') + localized(inner->name, language));
+			at = inner->id();
+		}
+		m_breadcrumb->setText(levels.join(QStringLiteral(" ") + QChar(0x203A) + QStringLiteral(" ")));
+		m_breadcrumb->adjustSize();
+		m_breadcrumb->show();
+		m_breadcrumb->raise();
 	}
 
 	void SheetView::setCurrent(bool current)
@@ -162,7 +276,7 @@ namespace CircuitSimulator
 											 [definition](Id id) { return !definition || (!definition->instance(id) && !definition->wire(id)); }),
 							  m_selection.end());
 			if (!m_block.isNull())
-				m_session->setLocation(m_block, m_sheet);
+				m_session->setLocation(m_block, m_sheet, m_instancePath);
 			m_session->setCursor(m_cursorGrid);
 			m_session->setSelection(m_selection);
 		}
@@ -200,7 +314,7 @@ namespace CircuitSimulator
 											}
 										}));
 		m_connections.push_back(connect(session, &ProjectSession::framePublished, this,
-										[this](const std::shared_ptr<const Frame>& frame) { setFrame(frame, m_blockPath); }));
+										[this](const std::shared_ptr<const Frame>& frame) { showFrame(frame); }));
 		m_connections.push_back(connect(session, &ProjectSession::modeChanged, this, [this](bool simulating)
 										{
 											if (!simulating)
@@ -742,6 +856,13 @@ namespace CircuitSimulator
 	{
 		if (m_tool->keyPress(*this, event) || cursorKeyPress(event))
 			return;
+		// Esc while simulating pops out of a block instance (T-070; T-075 brings the full Esc chain and Alt+Up).
+		if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier && m_session && m_session->context().simulating()
+			&& openParent())
+		{
+			event->accept();
+			return;
+		}
 		if (event->key() == Qt::Key_F && event->modifiers() == Qt::NoModifier)
 		{
 			fit();

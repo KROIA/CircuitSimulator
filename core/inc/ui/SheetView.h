@@ -16,6 +16,7 @@
 #include <functional>
 #include <optional>
 
+class QLabel;
 class QTimer;
 
 namespace CircuitSimulator
@@ -44,6 +45,14 @@ namespace CircuitSimulator
 	// current view (setCurrent, the focused or last focused one; a lone view is current) writes the session's
 	// context: on becoming current its block, sheet, selection and cursor, afterwards the cursor as the mouse moves
 	// and the selection the session reports while the session is at the view's location.
+	// Per-instance live view (T-070, 03 section 6): a view's location also has an instance path (block instances from
+	// the project's root, as CommandContext::instancePath); the current view writes it into the session's context too.
+	// With a session the view shows the session's frames at livePath() of its location, so views of different
+	// instances of one definition show their own values; a view of a definition without an instance of the simulated
+	// tree shows no frame. openInstance() pushes into a block instance of the shown sheet (the operate tool's double
+	// click), openParent() pops back out (Esc while simulating). While the path is not empty a breadcrumb label
+	// "sheetView.<n>.breadcrumb" in the top-left corner shows it: the root's name, then per level the instance's tag
+	// and its definition's name ("Main > A1 Light > A3 Stage"). Temporary until T-075's breadcrumb and history.
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -72,9 +81,18 @@ namespace CircuitSimulator
 		// Shows the session's project and repaints on documentChanged and framePublished; the frame is dropped when
 		// the simulation stops. A null `block` follows the session's current block and sheet. Fits the sheet.
 		void setSession(ProjectSession* session, const QUuid& block = {}, Id sheet = 0);
-		// Shows `sheet` of `block` of the session's project (a null block follows the session again). Drops the view's own
-		// selection, and the frame when the location changes; fits the sheet when `fit` is set.
-		void setLocation(const QUuid& block, Id sheet, bool fit);
+		// Shows `sheet` of `block` of the session's project at instance `path` (a null block follows the session again).
+		// Drops the view's own selection, and when the location changes the frame (then shows the session's latest
+		// frame at the new location); fits the sheet when `fit` is set. Emits locationMoved when the location changed.
+		void setLocation(const QUuid& block, Id sheet, bool fit, const InstancePath& path = {});
+		// Pushes into the block instance `instance` of the shown sheet: its definition's first sheet at the path one
+		// level deeper. False (nothing changes) when `instance` is no block instance of the shown sheet.
+		bool openInstance(Id instance);
+		// Pops out one level: the sheet of the parent block that holds the instance, at the path one level up. False at
+		// the top (an empty path).
+		bool openParent();
+		// The block instances from the project's root down to the shown instance of block(); empty for the root.
+		InstancePath instancePath() const;
 		// The current view writes the session's context (see above). Becoming current writes the view's block,
 		// sheet, selection and cursor into it.
 		void setCurrent(bool current);
@@ -89,6 +107,10 @@ namespace CircuitSimulator
 		void setFrame(std::shared_ptr<const Frame> frame, const InstancePath& blockPath = {});
 		// The frame shown; null in edit mode.
 		const std::shared_ptr<const Frame>& frame() const { return m_frame; }
+		// The instance path of the shown block in the frame's model (setFrame).
+		const InstancePath& framePath() const { return m_blockPath; }
+		// Shows the latest frame of the session's simulation at the view's location (none while editing).
+		void refreshFrame();
 		// Test hook: the animation values the view draws (empty in edit mode).
 		const AnimationState& animation() const { return m_animation; }
 		void setTheme(Theme::Kind theme);
@@ -165,6 +187,8 @@ namespace CircuitSimulator
 		void elementActivated(Id element);
 		// A part was dropped on the view (kDefinitionMimeType); the main window places it there.
 		void definitionDropped(const QString& definition, const QPoint& grid);
+		// The view's block, sheet or instance path changed (setLocation, openInstance, openParent).
+		void locationMoved();
 
 	protected:
 		bool event(QEvent* event) override;	// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride)
@@ -199,14 +223,21 @@ namespace CircuitSimulator
 		void releaseCursorKey();
 		bool acceptsDrop(const QDropEvent* event) const;
 		void paintAttention(QPainter& painter, const Theme& theme) const;
+		// The frame at the view's live path, or none (livePath).
+		void showFrame(std::shared_ptr<const Frame> frame);
+		// Moves to (block, sheet, path); as the current view also the session's location, with an empty selection.
+		void moveTo(const QUuid& block, Id sheet, const InstancePath& path);
+		void updateBreadcrumb();
 
 		SheetTool m_defaultTool;
 		SheetTool* m_tool = &m_defaultTool;
 		QPointer<ProjectSession> m_session;
 		std::vector<QMetaObject::Connection> m_connections;
 		const Project* m_project = nullptr;
-		QUuid m_block;	// null with a session: the session's current block and sheet
+		QUuid m_block;	// null with a session: the session's current block, sheet and instance path
 		Id m_sheet = 0;
+		InstancePath m_instancePath;
+		QLabel* m_breadcrumb = nullptr;
 		bool m_current = true;
 		std::vector<Id> m_selection;	// kept while not sharing the session's (sharesSelection)
 		std::shared_ptr<const Frame> m_frame;

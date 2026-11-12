@@ -43,3 +43,4 @@
 #include "tests/TST_symbolRender.h"
 #include "tests/TST_symbols.h"
 #include "tests/TST_translations.h"
+#include "tests/TST_nestedSlice.h"

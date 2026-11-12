@@ -111,9 +111,10 @@ namespace CircuitSimulator
 		const std::vector<SheetView*>& sheetViews() const { return m_views; }
 		// The inner main window holding the sheet tabs.
 		QMainWindow& sheetArea() { return *m_sheetArea; }
-		// Shows `sheet` of `block`: makes the view that shows it current (raising its tab), else opens it in a new
+		// Shows `sheet` of `block` at instance `path`: makes the view that shows it current (raising its tab; a view of the
+		// same sheet at another path moves to `path`), else opens it in a new
 		// tab beside the current one. Returns that view.
-		SheetView* showLocation(const QUuid& block, Id sheet);
+		SheetView* showLocation(const QUuid& block, Id sheet, const InstancePath& path = {});
 		// Raises the tab of `view`, makes it current and gives it the focus.
 		void activateView(SheetView& view);
 		ActionHub& actionHub() { return *m_hub; }
@@ -148,7 +149,7 @@ namespace CircuitSimulator
 		void addWindowCommands();
 		void addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area);
 		// Sheet tabs: a new view (tabbed with the current one, or beside `splitFrom`); closing; the current view.
-		SheetView* addView(const QUuid& block, Id sheet, SheetView* splitFrom);
+		SheetView* addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path = {});
 		bool closeView(SheetView* view);
 		void setCurrentView(SheetView* view);
 		QDockWidget* dockOf(const SheetView* view) const;

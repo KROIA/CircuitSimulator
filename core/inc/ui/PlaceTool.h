@@ -34,7 +34,8 @@ namespace CircuitSimulator
 		explicit PlaceTool(ActionHub& hub);
 
 		// Arms the tool with a definition of the session's project, else of one of its libraries, given by id or
-		// English name (as edit.place takes it). Keeps the ghost's rotation. False when there is no such definition.
+		// English name (as edit.place takes it): a part, or a block other than the root (T-070). Keeps the ghost's
+		// rotation. False when there is no such definition.
 		bool setDefinition(const QString& definition);
 		QUuid definition() const { return m_definition; }
 		// Rotation of the ghost and of the next part, in degrees clockwise.
@@ -76,8 +77,9 @@ namespace CircuitSimulator
 		static std::vector<PartAction> createPartActions(ActionHub& hub, const Project& library, QObject* parent);
 		// The part definitions of `project` in Insert-tab order (see createPartActions).
 		static std::vector<const Definition*> sortedParts(const Project& project);
-		// A thumbnail of the part's symbol in `theme` (renderThumbnail), `pixels` square.
-		static QIcon partIcon(const Definition& part, Theme::Kind theme, int pixels = kThumbnailPixels);
+		// A thumbnail of the part's symbol in `theme` (renderThumbnail), `pixels` square. A block needs `source`, the project or
+		// library it is listed from, for its pins (T-070).
+		static QIcon partIcon(const Definition& part, Theme::Kind theme, int pixels = kThumbnailPixels, const Project* source = nullptr);
 		// Draws the icons of part actions (createPartActions) again in `theme`, e.g. after a theme switch (T-044).
 		static void setPartIcons(const std::vector<PartAction>& actions, const Project& library, Theme::Kind theme);
 		static constexpr int kThumbnailPixels = 64;	// icon source; the ribbon scales it down

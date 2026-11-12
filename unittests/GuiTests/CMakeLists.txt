@@ -45,6 +45,8 @@ FetchContent_GetProperties(UnitTest SOURCE_DIR _unitTestDir)
 include_directories("${_unitTestDir}/core/inc/gui")
 list(APPEND ADDITONAL_SOURCES "${_unitTestDir}/core/src/gui/UnitTest_Gui.cpp")
 add_compile_definitions(UNITTEST_GUI_ENABLED)
+## Project files shared with CoreTests (unittests/fixtures).
+add_compile_definitions(CS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../fixtures")
 ## All test headers compile into main.cpp, one object file: it needs more sections than the MSVC default.
 if(MSVC)
     add_compile_options(/bigobj)

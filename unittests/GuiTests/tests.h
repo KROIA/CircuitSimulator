@@ -28,3 +28,4 @@
 #include "tests/TST_motorAnimation.h"
 #include "tests/TST_appArguments.h"
 #include "tests/TST_sheetTabs.h"
+#include "tests/TST_nestedSlice.h"

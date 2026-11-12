@@ -109,7 +109,8 @@ namespace CircuitSimulator
 	bool PlaceTool::setDefinition(const QString& definition)
 	{
 		const Definition* found = findDefinition(definition);
-		if (!found || found->kind() != Definition::Kind::Part)
+		if (!found || (found->kind() != Definition::Kind::Part && found->kind() != Definition::Kind::Block)
+			|| found->id() == m_hub.session().context().project.root)
 			return false;
 		m_definition = found->id();
 		m_name = localized(found->name, uiLanguage());
@@ -121,6 +122,12 @@ namespace CircuitSimulator
 	{
 		m_ghost = Project();
 		m_ghost.addDefinition(definition);
+		// A block's symbol needs the definitions its sheets use (its Port parts give the pins).
+		for (const Sheet& sheet : definition.sheets())
+			for (const Instance& inner : sheet.instances())
+				if (!m_ghost.definition(inner.definition))
+					if (const Definition* used = findDefinition(inner.definition.toString(QUuid::WithoutBraces)))
+						m_ghost.addDefinition(*used);
 		Definition block(Definition::Kind::Block);
 		m_ghostSheet = block.addSheet(QStringLiteral("ghost"));
 		Instance instance;
@@ -292,9 +299,9 @@ namespace CircuitSimulator
 		return parts;
 	}
 
-	QIcon PlaceTool::partIcon(const Definition& part, Theme::Kind theme, int pixels)
+	QIcon PlaceTool::partIcon(const Definition& part, Theme::Kind theme, int pixels, const Project* source)
 	{
-		return QIcon(QPixmap::fromImage(renderThumbnail(part, QSize(pixels, pixels), Theme::get(theme))));
+		return QIcon(QPixmap::fromImage(renderThumbnail(part, QSize(pixels, pixels), Theme::get(theme), QStringLiteral("IEC"), source, uiLanguage())));
 	}
 
 	void PlaceTool::setPartIcons(const std::vector<PartAction>& actions, const Project& library, Theme::Kind theme)

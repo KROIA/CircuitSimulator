@@ -141,6 +141,7 @@ namespace CircuitSimulator
 		std::vector<Entry> entries;
 
 		// The texts in words (updateLiveTexts).
+		InstancePath path;	// of the block holding the instance, in the frame's model
 		Id instance = 0;
 		int component = -1;				// in model->components
 		QPointer<QFormLayout> form;
@@ -868,8 +869,9 @@ namespace CircuitSimulator
 		std::shared_ptr<const Frame> frame = m_frame;
 		if (!frame && m_session.context().runner)
 			frame = m_session.context().runner->frame();
-		// The view shows the root block; deeper blocks come with M3.
-		if (!definition || m_session.context().block != project.root)
+		// The current view's instance of its block (T-070); none for a definition opened without an instance.
+		const std::optional<InstancePath> path = livePath(m_session.context(), m_session.context().block, m_session.context().instancePath);
+		if (!definition || !path)
 			return;
 		if (!frame || !frame->model)
 		{
@@ -880,8 +882,11 @@ namespace CircuitSimulator
 		m_live = std::make_unique<Live>();
 		m_live->model = frame->model;
 		form->addRow(sectionLabel(tr("Live values"), parent));
+		m_live->path = *path;
 		m_live->instance = instance.id();
-		m_live->component = frame->model->component({ instance.id() });
+		InstancePath component = *path;
+		component.push_back(instance.id());
+		m_live->component = frame->model->component(component);
 		m_live->form = form;
 		const auto addText = [&](const char* name, const QString& label) {
 			QLabel* text = new QLabel(parent);
@@ -904,10 +909,11 @@ namespace CircuitSimulator
 				m_live->timer = addText("timer", tr("Timer"));
 		}
 		m_live->warning = addText("warning", tr("Warning"));
-		const auto addEntry = [&](const SignalRef& ref, const QString& name, const QString& label, bool potential) {
+		const auto addEntry = [&](SignalRef ref, const QString& name, const QString& label, bool potential) {
 			QLabel* value = new QLabel(parent);
 			value->setObjectName(name);
 			form->addRow(label, value);
+			ref.path = m_live->path;
 			m_live->entries.push_back({ ref, value, potential });
 		};
 		if (const QStringList* signalNames = behaviourSignals(definition->behaviour))
@@ -958,6 +964,7 @@ namespace CircuitSimulator
 		const auto signal = [&](const QString& name) {
 			SignalRef ref;
 			ref.kind = SignalRef::Kind::Signal;
+			ref.path = live.path;
 			ref.instance = live.instance;
 			ref.name = name;
 			return m_frame->value(ref).value_or(SignalValue());
@@ -1033,7 +1040,7 @@ namespace CircuitSimulator
 			QStringList warnings;
 			for (const Diagnostic& diagnostic : m_frame->active)
 				for (const Diagnostic::Location& location : diagnostic.locations)
-					if (location.element == live.instance && location.instancePath.empty())
+					if (location.element == live.instance && location.instancePath == live.path)
 					{
 						warnings.append(QString(QChar(0x26A0)) + QLatin1Char(' ') + MessagesPanel::messageText(diagnostic, false));
 						break;
