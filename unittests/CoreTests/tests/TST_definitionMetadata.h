@@ -1,0 +1,288 @@
+// @file TST_definitionMetadata.h
+// @brief Tests of the UI metadata of definitions (T-034): parseQuantity, localized texts, the metadata in the file
+// and the standard library, file.updateDefinitions, and the examples' parts against the library.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include "tests/TST_file.h"
+#include "tests/TST_library.h"
+#include <cmath>
+
+class TST_definitionMetadata : public UnitTest::Test
+{
+	TEST_CLASS(TST_definitionMetadata)
+public:
+	TST_definitionMetadata()
+		: Test("TST_definitionMetadata")
+	{
+		ADD_TEST(TST_definitionMetadata::parseQuantityAccepts);
+		ADD_TEST(TST_definitionMetadata::parseQuantityRefuses);
+		ADD_TEST(TST_definitionMetadata::localizedFallsBackToEnglish);
+		ADD_TEST(TST_definitionMetadata::fileWithoutMetadataLoads);
+		ADD_TEST(TST_definitionMetadata::libraryHasMetadata);
+		ADD_TEST(TST_definitionMetadata::updateDefinitionsReplacesById);
+		ADD_TEST(TST_definitionMetadata::examplePartsEqualLibrary);
+	}
+
+private:
+	static QString micro() { return QString(QChar(0x00B5)); }
+
+	TEST_FUNCTION(parseQuantityAccepts)
+	{
+		TEST_START;
+		using CircuitSimulator::parseQuantity;
+
+		struct Case
+		{
+			QString text;
+			QString unit;
+			double expected;
+		};
+		const std::vector<Case> cases = {
+			{ "24", "", 24.0 },
+			{ "  24  ", "", 24.0 },
+			{ "24 V", "", 24.0 },
+			{ "24V", "V", 24.0 },
+			{ "24,5", "V", 24.5 },
+			{ "24.5 V", "V", 24.5 },
+			{ "4,7k", "", 4700.0 },
+			{ "4.7 k", "", 4700.0 },
+			{ "4,7 k" + QString(QChar(0x03A9)), "", 4700.0 },
+			{ "4,7k" + QString(QChar(0x03A9)), QString(QChar(0x03A9)), 4700.0 },
+			{ "100m", "", 0.1 },
+			{ "100 ms", "s", 0.1 },
+			{ "1 m", "m", 1.0 },	// the unit, not milli
+			{ "5 mm", "m", 0.005 },
+			{ "3,3u", "", 3.3e-6 },
+			{ "3,3" + micro() + "F", "F", 3.3e-6 },
+			{ "3,3" + QString(QChar(0x03BC)), "", 3.3e-6 },
+			{ "10n", "", 1e-8 },
+			{ "22p", "", 2.2e-11 },
+			{ "2M", "", 2e6 },
+			{ "1,5G", "", 1.5e9 },
+			{ "-12", "V", -12.0 },
+			{ "+0,5", "", 0.5 },
+			{ ",5", "", 0.5 },
+			{ "1e3", "", 1000.0 },
+			{ "2 Hz", "", 2.0 },
+			{ "50 %", "%", 50.0 },
+		};
+		std::string problems;
+		for (const Case& c : cases)
+		{
+			const std::optional<double> value = parseQuantity(c.text, c.unit);
+			if (!value || std::abs(*value - c.expected) > 1e-12 * std::max(1.0, std::abs(c.expected)))
+				problems += "\n  \"" + c.text.toStdString() + "\" unit \"" + c.unit.toStdString() + "\": got "
+					+ (value ? std::to_string(*value) : std::string("nullopt"));
+		}
+		TEST_ASSERT_M(problems.empty(), "wrong value:" + problems);
+	}
+
+	TEST_FUNCTION(parseQuantityRefuses)
+	{
+		TEST_START;
+		using CircuitSimulator::parseQuantity;
+
+		const std::vector<std::pair<QString, QString>> cases = {
+			{ "", "" }, { "   ", "" }, { "V", "V" }, { "k", "" }, { "abc", "" }, { "1,2,3", "" }, { "1.2,3", "" },
+			{ "1 000", "" }, { "24 A", "V" }, { "24 kA", "V" }, { "24 V V", "" }, { "4,7x2", "" }, { "1e999", "" },
+			{ "12-", "" }, { "--1", "" }, { "1k5", "" },
+		};
+		std::string problems;
+		for (const auto& [text, unit] : cases)
+			if (const std::optional<double> value = parseQuantity(text, unit))
+				problems += "\n  \"" + text.toStdString() + "\" unit \"" + unit.toStdString() + "\": got " + std::to_string(*value);
+		TEST_ASSERT_M(problems.empty(), "accepted:" + problems);
+	}
+
+	TEST_FUNCTION(localizedFallsBackToEnglish)
+	{
+		TEST_START;
+		using CircuitSimulator::localized;
+
+		const CircuitSimulator::LocalizedText lamp = { { "en", "Lamp" }, { "de", "Meldeleuchte" } };
+		TEST_ASSERT(localized(lamp, "de") == "Meldeleuchte");
+		TEST_ASSERT(localized(lamp, "fr") == "Lamp");
+		TEST_ASSERT(localized({ { "de", "Nur Deutsch" } }, "fr").isEmpty());
+		TEST_ASSERT(localized({}, "en").isEmpty());
+	}
+
+	// A file written before T-034 has no label, unit, min, max, choices, category or description; it loads with
+	// them empty. Saving writes the empty metadata (and no min or max).
+	TEST_FUNCTION(fileWithoutMetadataLoads)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FileTestHelpers;
+
+		QString text = QString::fromUtf8(golden());
+		for (const char* key : { "label", "categoryName", "description" })	// the objects: one level, or nested in choices
+			text.remove(QRegularExpression(QStringLiteral("\\s*\"%1\": \\{[^{}]*\\},?").arg(QLatin1String(key))));
+		text.remove(QRegularExpression(QStringLiteral("\\s*\"choices\": \\[[^\\[\\]]*\\],?")));
+		text.remove(QRegularExpression(QStringLiteral("\\s*\"(category|unit|min|max)\": [^,\\n]*,?")));
+		// Removing a last member leaves a trailing comma before the closing brace; drop it.
+		text.replace(QRegularExpression(QStringLiteral(",(\\s*\\})")), QStringLiteral("\\1"));
+		// A placeholder instance keeps a text parameter named "label"; that one stays.
+		TEST_ASSERT_M(!text.contains("\"label\": {") && !text.contains("\"unit\"") && !text.contains("\"category"), text.toStdString());
+
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT_M(readProject(text.toUtf8(), project, error), (error.code + " " + error.arguments.join(' ')).toStdString());
+		const Definition* lamp = project.definition(kLamp);
+		TEST_ASSERT(lamp != nullptr);
+		if (!lamp)
+			return;
+		TEST_ASSERT(lamp->category.isEmpty() && lamp->categoryName.empty() && lamp->description.empty());
+		const ParameterDecl* rated = lamp->parameter("ratedVoltage");
+		TEST_ASSERT(rated && rated->label.empty() && rated->unit.isEmpty() && !rated->minimum && !rated->maximum && rated->choices.empty());
+		TEST_ASSERT(std::get<double>(rated->defaultValue) == 24.0);
+		const QByteArray written = writeProject(project);
+		TEST_ASSERT(!written.contains("\"min\"") && written.contains("\"unit\": \"\""));
+	}
+
+	// Every part of the standard library has its category, a description and labels in English and German;
+	// the rated voltages suggest 12/24/48/110/230/400 V.
+	TEST_FUNCTION(libraryHasMetadata)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		TEST_COMPARE(library.definitions().size(), std::size_t(21));
+		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
+		const std::map<QString, std::vector<const char*>> categories = {
+			{ "sources", { "grid3", "grid1", "supply", "earth" } },
+			{ "transformers", { "tr1", "tr3" } },
+			{ "manualControls", { "pb_no", "pb_nc", "sw_no", "sw_nc", "sw3" } },
+			{ "contactorsTimers", { "coil", "no", "nc", "main3", "ton", "tof" } },
+			{ "loads", { "lamp", "motor", "motor3", "motor3yd" } },
+		};
+		std::string problems;
+		std::size_t parts = 0;
+		for (const auto& [category, types] : categories)
+		{
+			LocalizedText name;
+			for (const char* type : types)
+			{
+				++parts;
+				const Definition* part = library.definition(stableId(type));
+				if (!part)
+				{
+					problems += std::string("\n  missing ") + type;
+					continue;
+				}
+				if (part->category != category)
+					problems += std::string("\n  category of ") + type;
+				if (!bothLanguages(part->categoryName) || (!name.empty() && part->categoryName != name))
+					problems += std::string("\n  category name of ") + type;
+				name = part->categoryName;
+				if (!bothLanguages(part->description))
+					problems += std::string("\n  description of ") + type;
+				for (const ParameterDecl& parameter : part->parameters)
+				{
+					if (!bothLanguages(parameter.label))
+						problems += std::string("\n  label of ") + type + "." + parameter.key.toStdString();
+					if (parameter.minimum && std::holds_alternative<double>(parameter.defaultValue) && std::get<double>(parameter.defaultValue) < *parameter.minimum)
+						problems += std::string("\n  default below min of ") + type + "." + parameter.key.toStdString();
+					for (const ParameterChoice& choice : parameter.choices)
+						if (std::holds_alternative<QString>(choice.value) && !bothLanguages(choice.label))
+							problems += std::string("\n  choice label of ") + type + "." + parameter.key.toStdString();
+				}
+				for (const ActionDecl& action : part->actions)
+					if (!bothLanguages(action.label))
+						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
+			}
+		}
+		TEST_COMPARE(parts, std::size_t(21));
+		TEST_ASSERT_M(problems.empty(), "library metadata:" + problems);
+
+		const std::vector<ParameterValue> volts = { 12.0, 24.0, 48.0, 110.0, 230.0, 400.0 };
+		for (const char* type : { "coil", "ton", "tof", "lamp", "motor" })
+		{
+			const Definition* part = library.definition(stableId(type));
+			const ParameterDecl* rated = part ? part->parameter(Keys::kRatedVoltage) : nullptr;
+			std::vector<ParameterValue> suggested;
+			for (const ParameterChoice& choice : rated ? rated->choices : std::vector<ParameterChoice>())
+				suggested.push_back(choice.value);
+			TEST_ASSERT_M(rated && rated->unit == "V" && suggested == volts, std::string("rated voltage of ") + type);
+		}
+		const Definition* ton = library.definition(stableId("ton"));
+		const ParameterDecl* preset = ton ? ton->parameter(Keys::kPreset) : nullptr;
+		TEST_ASSERT(preset && preset->unit == "s" && preset->minimum == 0.1);
+		const ParameterDecl* timing = ton ? ton->parameter(Keys::kTiming) : nullptr;
+		TEST_ASSERT(timing && timing->choices.size() == 3 && localized(timing->choices[1].label, "de") == QString::fromUtf8("Anzugsverz\xc3\xb6gert"));
+	}
+
+	TEST_FUNCTION(updateDefinitionsReplacesById)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		CommandRegistry registry;
+		addStandardCommands(registry);
+		CommandContext context;
+		const Project library = loadOrEmpty(kLibraryPath);
+		context.project = latch(library);
+		context.block = context.project.root;
+
+		// An outdated copy of the lamp and a project-own part that the library does not have.
+		Definition* lamp = context.project.definition(stableId("lamp"));
+		TEST_ASSERT(lamp != nullptr);
+		if (!lamp)
+			return;
+		lamp->parameters.front().label.clear();
+		lamp->description = { { "en", "old" } };
+		Definition own(Definition::Kind::Part);
+		own.name = { { "en", "Own part" } };
+		own.behaviour = Keys::kLoad;
+		context.project.addDefinition(own);
+
+		const CommandResult result = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", kLibraryPath } });
+		TEST_ASSERT(result.ok);
+		TEST_ASSERT(result.data.toStringList() == QStringList{ stableId("lamp").toString(QUuid::WithoutBraces) });
+		TEST_ASSERT(*context.project.definition(stableId("lamp")) == *library.definition(stableId("lamp")));
+		TEST_ASSERT(context.project.definition(own.id()) && *context.project.definition(own.id()) == own);
+		TEST_ASSERT(context.project.definition(stableId("sw3")) == nullptr);	// not used: not added
+
+		// A second run has nothing to replace; a missing library is refused with the file error.
+		TEST_ASSERT(registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", kLibraryPath } }).data.toStringList().isEmpty());
+		const CommandResult missing = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", ":/library/missing.csim" } });
+		TEST_ASSERT(!missing.ok && !missing.diagnostics.empty() && missing.diagnostics.front().code == "file.readFailed");
+	}
+
+	// The examples embed copies of library parts (they were synced with file.updateDefinitions): each copy equals the library's.
+	TEST_FUNCTION(examplePartsEqualLibrary)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		CommandRegistry registry;
+		addStandardCommands(registry);
+		for (const QString& path : { kLatchPath, kStarDeltaPath })
+		{
+			const Project example = loadOrEmpty(path);
+			std::size_t parts = 0;
+			for (const auto& [id, definition] : example.definitions())
+			{
+				if (definition.kind() != Definition::Kind::Part)
+					continue;
+				++parts;
+				const Definition* original = library.definition(id);
+				TEST_ASSERT_M(original && *original == definition, path.toStdString() + ": part " + id.toString().toStdString());
+			}
+			TEST_ASSERT(parts > 0);
+
+			CommandContext context;
+			TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", path } }).ok);
+			const CommandResult update = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", kLibraryPath } });
+			TEST_ASSERT_M(update.ok && update.data.toStringList().isEmpty(), path.toStdString() + " not synced: " + update.data.toStringList().join(' ').toStdString());
+		}
+	}
+};
+
+TEST_INSTANTIATE(TST_definitionMetadata);

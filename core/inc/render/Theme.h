@@ -1,0 +1,49 @@
+// @file Theme.h
+// @brief Colour tokens of the sheet (05-editor-architecture section 7): dark, light and print.
+#pragma once
+
+#include "CircuitSimulator_base.h"
+#include <QColor>
+#include <QString>
+
+namespace CircuitSimulator
+{
+	// Token -> colour. Dark and light are the web app's THEMES 1:1; print is light on white without the grid.
+	struct CIRCUIT_SIMULATOR_API Theme
+	{
+		enum class Kind
+		{
+			Dark,
+			Light,
+			Print
+		};
+
+		QColor bg;		// paper
+		QColor grid;	// grid dots
+		QColor ink;		// wires and symbols in edit mode
+		QColor dead;	// wires and leads without a potential while simulating
+		QColor fill;	// symbol body
+		QColor label;	// tags and terminal designations
+		QColor sel;		// selection
+		QColor hl;		// highlight (linked parts)
+		QColor plus;	// DC + ("plus")
+		QColor m;		// DC 0 V ("M")
+		QColor l1;		// phase L1 ("L1")
+		QColor l2;		// phase L2 ("L2")
+		QColor l3;		// phase L3 ("L3")
+		QColor n;		// neutral ("N")
+		QColor peG;		// protective earth, green stroke
+		QColor peY;		// protective earth, yellow dashes
+		QColor on;		// energised symbol
+		QColor lamp;	// lit lamp
+		QColor warn;	// warnings
+		QColor flow;	// current-flow dots
+		bool showGrid = true;
+
+		static const Theme& get(Kind kind);
+
+		// Colour of a potential label (L1, L2, L3, N, PE, M, DC+); invalid when the label has none.
+		// PE gives peG; the yellow dashes are drawn on top by the renderer.
+		QColor potential(const QString& label) const;
+	};
+}

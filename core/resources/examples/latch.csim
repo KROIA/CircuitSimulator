@@ -10,6 +10,10 @@
                     ],
                     "exposure": "readOnly",
                     "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
                     "required": true
                 },
                 {
@@ -17,10 +21,23 @@
                     ],
                     "exposure": "editable",
                     "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betätigen",
+                        "en": "Operate by hand"
+                    },
                     "required": false
                 }
             ],
             "behaviour": "Contact",
+            "category": "contactorsTimers",
+            "categoryName": {
+                "de": "Schütze & Zeitrelais",
+                "en": "Contactors & timers"
+            },
+            "description": {
+                "de": "Hilfskontakt Schliesser; an eine Spule binden.",
+                "en": "Auxiliary normally open contact; bind it to a coil."
+            },
             "drives": "",
             "id": "0851a98f-c79d-5ff2-881b-035d11a1f750",
             "kind": "part",
@@ -31,9 +48,16 @@
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                    ],
                     "default": true,
                     "exposure": "readOnly",
-                    "key": "normallyOpen"
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -58,6 +82,15 @@
             "actions": [
             ],
             "behaviour": "Coil",
+            "category": "contactorsTimers",
+            "categoryName": {
+                "de": "Schütze & Zeitrelais",
+                "en": "Contactors & timers"
+            },
+            "description": {
+                "de": "Spule eines Schützes oder Relais; die Kontakte desselben Betriebsmittels folgen ihr.",
+                "en": "Coil of a contactor or relay; the contacts bound to the same device follow it."
+            },
             "drives": "output",
             "id": "1410d0ad-08bc-54da-8118-09f866f5b249",
             "kind": "part",
@@ -68,44 +101,160 @@
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 48
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 110
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 230
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 400
+                        }
+                    ],
                     "default": 24,
                     "exposure": "editable",
-                    "key": "ratedVoltage"
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 4,
                     "exposure": "readOnly",
-                    "key": "power"
+                    "key": "power",
+                    "label": {
+                        "de": "Leistung",
+                        "en": "Power"
+                    },
+                    "min": 0.1,
+                    "unit": "W"
                 },
                 {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Keine",
+                                "en": "None"
+                            },
+                            "value": "none"
+                        },
+                        {
+                            "label": {
+                                "de": "Anzugsverzögert",
+                                "en": "On-delay"
+                            },
+                            "value": "on-delay"
+                        },
+                        {
+                            "label": {
+                                "de": "Abfallverzögert",
+                                "en": "Off-delay"
+                            },
+                            "value": "off-delay"
+                        }
+                    ],
                     "default": "none",
                     "exposure": "readOnly",
-                    "key": "timing"
+                    "key": "timing",
+                    "label": {
+                        "de": "Zeitverhalten",
+                        "en": "Timing"
+                    },
+                    "unit": ""
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0,
                     "exposure": "hidden",
-                    "key": "preset"
+                    "key": "preset",
+                    "label": {
+                        "de": "Verzögerungszeit",
+                        "en": "Delay"
+                    },
+                    "min": 0,
+                    "unit": "s"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.7,
                     "exposure": "readOnly",
-                    "key": "pullInThreshold"
+                    "key": "pullInThreshold",
+                    "label": {
+                        "de": "Anzugsschwelle (Anteil der Bemessungsspannung)",
+                        "en": "Pull-in threshold (share of rated voltage)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.5,
                     "exposure": "readOnly",
-                    "key": "dropOutThreshold"
+                    "key": "dropOutThreshold",
+                    "label": {
+                        "de": "Abfallschwelle (Anteil der Bemessungsspannung)",
+                        "en": "Drop-out threshold (share of rated voltage)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.015,
                     "exposure": "readOnly",
-                    "key": "pullInDelay"
+                    "key": "pullInDelay",
+                    "label": {
+                        "de": "Anzugszeit",
+                        "en": "Pull-in time"
+                    },
+                    "min": 0,
+                    "unit": "s"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.01,
                     "exposure": "readOnly",
-                    "key": "dropOutDelay"
+                    "key": "dropOutDelay",
+                    "label": {
+                        "de": "Abfallzeit",
+                        "en": "Drop-out time"
+                    },
+                    "min": 0,
+                    "unit": "s"
                 }
             ],
             "pins": [
@@ -133,6 +282,10 @@
                     ],
                     "exposure": "readOnly",
                     "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
                     "required": false
                 },
                 {
@@ -144,10 +297,23 @@
                     ],
                     "exposure": "editable",
                     "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betätigen",
+                        "en": "Operate by hand"
+                    },
                     "required": false
                 }
             ],
             "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Befehlsgeräte",
+                "en": "Manual controls"
+            },
+            "description": {
+                "de": "Taster mit Öffner; offen, solange er gedrückt wird.",
+                "en": "Pushbutton with a normally closed contact; open while pressed."
+            },
             "drives": "switchManual",
             "id": "2a000b75-15d1-56ee-8396-ded8e8cd261c",
             "kind": "part",
@@ -158,9 +324,16 @@
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                    ],
                     "default": false,
                     "exposure": "readOnly",
-                    "key": "normallyOpen"
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -188,10 +361,23 @@
                     ],
                     "exposure": "editable",
                     "key": "reset",
+                    "label": {
+                        "de": "Zurücksetzen",
+                        "en": "Reset"
+                    },
                     "required": false
                 }
             ],
             "behaviour": "Source",
+            "category": "sources",
+            "categoryName": {
+                "de": "Quellen",
+                "en": "Sources"
+            },
+            "description": {
+                "de": "Gleichspannungsquelle mit L+ und M (0 V); löst bei Kurzschluss aus.",
+                "en": "DC power supply with L+ and M (0 V); trips on a short circuit."
+            },
             "drives": "",
             "id": "4b09b051-b238-513a-9539-39ffd9d43662",
             "kind": "part",
@@ -202,24 +388,76 @@
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Gleichspannung",
+                                "en": "DC"
+                            },
+                            "value": "dc"
+                        },
+                        {
+                            "label": {
+                                "de": "Wechselspannung",
+                                "en": "AC single-phase"
+                            },
+                            "value": "ac1"
+                        },
+                        {
+                            "label": {
+                                "de": "Drehstrom",
+                                "en": "AC three-phase"
+                            },
+                            "value": "ac3"
+                        }
+                    ],
                     "default": "dc",
                     "exposure": "readOnly",
-                    "key": "kind"
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 24,
                     "exposure": "editable",
-                    "key": "voltage"
+                    "key": "voltage",
+                    "label": {
+                        "de": "Spannung",
+                        "en": "Voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 50,
                     "exposure": "readOnly",
-                    "key": "shortCircuitLimit"
+                    "key": "shortCircuitLimit",
+                    "label": {
+                        "de": "Kurzschlussstromgrenze",
+                        "en": "Short-circuit current limit"
+                    },
+                    "min": 0,
+                    "unit": "A"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.01,
                     "exposure": "readOnly",
-                    "key": "tripDelay"
+                    "key": "tripDelay",
+                    "label": {
+                        "de": "Auslöseverzögerung",
+                        "en": "Trip delay"
+                    },
+                    "min": 0,
+                    "unit": "s"
                 }
             ],
             "pins": [
@@ -243,6 +481,11 @@
         {
             "actions": [
             ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
             "devices": [
                 {
                     "id": 3,
@@ -539,6 +782,15 @@
             "actions": [
             ],
             "behaviour": "Load",
+            "category": "loads",
+            "categoryName": {
+                "de": "Verbraucher",
+                "en": "Loads"
+            },
+            "description": {
+                "de": "Meldeleuchte; leuchtet bei ihrer Bemessungsspannung.",
+                "en": "Indicator lamp; lights at its rated voltage."
+            },
             "drives": "",
             "id": "76be6b17-8096-53d4-bd53-6a2a5777b27a",
             "kind": "part",
@@ -549,14 +801,60 @@
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 48
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 110
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 230
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 400
+                        }
+                    ],
                     "default": 24,
                     "exposure": "editable",
-                    "key": "ratedVoltage"
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 3,
                     "exposure": "readOnly",
-                    "key": "power"
+                    "key": "power",
+                    "label": {
+                        "de": "Leistung",
+                        "en": "Power"
+                    },
+                    "min": 0.1,
+                    "unit": "W"
                 }
             ],
             "pins": [
@@ -584,6 +882,10 @@
                     ],
                     "exposure": "readOnly",
                     "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
                     "required": false
                 },
                 {
@@ -595,10 +897,23 @@
                     ],
                     "exposure": "editable",
                     "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betätigen",
+                        "en": "Operate by hand"
+                    },
                     "required": false
                 }
             ],
             "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Befehlsgeräte",
+                "en": "Manual controls"
+            },
+            "description": {
+                "de": "Taster mit Schliesser; geschlossen, solange er gedrückt wird.",
+                "en": "Pushbutton with a normally open contact; closed while pressed."
+            },
             "drives": "switchManual",
             "id": "bcdeff93-a58a-5773-b4ca-d4e99aea198d",
             "kind": "part",
@@ -609,9 +924,16 @@
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                    ],
                     "default": true,
                     "exposure": "readOnly",
-                    "key": "normallyOpen"
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -636,6 +958,15 @@
             "actions": [
             ],
             "behaviour": "Load",
+            "category": "loads",
+            "categoryName": {
+                "de": "Verbraucher",
+                "en": "Loads"
+            },
+            "description": {
+                "de": "Gleichstrom- oder Einphasenmotor.",
+                "en": "DC or single-phase motor."
+            },
             "drives": "",
             "id": "bec06456-8384-5d27-a455-ed51c254350a",
             "kind": "part",
@@ -646,14 +977,60 @@
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 48
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 110
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 230
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 400
+                        }
+                    ],
                     "default": 24,
                     "exposure": "editable",
-                    "key": "ratedVoltage"
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 60,
                     "exposure": "readOnly",
-                    "key": "power"
+                    "key": "power",
+                    "label": {
+                        "de": "Leistung",
+                        "en": "Power"
+                    },
+                    "min": 0.1,
+                    "unit": "W"
                 }
             ],
             "pins": [
@@ -678,6 +1055,15 @@
             "actions": [
             ],
             "behaviour": "Coil",
+            "category": "contactorsTimers",
+            "categoryName": {
+                "de": "Schütze & Zeitrelais",
+                "en": "Contactors & timers"
+            },
+            "description": {
+                "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",
+                "en": "Timing relay that switches its contacts once it has been energised for the delay."
+            },
             "drives": "output",
             "id": "f415e688-4179-578d-88d0-9e22a1376eae",
             "kind": "part",
@@ -688,44 +1074,160 @@
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 48
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 110
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 230
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 400
+                        }
+                    ],
                     "default": 24,
                     "exposure": "editable",
-                    "key": "ratedVoltage"
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 4,
                     "exposure": "readOnly",
-                    "key": "power"
+                    "key": "power",
+                    "label": {
+                        "de": "Leistung",
+                        "en": "Power"
+                    },
+                    "min": 0.1,
+                    "unit": "W"
                 },
                 {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Keine",
+                                "en": "None"
+                            },
+                            "value": "none"
+                        },
+                        {
+                            "label": {
+                                "de": "Anzugsverzögert",
+                                "en": "On-delay"
+                            },
+                            "value": "on-delay"
+                        },
+                        {
+                            "label": {
+                                "de": "Abfallverzögert",
+                                "en": "Off-delay"
+                            },
+                            "value": "off-delay"
+                        }
+                    ],
                     "default": "on-delay",
                     "exposure": "readOnly",
-                    "key": "timing"
+                    "key": "timing",
+                    "label": {
+                        "de": "Zeitverhalten",
+                        "en": "Timing"
+                    },
+                    "unit": ""
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 3,
                     "exposure": "editable",
-                    "key": "preset"
+                    "key": "preset",
+                    "label": {
+                        "de": "Verzögerungszeit",
+                        "en": "Delay"
+                    },
+                    "min": 0.1,
+                    "unit": "s"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.7,
                     "exposure": "readOnly",
-                    "key": "pullInThreshold"
+                    "key": "pullInThreshold",
+                    "label": {
+                        "de": "Anzugsschwelle (Anteil der Bemessungsspannung)",
+                        "en": "Pull-in threshold (share of rated voltage)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.5,
                     "exposure": "readOnly",
-                    "key": "dropOutThreshold"
+                    "key": "dropOutThreshold",
+                    "label": {
+                        "de": "Abfallschwelle (Anteil der Bemessungsspannung)",
+                        "en": "Drop-out threshold (share of rated voltage)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.015,
                     "exposure": "readOnly",
-                    "key": "pullInDelay"
+                    "key": "pullInDelay",
+                    "label": {
+                        "de": "Anzugszeit",
+                        "en": "Pull-in time"
+                    },
+                    "min": 0,
+                    "unit": "s"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 0.01,
                     "exposure": "readOnly",
-                    "key": "dropOutDelay"
+                    "key": "dropOutDelay",
+                    "label": {
+                        "de": "Abfallzeit",
+                        "en": "Drop-out time"
+                    },
+                    "min": 0,
+                    "unit": "s"
                 }
             ],
             "pins": [

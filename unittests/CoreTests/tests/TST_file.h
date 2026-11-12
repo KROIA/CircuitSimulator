@@ -33,7 +33,8 @@ namespace FileTestHelpers
 		pushbutton.tagLetter = "S";
 		pushbutton.parameters = { { "normallyOpen", true, Exposure::ReadOnly } };
 		pushbutton.actions = { { "switch", { { ActionSource::Kind::Device, {}, ActionSource::Mode::Hold } }, false, Exposure::Hidden },
-							   { "switchManual", { { ActionSource::Kind::Mouse, {}, ActionSource::Mode::Hold } }, false, Exposure::Editable } };
+							   { "switchManual", { { ActionSource::Kind::Mouse, {}, ActionSource::Mode::Hold } }, false, Exposure::Editable,
+								 { { "en", "Operate by hand" }, { "de", "Von Hand betaetigen" } } } };
 		pushbutton.addPin({ {}, "1", QPoint(0, -2), {} });
 		pushbutton.addPin({ {}, "2", QPoint(0, 2), {} });
 		project.addDefinition(pushbutton);
@@ -42,9 +43,14 @@ namespace FileTestHelpers
 		lamp.name = { { "en", "Lamp" } };
 		lamp.behaviour = "Load";
 		lamp.tagLetter = "H";
-		lamp.parameters = { { "ratedVoltage", 24.0, Exposure::Editable },
-							{ "power", 1.5, Exposure::Editable },
-							{ "colour", QString("green"), Exposure::Hidden } };
+		lamp.category = "loads";
+		lamp.categoryName = { { "en", "Loads" }, { "de", "Verbraucher" } };
+		lamp.description = { { "en", "Indicator lamp." } };
+		lamp.parameters = { { "ratedVoltage", 24.0, Exposure::Editable, { { "en", "Rated voltage" }, { "de", "Bemessungsspannung" } }, "V", 0.1,
+							  1000.0, { { 12.0, {} }, { 24.0, {} } } },
+							{ "power", 1.5, Exposure::Editable, {}, "W", 0.0 },
+							{ "colour", QString("green"), Exposure::Hidden, {}, {}, std::nullopt, std::nullopt,
+							  { { QString("green"), { { "en", "Green" }, { "de", "Gruen" } } }, { QString("red"), {} } } } };
 		lamp.addPin({ {}, "1", QPoint(0, -2), "X1" });
 		lamp.addPin({ {}, "2", QPoint(0, 2), "X2" });
 		project.addDefinition(lamp);
@@ -109,6 +115,14 @@ namespace FileTestHelpers
             "actions": [
             ],
             "behaviour": "Load",
+            "category": "loads",
+            "categoryName": {
+                "de": "Verbraucher",
+                "en": "Loads"
+            },
+            "description": {
+                "en": "Indicator lamp."
+            },
             "drives": "",
             "id": "1a300000-0000-4000-8000-000000000003",
             "kind": "part",
@@ -118,19 +132,61 @@ namespace FileTestHelpers
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        }
+                    ],
                     "default": 24,
                     "exposure": "editable",
-                    "key": "ratedVoltage"
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "max": 1000,
+                    "min": 0.1,
+                    "unit": "V"
                 },
                 {
+                    "choices": [
+                    ],
                     "default": 1.5,
                     "exposure": "editable",
-                    "key": "power"
+                    "key": "power",
+                    "label": {
+                    },
+                    "min": 0,
+                    "unit": "W"
                 },
                 {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Gruen",
+                                "en": "Green"
+                            },
+                            "value": "green"
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": "red"
+                        }
+                    ],
                     "default": "green",
                     "exposure": "hidden",
-                    "key": "colour"
+                    "key": "colour",
+                    "label": {
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -154,6 +210,11 @@ namespace FileTestHelpers
         {
             "actions": [
             ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
             "devices": [
                 {
                     "id": 2,
@@ -293,6 +354,8 @@ namespace FileTestHelpers
                     ],
                     "exposure": "hidden",
                     "key": "switch",
+                    "label": {
+                    },
                     "required": false
                 },
                 {
@@ -304,10 +367,19 @@ namespace FileTestHelpers
                     ],
                     "exposure": "editable",
                     "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betaetigen",
+                        "en": "Operate by hand"
+                    },
                     "required": false
                 }
             ],
             "behaviour": "Contact",
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
             "drives": "switchManual",
             "id": "c44b0000-0000-4000-8000-000000000002",
             "kind": "part",
@@ -318,9 +390,14 @@ namespace FileTestHelpers
             "nextId": 3,
             "parameters": [
                 {
+                    "choices": [
+                    ],
                     "default": true,
                     "exposure": "readOnly",
-                    "key": "normallyOpen"
+                    "key": "normallyOpen",
+                    "label": {
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -348,10 +425,17 @@ namespace FileTestHelpers
                     ],
                     "exposure": "editable",
                     "key": "shift",
+                    "label": {
+                    },
                     "required": true
                 }
             ],
             "behaviour": "Valve52",
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
             "drives": "",
             "id": "e7e70000-0000-4000-8000-000000000004",
             "kind": "part",

@@ -44,8 +44,13 @@ namespace CircuitSimulator
 		bool driving = false;	// unthreaded: a control call runs the loop
 		bool quit = false;
 		bool anchored = false;	// pacing: wall time `anchorWall` is simulated time `anchorTime`
-		Clock::time_point anchorWall;
+		double anchorWall = 0;
 		double anchorTime = 0;
+		bool measuring = false;	// speed reached: the window started at wall time `measureWall`, simulated `measureTime`
+		double measureWall = 0;
+		double measureTime = 0;
+		double reached = 0;
+		std::function<double()> wallClock;	// empty: the steady clock
 		std::vector<Stimulus> pending;
 		std::shared_ptr<const Frame> frame;
 		SimulationRunner::Listener listener;
@@ -56,12 +61,40 @@ namespace CircuitSimulator
 			return !running && singleSteps == 0 && !busy;
 		}
 
+		double wallNow() const
+		{
+			if (wallClock)
+				return wallClock();
+			return std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
+		}
+
+		// A new run or speed: pacing and the speed measurement start over.
+		void restartPacing()
+		{
+			anchored = false;
+			measuring = false;
+			reached = std::max(speed, SimulationRunner::asFastAsPossible);
+		}
+
 		void stopRun()
 		{
 			running = false;
 			untilTime = std::numeric_limits<double>::infinity();
 			condition = {};
-			anchored = false;
+			restartPacing();
+		}
+
+		// At the start of a running batch: closes the measurement window once it spans speedWindow of wall time.
+		void measureSpeed(double now)
+		{
+			const double wall = wallNow();
+			if (measuring && wall - measureWall < SimulationRunner::speedWindow)
+				return;
+			if (measuring)
+				reached = (now - measureTime) / (wall - measureWall);
+			measuring = true;
+			measureWall = wall;
+			measureTime = now;
 		}
 
 		// Applies `change` under the lock, then lets the loop act on it: the worker, or this thread when unthreaded
@@ -146,9 +179,11 @@ namespace CircuitSimulator
 				if (!single && speed > SimulationRunner::asFastAsPossible && !anchored)
 				{
 					anchored = true;
-					anchorWall = Clock::now();
+					anchorWall = wallNow();
 					anchorTime = now;
 				}
+				if (!single)
+					measureSpeed(now);
 				const SimulationRunner::Condition check = single ? SimulationRunner::Condition() : condition;
 				const double until = single ? std::numeric_limits<double>::infinity() : untilTime;
 				busy = true;
@@ -171,15 +206,15 @@ namespace CircuitSimulator
 				// Pacing: wait until the wall clock has caught up with the simulated time.
 				if (running && anchored)
 				{
-					const auto target = anchorWall + std::chrono::duration_cast<Clock::duration>(
-						std::chrono::duration<double>((published->time - anchorTime) / speed));
-					if (Clock::now() - target > std::chrono::duration<double>(maximumLag))
+					const double target = anchorWall + (published->time - anchorTime) / speed;
+					const double wall = wallNow();
+					if (wall - target > maximumLag)
 					{
-						anchorWall = Clock::now();	// cannot keep up: run as fast as it goes from here
+						anchorWall = wall;	// cannot keep up: run as fast as it goes from here
 						anchorTime = published->time;
 					}
-					else
-						wake.wait_until(lock, target, [this] { return quit || !running || !anchored; });
+					else if (target > wall)
+						wake.wait_for(lock, std::chrono::duration<double>(target - wall), [this] { return quit || !running || !anchored; });
 				}
 			}
 		}
@@ -239,8 +274,33 @@ namespace CircuitSimulator
 		RunnerState& s = *m_state;
 		const std::lock_guard<std::mutex> guard(s.mutex);
 		s.speed = factor;
-		s.anchored = false;
+		s.restartPacing();
 		s.wake.notify_all();
+	}
+
+	double SimulationRunner::speed() const
+	{
+		const std::lock_guard<std::mutex> guard(m_state->mutex);
+		return m_state->speed;
+	}
+
+	bool SimulationRunner::running() const
+	{
+		const std::lock_guard<std::mutex> guard(m_state->mutex);
+		return m_state->running;
+	}
+
+	double SimulationRunner::speedReached() const
+	{
+		const std::lock_guard<std::mutex> guard(m_state->mutex);
+		return m_state->running ? m_state->reached : 0.0;
+	}
+
+	void SimulationRunner::setWallClock(std::function<double()> seconds)
+	{
+		const std::lock_guard<std::mutex> guard(m_state->mutex);
+		m_state->wallClock = std::move(seconds);
+		m_state->restartPacing();
 	}
 
 	void SimulationRunner::runUntil(double time, Condition condition)

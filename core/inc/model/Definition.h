@@ -2,7 +2,8 @@
 // @brief Definitions (parts and blocks) with their pins, parameters, actions, sheets, instances, wires and devices.
 //
 // Domain model: 01-domain-model.md; definition format: 02-definition-format.md sections 1-6.
-// Only what M1 needs: labels, buses, variables, block appearance, symbols and formulas come with their milestone.
+// UI metadata (labels, units, ranges, choices, category, description) per 02 sections 3, 4 and 8. Buses, variables,
+// block appearance, symbols and formulas come with their milestone.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <tuple>
 #include <variant>
 #include <vector>
@@ -26,6 +28,15 @@ namespace CircuitSimulator
 	// Language code -> text; "en" is the fallback.
 	using LocalizedText = std::map<QString, QString>;
 
+	// The text in `language`, else the English one, else empty (02 section 8).
+	inline QString localized(const LocalizedText& text, const QString& language)
+	{
+		auto it = text.find(language);
+		if (it == text.end())
+			it = text.find(QStringLiteral("en"));
+		return it == text.end() ? QString() : it->second;
+	}
+
 	// A literal parameter value in the base unit. Formulas come with M3.
 	using ParameterValue = std::variant<bool, double, QString>;
 
@@ -37,11 +48,23 @@ namespace CircuitSimulator
 		Hidden		// fixed by the definition, not shown
 	};
 
+	// A suggested value of a parameter, e.g. a rated voltage of 24 V or the timing "on-delay".
+	struct ParameterChoice
+	{
+		ParameterValue value;
+		LocalizedText label;	// empty: the UI shows the value with the unit
+	};
+
 	struct ParameterDecl
 	{
 		QString key;
 		ParameterValue defaultValue;
 		Exposure exposure = Exposure::Editable;
+		LocalizedText label;
+		QString unit;					// base unit symbol shown with the value ("V", "s"); empty = none
+		std::optional<double> minimum;	// numbers only; nullopt = unbounded
+		std::optional<double> maximum;
+		std::vector<ParameterChoice> choices;	// suggested values; other values stay allowed
 	};
 
 	// One source of a boolean action. Variable sources come with M3, analog actions with M5.
@@ -73,6 +96,7 @@ namespace CircuitSimulator
 		ActionBinding defaultBinding;
 		bool required = false;	// an instance without a source is an ERC error
 		Exposure exposure = Exposure::Editable;
+		LocalizedText label;
 	};
 
 	// Base of everything numbered inside a definition. Only the definition sets the id.
@@ -191,6 +215,9 @@ namespace CircuitSimulator
 		QString tagLetter;	// a part with a tag letter creates a device when placed
 		QString behaviour;	// part: key of the C++ behaviour
 		QString drives;		// part: signal or action that drives the device command; empty = drives nothing
+		QString category;			// key of the library category, e.g. "sources"
+		LocalizedText categoryName;	// shown name of the category
+		LocalizedText description;
 
 		const ParameterDecl* parameter(const QString& key) const;
 
@@ -257,9 +284,14 @@ namespace CircuitSimulator
 
 	// Field-wise equality of the model entities, all in one place (a transaction drops definitions it did not change).
 	// Every field counts, the id counter and the order of the lists included.
+	inline bool operator==(const ParameterChoice& a, const ParameterChoice& b)
+	{
+		return std::tie(a.value, a.label) == std::tie(b.value, b.label);
+	}
 	inline bool operator==(const ParameterDecl& a, const ParameterDecl& b)
 	{
-		return std::tie(a.key, a.defaultValue, a.exposure) == std::tie(b.key, b.defaultValue, b.exposure);
+		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices)
+			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices);
 	}
 	inline bool operator==(const ActionSource& a, const ActionSource& b)
 	{
@@ -267,7 +299,8 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const ActionDecl& a, const ActionDecl& b)
 	{
-		return std::tie(a.key, a.defaultBinding, a.required, a.exposure) == std::tie(b.key, b.defaultBinding, b.required, b.exposure);
+		return std::tie(a.key, a.defaultBinding, a.required, a.exposure, a.label)
+			== std::tie(b.key, b.defaultBinding, b.required, b.exposure, b.label);
 	}
 	inline bool operator==(const PinDecl& a, const PinDecl& b)
 	{
@@ -295,7 +328,7 @@ namespace CircuitSimulator
 	{
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
-			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives)
-				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives);
+			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description)
+				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description);
 	}
 }

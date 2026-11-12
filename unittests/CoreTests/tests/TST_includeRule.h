@@ -186,6 +186,19 @@ private:
 			"#include <vector>\n"
 			"// #include <QWidget>\n"), size_t(0));
 		TEST_COMPARE(count("ui", "#include <QWidget>\n#include \"RibbonWidget.h\"\n#include \"commands/Commands.h\"\n"), size_t(0));
+
+		// render uses model, simulation and QtGui only; model, simulation and commands do not include render.
+		TEST_COMPARE(count("render",
+			"#include \"model/Model.h\"\n"
+			"#include \"simulation/Simulation.h\"\n"
+			"#include <QPainter>\n"
+			"#include <QtGui/QImage>\n"), size_t(0));
+		TEST_COMPARE(count("render", "#include \"commands/Commands.h\"\n"), size_t(1));
+		TEST_COMPARE(count("render", "#include \"file/File.h\"\n"), size_t(1));
+		TEST_COMPARE(count("render", "#include <QWidget>\n"), size_t(1));
+		TEST_COMPARE(count("model", "#include \"render/Render.h\"\n"), size_t(1));
+		TEST_COMPARE(count("simulation", "#include \"render/Render.h\"\n"), size_t(1));
+		TEST_COMPARE(count("commands", "#include \"render/Render.h\"\n"), size_t(1));
 	}
 
 	TEST_FUNCTION(coreFollowsIncludeRule)

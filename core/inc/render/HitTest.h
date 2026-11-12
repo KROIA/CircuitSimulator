@@ -1,0 +1,45 @@
+// @file HitTest.h
+// @brief Hit testing beside the renderer (05-editor-architecture section 7): element at a point, elements in a
+// rectangle, nearest pin, nearest wire point. Tools, tests and automation use the same functions.
+// All coordinates are in grid units on the sheet.
+#pragma once
+
+#include "model/Project.h"
+#include <QPointF>
+#include <QRectF>
+#include <optional>
+
+namespace CircuitSimulator
+{
+	struct PinHit
+	{
+		PinRef pin;
+		QPoint position;	// grid point of the pin on the sheet
+	};
+
+	struct WirePointHit
+	{
+		Id wire = 0;
+		QPoint position;	// grid point on the wire; a segment end when the segment is not axis-parallel
+	};
+
+	// The stand-in box of an instance on the sheet, from its pin extents and the symbol origin (renderer v0).
+	// Instances without pins (missing definitions, blocks) get a box of 1.6 grid around their origin.
+	CIRCUIT_SIMULATOR_API QRectF standInBox(const Project& project, const Instance& instance);
+
+	// The topmost element at `point`: an instance whose box contains it (last drawn first), else a wire passing
+	// within `tolerance`. 0 when there is none.
+	CIRCUIT_SIMULATOR_API Id elementAt(const Project& project, const Definition& block, Id sheet, const QPointF& point,
+									   double tolerance = 0.3);
+
+	// Instances whose box and pins, and wires whose points, lie wholly inside `rect`; instances first, in sheet order.
+	CIRCUIT_SIMULATOR_API std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect);
+
+	// The pin nearest to `point` within `maxDistance`; nullopt when there is none.
+	CIRCUIT_SIMULATOR_API std::optional<PinHit> nearestPin(const Project& project, const Definition& block, Id sheet,
+														   const QPointF& point, double maxDistance = 1.0);
+
+	// The grid point on a wire nearest to `point` within `maxDistance`; nullopt when there is none.
+	CIRCUIT_SIMULATOR_API std::optional<WirePointHit> nearestWirePoint(const Definition& block, Id sheet, const QPointF& point,
+																	   double maxDistance = 1.0);
+}

@@ -18,6 +18,36 @@ namespace CircuitSimulator
 			return on && *on;
 		}
 
+		// The append-only store behind RuntimeLog. A full store moves to a new one of twice the capacity, so frames
+		// that still read the old one keep it and an append costs amortized O(1).
+		class LogStore
+		{
+		public:
+			LogStore() = default;
+			LogStore(const LogStore&) = delete;	// two writers must not share a store
+			LogStore& operator=(const LogStore&) = delete;
+
+			void push_back(LogEntry entry)
+			{
+				if (m_entries->size() == m_entries->capacity())
+				{
+					auto grown = std::make_shared<std::vector<LogEntry>>();
+					grown->reserve(std::max<std::size_t>(16, 2 * m_entries->size()));
+					grown->insert(grown->end(), m_entries->begin(), m_entries->end());
+					m_entries = std::move(grown);
+				}
+				m_entries->push_back(std::move(entry));
+			}
+
+			RuntimeLog view() const
+			{
+				return RuntimeLog(m_entries, m_entries->size());
+			}
+
+		private:
+			std::shared_ptr<std::vector<LogEntry>> m_entries = std::make_shared<std::vector<LogEntry>>();
+		};
+
 		// Scalar reading of a potential or a current (Frame::value).
 		double reading(const NetworkSolver::Value& value)
 		{
@@ -65,7 +95,7 @@ namespace CircuitSimulator
 
 		// Diagnostics.
 		std::map<std::pair<int, QString>, Diagnostic> active;	// (component, code)
-		std::vector<LogEntry> log;
+		LogStore log;
 		std::map<int, std::vector<int>> marks;					// component -> wire segments it marked
 
 		std::shared_ptr<const Frame> frame;
@@ -607,8 +637,7 @@ namespace CircuitSimulator
 		published->overCurrentSegments.assign(marked.begin(), marked.end());
 		for (const auto& entry : s.active)
 			published->active.push_back(entry.second);
-		// ponytail: the whole log is copied into every frame; share an append-only log if it gets long.
-		published->log = s.log;
+		published->log = s.log.view();
 		m_state->frame = published;
 	}
 }

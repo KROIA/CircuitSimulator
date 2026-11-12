@@ -18,5 +18,6 @@
 #include "edit/Edit.h"
 #include "simulation/Simulation.h"
 #include "commands/Commands.h"
+#include "render/Render.h"
 #include "ui/Ui.h"
 /// USER_SECTION_END

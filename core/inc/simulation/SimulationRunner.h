@@ -40,6 +40,18 @@ namespace CircuitSimulator
 		void singleStep();
 		// Real-time factor (1 = real time); asFastAsPossible or less runs unpaced.
 		void setSpeed(double factor);
+		double speed() const;
+		// True while a run (start or runUntil) is going on.
+		bool running() const;
+		// Thread-safe: the real-time factor the run actually reaches, simulated over wall time, measured every
+		// `speedWindow` of wall time (03 section 8: shown when the machine cannot keep up). Paced it is the speed
+		// while the machine keeps up and less when it cannot. Until the first measurement of a run it is the speed
+		// (0 unpaced); 0 while not running.
+		double speedReached() const;
+		static constexpr double speedWindow = 0.5;	// s of wall time per speed measurement
+		// Replaces the wall clock (seconds, monotonic) used for pacing and speedReached; empty restores the steady
+		// clock. For tests: a clock that falls behind the simulated time makes the runner skip its pacing waits.
+		void setWallClock(std::function<double()> seconds);
 		// Runs, paced by the speed, until simulated `time` is reached or `condition` holds for a frame (checked
 		// after every step while set), then pauses.
 		void runUntil(double time, Condition condition = {});

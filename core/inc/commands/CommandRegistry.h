@@ -102,6 +102,7 @@ namespace CircuitSimulator
 
 	// Adds the M1 commands and queries:
 	//   file.open {path}                     file.save {path?}
+	//   file.updateDefinitions {library} -> replaced definition ids (dev command, T-034)
 	//   edit.place {definition, x, y, rotation?, mirrored?, sheet?} -> instance id
 	//   edit.addWire {points, sheet?} -> wire id
 	//   edit.delete {element}                edit.bindDevice {instance, device}
@@ -110,9 +111,12 @@ namespace CircuitSimulator
 	//     (`instance` and `device` take the id or notation: `K1`, `-k1`, `#17`; none or several is command.badArgument)
 	//   erc.run -> finding lines
 	//   sim.start {threaded?, speed?}        sim.stop
-	//   sim.advance {seconds | to, signal?, value?, tolerance?} -> time
+	//   sim.advance {seconds | to, signal?, value?, tolerance?} -> time (restores the speed and a running run)
 	//   sim.input {target, kind?, value?, time?}
+	//   sim.pause {paused?} -> time          sim.step {count?} -> time          sim.speed {factor}
+	//   sim.saveRecording {path} -> number of stimuli
 	//   query.parts  query.devices  query.diagnostics -> lines  query.signal {signal} -> value
+	//   query.speed -> {speed, reached, running}
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".

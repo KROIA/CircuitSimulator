@@ -1,0 +1,106 @@
+// @file Theme.cpp
+// @brief The token tables, ported from the web app's THEMES.
+#include "render/Theme.h"
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		Theme makeDark()
+		{
+			Theme t;
+			t.bg = QColor(0x1b1e24);
+			t.grid = QColor(0x30353f);
+			t.ink = QColor(0xd7dae0);
+			t.dead = QColor(0x4a505b);
+			t.fill = QColor(0x22262d);
+			t.label = QColor(0x9aa1ad);
+			t.sel = QColor(0x4c9aff);
+			t.hl = QColor(0xff922b);
+			t.plus = QColor(0xff6b6b);
+			t.m = QColor(0x5c7cfa);
+			t.l1 = QColor(0xc8814a);
+			t.l2 = QColor(0xf1f3f5);
+			t.l3 = QColor(0x8d96a3);
+			t.n = QColor(0x4dabf7);
+			t.peG = QColor(0x40c057);
+			t.peY = QColor(0xfcc419);
+			t.on = QColor(0x51cf66);
+			t.lamp = QColor(0xffd43b);
+			t.warn = QColor(0xfab005);
+			t.flow = QColor(0xffe066);
+			return t;
+		}
+
+		Theme makeLight()
+		{
+			Theme t;
+			t.bg = QColor(0xffffff);
+			t.grid = QColor(0xd3d8de);
+			t.ink = QColor(0x24292f);
+			t.dead = QColor(0xc3c8cf);
+			t.fill = QColor(0xffffff);
+			t.label = QColor(0x57606a);
+			t.sel = QColor(0x1a73e8);
+			t.hl = QColor(0xe8590c);
+			t.plus = QColor(0xe03131);
+			t.m = QColor(0x364fc7);
+			t.l1 = QColor(0x8b4513);
+			t.l2 = QColor(0x111111);
+			t.l3 = QColor(0x8d96a3);
+			t.n = QColor(0x339af0);
+			t.peG = QColor(0x2f9e44);
+			t.peY = QColor(0xe6b800);
+			t.on = QColor(0x40c057);
+			t.lamp = QColor(0xfcc419);
+			t.warn = QColor(0xf59f00);
+			t.flow = QColor(0xf08c00);
+			return t;
+		}
+
+		Theme makePrint()
+		{
+			Theme t = makeLight();
+			t.bg = QColor(Qt::white);
+			t.fill = QColor(Qt::white);
+			t.showGrid = false;
+			return t;
+		}
+	}
+
+	const Theme& Theme::get(Kind kind)
+	{
+		static const Theme dark = makeDark();
+		static const Theme light = makeLight();
+		static const Theme print = makePrint();
+		switch (kind)
+		{
+		case Kind::Dark:
+			return dark;
+		case Kind::Light:
+			return light;
+		case Kind::Print:
+			break;
+		}
+		return print;
+	}
+
+	QColor Theme::potential(const QString& label) const
+	{
+		if (label == QLatin1String("L1"))
+			return l1;
+		if (label == QLatin1String("L2"))
+			return l2;
+		if (label == QLatin1String("L3"))
+			return l3;
+		if (label == QLatin1String("N"))
+			return n;
+		if (label == QLatin1String("PE"))
+			return peG;
+		if (label == QLatin1String("M"))
+			return m;
+		if (label == QLatin1String("DC+"))
+			return plus;
+		return QColor();
+	}
+}

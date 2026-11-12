@@ -8,3 +8,4 @@
 #include "model/Diagnostic.h"
 #include "model/Keys.h"
 #include "model/Project.h"
+#include "model/Quantity.h"

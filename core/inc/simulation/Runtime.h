@@ -51,6 +51,33 @@ namespace CircuitSimulator
 		Diagnostic diagnostic;
 	};
 
+	// The runtime log as one frame sees it: the first size() entries of an append-only store that the simulation
+	// shares with all its frames, so publishing a frame does not copy the log. The simulation only appends behind
+	// the entries a frame sees, so a frame reads its entries from any thread.
+	class RuntimeLog
+	{
+	public:
+		RuntimeLog() = default;
+		// The first `size` entries of `entries` (which must hold that many).
+		RuntimeLog(std::shared_ptr<const std::vector<LogEntry>> entries, std::size_t size)
+			: m_entries(std::move(entries))
+			, m_data(m_entries ? m_entries->data() : nullptr)
+			, m_size(size)
+		{}
+
+		const LogEntry* begin() const { return m_data; }
+		const LogEntry* end() const { return m_data + m_size; }
+		std::size_t size() const { return m_size; }
+		bool empty() const { return m_size == 0; }
+		const LogEntry& operator[](std::size_t index) const { return m_data[index]; }
+		const LogEntry& back() const { return m_data[m_size - 1]; }
+
+	private:
+		std::shared_ptr<const std::vector<LogEntry>> m_entries;	// keeps the store alive
+		const LogEntry* m_data = nullptr;
+		std::size_t m_size = 0;
+	};
+
 	// One solution of the electrical engine. Immutable once published; frames share it until the next solve.
 	struct ElectricalSolution
 	{
@@ -71,7 +98,7 @@ namespace CircuitSimulator
 		std::vector<SignalValue> signalValues;	// per RuntimeModel::signalTable: behaviour signals, action values, device commands
 		std::vector<int> overCurrentSegments;	// wire segments marked by a short circuit, sorted
 		std::vector<Diagnostic> active;			// raised runtime conditions
-		std::vector<LogEntry> log;				// everything raised, cleared or reported so far
+		RuntimeLog log;							// everything raised, cleared or reported so far
 
 		// Value of a signal; a potential or a pin current reads as a number (volt, ampere): the signed DC value
 		// without an AC part, otherwise the RMS of both. nullopt when the reference names nothing in the model.

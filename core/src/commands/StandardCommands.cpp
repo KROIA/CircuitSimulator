@@ -6,7 +6,11 @@
 #include "model/Keys.h"
 #include "simulation/Compile.h"
 #include "simulation/SignalNotation.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPoint>
+#include <QSaveFile>
 #include <QStringList>
 #include <algorithm>
 #include <cmath>
@@ -219,6 +223,28 @@ namespace CircuitSimulator
 							 context.path = path;
 							 return success(path);
 						 });
+
+			// Dev command (T-034), seed of M3's "update from library": whole definitions are replaced, ids kept.
+			registry.add({ QStringLiteral("file.updateDefinitions"),
+						   QStringLiteral("Replaces every definition of the project that the library project has (same id) by the library's; returns the replaced ids."),
+						   { { QStringLiteral("library"), Type::Text, true, QStringLiteral("library project: file or resource path") } },
+						   kEdit | CommandFlag::Destructive },
+						 {}, [](CommandContext& context, const Args& args) {
+							 Project library;
+							 Diagnostic problem;
+							 if (!loadProject(args.value(QStringLiteral("library")).toString(), library, problem))
+								 return failure({ problem });
+							 return commitEdit(context, QStringLiteral("file.updateDefinitions"), [&](Transaction& t) {
+								 QStringList replaced;
+								 for (const auto& [id, definition] : library.definitions())
+									 if (Definition* own = t.edit(id); own && !(*own == definition))
+									 {
+										 *own = definition;
+										 replaced.append(id.toString(QUuid::WithoutBraces));
+									 }
+								 return std::optional<QVariant>(replaced);
+							 });
+						 });
 		}
 
 		void addEditCommands(CommandRegistry& registry)
@@ -386,11 +412,101 @@ namespace CircuitSimulator
 								 if (!condition)
 									 return failure(std::move(problems));
 							 }
+							 // Runs unpaced, then restores the speed and a run that was going on.
+							 const double speed = runner.speed();
+							 const bool wasRunning = runner.running();
 							 runner.setSpeed(SimulationRunner::asFastAsPossible);
 							 runner.runUntil(target, condition);
-							 if (!runner.wait(kAdvanceTimeout))
+							 const bool stopped = runner.wait(kAdvanceTimeout);
+							 const double reached = runner.frame()->time;
+							 runner.setSpeed(speed);
+							 if (wasRunning)
+								 runner.start();
+							 if (!stopped)
 								 return failure(QStringLiteral("sim.timeout"), { QStringLiteral("sim.advance") });
+							 return success(reached);
+						 });
+
+			registry.add({ QStringLiteral("sim.pause"),
+						   QStringLiteral("Pauses the simulation (default), or with `paused` false runs it on at its speed; returns the time."),
+						   { { QStringLiteral("paused"), Type::Bool, false, QStringLiteral("default true; false runs on (threaded only)") } },
+						   CommandFlag::SimulationMode },
+						 {}, [](CommandContext& context, const Args& args) {
+							 SimulationRunner& runner = *context.runner;
+							 if (args.value(QStringLiteral("paused"), true).toBool())
+							 {
+								 runner.pause();
+								 if (!runner.wait(kAdvanceTimeout))
+									 return failure(QStringLiteral("sim.timeout"), { QStringLiteral("sim.pause") });
+							 }
+							 else if (!runner.threaded())
+								 return failure(QStringLiteral("sim.notThreaded"), { QStringLiteral("sim.pause") });	// would never return
+							 else
+								 runner.start();
 							 return success(runner.frame()->time);
+						 });
+
+			registry.add({ QStringLiteral("sim.step"), QStringLiteral("While paused: `count` single steps, each publishing a frame; returns the time."),
+						   { { QStringLiteral("count"), Type::Number, false, QStringLiteral("whole steps, default 1") } },
+						   CommandFlag::SimulationMode },
+						 {}, [](CommandContext& context, const Args& args) {
+							 SimulationRunner& runner = *context.runner;
+							 const double count = args.value(QStringLiteral("count"), 1.0).toDouble();
+							 if (count < 1 || count != std::floor(count) || count > 1e9)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.step"), QStringLiteral("count") });
+							 if (runner.running())
+								 return failure(QStringLiteral("sim.running"), { QStringLiteral("sim.step") });
+							 for (int k = 0; k < int(count); ++k)
+								 runner.singleStep();
+							 if (!runner.wait(kAdvanceTimeout))
+								 return failure(QStringLiteral("sim.timeout"), { QStringLiteral("sim.step") });
+							 return success(runner.frame()->time);
+						 });
+
+			registry.add({ QStringLiteral("sim.speed"), QStringLiteral("Sets the real-time factor of the run; 0 runs as fast as possible."),
+						   { { QStringLiteral("factor"), Type::Number, true, QStringLiteral("1 = real time, 0 = as fast as possible") } },
+						   CommandFlag::SimulationMode },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const double factor = args.value(QStringLiteral("factor")).toDouble();
+							 if (!(factor >= 0) || !std::isfinite(factor))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.speed"), QStringLiteral("factor") });
+							 context.runner->setSpeed(factor);
+							 return success();
+						 });
+
+			registry.add({ QStringLiteral("sim.saveRecording"),
+						   QStringLiteral("Saves the applied stimuli as a stimulus file (CliOptions) that replays the run; returns their number."),
+						   { { QStringLiteral("path"), Type::Text, true, {} } },
+						   CommandFlag::SimulationMode },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QString path = args.value(QStringLiteral("path")).toString();
+							 QJsonArray stimuli;
+							 for (const Stimulus& stimulus : context.runner->stimulusLog())
+							 {
+								 if (stimulus.target.empty())
+									 return failure(QStringLiteral("sim.unnamedTarget"), { stimulus.action });
+								 SignalRef ref;
+								 ref.path.assign(stimulus.target.begin(), stimulus.target.end() - 1);
+								 ref.instance = stimulus.target.back();
+								 ref.name = stimulus.action;
+								 const QString target = signalToText(context.project, context.project.root, ref);
+								 if (target.isEmpty())
+									 return failure(QStringLiteral("sim.unnamedTarget"), { stimulus.action });
+								 QJsonObject entry{ { QStringLiteral("time"), stimulus.time }, { QStringLiteral("target"), target } };
+								 if (stimulus.kind == Stimulus::Kind::SetInput)
+								 {
+									 entry.insert(QStringLiteral("kind"), QStringLiteral("set"));
+									 entry.insert(QStringLiteral("value"), stimulus.value);
+								 }
+								 else
+									 entry.insert(QStringLiteral("kind"), QStringLiteral("toggle"));
+								 stimuli.append(entry);
+							 }
+							 QSaveFile file(path);
+							 if (!file.open(QIODevice::WriteOnly)
+								 || file.write(QJsonDocument(QJsonObject{ { QStringLiteral("stimuli"), stimuli } }).toJson()) < 0 || !file.commit())
+								 return failure({ error(Diagnostic::Source::File, QStringLiteral("file.writeFailed"), { path, file.errorString() }) });
+							 return success(int(stimuli.size()));
 						 });
 
 			registry.add({ QStringLiteral("sim.input"),
@@ -488,6 +604,16 @@ namespace CircuitSimulator
 							 }
 							 result.data = lines;
 							 return result;
+						 });
+
+			registry.add({ QStringLiteral("query.speed"),
+						   QStringLiteral("The set speed (0 = as fast as possible), the speed reached (0 when not running) and whether it runs."), {},
+						   CommandFlag::SimulationMode | CommandFlag::Query },
+						 {}, [](CommandContext& context, const Args&) {
+							 const SimulationRunner& runner = *context.runner;
+							 return success(QVariantMap{ { QStringLiteral("speed"), runner.speed() },
+														 { QStringLiteral("reached"), runner.speedReached() },
+														 { QStringLiteral("running"), runner.running() } });
 						 });
 
 			registry.add({ QStringLiteral("query.signal"), QStringLiteral("The value of a signal in the latest frame."),

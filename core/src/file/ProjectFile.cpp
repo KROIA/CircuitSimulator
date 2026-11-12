@@ -3,6 +3,8 @@
 //
 // Placeholders (04 section 5): a behaviour is kept as its key and an instance keeps the id of a missing
 // definition, so both survive load and save unchanged. Keys the model does not hold are not kept.
+// The UI metadata of T-034 (label, unit, min, max, choices, category, categoryName, description) is optional when
+// read, so files written before it still load; the writer always writes it (min and max only when set).
 #include "file/ProjectFile.h"
 #include <QFile>
 #include <QJsonArray>
@@ -63,6 +65,8 @@ namespace CircuitSimulator
 			Node operator[](const QString& key) const { return { value.toObject().value(key), path + '/' + key }; }
 			Node operator[](qsizetype index) const { return { value.toArray().at(index), path + '/' + QString::number(index) }; }
 
+			bool present() const { return !value.isUndefined(); }
+
 			QJsonObject object() const
 			{
 				if (!value.isObject())
@@ -86,6 +90,12 @@ namespace CircuitSimulator
 				if (!value.isBool())
 					refuse("file.invalid", path);
 				return value.toBool();
+			}
+			double number() const
+			{
+				if (!value.isDouble())
+					refuse("file.invalid", path);
+				return value.toDouble();
 			}
 			qint64 integer(qint64 min, qint64 max) const
 			{
@@ -136,6 +146,11 @@ namespace CircuitSimulator
 				text[language] = node[language].string();
 			return text;
 		}
+
+		// T-034 metadata: absent reads as empty.
+		LocalizedText readOptionalText(const Node& node) { return node.present() ? readText(node) : LocalizedText(); }
+		QString readOptionalString(const Node& node) { return node.present() ? node.string() : QString(); }
+		std::optional<double> readOptionalNumber(const Node& node) { return node.present() ? std::optional<double>(node.number()) : std::nullopt; }
 
 		ParameterValue readValue(const Node& node)
 		{
@@ -216,19 +231,30 @@ namespace CircuitSimulator
 			Definition definition(kind, node["id"].uuid());
 			definition.name = readText(node["name"]);
 			definition.tagLetter = node["tagLetter"].string();
+			definition.category = readOptionalString(node["category"]);
+			definition.categoryName = readOptionalText(node["categoryName"]);
+			definition.description = readOptionalText(node["description"]);
 
 			const Node parameters = node["parameters"];
 			for (qsizetype k = 0; k < parameters.size(); ++k)
 			{
 				const Node item = parameters[k];
-				definition.parameters.push_back({ item["key"].string(), readValue(item["default"]), item["exposure"].oneOf(kExposures) });
+				ParameterDecl decl{ item["key"].string(), readValue(item["default"]), item["exposure"].oneOf(kExposures) };
+				decl.label = readOptionalText(item["label"]);
+				decl.unit = readOptionalString(item["unit"]);
+				decl.minimum = readOptionalNumber(item["min"]);
+				decl.maximum = readOptionalNumber(item["max"]);
+				const Node choices = item["choices"];
+				for (qsizetype c = 0; choices.present() && c < choices.size(); ++c)
+					decl.choices.push_back({ readValue(choices[c]["value"]), readOptionalText(choices[c]["label"]) });
+				definition.parameters.push_back(decl);
 			}
 			const Node actions = node["actions"];
 			for (qsizetype k = 0; k < actions.size(); ++k)
 			{
 				const Node item = actions[k];
 				definition.actions.push_back({ item["key"].string(), readBinding(item["default"]), item["required"].boolean(),
-											   item["exposure"].oneOf(kExposures) });
+											   item["exposure"].oneOf(kExposures), readOptionalText(item["label"]) });
 			}
 
 			// The add functions refuse a used id (rule 9); that is a damaged file.
@@ -369,16 +395,32 @@ namespace CircuitSimulator
 			object["name"] = writeText(definition.name);
 			object["nextId"] = qint64(definition.nextId());
 			object["tagLetter"] = definition.tagLetter;
+			object["category"] = definition.category;
+			object["categoryName"] = writeText(definition.categoryName);
+			object["description"] = writeText(definition.description);
 
 			QJsonArray parameters;
 			for (const ParameterDecl& decl : definition.parameters)
-				parameters.append(QJsonObject{ { "key", decl.key }, { "default", writeValue(decl.defaultValue) },
-											   { "exposure", nameOf(kExposures, decl.exposure) } });
+			{
+				QJsonObject parameter{ { "key", decl.key }, { "default", writeValue(decl.defaultValue) },
+									   { "exposure", nameOf(kExposures, decl.exposure) }, { "label", writeText(decl.label) },
+									   { "unit", decl.unit } };
+				if (decl.minimum)
+					parameter["min"] = *decl.minimum;
+				if (decl.maximum)
+					parameter["max"] = *decl.maximum;
+				QJsonArray choices;
+				for (const ParameterChoice& choice : decl.choices)
+					choices.append(QJsonObject{ { "value", writeValue(choice.value) }, { "label", writeText(choice.label) } });
+				parameter["choices"] = choices;
+				parameters.append(parameter);
+			}
 			object["parameters"] = parameters;
 			QJsonArray actions;
 			for (const ActionDecl& decl : definition.actions)
 				actions.append(QJsonObject{ { "key", decl.key }, { "default", writeBinding(decl.defaultBinding) },
-											{ "required", decl.required }, { "exposure", nameOf(kExposures, decl.exposure) } });
+											{ "required", decl.required }, { "exposure", nameOf(kExposures, decl.exposure) },
+											{ "label", writeText(decl.label) } });
 			object["actions"] = actions;
 
 			if (definition.kind() == Definition::Kind::Part)
