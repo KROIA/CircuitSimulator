@@ -1,7 +1,8 @@
 // @file Compile.cpp
-// @brief Compile step: instance tree walk, point nodes and wire segments per definition, ERC, lookup tables.
+// @brief Compile step: instance tree walk, point nodes and wire segments per definition, port node merge, ERC, lookup tables.
 #include "simulation/Compile.h"
 #include "model/Keys.h"
+#include <algorithm>
 #include <cstdlib>
 #include <numeric>
 #include <set>
@@ -94,7 +95,9 @@ namespace CircuitSimulator
 				, m_diagnostics(diagnostics)
 			{}
 
-			void visit(const Definition& block, const InstancePath& path)
+			// `outerPins`: port instance id -> the node at the matching outer pin of the block instance; empty for the
+			// compiled root, whose ports are open ends.
+			void visit(const Definition& block, const InstancePath& path, const std::map<Id, int>& outerPins = {})
 			{
 				CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 				const Topology& topology = topologyOf(block);
@@ -130,10 +133,24 @@ namespace CircuitSimulator
 					if (definition->kind() == Definition::Kind::Block)
 					{
 						if (m_open.count(definition->id()))
+						{
 							m_diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.recursiveDefinition"),
 															{ definition->id().toString(QUuid::WithoutBraces) }, { { block.id(), instance->id(), {} } }));
-						else
-							visit(*definition, child);
+							continue;
+						}
+						std::map<Id, int> pins;	// block pin id = port instance id (01 rule 5)
+						for (const PinDecl& pin : pinsOf(m_project, *definition))
+							pins[pin.id()] = topology.pinNodes.at({ instance->id(), pin.id() }) + offset;
+						visit(*definition, child, pins);
+						continue;
+					}
+					if (definition->behaviour == Keys::kPort)
+					{
+						// No component: the port's node becomes the node at the outer pin (03 section 2 step 5).
+						const auto outer = outerPins.find(instance->id());
+						if (outer != outerPins.end())
+							for (const PinDecl& pin : pinsOf(m_project, *definition))
+								m_merges.emplace_back(topology.pinNodes.at({ instance->id(), pin.id() }) + offset, outer->second);
 						continue;
 					}
 
@@ -155,6 +172,9 @@ namespace CircuitSimulator
 				}
 				m_open.erase(block.id());
 			}
+
+			// Node pairs the ports join, (inner, outer); applied by mergeNodes() after the walk.
+			const std::vector<std::pair<int, int>>& merges() const { return m_merges; }
 
 		private:
 			// Computed and checked once per definition, so each finding is reported once.
@@ -373,7 +393,56 @@ namespace CircuitSimulator
 			std::vector<Diagnostic>& m_diagnostics;
 			std::map<QUuid, Topology> m_topologies;
 			std::set<QUuid> m_open;	// blocks on the walk's current branch
+			std::vector<std::pair<int, int>> m_merges;
 		};
+
+		// The port merge: each set of joined nodes becomes one node, its lowest (the outermost point, as the walk
+		// numbers a block's nodes before its children's). The other points leave the node list and stay as aliases of
+		// it; the nodes after them move up, and pins and segments are renumbered.
+		void mergeNodes(RuntimeModel& model, const std::vector<std::pair<int, int>>& merges)
+		{
+			if (merges.empty())
+				return;
+			std::vector<int> parent(model.nodes.size());
+			std::iota(parent.begin(), parent.end(), 0);
+			const auto root = [&parent](int node) {
+				while (parent[std::size_t(node)] != node)
+					node = parent[std::size_t(node)] = parent[std::size_t(parent[std::size_t(node)])];
+				return node;
+			};
+			for (const auto& [inner, outer] : merges)
+			{
+				const int a = root(inner);
+				const int b = root(outer);
+				parent[std::size_t(std::max(a, b))] = std::min(a, b);	// the root of a set stays its lowest node
+			}
+
+			std::vector<int> index(model.nodes.size());
+			std::vector<RuntimeModel::Node> kept;
+			for (std::size_t node = 0; node < model.nodes.size(); ++node)
+			{
+				const int into = root(int(node));
+				if (into == int(node))
+				{
+					index[node] = int(kept.size());
+					kept.push_back(model.nodes[node]);
+				}
+				else
+				{
+					index[node] = index[std::size_t(into)];	// into < node: numbered already
+					model.aliases.push_back({ model.nodes[node], index[node] });
+				}
+			}
+			model.nodes = std::move(kept);
+			for (RuntimeModel::Component& component : model.components)
+				for (int& node : component.nodes)
+					node = index[std::size_t(node)];
+			for (RuntimeModel::WireSegment& segment : model.segments)
+			{
+				segment.a = index[std::size_t(segment.a)];
+				segment.b = index[std::size_t(segment.b)];
+			}
+		}
 	}
 
 	int RuntimeModel::component(const InstancePath& path) const
@@ -431,7 +500,9 @@ namespace CircuitSimulator
 		}
 
 		auto model = std::make_shared<RuntimeModel>();
-		Compiler(project, *model, result.diagnostics).visit(*rootDefinition, {});
+		Compiler compiler(project, *model, result.diagnostics);
+		compiler.visit(*rootDefinition, {});
+		mergeNodes(*model, compiler.merges());
 
 		// Signal table: behaviour signals and action values per component, then the device commands.
 		auto addSignal = [&model](const SignalRef& ref)

@@ -141,6 +141,9 @@ namespace CircuitSimulator
 				for (std::size_t i = 0; i < nodes.size(); ++i)
 					if (nodes[i].sheet == sheet && nodes[i].block == blockPath)
 						m_nodes[keyOf(nodes[i].point)] = int(i);
+				for (const RuntimeModel::NodeAlias& alias : frame->model->aliases)	// a port's point inside a block
+					if (alias.at.sheet == sheet && alias.at.block == blockPath)
+						m_nodes[keyOf(alias.at.point)] = alias.node;
 			}
 
 			// Edit mode: ink. Simulating: the net's style (netStyle()).

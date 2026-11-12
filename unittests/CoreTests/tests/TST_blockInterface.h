@@ -426,7 +426,7 @@ private:
 		TEST_ASSERT(netOf(nets, { f.placed, f.portOut }) >= 0 && netOf(nets, { f.placed, f.portOut }) == netOf(nets, { lamp, 1 }));
 	}
 
-	// Until the port merge (T-066) a Port instance compiles as an inert component without errors.
+	// A block with ports compiles without compile errors (the port merge itself: TST_blockCompile).
 	TEST_FUNCTION(compileKeepsPassingWithPorts)
 	{
 		TEST_START;

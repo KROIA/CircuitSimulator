@@ -251,6 +251,7 @@ namespace CircuitSimulator
 		void replaceProject(CommandContext& context, Project project, const QString& path)
 		{
 			context.runner.reset();
+			context.simulationRoot = QUuid();
 			context.findings.clear();
 			context.selection.clear();
 			context.project = std::move(project);
@@ -744,17 +745,30 @@ namespace CircuitSimulator
 						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Compiles the project and enters simulation mode. Threaded, it runs at `speed`; unthreaded, sim.advance drives it.")),
 						   { { QStringLiteral("threaded"), Type::Bool, false, QStringLiteral("default false") },
 							 { QStringLiteral("speed"), Type::Number, false, QStringLiteral("real-time factor when threaded, default 1") },
-							 { QStringLiteral("stepMs"), Type::Number, false, QStringLiteral("fixed step in ms; default: the project's simulationStepMs") } },
+							 { QStringLiteral("stepMs"), Type::Number, false, QStringLiteral("fixed step in ms; default: the project's simulationStepMs") },
+							 { QStringLiteral("root"), Type::Text, false, QStringLiteral("block definition id to simulate standalone; default: the project root") } },
 						   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Start Simulation")), QKeySequence(Qt::Key_Space), iconOf("sim.start") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const double stepMs = args.value(QStringLiteral("stepMs"), context.project.settings.simulationStepMs).toDouble();
 							 if (!ProjectSettings::validSimulationStepMs(stepMs))
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.start"), QStringLiteral("stepMs") });
-							 CompileResult compiled = compile(context.project, context.project.root);
+							 QUuid root = context.project.root;
+							 if (args.contains(QStringLiteral("root")))
+							 {
+								 const QString text = args.value(QStringLiteral("root")).toString();
+								 root = QUuid(text);
+								 const Definition* block = root.isNull() ? nullptr : context.project.definition(root);
+								 if (!block)
+									 return failure(QStringLiteral("edit.unknownDefinition"), { text });
+								 if (block->kind() != Definition::Kind::Block)
+									 return failure(QStringLiteral("edit.notBlock"), { text });
+							 }
+							 CompileResult compiled = compile(context.project, root);
 							 if (!compiled.model)
 								 return failure(std::move(compiled.diagnostics));
 							 const bool threaded = args.value(QStringLiteral("threaded"), false).toBool();
 							 context.runner = std::make_unique<SimulationRunner>(compiled.model, threaded, stepMs / 1000.0);
+							 context.simulationRoot = root;
 							 context.findings = std::move(compiled.diagnostics);
 							 if (threaded)
 							 {
@@ -767,6 +781,7 @@ namespace CircuitSimulator
 			registry.add({ QStringLiteral("sim.stop"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Leaves simulation mode.")), {}, CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Stop Simulation")), QKeySequence(Qt::Key_Space), iconOf("sim.stop") },
 						 {}, [](CommandContext& context, const Args&) {
 							 context.runner.reset();
+							 context.simulationRoot = QUuid();
 							 context.findings.clear();
 							 return success();
 						 });
@@ -793,7 +808,7 @@ namespace CircuitSimulator
 								 if (!args.contains(QStringLiteral("value")))
 									 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.advance"), QStringLiteral("value") });
 								 std::vector<Diagnostic> problems;
-								 condition = signalCondition(context.project, context.project.root, args.value(QStringLiteral("signal")).toString(),
+								 condition = signalCondition(context.project, context.simulationRoot, args.value(QStringLiteral("signal")).toString(),
 															 *toSignalValue(args.value(QStringLiteral("value"))), args.value(QStringLiteral("tolerance"), 0.0).toDouble(), &problems);
 								 if (!condition)
 									 return failure(std::move(problems));
@@ -875,7 +890,7 @@ namespace CircuitSimulator
 								 ref.path.assign(stimulus.target.begin(), stimulus.target.end() - 1);
 								 ref.instance = stimulus.target.back();
 								 ref.name = stimulus.action;
-								 const QString target = signalToText(context.project, context.project.root, ref);
+								 const QString target = signalToText(context.project, context.simulationRoot, ref);
 								 if (target.isEmpty())
 									 return failure(QStringLiteral("sim.unnamedTarget"), { stimulus.action });
 								 QJsonObject entry{ { QStringLiteral("time"), stimulus.time }, { QStringLiteral("target"), target } };
@@ -909,7 +924,7 @@ namespace CircuitSimulator
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.input"), QStringLiteral("kind") });
 							 if (kind == QLatin1String("set") && !args.contains(QStringLiteral("value")))
 								 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.input"), QStringLiteral("value") });
-							 const SignalLookup lookup = signalFromText(context.project, context.project.root, target);
+							 const SignalLookup lookup = signalFromText(context.project, context.simulationRoot, target);
 							 if (!lookup.ok())
 								 return failure(lookup.diagnostics);
 							 const Definition* part = lookup.ref.kind == SignalRef::Kind::Signal ? definitionOf(context.project, lookup.ref.path, lookup.ref.instance) : nullptr;
@@ -1024,10 +1039,10 @@ namespace CircuitSimulator
 						   CommandFlag::SimulationMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Signal Value")), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString notation = args.value(QStringLiteral("signal")).toString();
-							 const std::optional<SignalValue> value = context.runner->frame()->value(context.project, context.project.root, notation);
+							 const std::optional<SignalValue> value = context.runner->frame()->value(context.project, context.simulationRoot, notation);
 							 if (value)
 								 return success(toVariant(*value));
-							 const SignalLookup lookup = signalFromText(context.project, context.project.root, notation);
+							 const SignalLookup lookup = signalFromText(context.project, context.simulationRoot, notation);
 							 return lookup.ok() ? failure(QStringLiteral("query.noValue"), { notation }) : failure(lookup.diagnostics);
 						 });
 		}

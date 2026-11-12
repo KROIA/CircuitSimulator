@@ -39,6 +39,14 @@ namespace CircuitSimulator
 			QPoint point;
 		};
 
+		// A sheet point that shares another point's node: a port's point inside a block instance, merged with the
+		// node at the outer pin (03 section 2 step 5). Not in `nodes`, so it is no unknown of its own.
+		struct NodeAlias
+		{
+			Node at;
+			int node = -1;				// index into nodes
+		};
+
 		// A piece of a wire between two nodes. A wire point or pin inside a segment splits it (T-junction), so
 		// `segment` counts the pieces along the wire's polyline from its first point. The engine adds the
 		// segments as its first elements, so a segment's index is also its element number.
@@ -64,6 +72,7 @@ namespace CircuitSimulator
 
 		std::vector<Component> components;
 		std::vector<Node> nodes;
+		std::vector<NodeAlias> aliases;	// in walk order
 		std::vector<WireSegment> segments;
 		std::vector<RuntimeDevice> devices;
 		// Behaviour signals and action values of every component, then the command of every device.
@@ -90,7 +99,9 @@ namespace CircuitSimulator
 		std::vector<Diagnostic> diagnostics;
 	};
 
-	// Compiles the block definition `root` (the project root, or any block opened standalone).
+	// Compiles the block definition `root` (the project root, or any block opened standalone). A Port instance becomes
+	// no component: its node is merged with the node at the matching outer pin of each block instance (`aliases`);
+	// the ports of `root` itself are open ends.
 	// Each block definition is checked once, so its findings are reported once, located by (definition, element):
 	//   errors (source Compile, block the start):
 	//     compile.missingDefinition     definition id         at the instance (or at the missing root, element 0)

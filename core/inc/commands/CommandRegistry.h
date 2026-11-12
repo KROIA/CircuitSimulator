@@ -83,6 +83,7 @@ namespace CircuitSimulator
 		// and for a block that is not the root it means no instance (no live values). Cleared by file.open.
 		InstancePath instancePath;
 		std::unique_ptr<SimulationRunner> runner;	// simulation mode while set (sim.start)
+		QUuid simulationRoot;						// the block sim.start compiled: the root, or a block standalone
 		std::vector<Diagnostic> findings;			// ERC findings of the compile at sim.start
 		// Set by the focused view before each run (05 section 2). Commands run without `elements` (`instance`,
 		// `element`) act on the selection; edit.place without x, y places at the cursor. file.open clears the selection.
@@ -160,7 +161,9 @@ namespace CircuitSimulator
 	//     (partial and undoable; a bad value is command.badArgument; file.save stamps properties.modified and gives a
 	//      project without an id one)
 	//   erc.run -> finding lines
-	//   sim.start {threaded?, speed?, stepMs?} (stepMs: default the project's simulationStepMs)        sim.stop
+	//   sim.start {threaded?, speed?, stepMs?, root?} (stepMs: default the project's simulationStepMs; root: a block
+	//     definition id to simulate standalone, its ports open ends, default the project root; an unknown id is refused
+	//     with edit.unknownDefinition, a part with edit.notBlock; signal notations then start at that block)    sim.stop
 	//   sim.advance {seconds | to, signal?, value?, tolerance?} -> time (restores the speed and a running run)
 	//   sim.input {target, kind?, value?, time?}
 	//   sim.pause {paused?} -> time          sim.step {count?} -> time          sim.speed {factor}
