@@ -83,6 +83,7 @@ public:
 		ADD_TEST(TST_blockParameters::removedKeyLeavesOrphans);
 		ADD_TEST(TST_blockParameters::badDeclarationsAreRefused);
 		ADD_TEST(TST_blockParameters::queryParametersPreview);
+		ADD_TEST(TST_blockParameters::queryParametersTwoLevels);
 	}
 
 private:
@@ -333,6 +334,43 @@ private:
 		TEST_ASSERT(entryOf(entries, "t").value("resolved").toDouble() == 4.0);
 
 		TEST_COMPARE(firstCode(session.run(QStringLiteral("query.parameters"), { { "instance", "Z9" } })), QString("command.badArgument"));
+	}
+
+	// Formulas resolve through every level (T-080): Inner's t = m + 1 reads Mid's m = delay * 3, which reads Outer's delay.
+	TEST_FUNCTION(queryParametersTwoLevels)
+	{
+		TEST_START;
+		using namespace BlockParameterTestHelpers;
+
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		const QString root = session.context().project.root.toString(QUuid::WithoutBraces);
+		const QString inner = session.run(QStringLiteral("block.new"), { { "name", "Inner" } }).data.toString();
+		const QString mid = session.run(QStringLiteral("block.new"), { { "name", "Mid" } }).data.toString();
+		const QString outer = session.run(QStringLiteral("block.new"), { { "name", "Outer" } }).data.toString();
+		TEST_ASSERT(setParameters(session, inner, { record({ { "key", "t" }, { "default", "=m+1" } }), record({ { "key", "n" }, { "type", "integer" }, { "default", "=m/2" } }) }).ok);
+		TEST_ASSERT(setParameters(session, mid, { record({ { "key", "m" }, { "default", 0.0 } }) }).ok);
+		TEST_ASSERT(setParameters(session, outer, { record({ { "key", "delay" }, { "default", 2.0 } }) }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", mid } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", inner }, { "x", 10 }, { "y", 10 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", outer } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", mid }, { "x", 10 }, { "y", 10 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.setParameter"), { { "instance", "A1" }, { "key", "m" }, { "value", "=delay*3" } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", root } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", outer }, { "x", 10 }, { "y", 10 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.setParameter"), { { "instance", "A1" }, { "key", "delay" }, { "value", 5.0 } }).ok);
+
+		// Inside A1 (Outer, delay 5): Mid's m = 15.
+		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "path", "A1" } }).ok);
+		TEST_ASSERT(entryOf(session.run(QStringLiteral("query.parameters"), { { "instance", "A1" } }).data.toList(), "m").value("resolved").toDouble() == 15.0);
+
+		// Inside A1/A1 (Mid): Inner's t = 16; n = 7.5 is no whole number.
+		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "path", "A1/A1" } }).ok);
+		const QVariantList entries = session.run(QStringLiteral("query.parameters"), { { "instance", "A1" } }).data.toList();
+		const QVariantMap t = entryOf(entries, "t");
+		TEST_ASSERT_M(t.value("resolved").toDouble() == 16.0 && !t.contains("error"), t.value("error").toString().toStdString());
+		const QVariantMap n = entryOf(entries, "n");
+		TEST_ASSERT_M(n.value("resolved").isNull() && n.value("error") == "notInteger: 7.5", n.value("error").toString().toStdString());
 	}
 };
 

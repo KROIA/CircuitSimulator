@@ -1,6 +1,7 @@
 // @file Compile.cpp
-// @brief Compile step: instance tree walk, per-instance parameter resolution, point nodes and wire segments per definition, port node merge, ERC, lookup tables.
+// @brief Compile step: instance tree walk, per-instance parameter resolution, point nodes and wire segments per definition, bus nets, port and fan-out node merge, ERC, lookup tables.
 #include "simulation/Compile.h"
+#include "model/Bus.h"
 #include "model/Keys.h"
 #include <algorithm>
 #include <cmath>
@@ -198,7 +199,45 @@ namespace CircuitSimulator
 			std::vector<RuntimeModel::Node> nodes;
 			std::map<PinRef, int> pinNodes;
 			std::vector<RuntimeModel::WireSegment> segments;
+			std::map<int, std::vector<int>> busMembers;	// a point of a bus net (its member-0 node) -> its node per member
+
+			// The nodes of the point whose member-0 node is `node`: one per member on a bus net, else `node` alone.
+			std::vector<int> membersOf(int node) const
+			{
+				const auto it = busMembers.find(node);
+				return it == busMembers.end() ? std::vector<int>{ node } : it->second;
+			}
 		};
+
+		// "X1:L1", "#7:bus" for an untagged instance: a pin in the bus and domain findings.
+		QString pinText(const Definition& block, const Instance& instance, const QString& pin)
+		{
+			const Device* device = instance.device() != 0 ? block.device(instance.device()) : nullptr;
+			return (device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(instance.id())) + QLatin1Char(':') + pin;
+		}
+
+		QString domainOf(const QString& domain)
+		{
+			return domain.isEmpty() ? Keys::kElectrical : domain;
+		}
+
+		// The index of the member named `name` in `bus` (any case: member names are unique so); -1 when none.
+		int memberIndex(const BusType& bus, const QString& name)
+		{
+			for (std::size_t k = 0; k < bus.members.size(); ++k)
+				if (bus.members[k].name.compare(name, Qt::CaseInsensitive) == 0)
+					return int(k);
+			return -1;
+		}
+
+		// The bus pin of a fan-out part (the one with a bus type) and its bus type; {nullptr, nullptr} when either is missing.
+		std::pair<const PinDecl*, const BusType*> fanOutBus(const Project& project, const std::vector<PinDecl>& pins)
+		{
+			const auto busPin = std::find_if(pins.begin(), pins.end(), [](const PinDecl& pin) { return !pin.busType.isEmpty(); });
+			if (busPin == pins.end())
+				return { nullptr, nullptr };
+			return { &*busPin, findBusType(project, busPin->busType) };
+		}
 
 		class Compiler
 		{
@@ -216,16 +255,17 @@ namespace CircuitSimulator
 				visit(root, {}, {}, m_parameters.resolve(root, nullptr, root.id(), {}, {}));
 			}
 
-			// Node pairs the ports join, (inner, outer); applied by mergeNodes() after the walk.
+			// Node pairs the ports and fan-outs join, (inner, outer); applied by mergeNodes() after the walk.
 			const std::vector<std::pair<int, int>>& merges() const { return m_merges; }
 
 		private:
-			// `outerPins`: port instance id -> the node at the matching outer pin of the block instance; empty for the
-			// compiled root, whose ports are open ends. `scope`: the block instance's resolved parameters.
-			void visit(const Definition& block, const InstancePath& path, const std::map<Id, int>& outerPins, const Scope& scope)
+			// `outerPins`: port instance id -> the nodes at the matching outer pin of the block instance (one per member
+			// on a bus); empty for the compiled root, whose ports are open ends. `scope`: the block instance's resolved
+			// parameters.
+			void visit(const Definition& block, const InstancePath& path, const std::map<Id, std::vector<int>>& outerPins, const Scope& scope)
 			{
 				CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
-				const Topology& topology = topologyOf(block);
+				const Topology& topology = topologyOf(block, path);
 				m_model.blocks[path] = block.id();
 				const int offset = int(m_model.nodes.size());
 				for (RuntimeModel::Node node : topology.nodes)
@@ -238,7 +278,7 @@ namespace CircuitSimulator
 					segment.block = path;
 					segment.a += offset;
 					segment.b += offset;
-					m_model.segmentIndex[{ path, segment.wire, segment.segment }] = int(m_model.segments.size());
+					m_model.segmentIndex[{ path, segment.wire, segment.segment, segment.member }] = int(m_model.segments.size());
 					m_model.segments.push_back(segment);
 				}
 				for (const Device* device : byId(block.devices()))
@@ -263,19 +303,44 @@ namespace CircuitSimulator
 															{ definition->id().toString(QUuid::WithoutBraces) }, { { block.id(), instance->id(), {} } }));
 							continue;
 						}
-						std::map<Id, int> pins;	// block pin id = port instance id (01 rule 5)
+						std::map<Id, std::vector<int>> pins;	// block pin id = port instance id (01 rule 5)
 						for (const PinDecl& pin : pinsOf(m_project, *definition))
-							pins[pin.id()] = topology.pinNodes.at({ instance->id(), pin.id() }) + offset;
+						{
+							std::vector<int>& nodes = pins[pin.id()];
+							for (const int node : topology.membersOf(topology.pinNodes.at({ instance->id(), pin.id() })))
+								nodes.push_back(node + offset);
+						}
 						visit(*definition, child, pins, m_parameters.resolve(*definition, instance, block.id(), child, scope));
 						continue;
 					}
 					if (definition->behaviour == Keys::kPort)
 					{
-						// No component: the port's node becomes the node at the outer pin (03 section 2 step 5).
+						// No component: the port's node becomes the node at the outer pin, member by member on a bus
+						// (03 section 2 step 5).
 						const auto outer = outerPins.find(instance->id());
 						if (outer != outerPins.end())
 							for (const PinDecl& pin : pinsOf(m_project, *definition))
-								m_merges.emplace_back(topology.pinNodes.at({ instance->id(), pin.id() }) + offset, outer->second);
+							{
+								const std::vector<int> inner = topology.membersOf(topology.pinNodes.at({ instance->id(), pin.id() }));
+								for (std::size_t k = 0; k < inner.size() && k < outer->second.size(); ++k)
+									m_merges.emplace_back(inner[k] + offset, outer->second[k]);
+							}
+						continue;
+					}
+					if (definition->behaviour == Keys::kFanOut)
+					{
+						// No component: each member pin joins the bus net's node of its member at the bus pin.
+						const std::vector<PinDecl> pins = pinsOf(m_project, *definition);
+						const auto [busPin, bus] = fanOutBus(m_project, pins);
+						if (!bus)
+							continue;	// reported by topologyOf()
+						const std::vector<int> members = topology.membersOf(topology.pinNodes.at({ instance->id(), busPin->id() }));
+						for (const PinDecl& pin : pins)
+						{
+							const int member = memberIndex(*bus, pin.name);
+							if (&pin != busPin && member >= 0 && std::size_t(member) < members.size())
+								m_merges.emplace_back(topology.pinNodes.at({ instance->id(), pin.id() }) + offset, members[std::size_t(member)] + offset);
+						}
 						continue;
 					}
 
@@ -298,8 +363,9 @@ namespace CircuitSimulator
 				m_open.erase(block.id());
 			}
 
-			// Computed and checked once per definition, so each finding is reported once.
-			const Topology& topologyOf(const Definition& block)
+			// Computed and checked once per definition, so each finding is reported once. `path`: where the walk meets
+			// the definition first; the bus and domain findings carry it.
+			const Topology& topologyOf(const Definition& block, const InstancePath& path)
 			{
 				const auto known = m_topologies.find(block.id());
 				if (known != m_topologies.end())
@@ -364,8 +430,158 @@ namespace CircuitSimulator
 					}
 				}
 
+				busNets(block, topology, path);
 				check(block, instances, topology);
 				return topology;
+			}
+
+			// The domain and bus of the pins of each net, checked (the rule is at compile() in Compile.h); then every
+			// point of a bus net gets one node per member and every segment of it one segment per member.
+			void busNets(const Definition& block, Topology& topology, const InstancePath& path)
+			{
+				std::vector<std::size_t> netOf(topology.nodes.size());
+				std::iota(netOf.begin(), netOf.end(), std::size_t(0));
+				const auto root = [&](std::size_t node) {
+					while (netOf[node] != node)
+						node = netOf[node] = netOf[netOf[node]];
+					return node;
+				};
+				for (const RuntimeModel::WireSegment& segment : topology.segments)
+					netOf[root(std::size_t(segment.a))] = root(std::size_t(segment.b));
+
+				const auto at = [&](Id instance) {
+					InstancePath where = path;
+					where.push_back(instance);
+					return Diagnostic::Location{ block.id(), instance, where };
+				};
+				const auto report = [&](const QString& code, const QStringList& arguments, std::vector<Diagnostic::Location> where) {
+					m_diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, code, arguments, std::move(where)));
+				};
+
+				struct NetPin
+				{
+					Id instance = 0;
+					QString text;		// "X1:L1"
+					QString domain;
+					QString busText;	// empty = a single conductor
+					const BusType* bus = nullptr;
+				};
+				std::map<QUuid, std::vector<PinDecl>> pinsByPart;
+				std::optional<std::vector<PinDecl>> ports;	// the block's own pins: domain and bus of its Port instances
+				std::map<std::size_t, std::vector<NetPin>> pinsOfNet;
+				for (const auto& [ref, node] : topology.pinNodes)
+				{
+					const Instance* instance = block.instance(ref.instance);
+					const Definition* part = instance ? m_project.definition(instance->definition) : nullptr;
+					if (!part)
+						continue;
+					auto known = pinsByPart.find(part->id());
+					if (known == pinsByPart.end())
+						known = pinsByPart.emplace(part->id(), pinsOf(m_project, *part)).first;
+					const Id pinId = ref.pin;
+					const auto decl = std::find_if(known->second.begin(), known->second.end(), [pinId](const PinDecl& pin) { return pin.id() == pinId; });
+					if (decl == known->second.end())
+						continue;
+					NetPin pin{ instance->id(), pinText(block, *instance, decl->name), domainOf(decl->domain), decl->busType, nullptr };
+					if (part->kind() == Definition::Kind::Part && part->behaviour == Keys::kPort)
+					{
+						if (!ports)
+							ports = pinsOf(m_project, block);
+						for (const PinDecl& port : *ports)
+							if (port.id() == instance->id())
+							{
+								pin.domain = domainOf(port.domain);
+								pin.busText = port.busType;
+							}
+					}
+					if (!pin.busText.isEmpty())
+					{
+						pin.bus = findBusType(m_project, pin.busText);
+						if (!pin.bus)
+							report(QStringLiteral("compile.unknownBusType"), { pin.text, pin.busText }, { at(pin.instance) });
+					}
+					pinsOfNet[root(std::size_t(node))].push_back(pin);
+				}
+
+				std::map<std::size_t, const BusType*> busOf;	// net root -> its bus type
+				for (const auto& [net, pins] : pinsOfNet)
+				{
+					const auto first = std::find_if(pins.begin(), pins.end(), [](const NetPin& pin) { return pin.bus != nullptr; });
+					if (first != pins.end())
+					{
+						const BusType* bus = first->bus;
+						busOf[net] = bus;
+						const auto other = std::find_if(pins.begin(), pins.end(), [bus](const NetPin& pin) { return pin.busText.isEmpty() || (pin.bus && pin.bus != bus); });
+						if (other != pins.end())
+							report(QStringLiteral("compile.busMismatch"), { first->text, bus->name, other->text, other->bus ? other->bus->name : QString() },
+								   { at(first->instance), at(other->instance) });
+						continue;
+					}
+					if (std::any_of(pins.begin(), pins.end(), [](const NetPin& pin) { return !pin.busText.isEmpty(); }))
+						continue;	// only unknown bus types: reported above
+					const QString domain = pins.front().domain;
+					const auto other = std::find_if(pins.begin(), pins.end(), [&domain](const NetPin& pin) { return pin.domain != domain; });
+					if (other != pins.end())
+						report(QStringLiteral("compile.mixedDomains"), { pins.front().text, domain, other->text, other->domain },
+							   { at(pins.front().instance), at(other->instance) });
+				}
+
+				// A fan-out member pin whose domain is not its member's (a part not regenerated since the bus changed).
+				for (const Instance* instance : instancesById(block))
+				{
+					const Definition* part = m_project.definition(instance->definition);
+					if (!part || part->kind() != Definition::Kind::Part || part->behaviour != Keys::kFanOut)
+						continue;
+					const std::vector<PinDecl> pins = pinsOf(m_project, *part);
+					const auto [busPin, bus] = fanOutBus(m_project, pins);
+					if (!bus)
+						continue;
+					for (const PinDecl& pin : pins)
+					{
+						const int member = memberIndex(*bus, pin.name);
+						if (&pin == busPin || member < 0)
+							continue;
+						const QString memberDomain = domainOf(bus->members[std::size_t(member)].domain);
+						if (domainOf(pin.domain) != memberDomain)
+							report(QStringLiteral("compile.mixedDomains"),
+								   { pinText(block, *instance, pin.name), domainOf(pin.domain), pinText(block, *instance, busPin->name), memberDomain },
+								   { at(instance->id()), at(instance->id()) });
+					}
+				}
+
+				// One node per member at every point of a bus net; member 0 is the point's own node.
+				const std::size_t points = topology.nodes.size();
+				for (std::size_t node = 0; node < points; ++node)
+				{
+					const auto bus = busOf.find(root(node));
+					if (bus == busOf.end() || bus->second->members.size() < 2)
+						continue;
+					std::vector<int>& members = topology.busMembers[int(node)];
+					members.push_back(int(node));
+					for (std::size_t k = 1; k < bus->second->members.size(); ++k)
+					{
+						RuntimeModel::Node copy = topology.nodes[node];
+						copy.member = int(k);
+						members.push_back(int(topology.nodes.size()));
+						topology.nodes.push_back(copy);
+					}
+				}
+				const std::size_t pieces = topology.segments.size();
+				for (std::size_t s = 0; s < pieces; ++s)
+				{
+					const auto a = topology.busMembers.find(topology.segments[s].a);
+					const auto b = topology.busMembers.find(topology.segments[s].b);
+					if (a == topology.busMembers.end() || b == topology.busMembers.end())
+						continue;
+					for (std::size_t k = 1; k < a->second.size() && k < b->second.size(); ++k)
+					{
+						RuntimeModel::WireSegment copy = topology.segments[s];
+						copy.member = int(k);
+						copy.a = a->second[k];
+						copy.b = b->second[k];
+						topology.segments.push_back(copy);
+					}
+				}
 			}
 
 			void check(const Definition& block, const std::vector<const Instance*>& instances, const Topology& topology)
@@ -518,8 +734,8 @@ namespace CircuitSimulator
 			ParameterResolver m_parameters;
 		};
 
-		// The port merge: each set of joined nodes becomes one node, its lowest (the outermost point, as the walk
-		// numbers a block's nodes before its children's). The other points leave the node list and stay as aliases of
+		// The port and fan-out merge: each set of joined nodes becomes one node, its lowest (for a port the outermost
+		// point, as the walk numbers a block's nodes before its children's). The other points leave the node list and stay as aliases of
 		// it; the nodes after them move up, and pins and segments are renumbered.
 		void mergeNodes(RuntimeModel& model, const std::vector<std::pair<int, int>>& merges)
 		{
@@ -585,10 +801,16 @@ namespace CircuitSimulator
 		return -1;
 	}
 
-	int RuntimeModel::segment(const InstancePath& block, Id wire, int index) const
+	int RuntimeModel::segment(const InstancePath& block, Id wire, int index, int member) const
 	{
-		const auto it = segmentIndex.find({ block, wire, index });
+		const auto it = segmentIndex.find({ block, wire, index, member });
 		return it == segmentIndex.end() ? -1 : it->second;
+	}
+
+	int RuntimeModel::nodeAt(const InstancePath& block, Id sheet, const QPoint& point, int member) const
+	{
+		const auto it = pointIndex.find({ block, sheet, point.x(), point.y(), member });
+		return it == pointIndex.end() ? -1 : it->second;
 	}
 
 	int RuntimeModel::device(const InstancePath& block, Id deviceId) const
@@ -646,6 +868,13 @@ namespace CircuitSimulator
 		Compiler compiler(project, root, *model, result.diagnostics);
 		compiler.visitRoot(*rootDefinition);
 		mergeNodes(*model, compiler.merges());
+		for (std::size_t n = 0; n < model->nodes.size(); ++n)
+		{
+			const RuntimeModel::Node& node = model->nodes[n];
+			model->pointIndex.emplace(std::make_tuple(node.block, node.sheet, node.point.x(), node.point.y(), node.member), int(n));
+		}
+		for (const RuntimeModel::NodeAlias& alias : model->aliases)
+			model->pointIndex.emplace(std::make_tuple(alias.at.block, alias.at.sheet, alias.at.point.x(), alias.at.point.y(), alias.at.member), alias.node);
 
 		// Signal table: behaviour signals and action values per component, then the device commands.
 		auto addSignal = [&model](const SignalRef& ref)

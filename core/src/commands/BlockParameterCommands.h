@@ -23,10 +23,10 @@ namespace CircuitSimulator
 	//     declaration order, then the orphaned instance values sorted by key (orphan true; only key, value, source,
 	//     orphan). value: the literal or "=formula"; source: "instance" or "default"; resolved: the value a literal has
 	//     or a formula gives, null with `error` ("<kind> at <1-based position in the entry>: <token or name>", kind
-	//     syntax, unknownName, divisionByZero or notFinite) when it cannot be resolved. A formula reads the literal
-	//     values (the instance's own value of an editable parameter, else the default) of the block instance the
-	//     command context's instance path ends at; without one (the root, or a block opened without an instance) the
-	//     block's literal defaults.
+	//     syntax, unknownName, divisionByZero or notFinite; "notInteger: <value>"; "unresolved" otherwise) when it
+	//     cannot be resolved. The value is resolvedParameters() of the instance (T-080): below the project root along
+	//     the command context's instance path when it leads to the current block, so formulas resolve through every
+	//     level; else (a block opened without an instance) below the current block compiled standalone, its defaults.
 	// Refusals: edit.unknownDefinition (the text) for a definition that is not found; edit.unknownParameterType (key,
 	// text) for an unknown type; setBlockParameters' refusals (edit.notBlock, edit.badParameterKey,
 	// edit.duplicateParameterKey, edit.badParameterValue, edit.badFormula, edit.badParameterRange); a record that is not

@@ -270,69 +270,67 @@ namespace CircuitSimulator
 			return decl;
 		}
 
-		// ---- Resolved preview (T-073) ----
-		// Kept apart on purpose: T-072 brings the compile-side per-instance resolution; this preview then switches to
-		// its helper. Until then a formula reads only literal values of the enclosing block instance.
+		// ---- Resolved preview (T-073; through every level since T-080) ----
 
-		struct Preview
+		// Where query.parameters resolves `instance` of the current block: (root, path to the instance). The context's
+		// instance path when it leads from the project root to an instance of the current block (or is empty on the
+		// root), else the current block compiled standalone (its defaults).
+		std::pair<QUuid, InstancePath> previewPath(const CommandContext& context, Id instance)
 		{
-			QVariant value;	// null when it cannot be resolved
-			QString error;	// why not: "<kind> at <1-based position in the entry>: <token or name>"
-		};
-
-		// The block instance `path` (from the root) ends at, when it is an instance of `block`; else nullptr.
-		const Instance* enclosingInstance(const Project& project, const QUuid& block, const InstancePath& path)
-		{
+			const Project& project = context.project;
 			const Definition* current = project.definition(project.root);
-			const Instance* instance = nullptr;
-			for (Id step : path)
+			for (const Id step : context.instancePath)
 			{
-				instance = current ? current->instance(step) : nullptr;
-				if (!instance)
-					return nullptr;
-				current = project.definition(instance->definition);
+				const Instance* placed = current ? current->instance(step) : nullptr;
+				current = placed ? project.definition(placed->definition) : nullptr;
 			}
-			return instance && instance->definition == block ? instance : nullptr;
+			const bool leads = current && current->id() == context.block;
+			InstancePath path = leads ? context.instancePath : InstancePath{};
+			path.push_back(instance);
+			return { leads ? project.root : context.block, path };
 		}
 
-		// The number names a formula inside `block` may read, for the block instance at `path`: per declared parameter
-		// the instance's own value (editable ones only, as compile takes it), else the default; literal numbers only.
-		std::map<QString, double> enclosingValues(const Project& project, const QUuid& block, const InstancePath& path)
+		// Why the parameter `key` of the instance at `path` did not resolve, "<kind> at <1-based position in the entry>:
+		// <token or name>": from compile's finding where it has one, else by evaluating the formula over the resolved
+		// parameters of the enclosing block (`names`; an unknown name, or a variable that failed itself).
+		QString errorOf(const std::vector<Diagnostic>& diagnostics, const InstancePath& path, const QString& key, const ParameterValue& value,
+						const std::map<QString, LiteralValue>& names)
 		{
-			std::map<QString, double> values;
-			const Definition* definition = project.definition(block);
-			if (!definition)
-				return values;
-			const Instance* instance = enclosingInstance(project, block, path);
-			for (const ParameterDecl& decl : definition->parameters)
+			for (const Diagnostic& diagnostic : diagnostics)
 			{
-				const ParameterValue* value = &decl.defaultValue;
-				if (instance && decl.exposure == Exposure::Editable)
-					if (const auto own = instance->parameters.find(decl.key); own != instance->parameters.end())
-						value = &own->second;
-				if (const double* number = std::get_if<double>(value))
-					values[decl.key] = *number;
+				if (diagnostic.locations.empty() || diagnostic.locations.front().instancePath != path || diagnostic.arguments.value(1) != key)
+					continue;
+				if (diagnostic.code == QLatin1String("compile.formulaError"))	// where, key, entry, position, reason, token
+				{
+					QString text = QStringLiteral("%1 at %2").arg(diagnostic.arguments.value(4), diagnostic.arguments.value(3));
+					if (!diagnostic.arguments.value(5).isEmpty())
+						text += QStringLiteral(": ") + diagnostic.arguments.value(5);
+					return text;
+				}
+				if (diagnostic.code == QLatin1String("compile.notInteger"))	// where, key, value
+					return QStringLiteral("notInteger: ") + diagnostic.arguments.value(2);
 			}
-			return values;
-		}
-
-		Preview previewOf(const std::map<QString, double>& names, const ParameterValue& value)
-		{
 			const Formula* formula = std::get_if<Formula>(&value);
 			if (!formula)
-				return { parameterVariant(value), {} };
+				return QStringLiteral("unresolved");
 			FormulaError error;
 			const std::optional<double> result = evaluateFormula(formula->text, [&names](const QString& name) -> std::optional<double> {
 				const auto found = names.find(name);
-				return found == names.end() ? std::nullopt : std::optional<double>(found->second);
+				if (found == names.end())
+					return std::nullopt;
+				if (const double* number = std::get_if<double>(&found->second))
+					return *number;
+				if (const bool* on = std::get_if<bool>(&found->second))
+					return *on ? 1.0 : 0.0;
+				return std::nullopt;
 			}, &error);
 			if (result)
-				return { QVariant(*result), {} };
+				return QStringLiteral("unresolved");
 			static const char* const kinds[] = { "none", "syntax", "unknownName", "divisionByZero", "notFinite" };
 			QString text = QStringLiteral("%1 at %2").arg(QLatin1String(kinds[int(error.kind)])).arg(error.position + 2);
 			if (!error.text.isEmpty())
 				text += QStringLiteral(": ") + error.text;
-			return { QVariant(), text };
+			return text;
 		}
 	}
 
@@ -413,24 +411,33 @@ namespace CircuitSimulator
 						 if (!definition)
 							 return failure(Diagnostic::Source::Edit, QStringLiteral("edit.unknownDefinition"), { instance->definition.toString(QUuid::WithoutBraces) });
 
-						 const std::map<QString, double> names = enclosingValues(project, context.block, context.instancePath);
+						 const auto [root, path] = previewPath(context, instance->id());
+						 std::vector<Diagnostic> diagnostics;
+						 const std::map<QString, LiteralValue> resolved = resolvedParameters(project, root, path, &diagnostics);
+						 std::optional<std::map<QString, LiteralValue>> enclosing;	// read only when a parameter failed
 						 QVariantList entries;
 						 for (const ParameterDecl& decl : definition->parameters)
 						 {
 							 const auto own = instance->parameters.find(decl.key);
 							 const bool fromInstance = own != instance->parameters.end() && decl.exposure == Exposure::Editable;
 							 const ParameterValue& value = fromInstance ? own->second : decl.defaultValue;
-							 const Preview preview = previewOf(names, value);
+							 const auto literal = resolved.find(decl.key);
 							 QVariantMap entry{ { QStringLiteral("key"), decl.key },
 												{ QStringLiteral("type"), toText(kTypes, parameterType(decl)) },
 												{ QStringLiteral("tunable"), decl.tunable },
 												{ QStringLiteral("exposure"), toText(kExposures, decl.exposure) },
 												{ QStringLiteral("value"), parameterVariant(value) },
 												{ QStringLiteral("source"), fromInstance ? QStringLiteral("instance") : QStringLiteral("default") },
-												{ QStringLiteral("resolved"), preview.value },
+												{ QStringLiteral("resolved"), QVariant() },
 												{ QStringLiteral("orphan"), false } };
-							 if (!preview.error.isEmpty())
-								 entry.insert(QStringLiteral("error"), preview.error);
+							 if (literal != resolved.end())
+								 entry.insert(QStringLiteral("resolved"), std::visit([](const auto& known) { return QVariant::fromValue(known); }, literal->second));
+							 else
+							 {
+								 if (!enclosing)
+									 enclosing = resolvedParameters(project, root, InstancePath(path.begin(), path.end() - 1));
+								 entry.insert(QStringLiteral("error"), errorOf(diagnostics, path, decl.key, value, *enclosing));
+							 }
 							 entries.append(entry);
 						 }
 						 for (const auto& [key, value] : instance->parameters)

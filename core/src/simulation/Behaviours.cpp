@@ -516,6 +516,8 @@ namespace CircuitSimulator
 				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning }, &make<Motor3> } },
 				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).
 				{ Keys::kPort, { {}, nullptr } },
+				// A fan-out neither: compile merges its member pins with the bus net's member nodes (T-080).
+				{ Keys::kFanOut, { {}, nullptr } },
 			};
 			return types;
 		}
