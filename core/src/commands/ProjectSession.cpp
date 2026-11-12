@@ -131,6 +131,14 @@ namespace CircuitSimulator
 				m_context.project.removeDefinition(added.id());
 			changed.append(added.id());
 		}
+		if (project.properties)
+		{
+			const QDateTime modified = m_context.project.properties.modified;	// belongs to the last save, not to the edit
+			m_context.project.properties = undo ? project.properties->before : project.properties->after;
+			m_context.project.properties.modified = modified;
+		}
+		if (project.settings)
+			m_context.project.settings = undo ? project.settings->before : project.settings->after;
 		m_context.block = block;
 		m_context.sheet = sheet;
 		const Definition* current = m_context.project.definition(block);

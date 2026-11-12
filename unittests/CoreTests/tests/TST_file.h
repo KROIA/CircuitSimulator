@@ -634,6 +634,7 @@ private:
 		};
 
 		Project project = sampleProject();
+		project.id = QUuid("5b1a2c3d-0000-4000-8000-00000000f11e");	// with an id, loadProject keeps it (T-039)
 		Diagnostic error;
 		TEST_ASSERT(saveProject(path, project, error));
 		const QByteArray first = contentOf(path);

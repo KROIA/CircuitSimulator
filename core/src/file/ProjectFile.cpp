@@ -7,7 +7,11 @@
 // read, so files written before it still load; the writer always writes it (min and max only when set).
 // Symbols and instance text placements (T-035) are optional when read and written only when present, so files
 // without them keep their bytes. Unknown shape and rule types are kept as raw JSON.
+// Project id, properties and settings (T-039) are optional when read. The id is written when set; a property only when
+// not empty and a setting only when not at its default, and the `properties` and `settings` objects only when they
+// have a key, so files without them keep their bytes. The reader keeps a missing id null; loadProject assigns one.
 #include "file/ProjectFile.h"
+#include <QDateTime>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -192,6 +196,57 @@ namespace CircuitSimulator
 		QString uuidText(const QUuid& id) { return id.toString(QUuid::WithoutBraces); }
 
 		// ---- read ----
+
+		ProjectProperties readProperties(const Node& node)
+		{
+			ProjectProperties properties;
+			if (!node.present())
+				return properties;
+			node.object();
+			if (node["title"].present())
+				properties.title = node["title"].string();
+			if (node["author"].present())
+				properties.author = node["author"].string();
+			if (node["modified"].present())
+			{
+				// Any ISO 8601 date; kept as UTC in whole seconds, the form the writer uses.
+				const QDateTime modified = QDateTime::fromString(node["modified"].string(), Qt::ISODate);
+				if (!modified.isValid())
+					refuse("file.invalid", node["modified"].path);
+				properties.modified = modified.toUTC();
+				properties.modified.setTime(QTime(properties.modified.time().hour(), properties.modified.time().minute(), properties.modified.time().second()));
+			}
+			return properties;
+		}
+
+		ProjectSettings readSettings(const Node& node)
+		{
+			ProjectSettings settings;
+			if (!node.present())
+				return settings;
+			node.object();
+			if (node["symbolStandard"].present())
+			{
+				settings.symbolStandard = node["symbolStandard"].string();
+				if (settings.symbolStandard.isEmpty())
+					refuse("file.invalid", node["symbolStandard"].path);
+			}
+			if (node["gridMm"].present())
+			{
+				settings.gridMm = node["gridMm"].number();
+				if (!ProjectSettings::validGridMm(settings.gridMm))
+					refuse("file.invalid", node["gridMm"].path);
+			}
+			if (node["simulationStepMs"].present())
+			{
+				settings.simulationStepMs = node["simulationStepMs"].number();
+				if (!ProjectSettings::validSimulationStepMs(settings.simulationStepMs))
+					refuse("file.invalid", node["simulationStepMs"].path);
+			}
+			if (node["tagPrefixSign"].present())
+				settings.tagPrefixSign = node["tagPrefixSign"].boolean();
+			return settings;
+		}
 
 		LocalizedText readText(const Node& node)
 		{
@@ -949,7 +1004,11 @@ namespace CircuitSimulator
 			// Older versions get their migration step (1->2, ...) here when version 2 arrives (04 section 4).
 
 			Project loaded;
+			if (root["id"].present())
+				loaded.id = root["id"].uuid();
 			loaded.root = root["root"].uuid();
+			loaded.properties = readProperties(root["properties"]);
+			loaded.settings = readSettings(root["settings"]);
 			const Node definitions = root["definitions"];
 			for (qsizetype k = 0; k < definitions.size(); ++k)
 				if (!loaded.addDefinition(readDefinition(definitions[k])))
@@ -972,7 +1031,34 @@ namespace CircuitSimulator
 		root["format"] = kFormatName;
 		root["formatVersion"] = kFormatVersion;
 		root["writtenBy"] = QStringLiteral("%1.%2.%3").arg(version.major).arg(version.minor).arg(version.patch);
+		if (!project.id.isNull())
+			root["id"] = uuidText(project.id);
 		root["root"] = uuidText(project.root);
+
+		QJsonObject properties;
+		if (!project.properties.title.isEmpty())
+			properties["title"] = project.properties.title;
+		if (!project.properties.author.isEmpty())
+			properties["author"] = project.properties.author;
+		if (project.properties.modified.isValid())
+			properties["modified"] = project.properties.modified.toUTC().toString(Qt::ISODate);
+		if (!properties.isEmpty())
+			root["properties"] = properties;
+
+		const ProjectSettings defaults;
+		const ProjectSettings& set = project.settings;
+		QJsonObject settings;
+		if (set.symbolStandard != defaults.symbolStandard)
+			settings["symbolStandard"] = set.symbolStandard;
+		if (set.gridMm != defaults.gridMm)
+			settings["gridMm"] = set.gridMm;
+		if (set.simulationStepMs != defaults.simulationStepMs)
+			settings["simulationStepMs"] = set.simulationStepMs;
+		if (set.tagPrefixSign != defaults.tagPrefixSign)
+			settings["tagPrefixSign"] = set.tagPrefixSign;
+		if (!settings.isEmpty())
+			root["settings"] = settings;
+
 		QJsonArray definitions;
 		for (const auto& entry : project.definitions())	// std::map: sorted by id
 			definitions.append(writeDefinition(entry.second));
@@ -989,7 +1075,11 @@ namespace CircuitSimulator
 			error = fileError("file.readFailed", { path, file.errorString() });
 			return false;
 		}
-		return readProject(file.readAll(), project, error);
+		if (!readProject(file.readAll(), project, error))
+			return false;
+		if (project.id.isNull())	// a file without an id gets one; it stays once the project is saved
+			project.id = QUuid::createUuid();
+		return true;
 	}
 
 	bool saveProject(const QString& path, const Project& project, Diagnostic& error)

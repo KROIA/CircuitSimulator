@@ -8,6 +8,7 @@
 #include "simulation/SignalNotation.h"
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QDateTime>
 #include <QJsonObject>
 #include <QPoint>
 #include <QSaveFile>
@@ -262,9 +263,23 @@ namespace CircuitSimulator
 							 const QString path = args.value(QStringLiteral("path"), context.path).toString();
 							 if (path.isEmpty())
 								 return failure(QStringLiteral("file.noPath"), {});
+							 // The save stamps the modified date (UTC, whole seconds) and gives a project without an id one;
+							 // a failed save keeps both as they were.
+							 Project& project = context.project;
+							 const QUuid oldId = project.id;
+							 const QDateTime oldModified = project.properties.modified;
+							 QDateTime now = QDateTime::currentDateTimeUtc();
+							 now.setTime(QTime(now.time().hour(), now.time().minute(), now.time().second()));
+							 if (project.id.isNull())
+								 project.id = QUuid::createUuid();
+							 project.properties.modified = now;
 							 Diagnostic problem;
-							 if (!saveProject(path, context.project, problem))
+							 if (!saveProject(path, project, problem))
+							 {
+								 project.id = oldId;
+								 project.properties.modified = oldModified;
 								 return failure({ problem });
+							 }
 							 context.path = path;
 							 return success(path);
 						 });
@@ -446,6 +461,56 @@ namespace CircuitSimulator
 						 }));
 		}
 
+		// One line of text without control characters (title block fields, settings).
+		bool isPlainLine(const QString& text)
+		{
+			return std::none_of(text.begin(), text.end(), [](QChar c) { return c.category() == QChar::Other_Control; });
+		}
+
+		void addProjectCommands(CommandRegistry& registry)
+		{
+			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral("Sets the project's title and author; arguments not given stay."),
+						   { { QStringLiteral("title"), Type::Text, false, QStringLiteral("one line") },
+							 { QStringLiteral("author"), Type::Text, false, QStringLiteral("one line") } },
+						   kEdit, QStringLiteral("Project Properties"), {}, iconOf("project.setProperties") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 for (const QString& name : { QStringLiteral("title"), QStringLiteral("author") })
+								 if (!isPlainLine(args.value(name).toString()))
+									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("project.setProperties"), name });
+							 return commitEdit(context, QStringLiteral("project.setProperties"), [&](Transaction& t) {
+								 ProjectProperties& properties = t.editProperties();
+								 properties.title = args.value(QStringLiteral("title"), properties.title).toString();
+								 properties.author = args.value(QStringLiteral("author"), properties.author).toString();
+								 return std::optional<QVariant>(QVariant());
+							 });
+						 });
+
+			registry.add({ QStringLiteral("project.setSettings"), QStringLiteral("Sets project settings (A16); arguments not given stay."),
+						   { { QStringLiteral("symbolStandard"), Type::Text, false, QStringLiteral("symbol standard, e.g. IEC; not empty") },
+							 { QStringLiteral("gridMm"), Type::Number, false, QStringLiteral("grid pitch in mm, above 0 and at most 100") },
+							 { QStringLiteral("simulationStepMs"), Type::Number, false, QStringLiteral("simulation step in ms, above 0 and at most 1000") },
+							 { QStringLiteral("tagPrefixSign"), Type::Bool, false, QStringLiteral("tags shown with the prefix sign: -Q1") } },
+						   kEdit, QStringLiteral("Project Settings"), {}, iconOf("project.setSettings") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QString id = QStringLiteral("project.setSettings");
+							 ProjectSettings settings = context.project.settings;
+							 settings.symbolStandard = args.value(QStringLiteral("symbolStandard"), settings.symbolStandard).toString();
+							 settings.gridMm = args.value(QStringLiteral("gridMm"), settings.gridMm).toDouble();
+							 settings.simulationStepMs = args.value(QStringLiteral("simulationStepMs"), settings.simulationStepMs).toDouble();
+							 settings.tagPrefixSign = args.value(QStringLiteral("tagPrefixSign"), settings.tagPrefixSign).toBool();
+							 if (settings.symbolStandard.isEmpty() || !isPlainLine(settings.symbolStandard))
+								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("symbolStandard") });
+							 if (!ProjectSettings::validGridMm(settings.gridMm))
+								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("gridMm") });
+							 if (!ProjectSettings::validSimulationStepMs(settings.simulationStepMs))
+								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("simulationStepMs") });
+							 return commitEdit(context, id, [&](Transaction& t) {
+								 t.editSettings() = settings;
+								 return std::optional<QVariant>(QVariant());
+							 });
+						 });
+		}
+
 		void addSimulationCommands(CommandRegistry& registry)
 		{
 			registry.add({ QStringLiteral("erc.run"), QStringLiteral("Checks the current block: ERC findings and compile errors, one line each."), {},
@@ -463,14 +528,18 @@ namespace CircuitSimulator
 			registry.add({ QStringLiteral("sim.start"),
 						   QStringLiteral("Compiles the project and enters simulation mode. Threaded, it runs at `speed`; unthreaded, sim.advance drives it."),
 						   { { QStringLiteral("threaded"), Type::Bool, false, QStringLiteral("default false") },
-							 { QStringLiteral("speed"), Type::Number, false, QStringLiteral("real-time factor when threaded, default 1") } },
+							 { QStringLiteral("speed"), Type::Number, false, QStringLiteral("real-time factor when threaded, default 1") },
+							 { QStringLiteral("stepMs"), Type::Number, false, QStringLiteral("fixed step in ms; default: the project's simulationStepMs") } },
 						   CommandFlag::EditMode, QStringLiteral("Start Simulation"), QKeySequence(Qt::Key_Space), iconOf("sim.start") },
 						 {}, [](CommandContext& context, const Args& args) {
+							 const double stepMs = args.value(QStringLiteral("stepMs"), context.project.settings.simulationStepMs).toDouble();
+							 if (!ProjectSettings::validSimulationStepMs(stepMs))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.start"), QStringLiteral("stepMs") });
 							 CompileResult compiled = compile(context.project, context.project.root);
 							 if (!compiled.model)
 								 return failure(std::move(compiled.diagnostics));
 							 const bool threaded = args.value(QStringLiteral("threaded"), false).toBool();
-							 context.runner = std::make_unique<SimulationRunner>(compiled.model, threaded);
+							 context.runner = std::make_unique<SimulationRunner>(compiled.model, threaded, stepMs / 1000.0);
 							 context.findings = std::move(compiled.diagnostics);
 							 if (threaded)
 							 {
@@ -670,6 +739,23 @@ namespace CircuitSimulator
 							 return success(parts);
 						 });
 
+			registry.add({ QStringLiteral("query.project"), QStringLiteral("The project's id, properties (title, author, modified) and settings."), {}, query,
+						   QStringLiteral("Project Information"), {}, {} },
+						 {}, [](CommandContext& context, const Args&) {
+							 const Project& project = context.project;
+							 const ProjectSettings& settings = project.settings;
+							 const QString modified = project.properties.modified.isValid() ? project.properties.modified.toUTC().toString(Qt::ISODate) : QString();
+							 return success(QVariantMap{
+								 { QStringLiteral("id"), project.id.isNull() ? QString() : project.id.toString(QUuid::WithoutBraces) },
+								 { QStringLiteral("properties"), QVariantMap{ { QStringLiteral("title"), project.properties.title },
+																			   { QStringLiteral("author"), project.properties.author },
+																			   { QStringLiteral("modified"), modified } } },
+								 { QStringLiteral("settings"), QVariantMap{ { QStringLiteral("symbolStandard"), settings.symbolStandard },
+																			 { QStringLiteral("gridMm"), settings.gridMm },
+																			 { QStringLiteral("simulationStepMs"), settings.simulationStepMs },
+																			 { QStringLiteral("tagPrefixSign"), settings.tagPrefixSign } } } });
+						 });
+
 			registry.add({ QStringLiteral("query.devices"), QStringLiteral("Devices of the current block: id, tag, instance ids."), {}, query, QStringLiteral("List Devices"), {}, {} },
 						 {}, [](CommandContext& context, const Args&) {
 							 const Definition* block = context.project.definition(context.block);
@@ -736,6 +822,7 @@ namespace CircuitSimulator
 	{
 		addFileCommands(registry);
 		addEditCommands(registry);
+		addProjectCommands(registry);
 		addSimulationCommands(registry);
 		addQueries(registry);
 	}

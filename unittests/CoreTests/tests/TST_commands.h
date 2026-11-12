@@ -68,8 +68,8 @@ private:
 			ids.append(info.id);
 		// Stable names: the GUI, ScriptHost and the LLM bind to them.
 		TEST_COMPARE(ids.join(' '), QString("edit.addWire edit.bindDevice edit.delete edit.mirror edit.move edit.place edit.rotate edit.setActionBinding edit.setParameter "
-											"edit.setTag edit.setTerminal erc.run file.open file.save file.updateDefinitions query.devices query.diagnostics "
-											"query.parts query.signal query.speed sim.advance sim.input sim.pause sim.saveRecording sim.speed sim.start "
+											"edit.setTag edit.setTerminal erc.run file.open file.save file.updateDefinitions project.setProperties project.setSettings "
+											"query.devices query.diagnostics query.parts query.project query.signal query.speed sim.advance sim.input sim.pause sim.saveRecording sim.speed sim.start "
 											"sim.step sim.stop"));
 		TEST_ASSERT(!registry.add({ QStringLiteral("file.open"), {}, {}, CommandFlag::EditMode }, {}, [](CommandContext&, const QVariantMap&) { return CommandResult(); }));
 		TEST_ASSERT(registry.info(QStringLiteral("query.signal")) && (registry.info(QStringLiteral("query.signal"))->flags & CommandFlag::Query));

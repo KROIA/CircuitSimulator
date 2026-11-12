@@ -16,6 +16,7 @@
 #include "tests/TST_model.h"
 #include "tests/TST_networkSolver.h"
 #include "tests/TST_projectSession.h"
+#include "tests/TST_projectSettings.h"
 #include "tests/TST_reference.h"
 #include "tests/TST_render.h"
 #include "tests/TST_runner.h"

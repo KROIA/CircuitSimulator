@@ -44,6 +44,20 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	ProjectProperties& Transaction::editProperties()
+	{
+		if (!m_propertiesBefore)
+			m_propertiesBefore = m_project.properties;
+		return m_project.properties;
+	}
+
+	ProjectSettings& Transaction::editSettings()
+	{
+		if (!m_settingsBefore)
+			m_settingsBefore = m_project.settings;
+		return m_project.settings;
+	}
+
 	CommitResult Transaction::commit()
 	{
 		CS_EDIT_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
@@ -82,8 +96,14 @@ namespace CircuitSimulator
 			if (!(before == after))	// touched but not changed: no undo step
 				result.changes.push_back({ std::move(before), after });
 		}
+		if (m_propertiesBefore && *m_propertiesBefore != m_project.properties)
+			result.project.properties = ProjectChange::Swap<ProjectProperties>{ *m_propertiesBefore, m_project.properties };
+		if (m_settingsBefore && *m_settingsBefore != m_project.settings)
+			result.project.settings = ProjectChange::Swap<ProjectSettings>{ *m_settingsBefore, m_project.settings };
 		m_before.clear();
 		m_added.clear();
+		m_propertiesBefore.reset();
+		m_settingsBefore.reset();
 		return result;
 	}
 
@@ -105,7 +125,13 @@ namespace CircuitSimulator
 		}
 		for (auto& [id, before] : m_before)
 			*m_project.definition(id) = std::move(before);
+		if (m_propertiesBefore)
+			m_project.properties = *m_propertiesBefore;
+		if (m_settingsBefore)
+			m_project.settings = *m_settingsBefore;
 		m_before.clear();
 		m_added.clear();
+		m_propertiesBefore.reset();
+		m_settingsBefore.reset();
 	}
 }

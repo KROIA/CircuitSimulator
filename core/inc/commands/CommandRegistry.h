@@ -127,14 +127,19 @@ namespace CircuitSimulator
 	//      without it, the selection)
 	//   edit.setActionBinding {instance, key, binding?}               edit.setTerminal {instance, pin, designation}
 	//     (`instance` and `device` take the id or notation: `K1`, `-k1`, `#17`; none or several is command.badArgument)
+	//   project.setProperties {title?, author?}
+	//   project.setSettings {symbolStandard?, gridMm?, simulationStepMs?, tagPrefixSign?}
+	//     (partial and undoable; a bad value is command.badArgument; file.save stamps properties.modified and gives a
+	//      project without an id one)
 	//   erc.run -> finding lines
-	//   sim.start {threaded?, speed?}        sim.stop
+	//   sim.start {threaded?, speed?, stepMs?} (stepMs: default the project's simulationStepMs)        sim.stop
 	//   sim.advance {seconds | to, signal?, value?, tolerance?} -> time (restores the speed and a running run)
 	//   sim.input {target, kind?, value?, time?}
 	//   sim.pause {paused?} -> time          sim.step {count?} -> time          sim.speed {factor}
 	//   sim.saveRecording {path} -> number of stimuli
 	//   query.parts  query.devices  query.diagnostics -> lines  query.signal {signal} -> value
 	//   query.speed -> {speed, reached, running}
+	//   query.project -> {id, properties {title, author, modified}, settings {symbolStandard, gridMm, simulationStepMs, tagPrefixSign}}
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".
