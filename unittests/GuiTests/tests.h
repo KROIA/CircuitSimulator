@@ -39,3 +39,8 @@
 #include "tests/TST_blockLockUi.h"
 #include "tests/TST_libraryUpdateUi.h"
 #include "tests/TST_findBar.h"
+#include "tests/TST_m3DoneWhen.h"
+#include "tests/TST_m3Navigation.h"
+#include "tests/TST_m3Blocks.h"
+#include "tests/TST_m3Libraries.h"
+#include "tests/TST_m3Feedback.h"
