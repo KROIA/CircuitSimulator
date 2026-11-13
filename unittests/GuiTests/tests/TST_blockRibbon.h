@@ -134,7 +134,8 @@ private:
 		TEST_ASSERT(view.openInstance(ids.a1));
 		TEST_ASSERT(tabVisible("ribbon.tab.block"));
 		TEST_ASSERT(appearance->isEnabled());
-		TEST_ASSERT(!buttonEnabled("dialog.blockParameters") && !buttonEnabled("block.lock"));	// placeholders
+		TEST_ASSERT(buttonEnabled("dialog.blockParameters"));	// T-078
+		TEST_ASSERT(!buttonEnabled("block.lock"));	// placeholder
 
 		// The button opens the editor of the shown block as a centre tab.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(appearance));

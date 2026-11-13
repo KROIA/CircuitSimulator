@@ -39,6 +39,7 @@
 #include "tests/TST_projectSession.h"
 #include "tests/TST_projectSettings.h"
 #include "tests/TST_reference.h"
+#include "tests/TST_removeParameterValue.h"
 #include "tests/TST_render.h"
 #include "tests/TST_runner.h"
 #include "tests/TST_signalNotation.h"

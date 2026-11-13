@@ -6,9 +6,11 @@
 #include "ui/MessagesPanel.h"
 #include "ui/ProjectNavigator.h"
 #include "model/Binding.h"
+#include "model/Formula.h"
 #include "model/Keys.h"
 #include "model/Quantity.h"
 #include "simulation/Behaviour.h"
+#include "simulation/Compile.h"
 #include "ui/Translations.h"
 #include <QAction>
 #include <QApplication>
@@ -47,7 +49,7 @@ namespace CircuitSimulator
 			if (const double* number = std::get_if<double>(&value))
 				return quantityText(*number, unit);
 			if (const Formula* formula = std::get_if<Formula>(&value))
-				return QLatin1Char('=') + formula->text;	// formula entry and preview come with T-078
+				return QLatin1Char('=') + formula->text;
 			return valueText(*literalOf(value));
 		}
 
@@ -127,7 +129,109 @@ namespace CircuitSimulator
 			label->setFont(font);
 			return label;
 		}
+
+		// An entry starting with '=' is a formula (T-078).
+		bool isFormulaEntry(const QString& text)
+		{
+			return text.trimmed().startsWith(QLatin1Char('='));
+		}
+
+		bool isNumeric(const ParameterDecl& parameter)
+		{
+			const ParameterType type = parameterType(parameter);
+			return type == ParameterType::Number || type == ParameterType::Integer;
+		}
+
+		// Why a formula failed, in words; positions are 1-based in the entry (with its '=').
+		QString formulaErrorText(const FormulaError& error)
+		{
+			switch (error.kind)
+			{
+			case FormulaError::Kind::None:
+				break;
+			case FormulaError::Kind::Syntax:
+				return error.text.isEmpty() ? PropertiesPanel::tr("The formula is incomplete.")
+											: PropertiesPanel::tr("Syntax error at character %1: \"%2\".").arg(error.position + 2).arg(error.text);
+			case FormulaError::Kind::UnknownName:
+				return PropertiesPanel::tr("Unknown name \"%1\".").arg(error.text);
+			case FormulaError::Kind::DivisionByZero:
+				return PropertiesPanel::tr("Division by zero at character %1.").arg(error.position + 2);
+			case FormulaError::Kind::NotFinite:
+				return PropertiesPanel::tr("The result is too large.");
+			}
+			return QString();
+		}
+
+		// The syntax error of a formula entry ("=..."); empty when it parses.
+		QString syntaxError(const QString& entry)
+		{
+			FormulaError error;
+			if (FormulaExpression::parse(entry.trimmed().mid(1), &error))
+				return QString();
+			return formulaErrorText(error);
+		}
+
+		// A typed entry as a parameter value: a formula entry becomes a Formula, the rest a literal.
+		std::optional<ParameterValue> enteredValue(const QVariant& value)
+		{
+			if (value.typeId() == QMetaType::QString && isFormulaEntry(value.toString()))
+				return ParameterValue(Formula{ value.toString().trimmed().mid(1) });
+			const std::optional<SignalValue> literal = toSignalValue(value);
+			if (!literal)
+				return std::nullopt;
+			return parameterValueOf(*literal);
+		}
 	}
+
+	// The resolved parameters of the one shown instance (T-078).
+	struct PropertiesPanel::Preview
+	{
+		const Project* project = nullptr;
+		QUuid root;
+		InstancePath path;	// ends with the instance
+		std::map<QString, LiteralValue> values;
+		std::vector<Diagnostic> diagnostics;
+
+		// Where `instance` of the current block resolves: along the context's instance path from the project root
+		// when it leads to the current block (or is empty on the root), else the current block standalone (its
+		// defaults), as query.parameters does.
+		Preview(const CommandContext& context, Id instance)
+			: project(&context.project)
+		{
+			const bool leads = blockAtPath(context.project, context.project.root, context.instancePath) == context.block;
+			path = leads ? context.instancePath : InstancePath{};
+			path.push_back(instance);
+			root = leads ? context.project.root : context.block;
+			values = resolvedParameters(context.project, root, path, &diagnostics);
+		}
+
+		// Why `key` (value `value`) did not resolve: a formula evaluated over the enclosing block's resolved
+		// parameters gives its error; else compile's finding for it; else a general text.
+		QString errorOf(const QString& key, const ParameterValue& value) const
+		{
+			if (const Formula* formula = std::get_if<Formula>(&value))
+			{
+				const std::map<QString, LiteralValue> names = resolvedParameters(*project, root, InstancePath(path.begin(), path.end() - 1));
+				FormulaError error;
+				const std::optional<double> result = evaluateFormula(formula->text, [&names](const QString& name) -> std::optional<double> {
+					const auto found = names.find(name);
+					if (found == names.end())
+						return std::nullopt;
+					if (const double* number = std::get_if<double>(&found->second))
+						return *number;
+					if (const bool* on = std::get_if<bool>(&found->second))
+						return *on ? 1.0 : 0.0;
+					return std::nullopt;
+				}, &error);
+				if (!result)
+					return formulaErrorText(error);
+			}
+			for (const Diagnostic& diagnostic : diagnostics)
+				if (!diagnostic.locations.empty() && diagnostic.locations.front().instancePath == path && diagnostic.arguments.value(1) == key)
+					return MessagesPanel::messageText(diagnostic, false);
+			return PropertiesPanel::tr("The value cannot be resolved.");
+		}
+	};
 
 	struct PropertiesPanel::Live
 	{
@@ -398,6 +502,7 @@ namespace CircuitSimulator
 		}
 
 		bool header = false;
+		std::optional<Preview> preview;
 		for (const ParameterDecl& parameter : definition->parameters)
 		{
 			if (parameter.exposure == Exposure::Hidden)
@@ -405,8 +510,11 @@ namespace CircuitSimulator
 			if (!header)
 				form->addRow(sectionLabel(tr("Parameters"), parent));
 			header = true;
-			addParameterRow(form, { &instance }, parameter, lang);
+			if (!preview)
+				preview.emplace(m_session.context(), id);
+			addParameterRow(form, { &instance }, parameter, lang, &*preview);
 		}
+		addOrphanRows(form, *definition, instance);
 		addActionRows(form, block, { &instance }, lang);
 
 		if (const std::vector<PinDecl> pins = pinsOf(project, *definition); !pins.empty())
@@ -497,12 +605,13 @@ namespace CircuitSimulator
 			if (!header)
 				form->addRow(sectionLabel(tr("Parameters"), form->parentWidget()));
 			header = true;
-			addParameterRow(form, instances, *shared, lang);
+			addParameterRow(form, instances, *shared, lang, nullptr);
 		}
 		addActionRows(form, block, instances, lang);
 	}
 
-	void PropertiesPanel::addParameterRow(QFormLayout* form, const std::vector<const Instance*>& instances, const ParameterDecl& parameter, const QString& lang)
+	void PropertiesPanel::addParameterRow(QFormLayout* form, const std::vector<const Instance*>& instances, const ParameterDecl& parameter, const QString& lang,
+										  const Preview* preview)
 	{
 		const Project& project = m_session.context().project;
 		QWidget* parent = form->parentWidget();
@@ -522,6 +631,8 @@ namespace CircuitSimulator
 		const ParameterValue value = *shown;
 		const QString key = parameter.key;
 		QWidget* editor = nullptr;
+		QLabel* resolved = nullptr;	// formulas (T-078): the resolved value, grey, beside the field
+		QLabel* problem = nullptr;	// under the field: a syntax error while typing, or why the value does not resolve
 
 		if (const bool* on = std::get_if<bool>(&value))
 		{
@@ -589,12 +700,40 @@ namespace CircuitSimulator
 			connect(line, &QLineEdit::editingFinished, this, [this, line, ids, decl, mixed]() {
 				if (mixed && line->text().isEmpty())
 					return;
-				if (std::holds_alternative<double>(decl.defaultValue))
+				if (isNumeric(decl))
 					commitNumber(ids, decl, line->text());
 				else
 					commitParameter(ids, decl.key, line->text());
 			});
 			editor = line;
+			if (isNumeric(parameter))
+			{
+				problem = new QLabel(parent);
+				problem->setObjectName(name + QStringLiteral(".error"));
+				problem->setWordWrap(true);
+				problem->setStyleSheet(QStringLiteral("color: #d04040;"));
+				problem->hide();
+				if (preview && std::holds_alternative<Formula>(value))
+				{
+					resolved = new QLabel(parent);
+					resolved->setObjectName(name + QStringLiteral(".resolved"));
+					resolved->setEnabled(false);	// the palette's disabled text: grey in every theme
+					resolved->hide();
+				}
+				// Syntax check while typing; the resolved value is stale then.
+				const QPointer<QLabel> error = problem;
+				const QPointer<QLabel> stale = resolved;
+				connect(line, &QLineEdit::textEdited, this, [error, stale](const QString& text) {
+					if (stale)
+						stale->hide();
+					const QString message = isFormulaEntry(text) ? syntaxError(text) : QString();
+					if (error)
+					{
+						error->setText(message);
+						error->setVisible(!message.isEmpty());
+					}
+				});
+			}
 		}
 
 		editor->setObjectName(name);
@@ -605,8 +744,70 @@ namespace CircuitSimulator
 			editor->setEnabled(false);
 			editor->setToolTip(tr("Fixed by the part"));
 		}
+		// The resolved value of the one shown instance: grey for a formula; why not, when it does not resolve.
+		if (preview && !mixed && problem)
+		{
+			const auto found = preview->values.find(key);
+			if (found == preview->values.end())
+			{
+				problem->setText(preview->errorOf(key, value));
+				problem->show();
+			}
+			else if (resolved)
+			{
+				const double* number = std::get_if<double>(&found->second);
+				resolved->setText(QStringLiteral("= ") + (number ? quantityText(*number, parameter.unit) : valueText(found->second)));
+				resolved->show();
+			}
+		}
 		const QString label = localized(parameter.label, lang);
-		form->addRow(label.isEmpty() ? parameter.key : label, editor);
+		if (!problem)
+		{
+			form->addRow(label.isEmpty() ? parameter.key : label, editor);
+			return;
+		}
+		QWidget* field = new QWidget(parent);
+		QVBoxLayout* rows = new QVBoxLayout(field);
+		rows->setContentsMargins(0, 0, 0, 0);
+		rows->setSpacing(2);
+		QHBoxLayout* top = new QHBoxLayout;
+		top->addWidget(editor, 1);
+		if (resolved)
+			top->addWidget(resolved);
+		rows->addLayout(top);
+		rows->addWidget(problem);
+		form->addRow(label.isEmpty() ? parameter.key : label, field);
+	}
+
+	void PropertiesPanel::addOrphanRows(QFormLayout* form, const Definition& definition, const Instance& instance)
+	{
+		QWidget* parent = form->parentWidget();
+		bool header = false;
+		for (const auto& [key, value] : instance.parameters)
+		{
+			if (definition.parameter(key))
+				continue;
+			if (!header)
+				form->addRow(sectionLabel(tr("Orphaned values"), parent));
+			header = true;
+			QWidget* row = new QWidget(parent);
+			QHBoxLayout* layout = new QHBoxLayout(row);
+			layout->setContentsMargins(0, 0, 0, 0);
+			QLabel* shown = new QLabel(valueLabel(value, QString()), row);
+			shown->setObjectName(QStringLiteral("properties.orphan.") + key);
+			shown->setToolTip(tr("The part no longer declares this parameter; the value is kept until it is removed."));
+			QPushButton* remove = new QPushButton(tr("Remove"), row);
+			remove->setObjectName(QStringLiteral("properties.orphan.") + key + QStringLiteral(".remove"));
+			const Id id = instance.id();
+			const QString removed = key;
+			connect(remove, &QPushButton::clicked, this, [this, id, removed]() {
+				edit(QStringLiteral("block.removeParameterValue"), { { "instance", qulonglong(id) }, { "key", removed } });
+			});
+			layout->addWidget(shown, 1);
+			layout->addWidget(remove);
+			form->addRow(key, row);
+			addEditor(remove);
+		}
 	}
 
 	void PropertiesPanel::addActionRows(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances, const QString& lang)
@@ -1095,6 +1296,11 @@ namespace CircuitSimulator
 
 	void PropertiesPanel::commitNumber(const std::vector<Id>& instances, const ParameterDecl& parameter, const QString& text)
 	{
+		if (isFormulaEntry(text))
+		{
+			commitFormula(instances, parameter.key, text);
+			return;
+		}
 		const std::optional<double> number = parseQuantity(text, parameter.unit);
 		if (!number)
 		{
@@ -1115,11 +1321,30 @@ namespace CircuitSimulator
 		commitParameter(instances, parameter.key, *number);
 	}
 
+	bool PropertiesPanel::commitFormula(const std::vector<Id>& instances, const QString& key, const QString& text)
+	{
+		const QString entry = text.trimmed();
+		if (const QString error = syntaxError(entry); !error.isEmpty())
+		{
+			// Refused here: no command runs, and the entry stays so it can be corrected.
+			refuse(tr("The formula %1 is not valid: %2").arg(entry, error));
+			QWidget* content = m_scroll->widget();
+			if (QLabel* shown = content ? content->findChild<QLabel*>(QStringLiteral("properties.parameter.") + key + QStringLiteral(".error")) : nullptr)
+			{
+				shown->setText(error);
+				shown->show();
+			}
+			return false;
+		}
+		commitParameter(instances, key, entry);
+		return true;
+	}
+
 	void PropertiesPanel::commitParameter(const std::vector<Id>& instances, const QString& key, const QVariant& value)
 	{
 		const CommandContext& context = m_session.context();
 		const Definition* block = context.project.definition(context.block);
-		const std::optional<SignalValue> wanted = toSignalValue(value);
+		const std::optional<ParameterValue> wanted = enteredValue(value);
 		if (!block || !wanted)
 			return;
 		// Unchanged on all: no command. No rebuild either: an editable combo's line edit also finishes when its popup
@@ -1132,7 +1357,7 @@ namespace CircuitSimulator
 			const ParameterDecl* parameter = definition ? definition->parameter(key) : nullptr;
 			if (!parameter)
 				return;
-			changed = changed || !(valueOf(*current, *parameter) == parameterValueOf(*wanted));
+			changed = changed || !(valueOf(*current, *parameter) == *wanted);
 		}
 		if (changed)
 			edit(QStringLiteral("edit.setParameter"), { { "instance", idList(instances) }, { "key", key }, { "value", value } });

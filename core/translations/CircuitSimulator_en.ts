@@ -188,6 +188,117 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::BlockParametersDialog</name>
+    <message>
+        <source>Block Parameters: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label (EN)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label (DE)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tunable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Boolean</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read-only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the default &quot;%2&quot; is not a number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the default of a boolean is true or false.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the bound &quot;%2&quot; is not a number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The parameters were not saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::BusTypeDialog</name>
     <message>
         <source>Edit Bus Type</source>
@@ -1121,6 +1232,38 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The formula is incomplete.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Syntax error at character %1: &quot;%2&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown name &quot;%1&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Division by zero at character %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The result is too large.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value cannot be resolved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orphaned values</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The part no longer declares this parameter; the value is kept until it is removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1250,6 +1393,10 @@
     </message>
     <message>
         <source>The value must be between %1 and %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The formula %1 is not valid: %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2238,6 +2385,22 @@
     </message>
     <message>
         <source>Open Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the value an instance keeps for a parameter, e.g. an orphaned one whose key the part no longer declares.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Parameter Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the parameter table of a block (default: the current one); OK runs block.setParameters (one undo step).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -34,3 +34,4 @@
 #include "tests/TST_busUi.h"
 #include "tests/TST_blockRibbon.h"
 #include "tests/TST_libraryUi.h"
+#include "tests/TST_blockParameters.h"

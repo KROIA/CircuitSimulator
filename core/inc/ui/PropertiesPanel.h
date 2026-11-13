@@ -30,9 +30,17 @@ namespace CircuitSimulator
 	//     toggle), add, remove, reset to the default
 	//   terminal designation override (empty = automatic)       edit.setTerminal
 	//   project title and author (nothing selected)             project.setProperties
+	//   orphaned value (one part selected; a key its part no     block.removeParameterValue
+	//     longer declares): listed with a Remove button
 	// Number entry goes through parseQuantity with the parameter's unit (SI prefixes, decimal comma or point); a value
 	// outside the declared range is refused here. A refused edit shows its reason in `properties.message` and the
 	// field returns to the model's value.
+	// Formulas (T-078; number and integer parameters): an entry starting with '=' is a formula. It is syntax-checked
+	// while typing (FormulaExpression::parse), the error shown under the field; a formula that does not parse is
+	// refused here (no command; the reason in `properties.message`, the entry stays). With one part selected, a formula
+	// shows its resolved value in grey beside the field (resolvedParameters() of the instance: along the context's
+	// instance path from the project root when it leads to the current block, else the current block standalone), and a
+	// value that does not resolve shows why under the field (unknown name, division by zero, ...).
 	// Several selected parts: only the parameters and editable actions all of them have are shown; a value that
 	// differs between them shows empty with the placeholder "mixed" (a check box partly checked). One edit sets it on
 	// all of them in one command (one undo step). A selection with a wire shows only the count.
@@ -54,6 +62,10 @@ namespace CircuitSimulator
 	//   properties.tag                   QLineEdit, device tag
 	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
 	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit
+	//   properties.parameter.<key>.resolved  QLabel (grey), the resolved value of a formula (one part selected)
+	//   properties.parameter.<key>.error QLabel, why the entry does not parse or the value does not resolve; hidden otherwise
+	//   properties.orphan.<key>          QLabel, an orphaned value of the part
+	//   properties.orphan.<key>.remove   QPushButton, removes it (block.removeParameterValue)
 	//   properties.action.<key>          QWidget, the binding editor of an editable action
 	//   properties.action.<key>.<n>.kind QComboBox of source n, item data "mouse", "key" or "device"
 	//   properties.action.<key>.<n>.key  QKeySequenceEdit of a key source (one chord)
@@ -93,6 +105,7 @@ namespace CircuitSimulator
 
 	private:
 		struct Live;
+		struct Preview;
 
 		void scheduleRebuild();
 		void build(QFormLayout* form);
@@ -100,7 +113,11 @@ namespace CircuitSimulator
 		void buildInstance(QFormLayout* form, const Definition& block, const Instance& instance);
 		// Several instances (all with a definition): their shared parameters and actions.
 		void buildShared(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances);
-		void addParameterRow(QFormLayout* form, const std::vector<const Instance*>& instances, const ParameterDecl& parameter, const QString& language);
+		// `preview`: the resolved values of the one shown instance; nullptr for several.
+		void addParameterRow(QFormLayout* form, const std::vector<const Instance*>& instances, const ParameterDecl& parameter, const QString& language,
+							 const Preview* preview);
+		// The orphaned values of the one shown instance, each with a Remove button.
+		void addOrphanRows(QFormLayout* form, const Definition& definition, const Instance& instance);
 		void addActionRows(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances, const QString& language);
 		QWidget* actionEditor(QWidget* parent, const Definition& block, const std::vector<Id>& instances, const QString& key, const ActionBinding& binding,
 							  bool mixed, bool overridden);
@@ -119,6 +136,8 @@ namespace CircuitSimulator
 		QString messageOf(const CommandResult& result) const;
 		// Parses and checks a typed number of `parameter`, then sets it; refuses a bad entry.
 		void commitNumber(const std::vector<Id>& instances, const ParameterDecl& parameter, const QString& text);
+		// Sets the formula entry `text` ("=..."); refuses one that does not parse (no command). False when refused.
+		bool commitFormula(const std::vector<Id>& instances, const QString& key, const QString& text);
 		void commitParameter(const std::vector<Id>& instances, const QString& key, const QVariant& value);
 		void commitBinding(const std::vector<Id>& instances, const QString& key, const std::optional<ActionBinding>& binding);
 		// The editor list: disabled while simulating.

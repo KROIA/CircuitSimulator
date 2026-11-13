@@ -6,6 +6,7 @@
 #include "ui/AppTheme.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/BlockNameDialog.h"
+#include "ui/BlockParametersDialog.h"
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
 #include "ui/LibraryPanel.h"
@@ -485,6 +486,7 @@ namespace CircuitSimulator
 						 return success();
 					 });
 
+		BlockParametersDialog::addCommand(*m_session, this);	// T-078
 		// Blocks (T-077): the appearance editor as a centre tab.
 		registry.add({ QStringLiteral("dialog.blockAppearance"),
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the appearance editor of a block (default: the current one) as a tab: pins, size, title, description and image.")),

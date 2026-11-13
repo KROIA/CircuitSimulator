@@ -188,6 +188,117 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::BlockParametersDialog</name>
+    <message>
+        <source>Block Parameters: %1</source>
+        <translation>Blockparameter: %1</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Schlüssel</translation>
+    </message>
+    <message>
+        <source>Label (EN)</source>
+        <translation>Bezeichnung (EN)</translation>
+    </message>
+    <message>
+        <source>Label (DE)</source>
+        <translation>Bezeichnung (DE)</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation>Einheit</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Standardwert</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>Max</translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Tunable</source>
+        <translation>Änderbar im Lauf</translation>
+    </message>
+    <message>
+        <source>Add Parameter</source>
+        <translation>Parameter hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Parameter</source>
+        <translation>Parameter entfernen</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Nach oben verschieben</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Nach unten verschieben</translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation>Zahl</translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation>Ganzzahl</translation>
+    </message>
+    <message>
+        <source>Boolean</source>
+        <translation>Wahrheitswert</translation>
+    </message>
+    <message>
+        <source>Choice</source>
+        <translation>Auswahl</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Editable</source>
+        <translation>Änderbar</translation>
+    </message>
+    <message>
+        <source>Read-only</source>
+        <translation>Schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Verborgen</translation>
+    </message>
+    <message>
+        <source>%1: the default &quot;%2&quot; is not a number.</source>
+        <translation>%1: Der Standardwert &quot;%2&quot; ist keine Zahl.</translation>
+    </message>
+    <message>
+        <source>%1: the default of a boolean is true or false.</source>
+        <translation>%1: Der Standardwert eines Wahrheitswerts ist true oder false.</translation>
+    </message>
+    <message>
+        <source>%1: the bound &quot;%2&quot; is not a number.</source>
+        <translation>%1: Die Grenze &quot;%2&quot; ist keine Zahl.</translation>
+    </message>
+    <message>
+        <source>The parameters were not saved.</source>
+        <translation>Die Parameter wurden nicht gespeichert.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::BusTypeDialog</name>
     <message>
         <source>Edit Bus Type</source>
@@ -1121,6 +1232,38 @@
         <translation>Entfernen</translation>
     </message>
     <message>
+        <source>The formula is incomplete.</source>
+        <translation>Die Formel ist unvollständig.</translation>
+    </message>
+    <message>
+        <source>Syntax error at character %1: &quot;%2&quot;.</source>
+        <translation>Syntaxfehler bei Zeichen %1: &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>Unknown name &quot;%1&quot;.</source>
+        <translation>Unbekannter Name &quot;%1&quot;.</translation>
+    </message>
+    <message>
+        <source>Division by zero at character %1.</source>
+        <translation>Division durch null bei Zeichen %1.</translation>
+    </message>
+    <message>
+        <source>The result is too large.</source>
+        <translation>Das Ergebnis ist zu groß.</translation>
+    </message>
+    <message>
+        <source>The value cannot be resolved.</source>
+        <translation>Der Wert lässt sich nicht auflösen.</translation>
+    </message>
+    <message>
+        <source>Orphaned values</source>
+        <translation>Verwaiste Werte</translation>
+    </message>
+    <message>
+        <source>The part no longer declares this parameter; the value is kept until it is removed.</source>
+        <translation>Das Bauteil deklariert diesen Parameter nicht mehr; der Wert bleibt erhalten, bis er entfernt wird.</translation>
+    </message>
+    <message>
         <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
         <translation>Die ausgewählten Bauteile haben unterschiedliche Belegungen; eine Änderung setzt bei allen dieselbe Belegung.</translation>
     </message>
@@ -1251,6 +1394,10 @@
     <message>
         <source>The value must be between %1 and %2.</source>
         <translation>Der Wert muss zwischen %1 und %2 liegen.</translation>
+    </message>
+    <message>
+        <source>The formula %1 is not valid: %2</source>
+        <translation>Die Formel %1 ist ungültig: %2</translation>
     </message>
 </context>
 <context>
@@ -2239,6 +2386,22 @@
     <message>
         <source>Open Library</source>
         <translation>Bibliothek öffnen</translation>
+    </message>
+    <message>
+        <source>Removes the value an instance keeps for a parameter, e.g. an orphaned one whose key the part no longer declares.</source>
+        <translation>Entfernt den Wert, den eine Instanz für einen Parameter hält, z. B. einen verwaisten, dessen Schlüssel das Bauteil nicht mehr deklariert.</translation>
+    </message>
+    <message>
+        <source>Remove Parameter Value</source>
+        <translation>Parameterwert entfernen</translation>
+    </message>
+    <message>
+        <source>Opens the parameter table of a block (default: the current one); OK runs block.setParameters (one undo step).</source>
+        <translation>Öffnet die Parametertabelle eines Blocks (Standard: der aktuelle); OK führt block.setParameters aus (ein Rückgängig-Schritt).</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Parameter</translation>
     </message>
 </context>
 <context>

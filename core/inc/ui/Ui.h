@@ -12,6 +12,7 @@
 #include "ui/AppSettingsStore.h"
 #include "ui/BindTool.h"
 #include "ui/BlockNameDialog.h"
+#include "ui/BlockParametersDialog.h"
 #include "ui/BusTypeDialog.h"
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
