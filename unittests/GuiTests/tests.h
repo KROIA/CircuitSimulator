@@ -38,3 +38,4 @@
 #include "tests/TST_blockParameters.h"
 #include "tests/TST_blockLockUi.h"
 #include "tests/TST_libraryUpdateUi.h"
+#include "tests/TST_findBar.h"

@@ -33,6 +33,7 @@ namespace CircuitSimulator
 	class AppearanceEditor;
 	class AppTheme;
 	class FileWorkflow;
+	class FindBar;
 	class FocusFrame;
 	class LibraryPanel;
 	class MessagesPanel;
@@ -115,6 +116,9 @@ namespace CircuitSimulator
 	// edit.notBlock, for the root with edit.rootDefinition) opens the AppearanceEditor of the block as a centre tab, a
 	// dock "appearanceTab.<definition id without braces>" tabbed with the sheet tabs; an open one is raised. The editor
 	// tabs close with their definition, on file.open, file.new and file.close, and with their close button.
+	// Find (T-087): view.find (Ctrl+F; Home tab, group "Find") opens the FindBar "findBar" above the sheet tabs; its
+	// jumps go through showLocation, a refused one (locked block) through the same path as a refused view.open, and
+	// closing it gives the focus back to the current view.
 	class CIRCUIT_SIMULATOR_API MainWindow : public QMainWindow
 	{
 		Q_OBJECT
@@ -164,6 +168,7 @@ namespace CircuitSimulator
 		// Opens (or raises) the appearance editor of the block `definition`; null for no block or the root.
 		AppearanceEditor* openAppearanceEditor(const QUuid& definition);
 		ProjectNavigator& projectNavigator() { return *m_navigator; }
+		FindBar& findBar() { return *m_findBar; }
 
 	protected:
 		void closeEvent(QCloseEvent* event) override;
@@ -235,6 +240,7 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
 		RibbonWidget::RibbonTab* m_blockTab = nullptr;
 		ProjectNavigator* m_navigator = nullptr;
+		FindBar* m_findBar = nullptr;
 		std::map<QUuid, QPointer<QDockWidget>> m_appearanceTabs;	// by definition
 		QAction* m_latch = nullptr;
 		QAction* m_starDelta = nullptr;

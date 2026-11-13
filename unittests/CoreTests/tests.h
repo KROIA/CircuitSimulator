@@ -54,3 +54,4 @@
 #include "tests/TST_blockLock.h"
 #include "tests/TST_libraryUpdate.h"
 #include "tests/TST_wireVertex.h"
+#include "tests/TST_find.h"

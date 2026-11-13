@@ -16,6 +16,7 @@
 #include "ui/BusTypeDialog.h"
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
+#include "ui/FindBar.h"
 #include "ui/LibraryPanel.h"
 #include "ui/LibraryTools.h"
 #include "ui/MainWindow.h"

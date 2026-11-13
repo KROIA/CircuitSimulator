@@ -45,6 +45,7 @@
         <file>icons/commands/tool.select.svg</file>
         <file>icons/commands/tool.wire.svg</file>
         <file>icons/commands/view.fit.svg</file>
+        <file>icons/commands/view.find.svg</file>
         <file>icons/commands/view.split.svg</file>
         <file>icons/commands/view.closeTab.svg</file>
         <file>icons/commands/view.panel.library.svg</file>

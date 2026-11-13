@@ -469,6 +469,37 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::FindBar</name>
+    <message>
+        <source>Find:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tag, notation, definition or sheet name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close (Esc)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In a locked block; it cannot be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::LibraryPanel</name>
     <message>
         <source>Blocks</source>
@@ -618,6 +649,10 @@
     </message>
     <message>
         <source>Arrange</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2289,6 +2324,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Opens the find bar: tags, notations, definition and sheet names in all blocks.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Opens the current sheet in a second view beside the current one.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2730,6 +2773,14 @@
     </message>
     <message>
         <source>Move Wire Corner</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finds text in tags, notations, definition names and sheet names of all blocks, ignoring case.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find Text</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

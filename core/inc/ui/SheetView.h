@@ -5,6 +5,7 @@
 
 #include "commands/ProjectSession.h"
 #include "commands/CommandRegistry.h"
+#include "commands/InstancePaths.h"	// instancePathsOf, instancePathText
 #include "render/AnimationState.h"
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
@@ -315,13 +316,6 @@ namespace CircuitSimulator
 		QElapsedTimer m_attentionClock;
 		QTimer* m_attentionTimer = nullptr;
 	};
-
-	// Every path from the project's root to an instance of `definition`, in walk order (depth-first; the instances of a
-	// block in id order, as the compiler and query.whereUsed walk). Empty for the root and for a definition the root
-	// does not reach. A block already open on the walk is not entered again.
-	CIRCUIT_SIMULATOR_API std::vector<InstancePath> instancePathsOf(const Project& project, const QUuid& definition);
-	// The short form of an instance path: the instances' tags (else "#<id>") joined by "/", e.g. "A1/A3".
-	CIRCUIT_SIMULATOR_API QString instancePathText(const Project& project, const InstancePath& path);
 
 	// Adds the commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation mode). They
 	// act on `view()`, the focused sheet view, and fail with command.disabled while it is null:

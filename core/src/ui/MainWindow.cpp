@@ -9,6 +9,7 @@
 #include "ui/BlockParametersDialog.h"
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
+#include "ui/FindBar.h"
 #include "ui/LibraryPanel.h"
 #include "ui/LibraryTools.h"
 #include "ui/ProjectNavigator.h"
@@ -36,6 +37,7 @@
 #include <QToolBar>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <utility>
 
@@ -181,7 +183,18 @@ namespace CircuitSimulator
 		m_sheetArea->setWindowFlags(Qt::Widget);
 		m_sheetArea->setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks | QMainWindow::GroupedDragging);
 		m_sheetArea->setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
-		setCentralWidget(m_sheetArea);
+		// The find bar (T-087) sits above the sheet tabs.
+		QWidget* centre = new QWidget(this);
+		QVBoxLayout* centreLayout = new QVBoxLayout(centre);
+		centreLayout->setContentsMargins(0, 0, 0, 0);
+		centreLayout->setSpacing(0);
+		m_findBar = new FindBar(*m_session, centre);
+		m_findBar->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
+		connect(m_findBar, &FindBar::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });
+		connect(m_findBar, &FindBar::closed, this, [this]() { m_view->setFocus(Qt::OtherFocusReason); });
+		centreLayout->addWidget(m_findBar);
+		centreLayout->addWidget(m_sheetArea, 1);
+		setCentralWidget(centre);
 		connect(m_sheetArea, &QMainWindow::tabifiedDockWidgetActivated, this, [this](QDockWidget* dock) {
 			if (SheetView* view = qobject_cast<SheetView*>(dock->widget()))
 				setCurrentView(view);
@@ -323,6 +336,12 @@ namespace CircuitSimulator
 					   QKeySequence(QKeySequence::ZoomOut), iconPath("view.zoomOut") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_view->setZoom(m_view->zoom() / SheetView::kWheelFactor, QPointF(m_view->width(), m_view->height()) / 2);
+						 return success();
+					 });
+		registry.add({ QStringLiteral("view.find"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the find bar: tags, notations, definition and sheet names in all blocks.")), {},
+					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Find")), QKeySequence(Qt::CTRL | Qt::Key_F), iconPath("view.find") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 m_findBar->open();
 						 return success();
 					 });
 		// Sheet tabs (T-065).
@@ -770,6 +789,7 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("History"), m_homeTab), { "edit.undo", "edit.redo" });
 		addButtons(new RibbonButtonGroup(tr("Tools"), m_homeTab), { "tool.select", "tool.wire", "tool.bind" });
 		addButtons(new RibbonButtonGroup(tr("Arrange"), m_homeTab), { "edit.rotate", "edit.mirror" });
+		addButtons(new RibbonButtonGroup(tr("Find"), m_homeTab), { "view.find" });
 
 		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));	// the standard library's parts, one group per category
 		RibbonButtonGroup* recentParts = new RibbonButtonGroup(tr("Recently used"), m_insertTab);

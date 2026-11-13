@@ -469,6 +469,37 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::FindBar</name>
+    <message>
+        <source>Find:</source>
+        <translation>Suchen:</translation>
+    </message>
+    <message>
+        <source>Tag, notation, definition or sheet name</source>
+        <translation>Kennzeichen, Notation, Definitions- oder Blattname</translation>
+    </message>
+    <message>
+        <source>Close (Esc)</source>
+        <translation>Schließen (Esc)</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>%1: %2 (%3)</source>
+        <translation>%1: %2 (%3)</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>In a locked block; it cannot be opened.</source>
+        <translation>In einem gesperrten Block; er lässt sich nicht öffnen.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::LibraryPanel</name>
     <message>
         <source>Blocks</source>
@@ -619,6 +650,10 @@
     <message>
         <source>Arrange</source>
         <translation>Anordnen</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>Suchen</translation>
     </message>
     <message>
         <source>Insert</source>
@@ -2289,6 +2324,14 @@
         <translation>Verkleinern</translation>
     </message>
     <message>
+        <source>Opens the find bar: tags, notations, definition and sheet names in all blocks.</source>
+        <translation>Öffnet die Suchleiste: Kennzeichen, Notationen, Definitions- und Blattnamen in allen Blöcken.</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>Suchen</translation>
+    </message>
+    <message>
         <source>Opens the current sheet in a second view beside the current one.</source>
         <translation>Öffnet das aktuelle Blatt in einer zweiten Ansicht neben der aktuellen.</translation>
     </message>
@@ -2731,6 +2774,14 @@
     <message>
         <source>Move Wire Corner</source>
         <translation>Leitungsecke verschieben</translation>
+    </message>
+    <message>
+        <source>Finds text in tags, notations, definition names and sheet names of all blocks, ignoring case.</source>
+        <translation>Sucht Text in Kennzeichen, Notationen, Definitions- und Blattnamen aller Blöcke, ohne Groß- und Kleinschreibung zu unterscheiden.</translation>
+    </message>
+    <message>
+        <source>Find Text</source>
+        <translation>Text suchen</translation>
     </message>
 </context>
 <context>
