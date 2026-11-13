@@ -578,6 +578,13 @@ namespace CircuitSimulator
 			showLocation(context.block, Id(result.data.toULongLong()), context.instancePath);
 		});
 		m_hub->setEnabledCondition(QStringLiteral("dialog.blockAppearance"), [this]() { return m_ribbon && m_blockTab && m_ribbon->isTabVisible(m_blockTab); });
+		// Lock (T-085): one toggle button for the shown block; checked while it is locked, unchecking runs block.unlock.
+		m_hub->setEnabledCondition(QStringLiteral("block.lock"), [this]() { return m_ribbon && m_blockTab && m_ribbon->isTabVisible(m_blockTab); });
+		m_hub->setCheckedState(QStringLiteral("block.lock"), [this]() {
+			const Definition* block = m_view ? m_session->context().project.definition(m_view->block()) : nullptr;
+			return block && block->locked;
+		});
+		m_hub->setHandler(QStringLiteral("block.lock"), [this](bool locked) { m_hub->run(locked ? QStringLiteral("block.lock") : QStringLiteral("block.unlock")); });
 	}
 
 	void MainWindow::updateBlockTab()
@@ -1099,6 +1106,16 @@ namespace CircuitSimulator
 		statusBar()->showMessage(first.isEmpty() ? what : what + QStringLiteral(": ") + first, kMessageTimeout);
 	}
 
+	void MainWindow::showLockRefusal(const Diagnostic& diagnostic)
+	{
+		CommandResult result;
+		result.ok = false;
+		result.diagnostics.push_back(diagnostic);
+		const QString id = QStringLiteral("view.open");
+		QAction* open = m_hub ? m_hub->action(id) : nullptr;
+		showFailure(tr("%1 failed").arg(open ? open->text() : id), id, result);
+	}
+
 	void MainWindow::showProperties()
 	{
 		QDockWidget* dock = m_panels.at(QStringLiteral("properties"));
@@ -1159,6 +1176,7 @@ namespace CircuitSimulator
 			updateTabs();
 			updateBlockTab();
 		});
+		connect(view, &SheetView::openRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });	// T-085
 		connect(view, &SheetView::statusHintChanged, this, [this, view]() {
 			if (view == m_view && m_status)
 				m_status->setBindMode(&view->tool() == m_bindTool.get());
@@ -1235,6 +1253,13 @@ namespace CircuitSimulator
 		// A view at the same instance path first; else one of the same sheet moves to the path. A block below the root
 		// without a path is any instance of it (a new view takes the first, SheetView's instance chooser).
 		const bool anyPath = path.empty() && block != m_session->context().project.root;
+		// A locked block (T-085) is not opened; a view that shows it already (locked while shown) may come forward.
+		const Definition* target = m_session->context().project.definition(block);
+		if (target && target->locked && std::none_of(m_views.begin(), m_views.end(), [&block](const SheetView* view) { return view->block() == block; }))
+		{
+			showLockRefusal(SheetView::lockedRefusal(*target));
+			return nullptr;
+		}
 		for (const bool samePath : { true, false })
 		{
 			const auto shows = [&block, sheet, &path, samePath, anyPath](const SheetView* view) {
@@ -1371,8 +1396,8 @@ namespace CircuitSimulator
 		{
 			const auto& [block, sheet] = open.tabs[index];
 			const Definition* definition = project.definition(block);
-			if (!definition || !definition->sheet(sheet))
-				continue;	// removed since
+			if (!definition || !definition->sheet(sheet) || definition->locked)
+				continue;	// removed or locked since
 			SheetView* view = m_view;
 			if (first)
 			{

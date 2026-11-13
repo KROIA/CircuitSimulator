@@ -77,6 +77,7 @@ namespace CircuitSimulator
 		bool bold = false;
 		bool editable = false;
 		bool enabled = true;
+		bool locked = false;	// a locked block (T-085): the lock icon
 		std::vector<Node> children;
 	};
 
@@ -269,6 +270,7 @@ namespace CircuitSimulator
 			node.key = node.id = idText(definition->id());
 			node.text = name;
 			node.editable = true;
+			node.locked = definition->locked;
 			if (root)
 				node.count = tr("Root");
 			else
@@ -457,6 +459,8 @@ namespace CircuitSimulator
 				font.setBold(bold);
 				item->setFont(0, font);
 			}
+			if (item->icon(0).isNull() == node.locked)
+				item->setIcon(0, node.locked ? ActionHub::iconFor(QStringLiteral(":/icons/commands/block.lock.svg")) : QIcon());
 			sync(item, node.children);
 			if (created && node.kind == Kind::Section)
 				item->setExpanded(true);

@@ -2403,6 +2403,22 @@
         <source>Parameters</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Locks a block: its content is stored protected in the file and its sheets cannot be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlocks a locked block: its content is stored readable again and its sheets can be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

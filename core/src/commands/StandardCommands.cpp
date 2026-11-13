@@ -2,6 +2,7 @@
 // @brief The M1 commands and queries (05-editor-architecture sections 2 and 11): file, edit, clipboard, ERC, simulation, queries.
 #include "BlockCommands.h"
 #include "BlockEditCommands.h"
+#include "BlockLockCommands.h"
 #include "BlockParameterCommands.h"
 #include "BusCommands.h"
 #include "LibraryCommands.h"
@@ -1085,6 +1086,7 @@ namespace CircuitSimulator
 		addQueries(registry);
 		addBlockCommands(registry);
 		addBlockEditCommands(registry);
+		addBlockLockCommands(registry);
 		addBlockParameterCommands(registry);
 		addParameterValueCommands(registry);
 		addBusCommands(registry);

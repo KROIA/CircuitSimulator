@@ -106,7 +106,8 @@ namespace CircuitSimulator
 	// Blocks (T-077, 06 section 2): the Block tab "ribbon.tab.block" is visible while the current view shows a block
 	// definition other than the root, in edit mode. Its group "Block" has dialog.blockAppearance, the Parameters button
 	// "ribbon.dialog.blockParameters" (disabled until T-078 registers dialog.blockParameters) and the Lock button
-	// "ribbon.block.lock" (disabled until T-085). The Insert tab's group "Block" has block.new and the three Port parts
+	// "ribbon.block.lock" (T-085: a toggle, checked while the shown block is locked; checking runs block.lock, unchecking
+	// block.unlock; a locked block's view stays open until it is left, its tabs are not restored). The Insert tab's group "Block" has block.new and the three Port parts
 	// (their part actions "tool.place.<id>", in, out, bidirectional; not in a category group of their own), its group
 	// "Sheet" sheet.add. block.new and block.fromSelection ask for the name first (BlockNameDialog "dialog.blockName",
 	// suggested "Block <n>"; Esc changes nothing); block.new then opens the new block, sheet.add the new sheet in the
@@ -132,6 +133,7 @@ namespace CircuitSimulator
 		// same sheet at another path moves to `path`), else opens it in a new
 		// tab beside the current one. Returns that view. An empty path for a block below the root means any instance:
 		// a view of that sheet at any path, else a new one at the first instance (SheetView's instance chooser).
+		// A locked block (T-085) that no view shows yet is refused: null, edit.locked in the status bar and Messages panel.
 		SheetView* showLocation(const QUuid& block, Id sheet, const InstancePath& path = {});
 		// Raises the tab of `view`, makes it current and gives it the focus.
 		void activateView(SheetView& view);
@@ -198,6 +200,8 @@ namespace CircuitSimulator
 		void check();
 		void updateMode();
 		void showFailure(const QString& what, const QString& command, const CommandResult& result);
+		// A refused move into a locked block (T-085): status bar and Messages panel, as a failed view.open.
+		void showLockRefusal(const Diagnostic& diagnostic);
 		void showMessages();
 		void showProperties();
 		void placeDropped(const QString& definition, const QPoint& grid);

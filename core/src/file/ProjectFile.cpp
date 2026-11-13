@@ -30,6 +30,13 @@
 // Bus types (T-079): the top-level `busTypes` (only when there are any, sorted by id; members in order, a member's
 // `domain` only when not electrical) is optional when read, so files without it keep their bytes. A duplicate id, an
 // empty name or member name, or a member name twice in one bus type refuses the file with file.invalid.
+// Locked blocks (T-085, 04 section 8): `locked` is written only when true. A locked block's body (`nextId`, `devices`,
+// `sheets`) is written as `protected`: the compact JSON of that object, qCompress'd (level 9) and base64-encoded, so the
+// same block gives the same bytes. Next to it a readable `ports` list (id, name, domain and bus type as pinsOf() derives
+// them; not read back). Interface keys (id, kind, name, texts, category, symbols, resources, identity, parameters,
+// actions, appearance) stay in clear, and so do unknown keys (those of the body join the definition's). A `protected`
+// on a part, beside a body key, or that does not decode to an object is file.invalid; one that declares more than
+// kMaxProtectedBytes is file.tooLarge.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include <QDateTime>
@@ -814,6 +821,30 @@ namespace CircuitSimulator
 			}
 		}
 
+		// ---- read: protected body (T-085) ----
+
+		// The body object of a protected block: base64 text of qCompress'd compact JSON. Refused when it is no such
+		// text, declares more than kMaxProtectedBytes, or does not decode to a JSON object.
+		QJsonObject readProtected(const Node& node)
+		{
+			const QByteArray encoded = node.string().toLatin1();
+			const QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+			if (!decoded || decoded.decoded.size() < 4)
+				refuse("file.invalid", node.path);
+			// qCompress puts the uncompressed size first (4 bytes, big-endian): refused before inflating.
+			const QByteArray& data = decoded.decoded;
+			const quint32 size = (quint32(quint8(data[0])) << 24) | (quint32(quint8(data[1])) << 16) | (quint32(quint8(data[2])) << 8)
+								 | quint32(quint8(data[3]));
+			if (size > quint32(kMaxProtectedBytes))
+				refuse("file.tooLarge", node.path, { QString::number(kMaxProtectedBytes) });
+			const QByteArray json = qUncompress(data);
+			QJsonParseError error;
+			const QJsonDocument document = QJsonDocument::fromJson(json, &error);
+			if (json.isEmpty() || error.error != QJsonParseError::NoError || !document.isObject())
+				refuse("file.invalid", node.path);
+			return document.object();
+		}
+
 		Definition readDefinition(const Node& node)
 		{
 			const std::optional<Definition::Kind> kind = find(kKinds, node["kind"].string());
@@ -834,6 +865,21 @@ namespace CircuitSimulator
 				definition.symbols[standard] = readSymbol(symbols[standard]);
 			definition.resources = readResources(node["resources"]);
 			readIdentity(node, definition);
+			if (node["locked"].present())
+				definition.locked = node["locked"].boolean();
+			// A protected block (T-085): its body comes from the blob; the readable `ports` list is derived and not read.
+			Node body = node;
+			const Node blob = node["protected"];
+			if (blob.present())
+			{
+				if (definition.kind() != Definition::Kind::Block)
+					refuse("file.invalid", blob.path);
+				for (const QString& key : { QStringLiteral("nextId"), QStringLiteral("devices"), QStringLiteral("sheets") })
+					if (node[key].present())
+						refuse("file.invalid", node[key].path);
+				node["ports"];
+				body = Node{ readProtected(blob), blob.path, node.seen };
+			}
 
 			const Node parameters = node["parameters"];
 			for (qsizetype k = 0; k < parameters.size(); ++k)
@@ -898,14 +944,14 @@ namespace CircuitSimulator
 			{
 				definition.appearance = readAppearance(node["appearance"]);
 				// Devices first: an instance may only be bound to a device of its block.
-				const Node devices = node["devices"];
+				const Node devices = body["devices"];
 				for (qsizetype k = 0; k < devices.size(); ++k)
 				{
 					const Id deviceId = devices[k]["id"].id();
 					require(definition.addDevice(devices[k]["tag"].string(), deviceId), devices[k]["id"]);
 					definition.device(deviceId)->extra = extrasOf(devices[k]);
 				}
-				const Node sheets = node["sheets"];
+				const Node sheets = body["sheets"];
 				for (qsizetype s = 0; s < sheets.size(); ++s)
 				{
 					const Node sheet = sheets[s];
@@ -944,8 +990,15 @@ namespace CircuitSimulator
 					definition.sheet(sheetId)->extra = extrasOf(sheet);
 				}
 			}
-			definition.setNextId(node["nextId"].id());
+			definition.setNextId(body["nextId"].id());
 			definition.extra = extrasOf(node);
+			if (blob.present())	// unknown keys of the body join the definition's (and are written in clear)
+			{
+				const QJsonObject inner = extrasOf(body);
+				for (auto it = inner.begin(); it != inner.end(); ++it)
+					if (!definition.extra.contains(it.key()))
+						definition.extra.insert(it.key(), it.value());
+			}
 			return definition;
 		}
 
@@ -1289,7 +1342,7 @@ namespace CircuitSimulator
 			}
 		}
 
-		QJsonObject writeDefinition(const Definition& definition)
+		QJsonObject writeDefinition(const Project& project, const Definition& definition)
 		{
 			if (definition.kind() == Definition::Kind::Unknown)
 				return definition.raw;
@@ -1307,6 +1360,8 @@ namespace CircuitSimulator
 			if (!definition.resources.empty())	// absent in files without resources
 				object["resources"] = writeResources(definition.resources);
 			writeIdentity(definition, object);
+			if (definition.locked)
+				object["locked"] = true;
 
 			QJsonArray parameters;
 			for (const ParameterDecl& decl : definition.parameters)
@@ -1380,6 +1435,26 @@ namespace CircuitSimulator
 											 sheet->extra));
 				}
 				object["sheets"] = sheets;
+				if (definition.locked)
+				{
+					// T-085: the body as one blob; the ports stay readable (derived, not read back).
+					QJsonObject body;
+					for (const char* key : { "nextId", "devices", "sheets" })
+						body.insert(QLatin1String(key), object.take(QLatin1String(key)));
+					const QByteArray json = QJsonDocument(body).toJson(QJsonDocument::Compact);
+					object["protected"] = QString::fromLatin1(qCompress(json, 9).toBase64());
+					QJsonArray ports;
+					for (const PinDecl& pin : pinsOf(project, definition))
+					{
+						QJsonObject item{ { "id", qint64(pin.id()) }, { "name", pin.name } };
+						if (pin.domain != Keys::kElectrical)
+							item["domain"] = pin.domain;
+						if (!pin.busType.isEmpty())
+							item["busType"] = pin.busType;
+						ports.append(item);
+					}
+					object["ports"] = ports;
+				}
 			}
 			return withExtras(object, definition.extra);
 		}
@@ -1499,7 +1574,7 @@ namespace CircuitSimulator
 
 		QJsonArray definitions;
 		for (const auto& entry : project.definitions())	// std::map: sorted by id
-			definitions.append(writeDefinition(entry.second));
+			definitions.append(writeDefinition(project, entry.second));
 		root["definitions"] = definitions;
 		root = withExtras(root, project.extra);
 		if (busTypes.isEmpty())	// a known key omitted at its default wins over an extra of that name

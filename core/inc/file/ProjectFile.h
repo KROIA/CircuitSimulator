@@ -17,6 +17,8 @@ namespace CircuitSimulator
 	// width and height in pixels of an image (PNG, JPEG and GIF headers are read; other types have the byte cap only).
 	constexpr qsizetype kMaxResourceBytes = 4 * 1024 * 1024;
 	constexpr int kMaxImagePixels = 4096;
+	// Limit of the uncompressed body of a protected (locked) block (T-085), checked before it is inflated.
+	constexpr qsizetype kMaxProtectedBytes = 64 * 1024 * 1024;
 
 	// A refused file gives one Diagnostic (source File, severity Error); arguments[0] is the position:
 	// "line:column" for broken JSON, else the JSON pointer of the offending value (e.g. "/definitions/1/sheets/0/id").
@@ -25,7 +27,8 @@ namespace CircuitSimulator
 	//   file.newerVersion  position, found formatVersion, writtenBy
 	//   file.invalid       position (missing or wrong value, duplicate id, broken reference)
 	//   file.unsupported   position (formula as a choice value or condition, unknown enum value; a later milestone)
-	//   file.tooLarge      position, the cap exceeded (a resource above kMaxResourceBytes or kMaxImagePixels)
+	//   file.tooLarge      position, the cap exceeded (a resource above kMaxResourceBytes or kMaxImagePixels, a
+	//                      protected body above kMaxProtectedBytes)
 	//   file.readFailed    path, system message
 	//   file.writeFailed   path, system message
 	//   file.backupFailed  backup path (nothing was saved)

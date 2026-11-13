@@ -2403,6 +2403,22 @@
         <source>Parameters</source>
         <translation>Parameter</translation>
     </message>
+    <message>
+        <source>Locks a block: its content is stored protected in the file and its sheets cannot be opened.</source>
+        <translation>Sperrt einen Block: Sein Inhalt wird geschützt in der Datei gespeichert, und seine Blätter lassen sich nicht öffnen.</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Sperren</translation>
+    </message>
+    <message>
+        <source>Unlocks a locked block: its content is stored readable again and its sheets can be opened.</source>
+        <translation>Entsperrt einen gesperrten Block: Sein Inhalt wird wieder lesbar gespeichert, und seine Blätter lassen sich öffnen.</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Entsperren</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

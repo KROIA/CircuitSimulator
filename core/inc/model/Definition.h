@@ -18,6 +18,9 @@
 // Identity (T-069, 04 sections 2 and 6): `revision` counts content changes (file.save bumps it), `changeNotes` describe
 // revisions, `origin` names the library a definition was embedded from. A sheet of an unknown kind (A14) is kept like
 // an unknown definition: raw JSON, id and name read, no content, not editable.
+// Lock (T-085, 04 section 8, A17): a locked block's body (its sheets, devices and id counter) is written to the file as
+// one compressed base64 blob (`protected`); everything else stays readable. Compile sees the full body. Opening its
+// sheets is refused (edit.locked); block.lock and block.unlock change the flag.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -381,6 +384,7 @@ namespace CircuitSimulator
 		int revision = 1;	// content revision (04 section 6), >= 1; file.save bumps it for a changed definition
 		std::vector<ChangeNote> changeNotes;	// at most one per revision; written sorted by revision
 		DefinitionOrigin origin;				// empty = authored here
+		bool locked = false;	// block only (T-085): body protected in the file, its sheets cannot be opened
 
 		// The `kind` text of an unknown definition, as in the file; empty for a part or block.
 		QString unknownKind() const { return m_kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
@@ -571,8 +575,8 @@ namespace CircuitSimulator
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
 			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
-						   a.symbols, a.appearance, a.resources, a.extra, a.raw, a.revision, a.changeNotes, a.origin)
+						   a.symbols, a.appearance, a.resources, a.extra, a.raw, a.revision, a.changeNotes, a.origin, a.locked)
 				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
-							   b.symbols, b.appearance, b.resources, b.extra, b.raw, b.revision, b.changeNotes, b.origin);
+							   b.symbols, b.appearance, b.resources, b.extra, b.raw, b.revision, b.changeNotes, b.origin, b.locked);
 	}
 }

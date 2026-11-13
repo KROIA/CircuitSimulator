@@ -320,6 +320,9 @@ namespace CircuitSimulator
 							 const Definition* target = project.definition(block);
 							 if (!target)
 								 return badArgument(id, QStringLiteral("definition"));
+							 if (target->locked && block != context.block)	// T-085: a locked block's sheets stay closed
+								 return failure(Diagnostic::Source::Edit, QStringLiteral("edit.locked"),
+												{ idText(block), localized(target->name, QStringLiteral("en")) });
 							 Id sheet = context.sheet;
 							 if (args.contains(QStringLiteral("sheet")))
 							 {

@@ -14,7 +14,8 @@ namespace CircuitSimulator
 	//     `definition` only the path is the first instance of it in walk order (blocks depth-first, instances in id
 	//     order), or empty when it has none; the current block keeps its path. `sheet` defaults to the current sheet
 	//     when the block stays, else to the block's first. A changed block clears the selection. Unknown ids, a part
-	//     or a step that names nothing: command.badArgument (view.open, the argument).
+	//     or a step that names nothing: command.badArgument (view.open, the argument). Moving into a locked block
+	//     (T-085) is refused: edit.locked (definition id, English name); staying in the current block is not.
 	//   sheet.add {name?} -> sheet id (in the current block; default name "Sheet <n>")
 	//   sheet.rename {sheet, name}
 	//   sheet.delete {sheet} (the last sheet is refused: edit.lastSheet; the current sheet moves to the first one)

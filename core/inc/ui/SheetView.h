@@ -104,15 +104,19 @@ namespace CircuitSimulator
 		void setLocation(const QUuid& block, Id sheet, bool fit, const InstancePath& path = {});
 		// Pushes into the block instance `instance` of the shown sheet: its definition's first sheet at the path one
 		// level deeper. False (nothing changes) when `instance` is no block instance of the shown sheet.
+		// A locked block (T-085) is not opened: the view stays, emits openRefused (edit.locked) and returns true.
 		bool openInstance(Id instance);
 		// Pops out one level: the sheet of the parent block that holds the instance, at the path one level up (a
 		// definition without an instance: the root). False at the root.
 		bool openParent();
 		bool canOpenParent() const;
 		// Pops to breadcrumb level `level` (0 = the root, 1 = the first block instance, ...): the sheet of that level's
-		// block that holds the next level's instance. False (nothing changes) at or below the shown level.
+		// block that holds the next level's instance. False (nothing changes) at or below the shown level, and when that
+		// block is locked (T-085; then emits openRefused).
 		bool openLevel(std::size_t level);
-		// History of the view's locations (see above).
+		// The refusal of opening the locked `block` (T-085): edit.locked, source Edit, arguments its id and English name.
+		static Diagnostic lockedRefusal(const Definition& block);
+		// History of the view's locations (see above); places in a locked block other than the shown one are skipped.
 		bool back();
 		bool forward();
 		bool canGoBack() const { return !m_back.empty(); }
@@ -222,6 +226,8 @@ namespace CircuitSimulator
 		void definitionDropped(const QString& definition, const QPoint& grid);
 		// The view's block, sheet or instance path changed (setLocation, openInstance, openParent).
 		void locationMoved();
+		// A move into a locked block was refused (T-085): edit.locked (source Edit; definition id, English name).
+		void openRefused(const CircuitSimulator::Diagnostic& diagnostic);
 
 	protected:
 		bool event(QEvent* event) override;	// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride)
@@ -260,6 +266,8 @@ namespace CircuitSimulator
 		void showFrame(std::shared_ptr<const Frame> frame);
 		// Moves to (block, sheet, path); as the current view also the session's location, with an empty selection.
 		void moveTo(const QUuid& block, Id sheet, const InstancePath& path);
+		// `block` is locked and not the shown one (T-085): true, and emits openRefused when `report` is set.
+		bool lockedAway(const QUuid& block, bool report);
 		void updateBreadcrumb();
 		struct Place
 		{

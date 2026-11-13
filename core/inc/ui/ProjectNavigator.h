@@ -26,7 +26,8 @@ namespace CircuitSimulator
 	//   Sheets:      the schematic sheets of the current block (the session's context block), in their order; the
 	//                current sheet in bold. Double click (open()) shows it at the current instance path.
 	//   Blocks:      the project's block definitions, the root first, the others by name; column 1 the number of
-	//                instances in the tree under the root (instancePathsOf). Each has one where-used row per instance
+	//                instances in the tree under the root (instancePathsOf); a locked block (T-085) shows the lock icon
+	//                and does not open (MainWindow::showLocation refuses it). Each has one where-used row per instance
 	//                path ("A1/A3", instancePathText). A double click on a definition opens its first sheet without a
 	//                path (the root at the root; else SheetView's instance chooser), on a where-used row its first sheet
 	//                at that path.

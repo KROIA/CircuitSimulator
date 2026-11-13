@@ -178,7 +178,8 @@ namespace CircuitSimulator
 	// block.removeParameterValue of commands/ParameterValueCommands.cpp (T-078; documented in its header), and
 	// bus.define, bus.edit and bus.delete of commands/BusCommands.cpp (T-079; documented in its header), and
 	// definition.makeLocal, library.export and query.libraryDefinitions of commands/LibraryCommands.cpp (T-082;
-	// documented in its header).
+	// documented in its header), and block.lock and block.unlock of commands/BlockLockCommands.cpp (T-085; documented
+	// in its header).
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".

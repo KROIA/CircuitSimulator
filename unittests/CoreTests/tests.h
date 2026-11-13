@@ -51,3 +51,4 @@
 #include "tests/TST_translations.h"
 #include "tests/TST_nestedSlice.h"
 #include "tests/TST_busRender.h"
+#include "tests/TST_blockLock.h"

@@ -268,6 +268,25 @@ namespace CircuitSimulator
 		}
 	}
 
+	bool SheetView::lockedAway(const QUuid& block, bool report)
+	{
+		const Definition* definition = m_project ? m_project->definition(block) : nullptr;
+		if (!definition || !definition->locked || block == this->block())
+			return false;
+		if (report)
+			emit openRefused(lockedRefusal(*definition));
+		return true;
+	}
+
+	Diagnostic SheetView::lockedRefusal(const Definition& block)
+	{
+		Diagnostic diagnostic;
+		diagnostic.source = Diagnostic::Source::Edit;
+		diagnostic.code = QStringLiteral("edit.locked");
+		diagnostic.arguments = { block.id().toString(QUuid::WithoutBraces), localized(block.name, QStringLiteral("en")) };
+		return diagnostic;
+	}
+
 	bool SheetView::openInstance(Id instance)
 	{
 		const Definition* definition = blockDefinition();
@@ -276,6 +295,8 @@ namespace CircuitSimulator
 		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
 		if (!inner || inner->kind() != Definition::Kind::Block || inner->sheets().empty())
 			return false;
+		if (lockedAway(inner->id(), true))
+			return true;	// handled: the message instead of the move
 		InstancePath path = instancePath();
 		path.push_back(instance);
 		if (blockAtPath(*m_project, m_project->root, path) != inner->id())
@@ -312,7 +333,7 @@ namespace CircuitSimulator
 		const Id instance = path[level];
 		path.resize(level);
 		const Definition* parent = m_project->definition(blockAtPath(*m_project, m_project->root, path));
-		if (!parent || parent->sheets().empty())
+		if (!parent || parent->sheets().empty() || lockedAway(parent->id(), true))
 			return false;
 		Id holder = parent->sheets().front().id();	// the sheet that holds the instance
 		for (const Sheet& candidate : parent->sheets())
@@ -355,8 +376,8 @@ namespace CircuitSimulator
 			from.pop_back();
 			const Definition* definition = m_project->definition(place.block);
 			if (!definition || !definition->sheet(place.sheet)
-				|| (!place.path.empty() && blockAtPath(*m_project, m_project->root, place.path) != place.block))
-				continue;	// removed since
+				|| (!place.path.empty() && blockAtPath(*m_project, m_project->root, place.path) != place.block) || lockedAway(place.block, false))
+				continue;	// removed or locked since
 			if (!block().isNull())
 				to.push_back({ block(), sheet(), instancePath() });
 			m_navigating = true;
