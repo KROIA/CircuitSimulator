@@ -1,9 +1,9 @@
 // @file TST_m3Navigation.h
 // @brief GUI M3 acceptance (T-090), navigation features on the nested example opened through File > Examples: tabs
 // and split view (T-065), the Project panel (T-074), the breadcrumb and back / forward history with live values
-// (T-075), Find (T-087) and the nested Messages jump (T-086). Each test drives the MainWindow through its ribbon,
-// panels, keys and mouse as a user does. Known gap (CS_M3_GAPS): Find lists a device once per symbol. Unthreaded
-// (sim.advance drives the time), no sleeps.
+// (T-075), Find (T-087, a device listed once per instance path: I-012) and the nested Messages jump (T-086). Each test
+// drives the MainWindow through its ribbon, panels, keys and mouse as a user does. Unthreaded (sim.advance drives the
+// time), no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -35,10 +35,7 @@ public:
 		ADD_TEST(TST_m3Navigation::breadcrumbAndHistory);
 		ADD_TEST(TST_m3Navigation::findAcrossBlocks);
 		ADD_TEST(TST_m3Navigation::nestedMessageJump);
-		if (M3TestHelpers::gapsEnabled())
-		{
-			ADD_TEST(TST_m3Navigation::gapFindListsDeviceOnce);
-		}
+		ADD_TEST(TST_m3Navigation::findListsDeviceOnce);
 	}
 
 private:
@@ -294,8 +291,8 @@ private:
 	}
 
 	// Home > Find (Ctrl+F) while simulating: "T1" lists the timer in both instance paths; a double click on the A2 row
-	// opens Timer stage at A2/A3 in a new tab with T1 selected, pulsed and showing A2's live state; "Timer" also finds
-	// the definition and sheet names; Esc closes the bar.
+	// opens Timer stage at A2/A3 in a new tab with T1's parts selected, its first pulsed and showing A2's live state;
+	// "Timer" also finds the definition and sheet names; Esc closes the bar.
 	TEST_FUNCTION(findAcrossBlocks)
 	{
 		TEST_START;
@@ -330,12 +327,11 @@ private:
 
 		TEST_ASSERT(UnitTest::Gui::clearAndType(text, QStringLiteral("T1")));
 		const QString stageName = nameOf(project, ids.stage);
-		// Each instance path is listed (the timer's coil and its contact both carry T1, see gapFindListsDeviceOnce).
+		// Each instance path is listed once (the timer's coil and its contact are one device, see findListsDeviceOnce).
 		const QString a1Row = QStringLiteral("A1/A3/T1 (%1)").arg(stageName);
 		const QString a2Row = QStringLiteral("A2/A3/T1 (%1)").arg(stageName);
 		const QStringList rows = FindBarTestHelpers::rowTexts(*list);
-		TEST_ASSERT_M(rows.contains(a1Row) && rows.contains(a2Row) && QSet<QString>(rows.begin(), rows.end()) == (QSet<QString>{ a1Row, a2Row }),
-					  rows.join(QLatin1Char('|')).toStdString());
+		TEST_COMPARE(rows, QStringList({ a1Row, a2Row }));
 		const int a2Index = int(rows.indexOf(a2Row));
 		if (a2Index < 0)
 			return;
@@ -345,11 +341,15 @@ private:
 		SheetView* found = &window.sheetView();
 		TEST_ASSERT(found != rootView);
 		TEST_COMPARE(window.sheetViews().size(), std::size_t(2));
+		// Both parts of T1 (coil, contact) are selected; the coil, the first, is pulsed.
 		const std::vector<Id> hit = session.context().selection;
-		TEST_ASSERT(hit.size() == 1 && tagIn(*project.definition(ids.stage), hit.front()) == QStringLiteral("T1"));
-		if (hit.size() != 1)
+		TEST_COMPARE(hit.size(), std::size_t(2));
+		for (Id part : hit)
+			TEST_COMPARE(tagIn(*project.definition(ids.stage), part), QStringLiteral("T1"));
+		if (hit.size() != 2)
 			return;
-		TEST_COMPARE(found->attention(), hit.front());
+		TEST_COMPARE(hit.front(), ids.t1);
+		TEST_COMPARE(found->attention(), ids.t1);
 		TEST_ASSERT(viewFlag(*found, ids.t1, QStringLiteral("on")) == std::optional<bool>(true));
 		TEST_ASSERT(at(*rootView, ids.root, {}));
 
@@ -455,11 +455,9 @@ private:
 		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.simulation"), QStringLiteral("sim.stop")));
 	}
 
-	// Known gap (06 section 2, T-087: "one row per hit and instance path, e.g. A1/K1 (Light)"): a device whose tag is
-	// on several symbols (the timer T1: its coil and its contact) is listed once per symbol, so "T1" gives
-	// A1/A3/T1 (Timer stage) and A2/A3/T1 (Timer stage) twice each, rows a user cannot tell apart. Expected: one row
-	// per device and instance path (or rows that name the symbol).
-	TEST_FUNCTION(gapFindListsDeviceOnce)
+	// I-012: the timer T1 has two parts (its coil and its contact); "T1" lists it once per instance path, so two rows
+	// that differ: A1/A3/T1 (Timer stage) and A2/A3/T1 (Timer stage).
+	TEST_FUNCTION(findListsDeviceOnce)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;

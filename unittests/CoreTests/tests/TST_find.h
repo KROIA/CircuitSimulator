@@ -1,7 +1,8 @@
 // @file TST_find.h
 // @brief query.find (T-087) on the nested example with a coil K1 added to the root and to "Delayed light" (A1, A2):
 // tags, notations, definition names (any language) and sheet names, case-insensitive, in walk order with the instance
-// paths of each hit's block; the lock flag (T-085) and a block the root does not reach.
+// paths of each hit's block; the lock flag (T-085) and a block the root does not reach; a device of several parts is
+// one hit (I-012).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -97,6 +98,7 @@ public:
 		ADD_TEST(TST_find::tagsAcrossBlocks);
 		ADD_TEST(TST_find::notationNamesAndSheets);
 		ADD_TEST(TST_find::lockedAndUnreached);
+		ADD_TEST(TST_find::deviceOnceAcrossParts);
 	}
 
 private:
@@ -224,6 +226,56 @@ private:
 			TEST_COMPARE(field(hits[1], "definition"), spare.data.toString());
 			TEST_ASSERT(pathTexts(hits[1]).isEmpty());
 		}
+	}
+
+	// I-012: the timer T1 of Timer stage has two parts (its coil and its contact); its tag and its notation are one
+	// hit each, at the first part, with both parts in `elements` (sheet order).
+	TEST_FUNCTION(deviceOnceAcrossParts)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace FindTestHelpers;
+
+		ProjectSession session;
+		Nested ids;
+		TEST_ASSERT(openNestedWithCoils(session, ids));
+		const Definition* stage = session.context().project.definition(BlockLockTestHelpers::stageId());
+		TEST_ASSERT(stage != nullptr && !stage->sheets().empty());
+		if (!stage || stage->sheets().empty())
+			return;
+		QVariantList parts;
+		for (const Instance& instance : stage->sheets().front().instances())
+			if (const Device* device = stage->device(instance.device()); device && device->tag == QStringLiteral("T1"))
+				parts.append(qulonglong(instance.id()));
+		TEST_COMPARE(parts.size(), qsizetype(2));
+		if (parts.size() != 2)
+			return;
+
+		QVariantList hits = find(session, QStringLiteral("t1"));
+		TEST_COMPARE(hits.size(), qsizetype(1));
+		if (hits.size() == 1)
+		{
+			TEST_COMPARE(field(hits[0], "kind"), QStringLiteral("tag"));
+			TEST_COMPARE(field(hits[0], "definition"), BlockLockTestHelpers::text(BlockLockTestHelpers::stageId()));
+			TEST_COMPARE(element(hits[0]), Id(parts[0].toULongLong()));
+			TEST_ASSERT(hits[0].toMap().value(QStringLiteral("elements")).toList() == parts);
+			TEST_COMPARE(pathTexts(hits[0]), QStringList({ "A1/A3", "A2/A3" }));
+		}
+		hits = find(session, QStringLiteral("a2/a3/t"));
+		TEST_COMPARE(hits.size(), qsizetype(1));
+		if (hits.size() == 1)
+		{
+			TEST_COMPARE(field(hits[0], "kind"), QStringLiteral("notation"));
+			TEST_COMPARE(field(hits[0], "text"), QStringLiteral("A2/A3/T1"));
+			TEST_COMPARE(element(hits[0]), Id(parts[0].toULongLong()));
+			TEST_ASSERT(hits[0].toMap().value(QStringLiteral("elements")).toList() == parts);
+			TEST_COMPARE(pathTexts(hits[0]), QStringList({ "A2/A3" }));
+		}
+		// A single-part device: `elements` is its one instance; a sheet hit has none.
+		hits = find(session, QStringLiteral("k1"));
+		TEST_ASSERT(!hits.isEmpty() && hits[0].toMap().value(QStringLiteral("elements")).toList() == QVariantList{ qulonglong(ids.rootK1) });
+		hits = find(session, QStringLiteral("timer stage"));
+		TEST_ASSERT(hits.size() == 2 && hits[1].toMap().value(QStringLiteral("elements")).toList().isEmpty());
 	}
 };
 

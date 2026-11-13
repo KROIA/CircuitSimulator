@@ -5,7 +5,7 @@
 // library moved on to revision 2: the update prompt brings it in (T-082 to T-084); Make Local Copy in the Project panel
 // makes it editable. Lock (T-085): Block > Lock inside A1, the block left, entering it refused with the reason, the
 // lock icon in the Project panel, the saved file holding the body protected, the reopened project simulating as
-// before. Known gap (CS_M3_GAPS): no way in the GUI to unlock a locked block once it is left. Unthreaded, no sleeps.
+// before; once left, the Project panel's context menu unlocks it (I-011). Unthreaded, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -68,10 +68,7 @@ public:
 	{
 		ADD_TEST(TST_m3Libraries::exportPlaceReadOnlyAndUpdate);
 		ADD_TEST(TST_m3Libraries::lockRefusesEntryAndSurvivesSave);
-		if (M3TestHelpers::gapsEnabled())
-		{
-			ADD_TEST(TST_m3Libraries::gapUnlockAfterLeaving);
-		}
+		ADD_TEST(TST_m3Libraries::unlockAfterLeaving);
 	}
 
 private:
@@ -250,11 +247,9 @@ private:
 		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.simulation"), QStringLiteral("sim.stop")));
 	}
 
-	// Known gap (04 section 8, M3-plan Q4: "anyone can unlock until M8"): a locked block that is not shown cannot be
-	// unlocked in the GUI. The Lock toggle lives on the Block tab, which shows only inside the block, and entering a
-	// locked block is refused; the Project panel's context menu has no Unlock. Only Undo (right after locking) or the
-	// command line (block.unlock) do it. Expected: an Unlock entry on the locked block (Project panel), enabled.
-	TEST_FUNCTION(gapUnlockAfterLeaving)
+	// I-011 (04 section 8, M3-plan Q4: "anyone can unlock until M8"): a locked block that was left is unlocked through
+	// the Unlock entry of its context menu in the Project panel.
+	TEST_FUNCTION(unlockAfterLeaving)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;

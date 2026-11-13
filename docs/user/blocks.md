@@ -227,9 +227,9 @@ A **locked** block can be placed, simulated and exported, but nobody can look in
 
 ## Find
 
-**Home → Find** (Ctrl+F) opens the find bar above the sheet tabs. Type a tag, a terminal notation, a block name or a sheet name. The results list one row per hit and instance, for example `A1/K1 (Delayed light)`.
+**Home → Find** (Ctrl+F) opens the find bar above the sheet tabs. Type a tag, a terminal notation, a block name or a sheet name. The results list one row per hit and instance, for example `A1/K1 (Delayed light)`. A device with several parts, such as a coil and its contacts, is one row.
 
-- Enter or double-click on a result jumps there: the right tab and instance open and the element is selected and briefly highlighted.
+- Enter or double-click on a result jumps there: the right tab and instance open and the element is selected and briefly highlighted. For a device, all its parts on that sheet are selected and the first is highlighted.
 - Hits inside a locked block are marked with a lock and cannot be opened.
 - Esc closes the find bar.
 

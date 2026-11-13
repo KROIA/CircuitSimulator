@@ -1,10 +1,7 @@
 // @file TST_m3Helpers.h
 // @brief Helpers of the GUI M3 acceptance suite (T-090, TST_m3*.h): the nested example opened through the ribbon
-// with its ids, ribbon buttons, wires drawn with the wire tool through grid points, and the gate of the known-gap
-// tests. Builds on the helpers of the parity suite (ParityHelpers.h) and of the M3 unit-level GUI tests.
-//
-// Known-gap tests (as in T-058): a test of M3 behaviour the plan or the design asks for but the app does not do yet.
-// They fail today and are registered only when the environment variable CS_M3_GAPS is set; each names its reference.
+// with its ids, ribbon buttons and wires drawn with the wire tool through grid points. Builds on the helpers of the
+// parity suite (ParityHelpers.h) and of the M3 unit-level GUI tests.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -30,11 +27,6 @@
 namespace M3TestHelpers
 {
 	using namespace CircuitSimulator;
-
-	inline bool gapsEnabled()
-	{
-		return qEnvironmentVariableIsSet("CS_M3_GAPS");
-	}
 
 	inline QString idText(const QUuid& id)
 	{

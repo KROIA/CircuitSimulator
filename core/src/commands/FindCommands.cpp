@@ -4,6 +4,7 @@
 #include "commands/InstancePaths.h"
 #include <QVariantList>
 #include <algorithm>
+#include <map>
 #include <optional>
 #include <set>
 
@@ -86,6 +87,7 @@ namespace CircuitSimulator
 								{ QStringLiteral("definition"), block.id().toString(QUuid::WithoutBraces) },
 								{ QStringLiteral("sheet"), qulonglong(sheet) },
 								{ QStringLiteral("element"), qulonglong(element) },
+								{ QStringLiteral("elements"), element != 0 ? QVariantList{ qulonglong(element) } : QVariantList() },
 								{ QStringLiteral("locked"), block.locked },
 								{ QStringLiteral("paths"), placeList(places) } };
 		}
@@ -147,13 +149,35 @@ namespace CircuitSimulator
 			for (const Definition* block : blocksOf(project))
 			{
 				const std::vector<Place> places = placesOf(project, *block);
+				std::map<Id, qsizetype> deviceHits;	// device -> index in `hits` of its tag or notation hit (I-012)
 				for (const Sheet& sheet : block->sheets())
 				{
 					if (matches(sheet.name, text))
 						hits.append(hit(QStringLiteral("sheet"), sheet.name, *block, sheet.id(), 0, places));
 					for (const Instance& instance : sheet.instances())
-						if (const std::optional<QVariantMap> found = instanceHit(project, *block, sheet.id(), instance, places, text))
+					{
+						const std::optional<QVariantMap> found = instanceHit(project, *block, sheet.id(), instance, places, text);
+						if (!found)
+							continue;
+						const QString kind = found->value(QStringLiteral("kind")).toString();
+						const bool deviceHit = kind == QLatin1String("tag") || kind == QLatin1String("notation");
+						const auto seen = deviceHit ? deviceHits.find(instance.device()) : deviceHits.end();
+						if (seen == deviceHits.end())
+						{
+							if (deviceHit)
+								deviceHits.emplace(instance.device(), hits.size());
 							hits.append(*found);
+							continue;
+						}
+						// A further part of a device already hit: listed with that hit if on its sheet, else dropped.
+						QVariantMap first = hits[seen->second].toMap();
+						if (Id(first.value(QStringLiteral("sheet")).toULongLong()) != sheet.id())
+							continue;
+						QVariantList parts = first.value(QStringLiteral("elements")).toList();
+						parts.append(qulonglong(instance.id()));
+						first.insert(QStringLiteral("elements"), parts);
+						hits[seen->second] = first;
+					}
 				}
 			}
 			CommandResult result;

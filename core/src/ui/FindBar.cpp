@@ -116,13 +116,16 @@ namespace CircuitSimulator
 			const QString text = hit.value(QStringLiteral("text")).toString();
 			const Id element = Id(hit.value(QStringLiteral("element")).toULongLong());
 			const QString blockName = localized(holder->name, language);
+			std::vector<Id> parts;
+			for (const QVariant& part : hit.value(QStringLiteral("elements")).toList())
+				parts.push_back(Id(part.toULongLong()));
 			QVariantList places = hit.value(QStringLiteral("paths")).toList();
 			if (places.isEmpty())
 				places.append(QVariantMap());	// a block the root does not reach: one row, any instance
 			for (const QVariant& placeEntry : places)
 			{
 				const QVariantMap place = placeEntry.toMap();
-				Row row{ block, Id(hit.value(QStringLiteral("sheet")).toULongLong()), element, {}, hit.value(QStringLiteral("locked")).toBool() };
+				Row row{ block, Id(hit.value(QStringLiteral("sheet")).toULongLong()), element, parts, {}, hit.value(QStringLiteral("locked")).toBool() };
 				for (const QVariant& step : place.value(QStringLiteral("path")).toList())
 					row.path.push_back(Id(step.toULongLong()));
 				const QString path = place.value(QStringLiteral("text")).toString();
@@ -167,7 +170,7 @@ namespace CircuitSimulator
 			return false;
 		if (jump.element != 0)
 		{
-			m_session.setSelection({ jump.element });
+			m_session.setSelection(jump.elements);
 			view->centreOn(jump.element);
 			view->attend(jump.element);
 		}
