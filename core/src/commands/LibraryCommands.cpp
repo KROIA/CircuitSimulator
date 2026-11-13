@@ -1,6 +1,7 @@
 // @file LibraryCommands.cpp
-// @brief definition.makeLocal, library.export and query.libraryDefinitions (T-082).
+// @brief definition.makeLocal, library.export and query.libraryDefinitions (T-082); registers the update commands (T-084).
 #include "LibraryCommands.h"
+#include "LibraryUpdateCommands.h"
 #include "file/ProjectFile.h"
 #include <QFile>
 #include <QFileInfo>
@@ -283,5 +284,7 @@ namespace CircuitSimulator
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Definitions a library file offers: id, name, kind, revision and category.")),
 					   { file }, kQuery, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "List Library Definitions")), {}, {} },
 					 {}, libraryDefinitions);
+
+		addLibraryUpdateCommands(registry);	// T-084
 	}
 }

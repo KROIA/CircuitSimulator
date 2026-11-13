@@ -34,5 +34,6 @@ namespace CircuitSimulator
 	//   query.libraryDefinitions {file} -> [{id, name, kind, revision, category}]
 	//     The definitions the library file offers, sorted by id; name in English; kind part, block or the unknown
 	//     kind's text. File errors as loadLibrary.
+	// Also adds query.outdatedDefinitions and library.update (T-084, LibraryUpdateCommands.h).
 	void addLibraryCommands(CommandRegistry& registry);
 }

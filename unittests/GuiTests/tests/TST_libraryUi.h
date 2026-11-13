@@ -3,7 +3,7 @@
 // folder (the block "Light" exported with library.export) shows in the Library panel with its blocks; placing its
 // block from the panel embeds it with its dependencies and the library as origin (one undo step); inside it the
 // breadcrumb shows "read-only" and edits are refused; the Tools tab opens a library through the (injected) launcher,
-// exports the shown block through the (injected) file prompt and has Update as a disabled placeholder. Unthreaded,
+// exports the shown block through the (injected) file prompt and has Update from library enabled (T-084). Unthreaded,
 // no sleeps, no second process.
 #pragma once
 
@@ -213,8 +213,8 @@ private:
 	}
 
 	// Tools tab: Open library starts the launcher with this program and the file (a broken file or a failed start is
-	// refused); Export to library is enabled while a block is shown and writes the prompted file; Update is a
-	// disabled placeholder with a tooltip.
+	// refused); Export to library is enabled while a block is shown and writes the prompted file; Update from library
+	// is enabled while a project is open (T-084, TST_libraryUpdateUi).
 	TEST_FUNCTION(toolsTab)
 	{
 		TEST_START;
@@ -231,7 +231,7 @@ private:
 		for (const char* id : { "library.open", "library.export", "library.update" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id) != nullptr, std::string("button ") + id);
 		QToolButton* update = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.library.update"));
-		TEST_ASSERT(update && !update->isEnabled() && !update->toolTip().isEmpty());
+		TEST_ASSERT(update && update->isEnabled());
 
 		LibraryTools* tools = window.findChild<LibraryTools*>(QStringLiteral("libraryTools"));
 		TEST_ASSERT(tools != nullptr);

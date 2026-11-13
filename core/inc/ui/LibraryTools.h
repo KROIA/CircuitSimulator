@@ -1,6 +1,6 @@
 // @file LibraryTools.h
 // @brief The library commands of the Tools ribbon tab (T-083; 06-ui-layout sections 1 and 2, A10): open a library
-// file in a second CircuitSim process, export a block to a library file.
+// file in a second CircuitSim process, export a block to a library file, update from library (T-084).
 #pragma once
 
 #include "ui/ActionHub.h"
@@ -21,6 +21,14 @@ namespace CircuitSimulator
 	// Sets the hub's handler of library.export (T-082) for the ribbon: it exports the definition exportDefinition()
 	// names to a file the prompt asks for (save; Cancel: nothing happens) and runs library.export with both. The
 	// action is enabled while exportDefinition() names one.
+	//   dialog.updateFromLibrary {onOpen?} (edit mode, T-084): reloads the user libraries (LibraryPanel::
+	//     reloadLibraries, so a library saved by another window counts), then opens UpdateFromLibraryDialog modeless
+	//     over the window with query.outdatedDefinitions; Update runs library.update with the checked definitions. With
+	//     `onOpen` the definitions remembered as "stay" at their offered revision are left out, and nothing opens when
+	//     none is left (and the libraries are reloaded only while library folders are set). An open one is closed first.
+	// After every file.open that succeeded, dialog.updateFromLibrary {onOpen: true} runs from the event loop (queued).
+	// Sets the hub's handler of library.update (the ribbon's Update from library): it runs dialog.updateFromLibrary,
+	// so nothing updates without the user's consent.
 	// The prompts start in the first library folder (AppSettingsStore::libraryFolders). Test hooks: setFilePrompt
 	// replaces the file dialogs, setLauncher the start of the process (the default is QProcess::startDetached).
 	// Object name "libraryTools" (a child of the window).
@@ -44,6 +52,7 @@ namespace CircuitSimulator
 
 	private:
 		QString askFile(bool save) const;
+		CommandResult showUpdates(bool onOpen);
 
 		ActionHub& m_hub;
 		QWidget* m_window = nullptr;

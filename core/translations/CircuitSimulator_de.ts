@@ -673,14 +673,6 @@
         <translation>Einblendungen</translation>
     </message>
     <message>
-        <source>Update from Library</source>
-        <translation>Aus Bibliothek aktualisieren</translation>
-    </message>
-    <message>
-        <source>Update definitions from their libraries: not available yet.</source>
-        <translation>Definitionen aus ihren Bibliotheken aktualisieren: noch nicht verfügbar.</translation>
-    </message>
-    <message>
         <source>Parameters</source>
         <translation>Parameter</translation>
     </message>
@@ -1033,6 +1025,10 @@
     <message>
         <source>%1 is the open project; choose another file as the library.</source>
         <translation>%1 ist das geöffnete Projekt; wählen Sie eine andere Datei als Bibliothek.</translation>
+    </message>
+    <message>
+        <source>%2 is up to date: its library offers no newer revision.</source>
+        <translation>%2 ist aktuell: seine Bibliothek bietet keine neuere Revision.</translation>
     </message>
     <message>
         <source>%1 has no value.</source>
@@ -1845,6 +1841,53 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::UpdateFromLibraryDialog</name>
+    <message>
+        <source>Update from Library</source>
+        <translation>Aus Bibliothek aktualisieren</translation>
+    </message>
+    <message>
+        <source>Every library definition of the project is up to date.</source>
+        <translation>Alle Bibliotheksdefinitionen des Projekts sind aktuell.</translation>
+    </message>
+    <message>
+        <source>The libraries have newer revisions of these definitions. Update the checked ones, or stay with the current revision.</source>
+        <translation>Die Bibliotheken haben neuere Revisionen dieser Definitionen. Aktualisieren Sie die markierten oder bleiben Sie bei der aktuellen Revision.</translation>
+    </message>
+    <message>
+        <source>Definition</source>
+        <translation>Definition</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliothek</translation>
+    </message>
+    <message>
+        <source>Revision</source>
+        <translation>Revision</translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>Revision %1: %2</source>
+        <translation>Revision %1: %2</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <source>Stay</source>
+        <translation>Beibehalten</translation>
+    </message>
+    <message>
+        <source>The update was refused.</source>
+        <translation>Die Aktualisierung wurde abgelehnt.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::WireTool</name>
     <message>
         <source>Wire from %1, %2: click to place a corner or the end, click the same point, right-click or Esc to finish</source>
@@ -2618,6 +2661,10 @@
         <translation>Bibliothek öffnen</translation>
     </message>
     <message>
+        <source>Lists the library definitions whose library has a newer revision, with its change notes; update them or stay.</source>
+        <translation>Listet die Bibliotheksdefinitionen auf, deren Bibliothek eine neuere Revision hat, mit ihren Änderungshinweisen; aktualisieren oder beibehalten.</translation>
+    </message>
+    <message>
         <source>Removes the value an instance keeps for a parameter, e.g. an orphaned one whose key the part no longer declares.</source>
         <translation>Entfernt den Wert, den eine Instanz für einen Parameter hält, z. B. einen verwaisten, dessen Schlüssel das Bauteil nicht mehr deklariert.</translation>
     </message>
@@ -2648,6 +2695,22 @@
     <message>
         <source>Unlock</source>
         <translation>Entsperren</translation>
+    </message>
+    <message>
+        <source>Library definitions of the project whose library offers a newer revision, with its change notes.</source>
+        <translation>Bibliotheksdefinitionen des Projekts, deren Bibliothek eine neuere Revision anbietet, mit ihren Änderungshinweisen.</translation>
+    </message>
+    <message>
+        <source>List Outdated Definitions</source>
+        <translation>Veraltete Definitionen auflisten</translation>
+    </message>
+    <message>
+        <source>Replaces library definitions by the newer revision of their library, with the definitions it uses (one undo step); instances, wires and values stay.</source>
+        <translation>Ersetzt Bibliotheksdefinitionen durch die neuere Revision ihrer Bibliothek, mit den von ihr verwendeten Definitionen (ein Rückgängig-Schritt); Instanzen, Leitungen und Werte bleiben erhalten.</translation>
+    </message>
+    <message>
+        <source>Update from Library</source>
+        <translation>Aus Bibliothek aktualisieren</translation>
     </message>
 </context>
 <context>

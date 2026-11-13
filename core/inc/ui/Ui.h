@@ -32,4 +32,5 @@
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
 #include "ui/Translations.h"
+#include "ui/UpdateFromLibraryDialog.h"
 #include "ui/WireTool.h"

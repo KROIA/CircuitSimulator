@@ -69,9 +69,9 @@ private:
 		// Stable names: the GUI, ScriptHost and the LLM bind to them.
 		TEST_COMPARE(ids.join(' '), QString("block.dissolve block.fromSelection block.lock block.new block.removeParameterValue block.rename block.setAppearance block.setImage block.setParameters block.unlock bus.define bus.delete bus.edit definition.delete definition.makeLocal "
 											"edit.addWire edit.bindDevice edit.copy edit.cut edit.delete edit.duplicate edit.mirror edit.move edit.paste edit.place edit.rotate edit.setActionBinding edit.setParameter "
-											"edit.setTag edit.setTerminal edit.unbind erc.run file.close file.new file.open file.save file.saveAs file.updateDefinitions library.export project.setProperties "
+											"edit.setTag edit.setTerminal edit.unbind erc.run file.close file.new file.open file.save file.saveAs file.updateDefinitions library.export library.update project.setProperties "
 											"project.setSettings "
-											"query.definitions query.devices query.diagnostics query.libraryDefinitions query.parameters query.parts query.project query.sheets query.signal query.speed query.whereUsed "
+											"query.definitions query.devices query.diagnostics query.libraryDefinitions query.outdatedDefinitions query.parameters query.parts query.project query.sheets query.signal query.speed query.whereUsed "
 											"sheet.add sheet.delete sheet.rename sim.advance sim.input sim.pause sim.saveRecording sim.speed sim.start "
 											"sim.step sim.stop view.open"));
 		TEST_ASSERT(!registry.add({ QStringLiteral("file.open"), {}, {}, CommandFlag::EditMode }, {}, [](CommandContext&, const QVariantMap&) { return CommandResult(); }));
