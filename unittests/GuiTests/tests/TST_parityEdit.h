@@ -292,7 +292,8 @@ private:
 			TEST_ASSERT_M(placeWithKey(window, part.key, part.at) != 0, "placed at " + std::to_string(part.at.x()) + "," + std::to_string(part.at.y()));
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 
-		// Wires with the wire tool (W): a click per corner, a second click on the last point ends the chain.
+		// Wires with the wire tool (W): a click per corner; the click on the last point, a pin, completes the chain
+		// (T-093).
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_W)));
 		TEST_ASSERT(dynamic_cast<WireTool*>(&view.tool()) != nullptr);
 		const std::vector<std::vector<QPoint>> chains = {
@@ -305,7 +306,6 @@ private:
 		{
 			for (const QPoint& point : chain)
 				clickGrid(view, QPointF(point));
-			clickGrid(view, QPointF(chain.back()));
 		}
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_ASSERT(dynamic_cast<SelectTool*>(&view.tool()) != nullptr);

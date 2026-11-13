@@ -77,6 +77,11 @@ namespace CircuitSimulator
 		CS_UNUSED(painter);
 	}
 
+	const Definition* SheetTool::previewBlock() const
+	{
+		return nullptr;
+	}
+
 	QCursor SheetTool::cursor() const
 	{
 		return QCursor(Qt::ArrowCursor);

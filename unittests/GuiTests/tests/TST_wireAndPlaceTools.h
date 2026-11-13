@@ -1,7 +1,8 @@
 // @file TST_wireAndPlaceTools.h
 // @brief The wire and place tools (T-042): the latch drawn from scratch with the tools compiles to the example's nets;
 // the ghost turns with R (the view claims R from the window shortcut); Esc and right click return to select; a part
-// dropped on a wire splits it; the Insert tab and the part shortcuts. Synthetic input, no sleeps.
+// dropped on a wire splits it; the Insert tab and the part shortcuts; a wire completes on a pin or wire and goes on
+// from a click in free space (T-093). Synthetic input, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -16,6 +17,7 @@
 #include <QTemporaryDir>
 #include <QToolButton>
 #include <functional>
+#include <algorithm>
 #include <map>
 #include <numeric>
 #include <set>
@@ -183,6 +185,7 @@ public:
 		ADD_TEST(TST_wireAndPlaceTools::escAndRightClickReturnToSelect);
 		ADD_TEST(TST_wireAndPlaceTools::insertTabAndPartShortcuts);
 		ADD_TEST(TST_wireAndPlaceTools::wireToolHintInStatusBar);
+		ADD_TEST(TST_wireAndPlaceTools::wireCompletesOnConnection);
 	}
 
 private:
@@ -235,57 +238,47 @@ private:
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_ASSERT(toolOf<SelectTool>(window) != nullptr);
 
-		// Wires with the wire tool: each click after the first is one edit.addWire (one undo step); a chain ends on
-		// a click on its last point, a right click or Esc. Two L-shaped clicks put S2's pins on the corners.
+		// Wires with the wire tool: each click after the first is one edit.addWire (one undo step); a click in free
+		// space is a corner the chain goes on from, the click on a pin at its end completes it (T-093). Two L-shaped
+		// clicks put S2's pins on the corners.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("tool.wire"))));
 		WireTool* wire = toolOf<WireTool>(window);
 		TEST_ASSERT(wire != nullptr);
 		if (!wire)
 			return;
-		enum class End
-		{
-			SamePoint,
-			RightClick,
-			Esc
+		const std::vector<std::vector<QPoint>> chains = {
+			{ { 2, 8 }, { 2, 4 }, { 30, 4 }, { 30, 6 } },
+			{ { 8, 4 }, { 8, 5 } },
+			{ { 18, 4 }, { 18, 6 } },
+			{ { 24, 4 }, { 24, 6 } },
+			{ { 12, 10 }, { 8, 9 } },	// L via S2's upper pin (8, 10)
+			{ { 12, 14 }, { 8, 15 } },	// L via S2's lower pin (8, 14)
+			{ { 2, 12 }, { 2, 20 }, { 30, 20 }, { 30, 17 } },
+			{ { 8, 19 }, { 8, 20 } },
+			{ { 18, 17 }, { 18, 20 } },
+			{ { 24, 17 }, { 24, 20 } },
+			{ { 18, 10 }, { 18, 13 } },
+			{ { 24, 10 }, { 24, 13 } },
+			{ { 30, 10 }, { 30, 13 } },
 		};
-		const struct
+		for (const std::vector<QPoint>& chain : chains)
 		{
-			std::vector<QPoint> points;
-			End end;
-		} chains[] = {
-			{ { { 2, 8 }, { 2, 4 }, { 30, 4 }, { 30, 6 } }, End::SamePoint },
-			{ { { 8, 4 }, { 8, 5 } }, End::RightClick },
-			{ { { 18, 4 }, { 18, 6 } }, End::Esc },
-			{ { { 24, 4 }, { 24, 6 } }, End::SamePoint },
-			{ { { 12, 10 }, { 8, 9 } }, End::SamePoint },	// L via S2's upper pin (8, 10)
-			{ { { 12, 14 }, { 8, 15 } }, End::SamePoint },	// L via S2's lower pin (8, 14)
-			{ { { 2, 12 }, { 2, 20 }, { 30, 20 }, { 30, 17 } }, End::SamePoint },
-			{ { { 8, 19 }, { 8, 20 } }, End::SamePoint },
-			{ { { 18, 17 }, { 18, 20 } }, End::SamePoint },
-			{ { { 24, 17 }, { 24, 20 } }, End::SamePoint },
-			{ { { 18, 10 }, { 18, 13 } }, End::SamePoint },
-			{ { { 24, 10 }, { 24, 13 } }, End::SamePoint },
-			{ { { 30, 10 }, { 30, 13 } }, End::SamePoint },
-		};
-		for (const auto& chain : chains)
-		{
-			for (std::size_t i = 0; i < chain.points.size(); ++i)
+			for (std::size_t i = 0; i < chain.size(); ++i)
 			{
-				clickGrid(view, QPointF(chain.points[i]) + QPointF(0.2, 0.2));	// a pin or the grid point nearby
-				TEST_ASSERT(wire->start() == chain.points[i]);
+				clickGrid(view, QPointF(chain[i]) + QPointF(0.2, 0.2));	// a pin or the grid point nearby
+				if (i + 1 < chain.size())
+				{
+					TEST_ASSERT(wire->start() == chain[i]);
+				}
+				else
+				{
+					TEST_ASSERT(!wire->start().has_value());	// the last point lies on a pin or wire: complete
+				}
 				if (i > 0)
 					++steps;
 				TEST_COMPARE(window.session().undoStack().count(), steps);
 			}
-			if (chain.end == End::SamePoint)
-				clickGrid(view, QPointF(chain.points.back()));
-			else if (chain.end == End::RightClick)
-				clickGrid(view, QPointF(chain.points.back()), Qt::RightButton);
-			else
-				TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
-			TEST_ASSERT(!wire->start().has_value());
 			TEST_ASSERT(toolOf<WireTool>(window) == wire);	// finishing keeps the tool
-			TEST_COMPARE(window.session().undoStack().count(), steps);
 		}
 		// The L: three points, the corner where S2's pin is.
 		const Definition* block = root(context);
@@ -542,6 +535,77 @@ private:
 
 	// The status-bar hint field follows the active tool (SheetTool::statusHint, SheetView::toolStateChanged): the
 	// wire tool's hint when it starts, another one while a wire is drawn, the select tool's again after Esc.
+	// T-093: a click whose point lands on a pin or on a wire completes the wire (committed, the tool stops drawing it
+	// but stays active); a click in free space adds a corner and the wire goes on following the mouse.
+	TEST_FUNCTION(wireCompletesOnConnection)
+	{
+		TEST_START;
+		using namespace WireAndPlaceTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		ProjectSession& session = window.session();
+		// A lamp off to the right, with free pins at (40, 8) and (40, 12).
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", kLamp }, { "x", 40 }, { "y", 10 } }).ok);
+		view.setZoom(1, QPointF());
+		view.setOrigin(QPointF(-2, -4));	// the latch and the lamp (0..48, -2..24) lie inside the view
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("tool.wire"))));
+		WireTool* wire = toolOf<WireTool>(window);
+		TEST_ASSERT(wire != nullptr);
+		if (!wire)
+			return;
+		int steps = session.undoStack().count();
+
+		// Pin: from free space to the lamp's upper pin.
+		TEST_ASSERT(!WireTool::connectsAt(view, { 44, 6 }));
+		TEST_ASSERT(WireTool::connectsAt(view, { 40, 8 }));
+		clickGrid(view, QPointF(44, 6));
+		TEST_ASSERT(wire->start() == QPoint(44, 6));
+		clickGrid(view, QPointF(40.2, 8.2));	// snaps to the pin
+		TEST_ASSERT(!wire->start().has_value());
+		TEST_COMPARE(session.undoStack().count(), ++steps);
+		TEST_ASSERT(toolOf<WireTool>(window) == wire);
+
+		// Wire: from free space onto the rail (2, 4)-(30, 4), inside a segment.
+		TEST_ASSERT(WireTool::connectsAt(view, { 20, 4 }));
+		clickGrid(view, QPointF(20, 0));
+		TEST_ASSERT(wire->start() == QPoint(20, 0));
+		clickGrid(view, QPointF(20, 4));
+		TEST_ASSERT(!wire->start().has_value());
+		TEST_COMPARE(session.undoStack().count(), ++steps);
+		TEST_ASSERT(toolOf<WireTool>(window) == wire);
+
+		// Free space: each click is a corner and the drawing goes on; the click on the last point finishes.
+		clickGrid(view, QPointF(46, 16));
+		clickGrid(view, QPointF(46, 20));
+		TEST_ASSERT(wire->start() == QPoint(46, 20));
+		TEST_COMPARE(session.undoStack().count(), ++steps);
+		clickGrid(view, QPointF(42, 22));
+		TEST_ASSERT(wire->start() == QPoint(42, 22));
+		TEST_COMPARE(session.undoStack().count(), ++steps);
+		clickGrid(view, QPointF(42, 22));
+		TEST_ASSERT(!wire->start().has_value());
+		TEST_COMPARE(session.undoStack().count(), steps);
+
+		// The end of an earlier wire counts too: from free space to (46, 16), where the last chain began.
+		clickGrid(view, QPointF(46, 12));
+		clickGrid(view, QPointF(46, 16));
+		TEST_ASSERT(!wire->start().has_value());
+		TEST_COMPARE(session.undoStack().count(), ++steps);
+
+		// The wires as committed: one piece per click after the first.
+		const Definition* block = root(session.context());
+		std::vector<std::vector<QPoint>> drawn;
+		for (const Wire& w : block->sheets().front().wires())
+			drawn.push_back(w.points);
+		for (const std::vector<QPoint>& piece : std::vector<std::vector<QPoint>>{
+				 { { 44, 6 }, { 40, 6 }, { 40, 8 } }, { { 20, 0 }, { 20, 4 } }, { { 46, 16 }, { 46, 20 } }, { { 46, 20 }, { 42, 20 }, { 42, 22 } },
+				 { { 46, 12 }, { 46, 16 } } })
+			TEST_ASSERT_M(std::find(drawn.begin(), drawn.end(), piece) != drawn.end(), "wire from " + std::to_string(piece.front().x()) + "," + std::to_string(piece.front().y()));
+	}
+
 	TEST_FUNCTION(wireToolHintInStatusBar)
 	{
 		TEST_START;

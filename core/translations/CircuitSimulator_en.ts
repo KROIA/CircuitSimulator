@@ -1003,6 +1003,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Point %2 of wire %1 sits on a pin; move the part instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire %1 has no point %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The project has no file name yet; use Save As.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1688,6 +1696,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Moving the wire corner by %1, %2 grid; release to place, Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Release to select what lies inside the frame; Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1890,7 +1902,7 @@
 <context>
     <name>CircuitSimulator::WireTool</name>
     <message>
-        <source>Wire from %1, %2: click to place a corner or the end, click the same point, right-click or Esc to finish</source>
+        <source>Wire from %1, %2: click a pin or wire to end it there, elsewhere to place a corner; click the same point, right-click or Esc to finish</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2710,6 +2722,14 @@
     </message>
     <message>
         <source>Update from Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves one corner or end of a wire to a grid point; the wire stays orthogonal and attached wires follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Wire Corner</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

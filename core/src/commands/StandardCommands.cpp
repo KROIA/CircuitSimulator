@@ -7,6 +7,7 @@
 #include "BusCommands.h"
 #include "LibraryCommands.h"
 #include "ParameterValueCommands.h"
+#include "WireCommands.h"
 #include "commands/CommandRegistry.h"
 #include "edit/Operations.h"
 #include "file/Fragment.h"
@@ -1091,5 +1092,6 @@ namespace CircuitSimulator
 		addParameterValueCommands(registry);
 		addBusCommands(registry);
 		addLibraryCommands(registry);
+		addWireCommands(registry);
 	}
 }

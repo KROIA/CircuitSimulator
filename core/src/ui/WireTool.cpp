@@ -1,6 +1,6 @@
 // @file WireTool.cpp
-// @brief WireTool: click-by-click orthogonal wires (one edit.addWire per click), L preview, finish and return to
-// the select tool.
+// @brief WireTool: click-by-click orthogonal wires (one edit.addWire per click), finished on a pin or wire, L preview,
+// finish and return to the select tool.
 #include "ui/WireTool.h"
 #include "render/HitTest.h"
 #include "render/Theme.h"
@@ -41,6 +41,16 @@ namespace CircuitSimulator
 				return pin->position;
 		}
 		return QPoint(int(std::lround(grid.x())), int(std::lround(grid.y())));
+	}
+
+	bool WireTool::connectsAt(const SheetView& view, const QPoint& grid)
+	{
+		const Definition* block = view.project() ? view.project()->definition(view.block()) : nullptr;
+		if (!block)
+			return false;
+		constexpr double kOnPoint = 0.01;	// grid points: on it or not
+		return nearestPin(*view.project(), *block, view.sheet(), grid, kOnPoint).has_value()
+			|| nearestWirePoint(*block, view.sheet(), grid, kOnPoint).has_value();
 	}
 
 	QList<QPoint> WireTool::lShape(const QPoint& from, const QPoint& to)
@@ -94,11 +104,17 @@ namespace CircuitSimulator
 			m_start.reset();
 		else
 		{
+			const bool connects = connectsAt(view, point);	// before the new piece lies there too
 			QVariantList points;
 			for (const QPoint& p : lShape(*m_start, point))
 				points.append(p);
 			if (m_hub.run(QStringLiteral("edit.addWire"), { { "points", points } }).ok)
-				m_start = point;
+			{
+				if (connects)
+					m_start.reset();	// complete: the next click starts a new wire
+				else
+					m_start = point;
+			}
 		}
 		view.toolStateChanged();
 		view.update();
@@ -187,7 +203,7 @@ namespace CircuitSimulator
 	QString WireTool::statusHint() const
 	{
 		if (m_start)
-			return QCoreApplication::translate("CircuitSimulator::WireTool", "Wire from %1, %2: click to place a corner or the end, click the same point, right-click or Esc to finish")
+			return QCoreApplication::translate("CircuitSimulator::WireTool", "Wire from %1, %2: click a pin or wire to end it there, elsewhere to place a corner; click the same point, right-click or Esc to finish")
 				.arg(m_start->x())
 				.arg(m_start->y());
 		return QCoreApplication::translate("CircuitSimulator::WireTool", "Wire: click to start; right-click or Esc returns to Select");

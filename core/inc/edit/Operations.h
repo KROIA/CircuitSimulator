@@ -53,6 +53,18 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool rotateElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, int steps);
 	CIRCUIT_SIMULATOR_API bool mirrorElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements);
 
+	// Moves one point (`vertex`: index into the wire's points, a corner or an end) of a wire to `to` (T-093). The wire
+	// stays orthogonal (D-037): the segments at the point keep their direction. A neighbouring corner slides across
+	// with the point, so its other segment only gets longer or shorter; a neighbouring wire end, or a point the wire
+	// runs straight through, stays put and a bend is added before it. Repeated points and straight-through corners are
+	// dropped afterwards. Connections: an end of another wire on a point that moves goes with it, and one inside a
+	// segment at the vertex goes across with that segment, both rerouted orthogonally as edit.move does. The vertex
+	// leaves a wire it ended inside of (a T junction); that is the point of dragging it. A point that sits on a pin
+	// does not move: refused (edit.wireVertexOnPin, wire id and vertex index); move the part instead.
+	// `from == to` changes nothing. Refused for a wire the block lacks (edit.unknownElement), an index out of range
+	// (edit.badWireVertex, wire id and index) and a wire that would shrink to one point (edit.wireTooShort, 1).
+	CIRCUIT_SIMULATOR_API bool moveWireVertex(Transaction& transaction, const QUuid& block, Id wire, int vertex, const QPoint& to);
+
 	// Returns the new wire id. Refused for fewer than two points (edit.wireTooShort, the point count) and for a
 	// segment that is neither horizontal nor vertical (edit.wireNotOrthogonal, its x1, y1, x2, y2) (D-037).
 	CIRCUIT_SIMULATOR_API Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire);

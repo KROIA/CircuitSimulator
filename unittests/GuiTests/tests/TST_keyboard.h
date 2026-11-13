@@ -358,7 +358,7 @@ private:
 			return;
 		const QString lampTag = device->tag;
 
-		// Two wires with the wire tool (W): Enter at the start, Enter at the end, Enter again (or Esc) finishes.
+		// Two wires with the wire tool (W): Enter at the start, Enter at the end, a pin, completes the wire (T-093).
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_W)));
 		WireTool* wire = dynamic_cast<WireTool*>(&view.tool());
 		TEST_ASSERT(wire != nullptr);
@@ -370,13 +370,11 @@ private:
 		TEST_ASSERT(wire->start() == supply + QPoint(0, -2));
 		moveCursorTo(window, lamp + QPoint(0, -2));
 		enter(window);
-		enter(window);
 		TEST_ASSERT(!wire->start().has_value());
 		moveCursorTo(window, supply + QPoint(0, 2));
 		enter(window);
 		moveCursorTo(window, lamp + QPoint(0, 2));
 		enter(window);
-		TEST_ASSERT(!key(window, QKeySequence(Qt::Key_Escape)));	// finishes the wire
 		TEST_ASSERT(!wire->start().has_value());
 		TEST_COMPARE(session.undoStack().count(), before + 2);
 		TEST_ASSERT(!key(window, QKeySequence(Qt::Key_Escape)));	// back to select

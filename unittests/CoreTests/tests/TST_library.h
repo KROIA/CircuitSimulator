@@ -304,6 +304,7 @@ public:
 		ADD_TEST(TST_library::examplesLoad);
 		ADD_TEST(TST_library::latchTerminalsMatchWebApp);
 		ADD_TEST(TST_library::partsHaveIecSymbols);
+		ADD_TEST(TST_library::contactBladesSwingAwayFromTheSeat);
 	}
 
 private:
@@ -593,6 +594,86 @@ private:
 		}
 		TEST_ASSERT_M(problems.empty(), "library symbols:" + problems);
 		TEST_ASSERT(rules > 0);
+	}
+
+	// T-093: the blade of every single contact turns around its pivot by the value of its rotation rule. An NO blade
+	// rests left of the pivot and turns clockwise onto the axis when it closes. An NC blade rests on its seat (the "L":
+	// the lead's end and a stub to the right) and opens by turning clockwise too, further to the right, so on the way it
+	// never comes nearer the lead than at rest (it used to swing left, through the L). The actuator of a pushbutton or
+	// switch keeps touching the blade. The instance's rotation and mirror map the whole symbol rigidly afterwards
+	// (SymbolDrawer), so this holds in every rotation.
+	TEST_FUNCTION(contactBladesSwingAwayFromTheSeat)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		int contacts = 0;
+		for (const char* type : { "no", "nc", "pb_no", "pb_nc", "sw_no", "sw_nc" })
+		{
+			const Definition* part = library.definition(stableId(type));
+			TEST_ASSERT_M(part && part->symbols.count(QStringLiteral("IEC")), type);
+			if (!part || !part->symbols.count(QStringLiteral("IEC")))
+				continue;
+			const bool normallyOpen = defaultOf(part, Keys::kNormallyOpen) == ParameterValue(true);
+			const Symbol& symbol = part->symbols.at(QStringLiteral("IEC"));
+			const SymbolShape* blade = nullptr;
+			const SymbolShape* actuator = nullptr;
+			for (const SymbolShape& shape : symbol.shapes)
+				if (shape.type == SymbolShape::Type::Group && shape.shapes.size() == 1 && shape.rules.size() == 1
+					&& shape.rules[0].states.size() == 1)
+					(shape.rules[0].target == SymbolRule::Target::Rotation ? blade : actuator) = &shape;
+			TEST_ASSERT_M(blade, type);
+			if (!blade)
+				continue;
+			++contacts;
+			const double turn = std::get<double>(blade->rules[0].states[0].value);
+			const QPointF pivot = blade->pivot;
+			const QPointF rest = blade->shapes[0].points.back();
+			auto turned = [&pivot, &rest](double degrees)
+			{
+				QTransform around;
+				around.translate(pivot.x(), pivot.y());
+				around.rotate(degrees);
+				around.translate(-pivot.x(), -pivot.y());
+				return around.map(rest);
+			};
+			// The blade's x where it crosses the actuator's line (y = 0).
+			auto bladeAtActuator = [&pivot, &turned](double degrees)
+			{
+				const QPointF tip = turned(degrees);
+				return pivot.x() + (tip.x() - pivot.x()) * (0.0 - pivot.y()) / (tip.y() - pivot.y());
+			};
+			const std::string name = type;
+			TEST_ASSERT_M(turn > 0.0, name + ": the blade turns clockwise");
+			if (normallyOpen)
+			{
+				TEST_ASSERT_M(rest.x() < pivot.x() - 0.1, name + ": open NO blade left of the axis");
+				TEST_ASSERT_M(std::abs(turned(turn).x() - pivot.x()) < 0.02, name + ": closed NO blade on the axis");
+			}
+			else
+			{
+				TEST_ASSERT_M(rest.x() > pivot.x() + 0.1, name + ": NC blade rests right of the lead");
+				for (double step = 0.0; step <= turn; step += turn / 16)
+					TEST_ASSERT_M(turned(step).x() >= rest.x() - 1e-9 && turned(step).y() > rest.y() - 1e-9,
+								  name + ": the opening NC blade stays clear of the L");
+				TEST_ASSERT_M(turned(turn).x() > rest.x() + 0.3, name + ": the open NC blade is visibly away from its seat");
+			}
+			if (actuator)
+			{
+				// Drawn state: the NO actuator touches the open blade, the NC one the closed blade; the driven state
+				// moves both together.
+				const SymbolShape& line = actuator->shapes[0];
+				const QPointF scale = std::get<QPointF>(actuator->rules[0].states[0].value);
+				const double drawn = line.points.back().x();
+				const double driven = actuator->pivot.x() + (drawn - actuator->pivot.x()) * scale.x();
+				TEST_ASSERT_M(std::abs(drawn - bladeAtActuator(0.0)) < 0.35, name + ": actuator at the drawn blade");
+				TEST_ASSERT_M(std::abs(driven - bladeAtActuator(turn)) < 0.35, name + ": actuator at the driven blade");
+				TEST_ASSERT_M(driven > drawn, name + ": pressing pushes the actuator to the right");
+			}
+		}
+		TEST_COMPARE(contacts, 6);
 	}
 };
 

@@ -23,6 +23,13 @@ namespace CircuitSimulator
 		QPoint position;	// grid point on the wire; a segment end when the segment is not axis-parallel
 	};
 
+	struct WireVertexHit
+	{
+		Id wire = 0;
+		int index = 0;		// into the wire's points: 0 and the last are its ends, the others its corners
+		QPoint position;	// grid point of the vertex
+	};
+
 	// The stand-in box of an instance on the sheet, from its pin extents and the symbol origin (renderer v0).
 	// Instances without pins (missing definitions) get a box of 1.6 grid around their origin. A block gets the body
 	// of its appearance instead: (0, 0) to blockSize() from its origin, rotated and mirrored with the instance (T-067).
@@ -54,4 +61,9 @@ namespace CircuitSimulator
 	// The grid point on a wire nearest to `point` within `maxDistance`; nullopt when there is none.
 	CIRCUIT_SIMULATOR_API std::optional<WirePointHit> nearestWirePoint(const Definition& block, Id sheet, const QPointF& point,
 																	   double maxDistance = 1.0);
+
+	// The wire vertex (a corner or an end, T-093) nearest to `point` within `maxDistance`; on equal distance the wire
+	// drawn last wins, as in elementAt. nullopt when there is none.
+	CIRCUIT_SIMULATOR_API std::optional<WireVertexHit> wireVertexAt(const Definition& block, Id sheet, const QPointF& point,
+																	double maxDistance = 0.3);
 }

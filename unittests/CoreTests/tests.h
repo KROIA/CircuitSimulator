@@ -53,3 +53,4 @@
 #include "tests/TST_busRender.h"
 #include "tests/TST_blockLock.h"
 #include "tests/TST_libraryUpdate.h"
+#include "tests/TST_wireVertex.h"

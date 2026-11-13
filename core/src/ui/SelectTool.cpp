@@ -1,7 +1,9 @@
 // @file SelectTool.cpp
-// @brief SelectTool: click, Ctrl+click and rubber-band selection, drag to move (one edit.move), pan on empty space,
-// the context menu and the edit keys.
+// @brief SelectTool: click, Ctrl+click and rubber-band selection, drag to move (one edit.move) with a preview of the
+// result, drag a wire vertex (one edit.moveWireVertex), pan on empty space, the context menu and the edit keys.
 #include "ui/SelectTool.h"
+#include "edit/Operations.h"
+#include "edit/Transaction.h"
 #include "render/HitTest.h"
 #include "render/Theme.h"
 #include "ui/SheetView.h"
@@ -22,6 +24,8 @@ namespace CircuitSimulator
 	{
 		constexpr int kBandAlpha = 0x2a;			// rubber band fill, as the selection backdrop
 		constexpr double kOverlayPenPixels = 1.5;	// preview and rubber band outline
+		constexpr double kVertexHitPixels = 6;		// a wire vertex is hit this near (at least 0.3 grid)
+		constexpr double kVertexMarkPixels = 7;		// side of the square marking a wire vertex
 
 		bool contains(const std::vector<Id>& ids, Id id)
 		{
@@ -66,6 +70,11 @@ namespace CircuitSimulator
 		});
 	}
 
+	SelectTool::~SelectTool()
+	{
+		dropPreview();
+	}
+
 	std::vector<Id> SelectTool::selection() const
 	{
 		return m_hub.session().context().selection;
@@ -88,6 +97,55 @@ namespace CircuitSimulator
 	{
 		CS_UNUSED(view);
 		m_state = State::Idle;
+		m_hover.reset();
+		m_vertex.reset();
+		dropPreview();
+	}
+
+	std::optional<WireVertexHit> SelectTool::selectedVertex() const
+	{
+		if (m_vertex && selection() == std::vector<Id>{ m_vertex->wire })
+			return m_vertex;
+		return std::nullopt;
+	}
+
+	std::optional<WireVertexHit> SelectTool::vertexAt(const SheetView& view, const QPointF& viewport) const
+	{
+		const Definition* block = nullptr;
+		if (!shownSheet(view, &block) || m_hub.session().context().simulating())
+			return std::nullopt;
+		if (const Id hit = view.elementAt(viewport); hit != 0 && block->instance(hit))
+			return std::nullopt;	// a part's box: the part
+		const double tolerance = std::max(0.3, kVertexHitPixels / view.pixelsPerGrid());
+		return wireVertexAt(*block, view.sheet(), view.toGrid(viewport), tolerance);
+	}
+
+	void SelectTool::updatePreview(const SheetView& view)
+	{
+		if (!view.project() || m_offset.isNull())
+		{
+			if (m_scratchEdit)
+				m_scratchEdit->rollBack();
+			m_preview = nullptr;
+			return;
+		}
+		if (!m_scratch)
+		{
+			m_scratch = std::make_unique<Project>(*view.project());
+			m_scratchEdit = std::make_unique<Transaction>(*m_scratch, QStringLiteral("preview"));
+		}
+		m_scratchEdit->rollBack();
+		const bool previewed = m_state == State::VertexDrag && m_vertex
+			? moveWireVertex(*m_scratchEdit, view.block(), m_vertex->wire, m_vertex->index, m_vertex->position + m_offset)
+			: moveElements(*m_scratchEdit, view.block(), selection(), m_offset);
+		m_preview = previewed ? m_scratch->definition(view.block()) : nullptr;
+	}
+
+	void SelectTool::dropPreview()
+	{
+		m_preview = nullptr;
+		m_scratchEdit.reset();	// rolls back on the copy, before the copy goes
+		m_scratch.reset();
 	}
 
 	bool SelectTool::mousePress(SheetView& view, QMouseEvent* event)
@@ -110,6 +168,18 @@ namespace CircuitSimulator
 		m_collapse = false;
 		m_additive = event->modifiers().testFlag(Qt::ControlModifier);
 		m_hit = view.elementAt(event->position());
+
+		// A wire corner or end: select the wire and the vertex; a drag moves the vertex (T-093).
+		if (event->modifiers() == Qt::NoModifier)
+			if (const std::optional<WireVertexHit> vertex = vertexAt(view, event->position()))
+			{
+				m_vertex = vertex;
+				select({ vertex->wire });
+				setState(view, State::VertexPressed);
+				event->accept();
+				return true;
+			}
+		m_vertex.reset();
 
 		State next = State::Pan;
 		if (event->modifiers().testFlag(Qt::ShiftModifier))
@@ -143,7 +213,19 @@ namespace CircuitSimulator
 	bool SelectTool::mouseMove(SheetView& view, QMouseEvent* event)
 	{
 		if (m_state == State::Idle)
+		{
+			// The vertex under the mouse gets a mark; the event goes on to the view.
+			const std::optional<WireVertexHit> hover = vertexAt(view, event->position());
+			const bool same = hover.has_value() == m_hover.has_value()
+				&& (!hover || (hover->wire == m_hover->wire && hover->index == m_hover->index && hover->position == m_hover->position));
+			if (!same)
+			{
+				m_hover = hover;
+				view.toolStateChanged();	// the cursor
+				view.update();
+			}
 			return false;
+		}
 		m_moved = m_moved || (event->position() - m_pressViewport).manhattanLength() >= QApplication::startDragDistance();
 		m_currentGrid = view.toGrid(event->position());
 		switch (m_state)
@@ -153,16 +235,19 @@ namespace CircuitSimulator
 			m_panFrom = event->position();
 			break;
 		case State::Pressed:
+		case State::VertexPressed:
 			if (m_moved)
-				setState(view, State::Drag);
+				setState(view, m_state == State::Pressed ? State::Drag : State::VertexDrag);
 			[[fallthrough]];
 		case State::Drag:
-			if (m_state == State::Drag)
+		case State::VertexDrag:
+			if (m_state == State::Drag || m_state == State::VertexDrag)
 			{
 				const QPoint offset = rounded(m_currentGrid - m_pressGrid);
 				if (offset != m_offset)
 				{
 					m_offset = offset;
+					updatePreview(view);
 					view.toolStateChanged();	// the hint shows the offset
 					view.update();
 				}
@@ -194,8 +279,21 @@ namespace CircuitSimulator
 
 		const State state = m_state;
 		m_state = State::Idle;	// a failing command must not leave the tool mid-drag
+		dropPreview();
 		switch (state)
 		{
+		case State::VertexDrag:
+			if (!m_offset.isNull() && m_vertex)
+			{
+				const QPoint to = m_vertex->position + m_offset;
+				const CommandResult result = m_hub.run(QStringLiteral("edit.moveWireVertex"),
+													   { { "wire", qulonglong(m_vertex->wire) }, { "vertex", m_vertex->index }, { "to", to } });
+				if (result.ok && result.data.toInt() >= 0)
+					m_vertex = WireVertexHit{ m_vertex->wire, result.data.toInt(), to };
+				else if (result.ok)
+					m_vertex.reset();	// the wire runs straight through the point now
+			}
+			break;
 		case State::Drag:
 			if (!m_offset.isNull())
 			{
@@ -271,10 +369,17 @@ namespace CircuitSimulator
 			return false;
 		if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier)
 		{
-			if (m_state == State::Pressed || m_state == State::Drag || m_state == State::Band)
+			if (m_state == State::Pressed || m_state == State::Drag || m_state == State::Band || m_state == State::VertexPressed
+				|| m_state == State::VertexDrag)
+			{
+				dropPreview();
 				setState(view, State::Cancelled);
+			}
 			else if (m_state == State::Idle && !selection().empty())
+			{
+				m_vertex.reset();
 				select({});
+			}
 			else
 				return false;
 			event->accept();
@@ -308,10 +413,34 @@ namespace CircuitSimulator
 
 	void SelectTool::paintOverlay(const SheetView& view, QPainter& painter) const
 	{
-		const bool preview = m_state == State::Drag && !m_offset.isNull();
+		const Theme& theme = Theme::get(view.theme());
+		// Wire vertices: the hovered one hollow, the selected one filled (at its dragged place while dragging).
+		const Definition* block = nullptr;
+		const Sheet* sheet = shownSheet(view, &block);
+		const auto mark = [&](const WireVertexHit& vertex, bool filled, const QPoint& offset) {
+			const Wire* wire = block ? block->wire(vertex.wire) : nullptr;
+			if (!wire || vertex.index >= int(wire->points.size()) || wire->points[std::size_t(vertex.index)] != vertex.position)
+				return;	// changed since (undo, another edit)
+			const double side = kVertexMarkPixels / view.pixelsPerGrid();
+			painter.save();
+			painter.setRenderHint(QPainter::Antialiasing);
+			painter.setPen(QPen(theme.sel, kOverlayPenPixels / view.pixelsPerGrid()));
+			painter.setBrush(filled ? QBrush(theme.sel) : QBrush(Qt::NoBrush));
+			painter.drawRect(QRectF(QPointF(vertex.position + offset) - QPointF(side, side) / 2, QSizeF(side, side)));
+			painter.restore();
+		};
+		if (sheet && !m_hub.session().context().simulating())
+		{
+			if (m_hover && m_state == State::Idle)
+				mark(*m_hover, false, QPoint());
+			if (const std::optional<WireVertexHit> selected = selectedVertex())
+				mark(*selected, true, m_state == State::VertexDrag && m_preview ? m_offset : QPoint());
+		}
+
+		// The move preview is the view's (previewBlock()); outlines only when the move is refused.
+		const bool preview = m_state == State::Drag && !m_offset.isNull() && !m_preview;
 		if (!preview && !banding())
 			return;
-		const Theme& theme = Theme::get(view.theme());
 		QPen pen(theme.sel, kOverlayPenPixels / view.pixelsPerGrid(), Qt::DashLine);
 		painter.save();
 		painter.setRenderHint(QPainter::Antialiasing);
@@ -320,7 +449,7 @@ namespace CircuitSimulator
 		if (preview)
 		{
 			// Outlines of the selected instances and wires at their new place.
-			if (const Sheet* sheet = shownSheet(view))
+			if (sheet)
 			{
 				const std::vector<Id> ids = selection();
 				const QPointF offset(m_offset);
@@ -352,13 +481,14 @@ namespace CircuitSimulator
 		switch (m_state)
 		{
 		case State::Drag:
+		case State::VertexDrag:
 			return QCursor(Qt::SizeAllCursor);
 		case State::Pan:
 			return QCursor(Qt::ClosedHandCursor);
 		case State::Band:
 			return QCursor(Qt::CrossCursor);
 		default:
-			return QCursor(Qt::ArrowCursor);
+			return QCursor(m_hover ? Qt::SizeAllCursor : Qt::ArrowCursor);
 		}
 	}
 
@@ -368,6 +498,8 @@ namespace CircuitSimulator
 		{
 		case State::Drag:
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
+		case State::VertexDrag:
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving the wire corner by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
 		case State::Band:
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Release to select what lies inside the frame; Esc cancels");
 		default:

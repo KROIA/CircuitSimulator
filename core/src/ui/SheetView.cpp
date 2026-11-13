@@ -1018,6 +1018,8 @@ namespace CircuitSimulator
 		painter.translate(-m_origin);
 		if (const Definition* definition = blockDefinition())
 		{
+			if (const Definition* preview = m_tool->previewBlock())	// a drag shown as it will end (T-093)
+				definition = preview;
 			SheetRenderer renderer(*m_project, *definition, sheet(), theme);
 			renderer.setFrame(m_frame.get(), m_blockPath);
 			if (m_frame && definition->id() == m_animatedBlock)

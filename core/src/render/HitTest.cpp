@@ -203,4 +203,25 @@ namespace CircuitSimulator
 		}
 		return best;
 	}
+
+	std::optional<WireVertexHit> wireVertexAt(const Definition& block, Id sheet, const QPointF& point, double maxDistance)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const Sheet* s = block.sheet(sheet);
+		if (!s)
+			return std::nullopt;
+		std::optional<WireVertexHit> best;
+		double bestDistance = 0;
+		for (const Wire& wire : s->wires())
+			for (std::size_t k = 0; k < wire.points.size(); ++k)
+			{
+				const double d = Geometry::distance(point, wire.points[k]);
+				if (d <= maxDistance && (!best || d <= bestDistance))
+				{
+					bestDistance = d;
+					best = WireVertexHit{ wire.id(), int(k), wire.points[k] };
+				}
+			}
+		return best;
+	}
 }

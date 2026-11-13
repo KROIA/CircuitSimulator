@@ -609,6 +609,133 @@ namespace CircuitSimulator
 		});
 	}
 
+	bool moveWireVertex(Transaction& transaction, const QUuid& block, Id wire, int vertex, const QPoint& to)
+	{
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		const auto home = std::find_if(target->sheets().begin(), target->sheets().end(), [wire](const Sheet& s) {
+			return std::any_of(s.wires().begin(), s.wires().end(), [wire](const Wire& w) { return w.id() == wire; });
+		});
+		if (wire == 0 || home == target->sheets().end())
+		{
+			refuseUnknownElement(transaction, wire);
+			return false;
+		}
+		const Id sheet = home->id();
+		if (refuseUnsupportedSheet(transaction, *target, sheet))
+			return false;
+		const std::vector<QPoint> old = target->wire(wire)->points;
+		const int count = int(old.size());
+		if (vertex < 0 || vertex >= count)
+		{
+			transaction.refuse(QStringLiteral("edit.badWireVertex"), { QString::number(wire), QString::number(vertex) });
+			return false;
+		}
+		const QPoint from = old[std::size_t(vertex)];
+		if (from == to)
+			return true;
+
+		// The points that move (old -> new position): the vertex, and each neighbour that slides across with it.
+		std::vector<std::pair<QPoint, QPoint>> moved{ { from, to } };
+		// One side of the vertex, its points listed from the vertex outwards. The neighbour slides across when it is a
+		// corner whose other segment runs across the moved one (that segment only gets longer or shorter); a wire end,
+		// or a point the wire runs straight through, stays put and gets a bend towards the vertex instead (returned).
+		const auto followSide = [&](std::vector<QPoint>& side) -> std::optional<QPoint> {
+			if (side.empty())
+				return std::nullopt;
+			const QPoint neighbour = side.front();
+			const bool horizontal = neighbour.y() == from.y();
+			const QPoint across = horizontal ? QPoint(neighbour.x(), to.y()) : QPoint(to.x(), neighbour.y());
+			if (across == neighbour)
+				return std::nullopt;
+			const bool corner = side.size() >= 2
+				&& (horizontal ? side[1].x() == neighbour.x() && side[1].y() != neighbour.y()
+							   : side[1].y() == neighbour.y() && side[1].x() != neighbour.x());
+			if (!corner)
+				return across;
+			moved.push_back({ neighbour, across });
+			side.front() = across;
+			return std::nullopt;
+		};
+		std::vector<QPoint> before(old.rbegin() + (count - vertex), old.rend());	// vertex - 1 down to 0
+		std::vector<QPoint> after(old.begin() + vertex + 1, old.end());
+		const std::optional<QPoint> bendBefore = followSide(before);
+		const std::optional<QPoint> bendAfter = followSide(after);
+		std::vector<QPoint> points(before.rbegin(), before.rend());
+		if (bendBefore)
+			points.push_back(*bendBefore);
+		points.push_back(to);
+		if (bendAfter)
+			points.push_back(*bendAfter);
+		points.insert(points.end(), after.begin(), after.end());
+
+		// A moved point on a pin is the wire's connection to the part (placing splits wires there, so such a point is
+		// a wire end): it is not dragged off the pin; moving the part moves it.
+		std::set<std::pair<int, int>> pins;
+		for (const Instance& i : home->instances())
+			for (const QPoint& p : pinPoints(transaction.project(), i))
+				pins.insert(keyOf(p));
+		for (const auto& move : moved)
+			if (pins.count(keyOf(move.first)))
+			{
+				const auto index = std::find(old.begin(), old.end(), move.first) - old.begin();
+				transaction.refuse(QStringLiteral("edit.wireVertexOnPin"), { QString::number(wire), QString::number(index) });
+				return false;
+			}
+
+		simplify(points, 0);
+		if (std::all_of(points.begin(), points.end(), [&points](const QPoint& p) { return p == points.front(); }))
+		{
+			transaction.refuse(QStringLiteral("edit.wireTooShort"), { QStringLiteral("1") });
+			return false;
+		}
+
+		// Ends of other wires keep their connection: one on a moved point goes with it, one inside a segment next to the
+		// vertex goes across with that segment (where a bend was added, onto the part of the segment that moved).
+		const auto newPlace = [&](const QPoint& p) -> std::optional<QPoint> {
+			for (const auto& move : moved)
+				if (p == move.first)
+					return move.second;
+			for (int side : { -1, 1 })
+			{
+				const int other = vertex + side;
+				if (other < 0 || other >= count || !onSegment(p, old[std::size_t(other)], from))
+					continue;
+				return old[std::size_t(other)].y() == from.y() ? QPoint(p.x(), to.y()) : QPoint(to.x(), p.y());
+			}
+			return std::nullopt;
+		};
+		struct Follow
+		{
+			Id wire;
+			bool back;	// the last point follows, else the first
+			QPoint to;
+		};
+		std::vector<Follow> follows;
+		for (const Wire& w : home->wires())
+		{
+			if (w.id() == wire || w.points.size() < 2)
+				continue;
+			if (const std::optional<QPoint> front = newPlace(w.points.front()); front && *front != w.points.front())
+				follows.push_back({ w.id(), false, *front });
+			if (const std::optional<QPoint> back = newPlace(w.points.back()); back && *back != w.points.back())
+				follows.push_back({ w.id(), true, *back });
+		}
+
+		target->wire(wire)->points = points;
+		for (const Follow& follow : follows)
+		{
+			std::vector<QPoint>& others = target->wire(follow.wire)->points;
+			if (follow.back)
+				std::reverse(others.begin(), others.end());
+			reroute(others, follow.to, others[1] - others[0]);
+			if (follow.back)
+				std::reverse(others.begin(), others.end());
+		}
+		return true;
+	}
+
 	Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire)
 	{
 		// D-037: at least two points, every segment horizontal or vertical.
