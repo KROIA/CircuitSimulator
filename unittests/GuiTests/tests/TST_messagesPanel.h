@@ -315,6 +315,7 @@ private:
 			"edit.copyImage",									// the clipboard image's id (Clipboard.cpp)
 			"file.example", "file.openRecent",					// ribbon entries
 			"library.list", "library.search", "library.tree",	// LibraryPanel object names
+			"library.update",									// placeholder command id until T-084
 		};
 		for (const CommandInfo& info : window.session().registry().all())
 			notCodes.insert(info.id.toStdString());

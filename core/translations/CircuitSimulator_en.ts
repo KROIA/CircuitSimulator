@@ -947,7 +947,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>This block is locked.</source>
+        <source>The block %2 is locked; unlock it to open it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

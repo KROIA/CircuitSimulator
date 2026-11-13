@@ -94,7 +94,7 @@ namespace CircuitSimulator
 			{ "edit.notLibraryDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This definition does not come from a library.") },
 			{ "edit.notBlock", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a block.") },
 			{ "edit.rootDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This is not possible with the root block.") },
-			{ "edit.locked", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This block is locked.") },
+			{ "edit.locked", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The block %2 is locked; unlock it to open it.") },
 			{ "edit.badAppearance", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The appearance is not valid (%1).") },
 			{ "edit.badRotation", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The rotation %1 is not allowed: use 0, 90, 180 or 270.") },
 			{ "edit.emptyClipboard", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The clipboard holds nothing to paste.") },

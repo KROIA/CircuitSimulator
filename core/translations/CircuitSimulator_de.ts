@@ -947,8 +947,8 @@
         <translation>Mit der Hauptebene ist das nicht möglich.</translation>
     </message>
     <message>
-        <source>This block is locked.</source>
-        <translation>Dieser Block ist gesperrt.</translation>
+        <source>The block %2 is locked; unlock it to open it.</source>
+        <translation>Der Block %2 ist gesperrt; entsperren Sie ihn, um ihn zu öffnen.</translation>
     </message>
     <message>
         <source>The appearance is not valid (%1).</source>
