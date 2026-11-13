@@ -21,6 +21,7 @@
 #include "ui/LibraryTools.h"
 #include "ui/MainWindow.h"
 #include "ui/MessagesPanel.h"
+#include "ui/MouseNavigation.h"
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
 #include "ui/ProjectNavigator.h"

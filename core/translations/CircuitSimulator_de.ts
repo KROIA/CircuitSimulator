@@ -74,6 +74,10 @@
         <translation>Sprache</translation>
     </message>
     <message>
+        <source>Navigation</source>
+        <translation>Navigation</translation>
+    </message>
+    <message>
         <source>Shortcuts</source>
         <translation>Tastenkürzel</translation>
     </message>
@@ -122,12 +126,36 @@
         <translation>%1 (%2)</translation>
     </message>
     <message>
+        <source>%1, second key</source>
+        <translation>%1, zweite Taste</translation>
+    </message>
+    <message>
+        <source>%1, mouse button</source>
+        <translation>%1, Maustaste</translation>
+    </message>
+    <message>
+        <source>Back button</source>
+        <translation>Zurück-Taste</translation>
+    </message>
+    <message>
+        <source>Forward button</source>
+        <translation>Vorwärts-Taste</translation>
+    </message>
+    <message>
+        <source>Extra button %1</source>
+        <translation>Zusatztaste %1</translation>
+    </message>
+    <message>
         <source>The shortcut %1 is reserved for keyboard navigation: %2.</source>
         <translation>Das Tastenkürzel %1 ist für die Tastaturnavigation reserviert: %2.</translation>
     </message>
     <message>
         <source>The shortcut %1 is used twice: %2 and %3.</source>
         <translation>Das Tastenkürzel %1 ist doppelt vergeben: %2 und %3.</translation>
+    </message>
+    <message>
+        <source>The mouse button %1 is used twice: %2 and %3.</source>
+        <translation>Die Maustaste %1 ist doppelt belegt: %2 und %3.</translation>
     </message>
 </context>
 <context>
@@ -1741,6 +1769,14 @@
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
+    <message>
+        <source>Click here, then press a mouse button</source>
+        <translation>Hier klicken, dann eine Maustaste drücken</translation>
+    </message>
+    <message>
+        <source>Click into the field and press the mouse button, for example a side button of the mouse. The clear button or Delete removes it.</source>
+        <translation>In das Feld klicken und die Maustaste drücken, zum Beispiel eine Seitentaste der Maus. Die Löschen-Schaltfläche oder Entf entfernt sie.</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SheetRenderer</name>
@@ -1771,8 +1807,8 @@
         <translation>Hauptebene</translation>
     </message>
     <message>
-        <source>Go up to %1</source>
-        <translation>Hinauf zu %1</translation>
+        <source>Go to %1</source>
+        <translation>Gehe zu %1</translation>
     </message>
     <message>
         <source>No instance</source>
@@ -2508,6 +2544,10 @@
         <translation>Eine Ebene nach oben</translation>
     </message>
     <message>
+        <source>Down One Level</source>
+        <translation>Eine Ebene nach unten</translation>
+    </message>
+    <message>
         <source>Goes back to the view&apos;s previous location.</source>
         <translation>Geht zum vorherigen Ort der Ansicht zurück.</translation>
     </message>
@@ -2774,6 +2814,10 @@
     <message>
         <source>Find Text</source>
         <translation>Text suchen</translation>
+    </message>
+    <message>
+        <source>Goes down one level: into the selected block instance, else back into the block the view last came up from.</source>
+        <translation>Geht eine Ebene nach unten: in die gewählte Blockinstanz, sonst zurück in den Block, aus dem die Ansicht zuletzt nach oben kam.</translation>
     </message>
 </context>
 <context>

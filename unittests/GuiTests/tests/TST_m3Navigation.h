@@ -198,12 +198,12 @@ private:
 		stage->setText(0, QStringLiteral("Delay stage"));
 		QApplication::processEvents();
 		TEST_COMPARE(localized(project.definition(ids.stage)->name, QStringLiteral("en")), QStringLiteral("Delay stage"));
-		TEST_ASSERT_M(stageView->breadcrumbText().endsWith(QStringLiteral("A3 Delay stage")), stageView->breadcrumbText().toStdString());
+		TEST_ASSERT_M(stageView->breadcrumbText().endsWith(QStringLiteral("A3 (Delay stage)")), stageView->breadcrumbText().toStdString());
 		window.activateView(*stageView);
 		TEST_ASSERT(KeyRoutingTestHelpers::pressKey(window, *stageView, QKeySequence(Qt::CTRL | Qt::Key_Z)));
 		QApplication::processEvents();
 		TEST_COMPARE(nameOf(project, ids.stage), stageName);
-		TEST_ASSERT_M(stageView->breadcrumbText().endsWith(QStringLiteral("A3 ") + stageName), stageView->breadcrumbText().toStdString());
+		TEST_ASSERT_M(stageView->breadcrumbText().endsWith(QStringLiteral("A3 (") + stageName + QStringLiteral(")")), stageView->breadcrumbText().toStdString());
 	}
 
 	// While simulating, S2 drives A2: double clicks push into A2 and its Timer stage, where T1 is energised (A2's
@@ -239,9 +239,9 @@ private:
 		TEST_ASSERT(doubleClickOn(*view, QStringLiteral("A3")));
 		TEST_ASSERT(at(*view, ids.stage, (InstancePath{ ids.a2, ids.a3 })));
 		TEST_ASSERT(viewFlag(*view, ids.t1, QStringLiteral("on")) == std::optional<bool>(true));
-		const QString separator = QStringLiteral(" ") + QChar(0x25B8) + QStringLiteral(" ");
-		TEST_COMPARE(view->breadcrumbText(), nameOf(project, ids.root) + separator + QStringLiteral("A2 ") + nameOf(project, ids.light) + separator
-												 + QStringLiteral("A3 ") + nameOf(project, ids.stage));
+		const QString separator = QStringLiteral(" ") + QChar(0x203A) + QStringLiteral(" ");
+		TEST_COMPARE(view->breadcrumbText(), nameOf(project, ids.root) + separator + QStringLiteral("A2 (") + nameOf(project, ids.light) + QStringLiteral(")") + separator
+												 + QStringLiteral("A3 (") + nameOf(project, ids.stage) + QStringLiteral(")"));
 
 		// The level button of A2 pops out to Delayed light at A2: its lamp is still dark (5 s).
 		QToolButton* level1 = crumb(*view, 1);

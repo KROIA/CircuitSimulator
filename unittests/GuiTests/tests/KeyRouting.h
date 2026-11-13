@@ -21,7 +21,7 @@ namespace KeyRoutingTestHelpers
 		QApplication::sendEvent(&focus, &override);
 		if (!override.isAccepted())
 			for (QAction* action : window.actions())
-				if (action->isEnabled() && action->shortcut() == sequence)
+				if (action->isEnabled() && action->shortcuts().contains(sequence))	// also a second key (T-094)
 				{
 					action->trigger();
 					QApplication::processEvents();

@@ -14,6 +14,7 @@
 #include "ui/LibraryTools.h"
 #include "ui/ProjectNavigator.h"
 #include "ui/MessagesPanel.h"
+#include "ui/MouseNavigation.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/SettingsDialogs.h"
@@ -217,6 +218,7 @@ namespace CircuitSimulator
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
 		m_properties->setActionHub(m_hub);	// action keys clashing with command shortcuts
+		new MouseNavigation(*this, *m_hub);	// mouse buttons of view.back, view.forward, ... (T-094)
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
 		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() {	// fits the new sheets
 			for (SheetView* view : m_views)

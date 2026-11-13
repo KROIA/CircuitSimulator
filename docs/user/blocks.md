@@ -145,14 +145,23 @@ Double-click (or press Enter on) an entry to open it. A "where used" entry opens
 
 - **Double-click** a block instance to go into it. This works in edit mode and while simulating.
 - In edit mode, changes inside an instance change the block itself, and so every instance of it.
-- **Up One Level** (Alt+Up) or **Esc** goes back out. Esc first cancels the current action and clears the selection; the next Esc goes up.
-- **Back** (Alt+Left) and **Forward** (Alt+Right) move through the places this view has shown.
+- **Up One Level** (PageUp or Alt+Up) or **Esc** goes back out. Esc first cancels the current action and clears the selection; the next Esc goes up.
+- **Down One Level** (PageDown) goes into the selected block instance. With no block instance selected, it goes back into the block you last came up from, one level per key press.
+- **Back** (Alt+Left, or the mouse's Back button) and **Forward** (Alt+Right, or the mouse's Forward button) move through the places this view has shown. The mouse buttons work anywhere in the window, also while simulating.
 
 ### Breadcrumb
 
-At the top left of each view, the **breadcrumb** shows where you are, for example `Root ▸ A1 Delayed light ▸ A1 Timer stage`. Click a level to go up to it.
+Inside a block, the top left of each view shows the **path** to where you are, for example `Root › A1 (Delayed light) › A1 (Timer stage)`. The level you are on is bold. The levels above it are links: click one to go straight to that level. Back returns to where you were.
 
 When you open a block without choosing an instance (for example from the Project panel), the breadcrumb shows an **instance chooser**: pick which instance the view shows. "No instance" means the block is not placed yet.
+
+### Changing the navigation keys and mouse buttons
+
+**File → Settings → Settings**, group **Navigation**, has a row for each key and mouse button of Up One Level, Down One Level, Back and Forward:
+- Each command has a key and a second key. Click the field and press the new key; **X** clears it.
+- For a mouse button, click into the field, then press the mouse button you want, for example one of the thumb buttons on the side of the mouse. The field shows its name ("Back button", "Forward button", "Extra button 3", ...). The clear button or Delete removes it.
+- A key or mouse button that is already used elsewhere is refused when you save.
+- **Reset group** brings back the defaults. The changes apply as soon as you save.
 
 ### Live view per instance
 
@@ -250,9 +259,10 @@ These changes make everyday drawing easier (they apply to all sheets, not only b
 
 | Key | Action |
 |---|---|
-| Alt+Up | Up one level |
+| PageUp or Alt+Up | Up one level |
+| PageDown | Down one level: into the selected block, else back into the block you came up from |
 | Esc | cancel, clear the selection, then up one level |
-| Alt+Left / Alt+Right | Back / Forward |
+| Alt+Left / Alt+Right, mouse Back / Forward buttons | Back / Forward |
 | Ctrl+F | Find |
 | Ctrl+F4 | Close tab |
 | W | Wire tool |

@@ -114,7 +114,7 @@ public:
 
 private:
 	// Edit mode: a double click on A1, then on A3, pushes the view into the shared definitions; the breadcrumb shows
-	// "Main ▸ A1 Light ▸ A3 Stage", its level buttons pop out; a rename shows in the breadcrumb and the tab title.
+	// "Main › A1 (Light) › A3 (Stage)", its level buttons pop out; a rename shows in the breadcrumb and the tab title.
 	TEST_FUNCTION(editPushAndBreadcrumb)
 	{
 		TEST_START;
@@ -141,8 +141,8 @@ private:
 		const QString lightName = localized(project.definition(ids.light)->name, uiLanguage());
 		const QString stageName = localized(project.definition(ids.stage)->name, uiLanguage());
 		const QString rootName = localized(project.definition(ids.root)->name, uiLanguage());
-		const QString separator = QStringLiteral(" ") + QChar(0x25B8) + QStringLiteral(" ");
-		TEST_COMPARE(view->breadcrumbText(), rootName + separator + QStringLiteral("A1 ") + lightName + separator + QStringLiteral("A3 ") + stageName);
+		const QString separator = QStringLiteral(" ") + QChar(0x203A) + QStringLiteral(" ");
+		TEST_COMPARE(view->breadcrumbText(), rootName + separator + QStringLiteral("A1 (") + lightName + QStringLiteral(")") + separator + QStringLiteral("A3 (") + stageName + QStringLiteral(")"));
 		QWidget* breadcrumb = UnitTest::Gui::find<QWidget>("sheetView.1.breadcrumb");
 		TEST_ASSERT(breadcrumb != nullptr && breadcrumb->isVisible());
 		TEST_ASSERT_M(tabTitle(*view).contains(QStringLiteral("A1/A3")), tabTitle(*view).toStdString());
@@ -153,7 +153,7 @@ private:
 		// A rename shows at once.
 		TEST_ASSERT(session.run(QStringLiteral("block.rename"), { { "definition", ids.stage.toString(QUuid::WithoutBraces) }, { "name", QStringLiteral("Lamp stage") } }).ok);
 		QApplication::processEvents();
-		TEST_ASSERT_M(view->breadcrumbText().endsWith(QStringLiteral("A3 Lamp stage")), view->breadcrumbText().toStdString());
+		TEST_ASSERT_M(view->breadcrumbText().endsWith(QStringLiteral("A3 (Lamp stage)")), view->breadcrumbText().toStdString());
 		TEST_ASSERT_M(tabTitle(*view).contains(QStringLiteral("Lamp stage")), tabTitle(*view).toStdString());
 		TEST_ASSERT(at(*view, ids.stage, (InstancePath{ ids.a1, ids.a3 })));
 

@@ -74,6 +74,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Navigation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Shortcuts</source>
         <translation type="unfinished"></translation>
     </message>
@@ -122,11 +126,35 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1, second key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, mouse button</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back button</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forward button</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extra button %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The shortcut %1 is reserved for keyboard navigation: %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The shortcut %1 is used twice: %2 and %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The mouse button %1 is used twice: %2 and %3.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1741,6 +1769,14 @@
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Click here, then press a mouse button</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click into the field and press the mouse button, for example a side button of the mouse. The clear button or Delete removes it.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SheetRenderer</name>
@@ -1771,7 +1807,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Go up to %1</source>
+        <source>Go to %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2508,6 +2544,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Down One Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Goes back to the view&apos;s previous location.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2773,6 +2813,10 @@
     </message>
     <message>
         <source>Find Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes down one level: into the selected block instance, else back into the block the view last came up from.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -36,7 +36,60 @@ namespace CircuitSimulator
 		const double kTwoPi = 2 * std::acos(-1.0);
 		constexpr int kBreadcrumbMargin = 6;			// px from the view's top-left corner
 		constexpr std::size_t kHistoryLimit = 100;		// places kept per direction
-		const QString kCrumbSeparator = QStringLiteral(" ") + QChar(0x25B8) + QStringLiteral(" ");	// " ▸ "
+		const QString kCrumbSeparator = QStringLiteral(" ") + QChar(0x203A) + QStringLiteral(" ");	// " › "
+		constexpr int kCrumbHoverAlpha = 48;			// the link's background under the mouse
+
+		// A level of the breadcrumb (T-094): a link to its level, underlined under the mouse with a pointing hand, or
+		// the shown level in bold.
+		class CrumbButton : public QToolButton
+		{
+		public:
+			using QToolButton::QToolButton;
+
+			void setLink(bool link)
+			{
+				m_link = link;
+				setCursor(link ? Qt::PointingHandCursor : Qt::ArrowCursor);
+				QFont shown = font();
+				shown.setBold(!link);
+				shown.setUnderline(link && underMouse());
+				setFont(shown);
+			}
+
+		protected:
+			void enterEvent(QEnterEvent* event) override
+			{
+				QToolButton::enterEvent(event);
+				underline(m_link);
+			}
+			void leaveEvent(QEvent* event) override
+			{
+				QToolButton::leaveEvent(event);
+				underline(false);
+			}
+
+		private:
+			void underline(bool on)
+			{
+				QFont shown = font();
+				shown.setUnderline(on);
+				setFont(shown);
+			}
+			bool m_link = false;
+		};
+
+		QString cssColour(const QColor& colour, int alpha = 255)
+		{
+			return QStringLiteral("rgba(%1, %2, %3, %4)").arg(colour.red()).arg(colour.green()).arg(colour.blue()).arg(alpha);
+		}
+
+		// The style of a level: a link in the selection colour, or the shown level in the ink colour.
+		QString crumbStyle(const Theme& theme, bool link)
+		{
+			return QStringLiteral("QToolButton { border: none; border-radius: 2px; padding: 1px 3px; background: transparent; color: %1; }"
+								  "QToolButton:hover { background: %2; }")
+				.arg(cssColour(link ? theme.sel : theme.ink), link ? cssColour(theme.sel, kCrumbHoverAlpha) : QStringLiteral("transparent"));
+		}
 
 		QPoint nearestGrid(const QPointF& grid)
 		{
@@ -267,12 +320,21 @@ namespace CircuitSimulator
 		if (!m_project || block().isNull())
 			return false;
 		InstancePath path = instancePath();
+		// The place left, for openChild; a deeper one stays while the view goes up along its path.
+		const Place left{ block(), sheet(), path };
+		const auto rememberLeft = [this, &left]() {
+			const bool onItsPath = m_leftChild && m_leftChild->path.size() > left.path.size()
+								   && std::equal(left.path.begin(), left.path.end(), m_leftChild->path.begin());
+			if (!onItsPath)
+				m_leftChild = left;
+		};
 		if (level >= path.size())
 		{
 			// A definition without an instance: its only level above is the root.
 			const Definition* root = m_project->definition(m_project->root);
 			if (level != 0 || block() == m_project->root || !root || root->sheets().empty())
 				return false;
+			rememberLeft();
 			moveTo(root->id(), root->sheets().front().id(), {});
 			return true;
 		}
@@ -285,7 +347,70 @@ namespace CircuitSimulator
 		for (const Sheet& candidate : parent->sheets())
 			if (instanceOn(candidate, instance))
 				holder = candidate.id();
+		rememberLeft();
 		moveTo(parent->id(), holder, path);
+		return true;
+	}
+
+	Id SheetView::selectedBlockInstance() const
+	{
+		const Definition* definition = blockDefinition();
+		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
+		if (!shown || selection().size() != 1)
+			return 0;
+		const Instance* placed = instanceOn(*shown, selection().front());
+		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
+		return inner && inner->kind() == Definition::Kind::Block && !inner->sheets().empty() ? placed->id() : 0;
+	}
+
+	std::optional<SheetView::Place> SheetView::placeTowardsLeftChild() const
+	{
+		if (!m_leftChild || !m_project || block().isNull())
+			return std::nullopt;
+		const Place& left = *m_leftChild;
+		const InstancePath path = instancePath();
+		const Definition* leftBlock = m_project->definition(left.block);
+		if (!leftBlock || !leftBlock->sheet(left.sheet))
+			return std::nullopt;
+		if (left.path.empty())
+		{
+			// Left a definition without an instance for the root: back to it.
+			if (path.empty() && block() == m_project->root && left.block != m_project->root)
+				return left;
+			return std::nullopt;
+		}
+		if (left.path.size() <= path.size() || !std::equal(path.begin(), path.end(), left.path.begin())
+			|| blockAtPath(*m_project, m_project->root, path) != block() || blockAtPath(*m_project, m_project->root, left.path) != left.block)
+			return std::nullopt;	// not on its path, or changed since
+		if (left.path.size() == path.size() + 1)
+			return left;
+		// A level in between: its block's sheet that holds the next instance down.
+		InstancePath next(left.path.begin(), left.path.begin() + std::ptrdiff_t(path.size() + 1));
+		const Definition* between = m_project->definition(blockAtPath(*m_project, m_project->root, next));
+		if (!between || between->sheets().empty())
+			return std::nullopt;
+		Id holder = between->sheets().front().id();
+		for (const Sheet& candidate : between->sheets())
+			if (instanceOn(candidate, left.path[next.size()]))
+				holder = candidate.id();
+		return Place{ between->id(), holder, next };
+	}
+
+	bool SheetView::canOpenChild() const
+	{
+		return selectedBlockInstance() != 0 || placeTowardsLeftChild().has_value();
+	}
+
+	bool SheetView::openChild()
+	{
+		if (const Id instance = selectedBlockInstance())
+			return openInstance(instance);
+		const std::optional<Place> target = placeTowardsLeftChild();
+		if (!target)
+			return false;
+		if (lockedAway(target->block, true))
+			return true;	// handled: the message instead of the move
+		moveTo(target->block, target->sheet, target->path);
 		return true;
 	}
 
@@ -338,6 +463,7 @@ namespace CircuitSimulator
 	{
 		m_back.clear();
 		m_forward.clear();
+		m_leftChild.reset();
 	}
 
 	bool SheetView::chooseInstance(int index)
@@ -365,7 +491,8 @@ namespace CircuitSimulator
 		{
 			m_breadcrumb = new QWidget(this);
 			m_breadcrumb->setObjectName(objectName() + QStringLiteral(".breadcrumb"));
-			m_breadcrumb->setAutoFillBackground(true);
+			m_breadcrumb->setAttribute(Qt::WA_StyledBackground);	// the panel of the style sheet below
+			m_breadcrumb->setProperty("crumbPanel", true);
 			m_breadcrumb->setCursor(Qt::ArrowCursor);
 			QHBoxLayout* layout = new QHBoxLayout(m_breadcrumb);
 			layout->setContentsMargins(3, 1, 3, 1);
@@ -397,7 +524,7 @@ namespace CircuitSimulator
 			const Definition* inner = instance ? m_project->definition(instance->definition) : nullptr;
 			if (!inner)
 				break;
-			levels.append(instanceTag(*holder, *instance) + QLatin1Char(' ') + localized(inner->name, language));
+			levels.append(QStringLiteral("%1 (%2)").arg(instanceTag(*holder, *instance), localized(inner->name, language)));
 			at = inner->id();
 		}
 		if (path.empty())
@@ -415,30 +542,37 @@ namespace CircuitSimulator
 				layout->insertWidget(layout->indexOf(m_readOnly), separator);
 				m_crumbSeparators.push_back(separator);
 			}
-			QToolButton* crumb = new QToolButton(m_breadcrumb);
+			CrumbButton* crumb = new CrumbButton(m_breadcrumb);
 			crumb->setObjectName(objectName() + QStringLiteral(".breadcrumb.%1").arg(level));
-			crumb->setAutoRaise(true);
 			crumb->setFocusPolicy(Qt::NoFocus);
 			connect(crumb, &QToolButton::clicked, this, [this, level]() { openLevel(level); });
 			layout->insertWidget(layout->indexOf(m_readOnly), crumb);
 			m_crumbs.push_back(crumb);
 		}
+		// The theme: a panel like the legend's, links in the selection colour (T-094).
+		const Theme& theme = Theme::get(m_theme);
+		const QString panelStyle = QStringLiteral("QWidget[crumbPanel=\"true\"] { background: %1; border: 1px solid %2; border-radius: 3px; }"
+												  "QLabel { color: %3; background: transparent; }")
+									   .arg(cssColour(theme.panel), cssColour(theme.border), cssColour(theme.label));
+		if (m_breadcrumb->styleSheet() != panelStyle)
+			m_breadcrumb->setStyleSheet(panelStyle);
 		for (std::size_t level = 0; level < m_crumbs.size(); ++level)
 		{
 			const bool used = level < std::size_t(levels.size());
-			QToolButton* crumb = m_crumbs[level];
+			CrumbButton* crumb = static_cast<CrumbButton*>(m_crumbs[level]);
 			crumb->setVisible(used);
 			if (level > 0)
 				m_crumbSeparators[level - 1]->setVisible(used);
 			if (!used)
 				continue;
 			const QString text = levels[qsizetype(level)];
-			const bool last = level + 1 == std::size_t(levels.size());
+			const bool link = level + 1 < std::size_t(levels.size());	// the shown level is no link
 			crumb->setText(text);
-			QFont font = crumb->font();
-			font.setBold(last);
-			crumb->setFont(font);
-			crumb->setToolTip(last ? QString() : tr("Go up to %1").arg(text));
+			crumb->setLink(link);
+			const QString style = crumbStyle(theme, link);
+			if (crumb->styleSheet() != style)
+				crumb->setStyleSheet(style);
+			crumb->setToolTip(link ? tr("Go to %1").arg(text) : QString());
 		}
 
 		// The instance chooser.
@@ -566,6 +700,7 @@ namespace CircuitSimulator
 	void SheetView::setTheme(Theme::Kind theme)
 	{
 		m_theme = theme;
+		updateBreadcrumb();	// its colours
 		update();
 	}
 
@@ -1192,6 +1327,7 @@ namespace CircuitSimulator
 		};
 		navigation("view.up", QT_TRANSLATE_NOOP("Commands", "Pops the view out of the block instance it shows, one level up."),
 				   QT_TRANSLATE_NOOP("Commands", "Up One Level"), QKeySequence(Qt::ALT | Qt::Key_Up), &SheetView::canOpenParent, &SheetView::openParent);
+		addViewDownCommand(registry, view);
 		navigation("view.back", QT_TRANSLATE_NOOP("Commands", "Goes back to the view's previous location."), QT_TRANSLATE_NOOP("Commands", "Back"),
 				   QKeySequence(Qt::ALT | Qt::Key_Left), &SheetView::canGoBack, &SheetView::back);
 		navigation("view.forward", QT_TRANSLATE_NOOP("Commands", "Goes forward to the location the view went back from."), QT_TRANSLATE_NOOP("Commands", "Forward"),

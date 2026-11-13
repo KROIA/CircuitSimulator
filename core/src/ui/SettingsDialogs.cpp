@@ -3,17 +3,29 @@
 #include "ui/SettingsDialogs.h"
 #include "ui/AppSettingsStore.h"
 #include "AppSettings.h"
+#include "ui/DynamicInputWidget.h"
+#include "ui/SettingsWidget.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QEvent>
 #include <QFormLayout>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QMouseEvent>
+#include <QScrollArea>
 #include <QVBoxLayout>
 #include <set>
 
 namespace CircuitSimulator
 {
+	namespace
+	{
+		// On a mouse-button row's input widget and its capture field: the navigation command (T-094).
+		const char* const kMouseCommandProperty = "mouseButtonCommand";
+	}
+
 	SettingsDialog::SettingsDialog(QWidget* parent)
 		: QDialog(parent)
 	{
@@ -26,6 +38,11 @@ namespace CircuitSimulator
 		m_editor->setObjectName("settingsDialog.editor");
 		layout->addWidget(m_editor);
 		m_editor->installEventFilter(this);
+		// The editor makes the rows of a group when it shows it (T-094: mouse-button capture fields).
+		if (QScrollArea* area = m_editor->findChild<QScrollArea*>())
+			m_rows = area->widget();
+		if (m_rows)
+			m_rows->installEventFilter(this);
 		resize(760, 520);
 	}
 
@@ -33,7 +50,88 @@ namespace CircuitSimulator
 	{
 		if (watched == m_editor && event->type() == QEvent::Hide && isVisible())
 			done(QDialog::Accepted);	// the editor applied (Save) or discarded (Cancel) the values itself
+		if (watched == m_rows && event->type() == QEvent::ChildAdded)
+			watchRow(static_cast<QChildEvent*>(event)->child());
+		if (watched->property(kMouseCommandProperty).isValid())
+		{
+			if (event->type() == QEvent::ChildPolished)	// the field of a row reset (a new line edit)
+				makeCaptureField(static_cast<QChildEvent*>(event)->child(), watched->property(kMouseCommandProperty).toString());
+			else if (captureEvent(watched, event))
+				return true;
+		}
 		return QDialog::eventFilter(watched, event);
+	}
+
+	void SettingsDialog::watchRow(QObject* row)
+	{
+		AppSettings::UI::SettingsWidget* setting = qobject_cast<AppSettings::UI::SettingsWidget*>(row);
+		const QString command = setting ? AppSettingsStore::instance().mouseButtonCommand(setting->getSetting()) : QString();
+		AppSettings::UI::DynamicInputWidget* input = command.isEmpty() ? nullptr : setting->findChild<AppSettings::UI::DynamicInputWidget*>();
+		if (!input)
+			return;
+		input->setProperty(kMouseCommandProperty, command);
+		input->installEventFilter(this);
+		makeCaptureField(input->findChild<QLineEdit*>(), command);
+	}
+
+	void SettingsDialog::makeCaptureField(QObject* object, const QString& command)
+	{
+		QLineEdit* field = qobject_cast<QLineEdit*>(object);
+		if (!field || field->property(kMouseCommandProperty).isValid())
+			return;
+		field->setProperty(kMouseCommandProperty, command);
+		field->setObjectName(QStringLiteral("settings.mouseButton.") + command);
+		field->setPlaceholderText(tr("Click here, then press a mouse button"));
+		field->setToolTip(tr("Click into the field and press the mouse button, for example a side button of the mouse. "
+							 "The clear button or Delete removes it."));
+		field->setClearButtonEnabled(true);
+		field->setContextMenuPolicy(Qt::NoContextMenu);
+		field->setAcceptDrops(false);
+		field->setAttribute(Qt::WA_InputMethodEnabled, false);
+		field->installEventFilter(this);
+	}
+
+	bool SettingsDialog::captureEvent(QObject* object, QEvent* event)
+	{
+		QLineEdit* field = qobject_cast<QLineEdit*>(object);
+		if (!field)
+			return false;
+		switch (event->type())
+		{
+		case QEvent::MouseButtonPress:
+		case QEvent::MouseButtonDblClick:
+		case QEvent::MouseButtonRelease:
+		{
+			// The left button focuses the field (and works its clear button); a bindable button is captured.
+			const QString name = AppSettingsStore::mouseButtonName(static_cast<QMouseEvent*>(event)->button());
+			if (name.isEmpty())
+				return false;
+			if (event->type() != QEvent::MouseButtonRelease)
+			{
+				field->setFocus(Qt::MouseFocusReason);
+				field->setText(name);
+			}
+			return true;
+		}
+		case QEvent::KeyPress:
+			switch (static_cast<QKeyEvent*>(event)->key())
+			{
+			case Qt::Key_Delete:
+			case Qt::Key_Backspace:
+				field->clear();
+				return true;
+			case Qt::Key_Tab:
+			case Qt::Key_Backtab:
+			case Qt::Key_Escape:
+			case Qt::Key_Return:
+			case Qt::Key_Enter:
+				return false;	// focus moves and the dialog's keys
+			default:
+				return true;	// no typing or pasting
+			}
+		default:
+			return false;
+		}
 	}
 
 	ProjectSettingsDialog::ProjectSettingsDialog(const Project& project, QWidget* parent)

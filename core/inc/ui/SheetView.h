@@ -55,13 +55,17 @@ namespace CircuitSimulator
 	// tree shows no frame.
 	// Navigation (T-075, 06 section 1, B9): openInstance() pushes into a block instance of the shown sheet (a double
 	// click on it, with the select tool in edit mode, where the shared definition is edited, and with the operate tool
-	// while simulating); openParent() pops out one level (view.up, Alt+Up, always; Esc as the last step of the Esc
-	// chain, when the tool had nothing to cancel and the selection is empty). Below the root a breadcrumb
-	// "sheetView.<n>.breadcrumb" in the top-left corner shows the levels: the root's name, then per level the
-	// instance's tag and its definition's name ("Main ▸ A1 Light ▸ A3 Stage"); each level is a button
-	// "sheetView.<n>.breadcrumb.<level>" (0 = the root) that pops to it (openLevel). It follows renames. After the
-	// levels, the label "sheetView.<n>.breadcrumb.readOnly" ("read-only") shows while the shown definition is
-	// read-only (embedded from a library, Definition::readOnly; T-083).
+	// while simulating); openParent() pops out one level (view.up, Alt+Up or PageUp, always; Esc as the last step of
+	// the Esc chain, when the tool had nothing to cancel and the selection is empty); openChild() goes down one level
+	// (view.down, PageDown; T-094): into the selected block instance, else one level back towards the place the view
+	// last came up from (see openChild). Below the root a breadcrumb "sheetView.<n>.breadcrumb" in the top-left corner
+	// shows the path: the root's name, then per level the instance's tag and its definition's name
+	// ("Main › A1 (Light) › A3 (Stage)"), on a panel in the view's theme. Each level is a button
+	// "sheetView.<n>.breadcrumb.<level>" (0 = the root). The levels above the shown one look like links (theme's
+	// selection colour, underlined under the mouse, pointing-hand cursor, tooltip "Go to ...") and pop to their level
+	// with one click (openLevel, one history step); the shown level is bold in the ink colour and does nothing. It
+	// follows renames. After the levels, the label "sheetView.<n>.breadcrumb.readOnly" ("read-only") shows while the
+	// shown definition is read-only (embedded from a library, Definition::readOnly; T-083).
 	// Instance chooser (D-042): a block definition other than the root shown without a path (from a tab, the navigator
 	// or a message) takes its first instance in walk order (instancePathsOf), or keeps the path it had when the view
 	// already showed that block; the breadcrumb then ends with the combo box "sheetView.<n>.breadcrumb.instances" that
@@ -111,6 +115,12 @@ namespace CircuitSimulator
 		// definition without an instance: the root). False at the root.
 		bool openParent();
 		bool canOpenParent() const;
+		// Goes down one level (view.down, T-094): into the selected block instance when the selection is exactly one
+		// block instance (openInstance); otherwise, when the view came up out of a block (openLevel, the breadcrumb,
+		// view.up, Esc) and still shows a level above that place, one level down towards it (the last level is the
+		// sheet it left). False when there is nowhere to go. A locked block is refused as by openInstance.
+		bool openChild();
+		bool canOpenChild() const;
 		// Pops to breadcrumb level `level` (0 = the root, 1 = the first block instance, ...): the sheet of that level's
 		// block that holds the next level's instance. False (nothing changes) at or below the shown level, and when that
 		// block is locked (T-085; then emits openRefused).
@@ -127,7 +137,7 @@ namespace CircuitSimulator
 		bool choosesInstance() const { return m_chooser; }
 		// Moves to instance `index` of instancePathsOf(block()); false when there is none such.
 		bool chooseInstance(int index);
-		// Test hook: the breadcrumb's levels joined by " ▸ "; empty while it is hidden.
+		// Test hook: the breadcrumb's levels joined by " › "; empty while it is hidden.
 		QString breadcrumbText() const;
 		// The block instances from the project's root down to the shown instance of block(); empty for the root.
 		InstancePath instancePath() const;
@@ -277,6 +287,11 @@ namespace CircuitSimulator
 			InstancePath path;
 		};
 		bool stepHistory(std::vector<Place>& from, std::vector<Place>& to);
+		// The selected block instance openChild() enters (0 = none) and the place one level down towards m_leftChild.
+		Id selectedBlockInstance() const;
+		std::optional<Place> placeTowardsLeftChild() const;
+		// The place the view last came up from (openLevel); kept while the view is on its path upwards.
+		std::optional<Place> m_leftChild;
 
 		SheetTool m_defaultTool;
 		SheetTool* m_tool = &m_defaultTool;
@@ -322,8 +337,12 @@ namespace CircuitSimulator
 	//   view.toggleFlow {on?} -> on       current-flow dots, default shortcut C
 	//   view.toggleLegend {on?} -> on     the net colour legend while simulating
 	// Without `on` they flip the state. Navigation (T-075), enabled while there is somewhere to go:
-	//   view.up                           pops out one level (openParent), Alt+Up
-	//   view.back                         the previous location of the view's history, Alt+Left
-	//   view.forward                      the next one, Alt+Right
+	//   view.up                           pops out one level (openParent), Alt+Up (and PageUp, AppSettingsStore)
+	//   view.down                         goes down one level (openChild, T-094; addViewDownCommand), PageDown
+	//   view.back                         the previous location of the view's history, Alt+Left (and mouse Back)
+	//   view.forward                      the next one, Alt+Right (and mouse Forward)
+	// The keys and mouse buttons of the four are settings (AppSettingsStore group navigation; MouseNavigation).
 	CIRCUIT_SIMULATOR_API void addSheetViewCommands(CommandRegistry& registry, std::function<SheetView*()> view);
+	// Adds view.down (ViewDownCommand.cpp); addSheetViewCommands calls it.
+	void addViewDownCommand(CommandRegistry& registry, std::function<SheetView*()> view);
 }

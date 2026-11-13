@@ -300,7 +300,8 @@ private:
 		AppSettingsStore& settings = AppSettingsStore::instance();
 		// No command or part of the window has a navigation key.
 		for (QAction* action : window.actions())
-			TEST_ASSERT_M(!AppSettingsStore::isReservedShortcut(action->shortcut()), action->objectName().toStdString());
+			for (const QKeySequence& sequence : action->shortcuts())	// a navigation command's second key too (T-094)
+				TEST_ASSERT_M(!AppSettingsStore::isReservedShortcut(sequence), action->objectName().toStdString());
 		TEST_ASSERT(AppSettingsStore::isReservedShortcut(QKeySequence(Qt::Key_Left)));
 		TEST_ASSERT(AppSettingsStore::isReservedShortcut(QKeySequence(Qt::SHIFT | Qt::Key_Up)));
 		TEST_ASSERT(AppSettingsStore::isReservedShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return)));

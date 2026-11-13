@@ -220,7 +220,7 @@ private:
 		TEST_ASSERT(session.context().instancePath == InstancePath{ a1 });
 		breadcrumb = UnitTest::Gui::find<QWidget>("sheetView.1.breadcrumb");
 		TEST_ASSERT(breadcrumb != nullptr && breadcrumb->isVisible());
-		TEST_ASSERT_M(view->breadcrumbText().contains(QStringLiteral("A1 ") + localized(light->name, uiLanguage())), view->breadcrumbText().toStdString());
+		TEST_ASSERT_M(view->breadcrumbText().contains(QStringLiteral("A1 (") + localized(light->name, uiLanguage()) + QStringLiteral(")")), view->breadcrumbText().toStdString());
 
 		// Into its Stage: the coil and the lamp of A1/A3 are on, in the frame and in the hover text.
 		TEST_ASSERT(doubleClickOn(*view, QStringLiteral("A3")));
@@ -228,7 +228,7 @@ private:
 		TEST_ASSERT(view->instancePath() == (InstancePath{ a1, a3 }));
 		TEST_ASSERT(viewFlag(*view, k1, QStringLiteral("on")) == std::optional<bool>(true));
 		TEST_ASSERT(viewFlag(*view, h1, QStringLiteral("on")) == std::optional<bool>(true));
-		TEST_ASSERT_M(view->breadcrumbText().contains(QStringLiteral("A3 ") + localized(stage->name, uiLanguage())), view->breadcrumbText().toStdString());
+		TEST_ASSERT_M(view->breadcrumbText().contains(QStringLiteral("A3 (") + localized(stage->name, uiLanguage()) + QStringLiteral(")")), view->breadcrumbText().toStdString());
 		const std::optional<QPointF> coil = view->viewportPosition(QStringLiteral("K1"));
 		TEST_ASSERT(coil.has_value());
 		if (coil)

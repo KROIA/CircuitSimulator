@@ -61,8 +61,9 @@ namespace CircuitSimulator
 	// current, else a new tab opens. file.open, file.new and file.close keep only the first view, on the new
 	// project's root. With restoreLayout() the open tabs are saved per project id (AppSettingsStore::openTabs) and
 	// restored when the project opens again. A tab below the root is titled with the short instance path, the block
-	// and the sheet ("A1/A3 Stage / Sheet 1"). Block navigation (breadcrumb, push in and pop out, view.up, view.back,
-	// view.forward) is per view: SheetView; a new project starts every view's history anew. A Messages row jumps
+	// and the sheet ("A1/A3 Stage / Sheet 1"). Block navigation (breadcrumb, push in and pop out, view.up, view.down, view.back,
+	// view.forward) is per view: SheetView; a new project starts every view's history anew. Their mouse buttons work anywhere
+	// in the window (MouseNavigation, T-094). A Messages row jumps
 	// through showLocation to the tab and instance path of its location (MessagesPanel::setLocator).
 	// Diagnostics go to the Messages panel: Simulation > Check (erc.run) and a failed start show it; failed commands
 	// (ActionHub::commandFailed) and failed file workflows (FileWorkflow::failed, which also shows a message box) add

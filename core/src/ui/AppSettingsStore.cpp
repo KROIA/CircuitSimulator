@@ -121,6 +121,59 @@ namespace CircuitSimulator
 		{
 			return AS::variantToJsonValue(value).toObject().value(QStringLiteral("selected")).toString();
 		}
+
+		// The navigation commands (T-094) and their defaults. The titles are the registry's (context "Commands").
+		struct NavigationDefault
+		{
+			const char* id;
+			const char* title;
+			QKeySequence key;
+			QKeySequence secondKey;
+			Qt::MouseButton button;
+		};
+
+		const std::vector<NavigationDefault>& navigationDefaults()
+		{
+			static const std::vector<NavigationDefault> defaults{
+				{ "view.up", QT_TRANSLATE_NOOP("Commands", "Up One Level"), QKeySequence(Qt::ALT | Qt::Key_Up), QKeySequence(Qt::Key_PageUp), Qt::NoButton },
+				{ "view.down", QT_TRANSLATE_NOOP("Commands", "Down One Level"), QKeySequence(Qt::Key_PageDown), QKeySequence(), Qt::NoButton },
+				{ "view.back", QT_TRANSLATE_NOOP("Commands", "Back"), QKeySequence(Qt::ALT | Qt::Key_Left), QKeySequence(), Qt::BackButton },
+				{ "view.forward", QT_TRANSLATE_NOOP("Commands", "Forward"), QKeySequence(Qt::ALT | Qt::Key_Right), QKeySequence(), Qt::ForwardButton },
+			};
+			return defaults;
+		}
+
+		constexpr int kExtraButtons = 24;	// Qt::ExtraButton1 (Back) to Qt::ExtraButton24
+
+		// Qt::ExtraButton<n>, n = 1 ... kExtraButtons.
+		Qt::MouseButton extraButton(int n)
+		{
+			return Qt::MouseButton(0x04u << n);
+		}
+
+		// The stable value of a mouse button in the file: back | forward | extra<n>; empty for none.
+		QString mouseButtonKey(Qt::MouseButton button)
+		{
+			if (button == Qt::BackButton)
+				return QStringLiteral("back");
+			if (button == Qt::ForwardButton)
+				return QStringLiteral("forward");
+			for (int n = 3; n <= kExtraButtons; ++n)
+				if (button == extraButton(n))
+					return QStringLiteral("extra%1").arg(n);
+			return QString();
+		}
+
+		// A mouse button from its stable value or its readable name.
+		Qt::MouseButton parseMouseButton(const QString& text)
+		{
+			if (text.isEmpty())
+				return Qt::NoButton;
+			for (int n = 1; n <= kExtraButtons; ++n)
+				if (text == mouseButtonKey(extraButton(n)) || text == AppSettingsStore::mouseButtonName(extraButton(n)))
+					return extraButton(n);
+			return Qt::NoButton;
+		}
 	}
 
 	struct AppSettingsStore::Impl
@@ -162,6 +215,13 @@ namespace CircuitSimulator
 			unsigned modes = kBothModes;
 			QString label;
 		};
+		// The second key and the mouse button of a navigation command (its key is its entry in `commands`).
+		struct Navigation
+		{
+			Shortcut secondKey;
+			SettingPtr mouse;
+			QString mouseLabel;
+		};
 
 		explicit Impl(const QString& directory)
 			: settings(directory, QStringLiteral("settings"))
@@ -170,6 +230,7 @@ namespace CircuitSimulator
 			settings.add(general);
 			settings.add(appearance);
 			settings.add(language);
+			settings.add(navigation);
 			settings.add(shortcuts);
 			settings.add(parts);
 			settings.add(libraries);
@@ -193,6 +254,7 @@ namespace CircuitSimulator
 			name(general, QStringLiteral("general"));
 			name(appearance, QStringLiteral("appearance"));
 			name(language, QStringLiteral("language"));
+			name(navigation, QStringLiteral("navigation"));
 			name(shortcuts, QStringLiteral("shortcuts"));
 			name(parts, QStringLiteral("partShortcuts"));
 			name(libraries, QStringLiteral("libraries"));
@@ -224,6 +286,12 @@ namespace CircuitSimulator
 			}
 			for (Choice& choice : choices)
 				choice.show(keys);
+			for (auto& [id, entry] : navigationEntries)
+			{
+				const Qt::MouseButton button = parseMouseButton(entry.mouse->getValue().toString());
+				const QSignalBlocker blocker(entry.mouse.get());
+				entry.mouse->setValue(keys ? mouseButtonKey(button) : AppSettingsStore::mouseButtonName(button));
+			}
 		}
 
 		static QStringList themeLabels()
@@ -240,6 +308,7 @@ namespace CircuitSimulator
 		Group general{ AppSettingsStore::tr("General") };
 		Group appearance{ AppSettingsStore::tr("Appearance") };
 		Group language{ AppSettingsStore::tr("Language") };
+		Group navigation{ AppSettingsStore::tr("Navigation") };
 		Group shortcuts{ AppSettingsStore::tr("Shortcuts") };
 		Group parts{ AppSettingsStore::tr("Part shortcuts") };
 		Group libraries{ AppSettingsStore::tr("Libraries") };
@@ -261,6 +330,7 @@ namespace CircuitSimulator
 		std::vector<Choice> choices;
 		std::map<QString, Shortcut> commands;
 		std::map<QUuid, Shortcut> partShortcuts;
+		std::map<QString, Navigation> navigationEntries;
 	};
 
 	AppSettingsStore& AppSettingsStore::instance()
@@ -296,7 +366,8 @@ namespace CircuitSimulator
 		store->m->recent.setPath(store->m_directory);
 		store->m_busy = true;
 		for (AS::SettingsGroup* group : { static_cast<AS::SettingsGroup*>(&store->m->general), static_cast<AS::SettingsGroup*>(&store->m->appearance),
-										   static_cast<AS::SettingsGroup*>(&store->m->language), static_cast<AS::SettingsGroup*>(&store->m->shortcuts),
+										   static_cast<AS::SettingsGroup*>(&store->m->language), static_cast<AS::SettingsGroup*>(&store->m->navigation),
+										   static_cast<AS::SettingsGroup*>(&store->m->shortcuts),
 										   static_cast<AS::SettingsGroup*>(&store->m->parts), static_cast<AS::SettingsGroup*>(&store->m->libraries),
 										   static_cast<AS::SettingsGroup*>(&store->m->window),
 										   static_cast<AS::SettingsGroup*>(&store->m->files) })
@@ -336,12 +407,46 @@ namespace CircuitSimulator
 			return QString();
 		});
 		m->shortcuts.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
+		m->navigation.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
+		addNavigation();
 
 		watch(&m->undoLimit, [this]() { emit undoLimitChanged(undoLimit()); });
 		watch(&m->autosave, [this]() { emit autosaveMinutesChanged(autosaveMinutes()); });
 		watch(&m->theme, [this]() { emit themeChanged(theme()); });
 		watch(&m->libraryFolders, [this]() { emit libraryFoldersChanged(libraryFolders()); });
 		load();
+	}
+
+	void AppSettingsStore::addNavigation()
+	{
+		for (const NavigationDefault& entry : navigationDefaults())
+		{
+			const QString id = QString::fromLatin1(entry.id);
+			const QString title = QCoreApplication::translate("Commands", entry.title);
+
+			Impl::Shortcut key;
+			key.label = tr("%1 (%2)").arg(title, id);
+			key.setting = SettingPtr(key.label, QVariant::fromValue(entry.key));
+			AS::Setting* keySetting = key.setting.get();
+			watch(keySetting, [this, id, keySetting]() { emit shortcutChanged(id, keySetting->getValue().value<QKeySequence>()); });
+			m->navigation.add(*keySetting);
+			m->named.push_back({ keySetting, nullptr, id, key.label });
+			m->commands.emplace(id, std::move(key));
+
+			Impl::Navigation navigation;
+			navigation.secondKey.label = tr("%1, second key").arg(title);
+			navigation.secondKey.setting = SettingPtr(navigation.secondKey.label, QVariant::fromValue(entry.secondKey));
+			AS::Setting* secondSetting = navigation.secondKey.setting.get();
+			watch(secondSetting, [this, id]() { emit shortcutChanged(id, shortcut(id)); });
+			m->navigation.add(*secondSetting);
+			m->named.push_back({ secondSetting, nullptr, id + QStringLiteral(".secondKey"), navigation.secondKey.label });
+
+			navigation.mouseLabel = tr("%1, mouse button").arg(title);
+			navigation.mouse = SettingPtr(navigation.mouseLabel, mouseButtonName(entry.button));
+			m->navigation.add(*navigation.mouse);
+			m->named.push_back({ navigation.mouse.get(), nullptr, id + QStringLiteral(".mouseButton"), navigation.mouseLabel });
+			m->navigationEntries.emplace(id, std::move(navigation));
+		}
 	}
 
 	AppSettingsStore::~AppSettingsStore()
@@ -516,6 +621,7 @@ namespace CircuitSimulator
 
 	void AppSettingsStore::resetAllShortcuts()
 	{
+		m->navigation.resetToDefault();
 		m->shortcuts.resetToDefault();
 		m->parts.resetToDefault();
 		save();
@@ -575,6 +681,69 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	const QStringList& AppSettingsStore::navigationCommands()
+	{
+		static const QStringList ids = []() {
+			QStringList list;
+			for (const NavigationDefault& entry : navigationDefaults())
+				list.append(QString::fromLatin1(entry.id));
+			return list;
+		}();
+		return ids;
+	}
+
+	QList<QKeySequence> AppSettingsStore::shortcuts(const QString& id) const
+	{
+		QList<QKeySequence> list;
+		const QKeySequence key = shortcut(id);
+		if (!key.isEmpty())
+			list.append(key);
+		const auto found = m->navigationEntries.find(id);
+		if (found != m->navigationEntries.end())
+		{
+			const QKeySequence second = found->second.secondKey.setting->getValue().value<QKeySequence>();
+			if (!second.isEmpty() && second != key)
+				list.append(second);
+		}
+		return list;
+	}
+
+	Qt::MouseButton AppSettingsStore::mouseButton(const QString& id) const
+	{
+		const auto found = m->navigationEntries.find(id);
+		return found == m->navigationEntries.end() ? Qt::NoButton : parseMouseButton(found->second.mouse->getValue().toString());
+	}
+
+	QString AppSettingsStore::commandForMouseButton(Qt::MouseButton button) const
+	{
+		if (button == Qt::NoButton)
+			return QString();
+		for (const QString& id : navigationCommands())
+			if (mouseButton(id) == button)
+				return id;
+		return QString();
+	}
+
+	QString AppSettingsStore::mouseButtonCommand(const QObject* setting) const
+	{
+		for (const auto& [id, entry] : m->navigationEntries)
+			if (setting && setting == entry.mouse.get())
+				return id;
+		return QString();
+	}
+
+	QString AppSettingsStore::mouseButtonName(Qt::MouseButton button)
+	{
+		if (button == Qt::BackButton)
+			return tr("Back button");
+		if (button == Qt::ForwardButton)
+			return tr("Forward button");
+		for (int n = 3; n <= kExtraButtons; ++n)
+			if (button == extraButton(n))
+				return tr("Extra button %1").arg(n);
+		return QString();
+	}
+
 	bool AppSettingsStore::isReservedShortcut(const QKeySequence& sequence)
 	{
 		if (sequence.count() != 1)
@@ -613,6 +782,9 @@ namespace CircuitSimulator
 			entries.push_back({ command.second.setting->getValue().value<QKeySequence>(), command.second.modes, command.second.label });
 		for (const std::map<QUuid, Impl::Shortcut>::value_type& part : m->partShortcuts)
 			entries.push_back({ part.second.setting->getValue().value<QKeySequence>(), part.second.modes, part.second.label });
+		for (const std::map<QString, Impl::Navigation>::value_type& navigation : m->navigationEntries)
+			entries.push_back({ navigation.second.secondKey.setting->getValue().value<QKeySequence>(), navigation.second.secondKey.modes,
+								navigation.second.secondKey.label });
 		for (const Entry& entry : entries)
 			if (isReservedShortcut(entry.sequence))
 				return tr("The shortcut %1 is reserved for keyboard navigation: %2.").arg(sequenceText(entry.sequence), entry.label);
@@ -623,6 +795,17 @@ namespace CircuitSimulator
 			for (size_t j = i + 1; j < entries.size(); ++j)
 				if (entries[j].sequence == entries[i].sequence && (entries[i].modes & entries[j].modes) != 0)
 					return tr("The shortcut %1 is used twice: %2 and %3.").arg(sequenceText(entries[i].sequence), entries[i].label, entries[j].label);
+		}
+		const QStringList& navigation = navigationCommands();
+		for (qsizetype i = 0; i < navigation.size(); ++i)
+		{
+			const Qt::MouseButton button = mouseButton(navigation[i]);
+			if (button == Qt::NoButton)
+				continue;
+			for (qsizetype j = i + 1; j < navigation.size(); ++j)
+				if (mouseButton(navigation[j]) == button)
+					return tr("The mouse button %1 is used twice: %2 and %3.")
+						.arg(mouseButtonName(button), m->navigationEntries.at(navigation[i]).mouseLabel, m->navigationEntries.at(navigation[j]).mouseLabel);
 		}
 		return QString();
 	}
