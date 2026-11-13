@@ -136,7 +136,7 @@ namespace CircuitSimulator
 			{
 				if (diagnostic.severity != Diagnostic::Severity::Warning)
 					continue;
-				const QString where = MessagesPanel::locationText(m_session.context().project, diagnostic);
+				const QString where = MessagesPanel::locationText(m_session.context().project, diagnostic, m_session.context().simulationRoot);
 				const QString message = MessagesPanel::messageText(diagnostic, false);
 				warnings.append(where.isEmpty() ? message : tr("%1: %2").arg(where, message));
 			}

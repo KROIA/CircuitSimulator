@@ -135,7 +135,9 @@ namespace CircuitSimulator
 	//   The bus and domain findings also carry the instance path (Location::instancePath): the block instance path
 	//   the definition was first compiled at (walk order), plus the instance's id.
 	//   ERC findings (source Erc, do not block):
-	//     erc.unconnectedPin            pin name              warning, at the instance and at the part's pin
+	//     erc.unconnectedPin            pin name              warning, at the instance and at the part's pin; a block
+	//                                                         instance's pin (outside): once per instance path instead,
+	//                                                         at the instance with its instance path (T-086)
 	//     erc.danglingWireEnd           x, y, net             warning, at the wire; net: "X1:N", a pin on the wire's net
 	//                                                         (a source's first), empty when no pin is on it
 	//     erc.requiredActionWithoutSource  action key         error, at the instance

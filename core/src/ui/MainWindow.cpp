@@ -1065,7 +1065,7 @@ namespace CircuitSimulator
 		const CommandResult result = m_hub->run(QStringLiteral("erc.run"));
 		if (!result.ok)
 			return;
-		m_messages->setCheckResults(result.diagnostics);
+		m_messages->setCheckResults(result.diagnostics, m_session->context().block);	// erc.run checks the current block
 		if (result.diagnostics.empty())
 			statusBar()->showMessage(tr("Check: no problems found."), kMessageTimeout);
 		else

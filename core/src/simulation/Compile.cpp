@@ -200,6 +200,7 @@ namespace CircuitSimulator
 			std::map<PinRef, int> pinNodes;
 			std::vector<RuntimeModel::WireSegment> segments;
 			std::map<int, std::vector<int>> busMembers;	// a point of a bus net (its member-0 node) -> its node per member
+			std::map<Id, std::vector<QString>> openBlockPins;	// a block instance -> the names of its unconnected pins (check())
 
 			// The nodes of the point whose member-0 node is `node`: one per member on a bus net, else `node` alone.
 			std::vector<int> membersOf(int node) const
@@ -303,6 +304,12 @@ namespace CircuitSimulator
 															{ definition->id().toString(QUuid::WithoutBraces) }, { { block.id(), instance->id(), {} } }));
 							continue;
 						}
+						// An unconnected block pin: once per instance path, located at the instance with its path (T-086).
+						const auto open = topology.openBlockPins.find(instance->id());
+						if (open != topology.openBlockPins.end())
+							for (const QString& name : open->second)
+								m_diagnostics.push_back(finding(Diagnostic::Source::Erc, Diagnostic::Severity::Warning, QStringLiteral("erc.unconnectedPin"), { name },
+																{ { block.id(), instance->id(), child } }));
 						std::map<Id, std::vector<int>> pins;	// block pin id = port instance id (01 rule 5)
 						for (const PinDecl& pin : pinsOf(m_project, *definition))
 						{
@@ -584,7 +591,7 @@ namespace CircuitSimulator
 				}
 			}
 
-			void check(const Definition& block, const std::vector<const Instance*>& instances, const Topology& topology)
+			void check(const Definition& block, const std::vector<const Instance*>& instances, Topology& topology)
 			{
 				using Severity = Diagnostic::Severity;
 				using Source = Diagnostic::Source;
@@ -612,6 +619,13 @@ namespace CircuitSimulator
 					if (part->kind() == Definition::Kind::Unknown)
 						m_diagnostics.push_back(finding(Source::Compile, Severity::Error, QStringLiteral("compile.unknownDefinitionKind"), { part->unknownKind() },
 														{ { block.id(), instance->id(), {} } }));
+					if (part->kind() == Definition::Kind::Block)
+						for (const PinDecl& pin : pinsOf(m_project, *part))
+						{
+							const std::size_t node = std::size_t(topology.pinNodes.at({ instance->id(), pin.id() }));
+							if (pinsAt[node] == 1 && segmentsAt[node] == 0)
+								topology.openBlockPins[instance->id()].push_back(pin.name);	// reported per instance path by visit()
+						}
 					if (part->kind() != Definition::Kind::Part)
 						continue;
 					if (!behaviourSignals(part->behaviour))
@@ -701,7 +715,7 @@ namespace CircuitSimulator
 					}
 				}
 
-				// Rule 10. Per block definition, like every finding here; repeating them per block instance comes with M3.
+				// Rule 10. Per block definition, like every finding here but the unconnected block pins (visit()).
 				std::map<QString, std::vector<Diagnostic::Location>> tagged;	// case-folded tag -> its devices
 				for (const Device* device : byId(block.devices()))
 				{

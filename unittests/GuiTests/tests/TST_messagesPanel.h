@@ -1,6 +1,7 @@
 // @file TST_messagesPanel.h
 // @brief The Messages panel and the status bar (T-047): ERC rows that jump to their element, the short-circuit
-// state, the counts, the source filter, failed commands and the status-bar fields. Unthreaded simulation; no sleeps.
+// state, the counts, the source filter, failed commands and the status-bar fields; every code core/src emits has a
+// message text (T-086). Unthreaded simulation; no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -13,6 +14,11 @@
 #include <QLabel>
 #include <QTableWidget>
 #include <QToolButton>
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <set>
+#include <sstream>
 
 namespace MessagesPanelTestHelpers
 {
@@ -59,6 +65,7 @@ public:
 		ADD_TEST(TST_messagesPanel::countsUpdate);
 		ADD_TEST(TST_messagesPanel::filterBySource);
 		ADD_TEST(TST_messagesPanel::compileErrorBlocksStart);
+		ADD_TEST(TST_messagesPanel::everyEmittedCodeHasText);
 	}
 
 private:
@@ -293,6 +300,52 @@ private:
 		if (row >= 0)
 			TEST_COMPARE(table()->item(row, 3)->text(), QStringLiteral("Compile"));
 		TEST_ASSERT(window.status().errors() >= 1);
+	}
+
+	// T-086: every diagnostic code in core/src has a message text of its own (MessagesPanel::hasMessage). A code is a
+	// string literal "<area>.<name>" of a diagnostic area; the window's command ids and the few other ids and object
+	// names below are not codes.
+	TEST_FUNCTION(everyEmittedCodeHasText)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		MainWindow window;
+		std::set<std::string> notCodes = {
+			"edit.copyImage",									// the clipboard image's id (Clipboard.cpp)
+			"file.example", "file.openRecent",					// ribbon entries
+			"library.list", "library.search", "library.tree",	// LibraryPanel object names
+		};
+		for (const CommandInfo& info : window.session().registry().all())
+			notCodes.insert(info.id.toStdString());
+
+		const std::filesystem::path src = std::filesystem::path(CS_CORE_DIR) / "src";
+		const std::regex literal("\"((?:compile|erc|edit|library|sim|file|runtime|command|query)\\.[A-Za-z]+)\"");
+		std::set<std::string> codes;
+		std::size_t files = 0;
+		std::error_code error;
+		for (const auto& entry : std::filesystem::recursive_directory_iterator(src, error))
+		{
+			const std::string extension = entry.path().extension().string();
+			if (!entry.is_regular_file() || (extension != ".cpp" && extension != ".h"))
+				continue;
+			++files;
+			std::ifstream in(entry.path(), std::ios::binary);
+			std::stringstream content;
+			content << in.rdbuf();
+			const std::string text = content.str();
+			for (std::sregex_iterator it(text.begin(), text.end(), literal), end; it != end; ++it)
+				if (!notCodes.count((*it)[1].str()))
+					codes.insert((*it)[1].str());
+		}
+		TEST_ASSERT_M(!error && files > 50, "core/src not found at " + src.string());
+		std::string missing;
+		for (const std::string& code : codes)
+			if (!MessagesPanel::hasMessage(QString::fromStdString(code)))
+				missing += "\n  " + code;
+		TEST_ASSERT_M(missing.empty(), "codes without a message text in MessagesPanel:" + missing);
+		TEST_ASSERT(codes.count("compile.formulaError") && codes.count("erc.unconnectedPin"));	// the scan finds codes
+		TEST_ASSERT(!MessagesPanel::hasMessage(QStringLiteral("edit.noSuchCode")));
 	}
 };
 

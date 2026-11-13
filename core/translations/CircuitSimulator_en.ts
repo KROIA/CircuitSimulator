@@ -863,6 +863,202 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Parameter %2: the formula %4 reads %3, which the enclosing block does not have.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %2 must be a whole number, not %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus mismatch: %1 carries the bus type %2, %3 carries %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mixed domains on one net: %1 (%2) and %3 (%4).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bus type %2 of %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 keeps a value for the parameter %2, which its definition no longer declares.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The formula %2 for %1 has a syntax error at position %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a valid parameter key: start with a letter, then letters, digits or _.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The parameter key %1 is used twice.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %1: unknown type &quot;%2&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %1: the minimum %2 is above the maximum %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The content spans more than one sheet; this works on one sheet only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The selection contains a port; a port cannot go into a new block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No port part is available, neither in the project nor in a library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No free place was found for the new parts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bus type %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bus type name %1 is already taken.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%2 comes from the library %3 and is read-only; make a local copy to change it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This definition does not come from a library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This is not possible with the root block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This block is locked.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The appearance is not valid (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The rotation %1 is not allowed: use 0, 90, 180 or 270.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The clipboard holds nothing to paste.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last sheet of a block cannot be deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 cannot be changed on the instance.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The element %1 cannot be moved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Another pin is already at %1 %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A block may not contain itself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 was refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The resource name %1 is already taken.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a parameter or action of this part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The image %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sheet %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The wire segment from (%1, %2) to (%3, %4) is neither horizontal nor vertical.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire needs at least two points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project has no file name yet; use Save As.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not an image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is too large (the limit is %2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The definition comes from the library %2; it can only be exported from there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The library %1 could not be opened in a new window.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is the open project; choose another file as the library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has no value.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not an action.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs a threaded simulation.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not possible while the simulation runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 timed out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The action %1 has no name a recording can use.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Compile</source>
         <translation type="unfinished"></translation>
     </message>
@@ -923,6 +1119,40 @@
         <translation>
             <numerusform>Phase loss: only %n winding is live.</numerusform>
             <numerusform>Phase loss: only %n windings are live.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 divides by zero.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 gives no finite number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 has a syntax error at position %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus mismatch: %1 carries the bus type %2, but %3 is a single conductor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device %1 has parts outside the selection; a device moves with all its parts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>The bus type is still used in %n place(s).</source>
+        <translation>
+            <numerusform>The bus type is still used in %n place.</numerusform>
+            <numerusform>The bus type is still used in %n places.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The definition is still placed %n time(s).</source>
+        <translation>
+            <numerusform>The definition is still placed %n time.</numerusform>
+            <numerusform>The definition is still placed %n times.</numerusform>
         </translation>
     </message>
     <message>

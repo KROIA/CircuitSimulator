@@ -188,9 +188,48 @@ public:
 		ADD_TEST(TST_blockCompile::standaloneWithOpenPorts);
 		ADD_TEST(TST_blockCompile::simStartWithRoot);
 		ADD_TEST(TST_blockCompile::deterministicNumbering);
+		ADD_TEST(TST_blockCompile::unconnectedBlockPinPerInstance);
 	}
 
 private:
+	// T-086: an unconnected pin of a block instance is an ERC warning once per instance path, at the instance with its
+	// path (the element's own, as compile locations carry it); a connected one is not.
+	TEST_FUNCTION(unconnectedBlockPinPerInstance)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockCompileTestHelpers;
+
+		// Middle places Light as B1 with its pins open; the root places Middle as A1 (fed) and A2 (open).
+		Project project = parts();
+		const Block light = addLight(project);
+		Block middle;
+		Definition definition = withPorts("Middle", middle);
+		middle.inner = place(project, definition, middle.sheet, light, QPoint(10, 10), QStringLiteral("B1"), false);
+		project.addDefinition(definition);
+		Root root = rootWithSupply();
+		const Id a1 = place(project, root.definition, root.sheet, middle, QPoint(10, 10), QStringLiteral("A1"), true);
+		const Id a2 = place(project, root.definition, root.sheet, middle, QPoint(10, 30), QStringLiteral("A2"), false);
+		install(project, root);
+
+		const CompileResult result = compile(project, project.root);
+		TEST_ASSERT_M(result.model != nullptr, CompileTestHelpers::codes(result));
+		std::map<std::pair<QUuid, InstancePath>, int> found;	// (definition, path) -> open pins of the instance there
+		for (const Diagnostic& d : result.diagnostics)
+			if (d.code == QLatin1String("erc.unconnectedPin") && d.locations.size() == 1 && !d.locations[0].instancePath.empty())
+			{
+				TEST_ASSERT(d.source == Diagnostic::Source::Erc && d.severity == Diagnostic::Severity::Warning);
+				TEST_COMPARE(d.locations[0].element, d.locations[0].instancePath.back());
+				++found[{ d.locations[0].definition, d.locations[0].instancePath }];
+			}
+		const std::map<std::pair<QUuid, InstancePath>, int> expected = {
+			{ { middle.id, InstancePath{ a1, middle.inner } }, 2 },
+			{ { middle.id, InstancePath{ a2, middle.inner } }, 2 },
+			{ { project.root, InstancePath{ a2 } }, 2 },
+		};
+		TEST_ASSERT_M(found == expected, CompileTestHelpers::codes(result));
+	}
+
 	// Supply -> port -> lamp inside a block: the lamp is on. Ports become no components.
 	TEST_FUNCTION(lampInsideBlockLights)
 	{
@@ -200,7 +239,8 @@ private:
 
 		const TwoLights f = twoLights();
 		const CompileResult result = compile(f.project, f.project.root);
-		TEST_ASSERT_M(result.model && result.diagnostics.empty(), CompileTestHelpers::codes(result));
+		// Only A2's open pins P and N (T-086).
+		TEST_ASSERT_M(result.model && CompileTestHelpers::codes(result) == "erc.unconnectedPin erc.unconnectedPin ", CompileTestHelpers::codes(result));
 		if (!result.model)
 			return;
 		TEST_COMPARE(result.model->components.size(), std::size_t(3));	// G1, A1/H1, A2/H1

@@ -863,6 +863,202 @@
         <translation>Dieser Wert passt nicht zum Parameter %1.</translation>
     </message>
     <message>
+        <source>Parameter %2: the formula %4 reads %3, which the enclosing block does not have.</source>
+        <translation>Parameter %2: die Formel %4 liest %3, das der umgebende Block nicht hat.</translation>
+    </message>
+    <message>
+        <source>Parameter %2 must be a whole number, not %3.</source>
+        <translation>Parameter %2 muss eine ganze Zahl sein, nicht %3.</translation>
+    </message>
+    <message>
+        <source>Bus mismatch: %1 carries the bus type %2, %3 carries %4.</source>
+        <translation>Bustypen passen nicht: %1 führt den Bustyp %2, %3 führt %4.</translation>
+    </message>
+    <message>
+        <source>Mixed domains on one net: %1 (%2) and %3 (%4).</source>
+        <translation>Gemischte Domänen in einem Netz: %1 (%2) und %3 (%4).</translation>
+    </message>
+    <message>
+        <source>The bus type %2 of %1 does not exist.</source>
+        <translation>Der Bustyp %2 von %1 existiert nicht.</translation>
+    </message>
+    <message>
+        <source>%1 keeps a value for the parameter %2, which its definition no longer declares.</source>
+        <translation>%1 hat noch einen Wert für den Parameter %2, den seine Definition nicht mehr deklariert.</translation>
+    </message>
+    <message>
+        <source>The formula %2 for %1 has a syntax error at position %3.</source>
+        <translation>Die Formel %2 für %1 hat an Position %3 einen Syntaxfehler.</translation>
+    </message>
+    <message>
+        <source>%1 is not a valid parameter key: start with a letter, then letters, digits or _.</source>
+        <translation>%1 ist kein gültiger Parameterschlüssel: zuerst ein Buchstabe, dann Buchstaben, Ziffern oder _.</translation>
+    </message>
+    <message>
+        <source>The parameter key %1 is used twice.</source>
+        <translation>Der Parameterschlüssel %1 wird zweimal verwendet.</translation>
+    </message>
+    <message>
+        <source>Parameter %1: unknown type &quot;%2&quot;.</source>
+        <translation>Parameter %1: unbekannter Typ &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>Parameter %1: the minimum %2 is above the maximum %3.</source>
+        <translation>Parameter %1: das Minimum %2 liegt über dem Maximum %3.</translation>
+    </message>
+    <message>
+        <source>The content spans more than one sheet; this works on one sheet only.</source>
+        <translation>Der Inhalt erstreckt sich über mehr als ein Blatt; das geht nur auf einem Blatt.</translation>
+    </message>
+    <message>
+        <source>The selection contains a port; a port cannot go into a new block.</source>
+        <translation>Die Auswahl enthält einen Port; ein Port kann nicht in einen neuen Block verschoben werden.</translation>
+    </message>
+    <message>
+        <source>No port part is available, neither in the project nor in a library.</source>
+        <translation>Es ist kein Port-Bauteil verfügbar, weder im Projekt noch in einer Bibliothek.</translation>
+    </message>
+    <message>
+        <source>No free place was found for the new parts.</source>
+        <translation>Für die neuen Teile wurde kein freier Platz gefunden.</translation>
+    </message>
+    <message>
+        <source>The bus type %1 does not exist.</source>
+        <translation>Der Bustyp %1 existiert nicht.</translation>
+    </message>
+    <message>
+        <source>The bus type name %1 is already taken.</source>
+        <translation>Der Bustypname %1 ist bereits vergeben.</translation>
+    </message>
+    <message>
+        <source>%2 comes from the library %3 and is read-only; make a local copy to change it.</source>
+        <translation>%2 stammt aus der Bibliothek %3 und ist schreibgeschützt; erstellen Sie eine lokale Kopie, um es zu ändern.</translation>
+    </message>
+    <message>
+        <source>This definition does not come from a library.</source>
+        <translation>Diese Definition stammt nicht aus einer Bibliothek.</translation>
+    </message>
+    <message>
+        <source>%1 is not a block.</source>
+        <translation>%1 ist kein Block.</translation>
+    </message>
+    <message>
+        <source>This is not possible with the root block.</source>
+        <translation>Mit der Hauptebene ist das nicht möglich.</translation>
+    </message>
+    <message>
+        <source>This block is locked.</source>
+        <translation>Dieser Block ist gesperrt.</translation>
+    </message>
+    <message>
+        <source>The appearance is not valid (%1).</source>
+        <translation>Die Darstellung ist ungültig (%1).</translation>
+    </message>
+    <message>
+        <source>The rotation %1 is not allowed: use 0, 90, 180 or 270.</source>
+        <translation>Die Drehung %1 ist nicht zulässig: verwenden Sie 0, 90, 180 oder 270.</translation>
+    </message>
+    <message>
+        <source>The clipboard holds nothing to paste.</source>
+        <translation>Die Zwischenablage enthält nichts zum Einfügen.</translation>
+    </message>
+    <message>
+        <source>The last sheet of a block cannot be deleted.</source>
+        <translation>Das letzte Blatt eines Blocks kann nicht gelöscht werden.</translation>
+    </message>
+    <message>
+        <source>%1 cannot be changed on the instance.</source>
+        <translation>%1 kann an der Instanz nicht geändert werden.</translation>
+    </message>
+    <message>
+        <source>The element %1 cannot be moved.</source>
+        <translation>Das Element %1 kann nicht verschoben werden.</translation>
+    </message>
+    <message>
+        <source>Another pin is already at %1 %2.</source>
+        <translation>Bei %1 %2 liegt bereits ein anderer Anschluss.</translation>
+    </message>
+    <message>
+        <source>A block may not contain itself.</source>
+        <translation>Ein Block darf sich nicht selbst enthalten.</translation>
+    </message>
+    <message>
+        <source>%1 was refused.</source>
+        <translation>%1 wurde abgelehnt.</translation>
+    </message>
+    <message>
+        <source>The resource name %1 is already taken.</source>
+        <translation>Der Ressourcenname %1 ist bereits vergeben.</translation>
+    </message>
+    <message>
+        <source>%1 is not a parameter or action of this part.</source>
+        <translation>%1 ist kein Parameter und keine Aktion dieses Bauteils.</translation>
+    </message>
+    <message>
+        <source>The image %1 does not exist.</source>
+        <translation>Das Bild %1 existiert nicht.</translation>
+    </message>
+    <message>
+        <source>The sheet %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
+        <translation>Das Blatt %1 hat die unbekannte Art &quot;%2&quot; und kann nicht bearbeitet werden.</translation>
+    </message>
+    <message>
+        <source>The wire segment from (%1, %2) to (%3, %4) is neither horizontal nor vertical.</source>
+        <translation>Der Leitungsabschnitt von (%1, %2) nach (%3, %4) ist weder waagrecht noch senkrecht.</translation>
+    </message>
+    <message>
+        <source>A wire needs at least two points.</source>
+        <translation>Eine Leitung braucht mindestens zwei Punkte.</translation>
+    </message>
+    <message>
+        <source>The project has no file name yet; use Save As.</source>
+        <translation>Das Projekt hat noch keinen Dateinamen; verwenden Sie Speichern unter.</translation>
+    </message>
+    <message>
+        <source>%1 is not an image.</source>
+        <translation>%1 ist kein Bild.</translation>
+    </message>
+    <message>
+        <source>%1 is too large (the limit is %2).</source>
+        <translation>%1 ist zu groß (die Grenze ist %2).</translation>
+    </message>
+    <message>
+        <source>The definition comes from the library %2; it can only be exported from there.</source>
+        <translation>Die Definition stammt aus der Bibliothek %2; sie kann nur von dort exportiert werden.</translation>
+    </message>
+    <message>
+        <source>The library %1 could not be opened in a new window.</source>
+        <translation>Die Bibliothek %1 konnte nicht in einem neuen Fenster geöffnet werden.</translation>
+    </message>
+    <message>
+        <source>%1 is the open project; choose another file as the library.</source>
+        <translation>%1 ist das geöffnete Projekt; wählen Sie eine andere Datei als Bibliothek.</translation>
+    </message>
+    <message>
+        <source>%1 has no value.</source>
+        <translation>%1 hat keinen Wert.</translation>
+    </message>
+    <message>
+        <source>%1 is not an action.</source>
+        <translation>%1 ist keine Aktion.</translation>
+    </message>
+    <message>
+        <source>%1 needs a threaded simulation.</source>
+        <translation>%1 braucht eine Simulation in einem eigenen Thread.</translation>
+    </message>
+    <message>
+        <source>%1 is not possible while the simulation runs.</source>
+        <translation>%1 ist nicht möglich, während die Simulation läuft.</translation>
+    </message>
+    <message>
+        <source>%1 timed out.</source>
+        <translation>%1: Zeitüberschreitung.</translation>
+    </message>
+    <message>
+        <source>The action %1 has no name a recording can use.</source>
+        <translation>Die Aktion %1 hat keinen Namen, den eine Aufzeichnung verwenden kann.</translation>
+    </message>
+    <message>
         <source>Compile</source>
         <translation>Kompilierung</translation>
     </message>
@@ -923,6 +1119,40 @@
         <translation>
             <numerusform>Phasenausfall: nur %n Wicklung steht unter Spannung.</numerusform>
             <numerusform>Phasenausfall: nur %n Wicklungen stehen unter Spannung.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 divides by zero.</source>
+        <translation>Parameter %2: die Formel %3 teilt durch null.</translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 gives no finite number.</source>
+        <translation>Parameter %2: die Formel %3 ergibt keine endliche Zahl.</translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 has a syntax error at position %4.</source>
+        <translation>Parameter %2: die Formel %3 hat an Position %4 einen Syntaxfehler.</translation>
+    </message>
+    <message>
+        <source>Bus mismatch: %1 carries the bus type %2, but %3 is a single conductor.</source>
+        <translation>Bustypen passen nicht: %1 führt den Bustyp %2, %3 ist aber ein einzelner Leiter.</translation>
+    </message>
+    <message>
+        <source>Device %1 has parts outside the selection; a device moves with all its parts.</source>
+        <translation>Das Betriebsmittel %1 hat Bauteile außerhalb der Auswahl; ein Betriebsmittel wird nur mit allen seinen Bauteilen verschoben.</translation>
+    </message>
+    <message numerus="yes">
+        <source>The bus type is still used in %n place(s).</source>
+        <translation>
+            <numerusform>Der Bustyp wird noch an %n Stelle verwendet.</numerusform>
+            <numerusform>Der Bustyp wird noch an %n Stellen verwendet.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The definition is still placed %n time(s).</source>
+        <translation>
+            <numerusform>Die Definition ist noch %n-mal platziert.</numerusform>
+            <numerusform>Die Definition ist noch %n-mal platziert.</numerusform>
         </translation>
     </message>
     <message>
