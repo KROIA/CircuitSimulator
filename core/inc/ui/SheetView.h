@@ -116,7 +116,8 @@ namespace CircuitSimulator
 		bool openParent();
 		bool canOpenParent() const;
 		// Goes down one level (view.down, T-094): into the selected block instance when the selection is exactly one
-		// block instance (openInstance); otherwise, when the view came up out of a block (openLevel, the breadcrumb,
+		// block instance (openInstance); else into the block instance under the mouse (I-013; also while simulating,
+		// where a click does not select); otherwise, when the view came up out of a block (openLevel, the breadcrumb,
 		// view.up, Esc) and still shows a level above that place, one level down towards it (the last level is the
 		// sheet it left). False when there is nowhere to go. A locked block is refused as by openInstance.
 		bool openChild();
@@ -239,6 +240,8 @@ namespace CircuitSimulator
 		void locationMoved();
 		// A move into a locked block was refused (T-085): edit.locked (source Edit; definition id, English name).
 		void openRefused(const CircuitSimulator::Diagnostic& diagnostic);
+		// The block instance under the mouse changed (I-013): view.down's enabled state follows.
+		void hoveredBlockChanged();
 
 	protected:
 		bool event(QEvent* event) override;	// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride)
@@ -289,6 +292,11 @@ namespace CircuitSimulator
 		bool stepHistory(std::vector<Place>& from, std::vector<Place>& to);
 		// The selected block instance openChild() enters (0 = none) and the place one level down towards m_leftChild.
 		Id selectedBlockInstance() const;
+		// The block instance of the shown sheet `instance` is, 0 when it is none (or a block without sheets).
+		Id blockInstance(Id instance) const;
+		// The block instance under the mouse (I-013): set on each mouse move over the view, 0 when the mouse left it.
+		void setHoveredBlock(Id instance);
+		Id m_hoveredBlock = 0;
 		std::optional<Place> placeTowardsLeftChild() const;
 		// The place the view last came up from (openLevel); kept while the view is on its path upwards.
 		std::optional<Place> m_leftChild;

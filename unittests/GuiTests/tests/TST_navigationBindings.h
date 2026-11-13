@@ -4,7 +4,9 @@
 // level bold and inert, one click = one history step), PageUp / PageDown (view.up's second key, view.down) go up and
 // down, the mouse Back and Forward buttons walk the history anywhere in the window (also while simulating), and the
 // Settings group Navigation rebinds keys and mouse buttons (a capture field fed with a synthetic press), refuses a
-// clash, persists and resets. Synthetic events on the test's own windows only; unthreaded, no sleeps.
+// clash, persists and resets. I-013: real key presses through Qt's shortcut map with the focus on the view and on the
+// Project panel, PageDown into the block instance under the mouse, and a 0.3.0 settings file. Synthetic events on the
+// test's own windows only; unthreaded, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -14,7 +16,12 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeySequenceEdit>
+#include <QTemporaryDir>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -54,6 +61,34 @@ namespace NavigationBindingsTestHelpers
 	{
 		return dialog->findChild<QLineEdit*>(QStringLiteral("settings.mouseButton.") + command);
 	}
+
+	// A mouse move without a button to `at` in the view (mouse tracking: the hover the view sees).
+	inline void hover(QWidget* target, const QPointF& at)
+	{
+		QMouseEvent move(QEvent::MouseMove, at, target->mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+		QApplication::sendEvent(target, &move);
+		QApplication::processEvents();
+	}
+
+	// The application settings in a temporary folder that holds `content` as settings.json; back afterwards (I-013).
+	struct SettingsFile
+	{
+		QTemporaryDir dir;
+		QString previous = FileWorkflow::settingsDirectory();
+		explicit SettingsFile(const QJsonObject& content)
+		{
+			QFile file(QDir(dir.path()).filePath(QStringLiteral("settings.json")));
+			if (file.open(QIODevice::WriteOnly))
+				file.write(QJsonDocument(content).toJson());
+			file.close();
+			FileWorkflow::setSettingsDirectory(dir.path());
+		}
+		~SettingsFile()
+		{
+			FileWorkflow::setSettingsDirectory(previous);
+			AppSettingsStore::instance().resetAllShortcuts();
+		}
+	};
 }
 
 class TST_navigationBindings : public UnitTest::Test
@@ -67,9 +102,152 @@ public:
 		ADD_TEST(TST_navigationBindings::pageUpAndDown);
 		ADD_TEST(TST_navigationBindings::mouseBackAndForward);
 		ADD_TEST(TST_navigationBindings::rebindInSettings);
+		ADD_TEST(TST_navigationBindings::realKeysInViewAndPanel);
+		ADD_TEST(TST_navigationBindings::pageDownUnderMouse);
+		ADD_TEST(TST_navigationBindings::oldSettingsMigrate);
 	}
 
 private:
+	// I-013: real key presses through Qt's shortcut map (KeyRoutingTestHelpers::realKeyClick), with the focus on the
+	// sheet view and on the Project panel's tree, in edit mode and while simulating. PageDown enters the selected block
+	// instance, else the child level last left; PageUp and Alt+Up go to the parent; a locked block is refused.
+	TEST_FUNCTION(realKeysInViewAndPanel)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace NavigationTestHelpers;
+		using KeyRoutingTestHelpers::realKeyClick;
+
+		MainWindow window;
+		Fixture ids;
+		TEST_ASSERT(openFixture(window, ids));
+		ProjectSession& session = window.session();
+		SheetView* view = &window.sheetView();
+
+		// The focus on the sheet view: a selected block instance, PageDown; PageUp back.
+		session.setSelection({ ids.a1 });
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
+		TEST_ASSERT(at(*view, ids.light, { ids.a1 }));
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageUp));
+		TEST_ASSERT(at(*view, ids.root, {}));
+		// Nothing selected: back into the level last left; Alt+Up goes up as PageUp.
+		TEST_ASSERT(session.context().selection.empty());
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
+		TEST_ASSERT(at(*view, ids.light, { ids.a1 }));
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_Up, Qt::AltModifier));
+		TEST_ASSERT(at(*view, ids.root, {}));
+
+		// The focus on the Project panel's tree.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.project"), { { "visible", true } }).ok);
+		QApplication::processEvents();
+		QWidget* tree = UnitTest::Gui::find<QWidget>(QStringLiteral("project.tree"));
+		TEST_ASSERT(tree != nullptr);
+		if (!tree)
+			return;
+		session.setSelection({ ids.a2 });
+		TEST_ASSERT(realKeyClick(window, *tree, Qt::Key_PageDown));
+		TEST_ASSERT(at(*view, ids.light, { ids.a2 }));
+		TEST_ASSERT(realKeyClick(window, *tree, Qt::Key_PageUp));
+		TEST_ASSERT(at(*view, ids.root, {}));
+
+		// While simulating.
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		QApplication::processEvents();
+		session.setSelection({ ids.a1 });
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
+		TEST_ASSERT(at(*view, ids.light, { ids.a1 }));
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageUp));
+		TEST_ASSERT(at(*view, ids.root, {}));
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+		QApplication::processEvents();
+
+		// A locked block is refused: the view stays, the refusal is reported.
+		TEST_ASSERT(session.run(QStringLiteral("block.lock"), { { "definition", ids.light.toString(QUuid::WithoutBraces) } }).ok);
+		session.setSelection({ ids.a1 });
+		realKeyClick(window, *view, Qt::Key_PageDown);
+		TEST_ASSERT(at(*view, ids.root, {}));
+	}
+
+	// I-013: without a selection, PageDown enters the block instance under the mouse; that wins over the level last
+	// left. Leaving the view forgets the hover.
+	TEST_FUNCTION(pageDownUnderMouse)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace NavigationTestHelpers;
+		using namespace NavigationBindingsTestHelpers;
+		using KeyRoutingTestHelpers::realKeyClick;
+
+		MainWindow window;
+		Fixture ids;
+		TEST_ASSERT(openFixture(window, ids));
+		ProjectSession& session = window.session();
+		SheetView* view = &window.sheetView();
+		// Left A1 last; the mouse over A2.
+		session.setSelection({ ids.a1 });
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageUp));
+		const std::optional<QPointF> a2 = view->viewportPosition(ids.a2);
+		TEST_ASSERT(a2.has_value());
+		if (!a2)
+			return;
+		hover(view, *a2);
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
+		TEST_ASSERT(at(*view, ids.light, { ids.a2 }));
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageUp));
+		// The mouse left the view: back to the level last left (A2 now).
+		QEvent leave(QEvent::Leave);
+		QApplication::sendEvent(view, &leave);
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
+		TEST_ASSERT(at(*view, ids.light, { ids.a2 }));
+		// Over empty space (the hover is no block instance): the level last left.
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageUp));
+		hover(view, QPointF(1, 1));
+		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
+		TEST_ASSERT(at(*view, ids.light, { ids.a2 }));
+	}
+
+	// I-013: a settings file of 0.3.0 (no group "navigation"; view.up, view.back and view.forward in "shortcuts")
+	// keeps the defaults, so PageUp and PageDown work at start; custom keys from there move once into "navigation".
+	TEST_FUNCTION(oldSettingsMigrate)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace NavigationTestHelpers;
+		using namespace NavigationBindingsTestHelpers;
+		using KeyRoutingTestHelpers::realKeyClick;
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		{
+			// Defaults in 0.3.0: nothing custom, the navigation defaults apply.
+			SettingsFile old(QJsonObject{ { "shortcuts", QJsonObject{ { "view.up", "Alt+Up" }, { "view.back", "Alt+Left" }, { "view.forward", "Alt+Right" },
+																		{ "view.fit", "F" } } } });
+			TEST_ASSERT(settings.shortcuts(QStringLiteral("view.up")).contains(QKeySequence(Qt::Key_PageUp)));
+			TEST_ASSERT(settings.shortcuts(QStringLiteral("view.down")).contains(QKeySequence(Qt::Key_PageDown)));
+			MainWindow window;
+			Fixture ids;
+			TEST_ASSERT(openFixture(window, ids));
+			SheetView* view = &window.sheetView();
+			window.session().setSelection({ ids.a1 });
+			TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
+			TEST_ASSERT(at(*view, ids.light, { ids.a1 }));
+			TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageUp));
+			TEST_ASSERT(at(*view, ids.root, {}));
+		}
+		{
+			// Custom keys in 0.3.0: they move into "navigation"; the next save writes the group, so it happens once.
+			SettingsFile old(QJsonObject{ { "shortcuts", QJsonObject{ { "view.up", "Ctrl+Up" }, { "view.back", "Ctrl+Alt+Left" }, { "view.forward", "Alt+Right" } } } });
+			TEST_COMPARE(settings.shortcut(QStringLiteral("view.up")), QKeySequence(Qt::CTRL | Qt::Key_Up));
+			TEST_ASSERT(settings.shortcuts(QStringLiteral("view.up")).contains(QKeySequence(Qt::Key_PageUp)));	// the second key stays
+			TEST_COMPARE(settings.shortcut(QStringLiteral("view.back")), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_Left));
+			TEST_COMPARE(settings.shortcut(QStringLiteral("view.forward")), QKeySequence(Qt::ALT | Qt::Key_Right));
+			TEST_ASSERT(settings.save());
+			const QJsonObject navigation = SettingsTestHelpers::settingsFile().value("navigation").toObject();
+			TEST_COMPARE(navigation.value("view.up").toString(), QStringLiteral("Ctrl+Up"));
+			TEST_COMPARE(navigation.value("view.back").toString(), QStringLiteral("Ctrl+Alt+Left"));
+		}
+		TEST_ASSERT(settings.shortcut(QStringLiteral("view.up")) == QKeySequence(Qt::ALT | Qt::Key_Up));
+	}
+
 	// "Main › A1 (Light) › A3 (Stage)": the levels above are links (pointing hand, tooltip "Go to ..."), the shown one
 	// is bold and does nothing; clicking the root goes straight there as one history step.
 	TEST_FUNCTION(pathLinks)

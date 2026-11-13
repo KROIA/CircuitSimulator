@@ -6,6 +6,7 @@
 
 #include "ui/AboutDialog.h"
 #include "ui/AppearanceEditor.h"
+#include "ui/CentreArea.h"
 #include "ui/AppArguments.h"
 #include "ui/ActionHub.h"
 #include "ui/AppTheme.h"

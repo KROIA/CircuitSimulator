@@ -14,7 +14,7 @@
 #include "UnitTest_Gui.h"
 #include <QApplication>
 #include <QComboBox>
-#include <QDockWidget>
+#include <QTabWidget>
 #include <QLabel>
 #include <QToolButton>
 
@@ -75,8 +75,11 @@ namespace NavigationTestHelpers
 
 	inline QString tabTitle(const SheetView& view)
 	{
-		const QDockWidget* dock = qobject_cast<const QDockWidget*>(view.parentWidget());
-		return dock ? dock->windowTitle() : QString();
+		// T-126: the view is a page of a tab group (a QTabWidget, the page's parent is its stack).
+		for (const QWidget* parent = view.parentWidget(); parent; parent = parent->parentWidget())
+			if (const QTabWidget* group = qobject_cast<const QTabWidget*>(parent))
+				return group->tabText(group->indexOf(const_cast<SheetView*>(&view)));
+		return QString();
 	}
 
 	inline bool at(const SheetView& view, const QUuid& block, const InstancePath& path)

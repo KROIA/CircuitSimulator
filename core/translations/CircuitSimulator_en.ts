@@ -386,6 +386,29 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::CentreArea</name>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close Others</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to Other Group</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::FileWorkflow</name>
     <message>
         <source>Recent</source>
@@ -2368,6 +2391,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Opens the current sheet in a second view below the current one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Closes the current sheet tab; the last one stays.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2816,7 +2847,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Goes down one level: into the selected block instance, else back into the block the view last came up from.</source>
+        <source>Goes down one level: into the selected block instance, else the block instance under the mouse, else back into the block the view last came up from.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

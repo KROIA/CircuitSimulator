@@ -32,6 +32,7 @@ namespace CircuitSimulator
 {
 	class AppearanceEditor;
 	class AppTheme;
+	class CentreArea;
 	class FileWorkflow;
 	class FindBar;
 	class FocusFrame;
@@ -49,14 +50,17 @@ namespace CircuitSimulator
 	// "ribbon.file.openRecent", see FileWorkflow); the QAction behind a button is named like the command; the panels
 	// "dock.library", "dock.properties" (with the PropertiesPanel), "dock.messages" (with the MessagesPanel), "dock.project"; the sheet
 	// views "sheetView.<n>" (the first "sheetView.1"); the status bar "statusBar" and its fields (StatusBar).
-	// Sheet tabs and split view (T-065, 06 section 1, 07 section 2): the central widget is an inner QMainWindow
-	// "sheetArea" whose dock widgets "sheetTab.<n>" each hold the sheet view "sheetView.<n>"; they are tabbed by
-	// default and can be split side by side and floated. sheetView() is the current view: the focused one, else the
-	// one focused last. Each view keeps its own location, selection, tool and zoom; the current one writes the
-	// session's context (SheetView::setCurrent). Every view repaints on each published frame. view.split opens the
-	// current location in a new view beside the current one (it becomes current); view.closeTab (Ctrl+F4) closes the
-	// current view and is disabled for the last one (the last tab has no close button either). Both are in the View
-	// tab's group "Window". When the session moves to another location (ProjectSession::locationChanged, or the
+	// Sheet tabs and split view (T-065, T-126; 06 section 1, 07 section 2): the centre is a CentreArea "centreArea"
+	// (below the find bar) of plain document tabs, no dock widgets: tab groups "tabGroup.<n>" in nested splitters, each
+	// tab a page, the sheet view "sheetView.<n>" itself. sheetView() is the current view: the focused one, else the
+	// one focused last (a click on its tab makes it current too). Each view keeps its own location, selection, tool
+	// and zoom; the current one writes the session's context (SheetView::setCurrent). Every view repaints on each
+	// published frame. view.split opens the current location in a new view in a new group right of the current view's
+	// group, view.splitDown below it (the new view becomes current); view.closeTab (Ctrl+F4) closes the current view
+	// and is disabled for the last one (the last tab has no close button either). The three are in the View tab's
+	// group "Window". A tab's context menu (CentreArea::createMenu) has Close, Close Others, Split Right and Split Down
+	// (a sheet view: a new view of its location; another page moves into the new group) and Move to Other Group. A
+	// group whose last tab closes goes, and its splitter collapses. When the session moves to another location (ProjectSession::locationChanged, or the
 	// context after a command such as undo or redo differs from the current view), the tab that shows it becomes
 	// current, else a new tab opens. file.open, file.new and file.close keep only the first view, on the new
 	// project's root. With restoreLayout() the open tabs are saved per project id (AppSettingsStore::openTabs) and
@@ -115,8 +119,9 @@ namespace CircuitSimulator
 	// "Sheet" sheet.add. block.new and block.fromSelection ask for the name first (BlockNameDialog "dialog.blockName",
 	// suggested "Block <n>"; Esc changes nothing); block.new then opens the new block, sheet.add the new sheet in the
 	// current view. dialog.blockAppearance {definition?} (default: the current block; refused for a part with
-	// edit.notBlock, for the root with edit.rootDefinition) opens the AppearanceEditor of the block as a centre tab, a
-	// dock "appearanceTab.<definition id without braces>" tabbed with the sheet tabs; an open one is raised. The editor
+	// edit.notBlock, for the root with edit.rootDefinition) opens the AppearanceEditor of the block as a centre tab
+	// (addCentreTab: the editor "appearanceEditor.<definition id without braces>" is the page, in the current view's
+	// group); an open one is raised. The editor
 	// tabs close with their definition, on file.open, file.new and file.close, and with their close button.
 	// Find (T-087): view.find (Ctrl+F; Home tab, group "Find") opens the FindBar "findBar" above the sheet tabs; its
 	// jumps go through showLocation, a refused one (locked block) through the same path as a refused view.open, and
@@ -133,8 +138,11 @@ namespace CircuitSimulator
 		SheetView& sheetView() { return *m_view; }
 		// All sheet views, oldest first.
 		const std::vector<SheetView*>& sheetViews() const { return m_views; }
-		// The inner main window holding the sheet tabs.
-		QMainWindow& sheetArea() { return *m_sheetArea; }
+		// The centre: the tab groups holding the sheet views and the editors (T-126).
+		CentreArea& centreArea() { return *m_centre; }
+		// Adds `widget` as a page in the centre: a tab of the current view's group, made current there (T-126; the
+		// appearance editor, in M4 the symbol editor). Its tab menu's Close removes and deletes it.
+		void addCentreTab(QWidget* widget, const QString& title);
 		// Shows `sheet` of `block` at instance `path`: makes the view that shows it current (raising its tab; a view of the
 		// same sheet at another path moves to `path`), else opens it in a new
 		// tab beside the current one. Returns that view. An empty path for a block below the root means any instance:
@@ -175,7 +183,6 @@ namespace CircuitSimulator
 	protected:
 		void closeEvent(QCloseEvent* event) override;
 		bool focusNextPrevChild(bool next) override;
-		bool eventFilter(QObject* watched, QEvent* event) override;	// the close button of a sheet tab
 
 	private:
 		void addWindowCommands();
@@ -186,11 +193,14 @@ namespace CircuitSimulator
 		void setUpBlockActions();
 		void updateBlockTab();
 		void closeAppearanceEditors(bool all);
-		// Sheet tabs: a new view (tabbed with the current one, or beside `splitFrom`); closing; the current view.
-		SheetView* addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path = {});
+		// The tab menu's close and split of `page` (CentreArea::closeRequested, splitRequested).
+		void closePage(QWidget* page);
+		void splitPage(QWidget* page, Qt::Orientation orientation);
+		// Sheet tabs: a new view (a tab of the current view's group, or in a new group beside `splitFrom`'s: right of
+		// it for Qt::Horizontal, below for Qt::Vertical); closing; the current view.
+		SheetView* addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path = {}, Qt::Orientation split = Qt::Horizontal);
 		bool closeView(SheetView* view);
 		void setCurrentView(SheetView* view);
-		QDockWidget* dockOf(const SheetView* view) const;
 		// Titles and close buttons of the tabs, the enabled state of view.closeTab.
 		void updateTabs();
 		QString tabTitle(const SheetView& view) const;
@@ -225,7 +235,7 @@ namespace CircuitSimulator
 		FileWorkflow* m_files = nullptr;
 		SheetView* m_view = nullptr;	// the current one of m_views
 		std::vector<SheetView*> m_views;
-		QMainWindow* m_sheetArea = nullptr;
+		CentreArea* m_centre = nullptr;
 		int m_nextViewNumber = 1;
 		QUuid m_tabsProject;	// the project the open tabs belong to (saveTabs)
 		PropertiesPanel* m_properties = nullptr;
@@ -243,7 +253,7 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_blockTab = nullptr;
 		ProjectNavigator* m_navigator = nullptr;
 		FindBar* m_findBar = nullptr;
-		std::map<QUuid, QPointer<QDockWidget>> m_appearanceTabs;	// by definition
+		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition
 		QAction* m_latch = nullptr;
 		QAction* m_starDelta = nullptr;
 		QAction* m_nested = nullptr;

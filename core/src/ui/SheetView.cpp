@@ -242,6 +242,7 @@ namespace CircuitSimulator
 			m_frame.reset();
 			m_animation.clear();
 			m_animatedBlock = QUuid();
+			m_hoveredBlock = 0;	// of the sheet before; the next mouse move finds it again
 			refreshFrame();
 		}
 		updateBreadcrumb();
@@ -352,15 +353,26 @@ namespace CircuitSimulator
 		return true;
 	}
 
-	Id SheetView::selectedBlockInstance() const
+	Id SheetView::blockInstance(Id instance) const
 	{
 		const Definition* definition = blockDefinition();
 		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
-		if (!shown || selection().size() != 1)
-			return 0;
-		const Instance* placed = instanceOn(*shown, selection().front());
+		const Instance* placed = shown && instance != 0 ? instanceOn(*shown, instance) : nullptr;
 		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
 		return inner && inner->kind() == Definition::Kind::Block && !inner->sheets().empty() ? placed->id() : 0;
+	}
+
+	Id SheetView::selectedBlockInstance() const
+	{
+		return selection().size() == 1 ? blockInstance(selection().front()) : 0;
+	}
+
+	void SheetView::setHoveredBlock(Id instance)
+	{
+		if (instance == m_hoveredBlock)
+			return;
+		m_hoveredBlock = instance;
+		emit hoveredBlockChanged();
 	}
 
 	std::optional<SheetView::Place> SheetView::placeTowardsLeftChild() const
@@ -398,12 +410,15 @@ namespace CircuitSimulator
 
 	bool SheetView::canOpenChild() const
 	{
-		return selectedBlockInstance() != 0 || placeTowardsLeftChild().has_value();
+		return selectedBlockInstance() != 0 || blockInstance(m_hoveredBlock) != 0 || placeTowardsLeftChild().has_value();
 	}
 
 	bool SheetView::openChild()
 	{
+		// The selected block instance, else the one under the mouse (I-013), else back towards the level last left.
 		if (const Id instance = selectedBlockInstance())
+			return openInstance(instance);
+		if (const Id instance = blockInstance(m_hoveredBlock))
 			return openInstance(instance);
 		const std::optional<Place> target = placeTowardsLeftChild();
 		if (!target)
@@ -1163,6 +1178,7 @@ namespace CircuitSimulator
 	void SheetView::mouseMoveEvent(QMouseEvent* event)
 	{
 		setSessionCursor(event->position());	// edit.paste, edit.place and the keyboard cursor go to the mouse
+		setHoveredBlock(blockInstance(elementAt(event->position())));	// view.down's target without a selection
 		if (m_panning)
 		{
 			setOrigin(m_origin - (event->position() - m_panFrom) / pixelsPerGrid());
@@ -1196,6 +1212,7 @@ namespace CircuitSimulator
 	void SheetView::leaveEvent(QEvent* event)
 	{
 		setSessionCursor(QPointF(width(), height()) / 2);	// without the mouse, paste goes to the middle of the view
+		setHoveredBlock(0);
 		QWidget::leaveEvent(event);
 	}
 

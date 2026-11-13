@@ -2,7 +2,9 @@
 // @brief Sheet tabs and split view (T-065): two tabs on two sheets keep their own selections; undo of an edit made in
 // tab 2 while tab 1 is current makes tab 2 current; ProjectSession::locationChanged activates or opens a tab;
 // view.split puts two views side by side that both repaint on a simulation frame; view.closeTab keeps the last tab;
-// the open tabs come back per project id.
+// the open tabs come back per project id. T-126: the tabs are plain tab groups (QTabWidget) in nested splitters;
+// view.splitDown, the tab menu (close, close others, split right/down, move to the other group), the empty group's
+// collapse and addCentreTab.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -10,8 +12,12 @@
 #include "UnitTest_Gui.h"
 #include <QApplication>
 #include <QDir>
-#include <QDockWidget>
+#include <QTabWidget>
 #include <QEvent>
+#include <QLabel>
+#include <QMenu>
+#include <QPointer>
+#include <QSplitter>
 #include <QTemporaryDir>
 
 namespace SheetTabsTestHelpers
@@ -32,6 +38,19 @@ namespace SheetTabsTestHelpers
 		*firstSheet = block->sheets().front().id();
 		const Id second = block->addSheet(QStringLiteral("Second"));
 		return saveProject(path, project, problem, false) ? second : 0;
+	}
+
+	// Triggers the action `name` ("close", "splitDown", ...) of `page`'s tab menu; false when disabled or missing.
+	inline bool menuAction(CentreArea& area, QWidget* page, const char* name)
+	{
+		QMenu* menu = area.createMenu(page, &area);
+		QAction* action = menu->findChild<QAction*>(QStringLiteral("tabGroup.menu.") + QString::fromLatin1(name));
+		const bool run = action && action->isEnabled();
+		if (run)
+			action->trigger();
+		delete menu;
+		QApplication::processEvents();
+		return run;
 	}
 
 	// Counts the paint events of a widget.
@@ -61,6 +80,7 @@ public:
 		ADD_TEST(TST_sheetTabs::undoActivatesTab);
 		ADD_TEST(TST_sheetTabs::splitRepaints);
 		ADD_TEST(TST_sheetTabs::tabsRestored);
+		ADD_TEST(TST_sheetTabs::tabGroups);
 	}
 
 private:
@@ -99,9 +119,10 @@ private:
 		QApplication::processEvents();
 		TEST_ASSERT(tab2 && tab2 != &tab1 && &window.sheetView() == tab2);
 		TEST_COMPARE(tab2->objectName(), QStringLiteral("sheetView.2"));
-		QDockWidget* dock1 = UnitTest::Gui::find<QDockWidget>("sheetTab.1");
-		QDockWidget* dock2 = UnitTest::Gui::find<QDockWidget>("sheetTab.2");
-		TEST_ASSERT(dock1 && dock2 && window.sheetArea().tabifiedDockWidgets(dock1).contains(dock2));
+		// Plain document tabs (T-126): one group holds both views.
+		QTabWidget* group = window.centreArea().groupOf(&tab1);
+		TEST_ASSERT(group && group == window.centreArea().groupOf(tab2) && group->documentMode());
+		TEST_ASSERT(UnitTest::Gui::find<QWidget>("sheetTab.1") == nullptr);
 		TEST_ASSERT(session.context().block == root && session.context().sheet == second);
 		TEST_ASSERT(session.context().selection.empty());
 		TEST_ASSERT(session.isEnabled(QStringLiteral("view.closeTab")));
@@ -227,15 +248,15 @@ private:
 		SheetView* right = &window.sheetView();
 		TEST_ASSERT(right != left);
 		TEST_ASSERT(right->block() == left->block() && right->sheet() == left->sheet());
-		QDockWidget* leftDock = UnitTest::Gui::find<QDockWidget>("sheetTab.1");
-		QDockWidget* rightDock = UnitTest::Gui::find<QDockWidget>("sheetTab.2");
-		TEST_ASSERT(leftDock && rightDock && !window.sheetArea().tabifiedDockWidgets(leftDock).contains(rightDock));
+		QTabWidget* leftGroup = window.centreArea().groupOf(left);
+		QTabWidget* rightGroup = window.centreArea().groupOf(right);
+		TEST_ASSERT(leftGroup && rightGroup && leftGroup != rightGroup);
 		TEST_ASSERT(left->isVisible() && right->isVisible());
 		const QPoint leftAt = left->mapTo(&window, QPoint(0, 0));
 		const QPoint rightAt = right->mapTo(&window, QPoint(0, 0));
 		TEST_ASSERT_M(leftAt.x() + left->width() <= rightAt.x(), "side by side");
 		TEST_COMPARE(leftAt.y(), rightAt.y());
-		TEST_ASSERT_M(left->width() > 100 && right->width() > 100 && left->height() > 100, QStringLiteral("sizes %1x%2 %3x%4 area %5x%6").arg(left->width()).arg(left->height()).arg(right->width()).arg(right->height()).arg(window.sheetArea().width()).arg(window.sheetArea().height()).toStdString());
+		TEST_ASSERT_M(left->width() > 100 && right->width() > 100 && left->height() > 100, QStringLiteral("sizes %1x%2 %3x%4 area %5x%6").arg(left->width()).arg(left->height()).arg(right->width()).arg(right->height()).arg(window.centreArea().width()).arg(window.centreArea().height()).toStdString());
 
 		// Both views repaint on every frame.
 		PaintCounter leftPaints;
@@ -285,6 +306,76 @@ private:
 		TEST_ASSERT(window.sheetViews().size() == 2);
 		TEST_ASSERT(window.sheetViews().front()->sheet() == first);
 		TEST_ASSERT(window.sheetView().sheet() == second && window.session().context().sheet == second);
+	}
+
+	TEST_FUNCTION(tabGroups)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace SheetTabsTestHelpers;
+
+		MainWindow window;
+		ProjectSession& session = window.session();
+		session.setThreaded(false);
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", QStringLiteral(":/examples/latch.csim") } }).ok);
+		CentreArea& area = window.centreArea();
+		TEST_COMPARE(area.objectName(), QStringLiteral("centreArea"));
+		TEST_ASSERT(area.groups().size() == 1);
+		QTabWidget* first = area.groups().front();
+		TEST_ASSERT(first->documentMode() && first->tabsClosable() && first->isMovable());
+		TEST_ASSERT(first->objectName().startsWith(QStringLiteral("tabGroup.")));
+		SheetView* top = &window.sheetView();
+		TEST_ASSERT(!area.isClosable(top));	// the last view stays
+		TEST_ASSERT(!menuAction(area, top, "close"));
+		TEST_ASSERT(!menuAction(area, top, "moveToOther"));	// one group
+
+		// view.splitDown: a new group below.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.splitDown")).ok);
+		QApplication::processEvents();
+		SheetView* bottom = &window.sheetView();
+		TEST_ASSERT(bottom != top && area.groups().size() == 2);
+		TEST_ASSERT(area.groupOf(bottom) != area.groupOf(top));
+		TEST_ASSERT_M(top->mapTo(&window, QPoint(0, 0)).y() + top->height() <= bottom->mapTo(&window, QPoint(0, 0)).y(), "one below the other");
+		TEST_ASSERT(area.isClosable(top) && area.isClosable(bottom));
+
+		// Split right from the bottom group's menu: the bottom row gets a splitter of its own.
+		TEST_ASSERT(menuAction(area, bottom, "splitRight"));
+		SheetView* right = &window.sheetView();
+		TEST_ASSERT(right != bottom && area.groups().size() == 3 && window.sheetViews().size() == 3);
+		TEST_ASSERT(area.groups()[1] == area.groupOf(bottom) && area.groups()[2] == area.groupOf(right));
+		const QPoint bottomAt = bottom->mapTo(&window, QPoint(0, 0));
+		const QPoint rightAt = right->mapTo(&window, QPoint(0, 0));
+		TEST_ASSERT_M(bottomAt.x() + bottom->width() <= rightAt.x() && bottomAt.y() == rightAt.y(), "side by side below");
+
+		// Move to the other group: the right view goes to the next group (cyclic: the first); its group goes.
+		TEST_ASSERT(menuAction(area, right, "moveToOther"));
+		TEST_ASSERT(area.groups().size() == 2 && area.groupOf(right) == area.groupOf(top));
+		TEST_ASSERT(area.pages(area.groupOf(top)).size() == 2);
+		TEST_ASSERT(&window.sheetView() == right);
+
+		// Close others in the top group: top goes, right stays. Close on the bottom view: its group collapses.
+		TEST_ASSERT(menuAction(area, right, "closeOthers"));
+		TEST_ASSERT(window.sheetViews().size() == 2 && area.pages(area.groupOf(right)).size() == 1);
+		TEST_ASSERT(menuAction(area, bottom, "close"));
+		TEST_ASSERT(window.sheetViews().size() == 1 && area.groups().size() == 1);
+		TEST_ASSERT(&window.sheetView() == right && area.groupOf(right) != nullptr);
+		QSplitter* rootSplitter = UnitTest::Gui::find<QSplitter>("centreArea.splitter");
+		TEST_ASSERT(rootSplitter && rootSplitter->count() == 1 && rootSplitter->widget(0) == area.groupOf(right));
+
+		// addCentreTab (for editors): a page in the current view's group, made current. Split down moves it (it is not a
+		// view); Close removes it and its group.
+		QLabel* page = new QLabel(QStringLiteral("editor"));
+		QPointer<QLabel> watch(page);
+		window.addCentreTab(page, QStringLiteral("Editor"));
+		QTabWidget* group = area.groupOf(page);
+		TEST_ASSERT(group == area.groupOf(right) && group->currentWidget() == page);
+		TEST_COMPARE(group->tabText(group->indexOf(page)), QStringLiteral("Editor"));
+		TEST_ASSERT(menuAction(area, page, "splitDown"));
+		TEST_ASSERT(area.groups().size() == 2 && area.groupOf(page) != area.groupOf(right));
+		TEST_ASSERT(menuAction(area, page, "close"));
+		QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+		TEST_ASSERT(watch.isNull() && area.groups().size() == 1 && window.sheetViews().size() == 1);
 	}
 };
 TEST_INSTANTIATE(TST_sheetTabs);

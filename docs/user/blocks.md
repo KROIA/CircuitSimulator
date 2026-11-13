@@ -127,7 +127,9 @@ If a block no longer declares a parameter, instances keep their old value for it
 
 Sheets open in tabs in the middle of the window. Each tab keeps its own position, zoom and selection.
 
-- **View → Window → Split** opens the current sheet in a second view beside the current one. The views can show different sheets or different instances of the same block.
+- **View → Window → Split** opens the current sheet in a second view beside the current one, **Split Down** in a second view below it. Each split adds a new tab group; the views can show different sheets or different instances of the same block.
+- Right-click a tab for its menu: **Close**, **Close Others** (the other tabs of the group), **Split Right**, **Split Down** and **Move to Other Group**. Drag a tab sideways to change the order within its group.
+- When the last tab of a group closes, the group goes and the others take its space.
 - **View → Window → Close Tab** (Ctrl+F4) closes the current tab. The last tab stays.
 - Undo and redo bring the tab of the changed sheet to the front.
 - The open tabs are saved with the project's settings and come back when you open the project again.
@@ -146,7 +148,7 @@ Double-click (or press Enter on) an entry to open it. A "where used" entry opens
 - **Double-click** a block instance to go into it. This works in edit mode and while simulating.
 - In edit mode, changes inside an instance change the block itself, and so every instance of it.
 - **Up One Level** (PageUp or Alt+Up) or **Esc** goes back out. Esc first cancels the current action and clears the selection; the next Esc goes up.
-- **Down One Level** (PageDown) goes into the selected block instance. With no block instance selected, it goes back into the block you last came up from, one level per key press.
+- **Down One Level** (PageDown) goes into the selected block instance. With no block instance selected, it goes into the block instance under the mouse pointer (this also works while the simulation runs, where a click does not select). Otherwise it goes back into the block you last came up from, one level per key press.
 - **Back** (Alt+Left, or the mouse's Back button) and **Forward** (Alt+Right, or the mouse's Forward button) move through the places this view has shown. The mouse buttons work anywhere in the window, also while simulating.
 
 ### Breadcrumb
@@ -260,7 +262,7 @@ These changes make everyday drawing easier (they apply to all sheets, not only b
 | Key | Action |
 |---|---|
 | PageUp or Alt+Up | Up one level |
-| PageDown | Down one level: into the selected block, else back into the block you came up from |
+| PageDown | Down one level: into the selected block, else the block under the mouse, else back into the block you came up from |
 | Esc | cancel, clear the selection, then up one level |
 | Alt+Left / Alt+Right, mouse Back / Forward buttons | Back / Forward |
 | Ctrl+F | Find |

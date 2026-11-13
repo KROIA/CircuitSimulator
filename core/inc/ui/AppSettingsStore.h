@@ -173,6 +173,9 @@ namespace CircuitSimulator
 		struct Impl;
 		void addNavigation();
 		void load();
+		// A settings file of 0.3.0 (I-013) has no group "navigation" and keeps the keys of view.up, view.back and
+		// view.forward in "shortcuts": custom ones go to the navigation keys. The file gets the group with the next save.
+		void migrateNavigation();
 		void emitAll();
 		// Calls `changed` when the setting's value changes, except while loading, saving or switching.
 		void watch(QObject* setting, std::function<void()> changed);

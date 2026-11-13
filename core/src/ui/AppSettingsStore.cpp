@@ -475,8 +475,32 @@ namespace CircuitSimulator
 	void AppSettingsStore::load()
 	{
 		if (QFileInfo::exists(m->settings.getFilePath()))
+		{
 			m->settings.load();
+			migrateNavigation();
+		}
 		emitAll();
+	}
+
+	void AppSettingsStore::migrateNavigation()
+	{
+		QFile file(m->settings.getFilePath());
+		if (!file.open(QIODevice::ReadOnly))
+			return;
+		const QJsonObject content = QJsonDocument::fromJson(file.readAll()).object();
+		if (content.contains(QStringLiteral("navigation")))
+			return;
+		const QJsonObject old = content.value(QStringLiteral("shortcuts")).toObject();
+		for (const NavigationDefault& entry : navigationDefaults())
+		{
+			const QString id = QString::fromLatin1(entry.id);
+			const auto found = m->commands.find(id);
+			if (!old.contains(id) || found == m->commands.end())
+				continue;
+			const QKeySequence key = QKeySequence::fromString(old.value(id).toString(), QKeySequence::PortableText);
+			if (key != entry.key)
+				found->second.setting->setValue(QVariant::fromValue(key));	// the second key keeps its default
+		}
 	}
 
 	void AppSettingsStore::emitAll()

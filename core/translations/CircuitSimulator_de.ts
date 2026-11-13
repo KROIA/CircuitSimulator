@@ -386,6 +386,29 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::CentreArea</name>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Close Others</source>
+        <translation>Andere schließen</translation>
+    </message>
+    <message>
+        <source>Split Right</source>
+        <translation>Rechts teilen</translation>
+    </message>
+    <message>
+        <source>Split Down</source>
+        <translation>Unten teilen</translation>
+    </message>
+    <message>
+        <source>Move to Other Group</source>
+        <translation>In andere Gruppe verschieben</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::FileWorkflow</name>
     <message>
         <source>Recent</source>
@@ -2368,6 +2391,14 @@
         <translation>Teilen</translation>
     </message>
     <message>
+        <source>Opens the current sheet in a second view below the current one.</source>
+        <translation>Öffnet das aktuelle Blatt in einer zweiten Ansicht unter der aktuellen.</translation>
+    </message>
+    <message>
+        <source>Split Down</source>
+        <translation>Unten teilen</translation>
+    </message>
+    <message>
         <source>Closes the current sheet tab; the last one stays.</source>
         <translation>Schließt den aktuellen Blatt-Reiter; der letzte bleibt.</translation>
     </message>
@@ -2816,8 +2847,8 @@
         <translation>Text suchen</translation>
     </message>
     <message>
-        <source>Goes down one level: into the selected block instance, else back into the block the view last came up from.</source>
-        <translation>Geht eine Ebene nach unten: in die gewählte Blockinstanz, sonst zurück in den Block, aus dem die Ansicht zuletzt nach oben kam.</translation>
+        <source>Goes down one level: into the selected block instance, else the block instance under the mouse, else back into the block the view last came up from.</source>
+        <translation>Geht eine Ebene nach unten: in die gewählte Blockinstanz, sonst in die Blockinstanz unter der Maus, sonst zurück in den Block, aus dem die Ansicht zuletzt nach oben kam.</translation>
     </message>
 </context>
 <context>
