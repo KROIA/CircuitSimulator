@@ -1,8 +1,11 @@
 // @file main.cpp
 // @brief CircuitSimCli: command-line front end of the library (runs without a window). Parses the arguments and
 // hands them to runCli, which works through registry commands only. `--bench` measures compile, solve and step
-// times instead (T-021), `--bench-render` frame times of the sheet renderer (T-030); `--profile` writes an easy_profiler
-// capture of any run (profile build only).
+// times instead (T-021; `--generate-nested` a block hierarchy against the flat ladder, T-089), `--bench-render` frame
+// times of the sheet renderer (T-030; `--instance` the view of a block instance, T-089), `--bench-edit` the cost of
+// busNets() and block.fromSelection (T-089); `--profile` writes an easy_profiler capture of any run (profile build only).
+// The generated circuits are in BenchGenerators.h.
+#include "BenchGenerators.h"
 #include "CircuitSimulator.h"
 #include "CommandLineParser.h"
 #include <QGuiApplication>
@@ -18,6 +21,7 @@
 namespace
 {
 	using namespace CircuitSimulator;
+	using namespace CircuitSimulator::Bench;
 
 	// The value of `--name`; commas split values, so they are joined back for paths.
 	QString value(const CommandLineParser::ArgumentList& arguments, const char* name)
@@ -37,77 +41,22 @@ namespace
 		return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 	}
 
-	// Id of a library part by its web-app type (as LibraryTestHelpers::stableId).
-	QUuid stableId(const char* name)
+	// Median, min and max of `values` (sorted in place) as "median (min - max)" with two decimals.
+	QString spread(std::vector<double>& values)
 	{
-		static const QUuid space("3ed3a733-e2bd-4102-930a-40a957c35297");
-		return QUuid::createUuidV5(space, QString::fromLatin1(name));
-	}
-
-	// `rungs` rungs between a 24 V rail (y 4) and a 0 V rail (y 20), fed by G1. Rung k: start button Sk with the
-	// self-holding contact of Kk in parallel, coil Kk, and lamp Hk switched by a second contact of Kk.
-	// `unlimitedSupply` (--bench-render, T-059) lifts G1's short-circuit limit (50 A) so that every rung stays live:
-	// from about 185 rungs the load would trip it and nothing would animate.
-	bool generateLadder(int rungs, Project& project, Diagnostic& error, bool unlimitedSupply = false)
-	{
-		Project library;
-		if (!loadProject(QStringLiteral(":/library/electrical-basics.csim"), library, error))
-			return false;
-		project.root = stableId("bench:ladder");
-		Definition root(Definition::Kind::Block, project.root);
-		root.name = { { "en", "Ladder" } };
-		const Id sheet = root.addSheet("Main");
-		std::map<QString, Id> devices;
-		const auto part = [&](const char* type, int x, int y, const QString& tag)
-		{
-			Definition definition = *library.definition(stableId(type));
-			if (unlimitedSupply)
-				for (ParameterDecl& parameter : definition.parameters)
-					if (parameter.key == Keys::kShortCircuitLimit)
-						parameter.defaultValue = 1e9;	// read-only: the instance cannot override it
-			project.addDefinition(definition);
-			Instance instance;
-			instance.definition = stableId(type);
-			instance.position = QPoint(x, y);
-			const Id id = root.addInstance(sheet, instance);
-			Id& device = devices[tag];
-			if (device == 0)
-				device = root.addDevice(tag);
-			root.setDevice(id, device);
-		};
-		const auto wire = [&](int x1, int y1, int x2, int y2) { root.addWire(sheet, { {}, { QPoint(x1, y1), QPoint(x2, y2) } }); };
-
-		const int right = 10 * rungs + 4;	// the lamp column of the last rung
-		part("supply", 2, 12, QStringLiteral("G1"));
-		wire(2, 10, 2, 4);
-		wire(2, 14, 2, 20);
-		wire(2, 4, right, 4);
-		wire(2, 20, right, 20);
-		for (int k = 0; k < rungs; ++k)
-		{
-			const int x = 8 + 10 * k;
-			const QString n = QString::number(k + 1);
-			part("pb_no", x, 8, "S" + n);
-			part("no", x + 3, 8, "K" + n);
-			part("coil", x, 14, "K" + n);
-			part("no", x + 6, 8, "K" + n);
-			part("lamp", x + 6, 14, "H" + n);
-			wire(x, 4, x, 6);
-			wire(x + 3, 4, x + 3, 6);
-			wire(x, 10, x + 3, 10);
-			wire(x, 10, x, 12);
-			wire(x, 16, x, 20);
-			wire(x + 6, 4, x + 6, 6);
-			wire(x + 6, 10, x + 6, 12);
-			wire(x + 6, 16, x + 6, 20);
-		}
-		project.addDefinition(root);
-		return true;
+		if (values.empty())
+			return QStringLiteral("-");
+		std::sort(values.begin(), values.end());
+		return QStringLiteral("%1 (%2 - %3)")
+			.arg(values[values.size() / 2], 0, 'f', 3)
+			.arg(values.front(), 0, 'f', 3)
+			.arg(values.back(), 0, 'f', 3);
 	}
 
 	// Compile, construct, cold solve, idle steps (nothing dirty) and toggle steps (S1 flips every step, so every
-	// step solves). steady_clock summary on stdout; the easy_profiler capture has the per-block detail.
-	int bench(const Project& project, const QString& name, int steps, QTextStream& out)
+	// step solves). steady_clock summary on stdout; the easy_profiler capture has the per-block detail. `prefix`: the
+	// notation of the block holding S1 and K1 ("A1/A1/" nested, T-089).
+	int bench(const Project& project, const QString& name, int steps, QTextStream& out, const QString& prefix = {})
 	{
 		Clock::time_point start = Clock::now();
 		const CompileResult compiled = compile(project, project.root);
@@ -118,7 +67,7 @@ namespace
 				out << diagnosticLine(diagnostic) << '\n';
 			return 1;
 		}
-		const SignalLookup button = signalFromText(project, project.root, QStringLiteral("S1.switchManual"));
+		const SignalLookup button = signalFromText(project, project.root, prefix + QStringLiteral("S1.switchManual"));
 		if (!button.ok())
 		{
 			out << diagnosticLine(button.diagnostics.front()) << '\n';
@@ -161,7 +110,7 @@ namespace
 		toggle.time = 0;
 		check.post(toggle);
 		check.advance(0.05);
-		const std::optional<SignalValue> latched = check.frame()->value(project, project.root, QStringLiteral("K1.output"));
+		const std::optional<SignalValue> latched = check.frame()->value(project, project.root, prefix + QStringLiteral("K1.output"));
 
 		const std::shared_ptr<const Frame> frame = simulation.frame();
 		const RuntimeModel& model = *compiled.model;
@@ -169,7 +118,7 @@ namespace
 			<< "  components " << model.components.size() << ", nodes " << model.nodes.size() << ", solver nodes "
 			<< frame->electrical->nodes.size() << ", segments " << model.segments.size() << ", elements "
 			<< frame->electrical->currents.size() << ", compile findings " << compiled.diagnostics.size() << '\n'
-			<< "  check          K1.output after S1 " << (latched ? valueText(*latched) : QStringLiteral("nothing")) << '\n'
+			<< "  check          " << prefix << "K1.output after " << prefix << "S1 " << (latched ? valueText(*latched) : QStringLiteral("nothing")) << '\n'
 			<< "  compile        " << compileMs << " ms\n"
 			<< "  construct      " << constructMs << " ms\n"
 			<< "  first step     " << firstStepMs << " ms (cold solve)\n"
@@ -192,15 +141,18 @@ namespace
 	// symbols, animation values kept in an AnimationState (updated per frame outside the timed paint, as
 	// SheetView::setFrame; its time is reported apart), grid and texts switched at the view's zoom thresholds (T-032).
 	// steady_clock ms per frame (painter begin to end) on stdout; the easy_profiler capture splits it per layer, under
-	// one block per scenario. `imagePath` (optional) receives the last frame.
-	int benchRender(const Project& project, const QString& name, int rungs, int frames, const QString& imagePath, QTextStream& out)
+	// one block per scenario. `imagePath` (optional) receives the last frame. With a `generated.path` (--instance, T-089)
+	// it draws the block's sheet as the view of that instance (its frame values and animation), the start buttons of
+	// both Panel instances pressed.
+	int benchRender(const Project& project, const Generated& generated, const QString& name, int rungs, int frames, const QString& imagePath,
+					QTextStream& out)
 	{
 		constexpr int kWidth = 1920;
 		constexpr int kHeight = 1080;
 		constexpr double kPixelsPerGrid = 20;
-		const Definition& block = *project.definition(project.root);
-		const Id sheetId = block.sheets().front().id();
-		const Sheet& sheet = block.sheets().front();
+		const Definition& block = *project.definition(generated.view);
+		const Id sheetId = generated.sheet;
+		const Sheet& sheet = *block.sheet(sheetId);
 
 		QRectF bounds = contentBounds(project, block, sheetId);
 		bounds.adjust(-2, -2, 2, 2);
@@ -214,18 +166,20 @@ namespace
 			return 1;
 		}
 		Simulation simulation(compiled.model);
-		for (int k = 1; k <= rungs; ++k)
-		{
-			const SignalLookup button = signalFromText(project, project.root, QStringLiteral("S%1.switchManual").arg(k));
-			if (!button.ok())
-				continue;
-			Stimulus press;
-			press.target = button.ref.path;
-			press.target.push_back(button.ref.instance);
-			press.action = button.ref.name;
-			press.kind = Stimulus::Kind::ToggleInput;
-			simulation.post(press);
-		}
+		const QStringList prefixes = generated.path.empty() ? QStringList{ QString() } : QStringList{ QStringLiteral("A1/"), QStringLiteral("A2/") };
+		for (const QString& prefix : prefixes)
+			for (int k = 1; k <= rungs; ++k)
+			{
+				const SignalLookup button = signalFromText(project, project.root, prefix + QStringLiteral("S%1.switchManual").arg(k));
+				if (!button.ok())
+					continue;
+				Stimulus press;
+				press.target = button.ref.path;
+				press.target.push_back(button.ref.instance);
+				press.action = button.ref.name;
+				press.kind = Stimulus::Kind::ToggleInput;
+				simulation.post(press);
+			}
 		simulation.advance(0.05);	// the presses latch the coils
 		const double simulationMs = msSince(start);
 
@@ -236,7 +190,7 @@ namespace
 		const auto draw = [&](const View& view, const Frame* frame)
 		{
 			const double scale = kPixelsPerGrid * view.zoom;
-			renderer.setFrame(frame);
+			renderer.setFrame(frame, generated.path);
 			renderer.setAnimation(frame ? &animation : nullptr);
 			renderer.setGridVisible(view.zoom >= SheetView::kGridMinZoom);
 			renderer.setTextsVisible(view.zoom >= SheetView::kTextMinZoom);
@@ -256,7 +210,7 @@ namespace
 		const double fitZoom = std::clamp(std::min(kWidth / bounds.width(), kHeight / bounds.height()) / kPixelsPerGrid,
 										  SheetView::kMinFitZoom, SheetView::kMaxZoom);	// as SheetView::fit
 
-		out << "render " << name << ", " << sheet.instances().size() << " parts, " << sheet.wires().size() << " wires, "
+		out << "render " << name << (generated.path.empty() ? "" : ", view of instance A1") << ", " << sheet.instances().size() << " parts, " << sheet.wires().size() << " wires, "
 			<< kWidth << "x" << kHeight << ", fit zoom " << 100 * fitZoom << " %\n"
 			<< "  simulation setup " << simulationMs << " ms (not part of the frames)\n";
 		draw(centred(1), nullptr);	// warm-up: fonts and glyph caches
@@ -274,7 +228,7 @@ namespace
 					simulation.advance(Simulation::defaultStep);
 					frame = simulation.frame();
 					const Clock::time_point begin = Clock::now();
-					animation.update(project, block, {}, *frame);
+					animation.update(project, block, generated.path, *frame);
 					updateMs += msSince(begin);
 				}
 				ms.push_back(draw(viewOf(k), frame.get()));
@@ -307,6 +261,98 @@ namespace
 			out << "could not save " << imagePath << '\n';
 		return 0;
 	}
+
+	// Edit-side costs on the generated ladder plus a bus section of 10 fan-out pairs (T-089). ms per call as median
+	// (min - max) over `repeat` runs:
+	//   busNets cold: after a new stamp of the block, so computed again (T-081); warm: the cache hit each frame pays;
+	//   block.fromSelection on the first half of the rungs, split into the transaction's snapshot of the block (its first
+	//   edit()), the operation itself (edit/BlockOperations.h) and the commit (before/after pairs, port placements).
+	int benchEdit(Project project, const Generated& generated, const QString& name, int repeat, QTextStream& out)
+	{
+		addBusSection(project, generated, 10);
+		Definition& block = *project.definition(generated.view);
+		const Sheet& sheet = *block.sheet(generated.sheet);
+		std::vector<double> cold;
+		std::vector<double> warm;
+		std::size_t busWires = 0;
+		for (int k = 0; k < repeat; ++k)
+		{
+			block.renewStamp();
+			Clock::time_point start = Clock::now();
+			busWires = busNets(project, block)->wires.size();
+			cold.push_back(msSince(start));
+			start = Clock::now();
+			busNets(project, block);
+			warm.push_back(msSince(start));
+		}
+		out << "edit " << name << ", " << sheet.instances().size() << " parts, " << sheet.wires().size() << " wires, " << busWires << " bus wires\n"
+			<< "  busNets cold        " << spread(cold) << " ms\n"
+			<< "  busNets warm        " << spread(warm) << " ms\n";
+
+		// The selection: instances and wires of the rungs 1 .. rungs / 2 (every point at x 8 .. and above the bus section).
+		const int right = 8 + 10 * std::max(1, generated.rungs / 2);
+		const auto inside = [right](const QPoint& point) { return point.x() >= 8 && point.x() < right && point.y() <= 20; };
+		std::vector<Id> selection;
+		for (const Instance& instance : sheet.instances())
+			if (inside(instance.position))
+				selection.push_back(instance.id());
+		for (const Wire& wire : sheet.wires())
+			if (std::all_of(wire.points.begin(), wire.points.end(), inside))
+				selection.push_back(wire.id());
+		std::vector<Project> libraries(1);
+		Diagnostic error;
+		if (!loadProject(QStringLiteral(":/library/electrical-basics.csim"), libraries.front(), error))
+		{
+			out << diagnosticLine(error) << '\n';
+			return 1;
+		}
+		std::vector<double> snapshot;
+		std::vector<double> operation;
+		std::vector<double> commit;
+		for (int k = 0; k < repeat; ++k)
+		{
+			Project copy = project;
+			Transaction transaction(copy, QStringLiteral("bench"));
+			Clock::time_point start = Clock::now();
+			transaction.edit(generated.view);
+			snapshot.push_back(msSince(start));
+			start = Clock::now();
+			const Id created = createBlockFromSelection(transaction, generated.view, selection, QStringLiteral("Bench"), libraries);
+			operation.push_back(msSince(start));
+			if (created == 0)
+			{
+				out << "block.fromSelection refused: " << (transaction.refusal() ? diagnosticLine(*transaction.refusal()) : QStringLiteral("no reason")) << '\n';
+				return 1;
+			}
+			start = Clock::now();
+			const CommitResult result = transaction.commit();
+			commit.push_back(msSince(start));
+			if (!result.errors.empty())
+			{
+				out << "commit failed: " << diagnosticLine(result.errors.front()) << '\n';
+				return 1;
+			}
+		}
+		std::vector<double> total;
+		for (std::size_t k = 0; k < snapshot.size(); ++k)
+			total.push_back(snapshot[k] + operation[k] + commit[k]);
+		out << "  fromSelection      " << selection.size() << " elements selected\n"
+			<< "    snapshot         " << spread(snapshot) << " ms\n"
+			<< "    operation        " << spread(operation) << " ms\n"
+			<< "    commit           " << spread(commit) << " ms\n"
+			<< "    total            " << spread(total) << " ms (" << repeat << " runs)\n";
+		out.flush();
+		return 0;
+	}
+
+	// "3x4" -> {3, 4}; {0, 0} when it is not <depth>x<fanout> with both at least 1.
+	std::pair<int, int> depthAndFanout(const QString& text)
+	{
+		const QStringList parts = text.split(QLatin1Char('x'));
+		const int depth = parts.size() == 2 ? parts[0].toInt() : 0;
+		const int fanout = parts.size() == 2 ? parts[1].toInt() : 0;
+		return depth >= 1 && fanout >= 1 ? std::make_pair(depth, fanout) : std::make_pair(0, 0);
+	}
 }
 
 int main(int argc, char* argv[])
@@ -334,12 +380,16 @@ int main(int argc, char* argv[])
 	if (!watch.isEmpty())
 		options.watch = watch.split(',');
 	const int rungs = value(arguments, "generate").toInt();
+	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
-	if (options.project.isEmpty() && !((benchRun || renderRun) && rungs > 0))
+	const bool editRun = arguments.hasArgument("bench-edit");
+	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0)) || ((renderRun || editRun) && rungs > 0);
+	if (options.project.isEmpty() && !generatedRun)
 	{
 		std::cerr << "Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--profile <out.prof>]\n"
-					 "       CircuitSimCli --bench (--project <file> | --generate <rungs>) [--steps <n>] [--profile <out.prof>]\n"
-					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs>) [--frames <n>] [--image <png>] [--profile <out.prof>]\n"
+					 "       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
+					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance]) [--frames <n>] [--image <png>] [--profile <out.prof>]\n"
+					 "       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --version\n";
 		return 1;
 	}
@@ -349,19 +399,52 @@ int main(int argc, char* argv[])
 		CircuitSimulator::Profiler::start();
 	QTextStream out(stdout);
 	int exitCode = 0;
-	if (benchRun || renderRun)
+	if (benchRun || renderRun || editRun)
 	{
 		CircuitSimulator::Project project;
 		CircuitSimulator::Diagnostic error;
-		const bool loaded = rungs > 0 ? generateLadder(rungs, project, error, renderRun) : CircuitSimulator::loadProject(options.project, project, error);
-		const QString name = rungs > 0 ? QStringLiteral("ladder %1").arg(rungs) : options.project;
+		CircuitSimulator::Bench::Generated generated;
 		const QString steps = value(arguments, "steps");
-		const QString frames = value(arguments, "frames");
-		if (loaded && renderRun)
-			exitCode = benchRender(project, name, rungs, frames.isEmpty() ? 50 : std::max(1, frames.toInt()), value(arguments, "image"), out);
-		else if (loaded)
-			exitCode = bench(project, name, steps.isEmpty() ? 1000 : std::max(1, steps.toInt()), out);
+		const int stepCount = steps.isEmpty() ? 1000 : std::max(1, steps.toInt());
+		bool loaded = false;
+		QString name = options.project;
+		if (benchRun && depth > 0)
+		{
+			// The hierarchy, then the flat ladder of as many rungs (T-089).
+			loaded = CircuitSimulator::Bench::generateNested(depth, fanout, project, error, &generated);
+			if (loaded)
+			{
+				exitCode = bench(project, QStringLiteral("nested %1x%2 (%3 rungs)").arg(depth).arg(fanout).arg(generated.rungs), stepCount, out, generated.prefix);
+				CircuitSimulator::Project flat;
+				loaded = CircuitSimulator::Bench::generateLadder(generated.rungs, flat, error);
+				if (loaded && exitCode == 0)
+					exitCode = bench(flat, QStringLiteral("ladder %1").arg(generated.rungs), stepCount, out);
+			}
+		}
 		else
+		{
+			if (rungs > 0)
+			{
+				loaded = CircuitSimulator::Bench::generateLadder(rungs, project, error, renderRun, arguments.hasArgument("instance"), &generated);
+				name = QStringLiteral("ladder %1").arg(rungs);
+			}
+			else if ((loaded = CircuitSimulator::loadProject(options.project, project, error)))
+			{
+				const CircuitSimulator::Definition* root = project.definition(project.root);
+				loaded = root && !root->sheets().empty();
+				if (loaded)
+					generated = { project.root, root->sheets().front().id(), {}, {}, 0 };
+			}
+			const QString frames = value(arguments, "frames");
+			const QString repeat = value(arguments, "repeat");
+			if (loaded && renderRun)
+				exitCode = benchRender(project, generated, name, rungs, frames.isEmpty() ? 50 : std::max(1, frames.toInt()), value(arguments, "image"), out);
+			else if (loaded && editRun)
+				exitCode = benchEdit(project, generated, name, repeat.isEmpty() ? 20 : std::max(1, repeat.toInt()), out);
+			else if (loaded)
+				exitCode = bench(project, name, stepCount, out);
+		}
+		if (!loaded)
 		{
 			out << CircuitSimulator::diagnosticLine(error) << '\n';
 			exitCode = 1;

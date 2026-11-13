@@ -90,6 +90,7 @@ namespace CircuitSimulator
 			// instance's id); `instance` null = `definition` is the compiled root. Formulas read `scope`.
 			Scope resolve(const Definition& definition, const Instance* instance, const QUuid& enclosing, const InstancePath& path, const Scope& scope) const
 			{
+				CS_COMPILE_PROFILING_BLOCK("parameter resolution", CS_COLOR_STAGE_3);
 				Scope resolved;
 				for (const ParameterDecl& decl : definition.parameters)
 				{
@@ -753,6 +754,7 @@ namespace CircuitSimulator
 		// it; the nodes after them move up, and pins and segments are renumbered.
 		void mergeNodes(RuntimeModel& model, const std::vector<std::pair<int, int>>& merges)
 		{
+			CS_COMPILE_PROFILING_BLOCK("port merge", CS_COLOR_STAGE_2);
 			if (merges.empty())
 				return;
 			std::vector<int> parent(model.nodes.size());
