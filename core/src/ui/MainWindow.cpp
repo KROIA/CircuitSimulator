@@ -2,11 +2,17 @@
 // @brief MainWindow: window commands, panels, sheet tabs, ribbon on the action hub, session wiring, mode status and title.
 #include "ui/MainWindow.h"
 #include "ui/AboutDialog.h"
+#include "ui/AppearanceEditor.h"
 #include "ui/AppTheme.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/BlockNameDialog.h"
+#include "ui/BlockParametersDialog.h"
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
+#include "ui/FindBar.h"
 #include "ui/LibraryPanel.h"
+#include "ui/LibraryTools.h"
+#include "ui/ProjectNavigator.h"
 #include "ui/MessagesPanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
@@ -17,6 +23,7 @@
 #include "ui/Translations.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
+#include "model/Keys.h"
 #include "RibbonWidget.h"
 #include <QAbstractItemView>
 #include <QAction>
@@ -30,6 +37,7 @@
 #include <QToolBar>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <utility>
 
@@ -175,7 +183,18 @@ namespace CircuitSimulator
 		m_sheetArea->setWindowFlags(Qt::Widget);
 		m_sheetArea->setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks | QMainWindow::GroupedDragging);
 		m_sheetArea->setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
-		setCentralWidget(m_sheetArea);
+		// The find bar (T-087) sits above the sheet tabs.
+		QWidget* centre = new QWidget(this);
+		QVBoxLayout* centreLayout = new QVBoxLayout(centre);
+		centreLayout->setContentsMargins(0, 0, 0, 0);
+		centreLayout->setSpacing(0);
+		m_findBar = new FindBar(*m_session, centre);
+		m_findBar->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
+		connect(m_findBar, &FindBar::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });
+		connect(m_findBar, &FindBar::closed, this, [this]() { m_view->setFocus(Qt::OtherFocusReason); });
+		centreLayout->addWidget(m_findBar);
+		centreLayout->addWidget(m_sheetArea, 1);
+		setCentralWidget(centre);
 		connect(m_sheetArea, &QMainWindow::tabifiedDockWidgetActivated, this, [this](QDockWidget* dock) {
 			if (SheetView* view = qobject_cast<SheetView*>(dock->widget()))
 				setCurrentView(view);
@@ -193,6 +212,7 @@ namespace CircuitSimulator
 		delete messagesDock->widget();
 		m_messages = new MessagesPanel(*m_session, messagesDock);
 		m_messages->setView(m_view);
+		m_messages->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
 		messagesDock->setWidget(m_messages);
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
@@ -200,7 +220,7 @@ namespace CircuitSimulator
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
 		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() {	// fits the new sheets
 			for (SheetView* view : m_views)
-				view->setLocation(view->block(), view->sheet(), true);
+				view->setLocation(view->block(), view->sheet(), true, view->instancePath());
 		});
 		connect(m_files, &FileWorkflow::failed, this, &MainWindow::showFailure);
 		m_selectTool = std::make_unique<SelectTool>(*m_hub);
@@ -211,6 +231,9 @@ namespace CircuitSimulator
 		delete libraryDock->widget();
 		m_library = new LibraryPanel(*m_hub, libraryDock);
 		libraryDock->setWidget(m_library);
+		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the Library (T-074)
+		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
+		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
 		setUpActions();
 		createRibbon();
 		m_focusFrame = new FocusFrame(this);
@@ -228,8 +251,13 @@ namespace CircuitSimulator
 			followSession(id);	// before the mode: a replaced project has its views again
 			updateMode();		// pause, open
 		});
-		connect(m_session, &ProjectSession::locationChanged, this, [this](const QUuid& block, Id sheet) { showLocation(block, sheet); });
-		connect(m_session, &ProjectSession::documentChanged, this, [this]() { updateTabs(); });	// renamed blocks and sheets
+		connect(m_session, &ProjectSession::locationChanged, this,
+				[this](const QUuid& block, Id sheet, const InstancePath& path) { showLocation(block, sheet, path); });
+		connect(m_session, &ProjectSession::documentChanged, this, [this]() {
+			updateTabs();	// renamed blocks and sheets
+			closeAppearanceEditors(false);	// of deleted blocks
+			updateBlockTab();
+		});
 		connect(m_hub, &ActionHub::commandFailed, this, [this](const QString& id, const CommandResult& result) {
 			QAction* failed = m_hub->action(id);
 			showFailure(tr("%1 failed").arg(failed ? failed->text() : id), id, result);
@@ -256,6 +284,9 @@ namespace CircuitSimulator
 	MainWindow::~MainWindow()
 	{
 		disconnect(qApp, &QApplication::focusChanged, this, nullptr);
+		// A panel field losing the focus while its dock is deleted may still commit an edit (documentChanged); the
+		// window's views and tabs may be gone by then, so the window stops following the session here.
+		disconnect(m_session, nullptr, this, nullptr);
 		delete m_focusFrame;
 		m_focusFrame = nullptr;
 		for (SheetView* view : m_views)
@@ -307,12 +338,18 @@ namespace CircuitSimulator
 						 m_view->setZoom(m_view->zoom() / SheetView::kWheelFactor, QPointF(m_view->width(), m_view->height()) / 2);
 						 return success();
 					 });
+		registry.add({ QStringLiteral("view.find"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the find bar: tags, notations, definition and sheet names in all blocks.")), {},
+					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Find")), QKeySequence(Qt::CTRL | Qt::Key_F), iconPath("view.find") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 m_findBar->open();
+						 return success();
+					 });
 		// Sheet tabs (T-065).
 		registry.add({ QStringLiteral("view.split"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the current sheet in a second view beside the current one.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Split")), {}, iconPath("view.split") },
 					 [](const CommandContext& context) { return !context.project.root.isNull(); },
 					 [this](CommandContext&, const QVariantMap&) {
-						 SheetView* view = addView(m_view->block(), m_view->sheet(), m_view);
+						 SheetView* view = addView(m_view->block(), m_view->sheet(), m_view, m_view->instancePath());
 						 updateTabs();
 						 activateView(*view);
 						 return success();
@@ -389,17 +426,7 @@ namespace CircuitSimulator
 			{ "messages", QT_TRANSLATE_NOOP("Commands", "Messages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Messages panel; without `visible` it toggles.") }
 		};
 		for (const auto& [name, title, description] : panels)
-		{
-			QDockWidget* dock = m_panels.at(QString::fromLatin1(name));
-			const QString id = QStringLiteral("view.panel.") + QString::fromLatin1(name);
-			registry.add({ id, QString::fromLatin1(description),
-						   { { QStringLiteral("visible"), Type::Bool, false, QStringLiteral("default: the opposite of now") } }, anyMode,
-						   QString::fromLatin1(title), {}, iconPath(qPrintable(id)) },
-						 {}, [dock](CommandContext&, const QVariantMap& args) {
-							 dock->setVisible(args.value(QStringLiteral("visible"), dock->isHidden()).toBool());
-							 return success();
-						 });
-		}
+			addPanelCommand(name, title, description);
 
 		registry.add({ QStringLiteral("tool.select"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Selects and moves parts and wires.")), {}, CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Select")),
 					   QKeySequence(Qt::Key_V), iconPath("tool.select") },
@@ -478,6 +505,36 @@ namespace CircuitSimulator
 						 return success();
 					 });
 
+		BlockParametersDialog::addCommand(*m_session, this);	// T-078
+		// Blocks (T-077): the appearance editor as a centre tab.
+		registry.add({ QStringLiteral("dialog.blockAppearance"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the appearance editor of a block (default: the current one) as a tab: pins, size, title, description and image.")),
+					   { { QStringLiteral("definition"), Type::Text, false, QStringLiteral("block definition id or English name; default: the current block") } },
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Appearance")), {}, iconPath("dialog.blockAppearance") },
+					 [](const CommandContext& context) { return !context.project.root.isNull(); },
+					 [this](CommandContext& context, const QVariantMap& args) {
+						 const QString text = args.value(QStringLiteral("definition")).toString();
+						 const Definition* definition = args.contains(QStringLiteral("definition")) ? context.project.definition(QUuid::fromString(text))
+																									: context.project.definition(context.block);
+						 if (!definition)
+							 for (const auto& entry : context.project.definitions())
+								 if (localized(entry.second.name, QStringLiteral("en")) == text)
+									 definition = &entry.second;
+						 const QString shown = definition ? definition->id().toString(QUuid::WithoutBraces) : text;
+						 CommandResult refused;
+						 refused.ok = false;
+						 if (!definition)
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.unknownDefinition"), { shown }, {}, Diagnostic::Source::Command });
+						 else if (definition->kind() != Definition::Kind::Block)
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notBlock"), { shown }, {}, Diagnostic::Source::Command });
+						 else if (definition->id() == context.project.root)
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.rootDefinition"), { shown }, {}, Diagnostic::Source::Command });
+						 if (!refused.diagnostics.empty())
+							 return refused;
+						 openAppearanceEditor(definition->id());
+						 return success();
+					 });
+
 		registry.add({ QStringLiteral("help.about"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the version and the licences.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "About")), {},
 					   iconPath("help.about") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
@@ -485,6 +542,142 @@ namespace CircuitSimulator
 						 about.exec();
 						 return success();
 					 });
+	}
+
+	void MainWindow::addPanelCommand(const char* name, const char* title, const char* description)
+	{
+		// English source texts, marked for translation by the caller (QT_TRANSLATE_NOOP "Commands").
+		QDockWidget* dock = m_panels.at(QString::fromLatin1(name));
+		const QString id = QStringLiteral("view.panel.") + QString::fromLatin1(name);
+		m_session->registry().add({ id, QString::fromLatin1(description),
+									{ { QStringLiteral("visible"), Type::Bool, false, QStringLiteral("default: the opposite of now") } },
+									CommandFlag::EditMode | CommandFlag::SimulationMode, QString::fromLatin1(title), {}, iconPath(qPrintable(id)) },
+								  {}, [dock](CommandContext&, const QVariantMap& args) {
+									  dock->setVisible(args.value(QStringLiteral("visible"), dock->isHidden()).toBool());
+									  if (dock->isVisible())
+										  dock->raise();	// a tabbed panel comes to the front
+									  return success();
+								  });
+	}
+
+	void MainWindow::setUpBlockActions()
+	{
+		// "Block <n>": the lowest n no definition has as its English name (as block.fromSelection names a block).
+		const auto freeBlockName = [this]() {
+			const auto& all = m_session->context().project.definitions();
+			for (int number = 1;; ++number)
+			{
+				const QString name = QStringLiteral("Block %1").arg(number);
+				if (std::none_of(all.begin(), all.end(), [&name](const auto& entry) { return localized(entry.second.name, QStringLiteral("en")) == name; }))
+					return name;
+			}
+		};
+		// The name first; Esc or Cancel changes nothing.
+		m_hub->setHandler(QStringLiteral("block.fromSelection"), [this, freeBlockName](bool) {
+			const QString name = BlockNameDialog::ask(this, tr("Create Block from Selection"), freeBlockName());
+			if (!name.isEmpty())
+				m_hub->run(QStringLiteral("block.fromSelection"), { { "name", name } });
+		});
+		// A new block opens in the current view (it has no instance yet).
+		m_hub->setHandler(QStringLiteral("block.new"), [this, freeBlockName](bool) {
+			const QString name = BlockNameDialog::ask(this, tr("New Block"), freeBlockName());
+			if (name.isEmpty())
+				return;
+			const CommandResult result = m_hub->run(QStringLiteral("block.new"), { { "name", name } });
+			const Definition* block = result.ok ? m_session->context().project.definition(QUuid::fromString(result.data.toString())) : nullptr;
+			if (block && !block->sheets().empty())
+				showLocation(block->id(), block->sheets().front().id());
+		});
+		// A new sheet shows at once.
+		m_hub->setHandler(QStringLiteral("sheet.add"), [this](bool) {
+			const CommandResult result = m_hub->run(QStringLiteral("sheet.add"));
+			if (!result.ok)
+				return;
+			const CommandContext& context = m_session->context();
+			showLocation(context.block, Id(result.data.toULongLong()), context.instancePath);
+		});
+		m_hub->setEnabledCondition(QStringLiteral("dialog.blockAppearance"), [this]() { return m_ribbon && m_blockTab && m_ribbon->isTabVisible(m_blockTab); });
+		// Lock (T-085): one toggle button for the shown block; checked while it is locked, unchecking runs block.unlock.
+		m_hub->setEnabledCondition(QStringLiteral("block.lock"), [this]() { return m_ribbon && m_blockTab && m_ribbon->isTabVisible(m_blockTab); });
+		m_hub->setCheckedState(QStringLiteral("block.lock"), [this]() {
+			const Definition* block = m_view ? m_session->context().project.definition(m_view->block()) : nullptr;
+			return block && block->locked;
+		});
+		m_hub->setHandler(QStringLiteral("block.lock"), [this](bool locked) { m_hub->run(locked ? QStringLiteral("block.lock") : QStringLiteral("block.unlock")); });
+	}
+
+	void MainWindow::updateBlockTab()
+	{
+		if (!m_blockTab || !m_view || !m_hub)
+			return;
+		const Project* project = m_view->project();
+		const Definition* block = project ? project->definition(m_view->block()) : nullptr;
+		const bool visible = !m_session->context().simulating() && block && block->kind() == Definition::Kind::Block && block->id() != project->root;
+		if (m_ribbon->isTabVisible(m_blockTab) != visible)
+		{
+			m_ribbon->setTabVisible(m_blockTab, visible);
+			m_hub->refresh();
+		}
+	}
+
+	AppearanceEditor* MainWindow::appearanceEditor(const QUuid& definition) const
+	{
+		const auto found = m_appearanceTabs.find(definition);
+		return found != m_appearanceTabs.end() && found->second ? qobject_cast<AppearanceEditor*>(found->second->widget()) : nullptr;
+	}
+
+	AppearanceEditor* MainWindow::openAppearanceEditor(const QUuid& definition)
+	{
+		const Project& project = m_session->context().project;
+		const Definition* block = project.definition(definition);
+		if (!block || block->kind() != Definition::Kind::Block || definition == project.root)
+			return nullptr;
+		AppearanceEditor* editor = appearanceEditor(definition);
+		QDockWidget* dock = editor ? qobject_cast<QDockWidget*>(editor->parentWidget()) : nullptr;
+		if (!dock)
+		{
+			// A centre tab beside the sheet tabs; its close button deletes it.
+			dock = new QDockWidget(m_sheetArea);
+			dock->setObjectName(QStringLiteral("appearanceTab.") + definition.toString(QUuid::WithoutBraces));
+			dock->setAttribute(Qt::WA_DeleteOnClose);
+			dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
+			editor = new AppearanceEditor(*m_hub, definition, dock);
+			dock->setWidget(editor);
+			if (m_theme)
+				editor->setTheme(m_theme->kind());
+			QDockWidget* beside = dockOf(m_view);
+			if (beside && !beside->isFloating() && m_sheetArea->dockWidgetArea(beside) != Qt::NoDockWidgetArea)
+				m_sheetArea->tabifyDockWidget(beside, dock);
+			else
+				m_sheetArea->addDockWidget(Qt::TopDockWidgetArea, dock);
+			m_appearanceTabs[definition] = dock;
+			updateTabs();	// its title
+		}
+		dock->show();
+		dock->raise();
+		return editor;
+	}
+
+	void MainWindow::closeAppearanceEditors(bool all)
+	{
+		const Project& project = m_session->context().project;
+		for (auto entry = m_appearanceTabs.begin(); entry != m_appearanceTabs.end();)
+		{
+			QDockWidget* dock = entry->second;
+			const Definition* block = project.definition(entry->first);
+			if (dock && !all && block && block->kind() == Definition::Kind::Block)
+			{
+				++entry;
+				continue;
+			}
+			if (dock)
+			{
+				m_sheetArea->removeDockWidget(dock);
+				dock->hide();
+				dock->deleteLater();
+			}
+			entry = m_appearanceTabs.erase(entry);
+		}
 	}
 
 	void MainWindow::setUpActions()
@@ -519,6 +712,7 @@ namespace CircuitSimulator
 			});
 		});
 		m_hub->setEnabledCondition(QStringLiteral("erc.run"), projectOpen);
+		setUpBlockActions();
 		m_hub->setHandler(QStringLiteral("erc.run"), [this](bool) { check(); });
 		// Pause is a toggle; only a threaded run can run on (sim.notThreaded).
 		m_hub->setEnabledCondition(QStringLiteral("sim.pause"), [runner]() { return runner() && runner()->threaded(); });
@@ -558,6 +752,10 @@ namespace CircuitSimulator
 		m_starDelta->setObjectName("file.example.stardelta");
 		m_starDelta->setToolTip(tr("Open the example: star-delta starter"));
 		connect(m_starDelta, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/stardelta.csim")); });
+		m_nested = new QAction(example, tr("Nested blocks"), this);
+		m_nested->setObjectName("file.example.nested");
+		m_nested->setToolTip(tr("Open the example: two delayed lights from one nested block with different delays"));
+		connect(m_nested, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/nested.csim")); });
 	}
 
 	void MainWindow::createRibbon()
@@ -581,7 +779,7 @@ namespace CircuitSimulator
 		recent->setPopupMode(QToolButton::InstantPopup);
 		addButtons(project, { "file.save", "file.saveAs", "file.close" });
 		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
-		for (QAction* example : { m_latch, m_starDelta })
+		for (QAction* example : { m_latch, m_starDelta, m_nested })
 			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());
 		addButtons(new RibbonButtonGroup(tr("Settings"), file), { "dialog.projectSettings", "dialog.settings" });
 		addButtons(new RibbonButtonGroup(tr("Help"), file), { "help.about" });
@@ -591,6 +789,7 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("History"), m_homeTab), { "edit.undo", "edit.redo" });
 		addButtons(new RibbonButtonGroup(tr("Tools"), m_homeTab), { "tool.select", "tool.wire", "tool.bind" });
 		addButtons(new RibbonButtonGroup(tr("Arrange"), m_homeTab), { "edit.rotate", "edit.mirror" });
+		addButtons(new RibbonButtonGroup(tr("Find"), m_homeTab), { "view.find" });
 
 		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));	// the standard library's parts, one group per category
 		RibbonButtonGroup* recentParts = new RibbonButtonGroup(tr("Recently used"), m_insertTab);
@@ -603,19 +802,36 @@ namespace CircuitSimulator
 		}
 		RibbonButtonGroup* parts = nullptr;
 		QString category;
+		// The Port parts go to the group "Block": in, out, bidirectional (T-077).
+		std::vector<std::pair<int, QAction*>> ports;
+		const Project* library = m_session->context().libraries.empty() ? nullptr : &m_session->context().libraries.front();
 		for (const PlaceTool::PartAction& part : m_partActions)
 		{
+			const Definition* definition = library ? library->definition(QUuid::fromString(part.action->objectName().mid(int(qstrlen("tool.place."))))) : nullptr;
+			if (definition && definition->behaviour == Keys::kPort)
+			{
+				const ParameterDecl* direction = definition->parameter(Keys::kDirection);
+				const QString* value = direction ? std::get_if<QString>(&direction->defaultValue) : nullptr;
+				ports.emplace_back(!value ? 3 : *value == Keys::kIn ? 0 : *value == Keys::kOut ? 1 : 2, part.action);
+				continue;
+			}
 			if (!parts || part.category != category)
 				parts = new RibbonButtonGroup(part.category, m_insertTab);
 			category = part.category;
 			(new RibbonButton(part.action, parts))->setObjectName(QStringLiteral("ribbon.") + part.action->objectName());
 		}
+		std::stable_sort(ports.begin(), ports.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+		RibbonButtonGroup* blocks = new RibbonButtonGroup(tr("Block"), m_insertTab);
+		addButtons(blocks, { "block.new" });
+		for (const auto& port : ports)
+			(new RibbonButton(port.second, blocks))->setObjectName(QStringLiteral("ribbon.") + port.second->objectName());
+		addButtons(new RibbonButtonGroup(tr("Sheet"), m_insertTab), { "sheet.add" });
 
 		RibbonTab* view = addTab(QStringLiteral("view"), tr("View"));
 		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.zoomIn", "view.zoomOut" });
 		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
 		addButtons(new RibbonButtonGroup(tr("Window"), view), { "view.split", "view.closeTab" });
-		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.properties", "view.panel.messages" });
+		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
 		RibbonButtonGroup* run = new RibbonButtonGroup(tr("Run"), m_simulationTab);
@@ -629,6 +845,20 @@ namespace CircuitSimulator
 		for (const char* id : { "view.toggleFlow", "view.toggleLegend" })
 			if (QAction* action = m_hub->action(QString::fromLatin1(id)))
 				(new RibbonButton(action, overlays))->setObjectName(QStringLiteral("ribbon.simulation.") + QString::fromLatin1(id));
+
+		// Tools (T-083): Library group: open (a second process), export, update (LibraryTools: the dialog first, T-084).
+		RibbonTab* tools = addTab(QStringLiteral("tools"), tr("Tools"));
+		RibbonButtonGroup* libraryGroup = new RibbonButtonGroup(tr("Library"), tools);
+		new LibraryTools(*m_hub, this);
+		addButtons(libraryGroup, { "library.open", "library.export", "library.update" });
+
+		// Block (T-077): only while a block below the root is shown (updateBlockTab): Appearance, Parameters (T-078) and
+		// the Lock toggle (T-085).
+		m_blockTab = addTab(QStringLiteral("block"), tr("Block"));
+		RibbonButtonGroup* block = new RibbonButtonGroup(tr("Block"), m_blockTab);
+		addButtons(block, { "dialog.blockAppearance", "dialog.blockParameters", "block.lock" });
+		m_ribbon->setTabVisible(m_blockTab, false);
+		updateBlockTab();
 	}
 
 	void MainWindow::setUpThemes()
@@ -656,6 +886,9 @@ namespace CircuitSimulator
 			m_focusFrame->setColour(Theme::get(kind).sel);
 			if (m_library)
 				m_library->setTheme(kind);	// part thumbnails in the new theme
+			for (const auto& entry : m_appearanceTabs)
+				if (AppearanceEditor* editor = entry.second ? qobject_cast<AppearanceEditor*>(entry.second->widget()) : nullptr)
+					editor->setTheme(kind);
 			if (!m_session->context().libraries.empty())
 				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
 			const QPalette colours = AppTheme::palette(kind);
@@ -707,7 +940,8 @@ namespace CircuitSimulator
 
 	std::vector<QWidget*> MainWindow::panes() const
 	{
-		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_view, m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("messages")) };
+		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_view, m_panels.at(QStringLiteral("properties")),
+				 m_panels.at(QStringLiteral("messages")) };
 	}
 
 	QWidget* MainWindow::paneOf(const QWidget* widget) const
@@ -819,7 +1053,7 @@ namespace CircuitSimulator
 		const CommandResult result = m_hub->run(QStringLiteral("erc.run"));
 		if (!result.ok)
 			return;
-		m_messages->setCheckResults(result.diagnostics);
+		m_messages->setCheckResults(result.diagnostics, m_session->context().block);	// erc.run checks the current block
 		if (result.diagnostics.empty())
 			statusBar()->showMessage(tr("Check: no problems found."), kMessageTimeout);
 		else
@@ -845,10 +1079,12 @@ namespace CircuitSimulator
 		const bool canOpen = m_session->isEnabled(QStringLiteral("file.open"));
 		m_latch->setEnabled(canOpen);
 		m_starDelta->setEnabled(canOpen);
+		m_nested->setEnabled(canOpen);
 		m_ribbon->setTabVisible(m_homeTab, !simulating);
 		m_ribbon->setTabVisible(m_insertTab, !simulating);
 		if (simulating)
 			m_ribbon->setCurrentTab(m_simulationTab);
+		updateBlockTab();
 	}
 
 	void MainWindow::showFailure(const QString& what, const QString& command, const CommandResult& result)
@@ -856,6 +1092,16 @@ namespace CircuitSimulator
 		m_messages->addFailure(command, result);
 		const QString first = result.diagnostics.empty() ? QString() : MessagesPanel::messageText(result.diagnostics.front());
 		statusBar()->showMessage(first.isEmpty() ? what : what + QStringLiteral(": ") + first, kMessageTimeout);
+	}
+
+	void MainWindow::showLockRefusal(const Diagnostic& diagnostic)
+	{
+		CommandResult result;
+		result.ok = false;
+		result.diagnostics.push_back(diagnostic);
+		const QString id = QStringLiteral("view.open");
+		QAction* open = m_hub ? m_hub->action(id) : nullptr;
+		showFailure(tr("%1 failed").arg(open ? open->text() : id), id, result);
 	}
 
 	void MainWindow::showProperties()
@@ -873,7 +1119,7 @@ namespace CircuitSimulator
 		dock->raise();
 	}
 
-	SheetView* MainWindow::addView(const QUuid& block, Id sheet, SheetView* splitFrom)
+	SheetView* MainWindow::addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path)
 	{
 		const int number = m_nextViewNumber++;
 		QDockWidget* dock = new QDockWidget(m_sheetArea);
@@ -883,14 +1129,13 @@ namespace CircuitSimulator
 		view->setCurrent(false);	// setCurrentView decides
 		view->setSession(m_session);
 		if (!block.isNull())
-			view->setLocation(block, sheet, true);
+			view->setLocation(block, sheet, true, path);
 		dock->setWidget(view);
 		if (m_theme)
 			view->setTheme(m_theme->kind());
 		if (m_selectTool)
 			view->setTool(m_session->context().simulating() ? static_cast<SheetTool*>(m_operateTool.get()) : m_selectTool.get());
-		if (const SimulationRunner* runner = m_session->context().runner.get())
-			view->setFrame(runner->frame());
+		view->refreshFrame();	// the frame at its instance path while simulating
 
 		// Tabbed with the current view; a split goes beside it (splitDockWidget would tab it into a tabbed group).
 		if (m_views.empty() || !m_view)
@@ -915,6 +1160,11 @@ namespace CircuitSimulator
 			setCurrentView(view);
 			showProperties();
 		});
+		connect(view, &SheetView::locationMoved, this, [this]() {	// pushed into or out of a block (T-070)
+			updateTabs();
+			updateBlockTab();
+		});
+		connect(view, &SheetView::openRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });	// T-085
 		connect(view, &SheetView::statusHintChanged, this, [this, view]() {
 			if (view == m_view && m_status)
 				m_status->setBindMode(&view->tool() == m_bindTool.get());
@@ -971,6 +1221,7 @@ namespace CircuitSimulator
 			m_messages->setView(view);
 		if (m_hub)
 			m_hub->refresh();
+		updateBlockTab();
 		updateFocusFrame();
 	}
 
@@ -985,18 +1236,38 @@ namespace CircuitSimulator
 		view.setFocus(Qt::OtherFocusReason);
 	}
 
-	SheetView* MainWindow::showLocation(const QUuid& block, Id sheet)
+	SheetView* MainWindow::showLocation(const QUuid& block, Id sheet, const InstancePath& path)
 	{
-		const auto shows = [&block, sheet](const SheetView* view) { return view->block() == block && view->sheet() == sheet; };
-		if (m_view && shows(m_view))
-			return m_view;
-		for (SheetView* view : m_views)
-			if (shows(view))
-			{
-				activateView(*view);
-				return view;
-			}
-		SheetView* view = addView(block, sheet, nullptr);
+		// A view at the same instance path first; else one of the same sheet moves to the path. A block below the root
+		// without a path is any instance of it (a new view takes the first, SheetView's instance chooser).
+		const bool anyPath = path.empty() && block != m_session->context().project.root;
+		// A locked block (T-085) is not opened; a view that shows it already (locked while shown) may come forward.
+		const Definition* target = m_session->context().project.definition(block);
+		if (target && target->locked && std::none_of(m_views.begin(), m_views.end(), [&block](const SheetView* view) { return view->block() == block; }))
+		{
+			showLockRefusal(SheetView::lockedRefusal(*target));
+			return nullptr;
+		}
+		for (const bool samePath : { true, false })
+		{
+			const auto shows = [&block, sheet, &path, samePath, anyPath](const SheetView* view) {
+				return view->block() == block && view->sheet() == sheet && (!samePath || anyPath || view->instancePath() == path);
+			};
+			SheetView* found = m_view && shows(m_view) ? m_view : nullptr;
+			for (SheetView* view : m_views)
+				if (!found && shows(view))
+					found = view;
+			if (!found)
+				continue;
+			if (!anyPath && found->instancePath() != path)
+				found->setLocation(block, sheet, false, path);
+			if (found == m_view)
+				m_session->setLocation(block, sheet, found->instancePath());
+			if (found != m_view)
+				activateView(*found);
+			return found;
+		}
+		SheetView* view = addView(block, sheet, nullptr, path);
 		updateTabs();
 		activateView(*view);
 		return view;
@@ -1026,7 +1297,10 @@ namespace CircuitSimulator
 		}
 		if (block->id() == project->root)
 			return name;
-		return tr("%1 / %2").arg(localized(block->name, uiLanguage()), name);
+		// Below the root the short instance path goes first ("A1/A3 Stage / Sheet 1").
+		const QString path = instancePathText(*project, view.instancePath());
+		const QString blockName = localized(block->name, uiLanguage());
+		return tr("%1 / %2").arg(path.isEmpty() ? blockName : path + QLatin1Char(' ') + blockName, name);
 	}
 
 	void MainWindow::updateTabs()
@@ -1041,6 +1315,9 @@ namespace CircuitSimulator
 				features |= QDockWidget::DockWidgetClosable;
 			dock->setFeatures(features);
 		}
+		for (const auto& [definition, dock] : m_appearanceTabs)
+			if (const Definition* block = dock && m_hub ? m_session->context().project.definition(definition) : nullptr)	// no hub: closing
+				dock->setWindowTitle(tr("Appearance: %1").arg(localized(block->name, uiLanguage())));
 		if (m_hub)
 			m_hub->refresh();
 	}
@@ -1056,22 +1333,26 @@ namespace CircuitSimulator
 			return;
 		}
 		// Undo and redo (later also view.open) move the session: show the place they moved to.
-		if (!context.block.isNull() && context.project.definition(context.block) && (m_view->block() != context.block || m_view->sheet() != context.sheet))
-			showLocation(context.block, context.sheet);
+		if (!context.block.isNull() && context.project.definition(context.block)
+			&& (m_view->block() != context.block || m_view->sheet() != context.sheet || m_view->instancePath() != context.instancePath))
+			showLocation(context.block, context.sheet, context.instancePath);
 	}
 
 	void MainWindow::resetViews()
 	{
 		saveTabs();	// of the project before
+		closeAppearanceEditors(true);
 		const CommandContext& context = m_session->context();
 		m_tabsProject = context.project.id;
 		// The first view goes to the new project's location before it becomes current (and writes it back).
 		SheetView* first = m_views.front();
-		first->setLocation(context.block, context.sheet, false);
+		first->setLocation(context.block, context.sheet, false, context.instancePath);
 		setCurrentView(first);
 		while (m_views.size() > 1)
 			closeView(m_views.back());
 		restoreTabs();
+		for (SheetView* view : m_views)
+			view->clearHistory();	// places of the project before
 		updateTabs();
 	}
 
@@ -1103,13 +1384,13 @@ namespace CircuitSimulator
 		{
 			const auto& [block, sheet] = open.tabs[index];
 			const Definition* definition = project.definition(block);
-			if (!definition || !definition->sheet(sheet))
-				continue;	// removed since
+			if (!definition || !definition->sheet(sheet) || definition->locked)
+				continue;	// removed or locked since
 			SheetView* view = m_view;
 			if (first)
 			{
 				m_view->setLocation(block, sheet, true);
-				m_session->setLocation(block, sheet);	// the current view's location
+				m_session->setLocation(block, sheet, m_view->instancePath());	// the current view's location
 				first = false;
 			}
 			else

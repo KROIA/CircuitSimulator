@@ -6,7 +6,9 @@
 #include "commands/ProjectSession.h"
 #include <QPointer>
 #include <QWidget>
+#include <functional>
 #include <map>
+#include <optional>
 #include <vector>
 
 class QTableWidget;
@@ -16,20 +18,23 @@ namespace CircuitSimulator
 {
 	class SheetView;
 
-	// Columns: severity, message (localized from the code and arguments), location (tags and element ids of the
-	// shown block), source. Rows come in three groups, shown in this order:
+	// Columns: severity, message (localized from the code and arguments), location (locationText: tags and element
+	// ids, below the root with the instance path and the definition's name, "A1/K2 (Light)"), source. Rows come in three groups, shown in this order:
 	//   check:   compile errors and ERC findings; replaced by setCheckResults (Simulation > Check), by the findings of a
 	//            successful sim.start (ERC warnings do not block, D1) and by the compile and ERC part of a failure;
 	//   runtime: the runtime log of the current simulation (events and raised conditions, not the clearing), read from
 	//            the session's frames (and the latest frame after every command); reset when a simulation starts;
 	//   command: failed commands and file diagnostics (addFailure); the newest kMaxCommandRows are kept.
 	// file.open, file.new and file.close clear all of them. The filter hides rows by category; the counts are over all rows, filtered or not.
-	// Activating a row (double-click, Enter) selects the first of its locations on the shown sheet
-	// (ProjectSession::setSelection; a device selects its first instance) and centres the view on it. A click on a row
-	// and the activation make the view pulse the location in its highlight colour (SheetView::attend, I-009).
+	// Activating a row (double-click, Enter) goes to the deepest of its locations that is an element of a block, the
+	// first among equals (T-075, T-086): the sheet that holds it, in the block at the location's instance path (a
+	// runtime or compile location inside a nested block, counted from the row's compiled root; the view's path when it
+	// shows that block already; else the root, or any instance through the view's instance chooser), through the locator (setLocator: the tab that shows it, else a new one). There it selects the
+	// element (ProjectSession::setSelection; a device selects its first instance) and centres the view on it. A click
+	// on a row pulses the location when the current view shows it, and so does the activation (SheetView::attend, I-009).
 	// Object names: "messages", the table "messages.table", the filter buttons "messages.filter.<compile|erc|runtime|
 	// command>" (checked = shown) and "messages.clear". Each row's first cell carries the code (Qt::UserRole) and the
-	// element it jumps to (kElementRole, 0 = none).
+	// element it jumps to (kElementRole, 0 = none), an id in the block of the jump.
 	class CIRCUIT_SIMULATOR_API MessagesPanel : public QWidget
 	{
 		Q_OBJECT
@@ -50,9 +55,14 @@ namespace CircuitSimulator
 
 		// The view a jump centres; without one a jump only selects.
 		void setView(SheetView* view);
+		// Shows a location (block, sheet, instance path; an empty path below the root: any instance) in a view and
+		// makes that view current (MainWindow::showLocation). Without it a jump stays on the shown sheet.
+		using Locator = std::function<SheetView*(const QUuid& block, Id sheet, const InstancePath& path)>;
+		void setLocator(Locator locator) { m_locator = std::move(locator); }
 
-		// Replaces the check group.
-		void setCheckResults(const std::vector<Diagnostic>& diagnostics);
+		// Replaces the check group; `root` is the block the diagnostics were compiled from (erc.run: the current block),
+		// null = the project's root. Their instance paths count from it.
+		void setCheckResults(const std::vector<Diagnostic>& diagnostics, const QUuid& root = {});
 		// A failed command: its compile and ERC diagnostics replace the check group (sim.start), the others are added
 		// to the command group; a failure without diagnostics adds one row "<command> failed".
 		void addFailure(const QString& command, const CommandResult& result);
@@ -65,9 +75,9 @@ namespace CircuitSimulator
 		bool categoryShown(Category category) const;
 		// Rows the filter lets through.
 		int shownRowCount() const;
-		// Selects and centres on the location of `row`; false when it has none on the shown sheet.
+		// Goes to, selects and centres on the location of `row`; false when it has none.
 		bool activate(int row);
-		// Pulses the location of `row` in the view (a click on the row); false when it has none on the shown sheet.
+		// Pulses the location of `row` in the view (a click on the row); false when the view does not show it.
 		bool attend(int row);
 
 		static Category categoryOf(Diagnostic::Source source);
@@ -75,8 +85,12 @@ namespace CircuitSimulator
 		// unknown code), and with `withTime` the time for a runtime one.
 		static QString messageText(const Diagnostic& diagnostic, bool withTime = true);
 		// The tags or element ids of the diagnostic's locations in the blocks of `project`, comma separated (the
-		// location column; the status bar names a runtime warning with it).
-		static QString locationText(const Project& project, const Diagnostic& diagnostic);
+		// location column; the status bar names a runtime warning with it). Below the root a location shows its
+		// instance path from `root` (the compiled block, null = the project's root) and the definition's name:
+		// "A1/K2 (Light)", "K2 (Light)" without a path (a finding per definition).
+		static QString locationText(const Project& project, const Diagnostic& diagnostic, const QUuid& root = {});
+		// Whether `code` has a message text of its own (else messageText shows the code and its arguments).
+		static bool hasMessage(const QString& code);
 
 	signals:
 		void countsChanged(int warnings, int errors);
@@ -86,16 +100,30 @@ namespace CircuitSimulator
 		{
 			Diagnostic diagnostic;
 			QString command;	// the failed command, command group only
+			QUuid root;			// the block the diagnostic was compiled from (its paths count from it); null = the project's root
+		};
+
+		// Where a row jumps to: an element on a sheet of a block, at an instance path (`exact`: from the diagnostic).
+		struct Jump
+		{
+			QUuid block;
+			Id sheet = 0;
+			Id element = 0;
+			InstancePath path;
+			bool exact = false;
+			std::size_t depth = 0;	// the length of the location's own path (the deepest location wins)
 		};
 
 		void readFrame(const std::shared_ptr<const Frame>& frame);
 		void rebuild();
 		void applyFilter();
-		// The element on the shown sheet `diagnostic` jumps to; 0 when none.
-		Id jumpTarget(const Diagnostic& diagnostic) const;
+		std::optional<Jump> jumpOf(const Row& row) const;
+		// `view` shows the location of `jump`.
+		static bool shows(const SheetView* view, const Jump& jump);
 
 		ProjectSession& m_session;
 		QPointer<SheetView> m_view;
+		Locator m_locator;
 		QTableWidget* m_table = nullptr;
 		std::map<Category, QToolButton*> m_filters;
 		std::vector<Row> m_check;

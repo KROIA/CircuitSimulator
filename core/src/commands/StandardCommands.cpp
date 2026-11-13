@@ -1,6 +1,14 @@
 // @file StandardCommands.cpp
 // @brief The M1 commands and queries (05-editor-architecture sections 2 and 11): file, edit, clipboard, ERC, simulation, queries.
 #include "BlockCommands.h"
+#include "BlockEditCommands.h"
+#include "BlockLockCommands.h"
+#include "BlockParameterCommands.h"
+#include "BusCommands.h"
+#include "FindCommands.h"
+#include "LibraryCommands.h"
+#include "ParameterValueCommands.h"
+#include "WireCommands.h"
 #include "commands/CommandRegistry.h"
 #include "edit/Operations.h"
 #include "file/Fragment.h"
@@ -8,6 +16,7 @@
 #include "model/Binding.h"
 #include "model/Keys.h"
 #include "simulation/Compile.h"
+#include "simulation/ParameterCheck.h"
 #include "simulation/SignalNotation.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -233,9 +242,38 @@ namespace CircuitSimulator
 			return id != 0 ? std::optional<QVariant>(QVariant(qulonglong(id))) : std::nullopt;
 		}
 
+		// compile() and the ERC checks kept outside it (T-073: orphaned parameter values), findings appended.
+		CompileResult compileChecked(const Project& project, const QUuid& root)
+		{
+			CompileResult result = compile(project, root);
+			for (Diagnostic& finding : orphanedParameterValues(project, root))
+				result.diagnostics.push_back(std::move(finding));
+			return result;
+		}
+
 		QVariant toVariant(const SignalValue& value)
 		{
 			return std::visit([](const auto& v) { return QVariant::fromValue(v); }, value);
+		}
+
+		// A parameter value as given to edit.setParameter: text starting with '=' is a formula (T-071), the rest a
+		// literal. The argument type check has already accepted it.
+		std::optional<ParameterValue> parameterArgument(const QVariant& value)
+		{
+			const std::optional<SignalValue> literal = toSignalValue(value);
+			if (!literal)
+				return std::nullopt;
+			if (const QString* text = std::get_if<QString>(&*literal); text && text->startsWith(QLatin1Char('=')))
+				return Formula{ text->mid(1) };
+			return CircuitSimulator::parameterValueOf(*literal);
+		}
+
+		// T-069: every definition of the project as it is now counts as saved.
+		void recordSaved(CommandContext& context)
+		{
+			context.saved.clear();
+			for (const auto& [id, definition] : context.project.definitions())
+				context.saved[id] = SavedDefinition{ definition.stamp(), definition.revision };
 		}
 
 		// file.open, file.new, file.close: the project and its file replace the old ones; the runner, findings and
@@ -243,6 +281,7 @@ namespace CircuitSimulator
 		void replaceProject(CommandContext& context, Project project, const QString& path)
 		{
 			context.runner.reset();
+			context.simulationRoot = QUuid();
 			context.findings.clear();
 			context.selection.clear();
 			context.project = std::move(project);
@@ -251,6 +290,7 @@ namespace CircuitSimulator
 			context.instancePath.clear();
 			const Definition* root = context.project.definition(context.block);
 			context.sheet = root && !root->sheets().empty() ? root->sheets().front().id() : 0;
+			recordSaved(context);
 		}
 
 		// file.save, file.saveAs.
@@ -268,14 +308,29 @@ namespace CircuitSimulator
 			if (project.id.isNull())
 				project.id = QUuid::createUuid();
 			project.properties.modified = now;
+			// T-069 (04 section 6): one revision step for each definition changed since the last load or save. A library
+			// definition (with an origin) keeps the library's revision; an unknown kind keeps its raw data.
+			std::vector<std::pair<Definition*, int>> bumped;	// with the revision before
+			for (const auto& [id, saved] : context.saved)
+			{
+				Definition* definition = project.definition(id);
+				if (!definition || definition->stamp() == saved.stamp || !definition->origin.empty()
+					|| definition->kind() == Definition::Kind::Unknown)
+					continue;
+				bumped.emplace_back(definition, definition->revision);
+				definition->revision = std::max(definition->revision, saved.revision) + 1;
+			}
 			Diagnostic problem;
 			if (!saveProject(path, project, problem))
 			{
 				project.id = oldId;
 				project.properties.modified = oldModified;
+				for (const auto& [definition, revision] : bumped)
+					definition->revision = revision;
 				return failure({ problem });
 			}
 			context.path = path;
+			recordSaved(context);
 			return success(path);
 		}
 
@@ -293,8 +348,22 @@ namespace CircuitSimulator
 							 const QString path = args.value(QStringLiteral("path")).toString();
 							 if (!loadProject(path, project, problem))
 								 return failure({ problem });
-							 replaceProject(context, std::move(project),
-											args.value(QStringLiteral("untitled"), false).toBool() ? QString() : args.value(QStringLiteral("file"), path).toString());
+							 const bool untitled = args.value(QStringLiteral("untitled"), false).toBool();
+							 const QString file = args.value(QStringLiteral("file"), path).toString();
+							 replaceProject(context, std::move(project), untitled ? QString() : file);
+							 // A recovered autosave (T-069): what differs from the project's file counts as changed since the last save.
+							 Project onDisk;
+							 if (!untitled && file != path && loadProject(file, onDisk, problem))
+							 {
+								 for (const auto& [id, definition] : context.project.definitions())
+								 {
+									 const Definition* saved = onDisk.definition(id);
+									 if (!saved)
+										 context.saved.erase(id);
+									 else if (!(*saved == definition))
+										 context.saved[id] = SavedDefinition{ 0, saved->revision };
+								 }
+							 }
 							 return success(path);
 						 });
 
@@ -504,7 +573,7 @@ namespace CircuitSimulator
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
 							 if (!ids)
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setParameter"), QStringLiteral("instance") });
-							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? toSignalValue(args.value(QStringLiteral("value"))) : std::nullopt;
+							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? parameterArgument(args.value(QStringLiteral("value"))) : std::nullopt;
 							 return commitEdit(context, QStringLiteral("edit.setParameter"), [&](Transaction& t) {
 								 return done(setParameter(t, context.block, *ids, args.value(QStringLiteral("key")).toString(), value));
 							 });
@@ -694,7 +763,7 @@ namespace CircuitSimulator
 						   kAnyMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Check Circuit")), {}, iconOf("erc.run") },
 						 {}, [](CommandContext& context, const Args&) {
 							 CommandResult result;
-							 result.diagnostics = compile(context.project, context.block).diagnostics;
+							 result.diagnostics = compileChecked(context.project, context.block).diagnostics;
 							 QStringList lines;
 							 for (const Diagnostic& diagnostic : result.diagnostics)
 								 lines.append(diagnosticLine(diagnostic));
@@ -706,17 +775,30 @@ namespace CircuitSimulator
 						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Compiles the project and enters simulation mode. Threaded, it runs at `speed`; unthreaded, sim.advance drives it.")),
 						   { { QStringLiteral("threaded"), Type::Bool, false, QStringLiteral("default false") },
 							 { QStringLiteral("speed"), Type::Number, false, QStringLiteral("real-time factor when threaded, default 1") },
-							 { QStringLiteral("stepMs"), Type::Number, false, QStringLiteral("fixed step in ms; default: the project's simulationStepMs") } },
+							 { QStringLiteral("stepMs"), Type::Number, false, QStringLiteral("fixed step in ms; default: the project's simulationStepMs") },
+							 { QStringLiteral("root"), Type::Text, false, QStringLiteral("block definition id to simulate standalone; default: the project root") } },
 						   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Start Simulation")), QKeySequence(Qt::Key_Space), iconOf("sim.start") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const double stepMs = args.value(QStringLiteral("stepMs"), context.project.settings.simulationStepMs).toDouble();
 							 if (!ProjectSettings::validSimulationStepMs(stepMs))
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.start"), QStringLiteral("stepMs") });
-							 CompileResult compiled = compile(context.project, context.project.root);
+							 QUuid root = context.project.root;
+							 if (args.contains(QStringLiteral("root")))
+							 {
+								 const QString text = args.value(QStringLiteral("root")).toString();
+								 root = QUuid(text);
+								 const Definition* block = root.isNull() ? nullptr : context.project.definition(root);
+								 if (!block)
+									 return failure(QStringLiteral("edit.unknownDefinition"), { text });
+								 if (block->kind() != Definition::Kind::Block)
+									 return failure(QStringLiteral("edit.notBlock"), { text });
+							 }
+							 CompileResult compiled = compileChecked(context.project, root);
 							 if (!compiled.model)
 								 return failure(std::move(compiled.diagnostics));
 							 const bool threaded = args.value(QStringLiteral("threaded"), false).toBool();
 							 context.runner = std::make_unique<SimulationRunner>(compiled.model, threaded, stepMs / 1000.0);
+							 context.simulationRoot = root;
 							 context.findings = std::move(compiled.diagnostics);
 							 if (threaded)
 							 {
@@ -729,6 +811,7 @@ namespace CircuitSimulator
 			registry.add({ QStringLiteral("sim.stop"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Leaves simulation mode.")), {}, CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Stop Simulation")), QKeySequence(Qt::Key_Space), iconOf("sim.stop") },
 						 {}, [](CommandContext& context, const Args&) {
 							 context.runner.reset();
+							 context.simulationRoot = QUuid();
 							 context.findings.clear();
 							 return success();
 						 });
@@ -755,7 +838,7 @@ namespace CircuitSimulator
 								 if (!args.contains(QStringLiteral("value")))
 									 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.advance"), QStringLiteral("value") });
 								 std::vector<Diagnostic> problems;
-								 condition = signalCondition(context.project, context.project.root, args.value(QStringLiteral("signal")).toString(),
+								 condition = signalCondition(context.project, context.simulationRoot, args.value(QStringLiteral("signal")).toString(),
 															 *toSignalValue(args.value(QStringLiteral("value"))), args.value(QStringLiteral("tolerance"), 0.0).toDouble(), &problems);
 								 if (!condition)
 									 return failure(std::move(problems));
@@ -837,7 +920,7 @@ namespace CircuitSimulator
 								 ref.path.assign(stimulus.target.begin(), stimulus.target.end() - 1);
 								 ref.instance = stimulus.target.back();
 								 ref.name = stimulus.action;
-								 const QString target = signalToText(context.project, context.project.root, ref);
+								 const QString target = signalToText(context.project, context.simulationRoot, ref);
 								 if (target.isEmpty())
 									 return failure(QStringLiteral("sim.unnamedTarget"), { stimulus.action });
 								 QJsonObject entry{ { QStringLiteral("time"), stimulus.time }, { QStringLiteral("target"), target } };
@@ -871,7 +954,7 @@ namespace CircuitSimulator
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.input"), QStringLiteral("kind") });
 							 if (kind == QLatin1String("set") && !args.contains(QStringLiteral("value")))
 								 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.input"), QStringLiteral("value") });
-							 const SignalLookup lookup = signalFromText(context.project, context.project.root, target);
+							 const SignalLookup lookup = signalFromText(context.project, context.simulationRoot, target);
 							 if (!lookup.ok())
 								 return failure(lookup.diagnostics);
 							 const Definition* part = lookup.ref.kind == SignalRef::Kind::Signal ? definitionOf(context.project, lookup.ref.path, lookup.ref.instance) : nullptr;
@@ -955,7 +1038,7 @@ namespace CircuitSimulator
 						 {}, [](CommandContext& context, const Args&) {
 							 CommandResult result;
 							 QStringList lines;
-							 result.diagnostics = context.simulating() ? context.findings : compile(context.project, context.block).diagnostics;
+							 result.diagnostics = context.simulating() ? context.findings : compileChecked(context.project, context.block).diagnostics;
 							 for (const Diagnostic& diagnostic : result.diagnostics)
 								 lines.append(diagnosticLine(diagnostic));
 							 if (context.simulating())
@@ -986,10 +1069,10 @@ namespace CircuitSimulator
 						   CommandFlag::SimulationMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Signal Value")), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString notation = args.value(QStringLiteral("signal")).toString();
-							 const std::optional<SignalValue> value = context.runner->frame()->value(context.project, context.project.root, notation);
+							 const std::optional<SignalValue> value = context.runner->frame()->value(context.project, context.simulationRoot, notation);
 							 if (value)
 								 return success(toVariant(*value));
-							 const SignalLookup lookup = signalFromText(context.project, context.project.root, notation);
+							 const SignalLookup lookup = signalFromText(context.project, context.simulationRoot, notation);
 							 return lookup.ok() ? failure(QStringLiteral("query.noValue"), { notation }) : failure(lookup.diagnostics);
 						 });
 		}
@@ -1004,5 +1087,13 @@ namespace CircuitSimulator
 		addSimulationCommands(registry);
 		addQueries(registry);
 		addBlockCommands(registry);
+		addBlockEditCommands(registry);
+		addBlockLockCommands(registry);
+		addBlockParameterCommands(registry);
+		addParameterValueCommands(registry);
+		addBusCommands(registry);
+		addLibraryCommands(registry);
+		addWireCommands(registry);
+		addFindCommands(registry);
 	}
 }

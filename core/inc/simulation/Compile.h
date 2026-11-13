@@ -23,7 +23,7 @@ namespace CircuitSimulator
 			QUuid definition;			// the part
 			QString behaviour;
 			QString drives;				// signal or action that drives the device; empty = drives nothing
-			std::map<QString, ParameterValue> parameters;	// every declared parameter: instance value (editable only), else default
+			std::map<QString, LiteralValue> parameters;	// every declared parameter, resolved (resolvedParameters); a failed one is absent
 			std::map<QString, ActionBinding> actions;		// every declared action: instance binding (editable only), else default
 			std::vector<Id> pins;		// pin ids in declared order
 			std::vector<int> nodes;		// node of each pin, same order
@@ -32,11 +32,23 @@ namespace CircuitSimulator
 
 		// A grid point of a sheet where pins or wire points sit. Nodes are points, not nets: the wire segments
 		// between them are elements (03 section 3), as in the web app's buildTopo().
+		// On a bus net (T-080) every point has one node per member of the bus type, `member` 0, 1, ... in member
+		// order; member 0 keeps the point's place in the numbering, the others follow the block's point nodes.
 		struct Node
 		{
 			InstancePath block;			// the block instance whose sheet holds the point
 			Id sheet = 0;
 			QPoint point;
+			int member = 0;				// member index on a bus net; 0 on a single-conductor net
+		};
+
+		// A sheet point that shares another point's node: a port's point inside a block instance, merged with the
+		// node at the outer pin, and a bus member node merged with the fan-out's member pin (03 section 2 step 5).
+		// Not in `nodes`, so it is no unknown of its own.
+		struct NodeAlias
+		{
+			Node at;
+			int node = -1;				// index into nodes
 		};
 
 		// A piece of a wire between two nodes. A wire point or pin inside a segment splits it (T-junction), so
@@ -52,6 +64,7 @@ namespace CircuitSimulator
 			QPoint from;
 			QPoint to;
 			double share = 1;			// part of the drawn segment's wire resistance (its length share), so a split keeps the total
+			int member = 0;				// on a bus net: one segment per member (between that member's nodes); else 0
 		};
 
 		// Each (block instance path, device id) is one runtime device; its one command for now is `actuated`.
@@ -64,6 +77,7 @@ namespace CircuitSimulator
 
 		std::vector<Component> components;
 		std::vector<Node> nodes;
+		std::vector<NodeAlias> aliases;	// in walk order
 		std::vector<WireSegment> segments;
 		std::vector<RuntimeDevice> devices;
 		// Behaviour signals and action values of every component, then the command of every device.
@@ -74,12 +88,16 @@ namespace CircuitSimulator
 		// Lookups; -1 when there is no such thing.
 		int component(const InstancePath& path) const;
 		int node(const InstancePath& component, Id pin) const;
-		int segment(const InstancePath& block, Id wire, int segment) const;
+		int segment(const InstancePath& block, Id wire, int segment, int member = 0) const;
+		// The node of a sheet point of a block instance (member `member` on a bus net): its own node, or the node it
+		// is an alias of.
+		int nodeAt(const InstancePath& block, Id sheet, const QPoint& point, int member = 0) const;
 		int device(const InstancePath& block, Id device) const;
 		int signal(const SignalRef& ref) const;
 
 		std::map<InstancePath, int> componentIndex;
-		std::map<std::tuple<InstancePath, Id, int>, int> segmentIndex;
+		std::map<std::tuple<InstancePath, Id, int, int>, int> segmentIndex;	// (block, wire, segment, member)
+		std::map<std::tuple<InstancePath, Id, int, int, int>, int> pointIndex;	// (block, sheet, x, y, member), aliases included
 		std::map<std::pair<InstancePath, Id>, int> deviceIndex;
 		std::map<SignalRef, int> signalIndex;
 	};
@@ -90,15 +108,36 @@ namespace CircuitSimulator
 		std::vector<Diagnostic> diagnostics;
 	};
 
-	// Compiles the block definition `root` (the project root, or any block opened standalone).
+	// Compiles the block definition `root` (the project root, or any block opened standalone). A Port instance becomes
+	// no component: its node is merged with the node at the matching outer pin of each block instance (`aliases`);
+	// the ports of `root` itself are open ends.
+	// Buses (T-080, 01 rule 10). A pin carries a bus when its PinDecl has a busType (a fan-out's bus pin) or, for a
+	// Port instance, when the port's busType parameter is set (the block pin of pinsOf()); the text is resolved by
+	// findBusType(). A net (points joined by wire segments on one sheet) touching a bus pin is a bus net: each point
+	// gets one node per member of the bus type, and each wire segment one segment per member. Every pin on a bus net
+	// must be a bus pin of the same bus type; a single-conductor pin on it is a mismatch too (a bus is broken out only
+	// by a fan-out). A FanOut instance becomes no component: each member pin's node is merged with the bus net's node
+	// of the member with that name at its bus pin. A Port with a bus merges every member, inner with outer. A
+	// single-conductor net must join pins of one domain (a Port's domain: its domain parameter; a member pin's: the
+	// member's); the bus net's member nodes have the members' domains, so a fan-out joins like domains only.
 	// Each block definition is checked once, so its findings are reported once, located by (definition, element):
 	//   errors (source Compile, block the start):
 	//     compile.missingDefinition     definition id         at the instance (or at the missing root, element 0)
 	//     compile.unknownBehaviour      behaviour key         at the instance and at the part
 	//     compile.unknownDefinitionKind kind text          at the instance (or at the root, element 0); T-061 placeholder
 	//     compile.recursiveDefinition   definition id         at the instance that closes the cycle
+	//     compile.busMismatch           pin, bus, pin, bus    a bus net touching two bus types, or a bus and a single-
+	//                                                         conductor pin (its bus empty); once per net, at both
+	//                                                         instances. A pin is "X1:L1" ("#7:bus" when untagged)
+	//     compile.mixedDomains          pin, domain, pin, domain  a net joining two domains; once per net, at both
+	//                                                         instances (a stale fan-out pin: at the fan-out twice)
+	//     compile.unknownBusType        pin, bus type text    a bus pin whose bus type the project does not have
+	//   The bus and domain findings also carry the instance path (Location::instancePath): the block instance path
+	//   the definition was first compiled at (walk order), plus the instance's id.
 	//   ERC findings (source Erc, do not block):
-	//     erc.unconnectedPin            pin name              warning, at the instance and at the part's pin
+	//     erc.unconnectedPin            pin name              warning, at the instance and at the part's pin; a block
+	//                                                         instance's pin (outside): once per instance path instead,
+	//                                                         at the instance with its instance path (T-086)
 	//     erc.danglingWireEnd           x, y, net             warning, at the wire; net: "X1:N", a pin on the wire's net
 	//                                                         (a source's first), empty when no pin is on it
 	//     erc.requiredActionWithoutSource  action key         error, at the instance
@@ -106,6 +145,36 @@ namespace CircuitSimulator
 	//     erc.duplicateTag              tag                   error, at every device with the tag (case-insensitive, D-037)
 	//     erc.multipleDrivers           tag                   error, at the device and at every instance driving it
 	CIRCUIT_SIMULATOR_API CompileResult compile(const Project& project, const QUuid& root);
+
+	// Parameter resolution (03 section 2 step 2, 02 section 3, T-072). The walk down from `root` resolves every
+	// declared parameter of every instance to a literal:
+	//   - the instance's own value when the parameter is editable and the instance has one, else the declaration's
+	//     default;
+	//   - a formula, whether the instance's value or the default, is evaluated over the resolved parameters of the
+	//     block the instance sits in (its enclosing block). So a block instance's values read the block one level up,
+	//     and a part's values read the block holding the part. A boolean variable counts as 1 or 0; a text parameter
+	//     is no variable. The compiled root has no instance: its values are its defaults, and a formula default there
+	//     sees no variables;
+	//   - an integer parameter must resolve to a whole number (within 1e-9 relative; then rounded).
+	// A parameter that fails is absent from the result, and a formula reading a failed variable fails silently (only
+	// the first cause is reported). Errors, source Compile, severity Error, located at the instance (enclosing block,
+	// instance id, instance path; the root itself: (root, 0)) and, when the value is the default, also at the
+	// declaring definition (element 0). `where` is the instance path in tag notation ("A1/T1", "#7" when untagged;
+	// empty for the root itself), `formula` the text with its leading '=', `position` 1-based in that text:
+	//   compile.formulaError     reason "syntax" (token: the offending one, empty at the end), "divisionByZero" or
+	//                            "notFinite" (token empty)
+	//   compile.unknownVariable  `name`: the variable that the enclosing block does not have
+	//   compile.notInteger       `value`: the non-whole value of an integer parameter
+	// Reserved, not reported yet: compile.liveFormulaNotTunable (a live formula on a parameter that is not tunable,
+	// M5).
+	inline const QString kLiveFormulaNotTunable = QStringLiteral("compile.liveFormulaNotTunable");
+
+	// The resolved parameters of the instance at `path` below the block definition `root` (a part or a block
+	// instance); `path` empty = the root's own (its defaults). Every level of the path is resolved, so `diagnostics`
+	// (when given) gets the errors of the enclosing levels too, as compile() reports them. Empty when the path does
+	// not lead to an instance (unknown id, a level that is no block, missing definition).
+	CIRCUIT_SIMULATOR_API std::map<QString, LiteralValue> resolvedParameters(const Project& project, const QUuid& root, const InstancePath& path,
+																			 std::vector<Diagnostic>* diagnostics = nullptr);
 
 	// The signal names a behaviour declares (02 section 1); nullptr for an unknown behaviour. Defined with the
 	// behaviours (Behaviours.cpp).

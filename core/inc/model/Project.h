@@ -46,7 +46,32 @@ namespace CircuitSimulator
 		bool operator!=(const ProjectSettings& other) const { return !(*this == other); }
 	};
 
-	// Bus types come with their milestone.
+	// One signal of a bus type (01 BusType).
+	struct BusMember
+	{
+		QString name;									// unique in its bus type (case-insensitive), not empty
+		QString domain = QStringLiteral("electrical");	// Keys::kElectrical, logic, pneumatic, ... (01)
+		QJsonObject extra;								// unknown keys (T-022)
+
+		bool operator==(const BusMember& other) const { return name == other.name && domain == other.domain && extra == other.extra; }
+	};
+
+	// A named group of signals, e.g. 3P+N+PE = L1, L2, L3, N, PE (01 BusType, T-079). A pin carries it by id
+	// (PinDecl::busType, the Port parameter busType: the id text without braces). Every bus type has one generated
+	// fan-out part (model/Bus.h).
+	struct BusType
+	{
+		QUuid id;
+		QString name;					// unique in the project (case-insensitive), not empty
+		std::vector<BusMember> members;	// in order; the fan-out's member pins follow it
+		QJsonObject extra;				// unknown keys (T-022)
+
+		bool operator==(const BusType& other) const
+		{
+			return id == other.id && name == other.name && members == other.members && extra == other.extra;
+		}
+	};
+
 	class Project
 	{
 	public:
@@ -54,7 +79,15 @@ namespace CircuitSimulator
 		QUuid root;	// the top-level block definition
 		ProjectProperties properties;
 		ProjectSettings settings;
-		QJsonObject extra;	// unknown top-level keys (T-022), e.g. busTypes of a newer version
+		std::vector<BusType> busTypes;	// ids unique; the file writes them sorted by id (T-079)
+		QJsonObject extra;	// unknown top-level keys (T-022)
+
+		// nullptr when the project has no bus type with that id.
+		const BusType* busType(const QUuid& busTypeId) const
+		{
+			const auto it = std::find_if(busTypes.begin(), busTypes.end(), [&busTypeId](const BusType& bus) { return bus.id == busTypeId; });
+			return it == busTypes.end() ? nullptr : &*it;
+		}
 
 		// Refused (false) when the id is null or already used.
 		bool addDefinition(const Definition& definition)

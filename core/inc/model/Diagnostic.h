@@ -29,7 +29,10 @@ namespace CircuitSimulator
 		{
 			QUuid definition;
 			Id element = 0;					// sheet, instance, wire, device or pin inside the definition
-			std::vector<Id> instancePath;	// runtime only: instance ids from the root
+			// Instance ids from the compiled root; empty = no particular instance. A runtime location carries the path of
+			// the block instance that holds the element; a compile or ERC location the element's own path (its last id
+			// is the element, as compile() reports it).
+			std::vector<Id> instancePath;
 		};
 
 		Severity severity = Severity::Error;

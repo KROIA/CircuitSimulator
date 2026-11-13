@@ -23,9 +23,16 @@ namespace CircuitSimulator
 		QPoint position;	// grid point on the wire; a segment end when the segment is not axis-parallel
 	};
 
+	struct WireVertexHit
+	{
+		Id wire = 0;
+		int index = 0;		// into the wire's points: 0 and the last are its ends, the others its corners
+		QPoint position;	// grid point of the vertex
+	};
+
 	// The stand-in box of an instance on the sheet, from its pin extents and the symbol origin (renderer v0).
-	// Pins are those of pinsOf(), so a block gets its box from its port pins. Instances without pins (missing
-	// definitions, blocks without ports) get a box of 1.6 grid around their origin.
+	// Instances without pins (missing definitions) get a box of 1.6 grid around their origin. A block gets the body
+	// of its appearance instead: (0, 0) to blockSize() from its origin, rotated and mirrored with the instance (T-067).
 	CIRCUIT_SIMULATOR_API QRectF standInBox(const Project& project, const Instance& instance);
 
 	// The box around the content of a sheet: the stand-in boxes of its instances and the points of its wires; with
@@ -33,7 +40,8 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API QRectF contentBounds(const Project& project, const Definition& block, Id sheet, const std::vector<Id>& elements = {});
 
 	// The box of an instance on the sheet: the `bounds` of its symbol in `standard` (else IEC), rotated and mirrored
-	// with the instance; the stand-in box when its definition has no symbol.
+	// with the instance; a fan-out part without one: the bounds of its generated symbol (T-081); else the stand-in box
+	// (for a block: its appearance body).
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
 												const QString& standard = QStringLiteral("IEC"));
 
@@ -53,4 +61,9 @@ namespace CircuitSimulator
 	// The grid point on a wire nearest to `point` within `maxDistance`; nullopt when there is none.
 	CIRCUIT_SIMULATOR_API std::optional<WirePointHit> nearestWirePoint(const Definition& block, Id sheet, const QPointF& point,
 																	   double maxDistance = 1.0);
+
+	// The wire vertex (a corner or an end, T-093) nearest to `point` within `maxDistance`; on equal distance the wire
+	// drawn last wins, as in elementAt. nullopt when there is none.
+	CIRCUIT_SIMULATOR_API std::optional<WireVertexHit> wireVertexAt(const Definition& block, Id sheet, const QPointF& point,
+																	double maxDistance = 0.3);
 }

@@ -82,6 +82,10 @@
         <translation>Tastenkürzel für Bauteile</translation>
     </message>
     <message>
+        <source>Libraries</source>
+        <translation>Bibliotheken</translation>
+    </message>
+    <message>
         <source>Undo steps (0 = unlimited)</source>
         <translation>Rückgängig-Schritte (0 = unbegrenzt)</translation>
     </message>
@@ -100,6 +104,10 @@
     <message>
         <source>Language (next start)</source>
         <translation>Sprache (beim nächsten Start)</translation>
+    </message>
+    <message>
+        <source>Library folders</source>
+        <translation>Bibliotheksordner</translation>
     </message>
     <message>
         <source>The number of undo steps must be between 0 and %1.</source>
@@ -123,6 +131,45 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::AppearanceEditor</name>
+    <message>
+        <source>Import Image...</source>
+        <translation>Bild importieren...</translation>
+    </message>
+    <message>
+        <source>Remove Image</source>
+        <translation>Bild entfernen</translation>
+    </message>
+    <message>
+        <source>Drag a pin along the sides to move it; drag the right or bottom edge to resize the block.</source>
+        <translation>Einen Anschluss entlang der Seiten ziehen, um ihn zu verschieben; die rechte oder untere Kante ziehen, um die Größe des Blocks zu ändern.</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>Import Image</source>
+        <translation>Bild importieren</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All files (*)</source>
+        <translation>Bilder (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;Alle Dateien (*)</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::BindTool</name>
     <message>
         <source>Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels</source>
@@ -131,6 +178,183 @@
     <message>
         <source>Binding a contact: click a coil; Esc or right-click cancels</source>
         <translation>Kontakt zuordnen: Spule anklicken; Esc oder Rechtsklick bricht ab</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::BlockNameDialog</name>
+    <message>
+        <source>Block name</source>
+        <translation>Blockname</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::BlockParametersDialog</name>
+    <message>
+        <source>Block Parameters: %1</source>
+        <translation>Blockparameter: %1</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Schlüssel</translation>
+    </message>
+    <message>
+        <source>Label (EN)</source>
+        <translation>Bezeichnung (EN)</translation>
+    </message>
+    <message>
+        <source>Label (DE)</source>
+        <translation>Bezeichnung (DE)</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation>Einheit</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Standardwert</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>Max</translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Tunable</source>
+        <translation>Änderbar im Lauf</translation>
+    </message>
+    <message>
+        <source>Add Parameter</source>
+        <translation>Parameter hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Parameter</source>
+        <translation>Parameter entfernen</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Nach oben verschieben</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Nach unten verschieben</translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation>Zahl</translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation>Ganzzahl</translation>
+    </message>
+    <message>
+        <source>Boolean</source>
+        <translation>Wahrheitswert</translation>
+    </message>
+    <message>
+        <source>Choice</source>
+        <translation>Auswahl</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Editable</source>
+        <translation>Änderbar</translation>
+    </message>
+    <message>
+        <source>Read-only</source>
+        <translation>Schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Verborgen</translation>
+    </message>
+    <message>
+        <source>%1: the default &quot;%2&quot; is not a number.</source>
+        <translation>%1: Der Standardwert &quot;%2&quot; ist keine Zahl.</translation>
+    </message>
+    <message>
+        <source>%1: the default of a boolean is true or false.</source>
+        <translation>%1: Der Standardwert eines Wahrheitswerts ist true oder false.</translation>
+    </message>
+    <message>
+        <source>%1: the bound &quot;%2&quot; is not a number.</source>
+        <translation>%1: Die Grenze &quot;%2&quot; ist keine Zahl.</translation>
+    </message>
+    <message>
+        <source>The parameters were not saved.</source>
+        <translation>Die Parameter wurden nicht gespeichert.</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::BusTypeDialog</name>
+    <message>
+        <source>Edit Bus Type</source>
+        <translation>Bustyp bearbeiten</translation>
+    </message>
+    <message>
+        <source>New Bus Type</source>
+        <translation>Neuer Bustyp</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Name:</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Leiter</translation>
+    </message>
+    <message>
+        <source>Domain</source>
+        <translation>Domäne</translation>
+    </message>
+    <message>
+        <source>Add Member</source>
+        <translation>Leiter hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Member</source>
+        <translation>Leiter entfernen</translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation>Elektrisch</translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation>Logik</translation>
+    </message>
+    <message>
+        <source>Pneumatic</source>
+        <translation>Pneumatisch</translation>
+    </message>
+    <message>
+        <source>Hydraulic</source>
+        <translation>Hydraulisch</translation>
+    </message>
+    <message>
+        <source>Mechanical</source>
+        <translation>Mechanisch</translation>
+    </message>
+    <message>
+        <source>Electronics</source>
+        <translation>Elektronik</translation>
+    </message>
+    <message>
+        <source>The bus type was not saved.</source>
+        <translation>Der Bustyp wurde nicht gespeichert.</translation>
     </message>
 </context>
 <context>
@@ -245,7 +469,42 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::FindBar</name>
+    <message>
+        <source>Find:</source>
+        <translation>Suchen:</translation>
+    </message>
+    <message>
+        <source>Tag, notation, definition or sheet name</source>
+        <translation>Kennzeichen, Notation, Definitions- oder Blattname</translation>
+    </message>
+    <message>
+        <source>Close (Esc)</source>
+        <translation>Schließen (Esc)</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>%1: %2 (%3)</source>
+        <translation>%1: %2 (%3)</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>In a locked block; it cannot be opened.</source>
+        <translation>In einem gesperrten Block; er lässt sich nicht öffnen.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::LibraryPanel</name>
+    <message>
+        <source>Blocks</source>
+        <translation>Blöcke</translation>
+    </message>
     <message>
         <source>Search parts (/)</source>
         <translation>Bauteile suchen (/)</translation>
@@ -276,6 +535,21 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::LibraryTools</name>
+    <message>
+        <source>Circuit libraries (*.csim)</source>
+        <translation>Schaltungsbibliotheken (*.csim)</translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation>In Bibliothek exportieren</translation>
+    </message>
+    <message>
+        <source>Open Library</source>
+        <translation>Bibliothek öffnen</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::MainWindow</name>
     <message>
         <source>Library</source>
@@ -302,6 +576,14 @@
         <translation>Dieser Bereich ist noch nicht verfügbar.</translation>
     </message>
     <message>
+        <source>Create Block from Selection</source>
+        <translation>Block aus Auswahl erstellen</translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation>Neuer Block</translation>
+    </message>
+    <message>
         <source>Latch</source>
         <translation>Selbsthaltung</translation>
     </message>
@@ -316,6 +598,14 @@
     <message>
         <source>Open the example: star-delta starter</source>
         <translation>Beispiel öffnen: Stern-Dreieck-Anlauf</translation>
+    </message>
+    <message>
+        <source>Nested blocks</source>
+        <translation>Verschachtelte Blöcke</translation>
+    </message>
+    <message>
+        <source>Open the example: two delayed lights from one nested block with different delays</source>
+        <translation>Beispiel öffnen: zwei verzögerte Lichter aus einem verschachtelten Block mit unterschiedlicher Verzögerung</translation>
     </message>
     <message>
         <source>Ribbon</source>
@@ -362,12 +652,20 @@
         <translation>Anordnen</translation>
     </message>
     <message>
+        <source>Find</source>
+        <translation>Suchen</translation>
+    </message>
+    <message>
         <source>Insert</source>
         <translation>Einfügen</translation>
     </message>
     <message>
         <source>Recently used</source>
         <translation>Zuletzt verwendet</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
     </message>
     <message>
         <source>View</source>
@@ -423,6 +721,10 @@
             <numerusform>Prüfung: %n Problem.</numerusform>
             <numerusform>Prüfung: %n Probleme.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Appearance: %1</source>
+        <translation>Darstellung: %1</translation>
     </message>
     <message>
         <source>Sheet</source>
@@ -572,6 +874,214 @@
         <translation>Dieser Wert passt nicht zum Parameter %1.</translation>
     </message>
     <message>
+        <source>Parameter %2: the formula %4 reads %3, which the enclosing block does not have.</source>
+        <translation>Parameter %2: die Formel %4 liest %3, das der umgebende Block nicht hat.</translation>
+    </message>
+    <message>
+        <source>Parameter %2 must be a whole number, not %3.</source>
+        <translation>Parameter %2 muss eine ganze Zahl sein, nicht %3.</translation>
+    </message>
+    <message>
+        <source>Bus mismatch: %1 carries the bus type %2, %3 carries %4.</source>
+        <translation>Bustypen passen nicht: %1 führt den Bustyp %2, %3 führt %4.</translation>
+    </message>
+    <message>
+        <source>Mixed domains on one net: %1 (%2) and %3 (%4).</source>
+        <translation>Gemischte Domänen in einem Netz: %1 (%2) und %3 (%4).</translation>
+    </message>
+    <message>
+        <source>The bus type %2 of %1 does not exist.</source>
+        <translation>Der Bustyp %2 von %1 existiert nicht.</translation>
+    </message>
+    <message>
+        <source>%1 keeps a value for the parameter %2, which its definition no longer declares.</source>
+        <translation>%1 hat noch einen Wert für den Parameter %2, den seine Definition nicht mehr deklariert.</translation>
+    </message>
+    <message>
+        <source>The formula %2 for %1 has a syntax error at position %3.</source>
+        <translation>Die Formel %2 für %1 hat an Position %3 einen Syntaxfehler.</translation>
+    </message>
+    <message>
+        <source>%1 is not a valid parameter key: start with a letter, then letters, digits or _.</source>
+        <translation>%1 ist kein gültiger Parameterschlüssel: zuerst ein Buchstabe, dann Buchstaben, Ziffern oder _.</translation>
+    </message>
+    <message>
+        <source>The parameter key %1 is used twice.</source>
+        <translation>Der Parameterschlüssel %1 wird zweimal verwendet.</translation>
+    </message>
+    <message>
+        <source>Parameter %1: unknown type &quot;%2&quot;.</source>
+        <translation>Parameter %1: unbekannter Typ &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>Parameter %1: the minimum %2 is above the maximum %3.</source>
+        <translation>Parameter %1: das Minimum %2 liegt über dem Maximum %3.</translation>
+    </message>
+    <message>
+        <source>The content spans more than one sheet; this works on one sheet only.</source>
+        <translation>Der Inhalt erstreckt sich über mehr als ein Blatt; das geht nur auf einem Blatt.</translation>
+    </message>
+    <message>
+        <source>The selection contains a port; a port cannot go into a new block.</source>
+        <translation>Die Auswahl enthält einen Port; ein Port kann nicht in einen neuen Block verschoben werden.</translation>
+    </message>
+    <message>
+        <source>No port part is available, neither in the project nor in a library.</source>
+        <translation>Es ist kein Port-Bauteil verfügbar, weder im Projekt noch in einer Bibliothek.</translation>
+    </message>
+    <message>
+        <source>No free place was found for the new parts.</source>
+        <translation>Für die neuen Teile wurde kein freier Platz gefunden.</translation>
+    </message>
+    <message>
+        <source>The bus type %1 does not exist.</source>
+        <translation>Der Bustyp %1 existiert nicht.</translation>
+    </message>
+    <message>
+        <source>The bus type name %1 is already taken.</source>
+        <translation>Der Bustypname %1 ist bereits vergeben.</translation>
+    </message>
+    <message>
+        <source>%2 comes from the library %3 and is read-only; make a local copy to change it.</source>
+        <translation>%2 stammt aus der Bibliothek %3 und ist schreibgeschützt; erstellen Sie eine lokale Kopie, um es zu ändern.</translation>
+    </message>
+    <message>
+        <source>This definition does not come from a library.</source>
+        <translation>Diese Definition stammt nicht aus einer Bibliothek.</translation>
+    </message>
+    <message>
+        <source>%1 is not a block.</source>
+        <translation>%1 ist kein Block.</translation>
+    </message>
+    <message>
+        <source>This is not possible with the root block.</source>
+        <translation>Mit der Hauptebene ist das nicht möglich.</translation>
+    </message>
+    <message>
+        <source>The block %2 is locked; unlock it to open it.</source>
+        <translation>Der Block %2 ist gesperrt; entsperren Sie ihn, um ihn zu öffnen.</translation>
+    </message>
+    <message>
+        <source>The appearance is not valid (%1).</source>
+        <translation>Die Darstellung ist ungültig (%1).</translation>
+    </message>
+    <message>
+        <source>The rotation %1 is not allowed: use 0, 90, 180 or 270.</source>
+        <translation>Die Drehung %1 ist nicht zulässig: verwenden Sie 0, 90, 180 oder 270.</translation>
+    </message>
+    <message>
+        <source>The clipboard holds nothing to paste.</source>
+        <translation>Die Zwischenablage enthält nichts zum Einfügen.</translation>
+    </message>
+    <message>
+        <source>The last sheet of a block cannot be deleted.</source>
+        <translation>Das letzte Blatt eines Blocks kann nicht gelöscht werden.</translation>
+    </message>
+    <message>
+        <source>%1 cannot be changed on the instance.</source>
+        <translation>%1 kann an der Instanz nicht geändert werden.</translation>
+    </message>
+    <message>
+        <source>The element %1 cannot be moved.</source>
+        <translation>Das Element %1 kann nicht verschoben werden.</translation>
+    </message>
+    <message>
+        <source>Another pin is already at %1 %2.</source>
+        <translation>Bei %1 %2 liegt bereits ein anderer Anschluss.</translation>
+    </message>
+    <message>
+        <source>A block may not contain itself.</source>
+        <translation>Ein Block darf sich nicht selbst enthalten.</translation>
+    </message>
+    <message>
+        <source>%1 was refused.</source>
+        <translation>%1 wurde abgelehnt.</translation>
+    </message>
+    <message>
+        <source>The resource name %1 is already taken.</source>
+        <translation>Der Ressourcenname %1 ist bereits vergeben.</translation>
+    </message>
+    <message>
+        <source>%1 is not a parameter or action of this part.</source>
+        <translation>%1 ist kein Parameter und keine Aktion dieses Bauteils.</translation>
+    </message>
+    <message>
+        <source>The image %1 does not exist.</source>
+        <translation>Das Bild %1 existiert nicht.</translation>
+    </message>
+    <message>
+        <source>The sheet %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
+        <translation>Das Blatt %1 hat die unbekannte Art &quot;%2&quot; und kann nicht bearbeitet werden.</translation>
+    </message>
+    <message>
+        <source>The wire segment from (%1, %2) to (%3, %4) is neither horizontal nor vertical.</source>
+        <translation>Der Leitungsabschnitt von (%1, %2) nach (%3, %4) ist weder waagrecht noch senkrecht.</translation>
+    </message>
+    <message>
+        <source>A wire needs at least two points.</source>
+        <translation>Eine Leitung braucht mindestens zwei Punkte.</translation>
+    </message>
+    <message>
+        <source>Point %2 of wire %1 sits on a pin; move the part instead.</source>
+        <translation>Punkt %2 der Leitung %1 liegt auf einem Anschluss; verschieben Sie stattdessen das Bauteil.</translation>
+    </message>
+    <message>
+        <source>Wire %1 has no point %2.</source>
+        <translation>Die Leitung %1 hat keinen Punkt %2.</translation>
+    </message>
+    <message>
+        <source>The project has no file name yet; use Save As.</source>
+        <translation>Das Projekt hat noch keinen Dateinamen; verwenden Sie Speichern unter.</translation>
+    </message>
+    <message>
+        <source>%1 is not an image.</source>
+        <translation>%1 ist kein Bild.</translation>
+    </message>
+    <message>
+        <source>%1 is too large (the limit is %2).</source>
+        <translation>%1 ist zu groß (die Grenze ist %2).</translation>
+    </message>
+    <message>
+        <source>The definition comes from the library %2; it can only be exported from there.</source>
+        <translation>Die Definition stammt aus der Bibliothek %2; sie kann nur von dort exportiert werden.</translation>
+    </message>
+    <message>
+        <source>The library %1 could not be opened in a new window.</source>
+        <translation>Die Bibliothek %1 konnte nicht in einem neuen Fenster geöffnet werden.</translation>
+    </message>
+    <message>
+        <source>%1 is the open project; choose another file as the library.</source>
+        <translation>%1 ist das geöffnete Projekt; wählen Sie eine andere Datei als Bibliothek.</translation>
+    </message>
+    <message>
+        <source>%2 is up to date: its library offers no newer revision.</source>
+        <translation>%2 ist aktuell: seine Bibliothek bietet keine neuere Revision.</translation>
+    </message>
+    <message>
+        <source>%1 has no value.</source>
+        <translation>%1 hat keinen Wert.</translation>
+    </message>
+    <message>
+        <source>%1 is not an action.</source>
+        <translation>%1 ist keine Aktion.</translation>
+    </message>
+    <message>
+        <source>%1 needs a threaded simulation.</source>
+        <translation>%1 braucht eine Simulation in einem eigenen Thread.</translation>
+    </message>
+    <message>
+        <source>%1 is not possible while the simulation runs.</source>
+        <translation>%1 ist nicht möglich, während die Simulation läuft.</translation>
+    </message>
+    <message>
+        <source>%1 timed out.</source>
+        <translation>%1: Zeitüberschreitung.</translation>
+    </message>
+    <message>
+        <source>The action %1 has no name a recording can use.</source>
+        <translation>Die Aktion %1 hat keinen Namen, den eine Aufzeichnung verwenden kann.</translation>
+    </message>
+    <message>
         <source>Compile</source>
         <translation>Kompilierung</translation>
     </message>
@@ -635,6 +1145,40 @@
         </translation>
     </message>
     <message>
+        <source>Parameter %2: the formula %3 divides by zero.</source>
+        <translation>Parameter %2: die Formel %3 teilt durch null.</translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 gives no finite number.</source>
+        <translation>Parameter %2: die Formel %3 ergibt keine endliche Zahl.</translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 has a syntax error at position %4.</source>
+        <translation>Parameter %2: die Formel %3 hat an Position %4 einen Syntaxfehler.</translation>
+    </message>
+    <message>
+        <source>Bus mismatch: %1 carries the bus type %2, but %3 is a single conductor.</source>
+        <translation>Bustypen passen nicht: %1 führt den Bustyp %2, %3 ist aber ein einzelner Leiter.</translation>
+    </message>
+    <message>
+        <source>Device %1 has parts outside the selection; a device moves with all its parts.</source>
+        <translation>Das Betriebsmittel %1 hat Bauteile außerhalb der Auswahl; ein Betriebsmittel wird nur mit allen seinen Bauteilen verschoben.</translation>
+    </message>
+    <message numerus="yes">
+        <source>The bus type is still used in %n place(s).</source>
+        <translation>
+            <numerusform>Der Bustyp wird noch an %n Stelle verwendet.</numerusform>
+            <numerusform>Der Bustyp wird noch an %n Stellen verwendet.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The definition is still placed %n time(s).</source>
+        <translation>
+            <numerusform>Die Definition ist noch %n-mal platziert.</numerusform>
+            <numerusform>Die Definition ist noch %n-mal platziert.</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>(t = %1 s)</source>
         <translation>(t = %1 s)</translation>
     </message>
@@ -670,6 +1214,10 @@
         <translation>Leitung</translation>
     </message>
     <message>
+        <source>Bus wire, member %1</source>
+        <translation>Busleitung, Leiter %1</translation>
+    </message>
+    <message>
         <source>Potential: %1</source>
         <translation>Potenzial: %1</translation>
     </message>
@@ -687,6 +1235,101 @@
     <message>
         <source>Place: %1</source>
         <translation>Platzieren: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ProjectNavigator</name>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Uses</source>
+        <translation>Verwendungen</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Unsupported (%1)</source>
+        <translation>Nicht unterstützt (%1)</translation>
+    </message>
+    <message>
+        <source>Sheets</source>
+        <translation>Blätter</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blöcke</translation>
+    </message>
+    <message>
+        <source>Root</source>
+        <translation>Hauptebene</translation>
+    </message>
+    <message>
+        <source>Parts in use</source>
+        <translation>Verwendete Bauteile</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Betriebsmittel</translation>
+    </message>
+    <message>
+        <source>Bus types</source>
+        <translation>Bustypen</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>Made with a newer version; kept unchanged, but it cannot be opened or edited here.</source>
+        <translation>Mit einer neueren Version erstellt; bleibt unverändert erhalten, kann hier aber nicht geöffnet oder bearbeitet werden.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>New Sheet</source>
+        <translation>Neues Blatt</translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation>Neuer Block</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Umbenennen</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Where Used</source>
+        <translation>Verwendungsnachweis</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Entsperren</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Sperren</translation>
+    </message>
+    <message>
+        <source>Make Local Copy</source>
+        <translation>Lokale Kopie erstellen</translation>
+    </message>
+    <message>
+        <source>New Bus Type...</source>
+        <translation>Neuer Bustyp...</translation>
+    </message>
+    <message>
+        <source>Edit Bus Type...</source>
+        <translation>Bustyp bearbeiten...</translation>
     </message>
 </context>
 <context>
@@ -850,6 +1493,38 @@
         <translation>Entfernen</translation>
     </message>
     <message>
+        <source>The formula is incomplete.</source>
+        <translation>Die Formel ist unvollständig.</translation>
+    </message>
+    <message>
+        <source>Syntax error at character %1: &quot;%2&quot;.</source>
+        <translation>Syntaxfehler bei Zeichen %1: &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>Unknown name &quot;%1&quot;.</source>
+        <translation>Unbekannter Name &quot;%1&quot;.</translation>
+    </message>
+    <message>
+        <source>Division by zero at character %1.</source>
+        <translation>Division durch null bei Zeichen %1.</translation>
+    </message>
+    <message>
+        <source>The result is too large.</source>
+        <translation>Das Ergebnis ist zu groß.</translation>
+    </message>
+    <message>
+        <source>The value cannot be resolved.</source>
+        <translation>Der Wert lässt sich nicht auflösen.</translation>
+    </message>
+    <message>
+        <source>Orphaned values</source>
+        <translation>Verwaiste Werte</translation>
+    </message>
+    <message>
+        <source>The part no longer declares this parameter; the value is kept until it is removed.</source>
+        <translation>Das Bauteil deklariert diesen Parameter nicht mehr; der Wert bleibt erhalten, bis er entfernt wird.</translation>
+    </message>
+    <message>
         <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
         <translation>Die ausgewählten Bauteile haben unterschiedliche Belegungen; eine Änderung setzt bei allen dieselbe Belegung.</translation>
     </message>
@@ -981,6 +1656,10 @@
         <source>The value must be between %1 and %2.</source>
         <translation>Der Wert muss zwischen %1 und %2 liegen.</translation>
     </message>
+    <message>
+        <source>The formula %1 is not valid: %2</source>
+        <translation>Die Formel %1 ist ungültig: %2</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::RecoveryDialog</name>
@@ -1044,6 +1723,10 @@
         <translation>Verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
     </message>
     <message>
+        <source>Moving the wire corner by %1, %2 grid; release to place, Esc cancels</source>
+        <translation>Verschieben der Leitungsecke um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
+    </message>
+    <message>
         <source>Release to select what lies inside the frame; Esc cancels</source>
         <translation>Loslassen wählt aus, was im Rahmen liegt; Esc bricht ab</translation>
     </message>
@@ -1071,6 +1754,33 @@
     <message>
         <source>Middle button: pan, wheel: zoom, F: fit</source>
         <translation>Mittlere Maustaste: verschieben, Mausrad: zoomen, F: einpassen</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SheetView</name>
+    <message>
+        <source>The instance shown, with its live values while simulating</source>
+        <translation>Die angezeigte Instanz, mit ihren Live-Werten während der Simulation</translation>
+    </message>
+    <message>
+        <source>read-only</source>
+        <translation>schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Root</source>
+        <translation>Hauptebene</translation>
+    </message>
+    <message>
+        <source>Go up to %1</source>
+        <translation>Hinauf zu %1</translation>
+    </message>
+    <message>
+        <source>No instance</source>
+        <translation>Keine Instanz</translation>
+    </message>
+    <message>
+        <source>From the library %1: it cannot be changed here.</source>
+        <translation>Aus der Bibliothek %1: hier nicht änderbar.</translation>
     </message>
 </context>
 <context>
@@ -1170,10 +1880,57 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::UpdateFromLibraryDialog</name>
+    <message>
+        <source>Update from Library</source>
+        <translation>Aus Bibliothek aktualisieren</translation>
+    </message>
+    <message>
+        <source>Every library definition of the project is up to date.</source>
+        <translation>Alle Bibliotheksdefinitionen des Projekts sind aktuell.</translation>
+    </message>
+    <message>
+        <source>The libraries have newer revisions of these definitions. Update the checked ones, or stay with the current revision.</source>
+        <translation>Die Bibliotheken haben neuere Revisionen dieser Definitionen. Aktualisieren Sie die markierten oder bleiben Sie bei der aktuellen Revision.</translation>
+    </message>
+    <message>
+        <source>Definition</source>
+        <translation>Definition</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliothek</translation>
+    </message>
+    <message>
+        <source>Revision</source>
+        <translation>Revision</translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>Revision %1: %2</source>
+        <translation>Revision %1: %2</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <source>Stay</source>
+        <translation>Beibehalten</translation>
+    </message>
+    <message>
+        <source>The update was refused.</source>
+        <translation>Die Aktualisierung wurde abgelehnt.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::WireTool</name>
     <message>
-        <source>Wire from %1, %2: click to place a corner or the end, click the same point, right-click or Esc to finish</source>
-        <translation>Leitung ab %1, %2: Klick setzt einen Knick oder das Ende; erneuter Klick auf denselben Punkt, Rechtsklick oder Esc beendet</translation>
+        <source>Wire from %1, %2: click a pin or wire to end it there, elsewhere to place a corner; click the same point, right-click or Esc to finish</source>
+        <translation>Leitung ab %1, %2: Klick auf einen Anschluss oder eine Leitung beendet sie dort, anderswo setzt er eine Ecke; erneuter Klick auf denselben Punkt, Rechtsklick oder Esc beendet</translation>
     </message>
     <message>
         <source>Wire: click to start; right-click or Esc returns to Select</source>
@@ -1527,6 +2284,14 @@
         <translation>Als Bild kopieren</translation>
     </message>
     <message>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Project panel; without `visible` it toggles.</source>
+        <translation>Blendet den Bereich Projekt ein oder aus; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
         <source>Fits the sheet into the view.</source>
         <translation>Passt das Blatt in die Ansicht ein.</translation>
     </message>
@@ -1549,6 +2314,14 @@
     <message>
         <source>Zoom Out</source>
         <translation>Verkleinern</translation>
+    </message>
+    <message>
+        <source>Opens the find bar: tags, notations, definition and sheet names in all blocks.</source>
+        <translation>Öffnet die Suchleiste: Kennzeichen, Notationen, Definitions- und Blattnamen in allen Blöcken.</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>Suchen</translation>
     </message>
     <message>
         <source>Opens the current sheet in a second view beside the current one.</source>
@@ -1695,6 +2468,14 @@
         <translation>Bauteile suchen</translation>
     </message>
     <message>
+        <source>Opens the appearance editor of a block (default: the current one) as a tab: pins, size, title, description and image.</source>
+        <translation>Öffnet den Darstellungseditor eines Blocks (Standard: der aktuelle) als Tab: Anschlüsse, Größe, Titel, Beschreibung und Bild.</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Darstellung</translation>
+    </message>
+    <message>
         <source>Shows the version and the licences.</source>
         <translation>Zeigt die Version und die Lizenzen.</translation>
     </message>
@@ -1717,6 +2498,30 @@
     <message>
         <source>Legend</source>
         <translation>Legende</translation>
+    </message>
+    <message>
+        <source>Pops the view out of the block instance it shows, one level up.</source>
+        <translation>Verlässt die angezeigte Blockinstanz, eine Ebene nach oben.</translation>
+    </message>
+    <message>
+        <source>Up One Level</source>
+        <translation>Eine Ebene nach oben</translation>
+    </message>
+    <message>
+        <source>Goes back to the view&apos;s previous location.</source>
+        <translation>Geht zum vorherigen Ort der Ansicht zurück.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Goes forward to the location the view went back from.</source>
+        <translation>Geht wieder vor zum Ort, von dem die Ansicht zurückging.</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Vor</translation>
     </message>
     <message>
         <source>Opens a block, by definition or by instance path, at a sheet; it becomes the current location.</source>
@@ -1797,6 +2602,178 @@
     <message>
         <source>Where Used</source>
         <translation>Verwendungsnachweis</translation>
+    </message>
+    <message>
+        <source>Changes how a block looks where it is placed: size, title, description, image and pin positions; arguments not given stay.</source>
+        <translation>Ändert, wie ein Block dort aussieht, wo er platziert ist: Größe, Titel, Beschreibung, Bild und Anschlusspositionen; nicht angegebene Argumente bleiben.</translation>
+    </message>
+    <message>
+        <source>Block Appearance</source>
+        <translation>Blockaussehen</translation>
+    </message>
+    <message>
+        <source>Embeds an image file in a block and shows it on the body; the image it replaces is removed. Returns the resource id.</source>
+        <translation>Bettet eine Bilddatei in einen Block ein und zeigt sie auf dem Blocksymbol; das ersetzte Bild wird entfernt. Gibt die Ressourcen-ID zurück.</translation>
+    </message>
+    <message>
+        <source>Block Image</source>
+        <translation>Blockbild</translation>
+    </message>
+    <message>
+        <source>Moves the selected instances and wires into a new block and places it there; each cut net becomes a port.</source>
+        <translation>Verschiebt die gewählten Instanzen und Leitungen in einen neuen Block und platziert ihn an ihrer Stelle; jedes durchtrennte Netz wird ein Port.</translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation>Block aus Auswahl erstellen</translation>
+    </message>
+    <message>
+        <source>Replaces a block instance by the content of its block; the ports become wires to the outer nets.</source>
+        <translation>Ersetzt eine Blockinstanz durch den Inhalt ihres Blocks; die Ports werden zu Leitungen an die äußeren Netze.</translation>
+    </message>
+    <message>
+        <source>Dissolve Block</source>
+        <translation>Block auflösen</translation>
+    </message>
+    <message>
+        <source>Declares, edits, reorders and removes the parameters of a block in one step; instance values of removed keys stay as orphans.</source>
+        <translation>Deklariert, ändert, ordnet und entfernt die Parameter eines Blocks in einem Schritt; Instanzwerte entfernter Schlüssel bleiben als verwaiste Werte erhalten.</translation>
+    </message>
+    <message>
+        <source>Block Parameters</source>
+        <translation>Blockparameter</translation>
+    </message>
+    <message>
+        <source>Parameters of an instance: value or formula, where it comes from, the resolved value and the exposure; orphaned values are flagged.</source>
+        <translation>Parameter einer Instanz: Wert oder Formel, ihre Herkunft, der aufgelöste Wert und die Sichtbarkeit; verwaiste Werte werden markiert.</translation>
+    </message>
+    <message>
+        <source>List Parameters</source>
+        <translation>Parameter auflisten</translation>
+    </message>
+    <message>
+        <source>Defines a bus type with its members and adds its fan-out part; returns both ids.</source>
+        <translation>Definiert einen Bustyp mit seinen Leitern und fügt seinen Busabzweig hinzu; gibt beide IDs zurück.</translation>
+    </message>
+    <message>
+        <source>Define Bus Type</source>
+        <translation>Bustyp definieren</translation>
+    </message>
+    <message>
+        <source>Renames a bus type or replaces its members; its fan-out part follows.</source>
+        <translation>Benennt einen Bustyp um oder ersetzt seine Leiter; sein Busabzweig folgt.</translation>
+    </message>
+    <message>
+        <source>Edit Bus Type</source>
+        <translation>Bustyp bearbeiten</translation>
+    </message>
+    <message>
+        <source>Removes a bus type and its fan-out part; refused while a port or a placed fan-out uses it.</source>
+        <translation>Entfernt einen Bustyp und seinen Busabzweig; abgelehnt, solange ein Port oder ein platzierter Busabzweig ihn verwendet.</translation>
+    </message>
+    <message>
+        <source>Delete Bus Type</source>
+        <translation>Bustyp löschen</translation>
+    </message>
+    <message>
+        <source>Replaces a library definition by an editable copy with a new id; its instances are re-pointed to the copy.</source>
+        <translation>Ersetzt eine Bibliotheksdefinition durch eine bearbeitbare Kopie mit neuer ID; ihre Instanzen zeigen danach auf die Kopie.</translation>
+    </message>
+    <message>
+        <source>Make Local Copy</source>
+        <translation>Lokale Kopie erstellen</translation>
+    </message>
+    <message>
+        <source>Adds or replaces a definition and the definitions it uses in a library file; a changed one gets the next revision.</source>
+        <translation>Fügt eine Definition und die von ihr verwendeten Definitionen einer Bibliotheksdatei hinzu oder ersetzt sie; eine geänderte erhält die nächste Revision.</translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation>In Bibliothek exportieren</translation>
+    </message>
+    <message>
+        <source>Definitions a library file offers: id, name, kind, revision and category.</source>
+        <translation>Definitionen, die eine Bibliotheksdatei anbietet: ID, Name, Art, Revision und Kategorie.</translation>
+    </message>
+    <message>
+        <source>List Library Definitions</source>
+        <translation>Bibliotheksdefinitionen auflisten</translation>
+    </message>
+    <message>
+        <source>Opens a library file in a new window (a second CircuitSim) to edit it; without a file it asks for one.</source>
+        <translation>Öffnet eine Bibliotheksdatei zum Bearbeiten in einem neuen Fenster (einem zweiten CircuitSim); ohne Datei wird nach einer gefragt.</translation>
+    </message>
+    <message>
+        <source>Open Library</source>
+        <translation>Bibliothek öffnen</translation>
+    </message>
+    <message>
+        <source>Lists the library definitions whose library has a newer revision, with its change notes; update them or stay.</source>
+        <translation>Listet die Bibliotheksdefinitionen auf, deren Bibliothek eine neuere Revision hat, mit ihren Änderungshinweisen; aktualisieren oder beibehalten.</translation>
+    </message>
+    <message>
+        <source>Removes the value an instance keeps for a parameter, e.g. an orphaned one whose key the part no longer declares.</source>
+        <translation>Entfernt den Wert, den eine Instanz für einen Parameter hält, z. B. einen verwaisten, dessen Schlüssel das Bauteil nicht mehr deklariert.</translation>
+    </message>
+    <message>
+        <source>Remove Parameter Value</source>
+        <translation>Parameterwert entfernen</translation>
+    </message>
+    <message>
+        <source>Opens the parameter table of a block (default: the current one); OK runs block.setParameters (one undo step).</source>
+        <translation>Öffnet die Parametertabelle eines Blocks (Standard: der aktuelle); OK führt block.setParameters aus (ein Rückgängig-Schritt).</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Parameter</translation>
+    </message>
+    <message>
+        <source>Locks a block: its content is stored protected in the file and its sheets cannot be opened.</source>
+        <translation>Sperrt einen Block: Sein Inhalt wird geschützt in der Datei gespeichert, und seine Blätter lassen sich nicht öffnen.</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Sperren</translation>
+    </message>
+    <message>
+        <source>Unlocks a locked block: its content is stored readable again and its sheets can be opened.</source>
+        <translation>Entsperrt einen gesperrten Block: Sein Inhalt wird wieder lesbar gespeichert, und seine Blätter lassen sich öffnen.</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Entsperren</translation>
+    </message>
+    <message>
+        <source>Library definitions of the project whose library offers a newer revision, with its change notes.</source>
+        <translation>Bibliotheksdefinitionen des Projekts, deren Bibliothek eine neuere Revision anbietet, mit ihren Änderungshinweisen.</translation>
+    </message>
+    <message>
+        <source>List Outdated Definitions</source>
+        <translation>Veraltete Definitionen auflisten</translation>
+    </message>
+    <message>
+        <source>Replaces library definitions by the newer revision of their library, with the definitions it uses (one undo step); instances, wires and values stay.</source>
+        <translation>Ersetzt Bibliotheksdefinitionen durch die neuere Revision ihrer Bibliothek, mit den von ihr verwendeten Definitionen (ein Rückgängig-Schritt); Instanzen, Leitungen und Werte bleiben erhalten.</translation>
+    </message>
+    <message>
+        <source>Update from Library</source>
+        <translation>Aus Bibliothek aktualisieren</translation>
+    </message>
+    <message>
+        <source>Moves one corner or end of a wire to a grid point; the wire stays orthogonal and attached wires follow.</source>
+        <translation>Verschiebt eine Ecke oder ein Ende einer Leitung auf einen Rasterpunkt; die Leitung bleibt rechtwinklig, angeschlossene Leitungen folgen.</translation>
+    </message>
+    <message>
+        <source>Move Wire Corner</source>
+        <translation>Leitungsecke verschieben</translation>
+    </message>
+    <message>
+        <source>Finds text in tags, notations, definition names and sheet names of all blocks, ignoring case.</source>
+        <translation>Sucht Text in Kennzeichen, Notationen, Definitions- und Blattnamen aller Blöcke, ohne Groß- und Kleinschreibung zu unterscheiden.</translation>
+    </message>
+    <message>
+        <source>Find Text</source>
+        <translation>Text suchen</translation>
     </message>
 </context>
 <context>

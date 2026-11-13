@@ -5,8 +5,10 @@
 #pragma once
 
 #include "model/Binding.h"
+#include "model/Bus.h"
 #include "model/Definition.h"
 #include "model/Diagnostic.h"
+#include "model/Formula.h"
 #include "model/Keys.h"
 #include "model/Project.h"
 #include "model/Quantity.h"

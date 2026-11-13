@@ -136,7 +136,13 @@ namespace CircuitSimulator
 		{
 			const Definition& snapshot = undo ? change.before : change.after;
 			if (Definition* definition = m_context.project.definition(snapshot.id()))
+			{
+				// The revision belongs to the last save (T-069), unless the edit itself changed it.
+				const int revision = definition->revision;
 				*definition = snapshot;
+				if (change.before.revision == change.after.revision)
+					definition->revision = revision;
+			}
 			changed.append(snapshot.id());
 		}
 		for (const Definition& definition : undo ? project.added : project.removed)
@@ -153,6 +159,8 @@ namespace CircuitSimulator
 		}
 		if (project.settings)
 			m_context.project.settings = undo ? project.settings->before : project.settings->after;
+		if (project.busTypes)
+			m_context.project.busTypes = undo ? project.busTypes->before : project.busTypes->after;
 		m_context.block = block;
 		m_context.sheet = sheet;
 		m_context.instancePath = path;
@@ -216,5 +224,41 @@ namespace CircuitSimulator
 			return;
 		relay->pending = false;	// before reading the frame: a newer one queues the next call
 		emit framePublished(m_context.runner->frame());
+	}
+
+	QUuid blockAtPath(const Project& project, const QUuid& from, const InstancePath& path)
+	{
+		QUuid at = from;
+		for (Id id : path)
+		{
+			const Definition* block = project.definition(at);
+			const Instance* instance = block ? block->instance(id) : nullptr;
+			const Definition* inner = instance ? project.definition(instance->definition) : nullptr;
+			if (!inner || inner->kind() != Definition::Kind::Block)
+				return QUuid();
+			at = inner->id();
+		}
+		return at;
+	}
+
+	std::optional<InstancePath> livePath(const CommandContext& context, const QUuid& block, const InstancePath& path)
+	{
+		if (!context.simulating() || block.isNull())
+			return std::nullopt;
+		const Project& project = context.project;
+		const QUuid root = context.simulationRoot.isNull() ? project.root : context.simulationRoot;
+		// The first k instances lead from the project's root to an instance of the simulated block, the rest on to `block`.
+		for (std::size_t k = 0; k <= path.size(); ++k)
+		{
+			const InstancePath head(path.begin(), path.begin() + std::ptrdiff_t(k));
+			if (blockAtPath(project, project.root, head) != root)
+				continue;
+			const InstancePath tail(path.begin() + std::ptrdiff_t(k), path.end());
+			if (blockAtPath(project, root, tail) == block)
+				return tail;
+		}
+		if (block == root)
+			return InstancePath();
+		return std::nullopt;
 	}
 }

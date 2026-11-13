@@ -26,6 +26,20 @@ namespace CircuitSimulator
 			}
 			return false;
 		}
+
+		// A sheet of an unknown kind (T-069) that `after` changed; 0 when none. Removing it is allowed.
+		Id changedUnknownSheet(const Definition& before, const Definition& after)
+		{
+			for (const Sheet& s : after.sheets())
+			{
+				if (s.kind == Sheet::Kind::Schematic)
+					continue;
+				const Sheet* old = before.sheet(s.id());
+				if (!old || !(*old == s))
+					return s.id();
+			}
+			return 0;
+		}
 	}
 
 	Definition* Transaction::edit(const QUuid& definition)
@@ -80,6 +94,13 @@ namespace CircuitSimulator
 		return m_project.settings;
 	}
 
+	std::vector<BusType>& Transaction::editBusTypes()
+	{
+		if (!m_busTypesBefore)
+			m_busTypesBefore = m_project.busTypes;
+		return m_project.busTypes;
+	}
+
 	CommitResult Transaction::commit()
 	{
 		CS_EDIT_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
@@ -102,10 +123,49 @@ namespace CircuitSimulator
 				result.errors.push_back(error);
 			}
 		}
+		// A library definition embedded here is read-only (T-082, 01 rule 4): its content may not change. Replacing it
+		// as a whole under another origin (update from library) is allowed; definition.makeLocal adds a copy instead.
+		for (const auto& [id, before] : m_before)
+		{
+			const Definition& after = *m_project.definition(id);
+			if (before.readOnly() && after.origin == before.origin && !(before == after))
+			{
+				Diagnostic error;
+				error.code = QStringLiteral("edit.readOnlyDefinition");
+				error.source = Diagnostic::Source::Edit;
+				error.arguments = { id.toString(QUuid::WithoutBraces), localized(before.name, QStringLiteral("en")), before.origin.name };
+				error.locations.push_back({ id });
+				result.errors.push_back(error);
+			}
+		}
+		// A sheet of an unknown kind is not editable (04 section 5): nothing may change it, nor add one.
+		for (const auto& [id, before] : m_before)
+		{
+			if (const Id sheet = changedUnknownSheet(before, *m_project.definition(id)))
+			{
+				Diagnostic error;
+				error.code = QStringLiteral("edit.unsupportedSheet");
+				error.source = Diagnostic::Source::Edit;
+				error.arguments = { QString::number(sheet), m_project.definition(id)->sheet(sheet)->unknownKind() };
+				error.locations.push_back({ id, sheet });
+				result.errors.push_back(error);
+			}
+		}
 		if (!result.errors.empty())
 		{
 			rollBack();
 			return result;
+		}
+		// Every new port gets its automatic placement written down, so a later port does not shift it; a removed port
+		// drops its placement (01 rule 5). Its outer wire ends stay; ERC reports them.
+		for (const QUuid& id : touched)
+		{
+			Definition& changed = *m_project.definition(id);
+			if (changed.kind() != Definition::Kind::Block || changed.readOnly())
+				continue;
+			std::map<Id, PinPlacement> placements = pinPlacements(m_project, changed);
+			if (!(placements == changed.appearance.pins))
+				changed.appearance.pins = std::move(placements);
 		}
 		for (const QUuid& id : m_added)
 		{
@@ -115,19 +175,28 @@ namespace CircuitSimulator
 		result.project.removed = std::move(m_removed);
 		for (auto& [id, before] : m_before)
 		{
-			const Definition& after = *m_project.definition(id);
-			if (!(before == after))	// touched but not changed: no undo step
+			Definition& after = *m_project.definition(id);
+			if (before == after)	// touched but not changed: no undo step, and the stamp it had (file.save compares it)
+				after = std::move(before);
+			else
+			{
+				if (after.stamp() == before.stamp())	// only public fields changed
+					after.renewStamp();
 				result.changes.push_back({ std::move(before), after });
+			}
 		}
 		if (m_propertiesBefore && *m_propertiesBefore != m_project.properties)
 			result.project.properties = ProjectChange::Swap<ProjectProperties>{ *m_propertiesBefore, m_project.properties };
 		if (m_settingsBefore && *m_settingsBefore != m_project.settings)
 			result.project.settings = ProjectChange::Swap<ProjectSettings>{ *m_settingsBefore, m_project.settings };
+		if (m_busTypesBefore && *m_busTypesBefore != m_project.busTypes)
+			result.project.busTypes = ProjectChange::Swap<std::vector<BusType>>{ *m_busTypesBefore, m_project.busTypes };
 		m_before.clear();
 		m_added.clear();
 		m_removed.clear();
 		m_propertiesBefore.reset();
 		m_settingsBefore.reset();
+		m_busTypesBefore.reset();
 		return result;
 	}
 
@@ -155,10 +224,13 @@ namespace CircuitSimulator
 			m_project.properties = *m_propertiesBefore;
 		if (m_settingsBefore)
 			m_project.settings = *m_settingsBefore;
+		if (m_busTypesBefore)
+			m_project.busTypes = *m_busTypesBefore;
 		m_before.clear();
 		m_added.clear();
 		m_removed.clear();
 		m_propertiesBefore.reset();
 		m_settingsBefore.reset();
+		m_busTypesBefore.reset();
 	}
 }

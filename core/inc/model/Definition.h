@@ -4,7 +4,9 @@
 // Domain model: 01-domain-model.md; definition format: 02-definition-format.md sections 1-6.
 // UI metadata (labels, units, ranges, choices, category, description) per 02 sections 3, 4 and 8; symbols per 02
 // section 7 (Symbol.h). Block interface (T-063): pin domain and bus type, block appearance, embedded resources, and the
-// derived pins of a block (pinsOf). Buses, variables and formulas come with their milestone.
+// derived pins of a block (pinsOf). Parameters (T-071): a value is a literal or a Formula (model/Formula.h); a
+// declaration has a type and a tunable flag, and block definitions declare theirs with the same struct. Bus types
+// (T-079) live in the project (Project.h, model/Bus.h); variables come with their milestone.
 //
 // Unknown content (T-022): every object the file reader parses keeps the keys it does not know in `extra` (a newer
 // app version or a plug-in wrote them); the writer merges them back, known keys win. An empty `extra` costs one null
@@ -13,9 +15,16 @@
 // piece of a wire split by a placed pin) starts without extras.
 // Unknown kind (T-061, 04 section 5): a definition whose `kind` this app does not know keeps its whole JSON object in
 // `raw` and is written back unchanged. Only its id is read; it has no pins, sheets or devices and cannot be edited.
+// Identity (T-069, 04 sections 2 and 6): `revision` counts content changes (file.save bumps it), `changeNotes` describe
+// revisions, `origin` names the library a definition was embedded from. A sheet of an unknown kind (A14) is kept like
+// an unknown definition: raw JSON, id and name read, no content, not editable.
+// Lock (T-085, 04 section 8, A17): a locked block's body (its sheets, devices and id counter) is written to the file as
+// one compressed base64 blob (`protected`); everything else stays readable. Compile sees the full body. Opening its
+// sheets is refused (edit.locked); block.lock and block.unlock change the flag.
 #pragma once
 
 #include "CircuitSimulator_base.h"
+#include "model/Formula.h"
 #include "model/Symbol.h"
 #include <QByteArray>
 #include <QPoint>
@@ -49,8 +58,41 @@ namespace CircuitSimulator
 		return it == text.end() ? QString() : it->second;
 	}
 
-	// A literal parameter value in the base unit. Formulas come with M3.
-	using ParameterValue = std::variant<bool, double, QString>;
+	// A literal value in the base unit; also the value of a signal (Runtime.h SignalValue).
+	using LiteralValue = std::variant<bool, double, QString>;
+
+	// A parameter value: a literal in the base unit, or a formula over the enclosing block's parameters (T-071),
+	// resolved per instance when compiling (T-072).
+	using ParameterValue = std::variant<bool, double, QString, Formula>;
+
+	// The literal held by `value`; nullopt for a formula.
+	inline std::optional<LiteralValue> literalOf(const ParameterValue& value)
+	{
+		if (const bool* on = std::get_if<bool>(&value))
+			return LiteralValue(*on);
+		if (const double* number = std::get_if<double>(&value))
+			return LiteralValue(*number);
+		if (const QString* text = std::get_if<QString>(&value))
+			return LiteralValue(*text);
+		return std::nullopt;
+	}
+
+	// `value` as a parameter value.
+	inline ParameterValue parameterValueOf(const LiteralValue& value)
+	{
+		return std::visit([](const auto& literal) { return ParameterValue(literal); }, value);
+	}
+
+	// What a parameter holds (02 section 3). Number and Integer take literal numbers and formulas; Boolean a bool;
+	// Choice and Text a literal of the default's type.
+	enum class ParameterType
+	{
+		Number,
+		Integer,	// a whole number
+		Boolean,
+		Choice,		// one of the choices is expected (other values stay allowed, like ParameterDecl::choices)
+		Text
+	};
 
 	// How a parameter or action shows on the instances.
 	enum class Exposure
@@ -68,18 +110,34 @@ namespace CircuitSimulator
 		QJsonObject extra;		// unknown keys (T-022)
 	};
 
+	// A parameter of a part (declared by its behaviour) or of a block (declared by the block, T-071).
 	struct ParameterDecl
 	{
 		QString key;
-		ParameterValue defaultValue;
+		ParameterValue defaultValue;	// a formula default reads the parameters of the block the instance sits in
 		Exposure exposure = Exposure::Editable;
 		LocalizedText label;
 		QString unit;					// base unit symbol shown with the value ("V", "s"); empty = none
 		std::optional<double> minimum;	// numbers only; nullopt = unbounded
 		std::optional<double> maximum;
 		std::vector<ParameterChoice> choices;	// suggested values; other values stay allowed
+		std::optional<ParameterType> type;		// nullopt = from the default value (parameterType())
+		bool tunable = false;					// may change while the simulation runs (A9; live formulas, M5)
 		QJsonObject extra;						// unknown keys (T-022)
 	};
+
+	// The type of `parameter`: its own, else from its default value (bool: Boolean, number or formula: Number,
+	// text: Text).
+	inline ParameterType parameterType(const ParameterDecl& parameter)
+	{
+		if (parameter.type)
+			return *parameter.type;
+		if (std::holds_alternative<bool>(parameter.defaultValue))
+			return ParameterType::Boolean;
+		if (std::holds_alternative<QString>(parameter.defaultValue))
+			return ParameterType::Text;
+		return ParameterType::Number;
+	}
 
 	// One source of a boolean action. Variable sources come with M3, analog actions with M5.
 	struct ActionSource
@@ -231,7 +289,18 @@ namespace CircuitSimulator
 	class Sheet : public Element
 	{
 	public:
+		enum class Kind
+		{
+			Schematic,
+			Unknown	// placeholder of a newer kind (T-069, A14); the data is in `raw`, the sheet has no content
+		};
+
 		QString name;
+		Kind kind = Kind::Schematic;
+		QJsonObject raw;	// Kind::Unknown only: the sheet's JSON object as read
+
+		// The `kind` text of an unknown sheet, as in the file; empty for a schematic.
+		QString unknownKind() const { return kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
 
 		const std::vector<Instance>& instances() const { return m_instances; }
 		const std::vector<Wire>& wires() const { return m_wires; }
@@ -240,6 +309,26 @@ namespace CircuitSimulator
 		friend class Definition;
 		std::vector<Instance> m_instances;
 		std::vector<Wire> m_wires;
+	};
+
+	// A note on one revision of a definition (04 section 6), shown by the update dialog.
+	struct ChangeNote
+	{
+		int revision = 1;
+		LocalizedText text;
+		QJsonObject extra;	// unknown keys (T-022)
+	};
+
+	// The library a definition was embedded from (01 rule 4, 04 section 2): its id, its name and the definition's
+	// revision there. Never a path. Empty for a definition authored in this file.
+	struct DefinitionOrigin
+	{
+		QUuid library;
+		QString name;
+		int revision = 0;	// 0 = not known
+		QJsonObject extra;	// unknown keys (T-022)
+
+		bool empty() const { return library.isNull() && name.isEmpty() && revision == 0 && extra.isEmpty(); }
 	};
 
 	// A pin is addressed as (instance id, pin id) (rule 7).
@@ -292,9 +381,27 @@ namespace CircuitSimulator
 		std::vector<Resource> resources;	// embedded images; ids unique
 		QJsonObject extra;	// unknown keys (T-022), e.g. busTypes or variables of a newer version
 		QJsonObject raw;	// Kind::Unknown only: the definition's JSON object as read (T-061)
+		int revision = 1;	// content revision (04 section 6), >= 1; file.save bumps it for a changed definition
+		std::vector<ChangeNote> changeNotes;	// at most one per revision; written sorted by revision
+		DefinitionOrigin origin;				// empty = authored here
+		bool locked = false;	// block only (T-085): body protected in the file, its sheets cannot be opened
 
 		// The `kind` text of an unknown definition, as in the file; empty for a part or block.
 		QString unknownKind() const { return m_kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
+
+		// A library definition embedded here (it has an origin) is read-only: Transaction::commit refuses any change of
+		// its content with edit.readOnlyDefinition (T-082, 01 rule 4). definition.makeLocal gives an editable copy.
+		bool readOnly() const { return !origin.empty(); }
+
+		// A copy of everything under another id (counter, content, revision, origin and extras included) with a new
+		// stamp. Instances placing this definition are not touched.
+		Definition withId(const QUuid& id) const
+		{
+			Definition copy = *this;
+			copy.m_id = id;
+			copy.touch();
+			return copy;
+		}
 
 		const ParameterDecl* parameter(const QString& key) const;
 
@@ -310,8 +417,11 @@ namespace CircuitSimulator
 		// Content stamp (T-060): renewed by every member function that may change the definition, the non-const
 		// accessors included, and copied with it. Stamps are unique across all definitions of the process, so an
 		// equal stamp means equal pins, sheets and devices; the public fields (name, symbols, ...) do not renew it.
-		// Not part of operator==.
-		quint64 revision() const { return m_revision; }
+		// Not part of operator==. Transaction::commit renews it for a definition whose public fields changed, so a
+		// committed edit always gives a new stamp (file.save compares them, T-069). It is not the library `revision`
+		// above, which file.save, undo and redo set without renewing it.
+		quint64 stamp() const { return m_stamp; }
+		void renewStamp() { touch(); }
 
 		// The add functions return the new id, or 0 when the change is refused.
 		// `id` 0 takes the next number; any other id must not be in use in this definition.
@@ -319,6 +429,7 @@ namespace CircuitSimulator
 		Id addSheet(const QString& name, Id id = 0);		// block only
 		Id addDevice(const QString& tag, Id id = 0);		// block only
 		Id addWire(Id sheet, const Wire& wire, Id id = 0);
+		// addWire and addInstance are refused on a sheet of an unknown kind.
 		// Refused when the instance carries a device that is not in this block.
 		Id addInstance(Id sheet, const Instance& instance, Id id = 0);
 		// Removes a sheet (with its content), an instance, a wire, or a device no instance is bound to.
@@ -359,8 +470,8 @@ namespace CircuitSimulator
 		bool setTerminalOverride(const Project& project, PinRef pin, const QString& designation);
 
 	private:
-		static quint64 newRevision();
-		void touch() { m_revision = newRevision(); }
+		static quint64 newStamp();
+		void touch() { m_stamp = newStamp(); }
 		bool isUsed(Id id) const;
 		Id claim(Id id);
 
@@ -370,7 +481,7 @@ namespace CircuitSimulator
 		std::vector<PinDecl> m_pins;
 		std::vector<Sheet> m_sheets;
 		std::vector<Device> m_devices;
-		quint64 m_revision = newRevision();
+		quint64 m_stamp = newStamp();
 	};
 
 	// The pins of `definition` as its instances show them; the pins of a placed instance are always these.
@@ -387,6 +498,9 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API std::optional<PinDecl> pinOf(const Project& project, const Definition& definition, Id pin);
 	// The body size of a block as pinsOf() lays it out: the appearance size, a side of 0 sized from the ports.
 	CIRCUIT_SIMULATOR_API QSize blockSize(const Project& project, const Definition& block);
+	// The placement of every port's outer pin as pinsOf() lays it out, the automatic ones included (stored ones keep
+	// their extras); ports only, in instance id order. Empty for a part or unknown kind.
+	CIRCUIT_SIMULATOR_API std::map<Id, PinPlacement> pinPlacements(const Project& project, const Definition& block);
 	// Default name of a new port of `direction` in `block`: IN<n>, OUT<n> or IO<n> with the lowest n no port of the
 	// block shows (D-042).
 	CIRCUIT_SIMULATOR_API QString freePortName(const Project& project, const Definition& block, const QString& direction);
@@ -399,8 +513,8 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const ParameterDecl& a, const ParameterDecl& b)
 	{
-		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.extra)
-			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.extra);
+		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.type, a.tunable, a.extra)
+			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.type, b.tunable, b.extra);
 	}
 	inline bool operator==(const ActionSource& a, const ActionSource& b)
 	{
@@ -445,15 +559,24 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const Sheet& a, const Sheet& b)
 	{
-		return a.id() == b.id() && a.name == b.name && a.instances() == b.instances() && a.wires() == b.wires() && a.extra == b.extra;
+		return a.id() == b.id() && a.name == b.name && a.kind == b.kind && a.raw == b.raw && a.instances() == b.instances() && a.wires() == b.wires()
+			&& a.extra == b.extra;
+	}
+	inline bool operator==(const ChangeNote& a, const ChangeNote& b)
+	{
+		return std::tie(a.revision, a.text, a.extra) == std::tie(b.revision, b.text, b.extra);
+	}
+	inline bool operator==(const DefinitionOrigin& a, const DefinitionOrigin& b)
+	{
+		return std::tie(a.library, a.name, a.revision, a.extra) == std::tie(b.library, b.name, b.revision, b.extra);
 	}
 	inline bool operator==(const Definition& a, const Definition& b)
 	{
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
 			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
-						   a.symbols, a.appearance, a.resources, a.extra, a.raw)
+						   a.symbols, a.appearance, a.resources, a.extra, a.raw, a.revision, a.changeNotes, a.origin, a.locked)
 				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
-							   b.symbols, b.appearance, b.resources, b.extra, b.raw);
+							   b.symbols, b.appearance, b.resources, b.extra, b.raw, b.revision, b.changeNotes, b.origin, b.locked);
 	}
 }

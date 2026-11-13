@@ -73,7 +73,7 @@ namespace CircuitSimulator
 		return nullptr;
 	}
 
-	quint64 Definition::newRevision()
+	quint64 Definition::newStamp()
 	{
 		static std::atomic<quint64> last{ 0 };
 		return ++last;
@@ -129,7 +129,7 @@ namespace CircuitSimulator
 	Id Definition::addWire(Id sheetId, const Wire& wire, Id id)
 	{
 		Sheet* target = sheet(sheetId);
-		if (!target || !(id = claim(id)))
+		if (!target || target->kind != Sheet::Kind::Schematic || !(id = claim(id)))
 			return 0;
 		target->m_wires.push_back(wire);
 		target->m_wires.back().m_id = id;
@@ -139,7 +139,7 @@ namespace CircuitSimulator
 	Id Definition::addInstance(Id sheetId, const Instance& instance, Id id)
 	{
 		Sheet* target = sheet(sheetId);
-		if (!target || (instance.device() != 0 && !device(instance.device())) || !(id = claim(id)))
+		if (!target || target->kind != Sheet::Kind::Schematic || (instance.device() != 0 && !device(instance.device())) || !(id = claim(id)))
 			return 0;
 		target->m_instances.push_back(instance);
 		target->m_instances.back().m_id = id;
@@ -497,6 +497,7 @@ namespace CircuitSimulator
 		{
 			QSize size;
 			std::map<Id, QPoint> positions;	// port instance id -> pin
+			std::map<Id, std::pair<PinSide, int>> placements;	// port instance id -> side and offset
 		};
 
 		Layout layoutOf(const Definition& block, const std::vector<Port>& ports)
@@ -580,6 +581,7 @@ namespace CircuitSimulator
 					break;
 				}
 			}
+			layout.placements = std::move(placement);
 			return layout;
 		}
 	}
@@ -623,6 +625,22 @@ namespace CircuitSimulator
 	QSize blockSize(const Project& project, const Definition& block)
 	{
 		return block.kind() == Definition::Kind::Block ? layoutOf(block, portsOf(project, block)).size : QSize();
+	}
+
+	std::map<Id, PinPlacement> pinPlacements(const Project& project, const Definition& block)
+	{
+		std::map<Id, PinPlacement> placements;
+		if (block.kind() != Definition::Kind::Block)
+			return placements;
+		for (const auto& [id, at] : layoutOf(block, portsOf(project, block)).placements)
+		{
+			const auto stored = block.appearance.pins.find(id);
+			PinPlacement placement = stored != block.appearance.pins.end() ? stored->second : PinPlacement();
+			placement.side = at.first;
+			placement.offset = at.second;
+			placements[id] = placement;
+		}
+		return placements;
 	}
 
 	QString freePortName(const Project& project, const Definition& block, const QString& direction)

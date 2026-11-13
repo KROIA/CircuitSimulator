@@ -13,7 +13,7 @@ namespace CircuitSimulator
 	struct SimulationState;
 
 	// A signal value: boolean, number or choice (03 section 6).
-	using SignalValue = ParameterValue;
+	using SignalValue = LiteralValue;
 
 	// A timed input (03 section 5). Scripts and tests set the action by name: the input level is OR-ed into the
 	// action whatever its binding holds.

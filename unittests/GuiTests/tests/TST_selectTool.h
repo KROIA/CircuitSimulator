@@ -1,6 +1,7 @@
 // @file TST_selectTool.h
 // @brief The select and move tool (T-041): drag K1 and undo, rubber band, Ctrl+click, Esc, Del, the context menu and
-// the selection highlight. MainWindow with the latch example, unthreaded; synthetic input, no sleeps.
+// the selection highlight; the drag preview drawn as the result and dragging a wire corner (T-093). MainWindow with the
+// latch example, unthreaded; synthetic input, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -115,6 +116,8 @@ public:
 		ADD_TEST(TST_selectTool::escCancelsThenDeselects);
 		ADD_TEST(TST_selectTool::deleteKeyDeletesSelection);
 		ADD_TEST(TST_selectTool::contextMenuItems);
+		ADD_TEST(TST_selectTool::dragPreviewShowsTheResult);
+		ADD_TEST(TST_selectTool::dragWireCorner);
 	}
 
 private:
@@ -352,11 +355,13 @@ private:
 		// (T-043); duplicate and copy come with the clipboard (T-055).
 		std::unique_ptr<QMenu> part(tool->contextMenu(view, positionOf(window, QStringLiteral("K1"))));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
-		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "-", "edit.delete" }));
+		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "-",
+													 "block.fromSelection", "block.dissolve", "-", "edit.delete" }));
 		TEST_ASSERT(hub.action(QStringLiteral("tool.bind"))->isEnabled());
 		TEST_ASSERT(!hub.action(QStringLiteral("edit.unbind"))->isEnabled());
-		for (const char* id : { "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "edit.delete" })
+		for (const char* id : { "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "block.fromSelection", "edit.delete" })
 			TEST_ASSERT_M(hub.action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " enabled");
+		TEST_ASSERT(!hub.action(QStringLiteral("block.dissolve"))->isEnabled());	// K1 is a part (T-076)
 		TEST_COMPARE(part->objectName(), QString::fromLatin1(SelectTool::kMenuName));
 
 		// On a wire: delete only.
@@ -387,6 +392,126 @@ private:
 		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("K1")).toPoint(), Qt::RightButton));
 		TEST_ASSERT(UnitTest::Gui::waitFor([&shown]() { return shown; }));
 		TEST_COMPARE(root(window)->instance(k1)->rotation, 90);
+	}
+
+	// T-093: while S1 and S2 are dragged, the view draws the sheet as the release will leave it (SheetTool::previewBlock):
+	// both symbols at the offset, the wire between them moved, the wires to them following; the project itself is
+	// unchanged until the release, and the view then looks exactly as during the drag.
+	TEST_FUNCTION(dragPreviewShowsTheResult)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Id s1 = elementOf(window, QStringLiteral("S1"));
+		const Id s2 = elementOf(window, QStringLiteral("S2"));
+		TEST_ASSERT(s1 != 0 && s2 != 0);
+		const QPointF s2Position = positionOf(window, QStringLiteral("S2"));
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("S1")).toPoint()));
+		mouse(view, QEvent::MouseButtonPress, s2Position, Qt::LeftButton, Qt::LeftButton, Qt::ControlModifier);
+		mouse(view, QEvent::MouseButtonRelease, s2Position, Qt::LeftButton, Qt::NoButton, Qt::ControlModifier);
+		TEST_ASSERT(window.session().context().selection == (std::vector<Id>{ s1, s2 }));
+		const QPoint s1Before = instancePosition(window, s1);
+		const QPoint s2Before = instancePosition(window, s2);
+		const std::vector<QPoint> between = root(window)->wire(25)->points;	// S1's lower pin to S2's upper pin
+		const QPoint offset(3, 1);
+
+		SelectTool* tool = selectTool(window);
+		TEST_ASSERT(tool != nullptr && tool->previewBlock() == nullptr);
+		bool previewed = false;
+		bool unchanged = false;
+		std::vector<Sheet> previewSheets;
+		QImage during;
+		dragWith(view, s2Position, s2Position + QPointF(offset) * view.pixelsPerGrid(), Qt::NoModifier, [&]() {
+			const Definition* preview = tool->previewBlock();
+			if (!preview || !tool->dragging() || tool->dragOffset() != offset)
+				return;
+			std::vector<QPoint> moved = between;
+			for (QPoint& p : moved)
+				p += offset;
+			const Wire* upper = preview->wire(24);	// the rail to S1's upper pin: its pin end follows
+			previewed = preview->instance(s1)->position == s1Before + offset && preview->instance(s2)->position == s2Before + offset
+						&& preview->wire(25)->points == moved && upper && upper->points.front() == QPoint(8, 4)
+						&& upper->points.back() == QPoint(8, 5) + offset;
+			unchanged = instancePosition(window, s1) == s1Before && instancePosition(window, s2) == s2Before
+						&& window.session().undoStack().count() == 0;
+			previewSheets = preview->sheets();
+			during = view.grab().toImage();
+		});
+		TEST_ASSERT(previewed);
+		TEST_ASSERT(unchanged);
+		TEST_ASSERT(tool->previewBlock() == nullptr);	// gone with the drag
+
+		// The release made exactly the previewed sheet, and the view shows it as the preview did.
+		TEST_COMPARE(window.session().undoStack().count(), 1);
+		TEST_ASSERT(root(window)->sheets() == previewSheets);
+		TEST_ASSERT(!during.isNull() && view.grab().toImage() == during);
+	}
+
+	// T-093: a wire corner is hovered (marked), pressed (the wire is selected, the corner the selected vertex) and
+	// dragged; the preview shows the moved corner, the release runs one edit.moveWireVertex; undo puts it back.
+	TEST_FUNCTION(dragWireCorner)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const QVariantList points{ QVariantList{ 34, 2 }, QVariantList{ 38, 2 }, QVariantList{ 38, 6 } };
+		const Id wire = Id(window.session().run(QStringLiteral("edit.addWire"), { { "points", points } }).data.toULongLong());
+		TEST_ASSERT(wire != 0);
+		view.fit();
+		SelectTool* tool = selectTool(window);
+		TEST_ASSERT(tool != nullptr);
+		if (!tool || wire == 0)
+			return;
+		const int steps = window.session().undoStack().count();
+		const QPointF corner = view.toViewport(QPointF(38, 2));
+
+		// Hover: the corner is marked, and drawn (the view changes).
+		mouse(view, QEvent::MouseMove, view.toViewport(QPointF(36, 0)), Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(!tool->hoveredVertex().has_value());
+		const QImage plain = view.grab().toImage();
+		mouse(view, QEvent::MouseMove, corner + QPointF(2, -1), Qt::NoButton, Qt::NoButton);
+		const std::optional<WireVertexHit> hovered = tool->hoveredVertex();
+		TEST_ASSERT(hovered && hovered->wire == wire && hovered->index == 1 && hovered->position == QPoint(38, 2));
+		TEST_ASSERT(view.grab().toImage() != plain);
+
+		// Drag the corner to (40, 4): both ends get a bend.
+		const std::vector<QPoint> expected{ { 34, 2 }, { 34, 4 }, { 40, 4 }, { 40, 6 }, { 38, 6 } };
+		bool previewed = false;
+		dragWith(view, corner, corner + QPointF(2, 2) * view.pixelsPerGrid(), Qt::NoModifier, [&]() {
+			const Definition* preview = tool->previewBlock();
+			previewed = tool->draggingVertex() && preview && preview->wire(wire)->points == expected
+						&& root(window)->wire(wire)->points.size() == 3 && window.session().undoStack().count() == steps;
+		});
+		TEST_ASSERT(previewed);
+		TEST_ASSERT(root(window)->wire(wire)->points == expected);
+		TEST_COMPARE(window.session().undoStack().count(), steps + 1);
+		TEST_COMPARE(window.session().undoStack().text(steps), QString("edit.moveWireVertex"));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ wire });
+		const std::optional<WireVertexHit> selected = tool->selectedVertex();
+		TEST_ASSERT(selected && selected->wire == wire && selected->index == 2 && selected->position == QPoint(40, 4));
+
+		// Undo gives the L back; Esc clears the selection and with it the selected vertex.
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("edit.undo"))));
+		TEST_ASSERT(root(window)->wire(wire)->points == (std::vector<QPoint>{ { 34, 2 }, { 38, 2 }, { 38, 6 } }));
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
+		TEST_ASSERT(!tool->selectedVertex().has_value());
+
+		// A wire end on a pin lies in the part's box: a press there takes the part, not the vertex.
+		const std::optional<QPointF> pinEnd = view.viewportPosition(QStringLiteral("S1"), QStringLiteral("11"));
+		TEST_ASSERT(pinEnd.has_value());
+		if (pinEnd)
+		{
+			mouse(view, QEvent::MouseMove, *pinEnd, Qt::NoButton, Qt::NoButton);
+			TEST_ASSERT(!tool->hoveredVertex().has_value());
+		}
 	}
 };
 

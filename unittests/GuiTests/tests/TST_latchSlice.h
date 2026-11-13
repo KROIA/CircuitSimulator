@@ -79,7 +79,7 @@ private:
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
-		for (const char* name : { "ribbon.file.open", "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.sim.start", "ribbon.sim.stop", "ribbon.sim.pause" })
+		for (const char* name : { "ribbon.file.open", "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.file.example.nested", "ribbon.sim.start", "ribbon.sim.stop", "ribbon.sim.pause" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(name) != nullptr, std::string("ribbon button ") + name);
 		QToolButton* start = UnitTest::Gui::find<QToolButton>("ribbon.sim.start");
 		TEST_ASSERT(!start->isEnabled());	// nothing open yet

@@ -1,8 +1,10 @@
 // @file HitTest.cpp
-// @brief Hit testing on symbol bounds, or the stand-in box of a part without a symbol.
+// @brief Hit testing on symbol bounds, the body of a block drawn from its appearance, the generated symbol of a fan-out,
+// or the stand-in box of a part without a symbol.
 #include "render/HitTest.h"
 #include "render/AnimationState.h"
 #include "Geometry.h"
+#include "SymbolPainter.h"
 #include <algorithm>
 #include <cmath>
 
@@ -37,6 +39,12 @@ namespace CircuitSimulator
 	QRectF standInBox(const Project& project, const Instance& instance)
 	{
 		const Definition* definition = project.definition(instance.definition);
+		// A block: its body from the appearance (T-067).
+		if (definition && definition->kind() == Definition::Kind::Block)
+		{
+			const QSize size = blockSize(project, *definition);
+			return QRectF(Geometry::toSheet(instance, QPointF(0, 0)), Geometry::toSheet(instance, QPointF(size.width(), size.height()))).normalized();
+		}
 		const std::vector<PinDecl> pins = definition ? pinsOf(project, *definition) : std::vector<PinDecl>();
 
 		// Per axis: the extent of the pins and the origin, pulled in by one grid (the lead) on each side a pin sits on,
@@ -88,6 +96,11 @@ namespace CircuitSimulator
 	{
 		const Definition* definition = project.definition(instance.definition);
 		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+		if (!symbol && definition && Painting::isFanOut(*definition))	// the generated fan-out symbol (T-081)
+		{
+			const QRectF bounds = Painting::fanOutSymbol(pinsOf(project, *definition), 0).bounds;
+			return QRectF(Geometry::toSheet(instance, bounds.topLeft()), Geometry::toSheet(instance, bounds.bottomRight())).normalized();
+		}
 		if (!symbol)
 			return standInBox(project, instance);
 		return QRectF(Geometry::toSheet(instance, symbol->bounds.topLeft()), Geometry::toSheet(instance, symbol->bounds.bottomRight()))
@@ -188,6 +201,27 @@ namespace CircuitSimulator
 				}
 			}
 		}
+		return best;
+	}
+
+	std::optional<WireVertexHit> wireVertexAt(const Definition& block, Id sheet, const QPointF& point, double maxDistance)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const Sheet* s = block.sheet(sheet);
+		if (!s)
+			return std::nullopt;
+		std::optional<WireVertexHit> best;
+		double bestDistance = 0;
+		for (const Wire& wire : s->wires())
+			for (std::size_t k = 0; k < wire.points.size(); ++k)
+			{
+				const double d = Geometry::distance(point, wire.points[k]);
+				if (d <= maxDistance && (!best || d <= bestDistance))
+				{
+					bestDistance = d;
+					best = WireVertexHit{ wire.id(), int(k), wire.points[k] };
+				}
+			}
 		return best;
 	}
 }

@@ -1,33 +1,50 @@
 // @file SelectTool.h
 // @brief The select and move tool (05-editor-architecture, sections 4 and 5; T-041): the default edit-mode tool.
 // Click selects, Ctrl+click adds or removes, Shift+drag selects an area, a drag on a part moves the selection
-// (one edit.move on release), a drag on empty space pans; the right button opens the context menu.
+// (one edit.move on release), a drag on a wire corner or end moves that point (one edit.moveWireVertex, T-093), a
+// drag on empty space pans; the right button opens the context menu.
 #pragma once
 
+#include "render/HitTest.h"
 #include "ui/ActionHub.h"
 #include "ui/SheetTool.h"
 #include <QPoint>
 #include <QPointF>
 #include <QStringList>
+#include <memory>
+#include <optional>
 #include <vector>
 
 class QMenu;
 
 namespace CircuitSimulator
 {
+	class Project;
+	class Transaction;
+
 	// Left button, edit mode only (in simulation mode it takes nothing):
 	// - press on an element (instance or wire) not selected: it becomes the selection; on one already selected the
 	//   selection stays (a release without moving makes the element the only selection). Ctrl+press toggles the
-	//   element in the selection. Moving past the drag distance previews the move as an overlay; the release runs
-	//   one edit.move with the selection and the grid offset (one undo step).
+	//   element in the selection. Moving past the drag distance previews the move: the view draws the sheet as the
+	//   move will leave it (previewBlock(): edit.move run on a copy of the project, so the parts, the wires that
+	//   follow them and the junctions look exactly as after the release); the release runs one edit.move with the
+	//   selection and the grid offset (one undo step).
+	// - press without modifiers on a wire vertex (a corner or an end within the hit tolerance, not inside a part's
+	//   box; HitTest wireVertexAt) (T-093): the wire becomes the selection and the vertex the selected vertex; a drag
+	//   moves the vertex by whole grid steps, previewed the same way, and the release runs one edit.moveWireVertex.
+	//   The vertex under the mouse and the selected vertex are marked with a small square in `sel` (hollow and
+	//   filled). A refused move (a vertex on a pin) shows no preview and the release reports the refusal.
 	// - press on empty space: a drag pans the sheet (the web app's behaviour); a click without moving clears the
 	//   selection (with Ctrl it keeps it).
 	// - Shift+press anywhere: rubber band; the release selects what lies wholly inside (HitTest elementsIn).
 	//   Ctrl+Shift adds to the selection. A Shift+click without moving acts as a click.
 	// - double click on a part (instance): it becomes the only selection and the view reports it
-	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field).
+	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field). On a
+	//   block instance the view pushes into it instead (SheetView::openInstance, T-075): the block's definition,
+	//   shared by all its instances, is edited there.
 	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse.
-	// Keys: Esc cancels a drag or rubber band, else clears the selection. The keys of edit.rotate (R), edit.mirror
+	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a
+	// block instance, SheetView). The keys of edit.rotate (R), edit.mirror
 	// (Shift+M) and edit.delete (Del) trigger these actions when the window's shortcuts did not take the key first.
 	// Commands go through the action hub, so failures reach ActionHub::commandFailed.
 	class CIRCUIT_SIMULATOR_API SelectTool : public SheetTool
@@ -41,6 +58,7 @@ namespace CircuitSimulator
 		static constexpr const char* kMenuName = "sheetView.contextMenu";
 
 		explicit SelectTool(ActionHub& hub);
+		~SelectTool() override;
 
 		void deactivate(SheetView& view) override;
 		bool mousePress(SheetView& view, QMouseEvent* event) override;
@@ -49,6 +67,7 @@ namespace CircuitSimulator
 		bool mouseDoubleClick(SheetView& view, QMouseEvent* event) override;
 		bool keyPress(SheetView& view, QKeyEvent* event) override;
 		void paintOverlay(const SheetView& view, QPainter& painter) const override;
+		const Definition* previewBlock() const override { return m_preview; }
 		QCursor cursor() const override;
 		QString statusHint() const override;
 
@@ -63,6 +82,12 @@ namespace CircuitSimulator
 		QPoint dragOffset() const { return m_offset; }
 		// A rubber band is being drawn.
 		bool banding() const { return m_state == State::Band && m_moved; }
+		// A wire vertex is being dragged (dragOffset() is its offset).
+		bool draggingVertex() const { return m_state == State::VertexDrag; }
+		// Test hooks: the wire vertex under the mouse, and the selected one (only while its wire is the only selected
+		// element); nullopt when there is none.
+		std::optional<WireVertexHit> hoveredVertex() const { return m_hover; }
+		std::optional<WireVertexHit> selectedVertex() const;
 
 	private:
 		enum class State
@@ -72,6 +97,8 @@ namespace CircuitSimulator
 			Drag,
 			Band,
 			Pan,
+			VertexPressed,	// on a wire vertex; becomes VertexDrag past the drag distance
+			VertexDrag,
 			Cancelled	// Esc during a drag or rubber band: the rest of the press is ignored
 		};
 
@@ -79,6 +106,12 @@ namespace CircuitSimulator
 		void select(std::vector<Id> ids);
 		void openMenu(SheetView& view, const QPointF& viewport);
 		void setState(SheetView& view, State state);
+		// The wire vertex at a viewport point, unless a part's box is there.
+		std::optional<WireVertexHit> vertexAt(const SheetView& view, const QPointF& viewport) const;
+		// Runs the dragged edit on the scratch copy of the project for previewBlock(); the copy is made at the first
+		// step of a drag and dropped with the drag.
+		void updatePreview(const SheetView& view);
+		void dropPreview();
 
 		ActionHub& m_hub;
 		State m_state = State::Idle;
@@ -91,5 +124,10 @@ namespace CircuitSimulator
 		bool m_moved = false;		// past the drag distance since the press
 		bool m_collapse = false;	// a click without moving makes m_hit the only selection
 		bool m_additive = false;	// Ctrl held at the press
+		std::optional<WireVertexHit> m_hover;
+		std::optional<WireVertexHit> m_vertex;	// the selected vertex
+		std::unique_ptr<Project> m_scratch;
+		std::unique_ptr<Transaction> m_scratchEdit;	// on m_scratch, rolled back before each step
+		const Definition* m_preview = nullptr;
 	};
 }

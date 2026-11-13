@@ -82,6 +82,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Undo steps (0 = unlimited)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -99,6 +103,10 @@
     </message>
     <message>
         <source>Language (next start)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library folders</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -123,6 +131,45 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::AppearanceEditor</name>
+    <message>
+        <source>Import Image...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag a pin along the sides to move it; drag the right or bottom edge to resize the block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::BindTool</name>
     <message>
         <source>Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels</source>
@@ -130,6 +177,183 @@
     </message>
     <message>
         <source>Binding a contact: click a coil; Esc or right-click cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::BlockNameDialog</name>
+    <message>
+        <source>Block name</source>
+        <translation></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::BlockParametersDialog</name>
+    <message>
+        <source>Block Parameters: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label (EN)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label (DE)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tunable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Boolean</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read-only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the default &quot;%2&quot; is not a number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the default of a boolean is true or false.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the bound &quot;%2&quot; is not a number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The parameters were not saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::BusTypeDialog</name>
+    <message>
+        <source>Edit Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Domain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Member</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Member</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pneumatic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hydraulic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mechanical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electronics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bus type was not saved.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -245,7 +469,42 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::FindBar</name>
+    <message>
+        <source>Find:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tag, notation, definition or sheet name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close (Esc)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In a locked block; it cannot be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::LibraryPanel</name>
+    <message>
+        <source>Blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Search parts (/)</source>
         <translation type="unfinished"></translation>
@@ -276,6 +535,21 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::LibraryTools</name>
+    <message>
+        <source>Circuit libraries (*.csim)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::MainWindow</name>
     <message>
         <source>Library</source>
@@ -302,6 +576,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Create Block from Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Latch</source>
         <translation type="unfinished"></translation>
     </message>
@@ -315,6 +597,14 @@
     </message>
     <message>
         <source>Open the example: star-delta starter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nested blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: two delayed lights from one nested block with different delays</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -362,11 +652,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Find</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Insert</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Recently used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -423,6 +721,10 @@
             <numerusform>Check: %n problem.</numerusform>
             <numerusform>Check: %n problems.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Appearance: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Sheet</source>
@@ -572,6 +874,214 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Parameter %2: the formula %4 reads %3, which the enclosing block does not have.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %2 must be a whole number, not %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus mismatch: %1 carries the bus type %2, %3 carries %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mixed domains on one net: %1 (%2) and %3 (%4).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bus type %2 of %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 keeps a value for the parameter %2, which its definition no longer declares.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The formula %2 for %1 has a syntax error at position %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a valid parameter key: start with a letter, then letters, digits or _.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The parameter key %1 is used twice.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %1: unknown type &quot;%2&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %1: the minimum %2 is above the maximum %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The content spans more than one sheet; this works on one sheet only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The selection contains a port; a port cannot go into a new block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No port part is available, neither in the project nor in a library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No free place was found for the new parts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bus type %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bus type name %1 is already taken.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%2 comes from the library %3 and is read-only; make a local copy to change it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This definition does not come from a library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This is not possible with the root block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The block %2 is locked; unlock it to open it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The appearance is not valid (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The rotation %1 is not allowed: use 0, 90, 180 or 270.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The clipboard holds nothing to paste.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last sheet of a block cannot be deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 cannot be changed on the instance.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The element %1 cannot be moved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Another pin is already at %1 %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A block may not contain itself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 was refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The resource name %1 is already taken.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a parameter or action of this part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The image %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sheet %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The wire segment from (%1, %2) to (%3, %4) is neither horizontal nor vertical.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire needs at least two points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Point %2 of wire %1 sits on a pin; move the part instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire %1 has no point %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project has no file name yet; use Save As.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not an image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is too large (the limit is %2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The definition comes from the library %2; it can only be exported from there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The library %1 could not be opened in a new window.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is the open project; choose another file as the library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%2 is up to date: its library offers no newer revision.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has no value.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not an action.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs a threaded simulation.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not possible while the simulation runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 timed out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The action %1 has no name a recording can use.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Compile</source>
         <translation type="unfinished"></translation>
     </message>
@@ -635,6 +1145,40 @@
         </translation>
     </message>
     <message>
+        <source>Parameter %2: the formula %3 divides by zero.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 gives no finite number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter %2: the formula %3 has a syntax error at position %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus mismatch: %1 carries the bus type %2, but %3 is a single conductor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device %1 has parts outside the selection; a device moves with all its parts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>The bus type is still used in %n place(s).</source>
+        <translation>
+            <numerusform>The bus type is still used in %n place.</numerusform>
+            <numerusform>The bus type is still used in %n places.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The definition is still placed %n time(s).</source>
+        <translation>
+            <numerusform>The definition is still placed %n time.</numerusform>
+            <numerusform>The definition is still placed %n times.</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>(t = %1 s)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -670,6 +1214,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bus wire, member %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Potential: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -686,6 +1234,101 @@
     </message>
     <message>
         <source>Place: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ProjectNavigator</name>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Uses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsupported (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Root</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parts in use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus types</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Made with a newer version; kept unchanged, but it cannot be opened or edited here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where Used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make Local Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Bus Type...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Bus Type...</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -850,6 +1493,38 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The formula is incomplete.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Syntax error at character %1: &quot;%2&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown name &quot;%1&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Division by zero at character %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The result is too large.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value cannot be resolved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orphaned values</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The part no longer declares this parameter; the value is kept until it is removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -981,6 +1656,10 @@
         <source>The value must be between %1 and %2.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>The formula %1 is not valid: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::RecoveryDialog</name>
@@ -1044,6 +1723,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Moving the wire corner by %1, %2 grid; release to place, Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Release to select what lies inside the frame; Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1070,6 +1753,33 @@
     <name>CircuitSimulator::SheetTool</name>
     <message>
         <source>Middle button: pan, wheel: zoom, F: fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SheetView</name>
+    <message>
+        <source>The instance shown, with its live values while simulating</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>read-only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Root</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go up to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From the library %1: it cannot be changed here.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1170,9 +1880,56 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::UpdateFromLibraryDialog</name>
+    <message>
+        <source>Update from Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every library definition of the project is up to date.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The libraries have newer revisions of these definitions. Update the checked ones, or stay with the current revision.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Definition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revision</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revision %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update was refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::WireTool</name>
     <message>
-        <source>Wire from %1, %2: click to place a corner or the end, click the same point, right-click or Esc to finish</source>
+        <source>Wire from %1, %2: click a pin or wire to end it there, elsewhere to place a corner; click the same point, right-click or Esc to finish</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1527,6 +2284,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Project panel; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fits the sheet into the view.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1548,6 +2313,14 @@
     </message>
     <message>
         <source>Zoom Out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the find bar: tags, notations, definition and sheet names in all blocks.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1695,6 +2468,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Opens the appearance editor of a block (default: the current one) as a tab: pins, size, title, description and image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Shows the version and the licences.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1716,6 +2497,30 @@
     </message>
     <message>
         <source>Legend</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pops the view out of the block instance it shows, one level up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up One Level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes back to the view&apos;s previous location.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes forward to the location the view went back from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forward</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1796,6 +2601,178 @@
     </message>
     <message>
         <source>Where Used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes how a block looks where it is placed: size, title, description, image and pin positions; arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Embeds an image file in a block and shows it on the body; the image it replaces is removed. Returns the resource id.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the selected instances and wires into a new block and places it there; each cut net becomes a port.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces a block instance by the content of its block; the ports become wires to the outer nets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dissolve Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Declares, edits, reorders and removes the parameters of a block in one step; instance values of removed keys stay as orphans.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters of an instance: value or formula, where it comes from, the resolved value and the exposure; orphaned values are flagged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Defines a bus type with its members and adds its fan-out part; returns both ids.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Define Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renames a bus type or replaces its members; its fan-out part follows.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes a bus type and its fan-out part; refused while a port or a placed fan-out uses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Bus Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces a library definition by an editable copy with a new id; its instances are re-pointed to the copy.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make Local Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds or replaces a definition and the definitions it uses in a library file; a changed one gets the next revision.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Definitions a library file offers: id, name, kind, revision and category.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Library Definitions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens a library file in a new window (a second CircuitSim) to edit it; without a file it asks for one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lists the library definitions whose library has a newer revision, with its change notes; update them or stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the value an instance keeps for a parameter, e.g. an orphaned one whose key the part no longer declares.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Parameter Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the parameter table of a block (default: the current one); OK runs block.setParameters (one undo step).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locks a block: its content is stored protected in the file and its sheets cannot be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlocks a locked block: its content is stored readable again and its sheets can be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library definitions of the project whose library offers a newer revision, with its change notes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Outdated Definitions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces library definitions by the newer revision of their library, with the definitions it uses (one undo step); instances, wires and values stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update from Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves one corner or end of a wire to a grid point; the wire stays orthogonal and attached wires follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Wire Corner</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finds text in tags, notations, definition names and sheet names of all blocks, ignoring case.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find Text</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

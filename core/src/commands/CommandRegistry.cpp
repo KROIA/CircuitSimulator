@@ -71,6 +71,7 @@ namespace CircuitSimulator
 					return std::all_of(points.begin(), points.end(), isPoint);
 				}
 				case ArgumentInfo::Type::Binding:
+				case ArgumentInfo::Type::Records:
 				{
 					if (value.typeId() != QMetaType::QVariantList)
 						return false;

@@ -2,6 +2,7 @@
 // @brief MessagesPanel: diagnostics table, message texts, location texts, source filter and jump to the location.
 #include "ui/MessagesPanel.h"
 #include "ui/SheetView.h"
+#include "ui/Translations.h"
 #include <QApplication>
 #include <algorithm>
 #include <QHBoxLayout>
@@ -70,6 +71,60 @@ namespace CircuitSimulator
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },
 			{ "edit.badParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This value does not fit the parameter %1.") },
+			// M3 (T-086). The formula errors, a bus mismatch with a single conductor, edit.deviceSplit, edit.busTypeInUse
+			// and edit.definitionInUse are in messageText().
+			{ "compile.unknownVariable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Parameter %2: the formula %4 reads %3, which the enclosing block does not have.") },
+			{ "compile.notInteger", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Parameter %2 must be a whole number, not %3.") },
+			{ "compile.busMismatch", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Bus mismatch: %1 carries the bus type %2, %3 carries %4.") },
+			{ "compile.mixedDomains", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Mixed domains on one net: %1 (%2) and %3 (%4).") },
+			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
+			{ "erc.orphanedParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 keeps a value for the parameter %2, which its definition no longer declares.") },
+			{ "edit.badFormula", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The formula %2 for %1 has a syntax error at position %3.") },
+			{ "edit.badParameterKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a valid parameter key: start with a letter, then letters, digits or _.") },
+			{ "edit.duplicateParameterKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The parameter key %1 is used twice.") },
+			{ "edit.unknownParameterType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Parameter %1: unknown type \"%2\".") },
+			{ "edit.badParameterRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Parameter %1: the minimum %2 is above the maximum %3.") },
+			{ "edit.multipleSheets", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The content spans more than one sheet; this works on one sheet only.") },
+			{ "edit.portSelected", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The selection contains a port; a port cannot go into a new block.") },
+			{ "edit.noPortDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "No port part is available, neither in the project nor in a library.") },
+			{ "edit.noFreePlacement", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "No free place was found for the new parts.") },
+			{ "edit.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %1 does not exist.") },
+			{ "edit.busTypeNameTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type name %1 is already taken.") },
+			{ "edit.readOnlyDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 comes from the library %3 and is read-only; make a local copy to change it.") },
+			{ "edit.notLibraryDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This definition does not come from a library.") },
+			{ "edit.notBlock", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a block.") },
+			{ "edit.rootDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This is not possible with the root block.") },
+			{ "edit.locked", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The block %2 is locked; unlock it to open it.") },
+			{ "edit.badAppearance", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The appearance is not valid (%1).") },
+			{ "edit.badRotation", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The rotation %1 is not allowed: use 0, 90, 180 or 270.") },
+			{ "edit.emptyClipboard", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The clipboard holds nothing to paste.") },
+			{ "edit.lastSheet", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The last sheet of a block cannot be deleted.") },
+			{ "edit.notEditable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 cannot be changed on the instance.") },
+			{ "edit.notMovable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The element %1 cannot be moved.") },
+			{ "edit.pinPositionTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Another pin is already at %1 %2.") },
+			{ "edit.recursiveDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A block may not contain itself.") },
+			{ "edit.refused", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 was refused.") },
+			{ "edit.resourceIdTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The resource name %1 is already taken.") },
+			{ "edit.unknownKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a parameter or action of this part.") },
+			{ "edit.unknownResource", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The image %1 does not exist.") },
+			{ "edit.unsupportedSheet", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The sheet %1 is of the unknown kind \"%2\" and cannot be edited.") },
+			{ "edit.wireNotOrthogonal", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The wire segment from (%1, %2) to (%3, %4) is neither horizontal nor vertical.") },
+			{ "edit.wireTooShort", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A wire needs at least two points.") },
+			{ "edit.wireVertexOnPin", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Point %2 of wire %1 sits on a pin; move the part instead.") },
+			{ "edit.badWireVertex", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Wire %1 has no point %2.") },
+			{ "file.noPath", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The project has no file name yet; use Save As.") },
+			{ "file.notImage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an image.") },
+			{ "file.tooLarge", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is too large (the limit is %2).") },
+			{ "library.foreignDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The definition comes from the library %2; it can only be exported from there.") },
+			{ "library.launchFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The library %1 could not be opened in a new window.") },	// T-083
+			{ "library.projectFile", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is the open project; choose another file as the library.") },
+			{ "library.upToDate", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 is up to date: its library offers no newer revision.") },	// T-084
+			{ "query.noValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no value.") },
+			{ "sim.notAnAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an action.") },
+			{ "sim.notThreaded", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 needs a threaded simulation.") },
+			{ "sim.running", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not possible while the simulation runs.") },
+			{ "sim.timeout", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 timed out.") },
+			{ "sim.unnamedTarget", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The action %1 has no name a recording can use.") },
 		};
 
 		// Fills %1, %2, ... from `arguments`; placeholders without an argument stay as they are.
@@ -84,6 +139,29 @@ namespace CircuitSimulator
 		{
 			const Device* found = block.device(device);
 			return found && !found->tag.isEmpty() ? found->tag : QStringLiteral("#%1").arg(device);
+		}
+
+		// The path, below the compiled root, of the block instance that holds the location's element: a runtime
+		// location carries it, a compile or ERC location the element's own path (Diagnostic::Location).
+		InstancePath blockPathOf(const Diagnostic& diagnostic, const Diagnostic::Location& location)
+		{
+			if (diagnostic.source == Diagnostic::Source::Runtime || location.instancePath.empty())
+				return location.instancePath;
+			return InstancePath(location.instancePath.begin(), location.instancePath.end() - 1);
+		}
+
+		// The short form of `path` below the block `from`: the instances' tags (else "#<id>") joined by "/" ("A1/A3").
+		QString pathText(const Project& project, const QUuid& from, const InstancePath& path)
+		{
+			QStringList steps;
+			const Definition* block = project.definition(from);
+			for (const Id id : path)
+			{
+				const Instance* instance = block ? block->instance(id) : nullptr;
+				steps.append(instance && instance->device() != 0 ? deviceText(*block, instance->device()) : QStringLiteral("#%1").arg(id));
+				block = instance ? project.definition(instance->definition) : nullptr;
+			}
+			return steps.join(QLatin1Char('/'));
 		}
 	}
 
@@ -147,7 +225,7 @@ namespace CircuitSimulator
 			// A new run: its compile findings (ERC warnings do not block, D1) and a fresh runtime log.
 			m_check.clear();
 			for (const Diagnostic& diagnostic : m_session.context().findings)
-				m_check.push_back({ diagnostic, {} });
+				m_check.push_back({ diagnostic, {}, m_session.context().simulationRoot });
 			m_runtime.clear();
 			m_logRead = 0;
 			rebuild();
@@ -170,11 +248,11 @@ namespace CircuitSimulator
 		m_view = view;
 	}
 
-	void MessagesPanel::setCheckResults(const std::vector<Diagnostic>& diagnostics)
+	void MessagesPanel::setCheckResults(const std::vector<Diagnostic>& diagnostics, const QUuid& root)
 	{
 		m_check.clear();
 		for (const Diagnostic& diagnostic : diagnostics)
-			m_check.push_back({ diagnostic, {} });
+			m_check.push_back({ diagnostic, {}, root });
 		rebuild();
 	}
 
@@ -185,9 +263,9 @@ namespace CircuitSimulator
 		{
 			const Category category = categoryOf(diagnostic.source);
 			if (category == Category::Compile || category == Category::Erc)
-				check.push_back({ diagnostic, command });
+				check.push_back({ diagnostic, command, {} });	// the GUI's sim.start compiles the project's root
 			else
-				m_command.push_back({ diagnostic, command });
+				m_command.push_back({ diagnostic, command, {} });
 		}
 		if (result.diagnostics.empty())
 		{
@@ -195,7 +273,7 @@ namespace CircuitSimulator
 			failed.source = Diagnostic::Source::Command;
 			failed.code = QStringLiteral("command.failed");
 			failed.arguments = QStringList{ command };
-			m_command.push_back({ failed, command });
+			m_command.push_back({ failed, command, {} });
 		}
 		if (!check.empty())
 			m_check = std::move(check);
@@ -253,16 +331,22 @@ namespace CircuitSimulator
 	{
 		if (row < 0 || std::size_t(row) >= m_shown.size())
 			return false;
-		const Id element = jumpTarget(m_shown[std::size_t(row)]->diagnostic);
-		if (element == 0)
+		const std::optional<Jump> jump = jumpOf(*m_shown[std::size_t(row)]);
+		if (!jump)
 			return false;
-		m_session.setSelection({ element });
-		if (m_view)
+		SheetView* view = m_view;
+		if (!shows(view, *jump))
 		{
-			m_view->centreOn(element);
-			m_view->attend(element);
-			m_view->setFocus();
+			if (!m_locator)
+				return false;
+			view = m_locator(jump->block, jump->sheet, jump->exact ? jump->path : InstancePath());	// becomes current
+			if (!shows(view, *jump))
+				return false;
 		}
+		m_session.setSelection({ jump->element });
+		view->centreOn(jump->element);
+		view->attend(jump->element);
+		view->setFocus();
 		return true;
 	}
 
@@ -270,8 +354,8 @@ namespace CircuitSimulator
 	{
 		if (row < 0 || std::size_t(row) >= m_shown.size() || !m_view)
 			return false;
-		const Id element = jumpTarget(m_shown[std::size_t(row)]->diagnostic);
-		return element != 0 && m_view->attend(element);
+		const std::optional<Jump> jump = jumpOf(*m_shown[std::size_t(row)]);
+		return jump && shows(m_view, *jump) && m_view->attend(jump->element);
 	}
 
 	MessagesPanel::Category MessagesPanel::categoryOf(Diagnostic::Source source)
@@ -307,6 +391,28 @@ namespace CircuitSimulator
 		// The number of live windings picks the plural form.
 		else if (diagnostic.code == QLatin1String("runtime.phaseMissing"))
 			text = tr("Phase loss: only %n winding(s) are live.", nullptr, diagnostic.arguments.value(0).toInt());
+		// where, key, entry, position, reason, token: the reason picks the text (T-072).
+		else if (diagnostic.code == QLatin1String("compile.formulaError"))
+		{
+			const QString reason = diagnostic.arguments.value(4);
+			if (reason == QLatin1String("divisionByZero"))
+				text = filled(tr("Parameter %2: the formula %3 divides by zero."), diagnostic.arguments);
+			else if (reason == QLatin1String("notFinite"))
+				text = filled(tr("Parameter %2: the formula %3 gives no finite number."), diagnostic.arguments);
+			else
+				text = filled(tr("Parameter %2: the formula %3 has a syntax error at position %4."), diagnostic.arguments);
+		}
+		// A bus net with a single-conductor pin names no second bus type.
+		else if (diagnostic.code == QLatin1String("compile.busMismatch") && diagnostic.arguments.value(3).isEmpty())
+			text = filled(tr("Bus mismatch: %1 carries the bus type %2, but %3 is a single conductor."), diagnostic.arguments);
+		// One argument per device tag.
+		else if (diagnostic.code == QLatin1String("edit.deviceSplit"))
+			text = tr("Device %1 has parts outside the selection; a device moves with all its parts.").arg(diagnostic.arguments.join(QStringLiteral(", ")));
+		// The number of uses picks the plural form.
+		else if (diagnostic.code == QLatin1String("edit.busTypeInUse"))
+			text = tr("The bus type is still used in %n place(s).", nullptr, diagnostic.arguments.value(1).toInt());
+		else if (diagnostic.code == QLatin1String("edit.definitionInUse"))
+			text = tr("The definition is still placed %n time(s).", nullptr, diagnostic.arguments.value(1).toInt());
 		else
 			for (const MessageEntry& entry : kMessages)
 				if (diagnostic.code == QLatin1String(entry.code))
@@ -330,7 +436,7 @@ namespace CircuitSimulator
 		{
 			const LogEntry& entry = frame->log[i];
 			if (entry.kind != LogEntry::Kind::Cleared)
-				m_runtime.push_back({ entry.diagnostic, {} });
+				m_runtime.push_back({ entry.diagnostic, {}, m_session.context().simulationRoot });
 		}
 		m_logRead = frame->log.size();
 		if (m_runtime.size() > std::size_t(kMaxRuntimeRows))
@@ -356,7 +462,8 @@ namespace CircuitSimulator
 		m_table->setRowCount(int(m_shown.size()));
 		for (std::size_t i = 0; i < m_shown.size(); ++i)
 		{
-			const Diagnostic& diagnostic = m_shown[i]->diagnostic;
+			const Row& shown = *m_shown[i];
+			const Diagnostic& diagnostic = shown.diagnostic;
 			const int row = int(i);
 			QTableWidgetItem* severity = nullptr;
 			switch (diagnostic.severity)
@@ -372,12 +479,13 @@ namespace CircuitSimulator
 				break;
 			}
 			severity->setData(Qt::UserRole, diagnostic.code);
-			severity->setData(kElementRole, qulonglong(jumpTarget(diagnostic)));
+			const std::optional<Jump> jump = jumpOf(shown);
+			severity->setData(kElementRole, qulonglong(jump ? jump->element : 0));
 			m_table->setItem(row, SeverityColumn, severity);
 			QTableWidgetItem* message = new QTableWidgetItem(messageText(diagnostic));
 			message->setToolTip(diagnosticLine(diagnostic));
 			m_table->setItem(row, MessageColumn, message);
-			m_table->setItem(row, LocationColumn, new QTableWidgetItem(locationText(m_session.context().project, diagnostic)));
+			m_table->setItem(row, LocationColumn, new QTableWidgetItem(locationText(m_session.context().project, diagnostic, shown.root)));
 			m_table->setItem(row, SourceColumn, new QTableWidgetItem(sources[int(categoryOf(diagnostic.source))]));
 		}
 		applyFilter();
@@ -392,49 +500,84 @@ namespace CircuitSimulator
 			m_table->setRowHidden(int(i), !categoryShown(categoryOf(m_shown[i]->diagnostic.source)));
 	}
 
-	Id MessagesPanel::jumpTarget(const Diagnostic& diagnostic) const
+	std::optional<MessagesPanel::Jump> MessagesPanel::jumpOf(const Row& row) const
 	{
 		const CommandContext& context = m_session.context();
-		const QUuid block = m_view ? m_view->block() : context.block;
-		const Definition* shown = context.project.definition(block);
-		if (!shown)
-			return 0;
-		const Id sheetId = m_view ? m_view->sheet() : context.sheet;
-		const Sheet* sheet = shown->sheet(sheetId);
-		if (!sheet)
-			return 0;
-		const auto onSheet = [sheet](Id id) {
-			for (const Instance& instance : sheet->instances())
-				if (instance.id() == id)
-					return true;
-			for (const Wire& wire : sheet->wires())
-				if (wire.id() == id)
-					return true;
-			return false;
-		};
-
+		const Project& project = context.project;
+		const Diagnostic& diagnostic = row.diagnostic;
+		const QUuid root = row.root.isNull() ? project.root : row.root;
+		const QUuid shownBlock = m_view ? m_view->block() : context.block;
+		const Id shownSheet = m_view ? m_view->sheet() : context.sheet;
+		const InstancePath shownPath = m_view ? m_view->instancePath() : context.instancePath;
+		std::optional<Jump> best;
 		for (const Diagnostic::Location& location : diagnostic.locations)
 		{
-			// A location inside a nested block (runtime) jumps to the block instance on the shown sheet.
-			Id element = location.element;
-			if (location.definition != block)
+			const Definition* block = project.definition(location.definition);
+			if (!block || block->kind() != Definition::Kind::Block || location.element == 0)
+				continue;	// a part's pins are named by the message
+			// The deepest location wins (a short circuit's nested wire over its source at the root), ties the first.
+			const InstancePath inner = blockPathOf(diagnostic, location);
+			if (best && inner.size() <= best->depth)
+				continue;
+			// The sheet that holds the element, the shown one first; a device jumps to its first instance there.
+			std::vector<const Sheet*> sheets;
+			if (block->id() == shownBlock)
+				if (const Sheet* shown = block->sheet(shownSheet))
+					sheets.push_back(shown);
+			for (const Sheet& sheet : block->sheets())
+				if (std::find(sheets.begin(), sheets.end(), &sheet) == sheets.end())
+					sheets.push_back(&sheet);
+			for (const Sheet* sheet : sheets)
 			{
-				if (location.instancePath.empty() || context.project.root != block)
+				const auto& instances = sheet->instances();
+				const auto& wires = sheet->wires();
+				Id element = 0;
+				if (std::any_of(instances.begin(), instances.end(), [&location](const Instance& instance) { return instance.id() == location.element; })
+					|| std::any_of(wires.begin(), wires.end(), [&location](const Wire& wire) { return wire.id() == location.element; }))
+					element = location.element;
+				else if (block->device(location.element))
+				{
+					const auto first = std::find_if(instances.begin(), instances.end(), [&location](const Instance& instance) { return instance.device() == location.element; });
+					element = first == instances.end() ? 0 : first->id();
+				}
+				if (element == 0)
 					continue;
-				element = location.instancePath.front();
+				Jump jump{ block->id(), sheet->id(), element, {}, false, inner.size() };
+				if (!inner.empty())
+				{
+					// The path counts from the compiled root; below a block compiled standalone, the instance of it
+					// the view shows leads there, else its first one (none: the block is not placed, any instance).
+					std::optional<InstancePath> prefix;
+					if (root == project.root)
+						prefix = InstancePath();
+					else if (root == shownBlock)
+						prefix = shownPath;
+					else if (const std::vector<InstancePath> prefixes = instancePathsOf(project, root); !prefixes.empty())
+						prefix = prefixes.front();
+					if (prefix)
+					{
+						jump.path = *prefix;
+						jump.path.insert(jump.path.end(), inner.begin(), inner.end());
+						jump.exact = true;
+					}
+				}
+				if (!jump.exact && block->id() == shownBlock)
+					jump.path = shownPath;
+				best = jump;
+				break;
 			}
-			if (onSheet(element))
-				return element;
-			if (shown->device(element))
-				for (const Instance& instance : sheet->instances())
-					if (instance.device() == element)
-						return instance.id();
 		}
-		return 0;
+		return best;
 	}
 
-	QString MessagesPanel::locationText(const Project& project, const Diagnostic& diagnostic)
+	bool MessagesPanel::shows(const SheetView* view, const Jump& jump)
 	{
+		return view && view->block() == jump.block && view->sheet() == jump.sheet && (!jump.exact || view->instancePath() == jump.path);
+	}
+
+	QString MessagesPanel::locationText(const Project& project, const Diagnostic& diagnostic, const QUuid& root)
+	{
+		const QUuid from = root.isNull() ? project.root : root;
 		QStringList parts;
 		for (const Diagnostic::Location& location : diagnostic.locations)
 		{
@@ -453,9 +596,23 @@ namespace CircuitSimulator
 				text = sheet->name;
 			else
 				text = QStringLiteral("#%1").arg(location.element);
+			// Below the root: the instance path from the compiled root ("A1/K2") and the definition's name (T-086).
+			const InstancePath inner = blockPathOf(diagnostic, location);
+			if (!inner.empty())
+				text = pathText(project, from, inner) + QLatin1Char('/') + text;
+			if (definition->id() != project.root)
+				text = QStringLiteral("%1 (%2)").arg(text, localized(definition->name, uiLanguage()));
 			if (!parts.contains(text))
 				parts.append(text);
 		}
 		return parts.join(QStringLiteral(", "));
+	}
+
+	bool MessagesPanel::hasMessage(const QString& code)
+	{
+		static const char* const special[] = { "command.failed", "runtime.phaseMissing", "compile.formulaError", "edit.deviceSplit", "edit.busTypeInUse",
+											   "edit.definitionInUse" };
+		return std::any_of(std::begin(special), std::end(special), [&code](const char* known) { return code == QLatin1String(known); })
+			|| std::any_of(std::begin(kMessages), std::end(kMessages), [&code](const MessageEntry& entry) { return code == QLatin1String(entry.code); });
 	}
 }

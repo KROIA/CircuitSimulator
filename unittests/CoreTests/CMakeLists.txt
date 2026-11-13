@@ -51,6 +51,7 @@ endforeach()
 string(JOIN "|" _uiLibraryIncludeDirs ${_uiLibraryIncludeDirs})
 add_compile_definitions(
     CS_CORE_DIR="${_coreDir}"
+    CS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../fixtures"
     CS_QT_INCLUDE_DIR="${QT_PATH}/include"
     CS_UI_LIBRARY_INCLUDE_DIRS="${_uiLibraryIncludeDirs}")
 ## All test headers compile into main.cpp, one object file: it needs more sections than the MSVC default.

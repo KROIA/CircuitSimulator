@@ -1,5 +1,9 @@
 <RCC>
     <qresource prefix="/">
+        <file>icons/commands/block.lock.svg</file>
+        <file>icons/commands/block.new.svg</file>
+        <file>icons/commands/dialog.blockAppearance.svg</file>
+        <file>icons/commands/dialog.blockParameters.svg</file>
         <file>icons/commands/dialog.projectSettings.svg</file>
         <file>icons/commands/dialog.settings.svg</file>
         <file>icons/commands/edit.addWire.svg</file>
@@ -25,8 +29,12 @@
         <file>icons/commands/file.saveAs.svg</file>
         <file>icons/commands/generic.svg</file>
         <file>icons/commands/help.about.svg</file>
+        <file>icons/commands/library.export.svg</file>
+        <file>icons/commands/library.open.svg</file>
+        <file>icons/commands/library.update.svg</file>
         <file>icons/commands/project.setProperties.svg</file>
         <file>icons/commands/project.setSettings.svg</file>
+        <file>icons/commands/sheet.add.svg</file>
         <file>icons/commands/sim.pause.svg</file>
         <file>icons/commands/sim.saveRecording.svg</file>
         <file>icons/commands/sim.speed.svg</file>
@@ -37,10 +45,12 @@
         <file>icons/commands/tool.select.svg</file>
         <file>icons/commands/tool.wire.svg</file>
         <file>icons/commands/view.fit.svg</file>
+        <file>icons/commands/view.find.svg</file>
         <file>icons/commands/view.split.svg</file>
         <file>icons/commands/view.closeTab.svg</file>
         <file>icons/commands/view.panel.library.svg</file>
         <file>icons/commands/view.panel.messages.svg</file>
+        <file>icons/commands/view.panel.project.svg</file>
         <file>icons/commands/view.panel.properties.svg</file>
         <file>icons/commands/view.toggleFlow.svg</file>
         <file>icons/commands/view.theme.dark.svg</file>

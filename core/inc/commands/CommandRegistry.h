@@ -31,7 +31,8 @@ namespace CircuitSimulator
 			Points,		// list of grid points: QPoint or [x, y]
 			Binding,	// list of action sources: { kind: mouse|key|device, mode: hold|toggle, key }
 			Elements,	// list of elements of the current block (ids, or instance notation as for Element), or one of them
-			Point		// one grid point: QPoint or [x, y]
+			Point,		// one grid point: QPoint or [x, y]
+			Records		// list of objects (maps) with named fields, e.g. pin placements { port, side, offset }
 		};
 
 		QString name;
@@ -65,6 +66,13 @@ namespace CircuitSimulator
 
 	// What commands act on. The CLI and tests set it through commands (file.open, sim.start); the UI from the
 	// focused view (M2).
+	// What file.save compares a definition with (T-069): its stamp and revision at the last load or save.
+	struct SavedDefinition
+	{
+		quint64 stamp = 0;	// 0 = changed since (a recovered autosave that differs from the project's file)
+		int revision = 1;
+	};
+
 	struct CommandContext
 	{
 		Project project;
@@ -75,6 +83,7 @@ namespace CircuitSimulator
 		// and for a block that is not the root it means no instance (no live values). Cleared by file.open.
 		InstancePath instancePath;
 		std::unique_ptr<SimulationRunner> runner;	// simulation mode while set (sim.start)
+		QUuid simulationRoot;						// the block sim.start compiled: the root, or a block standalone
 		std::vector<Diagnostic> findings;			// ERC findings of the compile at sim.start
 		// Set by the focused view before each run (05 section 2). Commands run without `elements` (`instance`,
 		// `element`) act on the selection; edit.place without x, y places at the cursor. file.open clears the selection.
@@ -82,6 +91,9 @@ namespace CircuitSimulator
 		QPoint cursor;				// grid point
 		std::vector<Project> libraries;	// sources edit.place takes a definition from that the project lacks
 		QByteArray clipboard;			// the fragment edit.copy and edit.cut made last; edit.paste without `fragment` pastes it
+		// Every definition of the project at the last file.open, file.new or save (T-069). file.save bumps the revision of
+		// each one listed here whose stamp differs, once per save; one added since is not listed and keeps its revision.
+		std::map<QUuid, SavedDefinition> saved;
 
 		bool simulating() const { return runner != nullptr; }
 	};
@@ -124,6 +136,8 @@ namespace CircuitSimulator
 
 	// Adds the M1 commands and queries:
 	//   file.open {path, untitled?}          file.save {path?}        file.saveAs {path}
+	//     (a save bumps the revision of every definition changed since the last load or save by one, T-069: to one more
+	//     than the higher of its current and its saved revision; not for a definition with an origin or of unknown kind)
 	//   file.new (root block with one sheet, new id, no file)            file.close (no project afterwards)
 	//   file.updateDefinitions {library} -> replaced definition ids (dev command, T-034)
 	//   edit.place {definition, x?, y?, rotation?, mirrored?, sheet?} -> instance id
@@ -147,7 +161,9 @@ namespace CircuitSimulator
 	//     (partial and undoable; a bad value is command.badArgument; file.save stamps properties.modified and gives a
 	//      project without an id one)
 	//   erc.run -> finding lines
-	//   sim.start {threaded?, speed?, stepMs?} (stepMs: default the project's simulationStepMs)        sim.stop
+	//   sim.start {threaded?, speed?, stepMs?, root?} (stepMs: default the project's simulationStepMs; root: a block
+	//     definition id to simulate standalone, its ports open ends, default the project root; an unknown id is refused
+	//     with edit.unknownDefinition, a part with edit.notBlock; signal notations then start at that block)    sim.stop
 	//   sim.advance {seconds | to, signal?, value?, tolerance?} -> time (restores the speed and a running run)
 	//   sim.input {target, kind?, value?, time?}
 	//   sim.pause {paused?} -> time          sim.step {count?} -> time          sim.speed {factor}
@@ -156,7 +172,16 @@ namespace CircuitSimulator
 	//   query.speed -> {speed, reached, running}
 	//   query.project -> {id, properties {title, author, modified}, settings {symbolStandard, gridMm, simulationStepMs, tagPrefixSign}}
 	// and the navigation and structure commands of commands/BlockCommands.cpp (view.open, sheet.*, block.*,
-	// definition.delete, query.sheets, query.definitions, query.whereUsed; documented in its header).
+	// definition.delete, query.sheets, query.definitions, query.whereUsed; documented in its header), and
+	// block.fromSelection and block.dissolve of commands/BlockEditCommands.cpp (T-076; documented in its header), and
+	// block.setParameters and query.parameters of commands/BlockParameterCommands.cpp (T-073; documented in its header), and
+	// block.removeParameterValue of commands/ParameterValueCommands.cpp (T-078; documented in its header), and
+	// bus.define, bus.edit and bus.delete of commands/BusCommands.cpp (T-079; documented in its header), and
+	// definition.makeLocal, library.export and query.libraryDefinitions of commands/LibraryCommands.cpp (T-082;
+	// documented in its header), and block.lock and block.unlock of commands/BlockLockCommands.cpp (T-085; documented
+	// in its header), and library.update and query.outdatedDefinitions of commands/LibraryUpdateCommands.cpp (T-084;
+	// documented in its header), and edit.moveWireVertex of commands/WireCommands.cpp (T-093; documented in its
+	// header), and query.find of commands/FindCommands.cpp (T-087; documented in its header).
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".

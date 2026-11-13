@@ -172,6 +172,7 @@ namespace CircuitSimulator
 			settings.add(language);
 			settings.add(shortcuts);
 			settings.add(parts);
+			settings.add(libraries);
 			settings.add(window);
 			recent.add(files);
 			{
@@ -184,6 +185,7 @@ namespace CircuitSimulator
 			appearance.add(theme);
 			appearance.add(uiScale);
 			language.add(languageChoice);
+			libraries.add(libraryFolders);
 			window.add(geometry);
 			window.add(state);
 			files.add(recentList);
@@ -193,6 +195,8 @@ namespace CircuitSimulator
 			name(language, QStringLiteral("language"));
 			name(shortcuts, QStringLiteral("shortcuts"));
 			name(parts, QStringLiteral("partShortcuts"));
+			name(libraries, QStringLiteral("libraries"));
+			name(libraryFolders, QStringLiteral("libraryFolders"));
 			name(undoLimit, QStringLiteral("undoLimit"));
 			name(autosave, QStringLiteral("autosaveMinutes"));
 			name(theme, QStringLiteral("theme"));
@@ -238,6 +242,7 @@ namespace CircuitSimulator
 		Group language{ AppSettingsStore::tr("Language") };
 		Group shortcuts{ AppSettingsStore::tr("Shortcuts") };
 		Group parts{ AppSettingsStore::tr("Part shortcuts") };
+		Group libraries{ AppSettingsStore::tr("Libraries") };
 		Group window{ QStringLiteral("window") };
 		Group files{ QStringLiteral("Files") };	// the key of recentFiles.json since T-053
 
@@ -247,6 +252,7 @@ namespace CircuitSimulator
 		AS::Setting uiScale{ AppSettingsStore::tr("Interface scale (next start)"), selection(scaleLabels(), 0) };
 		AS::Setting languageChoice{ AppSettingsStore::tr("Language (next start)"),
 									selection({ QStringLiteral("Deutsch"), QStringLiteral("English") }, systemLanguageIndex()) };
+		AS::ListSetting libraryFolders{ AppSettingsStore::tr("Library folders") };
 		AS::Setting geometry{ QStringLiteral("geometry"), QString() };
 		AS::Setting state{ QStringLiteral("state"), QString() };
 		AS::ListSetting recentList{ QStringLiteral("Recent files") };	// the key since T-053
@@ -291,7 +297,8 @@ namespace CircuitSimulator
 		store->m_busy = true;
 		for (AS::SettingsGroup* group : { static_cast<AS::SettingsGroup*>(&store->m->general), static_cast<AS::SettingsGroup*>(&store->m->appearance),
 										   static_cast<AS::SettingsGroup*>(&store->m->language), static_cast<AS::SettingsGroup*>(&store->m->shortcuts),
-										   static_cast<AS::SettingsGroup*>(&store->m->parts), static_cast<AS::SettingsGroup*>(&store->m->window),
+										   static_cast<AS::SettingsGroup*>(&store->m->parts), static_cast<AS::SettingsGroup*>(&store->m->libraries),
+										   static_cast<AS::SettingsGroup*>(&store->m->window),
 										   static_cast<AS::SettingsGroup*>(&store->m->files) })
 			group->resetToDefault();
 		store->m_busy = false;
@@ -333,6 +340,7 @@ namespace CircuitSimulator
 		watch(&m->undoLimit, [this]() { emit undoLimitChanged(undoLimit()); });
 		watch(&m->autosave, [this]() { emit autosaveMinutesChanged(autosaveMinutes()); });
 		watch(&m->theme, [this]() { emit themeChanged(theme()); });
+		watch(&m->libraryFolders, [this]() { emit libraryFoldersChanged(libraryFolders()); });
 		load();
 	}
 
@@ -375,6 +383,7 @@ namespace CircuitSimulator
 		emit undoLimitChanged(undoLimit());
 		emit autosaveMinutesChanged(autosaveMinutes());
 		emit themeChanged(theme());
+		emit libraryFoldersChanged(libraryFolders());
 	}
 
 	bool AppSettingsStore::save()
@@ -415,6 +424,26 @@ namespace CircuitSimulator
 	QString AppSettingsStore::language() const
 	{
 		return m->choices.at(2).value();
+	}
+
+	QStringList AppSettingsStore::libraryFolders() const
+	{
+		QStringList folders;
+		for (const QVariant& folder : m->libraryFolders.getData())
+			if (!folder.toString().trimmed().isEmpty())
+				folders.append(folder.toString().trimmed());
+		return folders;
+	}
+
+	void AppSettingsStore::setLibraryFolders(const QStringList& folders)
+	{
+		if (folders == libraryFolders())
+			return;
+		std::vector<QVariant> data;
+		for (const QString& folder : folders)
+			data.push_back(folder);
+		m->libraryFolders.setData(data);	// emits libraryFoldersChanged
+		save();
 	}
 
 	void AppSettingsStore::addCommands(const std::vector<Command>& commands)

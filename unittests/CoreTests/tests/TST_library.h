@@ -16,6 +16,7 @@ namespace LibraryTestHelpers
 	const QString kLibraryPath = QStringLiteral(":/library/electrical-basics.csim");
 	const QString kLatchPath = QStringLiteral(":/examples/latch.csim");
 	const QString kStarDeltaPath = QStringLiteral(":/examples/stardelta.csim");
+	const QString kNestedPath = QStringLiteral(":/examples/nested.csim");
 
 	// The library's parts and the examples' root blocks have name-based ids: stableId("pb_no") is the part
 	// of the web-app type `pb_no`.
@@ -140,6 +141,138 @@ namespace LibraryTestHelpers
 		return project;
 	}
 
+	// One part, port or block placed on a sheet of `host` at (x, y), bound to the device `tag` ("" = none; a tag creates
+	// its device on first use); returns the instance id.
+	inline Id placeAt(Definition& host, Id sheet, const QUuid& definition, int x, int y, const QString& tag = {},
+					  std::map<QString, ParameterValue> parameters = {})
+	{
+		Instance instance;
+		instance.definition = definition;
+		instance.position = QPoint(x, y);
+		instance.parameters = std::move(parameters);
+		const Id id = host.addInstance(sheet, instance);
+		if (tag.isEmpty())
+			return id;
+		Id device = 0;
+		for (const Device& existing : host.devices())
+			if (existing.tag == tag)
+				device = existing.id();
+		host.setDevice(id, device != 0 ? device : host.addDevice(tag));
+		return id;
+	}
+
+	// A wire through `points` on a sheet of `host`.
+	inline void wireAt(Definition& host, Id sheet, std::vector<QPoint> points)
+	{
+		Wire wire;
+		wire.points = std::move(points);
+		host.addWire(sheet, wire);
+	}
+
+	// The block parameter `delay` in seconds.
+	inline ParameterDecl delayParameter(double defaultValue)
+	{
+		ParameterDecl delay;
+		delay.key = QStringLiteral("delay");
+		delay.defaultValue = defaultValue;
+		delay.label = { { "en", "Delay" }, { "de", "Verzögerung" } };
+		delay.unit = QStringLiteral("s");
+		delay.minimum = 0.0;
+		return delay;
+	}
+
+	// The example "nested" (T-088, M3 done-when): the root with the supply G1 and the switches S1 and S2, each switching
+	// the `start` port of an instance of the block "Delayed light" (A1 delay 2 s, A2 delay 5 s). "Delayed light" passes
+	// its `delay` to its nested block "Timer stage" (A3, delay =delay) and lights its lamp H1 from the stage's `out`.
+	// "Timer stage" holds the on-delay timer T1 (preset =delay) and its contact T1 switching `start` to `out`.
+	inline Project nested(const Project& library)
+	{
+		Project project;
+		for (const char* part : { "supply", "sw_no", "lamp", "ton", "no", "port_in", "port_out", "port_bidir" })
+			if (const Definition* definition = library.definition(stableId(part)))
+				project.addDefinition(*definition);
+		const auto port = [](const char* name) { return std::map<QString, ParameterValue>{ { Keys::kName, QString::fromLatin1(name) } }; };
+		const auto placement = [](PinSide side, int offset)
+		{
+			PinPlacement pin;
+			pin.side = side;
+			pin.offset = offset;
+			return pin;
+		};
+
+		// Timer stage: start (top), out and M (bottom).
+		Definition stage(Definition::Kind::Block, stableId("example:nested:timerStage"));
+		stage.name = { { "en", "Timer stage" }, { "de", "Zeitstufe" } };
+		stage.description = { { "en", "On-delay timer T1 with the block's delay as its preset (=delay). When the time has run, its contact "
+									  "T1 switches 'start' through to 'out'." },
+							   { "de", "Anzugsverzögertes Zeitrelais T1 mit der Verzögerung des Blocks als Sollzeit (=delay). Nach Ablauf "
+									   "schaltet sein Kontakt T1 'start' auf 'out' durch." } };
+		stage.parameters = { delayParameter(3.0) };
+		Id sheet = stage.addSheet(QStringLiteral("Timer stage"));
+		const Id stageStart = placeAt(stage, sheet, stableId("port_in"), 2, 4, {}, port("start"));
+		placeAt(stage, sheet, stableId("ton"), 10, 10, QStringLiteral("T1"), { { Keys::kPreset, Formula{ QStringLiteral("delay") } } });
+		placeAt(stage, sheet, stableId("no"), 18, 10, QStringLiteral("T1"));
+		const Id stageOut = placeAt(stage, sheet, stableId("port_out"), 24, 16, {}, port("out"));
+		const Id stageM = placeAt(stage, sheet, stableId("port_bidir"), 24, 20, {}, port("M"));
+		wireAt(stage, sheet, { QPoint(4, 4), QPoint(18, 4) });
+		wireAt(stage, sheet, { QPoint(10, 4), QPoint(10, 8) });
+		wireAt(stage, sheet, { QPoint(18, 4), QPoint(18, 8) });
+		wireAt(stage, sheet, { QPoint(18, 12), QPoint(18, 16), QPoint(22, 16) });
+		wireAt(stage, sheet, { QPoint(10, 12), QPoint(10, 20), QPoint(22, 20) });
+		stage.appearance.size = QSize(10, 6);
+		stage.appearance.pins = { { stageStart, placement(PinSide::Top, 2) }, { stageOut, placement(PinSide::Bottom, 2) },
+								  { stageM, placement(PinSide::Bottom, 8) } };
+		project.addDefinition(stage);
+
+		// Delayed light: start (top), M (bottom); A3 at (8, 8) has start at (10, 7), out at (10, 15), M at (16, 15).
+		Definition light(Definition::Kind::Block, stableId("example:nested:delayedLight"));
+		light.name = { { "en", "Delayed light" }, { "de", "Verzögertes Licht" } };
+		light.description = { { "en", "Lights the lamp H1 the set delay after 'start' is switched on. Passes its delay down to the nested "
+									  "block Timer stage (A3)." },
+							   { "de", "Schaltet die Meldeleuchte H1 die eingestellte Verzögerung nach dem Einschalten von 'start' ein. "
+									   "Gibt seine Verzögerung an den verschachtelten Block Zeitstufe (A3) weiter." } };
+		light.parameters = { delayParameter(3.0) };
+		sheet = light.addSheet(QStringLiteral("Delayed light"));
+		const Id lightStart = placeAt(light, sheet, stableId("port_in"), 2, 4, {}, port("start"));
+		placeAt(light, sheet, stage.id(), 8, 8, QStringLiteral("A3"), { { QStringLiteral("delay"), Formula{ QStringLiteral("delay") } } });
+		placeAt(light, sheet, stableId("lamp"), 10, 19, QStringLiteral("H1"));
+		const Id lightM = placeAt(light, sheet, stableId("port_bidir"), 22, 24, {}, port("M"));
+		wireAt(light, sheet, { QPoint(4, 4), QPoint(10, 4), QPoint(10, 7) });
+		wireAt(light, sheet, { QPoint(10, 15), QPoint(10, 17) });
+		wireAt(light, sheet, { QPoint(10, 21), QPoint(10, 24), QPoint(20, 24) });
+		wireAt(light, sheet, { QPoint(16, 15), QPoint(16, 24) });
+		light.appearance.size = QSize(12, 6);
+		light.appearance.pins = { { lightStart, placement(PinSide::Top, 6) }, { lightM, placement(PinSide::Bottom, 6) } };
+		project.addDefinition(light);
+
+		// The root: rails at y 4 and 26; A1 at (6, 13) and A2 at (26, 13) have start at y 12 and M at y 20.
+		Definition root(Definition::Kind::Block, stableId("example:nested"));
+		root.name = { { "en", "Two delayed lights (nested blocks)" }, { "de", "Zwei verzögerte Lichter (verschachtelte Blöcke)" } };
+		root.description = { { "en", "S1 and S2 each switch on an instance of the block Delayed light: A1 lights its lamp 2 s after S1, A2 "
+									 "5 s after S2. Each instance passes its delay to the nested Timer stage, whose timer takes it as "
+									 "its preset (=delay)." },
+							 { "de", "S1 und S2 schalten je eine Instanz des Blocks Verzögertes Licht ein: A1 schaltet seine Leuchte 2 s "
+									 "nach S1 ein, A2 5 s nach S2. Jede Instanz gibt ihre Verzögerung an die verschachtelte Zeitstufe "
+									 "weiter, deren Zeitrelais sie als Sollzeit übernimmt (=delay)." } };
+		sheet = root.addSheet(QStringLiteral("Main"));
+		placeAt(root, sheet, stableId("supply"), 2, 10, QStringLiteral("G1"));
+		placeAt(root, sheet, stableId("sw_no"), 12, 8, QStringLiteral("S1"));
+		placeAt(root, sheet, light.id(), 6, 13, QStringLiteral("A1"), { { QStringLiteral("delay"), 2.0 } });
+		placeAt(root, sheet, stableId("sw_no"), 32, 8, QStringLiteral("S2"));
+		placeAt(root, sheet, light.id(), 26, 13, QStringLiteral("A2"), { { QStringLiteral("delay"), 5.0 } });
+		wireAt(root, sheet, { QPoint(2, 8), QPoint(2, 4), QPoint(32, 4) });
+		wireAt(root, sheet, { QPoint(2, 12), QPoint(2, 26), QPoint(32, 26) });
+		for (const int x : { 12, 32 })
+		{
+			wireAt(root, sheet, { QPoint(x, 4), QPoint(x, 6) });
+			wireAt(root, sheet, { QPoint(x, 10), QPoint(x, 12) });
+			wireAt(root, sheet, { QPoint(x, 20), QPoint(x, 26) });
+		}
+		project.root = root.id();
+		project.addDefinition(root);
+		return project;
+	}
+
 	// Every instance of every block names a definition that is in the project (no placeholder).
 	inline bool allDefinitionsPresent(const Project& project)
 	{
@@ -171,6 +304,7 @@ public:
 		ADD_TEST(TST_library::examplesLoad);
 		ADD_TEST(TST_library::latchTerminalsMatchWebApp);
 		ADD_TEST(TST_library::partsHaveIecSymbols);
+		ADD_TEST(TST_library::contactBladesSwingAwayFromTheSeat);
 	}
 
 private:
@@ -374,7 +508,8 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(library) }, { kStarDeltaPath, starDelta(library) } };
+		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(library) }, { kStarDeltaPath, starDelta(library) },
+																		  { kNestedPath, nested(library) } };
 		for (const auto& [path, built] : examples)
 		{
 			Project example;
@@ -459,6 +594,86 @@ private:
 		}
 		TEST_ASSERT_M(problems.empty(), "library symbols:" + problems);
 		TEST_ASSERT(rules > 0);
+	}
+
+	// T-093: the blade of every single contact turns around its pivot by the value of its rotation rule. An NO blade
+	// rests left of the pivot and turns clockwise onto the axis when it closes. An NC blade rests on its seat (the "L":
+	// the lead's end and a stub to the right) and opens by turning clockwise too, further to the right, so on the way it
+	// never comes nearer the lead than at rest (it used to swing left, through the L). The actuator of a pushbutton or
+	// switch keeps touching the blade. The instance's rotation and mirror map the whole symbol rigidly afterwards
+	// (SymbolDrawer), so this holds in every rotation.
+	TEST_FUNCTION(contactBladesSwingAwayFromTheSeat)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		int contacts = 0;
+		for (const char* type : { "no", "nc", "pb_no", "pb_nc", "sw_no", "sw_nc" })
+		{
+			const Definition* part = library.definition(stableId(type));
+			TEST_ASSERT_M(part && part->symbols.count(QStringLiteral("IEC")), type);
+			if (!part || !part->symbols.count(QStringLiteral("IEC")))
+				continue;
+			const bool normallyOpen = defaultOf(part, Keys::kNormallyOpen) == ParameterValue(true);
+			const Symbol& symbol = part->symbols.at(QStringLiteral("IEC"));
+			const SymbolShape* blade = nullptr;
+			const SymbolShape* actuator = nullptr;
+			for (const SymbolShape& shape : symbol.shapes)
+				if (shape.type == SymbolShape::Type::Group && shape.shapes.size() == 1 && shape.rules.size() == 1
+					&& shape.rules[0].states.size() == 1)
+					(shape.rules[0].target == SymbolRule::Target::Rotation ? blade : actuator) = &shape;
+			TEST_ASSERT_M(blade, type);
+			if (!blade)
+				continue;
+			++contacts;
+			const double turn = std::get<double>(blade->rules[0].states[0].value);
+			const QPointF pivot = blade->pivot;
+			const QPointF rest = blade->shapes[0].points.back();
+			auto turned = [&pivot, &rest](double degrees)
+			{
+				QTransform around;
+				around.translate(pivot.x(), pivot.y());
+				around.rotate(degrees);
+				around.translate(-pivot.x(), -pivot.y());
+				return around.map(rest);
+			};
+			// The blade's x where it crosses the actuator's line (y = 0).
+			auto bladeAtActuator = [&pivot, &turned](double degrees)
+			{
+				const QPointF tip = turned(degrees);
+				return pivot.x() + (tip.x() - pivot.x()) * (0.0 - pivot.y()) / (tip.y() - pivot.y());
+			};
+			const std::string name = type;
+			TEST_ASSERT_M(turn > 0.0, name + ": the blade turns clockwise");
+			if (normallyOpen)
+			{
+				TEST_ASSERT_M(rest.x() < pivot.x() - 0.1, name + ": open NO blade left of the axis");
+				TEST_ASSERT_M(std::abs(turned(turn).x() - pivot.x()) < 0.02, name + ": closed NO blade on the axis");
+			}
+			else
+			{
+				TEST_ASSERT_M(rest.x() > pivot.x() + 0.1, name + ": NC blade rests right of the lead");
+				for (double step = 0.0; step <= turn; step += turn / 16)
+					TEST_ASSERT_M(turned(step).x() >= rest.x() - 1e-9 && turned(step).y() > rest.y() - 1e-9,
+								  name + ": the opening NC blade stays clear of the L");
+				TEST_ASSERT_M(turned(turn).x() > rest.x() + 0.3, name + ": the open NC blade is visibly away from its seat");
+			}
+			if (actuator)
+			{
+				// Drawn state: the NO actuator touches the open blade, the NC one the closed blade; the driven state
+				// moves both together.
+				const SymbolShape& line = actuator->shapes[0];
+				const QPointF scale = std::get<QPointF>(actuator->rules[0].states[0].value);
+				const double drawn = line.points.back().x();
+				const double driven = actuator->pivot.x() + (drawn - actuator->pivot.x()) * scale.x();
+				TEST_ASSERT_M(std::abs(drawn - bladeAtActuator(0.0)) < 0.35, name + ": actuator at the drawn blade");
+				TEST_ASSERT_M(std::abs(driven - bladeAtActuator(turn)) < 0.35, name + ": actuator at the driven blade");
+				TEST_ASSERT_M(driven > drawn, name + ": pressing pushes the actuator to the right");
+			}
+		}
+		TEST_COMPARE(contacts, 6);
 	}
 };
 

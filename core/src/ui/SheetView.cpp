@@ -4,13 +4,18 @@
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "render/SheetRenderer.h"
+#include "ui/Translations.h"
+#include <QComboBox>
 #include <QDropEvent>
+#include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QTimer>
+#include <QToolButton>
 #include <QToolTip>
 #include <QWheelEvent>
 #include <algorithm>
@@ -29,6 +34,9 @@ namespace CircuitSimulator
 		constexpr double kAttentionBoxPixels = 3;		// pen of a pulsing part's box
 		constexpr double kAttentionMargin = 0.3;		// grid units around a pulsing part's box
 		const double kTwoPi = 2 * std::acos(-1.0);
+		constexpr int kBreadcrumbMargin = 6;			// px from the view's top-left corner
+		constexpr std::size_t kHistoryLimit = 100;		// places kept per direction
+		const QString kCrumbSeparator = QStringLiteral(" ") + QChar(0x25B8) + QStringLiteral(" ");	// " ▸ "
 
 		QPoint nearestGrid(const QPointF& grid)
 		{
@@ -87,6 +95,13 @@ namespace CircuitSimulator
 					return QPointF(instance.pinPosition(decl));
 			return std::nullopt;
 		}
+
+		// The tag of the device of `instance` in `block`, else "#<id>".
+		QString instanceTag(const Definition& block, const Instance& instance)
+		{
+			const Device* device = block.device(instance.device());
+			return device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(instance.id());
+		}
 	}
 
 	SheetView::SheetView(int number, QWidget* parent)
@@ -112,9 +127,13 @@ namespace CircuitSimulator
 		m_project = project;
 		m_block = block;
 		m_sheet = sheet;
+		m_instancePath.clear();
+		m_chooser = false;
+		clearHistory();
 		m_frame.reset();
 		m_animation.clear();
 		m_animatedBlock = QUuid();
+		updateBreadcrumb();
 		requestFit();
 	}
 
@@ -124,27 +143,343 @@ namespace CircuitSimulator
 		m_project = session ? &session->context().project : nullptr;
 		m_block = block;
 		m_sheet = sheet;
+		m_instancePath.clear();
+		m_chooser = false;
+		clearHistory();
 		m_selection.clear();
 		m_frame.reset();
 		m_animation.clear();
 		m_animatedBlock = QUuid();
+		updateBreadcrumb();
 		requestFit();
 	}
 
-	void SheetView::setLocation(const QUuid& block, Id sheet, bool fit)
+	void SheetView::setLocation(const QUuid& block, Id sheet, bool fit, const InstancePath& path)
 	{
 		m_selection.clear();
-		if (block != m_block || sheet != m_sheet)
+		InstancePath at = path;
+		bool chooser = m_chooser && block == m_block;	// kept while the block stays
+		if (path.empty() && m_project && !block.isNull() && block != m_project->root)
+		{
+			// Opened without an instance: the one the view shows of this block, else the first in walk order.
+			chooser = true;
+			if (block == m_block && !m_instancePath.empty() && blockAtPath(*m_project, m_project->root, m_instancePath) == block)
+				at = m_instancePath;
+			else
+			{
+				const std::vector<InstancePath> choices = instancePathsOf(*m_project, block);
+				if (!choices.empty())
+					at = choices.front();
+			}
+		}
+		const bool moved = block != m_block || sheet != m_sheet || at != m_instancePath;
+		if (moved && !m_navigating && !m_block.isNull())
+		{
+			m_back.push_back({ m_block, m_sheet, m_instancePath });
+			if (m_back.size() > kHistoryLimit)
+				m_back.erase(m_back.begin());
+			m_forward.clear();
+		}
+		m_block = block;
+		m_sheet = sheet;
+		m_instancePath = at;
+		m_chooser = chooser;
+		if (moved)
 		{
 			m_frame.reset();
 			m_animation.clear();
 			m_animatedBlock = QUuid();
+			refreshFrame();
 		}
-		m_block = block;
-		m_sheet = sheet;
+		updateBreadcrumb();
 		if (fit)
 			requestFit();
 		update();
+		if (moved)
+			emit locationMoved();
+	}
+
+	InstancePath SheetView::instancePath() const
+	{
+		return m_block.isNull() && m_session ? m_session->context().instancePath : m_instancePath;
+	}
+
+	void SheetView::moveTo(const QUuid& block, Id sheet, const InstancePath& path)
+	{
+		setLocation(block, sheet, true, path);
+		if (m_current && m_session)
+		{
+			m_session->setLocation(m_block, m_sheet, m_instancePath);
+			m_session->setSelection({});
+		}
+	}
+
+	bool SheetView::lockedAway(const QUuid& block, bool report)
+	{
+		const Definition* definition = m_project ? m_project->definition(block) : nullptr;
+		if (!definition || !definition->locked || block == this->block())
+			return false;
+		if (report)
+			emit openRefused(lockedRefusal(*definition));
+		return true;
+	}
+
+	Diagnostic SheetView::lockedRefusal(const Definition& block)
+	{
+		Diagnostic diagnostic;
+		diagnostic.source = Diagnostic::Source::Edit;
+		diagnostic.code = QStringLiteral("edit.locked");
+		diagnostic.arguments = { block.id().toString(QUuid::WithoutBraces), localized(block.name, QStringLiteral("en")) };
+		return diagnostic;
+	}
+
+	bool SheetView::openInstance(Id instance)
+	{
+		const Definition* definition = blockDefinition();
+		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
+		const Instance* placed = shown ? instanceOn(*shown, instance) : nullptr;
+		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
+		if (!inner || inner->kind() != Definition::Kind::Block || inner->sheets().empty())
+			return false;
+		if (lockedAway(inner->id(), true))
+			return true;	// handled: the message instead of the move
+		InstancePath path = instancePath();
+		path.push_back(instance);
+		if (blockAtPath(*m_project, m_project->root, path) != inner->id())
+			path.clear();	// a block without an instance: the inner block's first instance (instance chooser)
+		moveTo(inner->id(), inner->sheets().front().id(), path);
+		return true;
+	}
+
+	bool SheetView::openParent()
+	{
+		const std::size_t levels = instancePath().size();
+		return openLevel(levels == 0 ? 0 : levels - 1);
+	}
+
+	bool SheetView::canOpenParent() const
+	{
+		return m_project && !block().isNull() && (!instancePath().empty() || block() != m_project->root);
+	}
+
+	bool SheetView::openLevel(std::size_t level)
+	{
+		if (!m_project || block().isNull())
+			return false;
+		InstancePath path = instancePath();
+		if (level >= path.size())
+		{
+			// A definition without an instance: its only level above is the root.
+			const Definition* root = m_project->definition(m_project->root);
+			if (level != 0 || block() == m_project->root || !root || root->sheets().empty())
+				return false;
+			moveTo(root->id(), root->sheets().front().id(), {});
+			return true;
+		}
+		const Id instance = path[level];
+		path.resize(level);
+		const Definition* parent = m_project->definition(blockAtPath(*m_project, m_project->root, path));
+		if (!parent || parent->sheets().empty() || lockedAway(parent->id(), true))
+			return false;
+		Id holder = parent->sheets().front().id();	// the sheet that holds the instance
+		for (const Sheet& candidate : parent->sheets())
+			if (instanceOn(candidate, instance))
+				holder = candidate.id();
+		moveTo(parent->id(), holder, path);
+		return true;
+	}
+
+	void SheetView::refreshFrame()
+	{
+		const SimulationRunner* runner = m_session ? m_session->context().runner.get() : nullptr;
+		showFrame(runner ? runner->frame() : nullptr);
+	}
+
+	void SheetView::showFrame(std::shared_ptr<const Frame> frame)
+	{
+		const std::optional<InstancePath> path = frame && m_session ? livePath(m_session->context(), block(), instancePath()) : std::nullopt;
+		if (path)
+			setFrame(std::move(frame), *path);
+		else
+			setFrame(nullptr, m_blockPath);
+	}
+
+	bool SheetView::back()
+	{
+		return stepHistory(m_back, m_forward);
+	}
+
+	bool SheetView::forward()
+	{
+		return stepHistory(m_forward, m_back);
+	}
+
+	bool SheetView::stepHistory(std::vector<Place>& from, std::vector<Place>& to)
+	{
+		while (!from.empty() && m_project)
+		{
+			const Place place = from.back();
+			from.pop_back();
+			const Definition* definition = m_project->definition(place.block);
+			if (!definition || !definition->sheet(place.sheet)
+				|| (!place.path.empty() && blockAtPath(*m_project, m_project->root, place.path) != place.block) || lockedAway(place.block, false))
+				continue;	// removed or locked since
+			if (!block().isNull())
+				to.push_back({ block(), sheet(), instancePath() });
+			m_navigating = true;
+			moveTo(place.block, place.sheet, place.path);
+			m_navigating = false;
+			return true;
+		}
+		return false;
+	}
+
+	void SheetView::clearHistory()
+	{
+		m_back.clear();
+		m_forward.clear();
+	}
+
+	bool SheetView::chooseInstance(int index)
+	{
+		if (!m_project || index < 0)
+			return false;
+		const std::vector<InstancePath> choices = instancePathsOf(*m_project, block());
+		if (std::size_t(index) >= choices.size())
+			return false;
+		moveTo(block(), sheet(), choices[std::size_t(index)]);
+		return true;
+	}
+
+	void SheetView::updateBreadcrumb()
+	{
+		const QUuid shown = block();
+		const InstancePath path = instancePath();
+		if (!m_project || shown.isNull() || (shown == m_project->root && path.empty()))
+		{
+			if (m_breadcrumb)
+				m_breadcrumb->hide();
+			return;
+		}
+		if (!m_breadcrumb)
+		{
+			m_breadcrumb = new QWidget(this);
+			m_breadcrumb->setObjectName(objectName() + QStringLiteral(".breadcrumb"));
+			m_breadcrumb->setAutoFillBackground(true);
+			m_breadcrumb->setCursor(Qt::ArrowCursor);
+			QHBoxLayout* layout = new QHBoxLayout(m_breadcrumb);
+			layout->setContentsMargins(3, 1, 3, 1);
+			layout->setSpacing(0);
+			m_instances = new QComboBox(m_breadcrumb);
+			m_instances->setObjectName(objectName() + QStringLiteral(".breadcrumb.instances"));
+			m_instances->setToolTip(tr("The instance shown, with its live values while simulating"));
+			m_instances->setFocusPolicy(Qt::NoFocus);
+			layout->addWidget(m_instances);
+			connect(m_instances, &QComboBox::currentIndexChanged, this, [this](int index) { chooseInstance(index); });
+			m_readOnly = new QLabel(tr("read-only"), m_breadcrumb);
+			m_readOnly->setObjectName(objectName() + QStringLiteral(".breadcrumb.readOnly"));
+			m_readOnly->setContentsMargins(6, 0, 3, 0);
+			m_readOnly->setForegroundRole(QPalette::PlaceholderText);	// greyed, but its tooltip shows
+			layout->insertWidget(0, m_readOnly);
+			m_breadcrumb->move(kBreadcrumbMargin, kBreadcrumbMargin);
+		}
+
+		// The levels: the root, then per instance its tag and definition; a definition without an instance by name.
+		const QString language = uiLanguage();
+		const Definition* root = m_project->definition(m_project->root);
+		const QString rootName = root ? localized(root->name, language) : QString();
+		QStringList levels{ rootName.isEmpty() ? tr("Root") : rootName };
+		QUuid at = m_project->root;
+		for (Id id : path)
+		{
+			const Definition* holder = m_project->definition(at);
+			const Instance* instance = holder ? holder->instance(id) : nullptr;
+			const Definition* inner = instance ? m_project->definition(instance->definition) : nullptr;
+			if (!inner)
+				break;
+			levels.append(instanceTag(*holder, *instance) + QLatin1Char(' ') + localized(inner->name, language));
+			at = inner->id();
+		}
+		if (path.empty())
+			if (const Definition* definition = m_project->definition(shown))
+				levels.append(localized(definition->name, language));
+
+		QHBoxLayout* layout = static_cast<QHBoxLayout*>(m_breadcrumb->layout());
+		while (m_crumbs.size() < std::size_t(levels.size()))
+		{
+			const std::size_t level = m_crumbs.size();
+			if (level > 0)
+			{
+				QLabel* separator = new QLabel(kCrumbSeparator.trimmed(), m_breadcrumb);
+				separator->setContentsMargins(3, 0, 3, 0);
+				layout->insertWidget(layout->indexOf(m_readOnly), separator);
+				m_crumbSeparators.push_back(separator);
+			}
+			QToolButton* crumb = new QToolButton(m_breadcrumb);
+			crumb->setObjectName(objectName() + QStringLiteral(".breadcrumb.%1").arg(level));
+			crumb->setAutoRaise(true);
+			crumb->setFocusPolicy(Qt::NoFocus);
+			connect(crumb, &QToolButton::clicked, this, [this, level]() { openLevel(level); });
+			layout->insertWidget(layout->indexOf(m_readOnly), crumb);
+			m_crumbs.push_back(crumb);
+		}
+		for (std::size_t level = 0; level < m_crumbs.size(); ++level)
+		{
+			const bool used = level < std::size_t(levels.size());
+			QToolButton* crumb = m_crumbs[level];
+			crumb->setVisible(used);
+			if (level > 0)
+				m_crumbSeparators[level - 1]->setVisible(used);
+			if (!used)
+				continue;
+			const QString text = levels[qsizetype(level)];
+			const bool last = level + 1 == std::size_t(levels.size());
+			crumb->setText(text);
+			QFont font = crumb->font();
+			font.setBold(last);
+			crumb->setFont(font);
+			crumb->setToolTip(last ? QString() : tr("Go up to %1").arg(text));
+		}
+
+		// The instance chooser.
+		if (m_chooser)
+		{
+			const QSignalBlocker blocker(m_instances);
+			const std::vector<InstancePath> choices = instancePathsOf(*m_project, shown);
+			QStringList items;
+			for (const InstancePath& choice : choices)
+				items.append(instancePathText(*m_project, choice));
+			if (choices.empty())
+				items.append(tr("No instance"));
+			QStringList shownItems;
+			for (int index = 0; index < m_instances->count(); ++index)
+				shownItems.append(m_instances->itemText(index));
+			if (items != shownItems)	// unchanged items stay: this may run from the combo box's own signal
+			{
+				m_instances->clear();
+				m_instances->addItems(items);
+			}
+			const auto current = std::find(choices.begin(), choices.end(), path);
+			m_instances->setCurrentIndex(current == choices.end() ? 0 : int(current - choices.begin()));
+			m_instances->setEnabled(!choices.empty());
+		}
+		m_instances->setVisible(m_chooser);
+		const Definition* shownDefinition = m_project->definition(shown);
+		m_readOnly->setVisible(shownDefinition && shownDefinition->readOnly());
+		m_readOnly->setToolTip(shownDefinition ? tr("From the library %1: it cannot be changed here.").arg(shownDefinition->origin.name) : QString());
+		m_breadcrumb->adjustSize();
+		m_breadcrumb->show();
+		m_breadcrumb->raise();
+	}
+
+	QString SheetView::breadcrumbText() const
+	{
+		QStringList levels;
+		if (m_breadcrumb && !m_breadcrumb->isHidden())
+			for (const QToolButton* crumb : m_crumbs)
+				if (!crumb->isHidden())
+					levels.append(crumb->text());
+		return levels.join(kCrumbSeparator);
 	}
 
 	void SheetView::setCurrent(bool current)
@@ -161,7 +496,7 @@ namespace CircuitSimulator
 											 [definition](Id id) { return !definition || (!definition->instance(id) && !definition->wire(id)); }),
 							  m_selection.end());
 			if (!m_block.isNull())
-				m_session->setLocation(m_block, m_sheet);
+				m_session->setLocation(m_block, m_sheet, m_instancePath);
 			m_session->setCursor(m_cursorGrid);
 			m_session->setSelection(m_selection);
 		}
@@ -189,7 +524,11 @@ namespace CircuitSimulator
 		m_session = session;
 		if (!session)
 			return;
-		m_connections.push_back(connect(session, &ProjectSession::documentChanged, this, [this]() { update(); }));
+		m_connections.push_back(connect(session, &ProjectSession::documentChanged, this, [this]()
+										{
+											updateBreadcrumb();	// renamed blocks and tags
+											update();
+										}));
 		m_connections.push_back(connect(session, &ProjectSession::selectionChanged, this, [this]()
 										{
 											if (sharesSelection())
@@ -199,7 +538,7 @@ namespace CircuitSimulator
 											}
 										}));
 		m_connections.push_back(connect(session, &ProjectSession::framePublished, this,
-										[this](const std::shared_ptr<const Frame>& frame) { setFrame(frame, m_blockPath); }));
+										[this](const std::shared_ptr<const Frame>& frame) { showFrame(frame); }));
 		m_connections.push_back(connect(session, &ProjectSession::modeChanged, this, [this](bool simulating)
 										{
 											if (!simulating)
@@ -625,6 +964,8 @@ namespace CircuitSimulator
 		painter.translate(-m_origin);
 		if (const Definition* definition = blockDefinition())
 		{
+			if (const Definition* preview = m_tool->previewBlock())	// a drag shown as it will end (T-093)
+				definition = preview;
 			SheetRenderer renderer(*m_project, *definition, sheet(), theme);
 			renderer.setFrame(m_frame.get(), m_blockPath);
 			if (m_frame && definition->id() == m_animatedBlock)
@@ -633,6 +974,7 @@ namespace CircuitSimulator
 			renderer.setTextsVisible(m_zoom >= kTextMinZoom);
 			renderer.setSelection(selection());
 			renderer.setFlowVisible(m_flowVisible);
+			renderer.setLanguage(uiLanguage());
 			renderer.paint(painter, visible);
 		}
 		else
@@ -740,6 +1082,25 @@ namespace CircuitSimulator
 	{
 		if (m_tool->keyPress(*this, event) || cursorKeyPress(event))
 			return;
+		// The rest of the Esc chain (the tool had nothing to cancel): the selection goes, then the view pops out of a
+		// block instance.
+		if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier)
+		{
+			if (!selection().empty())
+			{
+				m_selection.clear();
+				if (sharesSelection())
+					m_session->setSelection({});
+				update();
+				event->accept();
+				return;
+			}
+			if (openParent())
+			{
+				event->accept();
+				return;
+			}
+		}
 		if (event->key() == Qt::Key_F && event->modifiers() == Qt::NoModifier)
 		{
 			fit();
@@ -812,6 +1173,29 @@ namespace CircuitSimulator
 		legend.title = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Legend"));
 		legend.icon = QStringLiteral(":/icons/commands/view.toggleLegend.svg");
 		registry.add(legend, enabled, toggle(&SheetView::setLegendEnabled, &SheetView::legendEnabled));
+
+		// Navigation (T-075): pop out, back and forward in the focused view's history.
+		const auto navigation = [&registry, view, flags](const char* id, const char* description, const char* title, const QKeySequence& key,
+														  bool (SheetView::*can)() const, bool (SheetView::*go)())
+		{
+			CommandInfo info;
+			info.id = QString::fromLatin1(id);
+			info.description = QString::fromLatin1(description);	// English source text, marked for translation by the caller
+			info.flags = flags;
+			info.title = QString::fromLatin1(title);
+			info.defaultShortcut = key;
+			registry.add(info, [view, can](const CommandContext&) { return view() && (view()->*can)(); },
+						 [view, go](CommandContext&, const QVariantMap&) {
+							 (view()->*go)();
+							 return CommandResult();
+						 });
+		};
+		navigation("view.up", QT_TRANSLATE_NOOP("Commands", "Pops the view out of the block instance it shows, one level up."),
+				   QT_TRANSLATE_NOOP("Commands", "Up One Level"), QKeySequence(Qt::ALT | Qt::Key_Up), &SheetView::canOpenParent, &SheetView::openParent);
+		navigation("view.back", QT_TRANSLATE_NOOP("Commands", "Goes back to the view's previous location."), QT_TRANSLATE_NOOP("Commands", "Back"),
+				   QKeySequence(Qt::ALT | Qt::Key_Left), &SheetView::canGoBack, &SheetView::back);
+		navigation("view.forward", QT_TRANSLATE_NOOP("Commands", "Goes forward to the location the view went back from."), QT_TRANSLATE_NOOP("Commands", "Forward"),
+				   QKeySequence(Qt::ALT | Qt::Key_Right), &SheetView::canGoForward, &SheetView::forward);
 	}
 
 	bool SheetView::acceptsDrop(const QDropEvent* event) const

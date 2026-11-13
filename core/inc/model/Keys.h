@@ -19,6 +19,7 @@ namespace CircuitSimulator
 		inline const QString kLoad = QStringLiteral("Load");
 		inline const QString kMotor3 = QStringLiteral("Motor3");
 		inline const QString kPort = QStringLiteral("Port");	// block port (01 rule 5): its instances are the block's pins
+		inline const QString kFanOut = QStringLiteral("FanOut");	// generated per bus type (T-079): bus pin and member pins
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.

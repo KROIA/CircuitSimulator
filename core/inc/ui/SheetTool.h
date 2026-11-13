@@ -15,6 +15,7 @@ class QWheelEvent;
 
 namespace CircuitSimulator
 {
+	class Definition;
 	class SheetView;
 
 	// The view forwards input to its active tool. Panning with the middle button stays with the view and never
@@ -47,6 +48,9 @@ namespace CircuitSimulator
 		// Draws temporary state (rubber band, preview) after the sheet. The painter is in grid units like the
 		// renderer; SheetView::pixelsPerGrid converts pixel sizes.
 		virtual void paintOverlay(const SheetView& view, QPainter& painter) const;
+		// The view's block as it will be when the tool's drag ends (a move preview, T-093): the view draws it in place of
+		// its block, with the same renderer, so the preview looks exactly like the result. nullptr: draw the block.
+		virtual const Definition* previewBlock() const;
 
 		// Cursor over the sheet and the status-bar hint (B1). After a change call SheetView::toolStateChanged.
 		virtual QCursor cursor() const;

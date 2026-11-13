@@ -671,7 +671,7 @@ private:
 		TEST_ASSERT(error.code == "file.newerVersion");
 		TEST_ASSERT_M(error.arguments == QStringList({ "/formatVersion", "2", "9.0.0" }), error.arguments.join(' ').toStdString());
 
-		// Missing field, wrong type, unknown enum value, formula, duplicate id, foreign device: each with its JSON pointer.
+		// Missing field, wrong type, unknown enum value, bad formula, duplicate id, foreign device: each with its JSON pointer.
 		// The root block is definitions[1] (definitions are sorted by id).
 		std::string problems;
 		auto expect = [&](const QString& from, const QString& to, const QString& code, const QString& position)
@@ -686,8 +686,8 @@ private:
 		expect("\"exposure\": \"readOnly\"", "\"exposure\": \"secret\"", "file.unsupported", "/definitions/2/parameters/0/exposure");
 		expect("\"id\": \"9a1e0000-0000-4000-8000-000000000001\",\n            \"kind\": \"block\"",
 			   "\"id\": \"not a uuid\",\n            \"kind\": \"script\"", "file.invalid", "/definitions/1/id");	// a placeholder needs its id
-		expect("\"ratedVoltage\": 230", "\"ratedVoltage\": { \"formula\": \"preset*2\" }", "file.unsupported",
-			   "/definitions/1/sheets/0/instances/1/parameters/ratedVoltage");
+		expect("\"ratedVoltage\": 230", "\"ratedVoltage\": { \"formula\": 2 }", "file.invalid",
+			   "/definitions/1/sheets/0/instances/1/parameters/ratedVoltage/formula");	// a formula is text (T-071)
 		expect("\"tag\": \"H1\"", "\"tag\": \"H1\" }, { \"id\": 2, \"tag\": \"H2\"", "file.invalid", "/definitions/1/devices/2/id");
 		expect("\"device\": 3", "\"device\": 4", "file.invalid", "/definitions/1/sheets/0/instances/1/device");
 		TEST_ASSERT_M(problems.empty(), "wrong refusal:" + problems);
@@ -869,7 +869,7 @@ private:
 		Diagnostic error;
 		TEST_ASSERT_M(readProject(written, loaded, error), (error.code + " " + error.arguments.join(' ')).toStdString());
 		TEST_ASSERT(loaded.root == kRoot);
-		TEST_ASSERT(loaded.extra == QJsonObject({ { "busTypes", QJsonArray() } }));
+		TEST_ASSERT(loaded.extra.isEmpty() && loaded.busTypes.empty() && !written.contains("busTypes"));	// known since T-079, empty: omitted
 		TEST_ASSERT(loaded.definition(kRoot)->instance(5)->position == QPoint(10, 14));
 		TEST_ASSERT(loaded.definition(kRoot)->instance(5)->extra == QJsonObject({ { "locked", true } }));
 

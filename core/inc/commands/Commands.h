@@ -6,6 +6,7 @@
 
 #include "commands/CliRun.h"
 #include "commands/CommandRegistry.h"
+#include "commands/InstancePaths.h"
 #include "commands/ProjectSession.h"
 
 namespace CircuitSimulator

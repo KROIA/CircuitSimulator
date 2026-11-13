@@ -5,6 +5,7 @@
 
 #include "commands/ProjectSession.h"
 #include "commands/CommandRegistry.h"
+#include "commands/InstancePaths.h"	// instancePathsOf, instancePathText
 #include "render/AnimationState.h"
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
@@ -16,7 +17,10 @@
 #include <functional>
 #include <optional>
 
+class QComboBox;
+class QLabel;
 class QTimer;
+class QToolButton;
 
 namespace CircuitSimulator
 {
@@ -44,6 +48,28 @@ namespace CircuitSimulator
 	// current view (setCurrent, the focused or last focused one; a lone view is current) writes the session's
 	// context: on becoming current its block, sheet, selection and cursor, afterwards the cursor as the mouse moves
 	// and the selection the session reports while the session is at the view's location.
+	// Per-instance live view (T-070, 03 section 6): a view's location also has an instance path (block instances from
+	// the project's root, as CommandContext::instancePath); the current view writes it into the session's context too.
+	// With a session the view shows the session's frames at livePath() of its location, so views of different
+	// instances of one definition show their own values; a view of a definition without an instance of the simulated
+	// tree shows no frame.
+	// Navigation (T-075, 06 section 1, B9): openInstance() pushes into a block instance of the shown sheet (a double
+	// click on it, with the select tool in edit mode, where the shared definition is edited, and with the operate tool
+	// while simulating); openParent() pops out one level (view.up, Alt+Up, always; Esc as the last step of the Esc
+	// chain, when the tool had nothing to cancel and the selection is empty). Below the root a breadcrumb
+	// "sheetView.<n>.breadcrumb" in the top-left corner shows the levels: the root's name, then per level the
+	// instance's tag and its definition's name ("Main ▸ A1 Light ▸ A3 Stage"); each level is a button
+	// "sheetView.<n>.breadcrumb.<level>" (0 = the root) that pops to it (openLevel). It follows renames. After the
+	// levels, the label "sheetView.<n>.breadcrumb.readOnly" ("read-only") shows while the shown definition is
+	// read-only (embedded from a library, Definition::readOnly; T-083).
+	// Instance chooser (D-042): a block definition other than the root shown without a path (from a tab, the navigator
+	// or a message) takes its first instance in walk order (instancePathsOf), or keeps the path it had when the view
+	// already showed that block; the breadcrumb then ends with the combo box "sheetView.<n>.breadcrumb.instances" that
+	// lists all its instances ("A1/A3") and moves the view to the one chosen. A definition the root does not reach has
+	// no instance: the breadcrumb shows its name and a disabled "No instance", and no live values.
+	// History: every move of the location (block, sheet or path) puts the place before it on the view's back list and
+	// empties the forward list; back() and forward() (view.back, Alt+Left; view.forward, Alt+Right) walk it, skipping
+	// places that no longer exist.
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -72,9 +98,39 @@ namespace CircuitSimulator
 		// Shows the session's project and repaints on documentChanged and framePublished; the frame is dropped when
 		// the simulation stops. A null `block` follows the session's current block and sheet. Fits the sheet.
 		void setSession(ProjectSession* session, const QUuid& block = {}, Id sheet = 0);
-		// Shows `sheet` of `block` of the session's project (a null block follows the session again). Drops the view's own
-		// selection, and the frame when the location changes; fits the sheet when `fit` is set.
-		void setLocation(const QUuid& block, Id sheet, bool fit);
+		// Shows `sheet` of `block` of the session's project at instance `path` (a null block follows the session again;
+		// an empty path below the root picks an instance, see the instance chooser above).
+		// Drops the view's own selection, and when the location changes the frame (then shows the session's latest
+		// frame at the new location); fits the sheet when `fit` is set. Emits locationMoved when the location changed.
+		void setLocation(const QUuid& block, Id sheet, bool fit, const InstancePath& path = {});
+		// Pushes into the block instance `instance` of the shown sheet: its definition's first sheet at the path one
+		// level deeper. False (nothing changes) when `instance` is no block instance of the shown sheet.
+		// A locked block (T-085) is not opened: the view stays, emits openRefused (edit.locked) and returns true.
+		bool openInstance(Id instance);
+		// Pops out one level: the sheet of the parent block that holds the instance, at the path one level up (a
+		// definition without an instance: the root). False at the root.
+		bool openParent();
+		bool canOpenParent() const;
+		// Pops to breadcrumb level `level` (0 = the root, 1 = the first block instance, ...): the sheet of that level's
+		// block that holds the next level's instance. False (nothing changes) at or below the shown level, and when that
+		// block is locked (T-085; then emits openRefused).
+		bool openLevel(std::size_t level);
+		// The refusal of opening the locked `block` (T-085): edit.locked, source Edit, arguments its id and English name.
+		static Diagnostic lockedRefusal(const Definition& block);
+		// History of the view's locations (see above); places in a locked block other than the shown one are skipped.
+		bool back();
+		bool forward();
+		bool canGoBack() const { return !m_back.empty(); }
+		bool canGoForward() const { return !m_forward.empty(); }
+		void clearHistory();
+		// The instance chooser is shown (the block was opened without a path) and the instance paths it offers.
+		bool choosesInstance() const { return m_chooser; }
+		// Moves to instance `index` of instancePathsOf(block()); false when there is none such.
+		bool chooseInstance(int index);
+		// Test hook: the breadcrumb's levels joined by " ▸ "; empty while it is hidden.
+		QString breadcrumbText() const;
+		// The block instances from the project's root down to the shown instance of block(); empty for the root.
+		InstancePath instancePath() const;
 		// The current view writes the session's context (see above). Becoming current writes the view's block,
 		// sheet, selection and cursor into it.
 		void setCurrent(bool current);
@@ -89,6 +145,10 @@ namespace CircuitSimulator
 		void setFrame(std::shared_ptr<const Frame> frame, const InstancePath& blockPath = {});
 		// The frame shown; null in edit mode.
 		const std::shared_ptr<const Frame>& frame() const { return m_frame; }
+		// The instance path of the shown block in the frame's model (setFrame).
+		const InstancePath& framePath() const { return m_blockPath; }
+		// Shows the latest frame of the session's simulation at the view's location (none while editing).
+		void refreshFrame();
 		// Test hook: the animation values the view draws (empty in edit mode).
 		const AnimationState& animation() const { return m_animation; }
 		void setTheme(Theme::Kind theme);
@@ -165,6 +225,10 @@ namespace CircuitSimulator
 		void elementActivated(Id element);
 		// A part was dropped on the view (kDefinitionMimeType); the main window places it there.
 		void definitionDropped(const QString& definition, const QPoint& grid);
+		// The view's block, sheet or instance path changed (setLocation, openInstance, openParent).
+		void locationMoved();
+		// A move into a locked block was refused (T-085): edit.locked (source Edit; definition id, English name).
+		void openRefused(const CircuitSimulator::Diagnostic& diagnostic);
 
 	protected:
 		bool event(QEvent* event) override;	// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride)
@@ -199,14 +263,38 @@ namespace CircuitSimulator
 		void releaseCursorKey();
 		bool acceptsDrop(const QDropEvent* event) const;
 		void paintAttention(QPainter& painter, const Theme& theme) const;
+		// The frame at the view's live path, or none (livePath).
+		void showFrame(std::shared_ptr<const Frame> frame);
+		// Moves to (block, sheet, path); as the current view also the session's location, with an empty selection.
+		void moveTo(const QUuid& block, Id sheet, const InstancePath& path);
+		// `block` is locked and not the shown one (T-085): true, and emits openRefused when `report` is set.
+		bool lockedAway(const QUuid& block, bool report);
+		void updateBreadcrumb();
+		struct Place
+		{
+			QUuid block;
+			Id sheet = 0;
+			InstancePath path;
+		};
+		bool stepHistory(std::vector<Place>& from, std::vector<Place>& to);
 
 		SheetTool m_defaultTool;
 		SheetTool* m_tool = &m_defaultTool;
 		QPointer<ProjectSession> m_session;
 		std::vector<QMetaObject::Connection> m_connections;
 		const Project* m_project = nullptr;
-		QUuid m_block;	// null with a session: the session's current block and sheet
+		QUuid m_block;	// null with a session: the session's current block, sheet and instance path
 		Id m_sheet = 0;
+		InstancePath m_instancePath;
+		bool m_chooser = false;		// the block was opened without a path: the breadcrumb offers its instances
+		std::vector<Place> m_back;
+		std::vector<Place> m_forward;
+		bool m_navigating = false;	// back() or forward() moves: no history entry
+		QWidget* m_breadcrumb = nullptr;
+		std::vector<QToolButton*> m_crumbs;		// one per level, reused
+		std::vector<QLabel*> m_crumbSeparators;	// before each level but the first
+		QComboBox* m_instances = nullptr;		// the instance chooser
+		QLabel* m_readOnly = nullptr;			// the read-only marker
 		bool m_current = true;
 		std::vector<Id> m_selection;	// kept while not sharing the session's (sharesSelection)
 		std::shared_ptr<const Frame> m_frame;
@@ -229,10 +317,13 @@ namespace CircuitSimulator
 		QTimer* m_attentionTimer = nullptr;
 	};
 
-	// Adds the overlay commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation
-	// mode). They act on `view()`, the focused sheet view, and fail with command.disabled while it is null:
+	// Adds the commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation mode). They
+	// act on `view()`, the focused sheet view, and fail with command.disabled while it is null:
 	//   view.toggleFlow {on?} -> on       current-flow dots, default shortcut C
 	//   view.toggleLegend {on?} -> on     the net colour legend while simulating
-	// Without `on` they flip the state.
+	// Without `on` they flip the state. Navigation (T-075), enabled while there is somewhere to go:
+	//   view.up                           pops out one level (openParent), Alt+Up
+	//   view.back                         the previous location of the view's history, Alt+Left
+	//   view.forward                      the next one, Alt+Right
 	CIRCUIT_SIMULATOR_API void addSheetViewCommands(CommandRegistry& registry, std::function<SheetView*()> view);
 }

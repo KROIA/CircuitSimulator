@@ -16,15 +16,27 @@ class QPainter;
 
 namespace CircuitSimulator
 {
+	// "de" when the default locale (QLocale()) is German, else "en": the language of library texts drawn without one
+	// given (the same default as the interface language).
+	CIRCUIT_SIMULATOR_API QString defaultLanguage();
+
 	// The painter maps grid units to the device: the caller sets the transform, the renderer draws in grid units.
 	// Sizes follow the web app at 20 px per grid (wire 2 px = 0.1 grid, tag 12 px = 0.6 grid).
 	//
 	// A part is drawn from its symbol in the chosen standard (missing: IEC), rotated and mirrored with the instance;
-	// texts stay upright. A part without a symbol is drawn as the stand-in box of renderer v0; a missing definition
+	// texts stay upright. A block without a symbol is drawn from its appearance (blockSize() body with the title, the
+	// image, a lead to every pin with the port name inside the edge, and the tag above the top-left corner; T-067);
+	// its leads take the net colour while simulating like a symbol's. A part without a symbol is drawn as the
+	// stand-in box of renderer v0; a missing definition
 	// or one of an unknown kind (T-061) as a dashed placeholder in `warn`, marked "?". Text fields fill their templates from `{tag}`, the instance's parameters (else the
 	// definition's defaults) and, while simulating, the part's signals. Terminal designations sit beside the leads
 	// as in the web app; a symbol without a `{tag}` field gets the tag right of its bounds. A contact without a device
 	// (isUnboundFollower()) shows "unbound" in `warn` where the tag goes (T-043).
+	// Buses (T-081): the wires of a bus net (busNets()) are drawn with the theme's busWidth, in edit mode and while
+	// simulating; while simulating a bus net is drawn in `ink` (it carries one potential per member), gets no flow dots,
+	// and the potentials of its member 0 are the ones kept per point. A fan-out part without a symbol of its own is
+	// drawn from its pins (a bus bar with a stub and the name per member). A net with a bus or domain mismatch gets a
+	// warning sign in the middle of its first wire segment.
 	class CIRCUIT_SIMULATOR_API SheetRenderer
 	{
 	public:
@@ -46,6 +58,9 @@ namespace CircuitSimulator
 		void setAnimation(const AnimationState* animation) { m_animation = animation; }
 		// The symbol standard ("IEC", "ANSI"); a part without a symbol in it is drawn with its IEC symbol.
 		void setSymbolStandard(const QString& standard) { m_standard = standard; }
+		// The language library texts drawn on the sheet (block titles) are shown in, with "en" as the fallback
+		// (localized()); the default is defaultLanguage(). The sheet view passes the interface language.
+		void setLanguage(const QString& language) { m_language = language; }
 		// The grid can be switched off (e.g. when zoomed out); the theme decides too.
 		void setGridVisible(bool visible) { m_gridVisible = visible; }
 		// Benchmark only (T-030): stand-ins at the web app's symbol complexity (about 8 strokes, 1 fill and 2 texts
@@ -62,6 +77,10 @@ namespace CircuitSimulator
 		// Draws everything that touches `visible` (grid units).
 		void paint(QPainter& painter, const QRectF& visible) const;
 
+		// The line width `wire` is drawn with (grid units): the theme's busWidth on a bus net (busNets()), else the
+		// wire width (2 px). Tests and tools read it instead of pixels.
+		double wireWidth(Id wire) const;
+
 	private:
 		const Project& m_project;
 		const Definition& m_block;
@@ -71,6 +90,7 @@ namespace CircuitSimulator
 		InstancePath m_blockPath;
 		const AnimationState* m_animation = nullptr;
 		QString m_standard = QStringLiteral("IEC");
+		QString m_language = defaultLanguage();
 		bool m_gridVisible = true;
 		bool m_benchSymbols = false;
 		bool m_textsVisible = true;
@@ -81,12 +101,13 @@ namespace CircuitSimulator
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
 	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. Empty for an
 	// unknown sheet. Cached per sheet (T-060): computed again only when `block` or a definition of `project` changed,
-	// which their Definition::revision() tells.
+	// which their Definition::stamp() tells.
 	CIRCUIT_SIMULATOR_API std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block,
 																				  Id sheet);
 
 	// A text template of an instance's symbol filled in: "{tag}" is the device tag, "{key}" the instance's parameter
-	// (else the definition's default), else, with a frame, the part's signal; any other name is empty. Numbers are
+	// (else the definition's default), else, with a frame, the part's signal; any other name is empty. On a Port part
+	// "{name}" is the name of the block pin it makes (pinOf(): its default name IN1, OUT1, ... when unnamed). Numbers are
 	// written without trailing zeros ("24", "0.5").
 	CIRCUIT_SIMULATOR_API QString instanceText(const Project& project, const Definition& block, const Instance& instance,
 											   const QString& text, const Frame* frame = nullptr, const InstancePath& blockPath = {});
@@ -103,8 +124,12 @@ namespace CircuitSimulator
 													double pixelsPerGrid);
 
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
-	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box.
+	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box, a
+	// block without one its appearance (body, title, image, pins with their names). A block's pins come from the Port
+	// parts on its sheets: `source` (the project or library the block is listed from) supplies the definitions its
+	// sheets use; without it the block shows no pins. The title is in `language` (empty: defaultLanguage()).
 	CIRCUIT_SIMULATOR_API QImage renderThumbnail(const Definition& definition, const QSize& size,
 												 const Theme& theme = Theme::get(Theme::Kind::Light),
-												 const QString& standard = QStringLiteral("IEC"));
+												 const QString& standard = QStringLiteral("IEC"), const Project* source = nullptr,
+												 const QString& language = QString());
 }

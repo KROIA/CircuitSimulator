@@ -414,12 +414,12 @@ private:
 		TEST_ASSERT(deleteWires(window, { { kWireL1ToK1, QPointF(8, 16.5) }, { kWireL2ToK1, QPointF(10, 16.5) } }));
 
 		// K1's first pole from L2 (8,8), its second from L1 (10,6): ends inside the rails join them, crossings do not.
+		// The click on the rail completes each wire (T-093).
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_W)));
 		TEST_ASSERT(dynamic_cast<WireTool*>(&view.tool()) != nullptr);
 		for (const auto& [from, to] : { std::pair{ QPoint(8, 18), QPoint(8, 8) }, std::pair{ QPoint(10, 18), QPoint(10, 6) } })
 		{
 			clickGrid(view, QPointF(from));
-			clickGrid(view, QPointF(to));
 			clickGrid(view, QPointF(to));
 		}
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));

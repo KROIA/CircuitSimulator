@@ -488,6 +488,15 @@
                 "de": "Befehlsgeräte",
                 "en": "Manual controls"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der bewegliche Kontakt öffnet nach rechts, weg vom Winkel des Festkontakts.",
+                        "en": "The moving contact opens to the right, away from the L of the fixed contact."
+                    }
+                }
+            ],
             "description": {
                 "de": "Taster mit Öffner; offen, solange er gedrückt wird.",
                 "en": "Pushbutton with a normally closed contact; open while pressed."
@@ -530,6 +539,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -562,7 +572,7 @@
                                                 "duration": 0.08,
                                                 "leave": 0.04
                                             },
-                                            "value": -49,
+                                            "value": 28.6,
                                             "when": {
                                                 "signal": "closed",
                                                 "test": "==",
@@ -592,7 +602,7 @@
                                                 "duration": 0.08,
                                                 "leave": 0.04
                                             },
-                                            "value": "0.65,1",
+                                            "value": "1.35,1",
                                             "when": {
                                                 "signal": "closed",
                                                 "test": "==",
@@ -2169,6 +2179,15 @@
                 "de": "Befehlsgeräte",
                 "en": "Manual controls"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der bewegliche Kontakt öffnet nach rechts, weg vom Winkel des Festkontakts.",
+                        "en": "The moving contact opens to the right, away from the L of the fixed contact."
+                    }
+                }
+            ],
             "description": {
                 "de": "Rastender Schalter mit Öffner; jeder Klick schaltet um.",
                 "en": "Latching switch with a normally closed contact; each click toggles it."
@@ -2211,6 +2230,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2243,7 +2263,7 @@
                                                 "duration": 0.08,
                                                 "leave": 0.04
                                             },
-                                            "value": -49,
+                                            "value": 28.6,
                                             "when": {
                                                 "signal": "closed",
                                                 "test": "==",
@@ -2273,7 +2293,7 @@
                                                 "duration": 0.08,
                                                 "leave": 0.04
                                             },
-                                            "value": "0.65,1",
+                                            "value": "1.35,1",
                                             "when": {
                                                 "signal": "closed",
                                                 "test": "==",
@@ -3982,6 +4002,15 @@
                 "de": "Schütze & Zeitrelais",
                 "en": "Contactors & timers"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der bewegliche Kontakt öffnet nach rechts, weg vom Winkel des Festkontakts.",
+                        "en": "The moving contact opens to the right, away from the L of the fixed contact."
+                    }
+                }
+            ],
             "description": {
                 "de": "Hilfskontakt Öffner; an eine Spule binden.",
                 "en": "Auxiliary normally closed contact; bind it to a coil."
@@ -4024,6 +4053,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4056,7 +4086,7 @@
                                                 "duration": 0.08,
                                                 "leave": 0.04
                                             },
-                                            "value": -49,
+                                            "value": 28.6,
                                             "when": {
                                                 "signal": "closed",
                                                 "test": "==",
@@ -4663,6 +4693,10 @@
     ],
     "format": "CircuitSimulator",
     "formatVersion": 1,
+    "id": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+    "properties": {
+        "title": "Electrical basics"
+    },
     "root": "00000000-0000-0000-0000-000000000000",
     "writtenBy": "0.0.0"
 }

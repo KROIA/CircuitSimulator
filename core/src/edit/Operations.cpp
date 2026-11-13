@@ -3,6 +3,7 @@
 #include "edit/Operations.h"
 #include "model/Keys.h"
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <set>
 
@@ -18,6 +19,17 @@ namespace CircuitSimulator
 		void refuseUnknownDefinition(Transaction& transaction, const QUuid& id)
 		{
 			transaction.refuse(QStringLiteral("edit.unknownDefinition"), { id.toString(QUuid::WithoutBraces) });
+		}
+
+		// A sheet of an unknown kind (T-069, 04 section 5) is not editable: true after refusing with
+		// edit.unsupportedSheet (sheet id, kind text).
+		bool refuseUnsupportedSheet(Transaction& transaction, const Definition& block, Id sheet)
+		{
+			const Sheet* target = block.sheet(sheet);
+			if (!target || target->kind == Sheet::Kind::Schematic)
+				return false;
+			transaction.refuse(QStringLiteral("edit.unsupportedSheet"), { QString::number(sheet), target->unknownKind() });
+			return true;
 		}
 
 		// The block to change; nullptr (refused with edit.unknownDefinition) when the project has no such definition.
@@ -66,6 +78,8 @@ namespace CircuitSimulator
 				return *on ? QStringLiteral("true") : QStringLiteral("false");
 			if (const double* number = std::get_if<double>(&value))
 				return QString::number(*number);
+			if (const Formula* formula = std::get_if<Formula>(&value))
+				return QLatin1Char('=') + formula->text;
 			return std::get<QString>(value);
 		}
 
@@ -419,6 +433,8 @@ namespace CircuitSimulator
 			refuseUnknownElement(transaction, !target->sheet(sheet) ? sheet : instance.device());
 			return 0;
 		}
+		if (refuseUnsupportedSheet(transaction, *target, sheet))
+			return 0;
 		Instance added = instance;
 		if (placedDefinition->kind() == Definition::Kind::Part && placedDefinition->behaviour == Keys::kPort)
 		{
@@ -441,22 +457,35 @@ namespace CircuitSimulator
 		return id;
 	}
 
+	namespace
+	{
+		// embedDefinition; `withOrigin` false for a clipboard fragment, whose definitions keep the origin they have.
+		bool embed(Transaction& transaction, const Project& library, const QUuid& definition, bool withOrigin)
+		{
+			if (transaction.project().definition(definition))
+				return true;
+			const Definition* source = library.definition(definition);
+			if (!source)
+			{
+				refuseUnknownDefinition(transaction, definition);
+				return false;
+			}
+			Definition added = *source;
+			// T-069: a definition authored in the library remembers it; one the library embedded keeps its own origin.
+			if (withOrigin && added.origin.empty() && added.kind() != Definition::Kind::Unknown)
+				added.origin = DefinitionOrigin{ library.id, library.properties.title, added.revision, {} };
+			transaction.addDefinition(added);
+			for (const Sheet& s : source->sheets())
+				for (const Instance& i : s.instances())
+					if (library.definition(i.definition) && !embed(transaction, library, i.definition, withOrigin))
+						return false;
+			return true;
+		}
+	}
+
 	bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition)
 	{
-		if (transaction.project().definition(definition))
-			return true;
-		const Definition* source = library.definition(definition);
-		if (!source)
-		{
-			refuseUnknownDefinition(transaction, definition);
-			return false;
-		}
-		transaction.addDefinition(*source);
-		for (const Sheet& s : source->sheets())
-			for (const Instance& i : s.instances())
-				if (library.definition(i.definition) && !embedDefinition(transaction, library, i.definition))
-					return false;
-		return true;
+		return embed(transaction, library, definition, true);
 	}
 
 	std::vector<Id> pasteFragment(Transaction& transaction, const QUuid& block, Id sheet, const Project& fragment, const QPoint& offset)
@@ -469,7 +498,7 @@ namespace CircuitSimulator
 		}
 		const Sheet& content = source->sheets().front();
 		for (const Instance& instance : content.instances())
-			if (fragment.definition(instance.definition) && !embedDefinition(transaction, fragment, instance.definition))
+			if (fragment.definition(instance.definition) && !embed(transaction, fragment, instance.definition, false))
 				return {};
 		Definition* target = edited(transaction, block);
 		if (!target)
@@ -479,6 +508,8 @@ namespace CircuitSimulator
 			refuseUnknownElement(transaction, sheet);
 			return {};
 		}
+		if (refuseUnsupportedSheet(transaction, *target, sheet))
+			return {};
 		const Definition before = *target;
 		const Project& project = transaction.project();
 
@@ -578,6 +609,133 @@ namespace CircuitSimulator
 		});
 	}
 
+	bool moveWireVertex(Transaction& transaction, const QUuid& block, Id wire, int vertex, const QPoint& to)
+	{
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		const auto home = std::find_if(target->sheets().begin(), target->sheets().end(), [wire](const Sheet& s) {
+			return std::any_of(s.wires().begin(), s.wires().end(), [wire](const Wire& w) { return w.id() == wire; });
+		});
+		if (wire == 0 || home == target->sheets().end())
+		{
+			refuseUnknownElement(transaction, wire);
+			return false;
+		}
+		const Id sheet = home->id();
+		if (refuseUnsupportedSheet(transaction, *target, sheet))
+			return false;
+		const std::vector<QPoint> old = target->wire(wire)->points;
+		const int count = int(old.size());
+		if (vertex < 0 || vertex >= count)
+		{
+			transaction.refuse(QStringLiteral("edit.badWireVertex"), { QString::number(wire), QString::number(vertex) });
+			return false;
+		}
+		const QPoint from = old[std::size_t(vertex)];
+		if (from == to)
+			return true;
+
+		// The points that move (old -> new position): the vertex, and each neighbour that slides across with it.
+		std::vector<std::pair<QPoint, QPoint>> moved{ { from, to } };
+		// One side of the vertex, its points listed from the vertex outwards. The neighbour slides across when it is a
+		// corner whose other segment runs across the moved one (that segment only gets longer or shorter); a wire end,
+		// or a point the wire runs straight through, stays put and gets a bend towards the vertex instead (returned).
+		const auto followSide = [&](std::vector<QPoint>& side) -> std::optional<QPoint> {
+			if (side.empty())
+				return std::nullopt;
+			const QPoint neighbour = side.front();
+			const bool horizontal = neighbour.y() == from.y();
+			const QPoint across = horizontal ? QPoint(neighbour.x(), to.y()) : QPoint(to.x(), neighbour.y());
+			if (across == neighbour)
+				return std::nullopt;
+			const bool corner = side.size() >= 2
+				&& (horizontal ? side[1].x() == neighbour.x() && side[1].y() != neighbour.y()
+							   : side[1].y() == neighbour.y() && side[1].x() != neighbour.x());
+			if (!corner)
+				return across;
+			moved.push_back({ neighbour, across });
+			side.front() = across;
+			return std::nullopt;
+		};
+		std::vector<QPoint> before(old.rbegin() + (count - vertex), old.rend());	// vertex - 1 down to 0
+		std::vector<QPoint> after(old.begin() + vertex + 1, old.end());
+		const std::optional<QPoint> bendBefore = followSide(before);
+		const std::optional<QPoint> bendAfter = followSide(after);
+		std::vector<QPoint> points(before.rbegin(), before.rend());
+		if (bendBefore)
+			points.push_back(*bendBefore);
+		points.push_back(to);
+		if (bendAfter)
+			points.push_back(*bendAfter);
+		points.insert(points.end(), after.begin(), after.end());
+
+		// A moved point on a pin is the wire's connection to the part (placing splits wires there, so such a point is
+		// a wire end): it is not dragged off the pin; moving the part moves it.
+		std::set<std::pair<int, int>> pins;
+		for (const Instance& i : home->instances())
+			for (const QPoint& p : pinPoints(transaction.project(), i))
+				pins.insert(keyOf(p));
+		for (const auto& move : moved)
+			if (pins.count(keyOf(move.first)))
+			{
+				const auto index = std::find(old.begin(), old.end(), move.first) - old.begin();
+				transaction.refuse(QStringLiteral("edit.wireVertexOnPin"), { QString::number(wire), QString::number(index) });
+				return false;
+			}
+
+		simplify(points, 0);
+		if (std::all_of(points.begin(), points.end(), [&points](const QPoint& p) { return p == points.front(); }))
+		{
+			transaction.refuse(QStringLiteral("edit.wireTooShort"), { QStringLiteral("1") });
+			return false;
+		}
+
+		// Ends of other wires keep their connection: one on a moved point goes with it, one inside a segment next to the
+		// vertex goes across with that segment (where a bend was added, onto the part of the segment that moved).
+		const auto newPlace = [&](const QPoint& p) -> std::optional<QPoint> {
+			for (const auto& move : moved)
+				if (p == move.first)
+					return move.second;
+			for (int side : { -1, 1 })
+			{
+				const int other = vertex + side;
+				if (other < 0 || other >= count || !onSegment(p, old[std::size_t(other)], from))
+					continue;
+				return old[std::size_t(other)].y() == from.y() ? QPoint(p.x(), to.y()) : QPoint(to.x(), p.y());
+			}
+			return std::nullopt;
+		};
+		struct Follow
+		{
+			Id wire;
+			bool back;	// the last point follows, else the first
+			QPoint to;
+		};
+		std::vector<Follow> follows;
+		for (const Wire& w : home->wires())
+		{
+			if (w.id() == wire || w.points.size() < 2)
+				continue;
+			if (const std::optional<QPoint> front = newPlace(w.points.front()); front && *front != w.points.front())
+				follows.push_back({ w.id(), false, *front });
+			if (const std::optional<QPoint> back = newPlace(w.points.back()); back && *back != w.points.back())
+				follows.push_back({ w.id(), true, *back });
+		}
+
+		target->wire(wire)->points = points;
+		for (const Follow& follow : follows)
+		{
+			std::vector<QPoint>& others = target->wire(follow.wire)->points;
+			if (follow.back)
+				std::reverse(others.begin(), others.end());
+			reroute(others, follow.to, others[1] - others[0]);
+			if (follow.back)
+				std::reverse(others.begin(), others.end());
+		}
+		return true;
+	}
+
 	Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire)
 	{
 		// D-037: at least two points, every segment horizontal or vertical.
@@ -605,6 +763,8 @@ namespace CircuitSimulator
 			refuseUnknownElement(transaction, sheet);
 			return 0;
 		}
+		if (refuseUnsupportedSheet(transaction, *target, sheet))
+			return 0;
 		return target->addWire(sheet, wire);
 	}
 
@@ -673,6 +833,19 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	bool parameterValueFits(const ParameterDecl& parameter, const ParameterValue& value)
+	{
+		const ParameterType type = parameterType(parameter);
+		const bool numeric = type == ParameterType::Number || type == ParameterType::Integer;
+		if (std::holds_alternative<Formula>(value))
+			return numeric;
+		const std::size_t expected = std::holds_alternative<Formula>(parameter.defaultValue) ? ParameterValue(0.0).index() : parameter.defaultValue.index();
+		if (value.index() != expected)
+			return false;
+		const double* number = std::get_if<double>(&value);
+		return type != ParameterType::Integer || !number || *number == std::floor(*number);
+	}
+
 	bool setParameter(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
 					  const std::optional<ParameterValue>& value)
 	{
@@ -682,9 +855,16 @@ namespace CircuitSimulator
 		const ParameterDecl* decl = definition->parameter(key);
 		if (!editable(transaction, key, decl ? &decl->exposure : nullptr))
 			return false;
-		if (value && value->index() != decl->defaultValue.index())
+		if (value && !parameterValueFits(*decl, *value))
 		{
 			transaction.refuse(QStringLiteral("edit.badParameterValue"), { key, valueText(*value) });
+			return false;
+		}
+		// A formula must parse; the names it reads are resolved per instance when compiling (T-072).
+		FormulaError error;
+		if (const Formula* formula = value ? std::get_if<Formula>(&*value) : nullptr; formula && !FormulaExpression::parse(formula->text, &error))
+		{
+			transaction.refuse(QStringLiteral("edit.badFormula"), { key, valueText(*value), QString::number(error.position + 2), error.text });
 			return false;
 		}
 		if (value)
@@ -714,6 +894,76 @@ namespace CircuitSimulator
 				return false;
 			}
 		}
+		return true;
+	}
+
+	bool setBlockParameters(Transaction& transaction, const QUuid& block, const std::vector<ParameterDecl>& parameters)
+	{
+		const Definition* current = transaction.project().definition(block);
+		if (!current)
+		{
+			refuseUnknownDefinition(transaction, block);
+			return false;
+		}
+		if (current->kind() != Definition::Kind::Block)
+		{
+			transaction.refuse(QStringLiteral("edit.notBlock"), { block.toString(QUuid::WithoutBraces) });
+			return false;
+		}
+		std::set<QString> keys;
+		for (const ParameterDecl& decl : parameters)
+		{
+			if (!isFormulaName(decl.key))
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterKey"), { decl.key });
+				return false;
+			}
+			if (!keys.insert(decl.key).second)
+			{
+				transaction.refuse(QStringLiteral("edit.duplicateParameterKey"), { decl.key });
+				return false;
+			}
+			// The default's kind must match the declared type; then the checks of an instance value apply to it.
+			const ParameterValue& value = decl.defaultValue;
+			bool kindFits = false;
+			switch (parameterType(decl))
+			{
+			case ParameterType::Number:
+			case ParameterType::Integer:
+				kindFits = std::holds_alternative<double>(value) || std::holds_alternative<Formula>(value);
+				break;
+			case ParameterType::Boolean:
+				kindFits = std::holds_alternative<bool>(value);
+				break;
+			case ParameterType::Text:
+				kindFits = std::holds_alternative<QString>(value);
+				break;
+			case ParameterType::Choice:
+				kindFits = !std::holds_alternative<Formula>(value);
+				break;
+			}
+			if (!kindFits || !parameterValueFits(decl, value))
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterValue"), { decl.key, valueText(value) });
+				return false;
+			}
+			FormulaError error;
+			if (const Formula* formula = std::get_if<Formula>(&value); formula && !FormulaExpression::parse(formula->text, &error))
+			{
+				transaction.refuse(QStringLiteral("edit.badFormula"), { decl.key, valueText(value), QString::number(error.position + 2), error.text });
+				return false;
+			}
+			if (decl.minimum && decl.maximum && *decl.minimum > *decl.maximum)
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterRange"),
+								   { decl.key, QString::number(*decl.minimum), QString::number(*decl.maximum) });
+				return false;
+			}
+		}
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		target->parameters = parameters;	// instance values stay, also those of keys no longer declared (orphans)
 		return true;
 	}
 
@@ -773,5 +1023,146 @@ namespace CircuitSimulator
 		const Device* device = target->device(i->device());
 		transaction.refuse(QStringLiteral("edit.terminalCollision"), { designation, device ? device->tag : QString() });
 		return false;
+	}
+
+	namespace
+	{
+		QString sideText(PinSide side)
+		{
+			switch (side)
+			{
+			case PinSide::Left:
+				return QStringLiteral("left");
+			case PinSide::Right:
+				return QStringLiteral("right");
+			case PinSide::Top:
+				return QStringLiteral("top");
+			case PinSide::Bottom:
+				return QStringLiteral("bottom");
+			}
+			return QString();
+		}
+
+		// The block whose appearance changes; nullptr (refused) when it is missing or not a block.
+		Definition* editedBlock(Transaction& transaction, const QUuid& block)
+		{
+			Definition* target = edited(transaction, block);
+			if (target && target->kind() != Definition::Kind::Block)
+			{
+				transaction.refuse(QStringLiteral("edit.notBlock"), { block.toString(QUuid::WithoutBraces) });
+				return nullptr;
+			}
+			return target;
+		}
+
+		// Sets the appearance image; the resource of the image it replaces goes (only the image uses resources so far).
+		void replaceImage(Definition& block, const QString& image)
+		{
+			const QString old = block.appearance.image;
+			block.appearance.image = image;
+			if (old.isEmpty() || old == image)
+				return;
+			block.resources.erase(std::remove_if(block.resources.begin(), block.resources.end(),
+												 [&old](const Resource& resource) { return resource.id == old; }),
+								  block.resources.end());
+		}
+
+		// The pins of the block's instances moved: renews its content stamp, so the caches keyed by it notice (T-060).
+		void renewStamp(Definition& block)
+		{
+			block.renewStamp();
+		}
+	}
+
+	bool setAppearance(Transaction& transaction, const QUuid& block, const AppearanceChange& change)
+	{
+		Definition* target = editedBlock(transaction, block);
+		if (!target)
+			return false;
+		const Project& project = transaction.project();
+		if (change.size && (change.size->width() < 0 || change.size->height() < 0))
+		{
+			transaction.refuse(QStringLiteral("edit.badAppearance"), { QStringLiteral("size") });
+			return false;
+		}
+		const std::map<Id, PinPlacement> ports = pinPlacements(project, *target);
+		for (const auto& [id, placement] : change.pins)
+		{
+			if (!ports.count(id))
+			{
+				refuseUnknownElement(transaction, id);
+				return false;
+			}
+			if (placement.offset < 0)
+			{
+				transaction.refuse(QStringLiteral("edit.badAppearance"), { QStringLiteral("offset") });
+				return false;
+			}
+		}
+		if (change.image && !change.image->isEmpty()
+			&& std::none_of(target->resources.begin(), target->resources.end(), [&change](const Resource& r) { return r.id == *change.image; }))
+		{
+			transaction.refuse(QStringLiteral("edit.unknownResource"), { *change.image });
+			return false;
+		}
+
+		// Two outer pins on one spot: refused when one of them is a pin the change places.
+		std::map<Id, PinPlacement> placements = ports;
+		for (const auto& [id, placement] : change.pins)
+		{
+			placements[id].side = placement.side;
+			placements[id].offset = placement.offset;
+		}
+		for (const auto& [id, placement] : change.pins)
+		{
+			for (const auto& [other, at] : placements)
+			{
+				if (other != id && at.side == placement.side && at.offset == placement.offset)
+				{
+					transaction.refuse(QStringLiteral("edit.pinPositionTaken"), { sideText(placement.side), QString::number(placement.offset) });
+					return false;
+				}
+			}
+		}
+
+		const BlockAppearance before = target->appearance;
+		if (change.size)
+			target->appearance.size = *change.size;
+		if (change.title)
+			target->appearance.title = *change.title;
+		if (change.description)
+			target->appearance.description = *change.description;
+		for (const auto& [id, placement] : change.pins)
+			target->appearance.pins[id] = placements[id];
+		if (change.image)
+			replaceImage(*target, *change.image);
+		if (!(target->appearance.size == before.size) || !(target->appearance.pins == before.pins))
+			renewStamp(*target);
+		return true;
+	}
+
+	QString setImage(Transaction& transaction, const QUuid& block, const Resource& image)
+	{
+		Definition* target = editedBlock(transaction, block);
+		if (!target)
+			return QString();
+		const auto used = [target](const QString& id) {
+			return std::any_of(target->resources.begin(), target->resources.end(), [&id](const Resource& r) { return r.id == id; });
+		};
+		Resource resource = image;
+		if (resource.id.isEmpty())
+		{
+			for (int number = 1; resource.id.isEmpty(); ++number)
+				if (!used(QStringLiteral("image%1").arg(number)))
+					resource.id = QStringLiteral("image%1").arg(number);
+		}
+		else if (used(resource.id))
+		{
+			transaction.refuse(QStringLiteral("edit.resourceIdTaken"), { resource.id });
+			return QString();
+		}
+		target->resources.push_back(resource);
+		replaceImage(*target, resource.id);
+		return resource.id;
 	}
 }

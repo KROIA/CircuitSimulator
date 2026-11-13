@@ -23,7 +23,9 @@ namespace CircuitSimulator
 
 	// Adds a definition of `library` to the project (project-level unit), with the definitions its sheets place that
 	// the project lacks. True when the project has it already. Refused (edit.unknownDefinition) when the library
-	// lacks it.
+	// lacks it. Each added definition without an origin gets the library's id and title and its revision as origin
+	// (T-069); pasteFragment embeds without setting one.
+	// placeInstance, pasteFragment and addWire refuse a sheet of an unknown kind with edit.unsupportedSheet (T-069).
 	CIRCUIT_SIMULATOR_API bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition);
 
 	// Pastes a clipboard fragment (file/Fragment.h: its root block's first sheet) into `sheet`, every point shifted
@@ -51,6 +53,18 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool rotateElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, int steps);
 	CIRCUIT_SIMULATOR_API bool mirrorElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements);
 
+	// Moves one point (`vertex`: index into the wire's points, a corner or an end) of a wire to `to` (T-093). The wire
+	// stays orthogonal (D-037): the segments at the point keep their direction. A neighbouring corner slides across
+	// with the point, so its other segment only gets longer or shorter; a neighbouring wire end, or a point the wire
+	// runs straight through, stays put and a bend is added before it. Repeated points and straight-through corners are
+	// dropped afterwards. Connections: an end of another wire on a point that moves goes with it, and one inside a
+	// segment at the vertex goes across with that segment, both rerouted orthogonally as edit.move does. The vertex
+	// leaves a wire it ended inside of (a T junction); that is the point of dragging it. A point that sits on a pin
+	// does not move: refused (edit.wireVertexOnPin, wire id and vertex index); move the part instead.
+	// `from == to` changes nothing. Refused for a wire the block lacks (edit.unknownElement), an index out of range
+	// (edit.badWireVertex, wire id and index) and a wire that would shrink to one point (edit.wireTooShort, 1).
+	CIRCUIT_SIMULATOR_API bool moveWireVertex(Transaction& transaction, const QUuid& block, Id wire, int vertex, const QPoint& to);
+
 	// Returns the new wire id. Refused for fewer than two points (edit.wireTooShort, the point count) and for a
 	// segment that is neither horizontal nor vertical (edit.wireNotOrthogonal, its x1, y1, x2, y2) (D-037).
 	CIRCUIT_SIMULATOR_API Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire);
@@ -69,12 +83,32 @@ namespace CircuitSimulator
 
 	// Sets the instance's value of an editable parameter of its definition; nullopt returns to the default.
 	// Refused for an unknown (edit.unknownKey, the key) or not editable (edit.notEditable, the key) parameter and for a
-	// value of another type than the default (edit.badParameterValue, the key and the value).
+	// value that does not fit the parameter type (edit.badParameterValue, the key and the value): a literal of another
+	// type than the default's (a number for a formula default), a non-whole number for an integer, a formula on a
+	// parameter that is not a number or integer. A formula that does not parse is refused with edit.badFormula (key,
+	// entry "=text", 1-based character position in the entry, offending token or empty at the end); the names it reads
+	// are not checked here (T-071; resolved per instance when compiling, T-072).
 	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
 											const std::optional<ParameterValue>& value);
 	// The same for several instances (B4). Refused for an empty list (edit.noElements) or when one of them refuses.
 	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
 											const std::optional<ParameterValue>& value);
+
+	// Whether `value` fits the type of `parameter` as setParameter checks it: a formula only on a number or integer
+	// parameter; a literal of the default's literal type (a number for a formula default); an integer a whole number.
+	CIRCUIT_SIMULATOR_API bool parameterValueFits(const ParameterDecl& parameter, const ParameterValue& value);
+
+	// Replaces the parameter declarations of a block (T-073; A9, 02 section 3): `parameters` is the new list in its
+	// order, so one call declares, edits, reorders and removes. Instance values are not touched: a value whose key is
+	// no longer declared stays as an orphan (ERC: erc.orphanedParameterValue; 04 section 5). Refused for a definition
+	// that is not a block (edit.notBlock, its id) and, for the first declaration that breaks a rule, with:
+	//   edit.badParameterKey (key): empty or not a formula name (isFormulaName);
+	//   edit.duplicateParameterKey (key): a key declared twice;
+	//   edit.badParameterValue (key, default): the default does not fit the declared type (number and integer take a
+	//     number or formula, boolean a bool, text a text, choice a literal; an integer a whole number);
+	//   edit.badFormula (key, "=text", 1-based position in the entry, token): a formula default does not parse;
+	//   edit.badParameterRange (key, min, max): a minimum above the maximum.
+	CIRCUIT_SIMULATOR_API bool setBlockParameters(Transaction& transaction, const QUuid& block, const std::vector<ParameterDecl>& parameters);
 
 	// Replaces the binding of an editable action of the instance's definition; nullopt returns to the default binding.
 	// Refused like setParameter for an unknown or not editable action (edit.unknownKey, edit.notEditable).
@@ -87,4 +121,29 @@ namespace CircuitSimulator
 	// Overrides a pin's terminal designation; empty removes the override. Refused when the designation collides with
 	// one the device shows (D-031) (edit.terminalCollision, the designation and the device tag, empty if unbound).
 	CIRCUIT_SIMULATOR_API bool setTerminalOverride(Transaction& transaction, const QUuid& block, PinRef pin, const QString& designation);
+
+	// A partial change of a block's appearance: the fields that are set replace the block's ones; `pins` replaces the
+	// placements of the ports it names and keeps the others.
+	struct AppearanceChange
+	{
+		std::optional<QSize> size;					// grid units; a side of 0 is sized from the ports
+		std::optional<LocalizedText> title;
+		std::optional<LocalizedText> description;
+		std::optional<QString> image;				// a resource id of the block; empty removes the image
+		std::map<Id, PinPlacement> pins;			// port instance id -> placement
+	};
+
+	// Changes the appearance of a block (01 BlockAppearance). An image that is replaced or removed takes its resource
+	// with it when nothing else of the block uses it. Commit writes the placement of every port that has none, so the
+	// pins do not shift later. Refused for a definition that is not a block (edit.notBlock, its id), a pin id that is no
+	// port of the block (edit.unknownElement), an image id the block has no resource for (edit.unknownResource, the id),
+	// a negative size or offset (edit.badAppearance, "size" or "offset"), and a pin of `pins` on the side and offset of
+	// another port's outer pin (edit.pinPositionTaken, the side "left", "right", "top" or "bottom" and the offset).
+	CIRCUIT_SIMULATOR_API bool setAppearance(Transaction& transaction, const QUuid& block, const AppearanceChange& change);
+
+	// Embeds `image` as a resource of the block and makes it the appearance image; the image it replaces goes as in
+	// setAppearance. An empty resource id gets "image<n>", the lowest n the block does not use; returns the id, empty
+	// when refused. Refused for a definition that is not a block (edit.notBlock) and a used id (edit.resourceIdTaken,
+	// the id). The caller keeps the caps of the file format (kMaxResourceBytes, kMaxImagePixels; block.setImage).
+	CIRCUIT_SIMULATOR_API QString setImage(Transaction& transaction, const QUuid& block, const Resource& image);
 }

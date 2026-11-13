@@ -15,10 +15,10 @@ namespace CircuitSimulator
 		Definition after;
 	};
 
-	// The project-level snapshot unit (05 section 3): the added and removed definitions, the properties and the
-	// settings. Bus types join it with their milestone. Undo removes the added definitions, puts the removed ones back
-	// and puts back the properties and settings before; redo adds the definitions back, removes the removed ones again
-	// and puts back the ones after. The modified date is not part of an edit: it belongs to the last save, so undo and
+	// The project-level snapshot unit (05 section 3): the added and removed definitions, the properties, the settings
+	// and the bus types (T-079). Undo removes the added definitions, puts the removed ones back and puts back the
+	// properties, settings and bus types before; redo adds the definitions back, removes the removed ones again and puts
+	// back the ones after. The modified date is not part of an edit: it belongs to the last save, so undo and
 	// redo keep the current one.
 	struct ProjectChange
 	{
@@ -33,8 +33,9 @@ namespace CircuitSimulator
 		std::vector<Definition> removed;	// as they were before the transaction, in the order they were removed
 		std::optional<Swap<ProjectProperties>> properties;	// set when they changed
 		std::optional<Swap<ProjectSettings>> settings;		// set when they changed
+		std::optional<Swap<std::vector<BusType>>> busTypes;	// set when they changed
 
-		bool empty() const { return added.empty() && removed.empty() && !properties && !settings; }
+		bool empty() const { return added.empty() && removed.empty() && !properties && !settings && !busTypes; }
 	};
 
 	struct CommitResult
@@ -70,13 +71,22 @@ namespace CircuitSimulator
 		// callers check its uses first. Refused (false) when the project has no such definition. Removing one the
 		// transaction added cancels the add.
 		bool removeDefinition(const QUuid& definition);
-		// The project's properties and settings to change (the project-level unit); the first access keeps a copy.
+		// The project's properties, settings and bus types to change (the project-level unit); the first access keeps a
+		// copy. Fan-out parts are definitions: the bus commands add, edit and remove them alongside (model/Bus.h).
 		ProjectProperties& editProperties();
 		ProjectSettings& editSettings();
+		std::vector<BusType>& editBusTypes();
 
-		// Checks the hard invariants that the model cannot check on its own (a definition never contains itself).
+		// Checks the hard invariants that the model cannot check on its own (a definition never contains itself:
+		// edit.recursiveDefinition; a sheet of an unknown kind is not changed: edit.unsupportedSheet, T-069; the content
+		// of a library definition (Definition::readOnly) is not changed unless its origin changes with it:
+		// edit.readOnlyDefinition with its id, English name and library name, T-082).
+		// A read-only block gets no automatic port placements written (it keeps the library's).
 		// A violation rolls back and returns the errors; otherwise returns the before/after pair of every touched definition
-		// and the added and removed definitions, properties and settings.
+		// and the added and removed definitions, properties, settings and bus types. A touched definition that did not change gets
+		// its snapshot back (so its stamp too); a changed one whose stamp stayed (only public fields) gets a new stamp.
+		// Before that, every changed or added block gets the placement of each port that has none written into its
+		// appearance (pinPlacements), and drops the placements of ports it no longer has (01 rule 5; T-068).
 		CommitResult commit();
 		void rollBack();
 
@@ -93,6 +103,7 @@ namespace CircuitSimulator
 		std::vector<Definition> m_removed;	// as before the transaction
 		std::optional<ProjectProperties> m_propertiesBefore;
 		std::optional<ProjectSettings> m_settingsBefore;
+		std::optional<std::vector<BusType>> m_busTypesBefore;
 		std::optional<Diagnostic> m_refusal;
 	};
 }

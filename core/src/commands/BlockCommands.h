@@ -14,7 +14,8 @@ namespace CircuitSimulator
 	//     `definition` only the path is the first instance of it in walk order (blocks depth-first, instances in id
 	//     order), or empty when it has none; the current block keeps its path. `sheet` defaults to the current sheet
 	//     when the block stays, else to the block's first. A changed block clears the selection. Unknown ids, a part
-	//     or a step that names nothing: command.badArgument (view.open, the argument).
+	//     or a step that names nothing: command.badArgument (view.open, the argument). Moving into a locked block
+	//     (T-085) is refused: edit.locked (definition id, English name); staying in the current block is not.
 	//   sheet.add {name?} -> sheet id (in the current block; default name "Sheet <n>")
 	//   sheet.rename {sheet, name}
 	//   sheet.delete {sheet} (the last sheet is refused: edit.lastSheet; the current sheet moves to the first one)
@@ -28,8 +29,17 @@ namespace CircuitSimulator
 	//   query.whereUsed {definition} -> [{definition, sheet, instance, tag, path?}]
 	//     One entry per instance in the tree under the root (a nested use appears once per path; `path` ends with the
 	//     instance), then one per direct use in a block the root does not reach (no `path`).
+	//   block.setAppearance {definition, size?, title?, description?, image?, pins?} (T-068; setAppearance)
+	//     A partial update: size [width, height] (0 to 10000; 0 = sized from the ports); title and description as
+	//     English text (other languages dropped; empty clears); image a resource id of the block (empty removes the
+	//     image and its resource); pins [{port, side, offset}] replaces those ports' placements, the others stay.
+	//   block.setImage {definition?, file} -> resource id (T-068; setImage; default: the current block)
+	//     Reads an image file and embeds it as a resource ("image<n>", type image/<format>); the replaced image's
+	//     resource goes. Refusals (source File): file.readFailed (path, message), file.notImage (path),
+	//     file.tooLarge (path, cap: kMaxResourceBytes or kMaxImagePixels).
 	// Refusals of the edits (source Edit): edit.unknownDefinition (id), edit.notBlock (id), edit.unknownElement (sheet
-	// id), edit.lastSheet (sheet id), edit.rootDefinition (id), edit.definitionInUse (id, number of placements).
-	// Empty names are command.badArgument.
+	// or port id), edit.lastSheet (sheet id), edit.rootDefinition (id), edit.definitionInUse (id, number of placements),
+	// edit.unknownResource (image id), edit.pinPositionTaken (side, offset).
+	// Empty names, bad sizes, offsets and pin records are command.badArgument.
 	void addBlockCommands(CommandRegistry& registry);
 }
