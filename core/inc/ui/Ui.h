@@ -16,6 +16,7 @@
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
 #include "ui/LibraryPanel.h"
+#include "ui/LibraryTools.h"
 #include "ui/MainWindow.h"
 #include "ui/MessagesPanel.h"
 #include "ui/OperateTool.h"

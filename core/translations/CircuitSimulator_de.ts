@@ -82,6 +82,10 @@
         <translation>Tastenkürzel für Bauteile</translation>
     </message>
     <message>
+        <source>Libraries</source>
+        <translation>Bibliotheken</translation>
+    </message>
+    <message>
         <source>Undo steps (0 = unlimited)</source>
         <translation>Rückgängig-Schritte (0 = unbegrenzt)</translation>
     </message>
@@ -100,6 +104,10 @@
     <message>
         <source>Language (next start)</source>
         <translation>Sprache (beim nächsten Start)</translation>
+    </message>
+    <message>
+        <source>Library folders</source>
+        <translation>Bibliotheksordner</translation>
     </message>
     <message>
         <source>The number of undo steps must be between 0 and %1.</source>
@@ -385,6 +393,21 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::LibraryTools</name>
+    <message>
+        <source>Circuit libraries (*.csim)</source>
+        <translation>Schaltungsbibliotheken (*.csim)</translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation>In Bibliothek exportieren</translation>
+    </message>
+    <message>
+        <source>Open Library</source>
+        <translation>Bibliothek öffnen</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::MainWindow</name>
     <message>
         <source>Library</source>
@@ -537,6 +560,14 @@
     <message>
         <source>Overlays</source>
         <translation>Einblendungen</translation>
+    </message>
+    <message>
+        <source>Update from Library</source>
+        <translation>Aus Bibliothek aktualisieren</translation>
+    </message>
+    <message>
+        <source>Update definitions from their libraries: not available yet.</source>
+        <translation>Definitionen aus ihren Bibliotheken aktualisieren: noch nicht verfügbar.</translation>
     </message>
     <message>
         <source>Parameters</source>
@@ -1320,6 +1351,10 @@
         <translation>Die angezeigte Instanz, mit ihren Live-Werten während der Simulation</translation>
     </message>
     <message>
+        <source>read-only</source>
+        <translation>schreibgeschützt</translation>
+    </message>
+    <message>
         <source>Root</source>
         <translation>Hauptebene</translation>
     </message>
@@ -1330,6 +1365,10 @@
     <message>
         <source>No instance</source>
         <translation>Keine Instanz</translation>
+    </message>
+    <message>
+        <source>From the library %1: it cannot be changed here.</source>
+        <translation>Aus der Bibliothek %1: hier nicht änderbar.</translation>
     </message>
 </context>
 <context>
@@ -2192,6 +2231,14 @@
     <message>
         <source>List Library Definitions</source>
         <translation>Bibliotheksdefinitionen auflisten</translation>
+    </message>
+    <message>
+        <source>Opens a library file in a new window (a second CircuitSim) to edit it; without a file it asks for one.</source>
+        <translation>Öffnet eine Bibliotheksdatei zum Bearbeiten in einem neuen Fenster (einem zweiten CircuitSim); ohne Datei wird nach einer gefragt.</translation>
+    </message>
+    <message>
+        <source>Open Library</source>
+        <translation>Bibliothek öffnen</translation>
     </message>
 </context>
 <context>

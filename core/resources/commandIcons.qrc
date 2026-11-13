@@ -29,6 +29,9 @@
         <file>icons/commands/file.saveAs.svg</file>
         <file>icons/commands/generic.svg</file>
         <file>icons/commands/help.about.svg</file>
+        <file>icons/commands/library.export.svg</file>
+        <file>icons/commands/library.open.svg</file>
+        <file>icons/commands/library.update.svg</file>
         <file>icons/commands/project.setProperties.svg</file>
         <file>icons/commands/project.setSettings.svg</file>
         <file>icons/commands/sheet.add.svg</file>

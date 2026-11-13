@@ -37,6 +37,14 @@ namespace CircuitSimulator
 	// newest first, each part once. recentActions() are kMaxRecent actions "insert.recent.<1..6>" for the Insert tab:
 	// the n-th recent part (icon, name; a trigger runs tool.place), invisible while unused, enabled while tool.place
 	// is.
+	// User libraries (T-083, A10): every readable `.csim` file in the library folders (AppSettingsStore::libraryFolders,
+	// not recursive, by name; a file listed twice or failing loadLibrary is left out) is loaded with loadLibrary and
+	// put into the session's libraries after the ones it had when the panel was made (the standard library), so
+	// edit.place embeds from it (with its dependencies; each embedded definition gets the library as origin and is
+	// read-only). Each is a source titled with the library's title (tooltip: the file); it lists the definitions the
+	// library offers (as query.libraryDefinitions: not its root, none with an origin), parts by category, then its
+	// blocks under "Blocks", drawn from the library. The libraries are loaded again when the folders change and after a
+	// library.export through the hub (reloadLibraries).
 	// Object names: "library", the search field "library.search", the tree "library.tree", the list "library.list".
 	// Items carry the definition id (kDefinitionRole, without braces) and the source (kSourceRole: -1 = project,
 	// else the library index); tree items also the category key (kCategoryRole; empty on a source item).
@@ -63,6 +71,10 @@ namespace CircuitSimulator
 		void focusSearch();
 		// Rebuilds tree and list from the session (done on its own when the project's parts change).
 		void refresh();
+		// Loads the user libraries again (see above) and rebuilds.
+		void reloadLibraries();
+		// The file of a user library source; empty for the project and the built-in libraries.
+		QString libraryFile(int source) const;
 
 		// Recently used parts, newest first.
 		const QList<QUuid>& recentParts() const { return m_recent; }
@@ -75,7 +87,10 @@ namespace CircuitSimulator
 
 	private:
 		const Definition* definitionOf(int source, const QUuid& id) const;
-		QIcon iconOf(const Definition& definition);
+		// The project of a source (null for an unknown one).
+		const Project* projectOf(int source) const;
+		// `source` supplies the Port parts of a block's pins.
+		QIcon iconOf(const Definition& definition, const Project* source);
 		QKeySequence shortcutOf(const QUuid& id) const;
 		void rebuildIfPartsChanged();
 		void applyFilter();
@@ -91,6 +106,8 @@ namespace CircuitSimulator
 		std::map<QUuid, QIcon> m_icons;	// thumbnails in m_theme, by definition id
 		std::map<QUuid, QAction*> m_partActions;
 		std::vector<QUuid> m_projectParts;	// the project's part ids the list was built from
+		std::size_t m_builtInLibraries = 0;	// the session's libraries before the user libraries
+		QStringList m_libraryFiles;			// the file of each user library, in source order
 		QList<QUuid> m_recent;
 		QList<QAction*> m_recentActions;
 	};

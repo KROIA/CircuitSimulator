@@ -28,6 +28,7 @@ namespace CircuitSimulator
 	//   language      language (de | en; at the next start)
 	//   shortcuts     one key sequence per registry command (not the queries), key = command id
 	//   partShortcuts one key sequence per part of the standard library, key = definition id without braces
+	//   libraries     libraryFolders (the folders whose .csim files the Library panel offers as libraries, T-083)
 	//   window        geometry and state of the main window (base64; not shown in the dialog)
 	// - `recentFiles.json`: the recent files (not shown in the dialog), read again before each change, so windows of
 	//   other instances do not lose each other's entries.
@@ -90,6 +91,9 @@ namespace CircuitSimulator
 		int uiScalePercent() const;
 		// de | en
 		QString language() const;
+		// The library folders (T-083), as entered; empty entries left out. setLibraryFolders saves at once.
+		QStringList libraryFolders() const;
+		void setLibraryFolders(const QStringList& folders);
 
 		// Adds the commands that have no setting yet (and loads their saved values).
 		void addCommands(const std::vector<Command>& commands);
@@ -139,6 +143,7 @@ namespace CircuitSimulator
 		void autosaveMinutesChanged(int minutes);
 		// system | light | dark; AppTheme applies it.
 		void themeChanged(const QString& theme);
+		void libraryFoldersChanged(const QStringList& folders);
 
 	private slots:
 		void onSettingChanged();

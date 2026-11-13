@@ -409,6 +409,11 @@ namespace CircuitSimulator
 			m_instances->setFocusPolicy(Qt::NoFocus);
 			layout->addWidget(m_instances);
 			connect(m_instances, &QComboBox::currentIndexChanged, this, [this](int index) { chooseInstance(index); });
+			m_readOnly = new QLabel(tr("read-only"), m_breadcrumb);
+			m_readOnly->setObjectName(objectName() + QStringLiteral(".breadcrumb.readOnly"));
+			m_readOnly->setContentsMargins(6, 0, 3, 0);
+			m_readOnly->setForegroundRole(QPalette::PlaceholderText);	// greyed, but its tooltip shows
+			layout->insertWidget(0, m_readOnly);
 			m_breadcrumb->move(kBreadcrumbMargin, kBreadcrumbMargin);
 		}
 
@@ -440,7 +445,7 @@ namespace CircuitSimulator
 			{
 				QLabel* separator = new QLabel(kCrumbSeparator.trimmed(), m_breadcrumb);
 				separator->setContentsMargins(3, 0, 3, 0);
-				layout->insertWidget(layout->count() - 1, separator);
+				layout->insertWidget(layout->indexOf(m_readOnly), separator);
 				m_crumbSeparators.push_back(separator);
 			}
 			QToolButton* crumb = new QToolButton(m_breadcrumb);
@@ -448,7 +453,7 @@ namespace CircuitSimulator
 			crumb->setAutoRaise(true);
 			crumb->setFocusPolicy(Qt::NoFocus);
 			connect(crumb, &QToolButton::clicked, this, [this, level]() { openLevel(level); });
-			layout->insertWidget(layout->count() - 1, crumb);
+			layout->insertWidget(layout->indexOf(m_readOnly), crumb);
 			m_crumbs.push_back(crumb);
 		}
 		for (std::size_t level = 0; level < m_crumbs.size(); ++level)
@@ -492,6 +497,9 @@ namespace CircuitSimulator
 			m_instances->setEnabled(!choices.empty());
 		}
 		m_instances->setVisible(m_chooser);
+		const Definition* shownDefinition = m_project->definition(shown);
+		m_readOnly->setVisible(shownDefinition && shownDefinition->readOnly());
+		m_readOnly->setToolTip(shownDefinition ? tr("From the library %1: it cannot be changed here.").arg(shownDefinition->origin.name) : QString());
 		m_breadcrumb->adjustSize();
 		m_breadcrumb->show();
 		m_breadcrumb->raise();

@@ -9,6 +9,7 @@
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
 #include "ui/LibraryPanel.h"
+#include "ui/LibraryTools.h"
 #include "ui/ProjectNavigator.h"
 #include "ui/MessagesPanel.h"
 #include "ui/PropertiesPanel.h"
@@ -815,6 +816,23 @@ namespace CircuitSimulator
 		for (const char* id : { "view.toggleFlow", "view.toggleLegend" })
 			if (QAction* action = m_hub->action(QString::fromLatin1(id)))
 				(new RibbonButton(action, overlays))->setObjectName(QStringLiteral("ribbon.simulation.") + QString::fromLatin1(id));
+
+		// Tools (T-083): Library group: open (a second process), export, update (a placeholder until T-084 registers
+		// library.update).
+		RibbonTab* tools = addTab(QStringLiteral("tools"), tr("Tools"));
+		RibbonButtonGroup* libraryGroup = new RibbonButtonGroup(tr("Library"), tools);
+		new LibraryTools(*m_hub, this);
+		addButtons(libraryGroup, { "library.open", "library.export" });
+		if (m_session->registry().info(QStringLiteral("library.update")))
+			addButtons(libraryGroup, { "library.update" });
+		else
+		{
+			QAction* update = new QAction(ActionHub::iconFor(iconPath("library.update")), tr("Update from Library"), this);
+			update->setObjectName(QStringLiteral("library.update"));
+			update->setToolTip(tr("Update definitions from their libraries: not available yet."));
+			update->setEnabled(false);
+			(new RibbonButton(update, libraryGroup))->setObjectName(QStringLiteral("ribbon.library.update"));
+		}
 
 		// Block (T-077): only while a block below the root is shown (updateBlockTab). Parameters and Lock are
 		// placeholders until their commands come (T-078 dialog.blockParameters, T-085 lock).

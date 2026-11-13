@@ -1,11 +1,13 @@
 // @file LibraryPanel.cpp
 // @brief LibraryPanel: sources and categories, search, thumbnails, click to arm, drag to drop, recently used parts.
 #include "ui/LibraryPanel.h"
+#include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QAction>
+#include <QDir>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMimeData>
@@ -13,6 +15,7 @@
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <set>
 
 namespace CircuitSimulator
@@ -63,15 +66,18 @@ namespace CircuitSimulator
 			return localized(definition.categoryName, language);
 		}
 
-		// The entries of a source: its parts (Insert-tab order); for the project also its blocks except the root, by name.
-		std::vector<const Definition*> entriesOf(const Project& project, bool withBlocks)
+		// The entries of a source: its parts (Insert-tab order); for the project and the user libraries also its blocks
+		// except the root, by name. A user library lists only what it offers (`offeredOnly`: no definition with an origin).
+		std::vector<const Definition*> entriesOf(const Project& project, bool withBlocks, bool offeredOnly = false)
 		{
 			std::vector<const Definition*> entries = PlaceTool::sortedParts(project);
+			if (offeredOnly)
+				entries.erase(std::remove_if(entries.begin(), entries.end(), [](const Definition* part) { return part->readOnly(); }), entries.end());
 			if (!withBlocks)
 				return entries;
 			std::vector<const Definition*> blocks;
 			for (const auto& entry : project.definitions())
-				if (entry.second.kind() == Definition::Kind::Block && entry.first != project.root)
+				if (entry.second.kind() == Definition::Kind::Block && entry.first != project.root && !(offeredOnly && entry.second.readOnly()))
 					blocks.push_back(&entry.second);
 			const QString shown = uiLanguage();
 			std::stable_sort(blocks.begin(), blocks.end(),
@@ -148,7 +154,10 @@ namespace CircuitSimulator
 			else
 				rebuildIfPartsChanged();
 		});
+		connect(&AppSettingsStore::instance(), &AppSettingsStore::libraryFoldersChanged, this, [this]() { reloadLibraries(); });
 		connect(&m_hub, &ActionHub::commandSucceeded, this, [this](const QString& id, const QVariantMap& arguments) {
+			if (id == QLatin1String("library.export"))	// the file may be in a library folder
+				reloadLibraries();
 			if (id != QLatin1String("edit.place"))
 				return;
 			const QString definition = arguments.value(QStringLiteral("definition")).toString();
@@ -183,7 +192,8 @@ namespace CircuitSimulator
 			}
 			m_recentActions.append(action);
 		}
-		refresh();
+		m_builtInLibraries = session.context().libraries.size();
+		reloadLibraries();
 	}
 
 	LibraryPanel::~LibraryPanel() = default;
@@ -198,14 +208,24 @@ namespace CircuitSimulator
 		return nullptr;
 	}
 
-	QIcon LibraryPanel::iconOf(const Definition& definition)
+	const Project* LibraryPanel::projectOf(int source) const
+	{
+		const CommandContext& context = m_hub.session().context();
+		if (source == kProjectSource)
+			return &context.project;
+		if (source >= 0 && std::size_t(source) < context.libraries.size())
+			return &context.libraries[std::size_t(source)];
+		return nullptr;
+	}
+
+	QIcon LibraryPanel::iconOf(const Definition& definition, const Project* source)
 	{
 		auto found = m_icons.find(definition.id());
 		if (found == m_icons.end())
 		{
-			// A block is listed from the project only; the project supplies the Port parts its pins come from.
-			const Project* source = definition.kind() == Definition::Kind::Block ? &m_hub.session().context().project : nullptr;
-			found = m_icons.emplace(definition.id(), PlaceTool::partIcon(definition, m_theme, 2 * kThumbnailPixels, source)).first;
+			// A block's source supplies the Port parts its pins come from.
+			const Project* ports = definition.kind() == Definition::Kind::Block ? source : nullptr;
+			found = m_icons.emplace(definition.id(), PlaceTool::partIcon(definition, m_theme, 2 * kThumbnailPixels, ports)).first;
 		}
 		return found->second;
 	}
@@ -228,8 +248,9 @@ namespace CircuitSimulator
 		for (int k = 0; k < m_list->count(); ++k)
 		{
 			QListWidgetItem* item = m_list->item(k);
-			if (const Definition* part = definitionOf(item->data(kSourceRole).toInt(), QUuid::fromString(item->data(kDefinitionRole).toString())))
-				item->setIcon(iconOf(*part));
+			const int source = item->data(kSourceRole).toInt();
+			if (const Definition* part = definitionOf(source, QUuid::fromString(item->data(kDefinitionRole).toString())))
+				item->setIcon(iconOf(*part, projectOf(source)));
 		}
 		updateRecentActions();
 	}
@@ -276,8 +297,10 @@ namespace CircuitSimulator
 			QTreeWidgetItem* top = new QTreeWidgetItem(m_tree, { title });
 			top->setData(0, kSourceRole, source);
 			top->setData(0, kCategoryRole, QString());
+			const QString file = libraryFile(source);
+			top->setToolTip(0, QDir::toNativeSeparators(file));
 			std::map<QString, QTreeWidgetItem*> categories;
-			for (const Definition* part : entriesOf(project, source == kProjectSource))
+			for (const Definition* part : entriesOf(project, source == kProjectSource || !file.isEmpty(), !file.isEmpty()))
 			{
 				QTreeWidgetItem*& category = categories[categoryOf(*part)];
 				if (!category)
@@ -286,7 +309,7 @@ namespace CircuitSimulator
 					category->setData(0, kSourceRole, source);
 					category->setData(0, kCategoryRole, categoryOf(*part));
 				}
-				QListWidgetItem* item = new QListWidgetItem(iconOf(*part), localized(part->name, shown), m_list);
+				QListWidgetItem* item = new QListWidgetItem(iconOf(*part, &project), localized(part->name, shown), m_list);
 				item->setData(kDefinitionRole, idText(part->id()));
 				item->setData(kSourceRole, source);
 			}
@@ -295,13 +318,50 @@ namespace CircuitSimulator
 		if (!m_projectParts.empty())
 			addSource(kProjectSource, tr("This project"), context.project);
 		for (std::size_t k = 0; k < context.libraries.size(); ++k)
-			addSource(int(k), k == 0 ? tr("Standard library") : tr("Library %1").arg(int(k) + 1), context.libraries[k]);
+		{
+			const Project& library = context.libraries[k];
+			QString title = k == 0 ? tr("Standard library") : tr("Library %1").arg(int(k) + 1);
+			if (k >= m_builtInLibraries && !library.properties.title.isEmpty())
+				title = library.properties.title;
+			addSource(int(k), title, library);
+		}
 
 		for (QTreeWidgetItemIterator it(m_tree); *it; ++it)
 			if ((*it)->data(0, kSourceRole).toString() + QLatin1Char('/') + (*it)->data(0, kCategoryRole).toString() == selectedSource)
 				(*it)->setSelected(true);
 		updateTooltips();
 		applyFilter();
+	}
+
+	void LibraryPanel::reloadLibraries()
+	{
+		ProjectSession& session = m_hub.session();
+		const std::vector<Project>& current = session.context().libraries;
+		std::vector<Project> libraries(current.begin(), current.begin() + std::ptrdiff_t(std::min(m_builtInLibraries, current.size())));
+		m_libraryFiles.clear();
+		std::set<QString> loaded;
+		for (const QString& folder : AppSettingsStore::instance().libraryFolders())
+			for (const QFileInfo& file : QDir(folder).entryInfoList({ QStringLiteral("*.csim") }, QDir::Files | QDir::Readable, QDir::Name | QDir::IgnoreCase))
+			{
+				const QString path = file.canonicalFilePath();
+				if (path.isEmpty() || !loaded.insert(path.toLower()).second)
+					continue;
+				Project library;
+				Diagnostic problem;
+				if (!loadLibrary(path, library, problem))
+					continue;
+				libraries.push_back(std::move(library));
+				m_libraryFiles.append(path);
+			}
+		session.setLibraries(std::move(libraries));
+		m_icons.clear();	// a library block may have changed with its file
+		refresh();
+	}
+
+	QString LibraryPanel::libraryFile(int source) const
+	{
+		const qsizetype index = qsizetype(source) - qsizetype(m_builtInLibraries);
+		return source >= 0 && index >= 0 && index < m_libraryFiles.size() ? m_libraryFiles[index] : QString();
 	}
 
 	void LibraryPanel::rebuildIfPartsChanged()

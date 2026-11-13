@@ -33,3 +33,4 @@
 #include "tests/TST_projectNavigator.h"
 #include "tests/TST_busUi.h"
 #include "tests/TST_blockRibbon.h"
+#include "tests/TST_libraryUi.h"

@@ -82,6 +82,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Libraries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Undo steps (0 = unlimited)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -99,6 +103,10 @@
     </message>
     <message>
         <source>Language (next start)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library folders</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -176,6 +184,7 @@
     <name>CircuitSimulator::BlockNameDialog</name>
     <message>
         <source>Block name</source>
+        <translation></translation>
     </message>
 </context>
 <context>
@@ -384,6 +393,21 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::LibraryTools</name>
+    <message>
+        <source>Circuit libraries (*.csim)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::MainWindow</name>
     <message>
         <source>Library</source>
@@ -535,6 +559,14 @@
     </message>
     <message>
         <source>Overlays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update from Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update definitions from their libraries: not available yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1319,6 +1351,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>read-only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Root</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1328,6 +1364,10 @@
     </message>
     <message>
         <source>No instance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From the library %1: it cannot be changed here.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2190,6 +2230,14 @@
     </message>
     <message>
         <source>List Library Definitions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens a library file in a new window (a second CircuitSim) to edit it; without a file it asks for one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Library</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

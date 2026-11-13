@@ -58,7 +58,9 @@ namespace CircuitSimulator
 	// chain, when the tool had nothing to cancel and the selection is empty). Below the root a breadcrumb
 	// "sheetView.<n>.breadcrumb" in the top-left corner shows the levels: the root's name, then per level the
 	// instance's tag and its definition's name ("Main ▸ A1 Light ▸ A3 Stage"); each level is a button
-	// "sheetView.<n>.breadcrumb.<level>" (0 = the root) that pops to it (openLevel). It follows renames.
+	// "sheetView.<n>.breadcrumb.<level>" (0 = the root) that pops to it (openLevel). It follows renames. After the
+	// levels, the label "sheetView.<n>.breadcrumb.readOnly" ("read-only") shows while the shown definition is
+	// read-only (embedded from a library, Definition::readOnly; T-083).
 	// Instance chooser (D-042): a block definition other than the root shown without a path (from a tab, the navigator
 	// or a message) takes its first instance in walk order (instancePathsOf), or keeps the path it had when the view
 	// already showed that block; the breadcrumb then ends with the combo box "sheetView.<n>.breadcrumb.instances" that
@@ -283,6 +285,7 @@ namespace CircuitSimulator
 		std::vector<QToolButton*> m_crumbs;		// one per level, reused
 		std::vector<QLabel*> m_crumbSeparators;	// before each level but the first
 		QComboBox* m_instances = nullptr;		// the instance chooser
+		QLabel* m_readOnly = nullptr;			// the read-only marker
 		bool m_current = true;
 		std::vector<Id> m_selection;	// kept while not sharing the session's (sharesSelection)
 		std::shared_ptr<const Frame> m_frame;

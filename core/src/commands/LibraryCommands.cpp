@@ -275,7 +275,8 @@ namespace CircuitSimulator
 
 		registry.add({ QStringLiteral("library.export"),
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds or replaces a definition and the definitions it uses in a library file; a changed one gets the next revision.")),
-					   { definition, file }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Export to Library")), {}, {} },
+					   { definition, file }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Export to Library")), {},
+					   QStringLiteral(":/icons/commands/library.export.svg") },
 					 projectOpen, exportToLibrary);
 
 		registry.add({ QStringLiteral("query.libraryDefinitions"),
