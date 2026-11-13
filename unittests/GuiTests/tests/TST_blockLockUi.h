@@ -2,7 +2,8 @@
 // @brief Locked blocks in the UI (T-085) on the fixture unittests/fixtures/nestedSlice.csim (A1 and A2 of "Light",
 // each with A3 of "Stage"): a double click on a locked instance shows the refusal instead of navigating, the Project
 // panel shows the lock icon and does not open it, and the Block tab's Lock button toggles the lock of the shown block
-// (the view stays; its history skips the locked place once left). Unthreaded, no sleeps.
+// (the view stays; its history skips the locked place once left). Once left, the Project panel's context menu unlocks
+// it (I-011). Unthreaded, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -12,6 +13,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include <QAction>
+#include <QMenu>
 #include <QStatusBar>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -41,6 +43,7 @@ public:
 	{
 		ADD_TEST(TST_blockLockUi::doubleClickShowsMessage);
 		ADD_TEST(TST_blockLockUi::ribbonToggle);
+		ADD_TEST(TST_blockLockUi::unlockFromProjectPanel);
 	}
 
 private:
@@ -128,6 +131,82 @@ private:
 		TEST_ASSERT(session.context().block == ids.root);
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);	// the lock
 		TEST_ASSERT(!project.definition(ids.light)->locked);
+	}
+
+	// I-011: Light locked while shown (the Lock button) and left cannot be opened; the Project panel's context menu
+	// offers Unlock (not Lock) on Light and on its where-used row, and Unlock there makes it open again. Each is one
+	// undo step; undo locks it again and the menu follows. The root's entry is disabled.
+	TEST_FUNCTION(unlockFromProjectPanel)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace NavigationTestHelpers;
+		using namespace BlockLockUiTestHelpers;
+		using ProjectNavigatorTestHelpers::menuAction;
+
+		MainWindow window;
+		Fixture ids;
+		TEST_ASSERT(openFixture(window, ids));
+		ProjectSession& session = window.session();
+		const Project& project = session.context().project;
+		SheetView& view = window.sheetView();
+		ProjectNavigator* navigator = ProjectNavigatorTestHelpers::showNavigator(window);
+		TEST_ASSERT(navigator != nullptr);
+		if (!navigator)
+			return;
+		const int steps = session.undoStack().count();
+
+		// Lock while shown, then leave: opening is refused.
+		TEST_ASSERT(view.openInstance(ids.a1));
+		QAction* lock = window.actionHub().action(QStringLiteral("block.lock"));
+		TEST_ASSERT(lock != nullptr);
+		if (!lock)
+			return;
+		TEST_ASSERT(UnitTest::Gui::triggerAction(lock));
+		TEST_ASSERT(project.definition(ids.light)->locked);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_ASSERT(view.openParent());
+		TEST_ASSERT(at(view, ids.root, {}));
+		TEST_ASSERT(view.openInstance(ids.a1));	// refused: the view stays
+		TEST_ASSERT(at(view, ids.root, {}));
+		ProjectNavigatorTestHelpers::settle(*navigator);
+		TEST_ASSERT(navigator->open(blockItem(*navigator, ids.light)) == false);
+
+		// The menu of the locked block and of its where-used row: Unlock, enabled; no Lock. The root's is disabled.
+		std::unique_ptr<QMenu> menu(navigator->contextMenu(blockItem(*navigator, ids.root)));
+		TEST_ASSERT(menuAction(*menu, QStringLiteral("lock")) && !menuAction(*menu, QStringLiteral("lock"))->isEnabled());
+		menu.reset(navigator->contextMenu(ProjectNavigatorTestHelpers::child(blockItem(*navigator, ids.light), QStringLiteral("A1"))));
+		TEST_ASSERT(menuAction(*menu, QStringLiteral("unlock")) && menuAction(*menu, QStringLiteral("unlock"))->isEnabled());
+		menu.reset(navigator->contextMenu(blockItem(*navigator, ids.light)));
+		QAction* unlock = menuAction(*menu, QStringLiteral("unlock"));
+		TEST_ASSERT(menuAction(*menu, QStringLiteral("lock")) == nullptr);
+		TEST_ASSERT(unlock && unlock->isEnabled());
+		if (!unlock)
+			return;
+		TEST_ASSERT(UnitTest::Gui::triggerAction(unlock));
+		TEST_ASSERT(!project.definition(ids.light)->locked);
+		TEST_COMPARE(session.undoStack().count(), steps + 2);
+		TEST_ASSERT(view.openInstance(ids.a1));
+		TEST_ASSERT(at(view, ids.light, { ids.a1 }));
+		TEST_ASSERT(view.openParent());
+
+		// Undo locks it again and the menu offers Unlock once more; after redo it offers Lock, which locks again.
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(project.definition(ids.light)->locked);
+		ProjectNavigatorTestHelpers::settle(*navigator);
+		menu.reset(navigator->contextMenu(blockItem(*navigator, ids.light)));
+		TEST_ASSERT(menuAction(*menu, QStringLiteral("unlock")) != nullptr);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_ASSERT(!project.definition(ids.light)->locked);
+		ProjectNavigatorTestHelpers::settle(*navigator);
+		menu.reset(navigator->contextMenu(blockItem(*navigator, ids.light)));
+		QAction* lockEntry = menuAction(*menu, QStringLiteral("lock"));
+		TEST_ASSERT(lockEntry && lockEntry->isEnabled() && menuAction(*menu, QStringLiteral("unlock")) == nullptr);
+		if (!lockEntry)
+			return;
+		TEST_ASSERT(UnitTest::Gui::triggerAction(lockEntry));
+		TEST_ASSERT(project.definition(ids.light)->locked);
+		TEST_COMPARE(session.undoStack().count(), steps + 3);
 	}
 };
 

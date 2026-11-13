@@ -27,10 +27,10 @@ namespace CircuitSimulator
 	//                current sheet in bold. Double click (open()) shows it at the current instance path.
 	//   Blocks:      the project's block definitions, the root first, the others by name; column 1 the number of
 	//                instances in the tree under the root (instancePathsOf); a locked block (T-085) shows the lock icon
-	//                and does not open (MainWindow::showLocation refuses it). Each has one where-used row per instance
-	//                path ("A1/A3", instancePathText). A double click on a definition opens its first sheet without a
-	//                path (the root at the root; else SheetView's instance chooser), on a where-used row its first sheet
-	//                at that path.
+	//                and does not open (MainWindow::showLocation refuses it; the context menu's Unlock unlocks it).
+	//                Each has one where-used row per instance path ("A1/A3", instancePathText). A double click on a
+	//                definition opens its first sheet without a path (the root at the root; else SheetView's instance
+	//                chooser), on a where-used row its first sheet at that path.
 	//   Parts:       the project's part definitions placed anywhere, by name; column 1 the number of placements.
 	//   Devices:     the devices of the current block, by tag (numbers in numeric order); column 1 the number of
 	//                instances bound to it. A double click shows the sheet of its first instance and pulses it.
@@ -45,10 +45,12 @@ namespace CircuitSimulator
 	// sheet), coalesced into one update per event loop pass, and only while the panel is visible (else when it shows).
 	// An update changes the existing items in place (matched by kind and id), so expansion, selection and scrolling stay.
 	// Context menu (contextMenu(); actions named "project.menu.<newSheet|rename|delete|newBlock|open|whereUsed|
-	// makeLocal|newBusType|editBusType>"): New Sheet (sheet.add, then edits the new item's name), Rename, Delete
-	// (sheet.delete, definition.delete or bus.delete; a bus type in use is refused with edit.busTypeInUse, shown in the
-	// Messages panel), New Block (block.new with "Block <n>", then edits its name), Open, Where Used (expands the
-	// definition and selects its first where-used row), Make Local Copy (definition.makeLocal {definition}; enabled
+	// lock|unlock|makeLocal|newBusType|editBusType>"): New Sheet (sheet.add, then edits the new item's name), Rename,
+	// Delete (sheet.delete, definition.delete or bus.delete; a bus type in use is refused with edit.busTypeInUse, shown in
+	// the Messages panel), New Block (block.new with "Block <n>", then edits its name), Open, Where Used (expands the
+	// definition and selects its first where-used row), Lock or Unlock (I-011; one of the two, by the block's state:
+	// block.lock or block.unlock {definition} for a block definition or where-used row; disabled for the root, a library
+	// definition (read-only) and any other item), Make Local Copy (definition.makeLocal {definition}; enabled
 	// for a block or part with a library origin once that command is registered, T-082), New Bus Type and Edit Bus Type
 	// (busTypeDialog(): bus.define or bus.edit). Disabled entries are shown disabled. Commands run through the action
 	// hub, so a failure goes to the Messages panel.

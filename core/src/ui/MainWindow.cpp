@@ -852,32 +852,11 @@ namespace CircuitSimulator
 		new LibraryTools(*m_hub, this);
 		addButtons(libraryGroup, { "library.open", "library.export", "library.update" });
 
-		// Block (T-077): only while a block below the root is shown (updateBlockTab). Parameters and Lock are
-		// placeholders until their commands come (T-078 dialog.blockParameters, T-085 lock).
+		// Block (T-077): only while a block below the root is shown (updateBlockTab): Appearance, Parameters (T-078) and
+		// the Lock toggle (T-085).
 		m_blockTab = addTab(QStringLiteral("block"), tr("Block"));
 		RibbonButtonGroup* block = new RibbonButtonGroup(tr("Block"), m_blockTab);
-		addButtons(block, { "dialog.blockAppearance" });
-		const struct
-		{
-			const char* id;
-			QString title;
-			QString tip;
-		} placeholders[] = { { "dialog.blockParameters", tr("Parameters"), tr("Block parameters: not available yet.") },
-							 { "block.lock", tr("Lock"), tr("Lock the block against changes: not available yet.") } };
-		for (const auto& placeholder : placeholders)
-		{
-			const QString id = QString::fromLatin1(placeholder.id);
-			if (m_session->registry().info(id))
-			{
-				addButtons(block, { id });
-				continue;
-			}
-			QAction* action = new QAction(ActionHub::iconFor(iconPath(placeholder.id)), placeholder.title, this);
-			action->setObjectName(id);
-			action->setToolTip(placeholder.tip);
-			action->setEnabled(false);
-			(new RibbonButton(action, block))->setObjectName(QStringLiteral("ribbon.") + id);
-		}
+		addButtons(block, { "dialog.blockAppearance", "dialog.blockParameters", "block.lock" });
 		m_ribbon->setTabVisible(m_blockTab, false);
 		updateBlockTab();
 	}

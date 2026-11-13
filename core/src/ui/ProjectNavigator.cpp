@@ -674,6 +674,16 @@ namespace CircuitSimulator
 				m_tree->scrollToItem(first);
 			}
 		});
+		// Lock or Unlock (I-011) the block of a definition or where-used row, whichever changes it; a library definition
+		// is read-only (block.lock and block.unlock are refused there: edit.readOnlyDefinition).
+		const QString lockId = kind == Kind::WhereUsed && item ? item->data(0, kBlockRole).toString() : id;
+		const Definition* lockable = (kind == Kind::Block || kind == Kind::WhereUsed) ? project.definition(uuidOf(lockId)) : nullptr;
+		const bool unlock = lockable && lockable->locked;
+		const QString lockCommand = unlock ? QStringLiteral("block.unlock") : QStringLiteral("block.lock");
+		const bool canLock = lockable && lockable->kind() == Definition::Kind::Block && lockable->id() != project.root && !lockable->readOnly()
+			&& current->isEnabled(lockCommand);
+		QAction* lock = add(unlock ? QStringLiteral("unlock") : QStringLiteral("lock"), unlock ? tr("Unlock") : tr("Lock"), canLock);
+		connect(lock, &QAction::triggered, this, [this, lockId, lockCommand]() { m_hub->run(lockCommand, { { "definition", lockId } }); });
 		// Make Local Copy comes with T-082: enabled once its command is registered, for a definition from a library.
 		const QString makeLocalId = QString::fromLatin1(kMakeLocalCommand);
 		const bool canMakeLocal = definition && !root && !definition->origin.empty() && current->registry().info(makeLocalId)

@@ -139,7 +139,7 @@ The **Project** panel sits next to the Library (**View → Panels → Project**)
 - **Blocks**, each with the places where it is used;
 - **Parts in use**, **Devices** and **Bus types**.
 
-Double-click (or press Enter on) an entry to open it. A "where used" entry opens that instance. Right-click for **Open**, **New Sheet**, **New Block**, **Rename**, **Delete**, **Where Used** and **Make Local Copy**. A block that is still placed somewhere cannot be deleted.
+Double-click (or press Enter on) an entry to open it. A "where used" entry opens that instance. Right-click for **Open**, **New Sheet**, **New Block**, **Rename**, **Delete**, **Where Used**, **Lock** or **Unlock** and **Make Local Copy**. A block that is still placed somewhere cannot be deleted.
 
 ### Going into and out of a block
 
@@ -221,7 +221,7 @@ A **locked** block can be placed, simulated and exported, but nobody can look in
 
 - Lock the block while it is open: **Block → Lock**. The button stays pressed while the block is locked; press it again to unlock.
 - The view that showed the block stays open until you leave it. After that, the block cannot be opened: double-click, breadcrumb, Project panel, Find and Messages refuse with "The block … is locked; unlock it to open it."
-- Unlock the block before you leave it, or undo the lock (Ctrl+Z). This version has no other place to unlock a block that is no longer open.
+- To unlock a block that is no longer open, right-click it (or one of its "where used" entries) in the Project panel and choose **Unlock**. The same menu has **Lock** for a block that is not locked. Library blocks are read-only and cannot be locked or unlocked. Locking and unlocking are one undo step each.
 - The Project panel shows a lock icon on locked blocks.
 - Copy, paste, autosave and library export keep the lock.
 

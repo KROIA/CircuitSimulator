@@ -106,9 +106,10 @@ namespace CircuitSimulator
 	// the sheet view in the pane order; view.panel.project {visible?} shows, hides or toggles it (View tab, Panels).
 	// Blocks (T-077, 06 section 2): the Block tab "ribbon.tab.block" is visible while the current view shows a block
 	// definition other than the root, in edit mode. Its group "Block" has dialog.blockAppearance, the Parameters button
-	// "ribbon.dialog.blockParameters" (disabled until T-078 registers dialog.blockParameters) and the Lock button
-	// "ribbon.block.lock" (T-085: a toggle, checked while the shown block is locked; checking runs block.lock, unchecking
-	// block.unlock; a locked block's view stays open until it is left, its tabs are not restored). The Insert tab's group "Block" has block.new and the three Port parts
+	// "ribbon.dialog.blockParameters" (T-078) and the Lock button "ribbon.block.lock" (T-085: a toggle, checked while
+	// the shown block is locked; checking runs block.lock, unchecking block.unlock; a locked block's view stays open
+	// until it is left, its tabs are not restored; once left, the Project panel's context menu unlocks it, I-011). The
+	// Insert tab's group "Block" has block.new and the three Port parts
 	// (their part actions "tool.place.<id>", in, out, bidirectional; not in a category group of their own), its group
 	// "Sheet" sheet.add. block.new and block.fromSelection ask for the name first (BlockNameDialog "dialog.blockName",
 	// suggested "Block <n>"; Esc changes nothing); block.new then opens the new block, sheet.add the new sheet in the

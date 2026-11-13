@@ -708,22 +708,6 @@
         <translation>Einblendungen</translation>
     </message>
     <message>
-        <source>Parameters</source>
-        <translation>Parameter</translation>
-    </message>
-    <message>
-        <source>Block parameters: not available yet.</source>
-        <translation>Blockparameter: noch nicht verfügbar.</translation>
-    </message>
-    <message>
-        <source>Lock</source>
-        <translation>Sperren</translation>
-    </message>
-    <message>
-        <source>Lock the block against changes: not available yet.</source>
-        <translation>Den Block gegen Änderungen sperren: noch nicht verfügbar.</translation>
-    </message>
-    <message>
         <source>Theme</source>
         <translation>Farbschema</translation>
     </message>
@@ -1326,6 +1310,14 @@
     <message>
         <source>Where Used</source>
         <translation>Verwendungsnachweis</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Entsperren</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Sperren</translation>
     </message>
     <message>
         <source>Make Local Copy</source>
