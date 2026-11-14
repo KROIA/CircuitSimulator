@@ -6,6 +6,7 @@
 #include "BlockParameterCommands.h"
 #include "BusCommands.h"
 #include "DeviceCommands.h"
+#include "DocumentCommands.h"
 #include "FindCommands.h"
 #include "LibraryCommands.h"
 #include "ParameterValueCommands.h"
@@ -1205,5 +1206,6 @@ namespace CircuitSimulator
 		addWireCommands(registry);
 		addFindCommands(registry);
 		addDeviceCommands(registry);
+		addDocumentCommands(registry);
 	}
 }

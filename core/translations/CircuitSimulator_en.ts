@@ -2970,6 +2970,22 @@
         <source>Bus Types</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Sets the paper format of a sheet: none, or A0 to A4 portrait or landscape with frame and title block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Sheet Format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the function (=) and location (+) aspects and the custom title-block fields of a sheet; arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Sheet Fields</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

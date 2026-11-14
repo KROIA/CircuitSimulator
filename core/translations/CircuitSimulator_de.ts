@@ -2970,6 +2970,22 @@
         <source>Bus Types</source>
         <translation>Bustypen</translation>
     </message>
+    <message>
+        <source>Sets the paper format of a sheet: none, or A0 to A4 portrait or landscape with frame and title block.</source>
+        <translation>Setzt das Blattformat eines Blatts: keines oder A0 bis A4 hoch oder quer mit Rahmen und Schriftfeld.</translation>
+    </message>
+    <message>
+        <source>Set Sheet Format</source>
+        <translation>Blattformat setzen</translation>
+    </message>
+    <message>
+        <source>Sets the function (=) and location (+) aspects and the custom title-block fields of a sheet; arguments not given stay.</source>
+        <translation>Setzt Funktions- (=) und Ortskennzeichen (+) sowie die eigenen Schriftfeld-Felder eines Blatts; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Sheet Fields</source>
+        <translation>Blattfelder setzen</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

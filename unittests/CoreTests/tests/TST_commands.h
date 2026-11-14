@@ -73,7 +73,7 @@ private:
 											"edit.setTag edit.setTerminal edit.unbind erc.run file.close file.new file.open file.save file.saveAs file.updateDefinitions library.export library.update project.setProperties "
 											"project.setSettings "
 											"query.definitions query.devices query.diagnostics query.find query.libraryDefinitions query.outdatedDefinitions query.parameters query.parts query.project query.sheets query.signal query.speed query.whereUsed "
-											"sheet.add sheet.delete sheet.rename sim.advance sim.input sim.pause sim.saveRecording sim.speed sim.start "
+											"sheet.add sheet.delete sheet.rename sheet.setFields sheet.setFormat sim.advance sim.input sim.pause sim.saveRecording sim.speed sim.start "
 											"sim.step sim.stop view.open"));
 		TEST_ASSERT(!registry.add({ QStringLiteral("file.open"), {}, {}, CommandFlag::EditMode }, {}, [](CommandContext&, const QVariantMap&) { return CommandResult(); }));
 		TEST_ASSERT(registry.info(QStringLiteral("query.signal")) && (registry.info(QStringLiteral("query.signal"))->flags & CommandFlag::Query));

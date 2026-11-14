@@ -195,7 +195,8 @@ namespace CircuitSimulator
 	// in its header), and library.update and query.outdatedDefinitions of commands/LibraryUpdateCommands.cpp (T-084;
 	// documented in its header), and edit.moveWireVertex of commands/WireCommands.cpp (T-093; documented in its
 	// header), and query.find of commands/FindCommands.cpp (T-087; documented in its header), and device.setArticle and
-	// device.setAspects of commands/DeviceCommands.cpp (T-095; documented in its header).
+	// device.setAspects of commands/DeviceCommands.cpp (T-095; documented in its header), and sheet.setFormat and
+	// sheet.setFields of commands/DocumentCommands.cpp (T-100; documented in its header).
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".

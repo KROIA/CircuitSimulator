@@ -363,6 +363,8 @@ namespace CircuitSimulator
 										 name = candidate;
 								 }
 								 const Id sheet = block->addSheet(name);
+								 if (sheet != 0)
+									 block->sheet(sheet)->format = context.project.settings.defaultSheetFormat;	// D-046
 								 return sheet != 0 ? std::optional<QVariant>(qulonglong(sheet)) : std::nullopt;
 							 });
 						 });
@@ -433,7 +435,7 @@ namespace CircuitSimulator
 								 Definition block(Definition::Kind::Block);
 								 block.name = { { QStringLiteral("en"), name } };
 								 block.tagLetter = QStringLiteral("A");
-								 block.addSheet(QStringLiteral("Main"));
+								 block.sheet(block.addSheet(QStringLiteral("Main")))->format = context.project.settings.defaultSheetFormat;	// D-046
 								 if (!t.addDefinition(block))
 									 return std::nullopt;
 								 return QVariant(idText(block.id()));
