@@ -7,6 +7,7 @@
 #include "commands/ProjectSession.h"
 #include "ui/ActionHub.h"
 #include "ui/BindTool.h"
+#include "ui/InsertTools.h"
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
 #include "ui/SelectTool.h"
@@ -244,6 +245,7 @@ namespace CircuitSimulator
 		std::unique_ptr<WireTool> m_wireTool;
 		std::unique_ptr<PlaceTool> m_placeTool;
 		std::unique_ptr<BindTool> m_bindTool;
+		std::unique_ptr<InsertTools> m_insertTools;	// labels and drawing (T-113)
 		std::vector<PlaceTool::PartAction> m_partActions;
 		std::map<QString, QDockWidget*> m_panels;	// by name: library, properties, messages
 		RibbonWidget::Ribbon* m_ribbon = nullptr;

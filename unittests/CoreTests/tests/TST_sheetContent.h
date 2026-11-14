@@ -10,6 +10,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QImage>
+#include <QTemporaryDir>
 
 namespace SheetContentTestHelpers
 {
@@ -147,6 +149,7 @@ public:
 		ADD_TEST(TST_sheetContent::moveCarriesLabelsAndGraphics);
 		ADD_TEST(TST_sheetContent::graphicOrder);
 		ADD_TEST(TST_sheetContent::commandRefusals);
+		ADD_TEST(TST_sheetContent::commandEmbedsImage);
 	}
 
 private:
@@ -647,6 +650,36 @@ private:
 		TEST_COMPARE(t.refusal()->code, QString("edit.unsupportedLabel"));
 		TEST_ASSERT(!moveElements(t, kBlock, { u }, QPoint(1, 0)));
 		TEST_COMPARE(t.refusal()->code, QString("edit.notMovable"));
+	}
+
+	// edit.addGraphic with an `image` file: an image shape may leave out its resource and shows the embedded file
+	// (T-113, the image tool); without the file it must name one.
+	TEST_FUNCTION(commandEmbedsImage)
+	{
+		TEST_START;
+		using namespace SheetContentTestHelpers;
+
+		QTemporaryDir folder;
+		TEST_ASSERT(folder.isValid());
+		const QString png = folder.filePath(QStringLiteral("logo.png"));
+		QImage image(8, 4, QImage::Format_ARGB32);
+		image.fill(Qt::blue);
+		TEST_ASSERT(image.save(png));
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		const QVariantMap shape{ { "type", "image" }, { "points", "0,0 4,2" } };
+		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.addGraphic"), { { "shape", shape } })), QString("edit.badShape"));
+		const Id id = runForId(session, QStringLiteral("edit.addGraphic"), { { "shape", shape }, { "image", png } });
+		TEST_ASSERT(id != 0);
+		const CommandContext& context = session.context();
+		const Definition* block = context.project.definition(context.block);
+		const Graphic* graphic = block ? block->graphic(id) : nullptr;
+		TEST_ASSERT(graphic != nullptr);
+		if (!graphic)
+			return;
+		TEST_COMPARE(graphic->shape.resource, QString("image1"));
+		TEST_ASSERT(std::any_of(block->resources.begin(), block->resources.end(),
+								[](const Resource& resource) { return resource.id == QStringLiteral("image1") && resource.type == QStringLiteral("image/png"); }));
 	}
 };
 

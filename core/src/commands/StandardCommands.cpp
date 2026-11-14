@@ -487,7 +487,7 @@ namespace CircuitSimulator
 							 });
 						 });
 
-			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances and wires (ids or notation); default: the selection") };
+			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances, wires, labels and graphics (ids or notation); default: the selection") };
 			registry.add({ QStringLiteral("edit.move"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves instances, wires, labels and graphics by a grid offset; attached wire ends follow.")),
 						   { elements, { QStringLiteral("dx"), Type::Number, true, {} }, { QStringLiteral("dy"), Type::Number, true, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Move")), {}, iconOf("edit.move") },
 						 {}, [](CommandContext& context, const Args& args) {
@@ -677,9 +677,9 @@ namespace CircuitSimulator
 		// clipboard (MIME type kFragmentMimeType).
 		void addClipboardCommands(CommandRegistry& registry)
 		{
-			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances and wires (ids or notation); default: the selection") };
+			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances, wires, labels and graphics (ids or notation); default: the selection") };
 
-			registry.add({ QStringLiteral("edit.copy"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies instances and wires with their devices and definitions; returns the fragment (JSON text).")),
+			registry.add({ QStringLiteral("edit.copy"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies instances, wires, labels and graphics with their devices, definitions and images; returns the fragment (JSON text).")),
 						   { elements }, kAnyMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copy")), QKeySequence(Qt::CTRL | Qt::Key_C), iconOf("edit.copy") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 std::vector<Id> ids;
@@ -688,7 +688,7 @@ namespace CircuitSimulator
 							 return success(QString::fromUtf8(context.clipboard));
 						 });
 
-			registry.add({ QStringLiteral("edit.cut"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies instances and wires, then deletes them; returns the fragment (JSON text).")),
+			registry.add({ QStringLiteral("edit.cut"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies instances, wires, labels and graphics, then deletes them; returns the fragment (JSON text).")),
 						   { elements }, kEdit | CommandFlag::Destructive, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Cut")), QKeySequence(Qt::CTRL | Qt::Key_X), iconOf("edit.cut") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 std::vector<Id> ids;
@@ -724,7 +724,7 @@ namespace CircuitSimulator
 							 return pasteAt(context, QStringLiteral("edit.paste"), fragment, at, args.contains(QStringLiteral("sheet")) ? idOf(args, "sheet") : context.sheet);
 						 });
 
-			registry.add({ QStringLiteral("edit.duplicate"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Duplicates instances and wires 2 grid right and down; the copies become the selection.")),
+			registry.add({ QStringLiteral("edit.duplicate"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Duplicates instances, wires, labels and graphics 2 grid right and down; the copies become the selection.")),
 						   { elements }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Duplicate")), QKeySequence(Qt::CTRL | Qt::Key_D), iconOf("edit.duplicate") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));

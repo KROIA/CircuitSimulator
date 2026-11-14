@@ -19,6 +19,7 @@
 
 class QComboBox;
 class QLabel;
+class QLineEdit;
 class QTimer;
 class QToolButton;
 
@@ -187,6 +188,16 @@ namespace CircuitSimulator
 		// The active tool opened `element` (a double click on a part, SelectTool): emits elementActivated.
 		void activateElement(Id element);
 
+		// In-place text edit (T-113): a line edit "sheetView.<n>.textEdit" over the view with its left edge at the grid
+		// point `at`, vertically centred on it, holding `text` (all selected) and offering `completions` (popup,
+		// case-insensitive). It follows pan and zoom. Enter, or the field losing the focus, closes it and calls `done`
+		// with the text, once; Esc closes it without calling. Another editText, closeTextEdit, a new tool or another
+		// location closes an open one without calling. The view gets the focus back.
+		void editText(const QPointF& at, const QString& text, const QStringList& completions, std::function<void(const QString&)> done);
+		void closeTextEdit();
+		// The open in-place editor; nullptr when there is none.
+		QLineEdit* textEdit() const { return m_textEdit; }
+
 		// Pan and zoom: `origin` is the grid point at the top-left corner of the viewport.
 		double zoom() const { return m_zoom; }
 		QPointF origin() const { return m_origin; }
@@ -262,6 +273,7 @@ namespace CircuitSimulator
 		void dragEnterEvent(QDragEnterEvent* event) override;
 		void dragMoveEvent(QDragMoveEvent* event) override;
 		void dropEvent(QDropEvent* event) override;
+		bool eventFilter(QObject* watched, QEvent* event) override;	// Esc in the in-place editor
 
 	private:
 		const Definition* blockDefinition() const;
@@ -277,6 +289,10 @@ namespace CircuitSimulator
 		void sendCursorMouse(QEvent::Type type, const QPoint& grid, Qt::KeyboardModifiers modifiers);
 		void releaseCursorKey();
 		bool acceptsDrop(const QDropEvent* event) const;
+		// Closes the in-place editor; with `commit` calls its `done`.
+		void finishTextEdit(bool commit);
+		// Puts the in-place editor at its grid point after a pan or zoom.
+		void placeTextEdit();
 		void paintAttention(QPainter& painter, const Theme& theme) const;
 		// The frame at the view's live path, or none (livePath).
 		void showFrame(std::shared_ptr<const Frame> frame);
@@ -340,6 +356,9 @@ namespace CircuitSimulator
 		Id m_attention = 0;				// attend()
 		QElapsedTimer m_attentionClock;
 		QTimer* m_attentionTimer = nullptr;
+		QLineEdit* m_textEdit = nullptr;	// editText
+		QPointF m_textAt;
+		std::function<void(const QString&)> m_textDone;
 	};
 
 	// Adds the commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation mode). They

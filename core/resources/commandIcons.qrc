@@ -45,7 +45,18 @@
         <file>icons/commands/tool.bind.svg</file>
         <file>icons/commands/tool.select.svg</file>
         <file>icons/commands/tool.wire.svg</file>
+        <file>icons/commands/tool.netLabel.svg</file>
+        <file>icons/commands/tool.pageReference.svg</file>
+        <file>icons/commands/tool.potential.svg</file>
+        <file>icons/commands/tool.line.svg</file>
+        <file>icons/commands/tool.polyline.svg</file>
+        <file>icons/commands/tool.rect.svg</file>
+        <file>icons/commands/tool.circle.svg</file>
+        <file>icons/commands/tool.arc.svg</file>
+        <file>icons/commands/tool.text.svg</file>
+        <file>icons/commands/tool.image.svg</file>
         <file>icons/commands/view.fit.svg</file>
+        <file>icons/commands/view.fitPage.svg</file>
         <file>icons/commands/view.find.svg</file>
         <file>icons/commands/view.split.svg</file>
         <file>icons/commands/view.splitDown.svg</file>

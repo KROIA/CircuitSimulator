@@ -228,6 +228,7 @@ namespace CircuitSimulator
 		m_wireTool = std::make_unique<WireTool>(*m_hub);
 		m_placeTool = std::make_unique<PlaceTool>(*m_hub);
 		m_bindTool = std::make_unique<BindTool>(*m_hub);
+		m_insertTools = std::make_unique<InsertTools>(*m_hub);
 		QDockWidget* libraryDock = m_panels.at(QStringLiteral("library"));
 		delete libraryDock->widget();
 		m_library = new LibraryPanel(*m_hub, libraryDock);
@@ -380,6 +381,7 @@ namespace CircuitSimulator
 					 });
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
 		addSheetViewCommands(registry, [this]() { return m_view; });
+		InsertTools::addCommands(registry, [this]() { return m_view; }, [this]() { return m_insertTools.get(); });	// T-113
 
 		// Keyboard-only operation (T-056): the focus from pane to pane; the selection by one grid step.
 		registry.add({ QStringLiteral("view.nextPanel"),
@@ -834,10 +836,12 @@ namespace CircuitSimulator
 		for (const auto& port : ports)
 			(new RibbonButton(port.second, blocks))->setObjectName(QStringLiteral("ribbon.") + port.second->objectName());
 		addButtons(new RibbonButtonGroup(tr("Sheet"), m_insertTab), { "sheet.add" });
+		addButtons(new RibbonButtonGroup(tr("Labels"), m_insertTab), InsertTools::kLabelCommands);	// T-113
+		addButtons(new RibbonButtonGroup(tr("Drawing"), m_insertTab), InsertTools::kDrawingCommands);
 		addButtons(new RibbonButtonGroup(tr("Bus"), m_insertTab), { "bus.types" });	// T-097: Project panel, Bus types
 
 		RibbonTab* view = addTab(QStringLiteral("view"), tr("View"));
-		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.zoomIn", "view.zoomOut" });
+		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut" });
 		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
 		addButtons(new RibbonButtonGroup(tr("Window"), view), { "view.split", "view.splitDown", "view.closeTab" });
 		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages" });

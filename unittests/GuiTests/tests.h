@@ -47,3 +47,4 @@
 #include "tests/TST_navigationBindings.h"
 #include "tests/TST_olderFormat.h"
 #include "tests/TST_pageView.h"
+#include "tests/TST_insertTools.h"

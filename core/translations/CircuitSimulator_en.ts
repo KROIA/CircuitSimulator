@@ -627,6 +627,40 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::InsertTools</name>
+    <message>
+        <source>Insert Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::LabelTool</name>
+    <message>
+        <source>Page reference</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Potential</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Net label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2 (turned %3 degrees): click a wire or pin to place it, R to rotate; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (turned %2 degrees): click a wire or pin, type the name, Enter places it; R to rotate; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::LibraryPanel</name>
     <message>
         <source>Blocks</source>
@@ -792,6 +826,14 @@
     </message>
     <message>
         <source>Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drawing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2041,6 +2083,65 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ShapeTool</name>
+    <message>
+        <source>Line: click or release at the end; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line: drag, or click the start and the end; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Polyline: click the next corner; double-click or right-click finishes, a click on the first point closes it; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Polyline: click the first corner; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rectangle: click or release at the opposite corner; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rectangle: drag, or click two opposite corners; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circle: click or release on the circle; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circle: drag from the centre, or click the centre and a point on the circle; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arc: click where it ends (clockwise from the start); Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arc: click or release where it starts; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arc: click the centre, then the start, then the end; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text: click to type a text, Enter adds it; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image: release or click at the opposite corner; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image: drag a box, or click to place it %1 grid wide; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SheetRenderer</name>
     <message>
         <source>unbound</source>
@@ -2442,15 +2543,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Copies instances and wires with their devices and definitions; returns the fragment (JSON text).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Copy</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copies instances and wires, then deletes them; returns the fragment (JSON text).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2463,10 +2556,6 @@
     </message>
     <message>
         <source>Paste</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Duplicates instances and wires 2 grid right and down; the copies become the selection.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2503,6 +2592,18 @@
     </message>
     <message>
         <source>Deletes sheets, instances, wires, labels, graphics or devices.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copies instances, wires, labels and graphics with their devices, definitions and images; returns the fragment (JSON text).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copies instances, wires, labels and graphics, then deletes them; returns the fragment (JSON text).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicates instances, wires, labels and graphics 2 grid right and down; the copies become the selection.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3339,6 +3440,86 @@
     </message>
     <message>
         <source>Cross-References</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places net labels: click a wire end or pin and type the name; labels of the same name connect across the block&apos;s sheets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Net Label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places page references: click a wire end or pin and type the name; the references of the same name connect, also on other sheets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page Reference</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places potentials (PE, N, L1 to L3, ...): click a wire end or pin and type the name; they connect across all blocks.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Potential</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws lines on the sheet: drag, or click the start and the end.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws polylines on the sheet: click the corners, double-click to finish, click the first corner to close.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws rectangles on the sheet: drag, or click two opposite corners.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws circles on the sheet: drag from the centre, or click the centre and a point on the circle.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws arcs on the sheet: click the centre, the start and the end (clockwise).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes texts on the sheet: click and type, Enter adds the text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inserts an image file into the sheet: drag the box it fills, or click to place it; the image is stored in the project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -91,15 +91,24 @@ namespace CircuitSimulator
 		}
 
 		// The `shape` argument read as the file reads a shape; nullopt with `refused` set (edit.badShape) when it does not.
+		// With the `image` argument an image shape may leave out its resource (it shows the embedded image, T-113); the file
+		// wants one, so a stand-in is read and dropped again.
 		std::optional<SymbolShape> shapeArgument(const Args& args, CommandResult& refused)
 		{
 			SymbolShape shape;
 			Diagnostic error;
-			if (!readShapeJson(QJsonObject::fromVariantMap(args.value(QStringLiteral("shape")).toMap()), shape, error))
+			QJsonObject json = QJsonObject::fromVariantMap(args.value(QStringLiteral("shape")).toMap());
+			const bool embedded = args.contains(QStringLiteral("image")) && json.value(QStringLiteral("type")).toString() == QLatin1String("image")
+				&& json.value(QStringLiteral("resource")).toString().isEmpty();
+			if (embedded)
+				json.insert(QStringLiteral("resource"), QStringLiteral("embedded"));
+			if (!readShapeJson(json, shape, error))
 			{
 				refused = failure(Diagnostic::Source::Edit, QStringLiteral("edit.badShape"), { error.arguments.value(0) });
 				return std::nullopt;
 			}
+			if (embedded)
+				shape.resource.clear();
 			return shape;
 		}
 

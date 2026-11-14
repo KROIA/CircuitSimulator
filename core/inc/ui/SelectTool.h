@@ -42,11 +42,15 @@ namespace CircuitSimulator
 	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field). On a
 	//   block instance the view pushes into it instead (SheetView::openInstance, T-075): the block's definition,
 	//   shared by all its instances, is edited there.
+	// - double click on a label or a text graphic (T-113): the in-place editor opens over it (editText).
 	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse. On a block instance it also
 	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096).
 	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a
 	// block instance, SheetView). The keys of edit.rotate (R), edit.mirror
 	// (Shift+M) and edit.delete (Del) trigger these actions when the window's shortcuts did not take the key first.
+	// F2 edits the only selected label or text graphic in place (editText).
+	// A move the edit refuses shows dashed outlines at the new place instead of the preview: the boxes of the selected
+	// instances, labels and graphics and the lines of the selected wires.
 	// Commands go through the action hub, so failures reach ActionHub::commandFailed.
 	class CIRCUIT_SIMULATOR_API SelectTool : public SheetTool
 	{
@@ -77,6 +81,10 @@ namespace CircuitSimulator
 		// (for "paste here"). Returns the menu for that element (kPartMenu, kWireMenu or kEmptyMenu), named
 		// kMenuName; the caller owns it.
 		QMenu* contextMenu(SheetView& view, const QPointF& viewport);
+		// In-place edit (T-113, SheetView::editText) of `element` on the shown sheet: a label's name (edit.renameLabel,
+		// offering LabelTool::nameSuggestions) or a text graphic's text (edit.setGraphic); an unchanged or empty text
+		// changes nothing. False when `element` is neither.
+		bool editText(SheetView& view, Id element);
 
 		// A move is being dragged (past the drag distance and not cancelled) and its grid offset.
 		bool dragging() const { return m_state == State::Drag; }

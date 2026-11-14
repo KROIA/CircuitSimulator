@@ -24,6 +24,8 @@ namespace CircuitSimulator
 		info.description = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Fits the paper of the current sheet into the view: frame, zones and title block."));
 		info.flags = CommandFlag::EditMode | CommandFlag::SimulationMode;
 		info.title = QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Fit Page"));
+		info.defaultShortcut = QKeySequence(Qt::SHIFT | Qt::Key_F);	// F fits the content (T-113)
+		info.icon = QStringLiteral(":/icons/commands/view.fitPage.svg");
 		registry.add(
 			info, [view](const CommandContext&) { return !paperOf(view()).isEmpty(); },
 			[view](CommandContext&, const QVariantMap&) {

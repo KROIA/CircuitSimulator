@@ -627,6 +627,40 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::InsertTools</name>
+    <message>
+        <source>Insert Image</source>
+        <translation>Bild einfügen</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All files (*)</source>
+        <translation>Bilder (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;Alle Dateien (*)</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::LabelTool</name>
+    <message>
+        <source>Page reference</source>
+        <translation>Unterbrechungspunkt</translation>
+    </message>
+    <message>
+        <source>Potential</source>
+        <translation>Potenzial</translation>
+    </message>
+    <message>
+        <source>Net label</source>
+        <translation>Netzname</translation>
+    </message>
+    <message>
+        <source>%1 %2 (turned %3 degrees): click a wire or pin to place it, R to rotate; Esc or right-click returns to Select</source>
+        <translation>%1 %2 (um %3 Grad gedreht): Klick auf eine Leitung oder einen Anschluss platziert ihn, R dreht; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>%1 (turned %2 degrees): click a wire or pin, type the name, Enter places it; R to rotate; Esc or right-click returns to Select</source>
+        <translation>%1 (um %2 Grad gedreht): Leitung oder Anschluss anklicken, Namen eingeben, Enter platziert; R dreht; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::LibraryPanel</name>
     <message>
         <source>Blocks</source>
@@ -793,6 +827,14 @@
     <message>
         <source>Block</source>
         <translation>Block</translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation>Netznamen</translation>
+    </message>
+    <message>
+        <source>Drawing</source>
+        <translation>Zeichnen</translation>
     </message>
     <message>
         <source>Bus</source>
@@ -2041,6 +2083,65 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ShapeTool</name>
+    <message>
+        <source>Line: click or release at the end; Esc cancels</source>
+        <translation>Linie: am Ende klicken oder loslassen; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Line: drag, or click the start and the end; Esc or right-click returns to Select</source>
+        <translation>Linie: ziehen oder Anfang und Ende anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Polyline: click the next corner; double-click or right-click finishes, a click on the first point closes it; Esc cancels</source>
+        <translation>Polylinie: nächste Ecke anklicken; Doppelklick oder Rechtsklick beendet, ein Klick auf den ersten Punkt schließt sie; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Polyline: click the first corner; Esc or right-click returns to Select</source>
+        <translation>Polylinie: erste Ecke anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Rectangle: click or release at the opposite corner; Esc cancels</source>
+        <translation>Rechteck: an der gegenüberliegenden Ecke klicken oder loslassen; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Rectangle: drag, or click two opposite corners; Esc or right-click returns to Select</source>
+        <translation>Rechteck: ziehen oder zwei gegenüberliegende Ecken anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Circle: click or release on the circle; Esc cancels</source>
+        <translation>Kreis: auf dem Kreis klicken oder loslassen; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Circle: drag from the centre, or click the centre and a point on the circle; Esc or right-click returns to Select</source>
+        <translation>Kreis: vom Mittelpunkt aus ziehen oder Mittelpunkt und einen Punkt auf dem Kreis anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Arc: click where it ends (clockwise from the start); Esc cancels</source>
+        <translation>Bogen: das Ende anklicken (im Uhrzeigersinn vom Anfang); Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Arc: click or release where it starts; Esc cancels</source>
+        <translation>Bogen: am Anfang klicken oder loslassen; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Arc: click the centre, then the start, then the end; Esc or right-click returns to Select</source>
+        <translation>Bogen: Mittelpunkt, dann Anfang, dann Ende anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Text: click to type a text, Enter adds it; Esc or right-click returns to Select</source>
+        <translation>Text: klicken und Text eingeben, Enter fügt ihn ein; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Image: release or click at the opposite corner; Esc cancels</source>
+        <translation>Bild: an der gegenüberliegenden Ecke loslassen oder klicken; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Image: drag a box, or click to place it %1 grid wide; Esc or right-click returns to Select</source>
+        <translation>Bild: einen Rahmen ziehen oder klicken, um es %1 Raster breit zu platzieren; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SheetRenderer</name>
     <message>
         <source>unbound</source>
@@ -2442,16 +2543,8 @@
         <translation>Anschlussbezeichnung setzen</translation>
     </message>
     <message>
-        <source>Copies instances and wires with their devices and definitions; returns the fragment (JSON text).</source>
-        <translation>Kopiert Instanzen und Leitungen mit ihren Betriebsmitteln und Definitionen; gibt das Fragment zurück (JSON-Text).</translation>
-    </message>
-    <message>
         <source>Copy</source>
         <translation>Kopieren</translation>
-    </message>
-    <message>
-        <source>Copies instances and wires, then deletes them; returns the fragment (JSON text).</source>
-        <translation>Kopiert Instanzen und Leitungen und löscht sie danach; gibt das Fragment zurück (JSON-Text).</translation>
     </message>
     <message>
         <source>Cut</source>
@@ -2464,10 +2557,6 @@
     <message>
         <source>Paste</source>
         <translation>Einfügen</translation>
-    </message>
-    <message>
-        <source>Duplicates instances and wires 2 grid right and down; the copies become the selection.</source>
-        <translation>Dupliziert Instanzen und Leitungen um 2 Raster nach rechts unten; die Kopien werden ausgewählt.</translation>
     </message>
     <message>
         <source>Duplicate</source>
@@ -2504,6 +2593,18 @@
     <message>
         <source>Deletes sheets, instances, wires, labels, graphics or devices.</source>
         <translation>Löscht Blätter, Instanzen, Leitungen, Netznamen, Grafiken oder Betriebsmittel.</translation>
+    </message>
+    <message>
+        <source>Copies instances, wires, labels and graphics with their devices, definitions and images; returns the fragment (JSON text).</source>
+        <translation>Kopiert Instanzen, Leitungen, Netznamen und Grafiken mit ihren Betriebsmitteln, Definitionen und Bildern; gibt das Fragment zurück (JSON-Text).</translation>
+    </message>
+    <message>
+        <source>Copies instances, wires, labels and graphics, then deletes them; returns the fragment (JSON text).</source>
+        <translation>Kopiert Instanzen, Leitungen, Netznamen und Grafiken und löscht sie danach; gibt das Fragment zurück (JSON-Text).</translation>
+    </message>
+    <message>
+        <source>Duplicates instances, wires, labels and graphics 2 grid right and down; the copies become the selection.</source>
+        <translation>Dupliziert Instanzen, Leitungen, Netznamen und Grafiken um 2 Raster nach rechts unten; die Kopien werden ausgewählt.</translation>
     </message>
     <message>
         <source>Sets project settings (A16); arguments not given stay.</source>
@@ -3340,6 +3441,86 @@
     <message>
         <source>Cross-References</source>
         <translation>Querverweise</translation>
+    </message>
+    <message>
+        <source>Places net labels: click a wire end or pin and type the name; labels of the same name connect across the block&apos;s sheets.</source>
+        <translation>Platziert Netznamen: ein Leitungsende oder einen Anschluss anklicken und den Namen eingeben; gleichnamige Netznamen verbinden über die Blätter des Blocks.</translation>
+    </message>
+    <message>
+        <source>Net Label</source>
+        <translation>Netzname</translation>
+    </message>
+    <message>
+        <source>Places page references: click a wire end or pin and type the name; the references of the same name connect, also on other sheets.</source>
+        <translation>Platziert Unterbrechungspunkte: ein Leitungsende oder einen Anschluss anklicken und den Namen eingeben; gleichnamige Unterbrechungspunkte verbinden, auch auf anderen Blättern.</translation>
+    </message>
+    <message>
+        <source>Page Reference</source>
+        <translation>Unterbrechungspunkt</translation>
+    </message>
+    <message>
+        <source>Places potentials (PE, N, L1 to L3, ...): click a wire end or pin and type the name; they connect across all blocks.</source>
+        <translation>Platziert Potenziale (PE, N, L1 bis L3, ...): ein Leitungsende oder einen Anschluss anklicken und den Namen eingeben; sie verbinden über alle Blöcke.</translation>
+    </message>
+    <message>
+        <source>Potential</source>
+        <translation>Potenzial</translation>
+    </message>
+    <message>
+        <source>Draws lines on the sheet: drag, or click the start and the end.</source>
+        <translation>Zeichnet Linien auf das Blatt: ziehen oder Anfang und Ende anklicken.</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Linie</translation>
+    </message>
+    <message>
+        <source>Draws polylines on the sheet: click the corners, double-click to finish, click the first corner to close.</source>
+        <translation>Zeichnet Polylinien auf das Blatt: Ecken anklicken, Doppelklick beendet, ein Klick auf die erste Ecke schließt.</translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation>Polylinie</translation>
+    </message>
+    <message>
+        <source>Draws rectangles on the sheet: drag, or click two opposite corners.</source>
+        <translation>Zeichnet Rechtecke auf das Blatt: ziehen oder zwei gegenüberliegende Ecken anklicken.</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Rechteck</translation>
+    </message>
+    <message>
+        <source>Draws circles on the sheet: drag from the centre, or click the centre and a point on the circle.</source>
+        <translation>Zeichnet Kreise auf das Blatt: vom Mittelpunkt aus ziehen oder Mittelpunkt und einen Punkt auf dem Kreis anklicken.</translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation>Kreis</translation>
+    </message>
+    <message>
+        <source>Draws arcs on the sheet: click the centre, the start and the end (clockwise).</source>
+        <translation>Zeichnet Bögen auf das Blatt: Mittelpunkt, Anfang und Ende anklicken (im Uhrzeigersinn).</translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation>Bogen</translation>
+    </message>
+    <message>
+        <source>Writes texts on the sheet: click and type, Enter adds the text.</source>
+        <translation>Schreibt Texte auf das Blatt: klicken und tippen, Enter fügt den Text ein.</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Inserts an image file into the sheet: drag the box it fills, or click to place it; the image is stored in the project.</source>
+        <translation>Fügt eine Bilddatei in das Blatt ein: den Rahmen ziehen, den es füllt, oder klicken, um es zu platzieren; das Bild wird im Projekt gespeichert.</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Bild</translation>
     </message>
 </context>
 <context>

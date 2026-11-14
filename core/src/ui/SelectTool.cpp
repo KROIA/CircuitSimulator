@@ -5,8 +5,10 @@
 #include "ui/SelectTool.h"
 #include "edit/Operations.h"
 #include "edit/Transaction.h"
+#include "file/ProjectFile.h"
 #include "render/HitTest.h"
 #include "render/Theme.h"
+#include "ui/LabelTool.h"
 #include "ui/SheetView.h"
 #include <QAction>
 #include <QApplication>
@@ -348,6 +350,12 @@ namespace CircuitSimulator
 		const Definition* block = nullptr;
 		const Sheet* sheet = shownSheet(view, &block);
 		const Id hit = view.elementAt(event->position());
+		if (sheet && hit != 0 && editText(view, hit))
+		{
+			setState(view, State::Idle);	// the release that follows does nothing
+			event->accept();
+			return true;
+		}
 		if (!sheet || hit == 0 || !block->instance(hit))
 			return false;	// a wire or empty space: a plain press
 		setState(view, State::Idle);	// the release that follows does nothing
@@ -388,6 +396,11 @@ namespace CircuitSimulator
 		}
 		if (m_state != State::Idle)
 			return false;
+		if (event->key() == Qt::Key_F2 && event->modifiers() == Qt::NoModifier && selection().size() == 1 && editText(view, selection().front()))
+		{
+			event->accept();
+			return true;
+		}
 		if (event->key() == Qt::Key_Menu)
 		{
 			const QPointF mouse = view.mapFromGlobal(QCursor::pos());
@@ -449,7 +462,7 @@ namespace CircuitSimulator
 		painter.setBrush(Qt::NoBrush);
 		if (preview)
 		{
-			// Outlines of the selected instances and wires at their new place.
+			// Outlines of the selected instances, labels, graphics and wires at their new place.
 			if (sheet)
 			{
 				const std::vector<Id> ids = selection();
@@ -457,6 +470,13 @@ namespace CircuitSimulator
 				for (const Instance& instance : sheet->instances())
 					if (contains(ids, instance.id()))
 						painter.drawRect(instanceBounds(*view.project(), instance).translated(offset));
+				for (const Label& label : sheet->labels())
+					if (contains(ids, label.id()))
+						painter.drawRect(labelBounds(label).translated(offset));
+				for (const Graphic& graphic : sheet->graphics())
+					if (contains(ids, graphic.id()))
+						if (const QRectF box = graphicBounds(graphic); !box.isNull())
+							painter.drawRect(box.translated(offset));
 				for (const Wire& wire : sheet->wires())
 					if (contains(ids, wire.id()))
 					{
@@ -556,6 +576,36 @@ namespace CircuitSimulator
 				menu.addSeparator();
 			menu.addAction(lock);
 		}
+	}
+
+	bool SelectTool::editText(SheetView& view, Id element)
+	{
+		const Definition* block = nullptr;
+		if (!shownSheet(view, &block) || m_hub.session().context().simulating())
+			return false;
+		ActionHub& hub = m_hub;
+		if (const Label* label = block->label(element); label && label->kind != Label::Kind::Unknown)
+		{
+			const QString name = label->name;
+			view.editText(QPointF(label->position), name, LabelTool::nameSuggestions(*view.project()), [&hub, element, name](const QString& text) {
+				if (!text.trimmed().isEmpty() && text.trimmed() != name)
+					hub.run(QStringLiteral("edit.renameLabel"), { { "label", qulonglong(element) }, { "name", text } });
+			});
+			return true;
+		}
+		const Graphic* graphic = block->graphic(element);
+		if (!graphic || graphic->shape.type != SymbolShape::Type::Text)
+			return false;
+		const QRectF box = graphicBounds(*graphic);
+		const SymbolShape shape = graphic->shape;
+		view.editText(QPointF(box.left(), box.center().y()), shape.text, {}, [&hub, element, shape](const QString& text) {
+			if (text.trimmed().isEmpty() || text == shape.text)
+				return;
+			SymbolShape changed = shape;
+			changed.text = text;
+			hub.run(QStringLiteral("edit.setGraphic"), { { "graphic", qulonglong(element) }, { "shape", writeShapeJson(changed).toVariantMap() } });
+		});
+		return true;
 	}
 
 	void SelectTool::openMenu(SheetView& view, const QPointF& viewport)

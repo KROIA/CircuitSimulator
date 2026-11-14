@@ -6,10 +6,12 @@
 #include "render/SheetRenderer.h"
 #include "ui/Translations.h"
 #include <QComboBox>
+#include <QCompleter>
 #include <QDropEvent>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
@@ -38,6 +40,8 @@ namespace CircuitSimulator
 		constexpr std::size_t kHistoryLimit = 100;		// places kept per direction
 		const QString kCrumbSeparator = QStringLiteral(" ") + QChar(0x203A) + QStringLiteral(" ");	// " › "
 		constexpr int kCrumbHoverAlpha = 48;			// the link's background under the mouse
+		constexpr int kTextEditMinWidth = 140;			// px of the in-place editor
+		constexpr int kTextEditPadding = 24;			// px beyond the text's width
 
 		// A level of the breadcrumb (T-094): a link to its level, underlined under the mouse with a pointing hand, or
 		// the shown level in bold.
@@ -171,6 +175,11 @@ namespace CircuitSimulator
 
 	SheetView::~SheetView()
 	{
+		// An open in-place editor goes without calling back: its focus leaving finishes nothing.
+		QLineEdit* edit = m_textEdit;
+		m_textEdit = nullptr;
+		m_textDone = nullptr;
+		delete edit;
 		attachSession(nullptr);
 	}
 
@@ -239,6 +248,7 @@ namespace CircuitSimulator
 		m_chooser = chooser;
 		if (moved)
 		{
+			closeTextEdit();
 			m_frame.reset();
 			m_animation.clear();
 			m_animatedBlock = QUuid();
@@ -756,6 +766,7 @@ namespace CircuitSimulator
 		SheetTool* next = tool ? tool : &m_defaultTool;
 		if (next == m_tool)
 			return;
+		closeTextEdit();
 		m_tool->deactivate(*this);
 		m_tool = next;
 		m_tool->activate(*this);
@@ -776,11 +787,85 @@ namespace CircuitSimulator
 		emit elementActivated(element);
 	}
 
+	void SheetView::editText(const QPointF& at, const QString& text, const QStringList& completions, std::function<void(const QString&)> done)
+	{
+		closeTextEdit();
+		m_textAt = at;
+		m_textDone = std::move(done);
+		m_textEdit = new QLineEdit(text, this);
+		m_textEdit->setObjectName(objectName() + QStringLiteral(".textEdit"));
+		if (!completions.isEmpty())
+		{
+			QCompleter* completer = new QCompleter(completions, m_textEdit);
+			completer->setCaseSensitivity(Qt::CaseInsensitive);
+			m_textEdit->setCompleter(completer);
+		}
+		m_textEdit->installEventFilter(this);
+		QLineEdit* edit = m_textEdit;
+		connect(edit, &QLineEdit::editingFinished, this, [this, edit]() {
+			if (edit == m_textEdit)
+				finishTextEdit(true);
+		});
+		placeTextEdit();
+		m_textEdit->show();
+		m_textEdit->setFocus(Qt::OtherFocusReason);
+		m_textEdit->selectAll();
+	}
+
+	void SheetView::closeTextEdit()
+	{
+		finishTextEdit(false);
+	}
+
+	void SheetView::finishTextEdit(bool commit)
+	{
+		QLineEdit* edit = m_textEdit;
+		if (!edit)
+			return;
+		const std::function<void(const QString&)> done = std::move(m_textDone);
+		m_textDone = nullptr;
+		m_textEdit = nullptr;	// before hiding: the focus leaving it finishes nothing more
+		const QString text = edit->text();
+		const bool focused = edit->hasFocus();
+		edit->hide();
+		edit->deleteLater();
+		if (focused)
+			setFocus(Qt::OtherFocusReason);
+		if (commit && done)
+			done(text);
+	}
+
+	void SheetView::placeTextEdit()
+	{
+		if (!m_textEdit)
+			return;
+		const QPointF at = toViewport(m_textAt);
+		const int height = m_textEdit->sizeHint().height();
+		const int width = std::max(kTextEditMinWidth, m_textEdit->fontMetrics().horizontalAdvance(m_textEdit->text()) + kTextEditPadding);
+		m_textEdit->setGeometry(int(std::lround(at.x())), int(std::lround(at.y())) - height / 2, width, height);
+	}
+
+	bool SheetView::eventFilter(QObject* watched, QEvent* event)
+	{
+		// Esc cancels; Enter commits here, because the line edit lets it on to the view (a click at the keyboard cursor).
+		if (watched == m_textEdit && m_textEdit && event->type() == QEvent::KeyPress)
+		{
+			const int key = static_cast<QKeyEvent*>(event)->key();
+			if (key == Qt::Key_Escape || key == Qt::Key_Return || key == Qt::Key_Enter)
+			{
+				finishTextEdit(key != Qt::Key_Escape);
+				return true;
+			}
+		}
+		return QWidget::eventFilter(watched, event);
+	}
+
 	void SheetView::setZoom(double zoom, const QPointF& anchor)
 	{
 		const QPointF fixed = toGrid(anchor);
 		m_zoom = std::clamp(zoom, std::min(kMinZoom, m_zoom), kMaxZoom);	// below 20 % only after a fit
 		m_origin = fixed - anchor / pixelsPerGrid();
+		placeTextEdit();
 		update();
 		emit zoomChanged(m_zoom);
 	}
@@ -788,6 +873,7 @@ namespace CircuitSimulator
 	void SheetView::setOrigin(const QPointF& origin)
 	{
 		m_origin = origin;
+		placeTextEdit();
 		update();
 	}
 
@@ -820,6 +906,7 @@ namespace CircuitSimulator
 			m_zoom = std::clamp(std::min(width() / bounds.width(), height() / bounds.height()) / kPixelsPerGrid, kMinFitZoom, kMaxZoom);
 			m_origin = bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid());
 		}
+		placeTextEdit();
 		update();
 		emit zoomChanged(m_zoom);
 		if (!underMouse())
