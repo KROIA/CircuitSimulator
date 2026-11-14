@@ -157,6 +157,7 @@ namespace CircuitSimulator
 	//   edit.unbind {elements?} (the bound contacts among them lose their device; none: edit.notBound)
 	//   edit.setTag {device, tag}            edit.setParameter {instance?, key, value?}
 	//   edit.setActionBinding {instance?, key, binding?}              edit.setTerminal {instance, pin, designation}
+	//     (edit.setTag: a tag off the IEC 81346-2 scheme adds the note edit.unusualTag to the result, T-102)
 	//     (`elements`, `element` of edit.delete and `instance` of edit.setParameter and edit.setActionBinding take one
 	//      element or a list; without it, the selection)
 	//     (`instance` and `device` take the id or notation: `K1`, `-k1`, `#17`; none or several is command.badArgument)
@@ -196,8 +197,9 @@ namespace CircuitSimulator
 	// documented in its header), and block.lock and block.unlock of commands/BlockLockCommands.cpp (T-085; documented
 	// in its header), and library.update and query.outdatedDefinitions of commands/LibraryUpdateCommands.cpp (T-084;
 	// documented in its header), and edit.moveWireVertex of commands/WireCommands.cpp (T-093; documented in its
-	// header), and query.find of commands/FindCommands.cpp (T-087; documented in its header), and device.setArticle and
-	// device.setAspects of commands/DeviceCommands.cpp (T-095; documented in its header), and sheet.setFormat and
+	// header), and query.find and edit.replace of commands/FindCommands.cpp (T-087, T-102; documented in its header),
+	// and device.setArticle, device.setAspects and device.renumber of commands/DeviceCommands.cpp (T-095, T-102;
+	// documented in its header), and sheet.setFormat and
 	// sheet.setFields of commands/DocumentCommands.cpp (T-100; documented in its header), and edit.placeLabel,
 	// edit.renameLabel, edit.addGraphic, edit.setGraphic and edit.setGraphicOrder of commands/SheetContentCommands.cpp
 	// (T-099; documented in its header).

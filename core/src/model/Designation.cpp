@@ -1,6 +1,7 @@
 // @file Designation.cpp
-// @brief deviceDesignation (T-095).
+// @brief deviceDesignation (T-095), the IEC 81346-2 tag scheme (T-102).
 #include "model/Designation.h"
+#include <QRegularExpression>
 
 namespace CircuitSimulator
 {
@@ -39,5 +40,19 @@ namespace CircuitSimulator
 		if (!found->tag.isEmpty())
 			text += (scheme.prefixSign || !text.isEmpty() ? QStringLiteral("-") : QString()) + found->tag;
 		return text;
+	}
+
+	bool isSchemeTag(const QString& tag)
+	{
+		static const QRegularExpression scheme(QStringLiteral("^[A-HJ-NP-Z]{1,3}[0-9]+$"));
+		return scheme.match(tag).hasMatch();
+	}
+
+	QString tagLetters(const QString& tag)
+	{
+		qsizetype letters = 0;
+		while (letters < tag.size() && tag[letters].isLetter())
+			++letters;
+		return tag.left(letters);
 	}
 }

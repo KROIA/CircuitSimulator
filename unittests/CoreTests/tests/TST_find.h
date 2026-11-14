@@ -1,5 +1,5 @@
 // @file TST_find.h
-// @brief query.find (T-087) on the nested example with a coil K1 added to the root and to "Delayed light" (A1, A2):
+// @brief query.find (T-087) on the nested example with a coil Q1 added to the root and to "Delayed light" (A1, A2):
 // tags, notations, definition names (any language) and sheet names, case-insensitive, in walk order with the instance
 // paths of each hit's block; the lock flag (T-085) and a block the root does not reach; a device of several parts is
 // one hit (I-012).
@@ -17,8 +17,8 @@ namespace FindTestHelpers
 	struct Nested
 	{
 		QUuid root;
-		Id rootK1 = 0;
-		Id lightK1 = 0;
+		Id rootQ1 = 0;
+		Id lightQ1 = 0;
 		Id a1 = 0;
 		Id a2 = 0;
 		Id a3 = 0;	// in Delayed light
@@ -34,7 +34,7 @@ namespace FindTestHelpers
 		return 0;
 	}
 
-	// Opens the nested example in `session` and places a coil (K1) on the root's sheet and on Delayed light's sheet.
+	// Opens the nested example in `session` and places a coil (Q1) on the root's sheet and on Delayed light's sheet.
 	inline bool openNestedWithCoils(ProjectSession& session, Nested& ids)
 	{
 		session.addLibrary(LibraryTestHelpers::loadOrEmpty(LibraryTestHelpers::kLibraryPath));
@@ -49,8 +49,8 @@ namespace FindTestHelpers
 			return false;
 		const Project& project = session.context().project;
 		ids.root = project.root;
-		ids.rootK1 = Id(root.data.toULongLong());
-		ids.lightK1 = Id(light.data.toULongLong());
+		ids.rootQ1 = Id(root.data.toULongLong());
+		ids.lightQ1 = Id(light.data.toULongLong());
 		const Definition* rootBlock = project.definition(project.root);
 		const Definition* lightBlock = project.definition(BlockLockTestHelpers::lightId());
 		if (!rootBlock || !lightBlock)
@@ -59,7 +59,7 @@ namespace FindTestHelpers
 		ids.a2 = taggedInstance(*rootBlock, QStringLiteral("A2"));
 		ids.a3 = taggedInstance(*lightBlock, QStringLiteral("A3"));
 		ids.h1 = taggedInstance(*lightBlock, QStringLiteral("H1"));
-		return taggedInstance(*rootBlock, QStringLiteral("K1")) == ids.rootK1 && taggedInstance(*lightBlock, QStringLiteral("K1")) == ids.lightK1;
+		return taggedInstance(*rootBlock, QStringLiteral("Q1")) == ids.rootQ1 && taggedInstance(*lightBlock, QStringLiteral("Q1")) == ids.lightQ1;
 	}
 
 	inline QVariantList find(ProjectSession& session, const QString& text)
@@ -102,7 +102,7 @@ public:
 	}
 
 private:
-	// "k1" finds the root's K1 (the root's one empty path) and Delayed light's K1 (paths A1 and A2), in walk order.
+	// "q1" finds the root's Q1 (the root's one empty path) and Delayed light's Q1 (paths A1 and A2), in walk order.
 	TEST_FUNCTION(tagsAcrossBlocks)
 	{
 		TEST_START;
@@ -114,18 +114,18 @@ private:
 		TEST_ASSERT(openNestedWithCoils(session, ids));
 		const QString light = BlockLockTestHelpers::text(BlockLockTestHelpers::lightId());
 
-		const QVariantList hits = find(session, QStringLiteral("k1"));
+		const QVariantList hits = find(session, QStringLiteral("q1"));
 		TEST_COMPARE(hits.size(), qsizetype(2));
 		if (hits.size() != 2)
 			return;
 		TEST_COMPARE(field(hits[0], "kind"), QStringLiteral("tag"));
-		TEST_COMPARE(field(hits[0], "text"), QStringLiteral("K1"));
+		TEST_COMPARE(field(hits[0], "text"), QStringLiteral("Q1"));
 		TEST_COMPARE(field(hits[0], "definition"), ids.root.toString(QUuid::WithoutBraces));
-		TEST_COMPARE(element(hits[0]), ids.rootK1);
+		TEST_COMPARE(element(hits[0]), ids.rootQ1);
 		TEST_COMPARE(pathTexts(hits[0]), QStringList({ QString() }));
 		TEST_COMPARE(field(hits[1], "kind"), QStringLiteral("tag"));
 		TEST_COMPARE(field(hits[1], "definition"), light);
-		TEST_COMPARE(element(hits[1]), ids.lightK1);
+		TEST_COMPARE(element(hits[1]), ids.lightQ1);
 		TEST_COMPARE(pathTexts(hits[1]), QStringList({ "A1", "A2" }));
 		const QVariantList places = hits[1].toMap().value(QStringLiteral("paths")).toList();
 		TEST_ASSERT(places[0].toMap().value(QStringLiteral("path")).toList() == QVariantList{ QVariant(qulonglong(ids.a1)) });
@@ -134,7 +134,7 @@ private:
 		const Id sheet = session.context().project.definition(BlockLockTestHelpers::lightId())->sheets().front().id();
 		TEST_COMPARE(hits[1].toMap().value(QStringLiteral("sheet")).toULongLong(), qulonglong(sheet));
 
-		TEST_ASSERT(find(session, QStringLiteral("K1")) == hits);	// any case
+		TEST_ASSERT(find(session, QStringLiteral("Q1")) == hits);	// any case
 		TEST_ASSERT(find(session, QString()).isEmpty());
 		TEST_ASSERT(find(session, QStringLiteral("   ")).isEmpty());
 		TEST_ASSERT(find(session, QStringLiteral("no such thing")).isEmpty());
@@ -154,13 +154,13 @@ private:
 		const QString light = BlockLockTestHelpers::text(BlockLockTestHelpers::lightId());
 		const QString stage = BlockLockTestHelpers::text(BlockLockTestHelpers::stageId());
 
-		QVariantList hits = find(session, QStringLiteral("a2/k"));
+		QVariantList hits = find(session, QStringLiteral("a2/q"));
 		TEST_COMPARE(hits.size(), qsizetype(1));
 		if (hits.size() == 1)
 		{
 			TEST_COMPARE(field(hits[0], "kind"), QStringLiteral("notation"));
-			TEST_COMPARE(field(hits[0], "text"), QStringLiteral("A2/K1"));
-			TEST_COMPARE(element(hits[0]), ids.lightK1);
+			TEST_COMPARE(field(hits[0], "text"), QStringLiteral("A2/Q1"));
+			TEST_COMPARE(element(hits[0]), ids.lightQ1);
 			TEST_COMPARE(pathTexts(hits[0]), QStringList({ "A2" }));
 		}
 
@@ -205,7 +205,7 @@ private:
 		Nested ids;
 		TEST_ASSERT(openNestedWithCoils(session, ids));
 		TEST_ASSERT(session.run(QStringLiteral("block.lock"), { { "definition", "Delayed light" } }).ok);
-		QVariantList hits = find(session, QStringLiteral("K1"));
+		QVariantList hits = find(session, QStringLiteral("Q1"));
 		TEST_COMPARE(hits.size(), qsizetype(2));
 		if (hits.size() == 2)
 		{
@@ -272,8 +272,8 @@ private:
 			TEST_COMPARE(pathTexts(hits[0]), QStringList({ "A2/A3" }));
 		}
 		// A single-part device: `elements` is its one instance; a sheet hit has none.
-		hits = find(session, QStringLiteral("k1"));
-		TEST_ASSERT(!hits.isEmpty() && hits[0].toMap().value(QStringLiteral("elements")).toList() == QVariantList{ qulonglong(ids.rootK1) });
+		hits = find(session, QStringLiteral("q1"));
+		TEST_ASSERT(!hits.isEmpty() && hits[0].toMap().value(QStringLiteral("elements")).toList() == QVariantList{ qulonglong(ids.rootQ1) });
 		hits = find(session, QStringLiteral("timer stage"));
 		TEST_ASSERT(hits.size() == 2 && hits[1].toMap().value(QStringLiteral("elements")).toList().isEmpty());
 	}

@@ -602,8 +602,8 @@
         <translation>Suchen:</translation>
     </message>
     <message>
-        <source>Tag, notation, definition or sheet name</source>
-        <translation>Kennzeichen, Notation, Definitions- oder Blattname</translation>
+        <source>Tag, notation, name, label or text</source>
+        <translation>BMK, Notation, Name, Netzname oder Text</translation>
     </message>
     <message>
         <source>Close (Esc)</source>
@@ -1239,6 +1239,14 @@
     <message>
         <source>The label %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
         <translation>Der Netzname %1 hat die unbekannte Art &quot;%2&quot; und kann nicht bearbeitet werden.</translation>
+    </message>
+    <message>
+        <source>The device tag %1 does not follow IEC 81346-2 (one to three class letters and a number, e.g. Q1).</source>
+        <translation>Das Betriebsmittelkennzeichen (BMK) %1 folgt nicht IEC 81346-2 (ein bis drei Kennbuchstaben und eine Zahl, z. B. Q1).</translation>
+    </message>
+    <message>
+        <source>The device tag %1 would be used twice in one block; nothing was replaced.</source>
+        <translation>Das Betriebsmittelkennzeichen (BMK) %1 käme in einem Block doppelt vor; nichts wurde ersetzt.</translation>
     </message>
     <message>
         <source>The project has no file name yet; use Save As.</source>
@@ -3130,12 +3138,20 @@
         <translation>Leitungsecke verschieben</translation>
     </message>
     <message>
-        <source>Finds text in tags, notations, definition names and sheet names of all blocks, ignoring case.</source>
-        <translation>Sucht Text in Kennzeichen, Notationen, Definitions- und Blattnamen aller Blöcke, ohne Groß- und Kleinschreibung zu unterscheiden.</translation>
+        <source>Finds text in tags, notations, definition names, sheet names, labels and text graphics of all blocks, ignoring case.</source>
+        <translation>Sucht Text in BMK, Notationen, Definitions- und Blattnamen, Netznamen und Textgrafiken aller Blöcke, ohne Groß- und Kleinschreibung zu unterscheiden.</translation>
     </message>
     <message>
         <source>Find Text</source>
         <translation>Text suchen</translation>
+    </message>
+    <message>
+        <source>Replaces text in device tags, labels and text graphics of all editable blocks in one step.</source>
+        <translation>Ersetzt Text in Betriebsmittelkennzeichen (BMK), Netznamen und Textgrafiken aller bearbeitbaren Blöcke in einem Schritt.</translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation>Text ersetzen</translation>
     </message>
     <message>
         <source>Goes down one level: into the selected block instance, else the block instance under the mouse, else back into the block the view last came up from.</source>
@@ -3156,6 +3172,14 @@
     <message>
         <source>Set Device Aspects</source>
         <translation>Kennzeichen des Betriebsmittels setzen</translation>
+    </message>
+    <message>
+        <source>Renumbers the device tags of a sheet or of the whole block in reading order (sheet, column, row), per letter code, in one step.</source>
+        <translation>Nummeriert die Betriebsmittelkennzeichen (BMK) eines Blatts oder des ganzen Blocks in Leserichtung (Blatt, Spalte, Zeile) je Kennbuchstabe in einem Schritt neu.</translation>
+    </message>
+    <message>
+        <source>Renumber Devices</source>
+        <translation>Betriebsmittel neu nummerieren</translation>
     </message>
     <message>
         <source>Shows the bus types in the Project panel; opens the dialog for a new one when the project has none.</source>

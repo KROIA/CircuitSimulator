@@ -462,7 +462,7 @@ private:
 			{ "sw_no", "S" },		// S
 			{ "sw_nc", "S" },		// S
 			{ "sw3", "Q" },			// Q
-			{ "coil", "K" },		// K (D-034)
+			{ "coil", "Q" },		// K (D-034); Q per IEC 81346-2: contactor (D-045 Q1, T-102)
 			{ "no", "" },			// K; no letter: starts unbound (02 section 5)
 			{ "nc", "" },			// K; no letter
 			{ "main3", "" },		// K; no letter

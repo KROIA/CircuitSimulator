@@ -17,4 +17,11 @@ namespace CircuitSimulator
 	// Sheet 0 (or a sheet the block lacks) has no aspects. Empty when the block or device does not exist; an empty tag
 	// gives the aspects only.
 	CIRCUIT_SIMULATOR_API QString deviceDesignation(const Project& project, const QUuid& block, Id sheet, Id device);
+
+	// IEC 81346-2 tag scheme (D-045 Q1, T-102). A scheme tag is one to three class letters A-Z (without I and O, which
+	// the standard does not use), then a number: "Q1", "KF12", "S0". Anything else (lower case, no number, a sign, a
+	// suffix) is allowed but unusual (edit.unusualTag).
+	CIRCUIT_SIMULATOR_API bool isSchemeTag(const QString& tag);
+	// The letters a tag starts with ("Q" of "Q12", "kf" of "kf3"); empty when it starts with something else.
+	CIRCUIT_SIMULATOR_API QString tagLetters(const QString& tag);
 }

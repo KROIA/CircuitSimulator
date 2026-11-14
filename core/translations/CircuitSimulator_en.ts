@@ -602,7 +602,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tag, notation, definition or sheet name</source>
+        <source>Tag, notation, name, label or text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1238,6 +1238,14 @@
     </message>
     <message>
         <source>The label %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The device tag %1 does not follow IEC 81346-2 (one to three class letters and a number, e.g. Q1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The device tag %1 would be used twice in one block; nothing was replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3130,11 +3138,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Finds text in tags, notations, definition names and sheet names of all blocks, ignoring case.</source>
+        <source>Finds text in tags, notations, definition names, sheet names, labels and text graphics of all blocks, ignoring case.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Find Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces text in device tags, labels and text graphics of all editable blocks in one step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3155,6 +3171,14 @@
     </message>
     <message>
         <source>Set Device Aspects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renumbers the device tags of a sheet or of the whole block in reading order (sheet, column, row), per letter code, in one step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renumber Devices</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

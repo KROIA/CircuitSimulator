@@ -589,9 +589,12 @@ namespace CircuitSimulator
 			registry.add({ QStringLiteral("edit.setTag"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Renames a device.")),
 						   { { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rename Device")), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setTag"), [](CommandContext& context, const Args& args) {
-							 return commitEdit(context, QStringLiteral("edit.setTag"), [&](Transaction& t) {
+							 CommandResult result = commitEdit(context, QStringLiteral("edit.setTag"), [&](Transaction& t) {
 								 return done(setTag(t, context.block, idOf(args, "device"), args.value(QStringLiteral("tag")).toString()));
 							 });
+							 if (const std::optional<Diagnostic> note = unusualTag(context.block, idOf(args, "device"), args.value(QStringLiteral("tag")).toString()); result.ok && note)
+								 result.diagnostics.push_back(*note);	// T-102
+							 return result;
 						 }));
 
 			registry.add({ QStringLiteral("edit.setParameter"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets an editable parameter of instances in one step; without value it returns to the default.")),

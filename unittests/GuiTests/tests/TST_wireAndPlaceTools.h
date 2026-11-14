@@ -294,8 +294,10 @@ private:
 		clickGrid(view, QPointF(5, 16), Qt::RightButton);
 		TEST_ASSERT(toolOf<SelectTool>(window) != nullptr);
 
-		// Tags and binding through the edit commands: the timer got K2, the lamp P1.
-		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "K2" }, { "tag", "T1" } }).ok);
+		// Tags and binding through the edit commands: the coil got Q1 (IEC 81346-2, T-102), the timer K1, the lamp P1;
+		// renamed to the example's K1, T1 and H1.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "K1" }, { "tag", "T1" } }).ok);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "Q1" }, { "tag", "K1" } }).ok);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "P1" }, { "tag", "H1" } }).ok);
 		for (const QPoint& contact : { QPoint(12, 12), QPoint(18, 8), QPoint(24, 8) })
 			TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.bindDevice"), { { "instance", qulonglong(instanceAt(window, contact)) }, { "device", "K1" } }).ok);
@@ -362,7 +364,7 @@ private:
 		TEST_ASSERT(placed != 0);
 		const Definition* block = root(window.session().context());
 		TEST_COMPARE(block->instance(placed)->rotation, 90);
-		TEST_COMPARE(block->device(block->instance(placed)->device())->tag, QString("K2"));	// the latch has K1 (the timer is T1)
+		TEST_COMPARE(block->device(block->instance(placed)->device())->tag, QString("Q1"));	// a new coil gets Q (T-102); the latch's K1 keeps its tag
 		TEST_COMPARE(window.session().undoStack().count(), 1);
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ placed });
 		TEST_COMPARE(window.session().undoStack().text(0), QString("edit.place"));

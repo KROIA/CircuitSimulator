@@ -143,6 +143,15 @@
                 "de": "Schütze & Zeitrelais",
                 "en": "Contactors & timers"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Kennbuchstabe Q statt K (IEC 81346-2: Schütz). Vorhandene Kennzeichen bleiben.",
+                        "en": "Tag letter Q instead of K (IEC 81346-2: contactor). Existing tags stay."
+                    }
+                }
+            ],
             "description": {
                 "de": "Spule eines Schützes oder Relais; die Kontakte desselben Betriebsmittels folgen ihr.",
                 "en": "Coil of a contactor or relay; the contacts bound to the same device follow it."
@@ -329,6 +338,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -387,7 +397,7 @@
                     ]
                 }
             },
-            "tagLetter": "K"
+            "tagLetter": "Q"
         },
         {
             "actions": [

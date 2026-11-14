@@ -182,12 +182,14 @@ private:
 		// By name (English or the UI language).
 		setSearch(*search, QStringLiteral("lamp"));
 		TEST_ASSERT(shownParts(*list) == std::multiset<QString>{ kLamp });
-		// By tag letter: K is the coil and the timers, not the lamp (P).
+		// By tag letter: K is the timers, not the lamp (P); Q is the coil (IEC 81346-2, T-102).
 		setSearch(*search, QStringLiteral("k"));
 		const std::multiset<QString> byTag = shownParts(*list);
-		for (const QString& part : { kCoil, kTimerOn, kTimerOff })
+		for (const QString& part : { kTimerOn, kTimerOff })
 			TEST_ASSERT_M(byTag.count(part) == 1, "tag letter K: " + part.toStdString());
 		TEST_ASSERT(byTag.count(kLamp) == 0);
+		setSearch(*search, QStringLiteral("q"));
+		TEST_ASSERT(shownParts(*list).count(kCoil) == 1);
 		// By category.
 		setSearch(*search, QStringLiteral("loads"));
 		const std::multiset<QString> byCategory = shownParts(*list);

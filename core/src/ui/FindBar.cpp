@@ -40,7 +40,7 @@ namespace CircuitSimulator
 		QLabel* label = new QLabel(tr("Find:"), this);
 		m_text = new QLineEdit(this);
 		m_text->setObjectName(QStringLiteral("findBar.text"));
-		m_text->setPlaceholderText(tr("Tag, notation, definition or sheet name"));
+		m_text->setPlaceholderText(tr("Tag, notation, name, label or text"));
 		m_text->setClearButtonEnabled(true);
 		label->setBuddy(m_text);
 		m_close = new QToolButton(this);
@@ -134,7 +134,8 @@ namespace CircuitSimulator
 					label = path.isEmpty() ? tr("%1 (%2)").arg(text, blockName) : tr("%1: %2 (%3)").arg(path, text, blockName);
 				else
 				{
-					const QString tag = elementLabel(*holder, element);
+					const bool sheetContent = kind == QLatin1String("label") || kind == QLatin1String("text");	// T-102
+					const QString tag = sheetContent ? text : elementLabel(*holder, element);
 					label = tr("%1 (%2)").arg(path.isEmpty() ? tag : path + QLatin1Char('/') + tag, blockName);
 					if (kind == QLatin1String("definition"))
 						label = tr("%1: %2").arg(label, text);

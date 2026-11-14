@@ -103,7 +103,7 @@ private:
 			QPoint at;
 			const char* tag;
 		} parts[] = {
-			{ Qt::Key_L, { 40, 6 }, "P1" },	 { Qt::Key_L, { 44, 6 }, "P2" }, { Qt::Key_6, { 48, 6 }, "K2" }, { Qt::Key_9, { 52, 6 }, "K3" },
+			{ Qt::Key_L, { 40, 6 }, "P1" },	 { Qt::Key_L, { 44, 6 }, "P2" }, { Qt::Key_6, { 48, 6 }, "Q1" }, { Qt::Key_9, { 52, 6 }, "K2" },
 			{ Qt::Key_1, { 40, 16 }, "G2" }, { Qt::Key_3, { 44, 16 }, "S3" }, { Qt::Key_M, { 48, 16 }, "M2" },
 		};
 		for (const auto& part : parts)
@@ -310,15 +310,18 @@ private:
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_ASSERT(dynamic_cast<SelectTool*>(&view.tool()) != nullptr);
 
-		// Auto tags: the timer relay got K2 and the lamp P1; renamed as in the example through the panel.
+		// Auto tags: the coil got Q1 (IEC 81346-2, T-102), the timer relay K1 and the lamp P1; renamed as in the
+		// example through the panel.
 		const Id coil = instanceAt(window, { 8, 17 });
 		const Id timer = instanceAt(window, { 24, 15 });
 		const Id lamp = instanceAt(window, { 30, 15 });
 		const Id timerContact = instanceAt(window, { 30, 8 });
-		TEST_COMPARE(tagOf(window, timer), QString("K2"));
+		TEST_COMPARE(tagOf(window, coil), QString("Q1"));
+		TEST_COMPARE(tagOf(window, timer), QString("K1"));
 		TEST_COMPARE(tagOf(window, lamp), QString("P1"));
 		TEST_ASSERT(renameInPanel(window, timer, QStringLiteral("T1")));
 		TEST_ASSERT(renameInPanel(window, lamp, QStringLiteral("H1")));
+		TEST_ASSERT(renameInPanel(window, coil, QStringLiteral("K1")));
 		TEST_COMPARE(tagOf(window, timer), QString("T1"));
 		TEST_COMPARE(tagOf(window, lamp), QString("H1"));
 

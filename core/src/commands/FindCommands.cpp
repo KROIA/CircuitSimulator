@@ -1,7 +1,9 @@
 // @file FindCommands.cpp
-// @brief query.find (T-087).
+// @brief query.find (T-087; labels and text graphics T-102), edit.replace (T-102).
 #include "FindCommands.h"
+#include "DeviceCommands.h"
 #include "commands/InstancePaths.h"
+#include <QRegularExpression>
 #include <QVariantList>
 #include <algorithm>
 #include <map>
@@ -135,6 +137,18 @@ namespace CircuitSimulator
 			return std::nullopt;
 		}
 
+		// The first text of a text shape in `shape` (itself or inside a group) that contains `text`; empty for none.
+		QString matchedText(const SymbolShape& shape, const QString& text)
+		{
+			if (shape.type == SymbolShape::Type::Text && !shape.text.isEmpty() && matches(shape.text, text))
+				return shape.text;
+			if (shape.type == SymbolShape::Type::Group)
+				for (const SymbolShape& inner : shape.shapes)
+					if (const QString found = matchedText(inner, text); !found.isEmpty())
+						return found;
+			return QString();
+		}
+
 		CommandResult find(CommandContext& context, const Args& args)
 		{
 			const Project& project = context.project;
@@ -178,10 +192,212 @@ namespace CircuitSimulator
 						first.insert(QStringLiteral("elements"), parts);
 						hits[seen->second] = first;
 					}
+					for (const Label& label : sheet.labels())
+						if (label.kind != Label::Kind::Unknown && matches(label.name, text))
+							hits.append(hit(QStringLiteral("label"), label.name, *block, sheet.id(), label.id(), places));
+					for (const Graphic& graphic : sheet.graphics())
+						if (const QString found = matchedText(graphic.shape, text); !found.isEmpty())
+							hits.append(hit(QStringLiteral("text"), found, *block, sheet.id(), graphic.id(), places));
 				}
 			}
 			CommandResult result;
 			result.data = hits;
+			return result;
+		}
+
+		CommandResult failure(Diagnostic::Source source, const QString& code, const QStringList& arguments)
+		{
+			Diagnostic diagnostic;
+			diagnostic.source = source;
+			diagnostic.code = code;
+			diagnostic.arguments = arguments;
+			CommandResult result;
+			result.ok = false;
+			result.diagnostics.push_back(diagnostic);
+			return result;
+		}
+
+		CommandResult badArgument(const QString& argument)
+		{
+			return failure(Diagnostic::Source::Command, QStringLiteral("command.badArgument"), { QStringLiteral("edit.replace"), argument });
+		}
+
+		bool isWordCharacter(QChar c)
+		{
+			return c.isLetterOrNumber() || c == QLatin1Char('_');
+		}
+
+		// How edit.replace matches and what it puts in.
+		struct Replacement
+		{
+			QString find;
+			QString with;
+			Qt::CaseSensitivity sensitivity = Qt::CaseInsensitive;
+			bool wholeWord = false;
+
+			// `text` with every match replaced, left to right, without overlaps; a whole-word match has no letter,
+			// digit or underscore right before or after it.
+			QString applied(const QString& text) const
+			{
+				QString out;
+				qsizetype from = 0;
+				for (qsizetype at = text.indexOf(find, 0, sensitivity); at >= 0; at = text.indexOf(find, from, sensitivity))
+				{
+					const qsizetype end = at + find.size();
+					if (wholeWord && ((at > 0 && isWordCharacter(text[at - 1])) || (end < text.size() && isWordCharacter(text[end]))))
+					{
+						out += text.mid(from, at + 1 - from);
+						from = at + 1;
+						continue;
+					}
+					out += text.mid(from, at - from) + with;
+					from = end;
+				}
+				return out + text.mid(from);
+			}
+
+			// Replaces in the text shapes of `shape` (itself and inside groups); true when one changed.
+			bool applyTo(SymbolShape& shape) const
+			{
+				bool changed = false;
+				if (shape.type == SymbolShape::Type::Text)
+				{
+					const QString text = applied(shape.text);
+					changed = text != shape.text;
+					shape.text = text;
+				}
+				else if (shape.type == SymbolShape::Type::Group)
+					for (SymbolShape& inner : shape.shapes)
+						changed = applyTo(inner) || changed;
+				return changed;
+			}
+		};
+
+		// The first text of a text shape in `shape` (itself or inside a group); empty for none.
+		QString firstText(const SymbolShape& shape)
+		{
+			if (shape.type == SymbolShape::Type::Text)
+				return shape.text;
+			if (shape.type == SymbolShape::Type::Group)
+				for (const SymbolShape& inner : shape.shapes)
+					if (const QString found = firstText(inner); !found.isEmpty())
+						return found;
+			return QString();
+		}
+
+		QVariantMap replacedHit(const QString& kind, const QString& text, const QUuid& block, Id sheet, Id element)
+		{
+			return QVariantMap{ { QStringLiteral("kind"), kind },
+								{ QStringLiteral("text"), text },
+								{ QStringLiteral("definition"), block.toString(QUuid::WithoutBraces) },
+								{ QStringLiteral("sheet"), qulonglong(sheet) },
+								{ QStringLiteral("element"), qulonglong(element) } };
+		}
+
+		// The sheet of the first part (in sheet order) bound to `device`; 0 when it has none.
+		Id sheetOfDevice(const Definition& block, Id device)
+		{
+			for (const Sheet& sheet : block.sheets())
+				for (const Instance& instance : sheet.instances())
+					if (instance.device() == device)
+						return sheet.id();
+			return 0;
+		}
+
+		CommandResult replace(CommandContext& context, const Args& args)
+		{
+			Replacement replacement;
+			replacement.find = args.value(QStringLiteral("find")).toString();
+			replacement.with = args.value(QStringLiteral("replace")).toString();
+			replacement.sensitivity = args.value(QStringLiteral("caseSensitive")).toBool() ? Qt::CaseSensitive : Qt::CaseInsensitive;
+			replacement.wholeWord = args.value(QStringLiteral("wholeWord")).toBool();
+			if (replacement.find.isEmpty())
+				return badArgument(QStringLiteral("find"));
+			if (std::any_of(replacement.with.begin(), replacement.with.end(), [](QChar c) { return c.category() == QChar::Other_Control; }))
+				return badArgument(QStringLiteral("replace"));
+			std::set<QString> scopes;
+			const QString scopeText = args.value(QStringLiteral("scopes"), QStringLiteral("tags, labels, texts")).toString();
+			for (const QString& scope : scopeText.split(QRegularExpression(QStringLiteral("[,;\\s]+")), Qt::SkipEmptyParts))
+			{
+				if (scope != QLatin1String("tags") && scope != QLatin1String("labels") && scope != QLatin1String("texts"))
+					return badArgument(QStringLiteral("scopes"));
+				scopes.insert(scope);
+			}
+			if (scopes.empty())
+				return badArgument(QStringLiteral("scopes"));
+
+			Transaction transaction(context.project, QStringLiteral("edit.replace"));
+			QVariantList replaced;
+			std::vector<Diagnostic> notes;
+			for (const Definition* block : blocksOf(context.project))
+			{
+				if (block->readOnly() || block->locked)
+					continue;	// a library block cannot change; a locked one cannot be opened (T-085)
+				const QUuid id = block->id();
+				if (scopes.count(QStringLiteral("tags")))
+				{
+					std::map<Id, QString> tags;	// device -> new tag
+					for (const Device& device : block->devices())
+						if (const QString tag = replacement.applied(device.tag); tag != device.tag)
+						{
+							if (tag.isEmpty())
+								return badArgument(QStringLiteral("replace"));
+							tags.emplace(device.id(), tag);
+						}
+					for (const auto& [device, tag] : tags)
+						for (const Device& other : block->devices())
+						{
+							const auto renamed = tags.find(other.id());
+							const QString otherTag = renamed != tags.end() ? renamed->second : other.tag;
+							if (other.id() != device && otherTag.compare(tag, Qt::CaseInsensitive) == 0)
+								return failure(Diagnostic::Source::Edit, QStringLiteral("edit.duplicateTag"), { tag });
+						}
+					for (const auto& [device, tag] : tags)
+					{
+						transaction.edit(id)->device(device)->tag = tag;
+						replaced.append(replacedHit(QStringLiteral("tag"), tag, id, sheetOfDevice(*block, device), device));
+						if (const std::optional<Diagnostic> note = unusualTag(id, device, tag))
+							notes.push_back(*note);
+					}
+				}
+				for (const Sheet& sheet : block->sheets())
+				{
+					if (scopes.count(QStringLiteral("labels")))
+						for (const Label& label : sheet.labels())
+						{
+							if (label.kind == Label::Kind::Unknown)
+								continue;
+							const QString name = replacement.applied(label.name).trimmed();
+							if (name == label.name)
+								continue;
+							if (name.isEmpty())
+								return failure(Diagnostic::Source::Edit, QStringLiteral("edit.badLabelName"), { name });
+							transaction.edit(id)->label(label.id())->name = name;
+							replaced.append(replacedHit(QStringLiteral("label"), name, id, sheet.id(), label.id()));
+						}
+					if (scopes.count(QStringLiteral("texts")))
+						for (const Graphic& graphic : sheet.graphics())
+						{
+							SymbolShape shape = graphic.shape;
+							if (!replacement.applyTo(shape))
+								continue;
+							transaction.edit(id)->graphic(graphic.id())->shape = shape;
+							replaced.append(replacedHit(QStringLiteral("text"), firstText(shape), id, sheet.id(), graphic.id()));
+						}
+				}
+			}
+			CommitResult commit = transaction.commit();
+			CommandResult result;
+			if (!commit.errors.empty())
+			{
+				result.ok = false;
+				result.diagnostics = std::move(commit.errors);
+				return result;
+			}
+			result.data = replaced;
+			result.diagnostics = std::move(notes);
+			result.changes = std::move(commit.changes);
+			result.project = std::move(commit.project);
 			return result;
 		}
 	}
@@ -189,9 +405,19 @@ namespace CircuitSimulator
 	void addFindCommands(CommandRegistry& registry)
 	{
 		registry.add({ QStringLiteral("query.find"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Finds text in tags, notations, definition names and sheet names of all blocks, ignoring case.")),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Finds text in tags, notations, definition names, sheet names, labels and text graphics of all blocks, ignoring case.")),
 					   { { QStringLiteral("text"), ArgumentInfo::Type::Text, true, QStringLiteral("the text to find, a case-insensitive substring") } },
 					   CommandFlag::EditMode | CommandFlag::SimulationMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Find Text")), {}, {} },
 					 {}, find);
+
+		registry.add({ QStringLiteral("edit.replace"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Replaces text in device tags, labels and text graphics of all editable blocks in one step.")),
+					   { { QStringLiteral("find"), ArgumentInfo::Type::Text, true, QStringLiteral("the text to replace, not empty") },
+						 { QStringLiteral("replace"), ArgumentInfo::Type::Text, true, QStringLiteral("the new text, may be empty") },
+						 { QStringLiteral("scopes"), ArgumentInfo::Type::Text, false, QStringLiteral("tags, labels, texts (comma-separated); default all") },
+						 { QStringLiteral("caseSensitive"), ArgumentInfo::Type::Bool, false, QStringLiteral("default false") },
+						 { QStringLiteral("wholeWord"), ArgumentInfo::Type::Bool, false, QStringLiteral("default false") } },
+					   CommandFlag::EditMode | CommandFlag::ChangesDocument, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Replace Text")), {}, {} },
+					 {}, replace);
 	}
 }

@@ -134,6 +134,8 @@ namespace CircuitSimulator
 			{ "edit.badLabelName", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A label needs a name.") },	// T-099
 			{ "edit.badShape", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The graphic is not valid (at \"%1\").") },
 			{ "edit.unsupportedLabel", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The label %1 is of the unknown kind \"%2\" and cannot be edited.") },
+			{ "edit.unusualTag", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The device tag %1 does not follow IEC 81346-2 (one to three class letters and a number, e.g. Q1).") },	// T-102
+			{ "edit.duplicateTag", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The device tag %1 would be used twice in one block; nothing was replaced.") },	// T-102
 			{ "file.noPath", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The project has no file name yet; use Save As.") },
 			{ "file.notImage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an image.") },
 			{ "file.tooLarge", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is too large (the limit is %2).") },
