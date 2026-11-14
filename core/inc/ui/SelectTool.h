@@ -42,7 +42,8 @@ namespace CircuitSimulator
 	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field). On a
 	//   block instance the view pushes into it instead (SheetView::openInstance, T-075): the block's definition,
 	//   shared by all its instances, is edited there.
-	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse.
+	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse. On a block instance it also
+	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096).
 	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a
 	// block instance, SheetView). The keys of edit.rotate (R), edit.mirror
 	// (Shift+M) and edit.delete (Del) trigger these actions when the window's shortcuts did not take the key first.
@@ -105,6 +106,8 @@ namespace CircuitSimulator
 		std::vector<Id> selection() const;
 		void select(std::vector<Id> ids);
 		void openMenu(SheetView& view, const QPointF& viewport);
+		// Adds Lock or Unlock (sheet.menu.lock / sheet.menu.unlock) when `hit` is an instance of a block in `block`.
+		void addLockAction(QMenu& menu, const Definition* block, Id hit);
 		void setState(SheetView& view, State state);
 		// The wire vertex at a viewport point, unless a part's box is there.
 		std::optional<WireVertexHit> vertexAt(const SheetView& view, const QPointF& viewport) const;

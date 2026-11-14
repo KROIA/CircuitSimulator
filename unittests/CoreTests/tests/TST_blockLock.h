@@ -97,6 +97,8 @@ public:
 		ADD_TEST(TST_blockLock::lockedNestedSimulatesSame);
 		ADD_TEST(TST_blockLock::lockUnlockUndo);
 		ADD_TEST(TST_blockLock::copyPasteAndExportKeepLock);
+		ADD_TEST(TST_blockLock::defaultIsSelectedBlockInstance);
+		ADD_TEST(TST_blockLock::recursiveLockOneStep);
 	}
 
 private:
@@ -321,6 +323,116 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("edit.paste"), { { "fragment", fragmentText }, { "at", QVariantList{ 10, 10 } } }).ok);
 		const Definition* pasted = session.context().project.definition(lightId());
 		TEST_ASSERT(pasted && pasted->locked && !pasted->sheets().empty());
+	}
+
+	// T-096: without `definition`, block.lock and block.unlock take the block of the single selected instance; with a
+	// part, several or no instances selected, the current block.
+	TEST_FUNCTION(defaultIsSelectedBlockInstance)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace CommandTestHelpers;
+		using namespace BlockLockTestHelpers;
+
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", LibraryTestHelpers::kNestedPath }, { "untitled", true } }).ok);
+		const Project& project = session.context().project;
+		const Id a1 = rootInstance(project, QStringLiteral("A1"));
+		const Id a2 = rootInstance(project, QStringLiteral("A2"));
+		const Id s1 = rootInstance(project, QStringLiteral("S1"));
+		TEST_ASSERT(a1 != 0 && a2 != 0 && s1 != 0);
+
+		session.setSelection({ a1 });
+		TEST_ASSERT(session.run(QStringLiteral("block.lock")).ok);
+		TEST_ASSERT(project.definition(lightId())->locked && !project.definition(stageId())->locked);
+		session.setSelection({ a1 });
+		TEST_ASSERT(session.run(QStringLiteral("block.unlock")).ok);
+		TEST_ASSERT(!project.definition(lightId())->locked);
+
+		// The current block is the root: a part, two instances or nothing selected falls back to it (refused).
+		for (const std::vector<Id>& selection : { std::vector<Id>{ s1 }, std::vector<Id>{ a1, a2 }, std::vector<Id>{} })
+		{
+			session.setSelection(selection);
+			TEST_COMPARE(firstCode(session.run(QStringLiteral("block.lock"))), QString("edit.rootDefinition"));
+		}
+
+		// Inside A1 with A3 selected: the Timer stage, not the shown Delayed light.
+		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "path", "A1" } }).ok);
+		const Definition* light = project.definition(lightId());
+		Id a3 = 0;
+		for (const Sheet& sheet : light->sheets())
+			for (const Instance& instance : sheet.instances())
+				if (instance.definition == stageId())
+					a3 = instance.id();
+		TEST_ASSERT(a3 != 0);
+		session.setSelection({ a3 });
+		TEST_ASSERT(session.run(QStringLiteral("block.lock")).ok);
+		TEST_ASSERT(project.definition(stageId())->locked && !project.definition(lightId())->locked);
+		session.setSelection({});
+		TEST_ASSERT(session.run(QStringLiteral("block.lock")).ok);
+		TEST_ASSERT(project.definition(lightId())->locked);
+	}
+
+	// T-096: block.lock {recursive: true} locks a three-level nest (Delayed light > Timer stage > Inner) in one undo step;
+	// a library part inside is not touched; undo unlocks all three. block.unlock {recursive: true} likewise.
+	TEST_FUNCTION(recursiveLockOneStep)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace CommandTestHelpers;
+		using namespace BlockLockTestHelpers;
+
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", LibraryTestHelpers::kNestedPath }, { "untitled", true } }).ok);
+		const Project& project = session.context().project;
+
+		// A third level: the timer T1 (all its parts) in the Timer stage becomes a block "Inner".
+		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "path", "A1/A3" } }).ok);
+		const Definition* stage = project.definition(stageId());
+		TEST_ASSERT(stage != nullptr);
+		if (!stage)
+			return;
+		QVariantList timer;	// every part of the device T1
+		for (const Sheet& sheet : stage->sheets())
+			for (const Instance& instance : sheet.instances())
+				if (const Device* device = stage->device(instance.device()); device && device->tag == QLatin1String("T1"))
+					timer.append(qulonglong(instance.id()));
+		TEST_ASSERT(!timer.isEmpty());
+		const CommandResult made = session.run(QStringLiteral("block.fromSelection"), { { "elements", timer }, { "name", "Inner" } });
+		TEST_ASSERT_M(made.ok, firstCode(made).toStdString());
+		const QUuid inner(made.data.toMap().value("definition").toString());
+		TEST_ASSERT(project.definition(inner) != nullptr);
+		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", text(project.root) } }).ok);
+
+		const QByteArray before = writeProject(project);
+		const auto lockedCount = [&project, &inner]() {
+			int count = 0;
+			for (const QUuid& id : { lightId(), stageId(), inner })
+				count += project.definition(id) && project.definition(id)->locked ? 1 : 0;
+			return count;
+		};
+		const int steps = session.undoStack().count();
+		TEST_ASSERT(session.run(QStringLiteral("block.lock"), { { "definition", "Delayed light" }, { "recursive", true } }).ok);
+		TEST_COMPARE(lockedCount(), 3);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		for (const auto& [id, definition] : project.definitions())
+			if (definition.readOnly())
+				TEST_ASSERT(!definition.locked);
+		TEST_ASSERT(session.run(QStringLiteral("block.lock"), { { "definition", "Delayed light" }, { "recursive", true } }).ok);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);	// nothing left to lock: no step
+
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_COMPARE(lockedCount(), 0);
+		TEST_ASSERT(writeProject(project) == before);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_COMPARE(lockedCount(), 3);
+
+		// Without recursive only the named block; recursive unlock takes the rest along in one step.
+		TEST_ASSERT(session.run(QStringLiteral("block.unlock"), { { "definition", "Delayed light" } }).ok);
+		TEST_COMPARE(lockedCount(), 2);
+		TEST_ASSERT(session.run(QStringLiteral("block.unlock"), { { "definition", "Delayed light" }, { "recursive", true } }).ok);
+		TEST_COMPARE(lockedCount(), 0);
+		TEST_COMPARE(session.undoStack().count(), steps + 3);
 	}
 };
 

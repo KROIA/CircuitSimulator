@@ -22,10 +22,12 @@ namespace CircuitSimulator
 	//     embedded from the same origin library at a lower revision is replaced whole (content, revision, change notes,
 	//     lock) with the library's revision as origin; others stay (a local copy, one already up to date). Instances,
 	//     wires and their parameter values stay as they are: a value whose key the new revision no longer declares
-	//     stays as an orphan (erc.orphanedParameterValue). Definitions the old revision placed and the new one does not
-	//     stay in the project. A location the update removed (sheet, viewed instance) falls back to the block's first
-	//     sheet, or to the root; the selection inside an updated block is cleared. Nothing outdated: no step, empty
-	//     list. Refused: edit.unknownDefinition (the text), library.upToDate (id, English name) for a named definition
+	//     stays as an orphan (erc.orphanedParameterValue). A definition the old revision placed, directly or nested,
+	//     that is embedded from the same library and that no definition of the project places after the update is
+	//     removed in the same step (T-096; undo puts it back); one being updated, an authored one and one still placed
+	//     stay. A location the update removed (sheet, viewed instance, shown block) falls back to the block's first
+	//     sheet, or to the root (the selection is cleared); the selection inside an updated block is cleared. Nothing
+	//     outdated: no step, empty list. The returned list holds no removed ids. Refused: edit.unknownDefinition (the text), library.upToDate (id, English name) for a named definition
 	//     that is not outdated.
 	void addLibraryUpdateCommands(CommandRegistry& registry);
 }

@@ -52,6 +52,7 @@ public:
 		ADD_TEST(TST_commands::cliSample);
 		ADD_TEST(TST_commands::notationArgumentsAndRefusals);
 		ADD_TEST(TST_commands::valueTextRoundsNoise);
+		ADD_TEST(TST_commands::diagnosticLineLocations);
 	}
 
 private:
@@ -271,6 +272,47 @@ private:
 		TEST_COMPARE(valueText(SignalValue(24.0)), QString("24"));
 		TEST_COMPARE(valueText(SignalValue(0.123456789)), QString("0.123457"));
 		TEST_COMPARE(valueText(SignalValue(true)), QString("true"));
+	}
+
+	// diagnosticLine (T-096): a location is the holding block instance's path and the element; a compile or ERC path
+	// ends with the element, which is not repeated; element 0 is left out unless nothing else is there.
+	TEST_FUNCTION(diagnosticLineLocations)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		struct Row
+		{
+			Diagnostic::Source source;
+			Id element;
+			std::vector<Id> path;
+			const char* expected;
+		};
+		const Row rows[] = {
+			{ Diagnostic::Source::Erc, 9, { 9 }, "warning erc.x at #9" },
+			{ Diagnostic::Source::Erc, 9, { 4, 7, 9 }, "warning erc.x at 4/7/#9" },
+			{ Diagnostic::Source::Compile, 9, {}, "warning erc.x at #9" },
+			{ Diagnostic::Source::Compile, 0, { 4, 7 }, "warning erc.x at 4/7" },
+			{ Diagnostic::Source::Erc, 0, {}, "warning erc.x at #0" },
+			{ Diagnostic::Source::Runtime, 9, { 4, 7 }, "warning erc.x at 4/7/#9 t=0.000" },
+			{ Diagnostic::Source::Runtime, 7, { 4, 7 }, "warning erc.x at 4/7/#7 t=0.000" },	// a runtime path holds the block only
+		};
+		for (const Row& row : rows)
+		{
+			Diagnostic diagnostic;
+			diagnostic.severity = Diagnostic::Severity::Warning;
+			diagnostic.code = QStringLiteral("erc.x");
+			diagnostic.source = row.source;
+			diagnostic.locations.push_back({ QUuid(), row.element, row.path });
+			TEST_COMPARE(diagnosticLine(diagnostic), QString(row.expected));
+		}
+		Diagnostic two;
+		two.code = QStringLiteral("compile.y");
+		two.source = Diagnostic::Source::Compile;
+		two.arguments = QStringList{ "a", "b" };
+		two.locations.push_back({ QUuid(), 3, { 1, 3 } });
+		two.locations.push_back({ QUuid(), 5, { 5 } });
+		TEST_COMPARE(diagnosticLine(two), QString("error compile.y (a, b) at 1/#3 #5"));
 	}
 
 	TEST_FUNCTION(cliSample)

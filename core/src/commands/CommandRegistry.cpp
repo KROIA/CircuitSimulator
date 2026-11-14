@@ -155,10 +155,17 @@ namespace CircuitSimulator
 			line += QStringLiteral(" at");
 			for (const Diagnostic::Location& location : diagnostic.locations)
 			{
-				line += ' ';
-				for (Id instance : location.instancePath)
-					line += QString::number(instance) + '/';
-				line += '#' + QString::number(location.element);
+				// The path of the block instance holding the element, then the element: a compile or ERC path ends with
+				// the element itself (Diagnostic::Location), which is not repeated ("4/7/#9", not "4/7/9/#9").
+				std::vector<Id> path = location.instancePath;
+				if (diagnostic.source != Diagnostic::Source::Runtime && !path.empty() && path.back() == location.element)
+					path.pop_back();
+				QStringList steps;
+				for (Id instance : path)
+					steps.append(QString::number(instance));
+				if (location.element != 0 || steps.isEmpty())
+					steps.append('#' + QString::number(location.element));
+				line += ' ' + steps.join('/');
 			}
 		}
 		if (diagnostic.source == Diagnostic::Source::Runtime)

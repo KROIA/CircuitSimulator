@@ -1,6 +1,7 @@
 // @file SelectTool.cpp
 // @brief SelectTool: click, Ctrl+click and rubber-band selection, drag to move (one edit.move) with a preview of the
-// result, drag a wire vertex (one edit.moveWireVertex), pan on empty space, the context menu and the edit keys.
+// result, drag a wire vertex (one edit.moveWireVertex), pan on empty space, the context menu (with Lock or Unlock on a
+// block instance, T-096) and the edit keys.
 #include "ui/SelectTool.h"
 #include "edit/Operations.h"
 #include "edit/Transaction.h"
@@ -521,7 +522,40 @@ namespace CircuitSimulator
 		const QStringList& ids = hit == 0 ? kEmptyMenu : block && block->wire(hit) ? kWireMenu : kPartMenu;
 		QMenu* menu = m_hub.createMenu(ids, &view);
 		menu->setObjectName(QString::fromLatin1(kMenuName));
+		addLockAction(*menu, block, hit);
 		return menu;
+	}
+
+	// Lock or Unlock (T-096), whichever changes the block the clicked instance places; after block.dissolve. Disabled for
+	// a library (read-only) block and while the command is disabled. The action keeps the id, not the instance.
+	void SelectTool::addLockAction(QMenu& menu, const Definition* block, Id hit)
+	{
+		ProjectSession& session = m_hub.session();
+		const Instance* instance = block ? block->instance(hit) : nullptr;
+		const Definition* placed = instance ? session.context().project.definition(instance->definition) : nullptr;
+		if (!placed || placed->kind() != Definition::Kind::Block)
+			return;
+		const bool unlock = placed->locked;
+		const QString command = unlock ? QStringLiteral("block.unlock") : QStringLiteral("block.lock");
+		const QString text = unlock ? QCoreApplication::translate("CircuitSimulator::SelectTool", "Unlock")
+									: QCoreApplication::translate("CircuitSimulator::SelectTool", "Lock");
+		QAction* lock = new QAction(ActionHub::iconFor(QStringLiteral(":/icons/commands/block.lock.svg")), text, &menu);
+		lock->setObjectName(unlock ? QStringLiteral("sheet.menu.unlock") : QStringLiteral("sheet.menu.lock"));
+		lock->setEnabled(!placed->readOnly() && session.isEnabled(command));
+		const QString definition = placed->id().toString(QUuid::WithoutBraces);
+		QObject::connect(lock, &QAction::triggered, &menu, [this, command, definition]() { m_hub.run(command, { { QStringLiteral("definition"), definition } }); });
+
+		// After block.dissolve (before the separator that follows it), else at the end.
+		const QList<QAction*> actions = menu.actions();
+		const qsizetype dissolve = actions.indexOf(m_hub.action(QStringLiteral("block.dissolve")));
+		if (dissolve >= 0 && dissolve + 1 < actions.size())
+			menu.insertAction(actions[dissolve + 1], lock);
+		else
+		{
+			if (!actions.isEmpty() && !actions.back()->isSeparator())
+				menu.addSeparator();
+			menu.addAction(lock);
+		}
 	}
 
 	void SelectTool::openMenu(SheetView& view, const QPointF& viewport)

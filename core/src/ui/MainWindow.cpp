@@ -609,7 +609,10 @@ namespace CircuitSimulator
 			const Definition* block = m_view ? m_session->context().project.definition(m_view->block()) : nullptr;
 			return block && block->locked;
 		});
-		m_hub->setHandler(QStringLiteral("block.lock"), [this](bool locked) { m_hub->run(locked ? QStringLiteral("block.lock") : QStringLiteral("block.unlock")); });
+		m_hub->setHandler(QStringLiteral("block.lock"), [this](bool locked) {
+			const QString block = (m_view ? m_view->block() : m_session->context().block).toString(QUuid::WithoutBraces);	// not the selected instance's (T-096)
+			m_hub->run(locked ? QStringLiteral("block.lock") : QStringLiteral("block.unlock"), { { QStringLiteral("definition"), block } });
+		});
 	}
 
 	void MainWindow::updateBlockTab()
