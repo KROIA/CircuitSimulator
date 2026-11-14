@@ -51,7 +51,8 @@ namespace CircuitSimulator
 	// definition and selects its first where-used row), Lock or Unlock (I-011; one of the two, by the block's state:
 	// block.lock or block.unlock {definition} for a block definition or where-used row; disabled for the root, a library
 	// definition (read-only) and any other item), Make Local Copy (definition.makeLocal {definition}; enabled
-	// for a block or part with a library origin once that command is registered, T-082), New Bus Type and Edit Bus Type
+	// for a block or part with a library origin, or a where-used row of such a block (T-097), once that command is
+	// registered, T-082), New Bus Type and Edit Bus Type
 	// (busTypeDialog(): bus.define or bus.edit). Disabled entries are shown disabled. Commands run through the action
 	// hub, so a failure goes to the Messages panel.
 	// Object names: "project", the tree "project.tree"; the dock (addDock) "dock.project". Items carry kKindRole (Kind),
@@ -93,7 +94,8 @@ namespace CircuitSimulator
 		~ProjectNavigator() override;
 
 		// Creates the dock "dock.project" with a navigator for `window` (opening through MainWindow::showLocation),
-		// tabbed with `tabWith` (the Library dock), hidden like the other panels at start.
+		// tabbed with `tabWith` (the Library dock), hidden like the other panels at start. Registers bus.types (edit
+		// mode, a project open; Insert > Bus Types, "ribbon.bus.types", T-097), which runs showBusTypes().
 		static ProjectNavigator* addDock(MainWindow& window, QDockWidget& tabWith);
 
 		// Shows a location in a view (MainWindow::showLocation); without it open() does nothing.
@@ -114,6 +116,9 @@ namespace CircuitSimulator
 		// for a new one when `id` is empty; OK runs bus.edit or bus.define and lists the bus type. Null when there is no
 		// such bus type or no session. The dialog deletes itself when closed.
 		BusTypeDialog* busTypeDialog(const QString& id = QString());
+		// Shows and raises the panel's dock, expands the Bus types section and makes it current; when the project has
+		// no bus type yet, opens busTypeDialog() for a new one and returns it (else null).
+		BusTypeDialog* showBusTypes();
 
 		// The shown name of a definition: its name in `language`; for an unknown kind the `name` of its raw JSON
 		// (localized text or plain text), else "Unsupported (<kind>)".

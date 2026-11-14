@@ -278,6 +278,26 @@
         <translation>Nach unten verschieben</translation>
     </message>
     <message>
+        <source>Value</source>
+        <translation>Wert</translation>
+    </message>
+    <message>
+        <source>Add Choice</source>
+        <translation>Auswahlwert hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Choice</source>
+        <translation>Auswahlwert entfernen</translation>
+    </message>
+    <message>
+        <source>Choices of %1 (suggested values):</source>
+        <translation>Auswahlwerte von %1 (Vorschlagswerte):</translation>
+    </message>
+    <message>
+        <source>Choices: select a parameter.</source>
+        <translation>Auswahlwerte: einen Parameter auswählen.</translation>
+    </message>
+    <message>
         <source>Number</source>
         <translation>Zahl</translation>
     </message>
@@ -320,6 +340,18 @@
     <message>
         <source>%1: the bound &quot;%2&quot; is not a number.</source>
         <translation>%1: Die Grenze &quot;%2&quot; ist keine Zahl.</translation>
+    </message>
+    <message>
+        <source>%1: the choice &quot;%2&quot; is not a number.</source>
+        <translation>%1: Der Auswahlwert &quot;%2&quot; ist keine Zahl.</translation>
+    </message>
+    <message>
+        <source>%1: a choice of a boolean is true or false.</source>
+        <translation>%1: Ein Auswahlwert eines Wahrheitswerts ist true oder false.</translation>
+    </message>
+    <message>
+        <source>%1: the choice &quot;%2&quot; is a formula; a choice is a value.</source>
+        <translation>%1: Der Auswahlwert &quot;%2&quot; ist eine Formel; ein Auswahlwert ist ein Wert.</translation>
     </message>
     <message>
         <source>The parameters were not saved.</source>
@@ -719,6 +751,10 @@
         <translation>Block</translation>
     </message>
     <message>
+        <source>Bus</source>
+        <translation>Bus</translation>
+    </message>
+    <message>
         <source>View</source>
         <translation>Ansicht</translation>
     </message>
@@ -1107,6 +1143,10 @@
     <message>
         <source>%1 is the open project; choose another file as the library.</source>
         <translation>%1 ist das geöffnete Projekt; wählen Sie eine andere Datei als Bibliothek.</translation>
+    </message>
+    <message>
+        <source>The library %1 could not be read: %2</source>
+        <translation>Die Bibliothek %1 konnte nicht gelesen werden: %2</translation>
     </message>
     <message>
         <source>%2 is up to date: its library offers no newer revision.</source>
@@ -2877,6 +2917,14 @@
     <message>
         <source>Set Device Aspects</source>
         <translation>Kennzeichen des Betriebsmittels setzen</translation>
+    </message>
+    <message>
+        <source>Shows the bus types in the Project panel; opens the dialog for a new one when the project has none.</source>
+        <translation>Zeigt die Bustypen im Bereich Projekt; hat das Projekt keine, öffnet sich der Dialog für einen neuen.</translation>
+    </message>
+    <message>
+        <source>Bus Types</source>
+        <translation>Bustypen</translation>
     </message>
 </context>
 <context>

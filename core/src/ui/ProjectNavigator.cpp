@@ -12,6 +12,7 @@
 #include <QHeaderView>
 #include <QJsonObject>
 #include <QMenu>
+#include <QPointer>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -130,7 +131,37 @@ namespace CircuitSimulator
 		window.addDockWidget(Qt::LeftDockWidgetArea, dock);
 		window.tabifyDockWidget(&tabWith, dock);
 		dock->hide();	// like the other panels at start
+
+		// Insert > Bus Types (T-097): the panel's Bus types section, and the dialog for a first bus type.
+		const QPointer<ProjectNavigator> shown(navigator);
+		window.session().registry().add(
+			{ QStringLiteral("bus.types"),
+			  QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the bus types in the Project panel; opens the dialog for a new one when the project has none.")),
+			  {}, CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Bus Types")), {}, QStringLiteral(":/icons/commands/bus.types.svg") },
+			[](const CommandContext& context) { return !context.project.root.isNull(); },
+			[shown](CommandContext&, const QVariantMap&) {
+				if (shown)
+					shown->showBusTypes();
+				return CommandResult();
+			});
 		return navigator;
+	}
+
+	BusTypeDialog* ProjectNavigator::showBusTypes()
+	{
+		if (QDockWidget* dock = qobject_cast<QDockWidget*>(parentWidget()))
+		{
+			dock->show();
+			dock->raise();
+		}
+		refresh();
+		QTreeWidgetItem* busTypes = section(Section::BusTypes);
+		if (!busTypes)
+			return nullptr;
+		busTypes->setExpanded(true);
+		m_tree->setCurrentItem(busTypes);
+		m_tree->scrollToItem(busTypes);
+		return busTypes->childCount() == 0 ? busTypeDialog() : nullptr;
 	}
 
 	QString ProjectNavigator::definitionName(const Definition& definition, const QString& language)
@@ -684,12 +715,15 @@ namespace CircuitSimulator
 			&& current->isEnabled(lockCommand);
 		QAction* lock = add(unlock ? QStringLiteral("unlock") : QStringLiteral("lock"), unlock ? tr("Unlock") : tr("Lock"), canLock);
 		connect(lock, &QAction::triggered, this, [this, lockId, lockCommand]() { m_hub->run(lockCommand, { { "definition", lockId } }); });
-		// Make Local Copy comes with T-082: enabled once its command is registered, for a definition from a library.
+		// Make Local Copy comes with T-082: enabled once its command is registered, for a definition from a library
+		// (a block, a part, or the block of a where-used row, T-097).
 		const QString makeLocalId = QString::fromLatin1(kMakeLocalCommand);
-		const bool canMakeLocal = definition && !root && !definition->origin.empty() && current->registry().info(makeLocalId)
+		const Definition* local = kind == Kind::WhereUsed ? lockable : definition;
+		const QString localId = kind == Kind::WhereUsed ? lockId : id;
+		const bool canMakeLocal = local && local->id() != project.root && local->readOnly() && current->registry().info(makeLocalId)
 			&& current->isEnabled(makeLocalId);
 		QAction* makeLocal = add(QStringLiteral("makeLocal"), tr("Make Local Copy"), canMakeLocal);
-		connect(makeLocal, &QAction::triggered, this, [this, id, makeLocalId]() { m_hub->run(makeLocalId, { { "definition", id } }); });
+		connect(makeLocal, &QAction::triggered, this, [this, localId, makeLocalId]() { m_hub->run(makeLocalId, { { "definition", localId } }); });
 		menu->addSeparator();
 		QAction* newBus = add(QStringLiteral("newBusType"), tr("New Bus Type..."), current->isEnabled(QStringLiteral("bus.define")));
 		connect(newBus, &QAction::triggered, this, [this]() { busTypeDialog(); });

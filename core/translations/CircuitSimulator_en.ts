@@ -278,6 +278,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Choice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Choice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choices of %1 (suggested values):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choices: select a parameter.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Number</source>
         <translation type="unfinished"></translation>
     </message>
@@ -319,6 +339,18 @@
     </message>
     <message>
         <source>%1: the bound &quot;%2&quot; is not a number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the choice &quot;%2&quot; is not a number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: a choice of a boolean is true or false.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the choice &quot;%2&quot; is a formula; a choice is a value.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -719,6 +751,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bus</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>View</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1106,6 +1142,10 @@
     </message>
     <message>
         <source>%1 is the open project; choose another file as the library.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The library %1 could not be read: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2876,6 +2916,14 @@
     </message>
     <message>
         <source>Set Device Aspects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the bus types in the Project panel; opens the dialog for a new one when the project has none.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus Types</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

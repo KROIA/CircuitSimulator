@@ -232,6 +232,17 @@ namespace CircuitSimulator
 		delete libraryDock->widget();
 		m_library = new LibraryPanel(*m_hub, libraryDock);
 		libraryDock->setWidget(m_library);
+		// Library files that fail to load (T-097): library.unreadable warnings in the Messages panel.
+		const auto reportUnreadable = [this](const std::vector<Diagnostic>& diagnostics) {
+			if (diagnostics.empty())
+				return;
+			CommandResult result;
+			result.ok = false;
+			result.diagnostics = diagnostics;
+			m_messages->addFailure(QString(), result);
+		};
+		reportUnreadable(m_library->unreadable());	// the load while the panel was made
+		connect(m_library, &LibraryPanel::librariesUnreadable, this, reportUnreadable);
 		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the Library (T-074)
 		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
 		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
@@ -823,6 +834,7 @@ namespace CircuitSimulator
 		for (const auto& port : ports)
 			(new RibbonButton(port.second, blocks))->setObjectName(QStringLiteral("ribbon.") + port.second->objectName());
 		addButtons(new RibbonButtonGroup(tr("Sheet"), m_insertTab), { "sheet.add" });
+		addButtons(new RibbonButtonGroup(tr("Bus"), m_insertTab), { "bus.types" });	// T-097: Project panel, Bus types
 
 		RibbonTab* view = addTab(QStringLiteral("view"), tr("View"));
 		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.zoomIn", "view.zoomOut" });

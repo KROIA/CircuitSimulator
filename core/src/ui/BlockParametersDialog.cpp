@@ -20,6 +20,10 @@ namespace CircuitSimulator
 	namespace
 	{
 		const int kOriginalKeyRole = Qt::UserRole;	// on the key item: the key the row was loaded with; empty for a new row
+		// On the key item: the row's choices, a QVariantList of {value: text as shown, label: {language: text}} (T-097).
+		const int kChoicesRole = Qt::UserRole + 1;
+		// On a choice's value item: its label in every language (the ones not shown stay).
+		const int kChoiceLabelRole = Qt::UserRole;
 
 		const BlockParametersDialog::Column kTextColumns[] = { BlockParametersDialog::KeyColumn,	 BlockParametersDialog::LabelEnColumn,
 															   BlockParametersDialog::LabelDeColumn, BlockParametersDialog::UnitColumn,
@@ -84,6 +88,7 @@ namespace CircuitSimulator
 		{
 			QStringList texts;	// kTextColumns
 			QString originalKey;
+			QVariant choices;
 			QString type;
 			QString exposure;
 			bool tunable = false;
@@ -146,9 +151,59 @@ namespace CircuitSimulator
 				selected.insert(m_table->currentRow());
 			for (const int row : selected)
 				m_table->removeRow(row);
+			loadChoices(m_table->currentRow());
 		});
 		connect(made.at(QStringLiteral("up")), &QPushButton::clicked, this, [this]() { moveRow(-1); });
 		connect(made.at(QStringLiteral("down")), &QPushButton::clicked, this, [this]() { moveRow(1); });
+
+		// The choices of the current row (T-097): value, label EN, label DE.
+		m_choicesTitle = new QLabel(this);
+		m_choicesTitle->setObjectName(QStringLiteral("blockParameters.choices.title"));
+		layout->addWidget(m_choicesTitle);
+		m_choices = new QTableWidget(0, ChoiceColumnCount, this);
+		m_choices->setObjectName(QStringLiteral("blockParameters.choices"));
+		m_choices->setHorizontalHeaderLabels({ tr("Value"), tr("Label (EN)"), tr("Label (DE)") });
+		m_choices->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+		m_choices->verticalHeader()->setVisible(false);
+		m_choices->setSelectionBehavior(QAbstractItemView::SelectRows);
+		m_choices->setMaximumHeight(140);
+		layout->addWidget(m_choices);
+		QHBoxLayout* choiceRows = new QHBoxLayout;
+		const std::pair<const char*, QString> choiceButtons[] = { { "add", tr("Add Choice") }, { "remove", tr("Remove Choice") } };
+		for (const auto& [name, text] : choiceButtons)
+		{
+			QPushButton* button = new QPushButton(text, this);
+			button->setObjectName(QStringLiteral("blockParameters.choices.") + QLatin1String(name));
+			button->setAutoDefault(false);
+			choiceRows->addWidget(button);
+			made[QStringLiteral("choices.") + QLatin1String(name)] = button;
+		}
+		choiceRows->addStretch();
+		layout->addLayout(choiceRows);
+		m_addChoice = made.at(QStringLiteral("choices.add"));
+		m_removeChoice = made.at(QStringLiteral("choices.remove"));
+		connect(m_addChoice, &QPushButton::clicked, this, [this]() {
+			addChoice();
+			const int row = m_choices->rowCount() - 1;
+			m_choices->setCurrentCell(row, ChoiceValueColumn);
+			m_choices->editItem(m_choices->item(row, ChoiceValueColumn));
+		});
+		connect(m_removeChoice, &QPushButton::clicked, this, [this]() {
+			std::set<int, std::greater<int>> selected;
+			for (const QModelIndex& index : m_choices->selectionModel()->selectedIndexes())
+				selected.insert(index.row());
+			if (selected.empty() && m_choices->currentRow() >= 0)
+				selected.insert(m_choices->currentRow());
+			for (const int row : selected)
+				m_choices->removeRow(row);
+			saveChoices();
+		});
+		connect(m_choices, &QTableWidget::itemChanged, this, [this]() { saveChoices(); });
+		connect(m_table, &QTableWidget::currentCellChanged, this, [this](int row) { loadChoices(row); });
+		connect(m_table, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
+			if (item->row() == m_choicesRow && item->column() == KeyColumn)
+				updateChoicesTitle();
+		});
 
 		m_error = new QLabel(this);
 		m_error->setObjectName(QStringLiteral("blockParameters.error"));
@@ -168,7 +223,74 @@ namespace CircuitSimulator
 			m_declared[decl.key] = decl;
 			addRow(decl, true);
 		}
-		resize(900, 360);
+		loadChoices(m_table->currentRow());
+		resize(900, 520);
+	}
+
+	void BlockParametersDialog::loadChoices(int row)
+	{
+		m_choicesRow = row >= 0 && row < m_table->rowCount() && m_table->item(row, KeyColumn) ? row : -1;
+		m_loadingChoices = true;
+		m_choices->setRowCount(0);
+		if (m_choicesRow >= 0)
+			for (const QVariant& entry : m_table->item(m_choicesRow, KeyColumn)->data(kChoicesRole).toList())
+			{
+				const QVariantMap choice = entry.toMap();
+				const QVariantMap label = choice.value(QStringLiteral("label")).toMap();
+				const int at = m_choices->rowCount();
+				m_choices->insertRow(at);
+				QTableWidgetItem* value = new QTableWidgetItem(choice.value(QStringLiteral("value")).toString());
+				value->setData(kChoiceLabelRole, label);
+				m_choices->setItem(at, ChoiceValueColumn, value);
+				m_choices->setItem(at, ChoiceLabelEnColumn, new QTableWidgetItem(label.value(QStringLiteral("en")).toString()));
+				m_choices->setItem(at, ChoiceLabelDeColumn, new QTableWidgetItem(label.value(QStringLiteral("de")).toString()));
+			}
+		m_loadingChoices = false;
+		const bool enabled = m_choicesRow >= 0;
+		m_choices->setEnabled(enabled);
+		m_addChoice->setEnabled(enabled);
+		m_removeChoice->setEnabled(enabled);
+		updateChoicesTitle();
+	}
+
+	void BlockParametersDialog::saveChoices()
+	{
+		if (m_loadingChoices || m_choicesRow < 0 || m_choicesRow >= m_table->rowCount() || !m_table->item(m_choicesRow, KeyColumn))
+			return;
+		QVariantList choices;
+		for (int row = 0; row < m_choices->rowCount(); ++row)
+		{
+			const auto cell = [this, row](int column) { return m_choices->item(row, column) ? m_choices->item(row, column)->text() : QString(); };
+			QVariantMap label = m_choices->item(row, ChoiceValueColumn) ? m_choices->item(row, ChoiceValueColumn)->data(kChoiceLabelRole).toMap() : QVariantMap();
+			for (const auto& [language, column] : { std::pair{ "en", int(ChoiceLabelEnColumn) }, std::pair{ "de", int(ChoiceLabelDeColumn) } })
+			{
+				if (cell(column).trimmed().isEmpty())
+					label.remove(QLatin1String(language));
+				else
+					label.insert(QLatin1String(language), cell(column).trimmed());
+			}
+			choices.append(QVariantMap{ { QStringLiteral("value"), cell(ChoiceValueColumn) }, { QStringLiteral("label"), label } });
+		}
+		m_table->item(m_choicesRow, KeyColumn)->setData(kChoicesRole, choices);
+	}
+
+	void BlockParametersDialog::updateChoicesTitle()
+	{
+		const QTableWidgetItem* key = m_choicesRow >= 0 ? m_table->item(m_choicesRow, KeyColumn) : nullptr;
+		m_choicesTitle->setText(key ? tr("Choices of %1 (suggested values):").arg(key->text().trimmed()) : tr("Choices: select a parameter."));
+	}
+
+	void BlockParametersDialog::addChoice()
+	{
+		if (m_choicesRow < 0)
+			return;
+		m_loadingChoices = true;
+		const int row = m_choices->rowCount();
+		m_choices->insertRow(row);
+		for (int column = 0; column < ChoiceColumnCount; ++column)
+			m_choices->setItem(row, column, new QTableWidgetItem());
+		m_loadingChoices = false;
+		saveChoices();
 	}
 
 	void BlockParametersDialog::addParameter()
@@ -193,6 +315,15 @@ namespace CircuitSimulator
 		for (int k = 0; k < int(std::size(kTextColumns)); ++k)
 			m_table->setItem(row, kTextColumns[k], new QTableWidgetItem(texts[k]));
 		m_table->item(row, KeyColumn)->setData(kOriginalKeyRole, declared ? decl.key : QString());
+		QVariantList choices;
+		for (const ParameterChoice& choice : decl.choices)
+		{
+			QVariantMap labels;
+			for (const auto& [language, shown] : choice.label)
+				labels.insert(language, shown);
+			choices.append(QVariantMap{ { QStringLiteral("value"), defaultText(choice.value) }, { QStringLiteral("label"), labels } });
+		}
+		m_table->item(row, KeyColumn)->setData(kChoicesRole, choices);
 
 		QComboBox* type = new QComboBox(m_table);
 		type->setObjectName(QStringLiteral("blockParameters.type"));
@@ -239,6 +370,7 @@ namespace CircuitSimulator
 			for (const Column column : kTextColumns)
 				state.texts.append(m_table->item(row, column) ? m_table->item(row, column)->text() : QString());
 			state.originalKey = m_table->item(row, KeyColumn) ? m_table->item(row, KeyColumn)->data(kOriginalKeyRole).toString() : QString();
+			state.choices = m_table->item(row, KeyColumn) ? m_table->item(row, KeyColumn)->data(kChoicesRole) : QVariant();
 			state.type = qobject_cast<QComboBox*>(m_table->cellWidget(row, TypeColumn))->currentData().toString();
 			state.exposure = qobject_cast<QComboBox*>(m_table->cellWidget(row, ExposureColumn))->currentData().toString();
 			state.tunable = m_table->item(row, TunableColumn) && m_table->item(row, TunableColumn)->checkState() == Qt::Checked;
@@ -248,6 +380,7 @@ namespace CircuitSimulator
 			for (int k = 0; k < int(std::size(kTextColumns)); ++k)
 				m_table->item(row, kTextColumns[k])->setText(state.texts.value(k));
 			m_table->item(row, KeyColumn)->setData(kOriginalKeyRole, state.originalKey);
+			m_table->item(row, KeyColumn)->setData(kChoicesRole, state.choices);
 			setChoice(row, TypeColumn, state.type);
 			setChoice(row, ExposureColumn, state.exposure);
 			m_table->item(row, TunableColumn)->setCheckState(state.tunable ? Qt::Checked : Qt::Unchecked);
@@ -335,6 +468,37 @@ namespace CircuitSimulator
 					return fail(tr("%1: the bound \"%2\" is not a number.").arg(key, bound));
 				record.insert(QLatin1String(field), *number);
 			}
+
+			// Choices (T-097): read like the default; rows without a value are left out.
+			QVariantList choices;
+			for (const QVariant& entry : m_table->item(row, KeyColumn)->data(kChoicesRole).toList())
+			{
+				const QVariantMap choice = entry.toMap();
+				const QString text = choice.value(QStringLiteral("value")).toString().trimmed();
+				if (text.isEmpty())
+					continue;
+				QVariant choiceValue;
+				if (type == QLatin1String("number") || type == QLatin1String("integer"))
+				{
+					const std::optional<double> number = parseQuantity(text, unit);
+					if (!number)
+						return fail(tr("%1: the choice \"%2\" is not a number.").arg(key, text));
+					choiceValue = *number;
+				}
+				else if (type == QLatin1String("boolean"))
+				{
+					const QString lower = text.toLower();
+					if (lower != QLatin1String("true") && lower != QLatin1String("false") && lower != QLatin1String("1") && lower != QLatin1String("0"))
+						return fail(tr("%1: a choice of a boolean is true or false.").arg(key));
+					choiceValue = lower == QLatin1String("true") || lower == QLatin1String("1");
+				}
+				else if (text.startsWith(QLatin1Char('=')))
+					return fail(tr("%1: the choice \"%2\" is a formula; a choice is a value.").arg(key, text));
+				else
+					choiceValue = text;
+				choices.append(QVariantMap{ { QStringLiteral("value"), choiceValue }, { QStringLiteral("label"), choice.value(QStringLiteral("label")).toMap() } });
+			}
+			record.insert(QStringLiteral("choices"), choices);
 			records.append(record);
 		}
 		if (error)
@@ -344,7 +508,9 @@ namespace CircuitSimulator
 
 	void BlockParametersDialog::accept()
 	{
-		m_table->setCurrentItem(nullptr);	// commits an open cell editor first
+		const int current = m_table->currentRow();
+		m_choices->setCurrentItem(nullptr);	// commits open cell editors first
+		m_table->setCurrentItem(nullptr);
 		QString error;
 		const QVariantList records = parameters(&error);
 		CommandResult result;
@@ -359,6 +525,8 @@ namespace CircuitSimulator
 			error = result.diagnostics.empty() ? tr("The parameters were not saved.") : MessagesPanel::messageText(result.diagnostics.front(), false);
 		m_error->setText(error);
 		m_error->show();
+		if (current >= 0 && current < m_table->rowCount())
+			m_table->setCurrentCell(current, KeyColumn);	// its choices again
 	}
 
 	void BlockParametersDialog::addCommand(ProjectSession& session, QWidget* window)

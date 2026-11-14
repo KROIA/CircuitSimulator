@@ -363,6 +363,7 @@ namespace CircuitSimulator
 		// Layer 4: wires, coloured by the potential of their first point, a bus net's thick (T-081), and junction dots.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("wires", CS_COLOR_STAGE_2);
 		const std::shared_ptr<const BusNets> buses = busNets(m_project, m_block);
+		std::vector<const Wire*> busWiresInView;	// in view; their junction dots are drawn scaled to the bus width
 		for (const Wire& wire : sheet->wires())
 		{
 			if (wire.points.size() < 2 || !margin.intersects(boundsOf(wire.points).adjusted(0, 0, 0.001, 0.001)))
@@ -371,6 +372,8 @@ namespace CircuitSimulator
 			for (const QPoint& p : wire.points)
 				line << QPointF(p);
 			const bool bus = buses->isBusWire(wire.id());
+			if (bus)
+				busWiresInView.push_back(&wire);
 			stroked(painter, potentials.at(wire.points.front()), m_theme, [&painter, &line]() { painter.drawPolyline(line); },
 					bus ? m_theme.busWidth : kLineWidth);
 			if (selected(wire.id()))
@@ -382,9 +385,25 @@ namespace CircuitSimulator
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 
-		// Junction dots, cached per sheet edit; only those in view (the dots are sorted by x).
+		// Junction dots, cached per sheet edit; only those in view (the dots are sorted by x). A dot on a bus wire
+		// (T-097) is scaled to the bus: its radius is the theme's busWidth (twice the bus line across; the plain dot's
+		// 4 px when that is larger), so it still stands out on the thick line.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("junction dots", CS_COLOR_STAGE_2);
 		const std::shared_ptr<const std::vector<QPoint>> dots = junctionDots(m_project, m_block, m_sheet);
+		const auto onBus = [&busWiresInView](const QPoint& dot) {
+			for (const Wire* wire : busWiresInView)
+				for (std::size_t i = 1; i < wire->points.size(); ++i)
+				{
+					const QPoint a = wire->points[i - 1];
+					const QPoint b = wire->points[i];
+					const qint64 cross = qint64(b.x() - a.x()) * (dot.y() - a.y()) - qint64(b.y() - a.y()) * (dot.x() - a.x());
+					if (cross == 0 && dot.x() >= std::min(a.x(), b.x()) && dot.x() <= std::max(a.x(), b.x()) && dot.y() >= std::min(a.y(), b.y())
+						&& dot.y() <= std::max(a.y(), b.y()))
+						return true;
+				}
+			return false;
+		};
+		const double busRadius = std::max(kJunctionRadius, m_theme.busWidth);
 		painter.setPen(Qt::NoPen);
 		const auto first = std::lower_bound(dots->begin(), dots->end(), margin.left(),
 											[](const QPoint& dot, double left) { return dot.x() < left; });
@@ -398,7 +417,8 @@ namespace CircuitSimulator
 			if (style.alpha < 1.0)
 				colour.setAlphaF(float(colour.alphaF() * style.alpha));
 			painter.setBrush(colour);
-			painter.drawEllipse(centre, kJunctionRadius, kJunctionRadius);
+			const double radius = busWiresInView.empty() || !onBus(*it) ? kJunctionRadius : busRadius;
+			painter.drawEllipse(centre, radius, radius);
 		}
 		painter.setBrush(Qt::NoBrush);
 		CS_RENDER_PROFILING_END_BLOCK;

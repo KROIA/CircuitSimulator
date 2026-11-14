@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file>icons/commands/block.lock.svg</file>
         <file>icons/commands/block.new.svg</file>
+        <file>icons/commands/bus.types.svg</file>
         <file>icons/commands/dialog.blockAppearance.svg</file>
         <file>icons/commands/dialog.blockParameters.svg</file>
         <file>icons/commands/dialog.projectSettings.svg</file>

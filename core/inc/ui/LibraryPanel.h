@@ -11,6 +11,7 @@
 #include <QUuid>
 #include <QWidget>
 #include <map>
+#include <set>
 #include <vector>
 
 class QAction;
@@ -44,7 +45,10 @@ namespace CircuitSimulator
 	// read-only). Each is a source titled with the library's title (tooltip: the file); it lists the definitions the
 	// library offers (as query.libraryDefinitions: not its root, none with an origin), parts by category, then its
 	// blocks under "Blocks", drawn from the library. The libraries are loaded again when the folders change and after a
-	// library.export through the hub (reloadLibraries).
+	// library.export through the hub (reloadLibraries). A file that fails loadLibrary gives a library.unreadable
+	// warning (unreadableLibrary(): file, reason) in unreadable(); librariesUnreadable() brings the ones not reported
+	// by the load before (T-097), so a file broken the same way is reported once until it loads again or changes how
+	// it fails. The window puts them into the Messages panel.
 	// Object names: "library", the search field "library.search", the tree "library.tree", the list "library.list".
 	// Items carry the definition id (kDefinitionRole, without braces) and the source (kSourceRole: -1 = project,
 	// else the library index); tree items also the category key (kCategoryRole; empty on a source item).
@@ -75,6 +79,11 @@ namespace CircuitSimulator
 		void reloadLibraries();
 		// The file of a user library source; empty for the project and the built-in libraries.
 		QString libraryFile(int source) const;
+		// The library.unreadable warnings of the last load, one per file that failed.
+		const std::vector<Diagnostic>& unreadable() const { return m_unreadable; }
+		// The warning library.unreadable {file (native separators), reason (the problem's message text)} for a library
+		// file that failed loadLibrary with `problem` (also library.open's refusal).
+		static Diagnostic unreadableLibrary(const QString& file, const Diagnostic& problem);
 
 		// Recently used parts, newest first.
 		const QList<QUuid>& recentParts() const { return m_recent; }
@@ -84,6 +93,8 @@ namespace CircuitSimulator
 
 	signals:
 		void recentChanged();
+		// Library files that failed to load and were not reported by the load before (see above).
+		void librariesUnreadable(const std::vector<Diagnostic>& diagnostics);
 
 	private:
 		const Definition* definitionOf(int source, const QUuid& id) const;
@@ -108,6 +119,8 @@ namespace CircuitSimulator
 		std::vector<QUuid> m_projectParts;	// the project's part ids the list was built from
 		std::size_t m_builtInLibraries = 0;	// the session's libraries before the user libraries
 		QStringList m_libraryFiles;			// the file of each user library, in source order
+		std::vector<Diagnostic> m_unreadable;	// library.unreadable of the last load
+		std::set<QString> m_reported;			// file and reason of each of them (to report a file once)
 		QList<QUuid> m_recent;
 		QList<QAction*> m_recentActions;
 	};

@@ -11,12 +11,14 @@ namespace CircuitSimulator
 	//   block.setParameters {definition, parameters}
 	//     Replaces the parameter declarations of a block (setBlockParameters) in one undo step: `parameters` is the new
 	//     list in its order, so one call declares, edits, reorders and removes. Each record is
-	//     {key, type?, default?, tunable?, exposure?, label?, unit?, min?, max?}. A key the block declares already starts
-	//     from its declaration (fields not given stay, choices and unknown keys included); a new key starts empty with a
+	//     {key, type?, default?, tunable?, exposure?, label?, unit?, min?, max?, choices?}. A key the block declares
+	//     already starts from its declaration (fields not given stay, choices and unknown keys included); a new key starts empty with a
 	//     default of its type (number and integer 0, boolean false, text and choice ""). type: number, integer, boolean,
 	//     choice or text; default: a bool, number or text, text starting with '=' a formula; exposure: editable, readOnly
 	//     or hidden; label: English text (other languages dropped) or an object {language: text}; min and max: a number,
-	//     null removes the bound. A removed or renamed key leaves the instance values as orphans
+	//     null removes the bound; choices (T-097): the suggested values, a list of {value (bool, number or text, no
+	//     formula), label? (as label)} that replaces them (a value declared before keeps its unknown keys). A removed or
+	//     renamed key leaves the instance values as orphans
 	//     (erc.orphanedParameterValue).
 	//   query.parameters {instance?} -> [{key, type, tunable, exposure, value, source, resolved, error?, orphan}]
 	//     The parameters of an instance of the current block (default: the only selected instance), declared ones in

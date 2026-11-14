@@ -33,7 +33,8 @@ namespace CircuitSimulator
 	// as in the web app; a symbol without a `{tag}` field gets the tag right of its bounds. A contact without a device
 	// (isUnboundFollower()) shows "unbound" in `warn` where the tag goes (T-043).
 	// Buses (T-081): the wires of a bus net (busNets()) are drawn with the theme's busWidth, in edit mode and while
-	// simulating; while simulating a bus net is drawn in `ink` (it carries one potential per member), gets no flow dots,
+	// simulating, and their junction dots with the radius busWidth (T-097; the plain dot's when larger); while
+	// simulating a bus net is drawn in `ink` (it carries one potential per member), gets no flow dots,
 	// and the potentials of its member 0 are the ones kept per point. A fan-out part without a symbol of its own is
 	// drawn from its pins (a bus bar with a stub and the name per member). A net with a bus or domain mismatch gets a
 	// warning sign in the middle of its first wire segment.

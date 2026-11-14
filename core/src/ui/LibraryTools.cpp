@@ -49,7 +49,7 @@ namespace CircuitSimulator
 				Project library;
 				Diagnostic problem;
 				if (!loadLibrary(file, library, problem))
-					return refused(problem);
+					return refused(LibraryPanel::unreadableLibrary(file, problem));	// T-097
 				if (!m_launcher(QCoreApplication::applicationFilePath(), { file }))
 					return refused({ Diagnostic::Severity::Error, QStringLiteral("library.launchFailed"), { file }, {}, Diagnostic::Source::Command });
 				return CommandResult();

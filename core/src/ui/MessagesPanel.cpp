@@ -120,6 +120,7 @@ namespace CircuitSimulator
 			{ "library.foreignDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The definition comes from the library %2; it can only be exported from there.") },
 			{ "library.launchFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The library %1 could not be opened in a new window.") },	// T-083
 			{ "library.projectFile", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is the open project; choose another file as the library.") },
+			{ "library.unreadable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The library %1 could not be read: %2") },	// T-097
 			{ "library.upToDate", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 is up to date: its library offers no newer revision.") },	// T-084
 			{ "query.noValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no value.") },
 			{ "sim.notAnAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an action.") },

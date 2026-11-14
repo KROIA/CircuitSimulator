@@ -4,7 +4,7 @@
 // block from the panel embeds it with its dependencies and the library as origin (one undo step); inside it the
 // breadcrumb shows "read-only" and edits are refused; the Tools tab opens a library through the (injected) launcher,
 // exports the shown block through the (injected) file prompt and has Update from library enabled (T-084). Unthreaded,
-// no sleeps, no second process.
+// no sleeps, no second process. A library file that fails to load gives library.unreadable in Messages (T-097).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -19,6 +19,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QTemporaryDir>
+#include <QTableWidget>
 #include <QToolButton>
 #include <QTreeWidget>
 
@@ -97,6 +98,7 @@ public:
 		ADD_TEST(TST_libraryUi::folderLibraryShowsAndPlacingEmbeds);
 		ADD_TEST(TST_libraryUi::readOnlyBreadcrumbAndRefusedEdit);
 		ADD_TEST(TST_libraryUi::toolsTab);
+		ADD_TEST(TST_libraryUi::unreadableLibraryWarns);
 	}
 
 private:
@@ -292,6 +294,65 @@ private:
 		starts = false;
 		const CommandResult failed = window.actionHub().run(QStringLiteral("library.open"), { { "file", file } });
 		TEST_ASSERT(!failed.ok && !failed.diagnostics.empty() && failed.diagnostics.front().code == QStringLiteral("library.launchFailed"));
+	}
+
+	// A library file that fails to load (T-097): a library.unreadable warning in the Messages panel naming the file and
+	// the reason, once per file (loading the folders again adds none); another broken file adds its own; Tools > Open
+	// library refuses such a file with the same warning.
+	TEST_FUNCTION(unreadableLibraryWarns)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryUiTestHelpers;
+
+		QTemporaryDir folder;
+		TEST_ASSERT(folder.isValid());
+		const auto write = [&folder](const QString& name, const QByteArray& content) {
+			QFile file(QDir(folder.path()).filePath(name));
+			return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+		};
+		TEST_ASSERT(write(QStringLiteral("Broken.csim"), "{ not json"));
+		LibraryFolders folders(QStringList{ folder.path() });
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		QTableWidget* table = UnitTest::Gui::find<QTableWidget>("messages.table");
+		TEST_ASSERT(table != nullptr);
+		if (!table)
+			return;
+		const auto rows = [table]() {
+			QStringList texts;
+			for (int row = 0; row < table->rowCount(); ++row)
+				if (table->item(row, 0)->data(Qt::UserRole).toString() == QStringLiteral("library.unreadable"))
+					texts.append(table->item(row, 1)->text());
+			return texts;
+		};
+		QStringList shown = rows();
+		TEST_COMPARE(shown.size(), 1);
+		if (shown.size() == 1)
+			TEST_ASSERT_M(shown.front().contains(QStringLiteral("Broken.csim")) && shown.front().size() > QStringLiteral("Broken.csim").size() + 20,
+						  shown.front().toStdString());
+		TEST_ASSERT(window.messages().count(Diagnostic::Severity::Warning) >= 1);
+		TEST_ASSERT(window.libraryPanel().unreadable().size() == 1);
+
+		window.libraryPanel().reloadLibraries();
+		TEST_COMPARE(rows().size(), 1);
+		TEST_ASSERT(write(QStringLiteral("Second.csim"), "[]"));
+		window.libraryPanel().reloadLibraries();
+		shown = rows();
+		TEST_COMPARE(shown.size(), 2);
+		if (shown.size() == 2)
+			TEST_ASSERT(shown.back().contains(QStringLiteral("Second.csim")));
+
+		const QString broken = QDir(folder.path()).filePath(QStringLiteral("Broken.csim"));
+		const CommandResult open = window.actionHub().run(QStringLiteral("library.open"), { { "file", broken } });
+		TEST_ASSERT(!open.ok && !open.diagnostics.empty());
+		if (!open.diagnostics.empty())
+		{
+			TEST_COMPARE(open.diagnostics.front().code, QStringLiteral("library.unreadable"));
+			TEST_ASSERT(open.diagnostics.front().severity == Diagnostic::Severity::Warning);
+			TEST_COMPARE(open.diagnostics.front().arguments.value(0), QDir::toNativeSeparators(broken));
+			TEST_ASSERT(!open.diagnostics.front().arguments.value(1).isEmpty());
+		}
 	}
 };
 

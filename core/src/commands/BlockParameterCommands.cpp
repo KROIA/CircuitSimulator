@@ -146,6 +146,30 @@ namespace CircuitSimulator
 			return QString();
 		}
 
+		// A label as the commands take it: English text, or an object {language: text}; empty texts are left out.
+		// nullopt for anything else.
+		std::optional<LocalizedText> labelArgument(const QVariant& label)
+		{
+			LocalizedText text;
+			if (label.typeId() == QMetaType::QString)
+			{
+				if (!label.toString().trimmed().isEmpty())
+					text[QStringLiteral("en")] = label.toString().trimmed();
+				return text;
+			}
+			if (label.typeId() != QMetaType::QVariantMap)
+				return std::nullopt;
+			const QVariantMap languages = label.toMap();
+			for (auto it = languages.begin(); it != languages.end(); ++it)
+			{
+				if (it.value().typeId() != QMetaType::QString || it.key().isEmpty())
+					return std::nullopt;
+				if (!it.value().toString().trimmed().isEmpty())
+					text[it.key()] = it.value().toString().trimmed();
+			}
+			return text;
+		}
+
 		// One record of block.setParameters on top of the declaration `decl` (the block's one of that key, or a new one).
 		// nullopt when it was refused; `error` holds why.
 		std::optional<ParameterDecl> declarationOf(const QVariantMap& record, ParameterDecl decl, bool isNew, CommandResult& error)
@@ -153,7 +177,8 @@ namespace CircuitSimulator
 			const QString id = QStringLiteral("block.setParameters");
 			static const QStringList kFields = { QStringLiteral("key"),	   QStringLiteral("type"),	QStringLiteral("default"),
 												 QStringLiteral("tunable"), QStringLiteral("exposure"), QStringLiteral("label"),
-												 QStringLiteral("unit"),	QStringLiteral("min"),		QStringLiteral("max") };
+												 QStringLiteral("unit"),	QStringLiteral("min"),		QStringLiteral("max"),
+												 QStringLiteral("choices") };
 			for (auto it = record.begin(); it != record.end(); ++it)
 				if (!kFields.contains(it.key()))
 				{
@@ -213,33 +238,47 @@ namespace CircuitSimulator
 			}
 			if (has("label"))
 			{
-				const QVariant label = record.value(QStringLiteral("label"));
-				LocalizedText text;
-				if (label.typeId() == QMetaType::QString)
-				{
-					if (!label.toString().trimmed().isEmpty())
-						text[QStringLiteral("en")] = label.toString().trimmed();
-				}
-				else if (label.typeId() == QMetaType::QVariantMap)
-				{
-					const QVariantMap languages = label.toMap();
-					for (auto it = languages.begin(); it != languages.end(); ++it)
-					{
-						if (it.value().typeId() != QMetaType::QString || it.key().isEmpty())
-						{
-							error = badArgument(id, QStringLiteral("parameters"));
-							return std::nullopt;
-						}
-						if (!it.value().toString().trimmed().isEmpty())
-							text[it.key()] = it.value().toString().trimmed();
-					}
-				}
-				else
+				const std::optional<LocalizedText> text = labelArgument(record.value(QStringLiteral("label")));
+				if (!text)
 				{
 					error = badArgument(id, QStringLiteral("parameters"));
 					return std::nullopt;
 				}
-				decl.label = text;
+				decl.label = *text;
+			}
+			if (has("choices"))
+			{
+				// The new list in its order; a choice with the value of one declared before keeps its unknown keys.
+				const QVariant list = record.value(QStringLiteral("choices"));
+				if (list.typeId() != QMetaType::QVariantList)
+				{
+					error = badArgument(id, QStringLiteral("parameters"));
+					return std::nullopt;
+				}
+				std::vector<ParameterChoice> choices;
+				for (const QVariant& item : list.toList())
+				{
+					const QVariantMap entry = item.toMap();
+					const std::optional<SignalValue> literal = item.typeId() == QMetaType::QVariantMap ? toSignalValue(entry.value(QStringLiteral("value")))
+																									   : std::nullopt;
+					const std::optional<LocalizedText> label = entry.contains(QStringLiteral("label")) ? labelArgument(entry.value(QStringLiteral("label")))
+																									   : std::optional<LocalizedText>(LocalizedText());
+					const bool known = std::all_of(entry.keyBegin(), entry.keyEnd(), [](const QString& key) { return key == QLatin1String("value") || key == QLatin1String("label"); });
+					const QString* text = literal ? std::get_if<QString>(&*literal) : nullptr;
+					if (!literal || !label || !known || (text && text->startsWith(QLatin1Char('='))))	// a formula is no choice
+					{
+						error = badArgument(id, QStringLiteral("parameters"));
+						return std::nullopt;
+					}
+					ParameterChoice choice;
+					choice.value = parameterValueOf(*literal);
+					choice.label = *label;
+					const auto before = std::find_if(decl.choices.begin(), decl.choices.end(), [&choice](const ParameterChoice& old) { return old.value == choice.value; });
+					if (before != decl.choices.end())
+						choice.extra = before->extra;
+					choices.push_back(std::move(choice));
+				}
+				decl.choices = std::move(choices);
 			}
 			if (has("unit"))
 			{
@@ -340,9 +379,9 @@ namespace CircuitSimulator
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Declares, edits, reorders and removes the parameters of a block in one step; instance values of removed keys stay as orphans.")),
 					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("block definition id or English name") },
 						 { QStringLiteral("parameters"), Type::Records, true,
-						   QStringLiteral("the new list in order: [{key, type?, default?, tunable?, exposure?, label?, unit?, min?, max?}]; a declared key keeps "
+						   QStringLiteral("the new list in order: [{key, type?, default?, tunable?, exposure?, label?, unit?, min?, max?, choices?}]; a declared key keeps "
 										  "the fields not given; type number|integer|boolean|choice|text; default starting with '=' is a formula; exposure "
-										  "editable|readOnly|hidden; min/max null removes the bound") } },
+										  "editable|readOnly|hidden; min/max null removes the bound; choices [{value, label?}] replaces the suggested values") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Block Parameters")), {}, {} },
 					 projectOpen, [](CommandContext& context, const Args& args) {
 						 const QString id = QStringLiteral("block.setParameters");

@@ -4,6 +4,7 @@
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/MessagesPanel.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QAction>
@@ -339,7 +340,10 @@ namespace CircuitSimulator
 		const std::vector<Project>& current = session.context().libraries;
 		std::vector<Project> libraries(current.begin(), current.begin() + std::ptrdiff_t(std::min(m_builtInLibraries, current.size())));
 		m_libraryFiles.clear();
+		m_unreadable.clear();
 		std::set<QString> loaded;
+		std::set<QString> unreadable;	// file and reason of each file that failed, to report each once
+		std::vector<Diagnostic> fresh;
 		for (const QString& folder : AppSettingsStore::instance().libraryFolders())
 			for (const QFileInfo& file : QDir(folder).entryInfoList({ QStringLiteral("*.csim") }, QDir::Files | QDir::Readable, QDir::Name | QDir::IgnoreCase))
 			{
@@ -349,13 +353,30 @@ namespace CircuitSimulator
 				Project library;
 				Diagnostic problem;
 				if (!loadLibrary(path, library, problem))
+				{
+					const Diagnostic diagnostic = unreadableLibrary(path, problem);
+					const QString key = diagnostic.arguments.join(QLatin1Char('\n'));
+					unreadable.insert(key);
+					if (m_reported.count(key) == 0)
+						fresh.push_back(diagnostic);
+					m_unreadable.push_back(diagnostic);
 					continue;
+				}
 				libraries.push_back(std::move(library));
 				m_libraryFiles.append(path);
 			}
+		m_reported = std::move(unreadable);
 		session.setLibraries(std::move(libraries));
 		m_icons.clear();	// a library block may have changed with its file
 		refresh();
+		if (!fresh.empty())
+			emit librariesUnreadable(fresh);
+	}
+
+	Diagnostic LibraryPanel::unreadableLibrary(const QString& file, const Diagnostic& problem)
+	{
+		return { Diagnostic::Severity::Warning, QStringLiteral("library.unreadable"),
+				 { QDir::toNativeSeparators(file), MessagesPanel::messageText(problem, false) }, {}, Diagnostic::Source::File };
 	}
 
 	QString LibraryPanel::libraryFile(int source) const

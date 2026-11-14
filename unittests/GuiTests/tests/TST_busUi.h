@@ -4,12 +4,14 @@
 // single-conductor pin on the bus net gets a mismatch marker; a new bus type made through the Project panel's dialog
 // lists its fan-out in the Library panel and itself under "Bus types"; a refused name keeps the dialog open with the
 // reason; editing renames the Library entry; deleting a bus type in use is refused (edit.busTypeInUse) until its
-// fan-out is gone. Unthreaded, no sleeps.
+// fan-out is gone; Insert > Bus Types shows the section and, without bus types, the dialog (T-097). Unthreaded, no
+// sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "tests/ParityHelpers.h"
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QDockWidget>
@@ -20,6 +22,7 @@
 #include <QPushButton>
 #include <QTableWidget>
 #include <QTreeWidget>
+#include <QToolButton>
 #include <memory>
 
 namespace BusUiTestHelpers
@@ -109,6 +112,7 @@ public:
 		ADD_TEST(TST_busUi::wireOnBusPinDrawsThick);
 		ADD_TEST(TST_busUi::newBusTypeListsFanOut);
 		ADD_TEST(TST_busUi::deleteWhileUsedRefused);
+		ADD_TEST(TST_busUi::ribbonBusTypes);
 	}
 
 private:
@@ -316,6 +320,56 @@ private:
 		TEST_COMPARE(navigator->section(ProjectNavigator::Section::BusTypes)->childCount(), 0);
 		QApplication::processEvents();
 		TEST_ASSERT(libraryItem(window, fanOut) == nullptr);
+	}
+
+	// Insert > Bus Types (T-097): on a project without bus types the button shows the Project panel with the Bus types
+	// section current and opens the dialog for a new one; its OK defines the bus type. With one defined, the button
+	// only shows the section (no dialog).
+	TEST_FUNCTION(ribbonBusTypes)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BusUiTestHelpers;
+
+		MainWindow window;
+		window.session().setThreaded(false);
+		ProjectSession& session = window.session();
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		QDockWidget* dock = window.findChild<QDockWidget*>(QStringLiteral("dock.project"));
+		TEST_ASSERT(dock && dock->isHidden());
+		if (!dock)
+			return;
+		ProjectNavigator& navigator = window.projectNavigator();
+
+		TEST_ASSERT(ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.insert")));
+		QToolButton* button = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.bus.types"));
+		TEST_ASSERT(button && button->isVisible() && button->isEnabled());
+		if (!button)
+			return;
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		QApplication::processEvents();
+		TEST_ASSERT(dock->isVisible());
+		QTreeWidgetItem* section = navigator.section(ProjectNavigator::Section::BusTypes);
+		TEST_ASSERT(section && navigator.tree().currentItem() == section);
+		BusTypeDialog* dialog = navigator.findChild<BusTypeDialog*>(QStringLiteral("dialog.busType"));
+		TEST_ASSERT(dialog && dialog->isVisible());
+		if (!dialog)
+			return;
+		const int steps = session.undoStack().count();
+		TEST_ASSERT(fillAndOk(*dialog, QStringLiteral("2W"), { QStringLiteral("A"), QStringLiteral("B") }));
+		QApplication::processEvents();	// the dialog closes and deletes itself
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_ASSERT(findBusType(session.context().project, QStringLiteral("2W")) != nullptr);
+
+		// With a bus type: the section again, no dialog.
+		dock->hide();
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		QApplication::processEvents();
+		TEST_ASSERT(dock->isVisible());
+		section = navigator.section(ProjectNavigator::Section::BusTypes);
+		TEST_ASSERT(section && section->isExpanded() && section->childCount() == 1 && navigator.tree().currentItem() == section);
+		TEST_ASSERT(navigator.findChild<BusTypeDialog*>(QStringLiteral("dialog.busType")) == nullptr);
 	}
 };
 

@@ -4,7 +4,8 @@
 // button opens dialog.blockParameters for the shown block; a bad key keeps it open with the reason; OK replaces
 // `delay` by `onDelay` in one undo step, leaving the instance values of `delay` as orphans. In the Properties panel
 // A1 = 2 and A2 = =3+2 (resolved value in grey); a bad formula (=3+) is refused inline without a command; the orphan
-// is removed with its button and undo brings it back; the run shows the lamps at 2 s and 5 s. Unthreaded, no sleeps.
+// is removed with its button and undo brings it back; the run shows the lamps at 2 s and 5 s. Choices are edited in
+// the sub-table and saved with OK (T-097). Unthreaded, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -78,6 +79,7 @@ public:
 	{
 		ADD_TEST(TST_blockParametersUi::defineSetRunAndOrphans);
 		ADD_TEST(TST_blockParametersUi::refusedTargets);
+		ADD_TEST(TST_blockParametersUi::editChoices);
 	}
 
 private:
@@ -239,6 +241,129 @@ private:
 		TEST_ASSERT(dialog != nullptr && dialog->table().rowCount() == 1);
 		if (dialog)
 			dialog->reject();
+	}
+
+	// Choices (T-097): the sub-table shows the current row's choices; added with its button and typed (value, label
+	// EN, label DE), they stay with their row when it moves; OK runs block.setParameters once with them. A number
+	// choice that is not a number is refused in the dialog without a command. Reopened, the choices are listed.
+	TEST_FUNCTION(editChoices)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockParametersUiTestHelpers;
+
+		MainWindow window;
+		ProjectSession& session = window.session();
+		session.setThreaded(false);
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/nested.csim")));
+		const Project& project = session.context().project;
+		const Definition* root = project.definition(project.root);
+		const Id a1 = root ? taggedId(*root, QStringLiteral("A1")) : 0;
+		TEST_ASSERT(a1 != 0 && window.sheetView().openInstance(a1));
+		const QUuid light = session.context().block;
+		const auto openDialog = [&window]() -> BlockParametersDialog* {
+			QAction* action = window.actionHub().action(QStringLiteral("dialog.blockParameters"));
+			if (!action || !UnitTest::Gui::triggerAction(action))
+				return nullptr;
+			QApplication::processEvents();
+			return window.findChild<BlockParametersDialog*>(QStringLiteral("dialog.blockParameters"));
+		};
+		QPointer<BlockParametersDialog> dialog = openDialog();
+		TEST_ASSERT(dialog != nullptr);
+		if (!dialog)
+			return;
+		QTableWidget& table = dialog->table();
+		QTableWidget& choices = dialog->choices();
+		QPushButton* addChoice = dialog->findChild<QPushButton*>(QStringLiteral("blockParameters.choices.add"));
+		TEST_ASSERT(addChoice != nullptr && UnitTest::Gui::find<QTableWidget>("blockParameters.choices") == &choices);
+		if (!addChoice)
+			return;
+		TEST_COMPARE(choices.isEnabled(), table.currentRow() >= 0);	// follows the current parameter
+		table.setCurrentCell(-1, -1);
+		TEST_ASSERT(!choices.isEnabled() && !addChoice->isEnabled());	// no current row
+
+		// `delay` (seconds): one choice 2 s, "Long" / "Lang".
+		table.setCurrentCell(0, BlockParametersDialog::KeyColumn);
+		TEST_ASSERT(choices.isEnabled() && addChoice->isEnabled());
+		TEST_COMPARE(choices.rowCount(), 0);
+		TEST_ASSERT(UnitTest::Gui::click(addChoice));
+		TEST_COMPARE(choices.rowCount(), 1);
+		setCell(choices, 0, BlockParametersDialog::ChoiceValueColumn, QStringLiteral("2"));
+		setCell(choices, 0, BlockParametersDialog::ChoiceLabelEnColumn, QStringLiteral("Long"));
+		setCell(choices, 0, BlockParametersDialog::ChoiceLabelDeColumn, QStringLiteral("Lang"));
+
+		// A new choice parameter `mode` with "on" and "off".
+		dialog->addParameter();
+		setCell(table, 1, BlockParametersDialog::KeyColumn, QStringLiteral("mode"));
+		setCell(table, 1, BlockParametersDialog::DefaultColumn, QStringLiteral("on"));
+		TEST_ASSERT(dialog->setChoice(1, BlockParametersDialog::TypeColumn, QStringLiteral("choice")));
+		table.setCurrentCell(1, BlockParametersDialog::KeyColumn);
+		TEST_COMPARE(choices.rowCount(), 0);
+		const QString de[] = { QString::fromUtf8("Einschaltverz\xc3\xb6gerung"), QString::fromUtf8("Ausschaltverz\xc3\xb6gerung") };
+		const QString values[] = { QStringLiteral("on"), QStringLiteral("off") };
+		const QString en[] = { QStringLiteral("On-delay"), QStringLiteral("Off-delay") };
+		for (int k = 0; k < 2; ++k)
+		{
+			TEST_ASSERT(UnitTest::Gui::click(addChoice));
+			setCell(choices, k, BlockParametersDialog::ChoiceValueColumn, values[k]);
+			setCell(choices, k, BlockParametersDialog::ChoiceLabelEnColumn, en[k]);
+			setCell(choices, k, BlockParametersDialog::ChoiceLabelDeColumn, de[k]);
+		}
+		// Back on `delay`: its own choice; `mode` moved up keeps its two.
+		table.setCurrentCell(0, BlockParametersDialog::KeyColumn);
+		TEST_COMPARE(choices.rowCount(), 1);
+		TEST_COMPARE(choices.item(0, BlockParametersDialog::ChoiceLabelEnColumn)->text(), QStringLiteral("Long"));
+		table.setCurrentCell(1, BlockParametersDialog::KeyColumn);
+		TEST_ASSERT(UnitTest::Gui::click(dialog->findChild<QPushButton*>(QStringLiteral("blockParameters.up"))));
+		TEST_COMPARE(table.item(0, BlockParametersDialog::KeyColumn)->text(), QStringLiteral("mode"));
+		TEST_COMPARE(table.currentRow(), 0);
+		TEST_COMPARE(choices.rowCount(), 2);
+
+		const int steps = session.undoStack().count();
+		TEST_ASSERT(pressOk(*dialog));
+		QApplication::processEvents();
+		TEST_ASSERT(!dialog || !dialog->isVisible());
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		const Definition* block = project.definition(light);
+		TEST_ASSERT(block && block->parameters.size() == 2);
+		if (!block || block->parameters.size() != 2)
+			return;
+		const ParameterDecl& mode = block->parameters[0];
+		TEST_COMPARE(mode.key, QStringLiteral("mode"));
+		TEST_COMPARE(int(mode.choices.size()), 2);
+		for (int k = 0; k < 2 && k < int(mode.choices.size()); ++k)
+		{
+			TEST_ASSERT(mode.choices[std::size_t(k)].value == ParameterValue(values[k]));
+			TEST_COMPARE(localized(mode.choices[std::size_t(k)].label, QStringLiteral("en")), en[k]);
+			TEST_COMPARE(localized(mode.choices[std::size_t(k)].label, QStringLiteral("de")), de[k]);
+		}
+		const ParameterDecl& delay = block->parameters[1];
+		TEST_ASSERT(delay.key == QStringLiteral("delay") && delay.choices.size() == 1);
+		if (delay.choices.size() == 1)
+		{
+			TEST_ASSERT(delay.choices.front().value == ParameterValue(2.0));
+			TEST_COMPARE(localized(delay.choices.front().label, QStringLiteral("de")), QStringLiteral("Lang"));
+		}
+
+		// Reopened: the choices are listed; a number choice "abc" is refused in the dialog, no command runs.
+		dialog = openDialog();
+		TEST_ASSERT(dialog != nullptr);
+		if (!dialog)
+			return;
+		dialog->table().setCurrentCell(0, BlockParametersDialog::KeyColumn);
+		TEST_COMPARE(dialog->choices().rowCount(), 2);
+		TEST_COMPARE(dialog->choices().item(1, BlockParametersDialog::ChoiceValueColumn)->text(), QStringLiteral("off"));
+		dialog->table().setCurrentCell(1, BlockParametersDialog::KeyColumn);
+		dialog->addChoice();
+		setCell(dialog->choices(), 1, BlockParametersDialog::ChoiceValueColumn, QStringLiteral("abc"));
+		TEST_ASSERT(pressOk(*dialog));
+		QLabel* error = dialog->findChild<QLabel*>(QStringLiteral("blockParameters.error"));
+		TEST_ASSERT(error && !error->isHidden() && error->text().contains(QStringLiteral("abc")));
+		TEST_ASSERT(dialog->isVisible());
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_COMPARE(dialog->choices().rowCount(), 2);	// the row is current again
+		dialog->reject();
 	}
 };
 
