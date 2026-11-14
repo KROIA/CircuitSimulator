@@ -631,7 +631,7 @@ namespace CircuitSimulator
 
 		void addStructureQueries(CommandRegistry& registry)
 		{
-			registry.add({ QStringLiteral("query.sheets"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sheets of a block (default: the current one): id, name.")),
+			registry.add({ QStringLiteral("query.sheets"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sheets of a block (default: the current one): id, name, format, function, location, fields.")),
 						   { { QStringLiteral("definition"), Type::Text, false, QStringLiteral("block definition id or English name; default: the current block") } }, kQuery,
 						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "List Sheets")), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
@@ -642,7 +642,17 @@ namespace CircuitSimulator
 								 return badArgument(QStringLiteral("query.sheets"), QStringLiteral("definition"));
 							 QVariantList sheets;
 							 for (const Sheet& sheet : block ? block->sheets() : std::vector<Sheet>())
-								 sheets.append(QVariantMap{ { QStringLiteral("id"), qulonglong(sheet.id()) }, { QStringLiteral("name"), sheet.name } });
+							 {
+								 QVariantMap fields;
+								 for (const auto& [key, text] : sheet.fields)
+									 fields.insert(key, text);
+								 sheets.append(QVariantMap{ { QStringLiteral("id"), qulonglong(sheet.id()) },
+															{ QStringLiteral("name"), sheet.name },
+															{ QStringLiteral("format"), sheet.format },
+															{ QStringLiteral("function"), sheet.function },
+															{ QStringLiteral("location"), sheet.location },
+															{ QStringLiteral("fields"), fields } });
+							 }
 							 return success(sheets);
 						 });
 

@@ -46,3 +46,4 @@
 #include "tests/TST_m3Feedback.h"
 #include "tests/TST_navigationBindings.h"
 #include "tests/TST_olderFormat.h"
+#include "tests/TST_pageView.h"

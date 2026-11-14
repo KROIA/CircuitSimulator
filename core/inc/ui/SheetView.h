@@ -197,6 +197,8 @@ namespace CircuitSimulator
 		// Fits the sheet's content into the view (zoom 100 % on an empty sheet). Without the mouse over the view, the
 		// session's cursor goes to the middle of the view.
 		void fit();
+		// The same for `bounds` (grid units) instead of the content, e.g. the paper (view.fitPage, T-104).
+		void fitRect(const QRectF& bounds);
 		// Pans (zoom unchanged) so that `element` (as viewportPosition finds it) is in the centre of the view; false
 		// when it is not on the shown sheet.
 		bool centreOn(Id element);
@@ -350,7 +352,10 @@ namespace CircuitSimulator
 	//   view.back                         the previous location of the view's history, Alt+Left (and mouse Back)
 	//   view.forward                      the next one, Alt+Right (and mouse Forward)
 	// The keys and mouse buttons of the four are settings (AppSettingsStore group navigation; MouseNavigation).
+	//   view.fitPage                      zooms to the paper (fitRect), enabled on a sheet with a format (T-104)
 	CIRCUIT_SIMULATOR_API void addSheetViewCommands(CommandRegistry& registry, std::function<SheetView*()> view);
 	// Adds view.down (ViewDownCommand.cpp); addSheetViewCommands calls it.
 	void addViewDownCommand(CommandRegistry& registry, std::function<SheetView*()> view);
+	// Adds view.fitPage (ViewFitPageCommand.cpp, T-104): zooms to the paper of a sheet with a format; addSheetViewCommands calls it.
+	void addViewFitPageCommand(CommandRegistry& registry, std::function<SheetView*()> view);
 }

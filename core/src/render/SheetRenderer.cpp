@@ -12,6 +12,8 @@
 #include "SymbolPainter.h"
 #include <QBuffer>
 #include <QCoreApplication>
+#include <QFontMetricsF>
+#include <QLineF>
 #include <QLocale>
 #include <QPainter>
 #include <QPolygonF>
@@ -264,6 +266,226 @@ namespace CircuitSimulator
 			QImage image;
 			QRectF imageArea;	// symbol coordinates
 		};
+
+		// Layer 2 (T-104), sizes in mm on the paper (sheetLayout() divides by gridMm).
+		constexpr double kFrameLineMm = 0.5;		// frame and title block outline
+		constexpr double kThinLineMm = 0.25;		// zone ticks and title block cells
+		constexpr double kTickMm = 5.0;				// zone tick: from the frame outwards
+		constexpr double kZoneLabelOffsetMm = 5.0;	// zone label centre: from the frame outwards (middle of the 10 mm margin)
+		constexpr double kZoneLabelMm = 3.5;		// zone label height
+		constexpr double kCaptionMm = 1.8;			// title block caption height
+		constexpr double kCellInsetMm = 1.0;		// caption and value from the cell edges
+		constexpr double kTitleBlockRefWidthMm = 180.0;	// the cell table's width (SheetFormatMm::kTitleBlockWidth)
+		constexpr double kTitleBlockRefHeightMm = 40.0;
+
+		// One cell of the ISO 7200-like title block: its rectangle in mm in the 180 x 40 mm block (scaled to the
+		// block's actual width), the titleBlockFields() key it shows, its caption and the value's text height.
+		struct TitleCell
+		{
+			double x;
+			double y;
+			double width;
+			double height;
+			const char* key;
+			const char* caption;
+			double valueMm;
+			bool bold;
+		};
+
+		// Left: the parties and the plant; middle: the title, block and sheet name, the sheet's aspects; right: the
+		// document identity and the sheet number.
+		constexpr TitleCell kTitleCells[] = {
+			{ 0, 0, 50, 10, "company", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Company"), 2.5, false },
+			{ 0, 10, 50, 10, "customer", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Customer"), 2.5, false },
+			{ 0, 20, 50, 10, "plant", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Plant"), 2.5, false },
+			{ 0, 30, 50, 10, "location", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Location"), 2.5, false },
+			{ 50, 0, 80, 20, "title", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Title"), 5.0, true },
+			{ 50, 20, 40, 10, "definition", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Block"), 2.5, false },
+			{ 90, 20, 40, 10, "sheetName", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Sheet name"), 2.5, false },
+			{ 50, 30, 40, 10, "sheetFunction", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Function (=)"), 2.5, false },
+			{ 90, 30, 40, 10, "sheetLocation", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Mounting location (+)"), 2.5, false },
+			{ 130, 0, 50, 10, "drawingNumber", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Drawing number"), 2.5, true },
+			{ 130, 10, 20, 10, "documentRevision", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Revision"), 2.5, false },
+			{ 150, 10, 30, 10, "date", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Date"), 2.5, false },
+			{ 130, 20, 25, 10, "author", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Author"), 2.5, false },
+			{ 155, 20, 25, 10, "checkedBy", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Checked by"), 2.5, false },
+			{ 130, 30, 50, 10, "sheet", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Sheet"), 3.5, true },
+		};
+
+		// The rectangle of `cell` in grid units in the title block `block`.
+		QRectF cellRect(const TitleCell& cell, const QRectF& block)
+		{
+			const double sx = block.width() / kTitleBlockRefWidthMm;
+			const double sy = block.height() / kTitleBlockRefHeightMm;
+			return QRectF(block.left() + cell.x * sx, block.top() + cell.y * sy, cell.width * sx, cell.height * sy);
+		}
+
+		QPen framePen(const QColor& colour, double width)
+		{
+			return QPen(colour, width, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin);
+		}
+
+		// The value texts of one title block, ready to draw: titleBlockFields() laid out into kTitleCells, elided to
+		// their cells. Kept per block, sheet and block stamp; the project properties, the block's name, the language
+		// and the layout are compared too, because they do not renew the stamp.
+		struct TitleText
+		{
+			QPointF at;		// bottom-left, grid units
+			QString text;
+			double size = 0;	// grid units
+			bool bold = false;
+		};
+
+		struct TitleEntry
+		{
+			QUuid block;
+			Id sheet = 0;
+			quint64 stamp = 0;
+			ProjectProperties properties;
+			LocalizedText name;
+			QString language;
+			QRectF titleBlock;
+			double gridMm = 0;
+			std::shared_ptr<const std::vector<TitleText>> texts;
+		};
+		constexpr std::size_t kTitleCacheSize = 8;	// as the junction dots: a few open sheets
+
+		std::shared_ptr<const std::vector<TitleText>> titleTexts(const Project& project, const Definition& block, Id sheet,
+																   const SheetLayout& layout, const QString& language, Fonts& fonts)
+		{
+			CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
+			const auto matches = [&](const TitleEntry& entry)
+			{
+				return entry.block == block.id() && entry.sheet == sheet && entry.stamp == block.stamp() && entry.gridMm == layout.gridMm
+					&& entry.titleBlock == layout.titleBlock && entry.language == language && entry.name == block.name
+					&& entry.properties == project.properties;
+			};
+			static std::mutex mutex;
+			static std::vector<TitleEntry> cache;	// most recently used first
+			const std::lock_guard<std::mutex> lock(mutex);
+			const auto hit = std::find_if(cache.begin(), cache.end(), matches);
+			if (hit != cache.end())
+			{
+				std::rotate(cache.begin(), hit, hit + 1);
+				return cache.front().texts;
+			}
+
+			const std::map<QString, QString> fields = titleBlockFields(project, block.id(), sheet, language);
+			const double mm = 1.0 / layout.gridMm;
+			auto texts = std::make_shared<std::vector<TitleText>>();
+			for (const TitleCell& cell : kTitleCells)
+			{
+				const auto field = fields.find(QLatin1String(cell.key));
+				if (field == fields.end() || field->second.isEmpty())
+					continue;
+				const QRectF rect = cellRect(cell, layout.titleBlock);
+				TitleText text;
+				text.size = cell.valueMm * mm;
+				text.bold = cell.bold;
+				text.at = QPointF(rect.left() + kCellInsetMm * mm, rect.bottom() - kCellInsetMm * mm);
+				// Elided in the pixels drawUprightText lays the text out in.
+				const int pixels = std::max(1, int(std::lround(text.size / kPixel)));
+				const QFontMetricsF metrics(fonts.get(pixels, text.bold ? QFont::Bold : QFont::Normal));
+				text.text = metrics.elidedText(field->second, Qt::ElideRight, (rect.width() - 2 * kCellInsetMm * mm) / kPixel);
+				texts->push_back(std::move(text));
+			}
+			cache.erase(std::remove_if(cache.begin(), cache.end(),
+									   [&](const TitleEntry& entry) { return entry.block == block.id() && entry.sheet == sheet; }),
+						cache.end());
+			cache.insert(cache.begin(), TitleEntry{ block.id(), sheet, block.stamp(), project.properties, block.name, language, layout.titleBlock,
+													layout.gridMm, texts });
+			if (cache.size() > kTitleCacheSize)
+				cache.pop_back();
+			return texts;
+		}
+	}
+
+	void SheetRenderer::paintPage(QPainter& painter, const QRectF& visible, const SheetLayout& layout) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		if (!visible.intersects(layout.paper))
+			return;
+		const double mm = 1.0 / layout.gridMm;	// grid units per mm
+		const QRectF& frame = layout.frame;
+		const QRectF& block = layout.titleBlock;
+		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// pens reach past the geometry
+
+		// Zone ticks at the inner zone borders, from the frame outwards.
+		QVector<QLineF> ticks;
+		ticks.reserve(2 * (kZoneColumns - 1 + kZoneRows - 1));
+		for (int column = 2; column <= kZoneColumns; ++column)
+		{
+			const double x = zoneRect(layout, column, 0).left();
+			ticks.append(QLineF(x, frame.top(), x, frame.top() - kTickMm * mm));
+			ticks.append(QLineF(x, frame.bottom(), x, frame.bottom() + kTickMm * mm));
+		}
+		for (int row = 1; row < kZoneRows; ++row)
+		{
+			const double y = zoneRect(layout, 1, row).top();
+			ticks.append(QLineF(frame.left(), y, frame.left() - kTickMm * mm, y));
+			ticks.append(QLineF(frame.right(), y, frame.right() + kTickMm * mm, y));
+		}
+		painter.setBrush(Qt::NoBrush);
+		painter.setPen(framePen(m_theme.ink, kThinLineMm * mm));
+		painter.drawLines(ticks);
+
+		// The title block on the paper colour (no grid dots behind its texts), its cells thin, its outline and the
+		// frame thick.
+		const bool blockVisible = margin.intersects(block);
+		if (blockVisible)
+		{
+			painter.fillRect(block, m_theme.bg);
+			for (const TitleCell& cell : kTitleCells)
+				painter.drawRect(cellRect(cell, block));
+		}
+		painter.setPen(framePen(m_theme.ink, kFrameLineMm * mm));
+		painter.drawRect(frame);
+		if (blockVisible)
+			painter.drawRect(block);
+
+		if (!m_textsVisible)
+			return;
+		const QTransform base = painter.worldTransform();
+		Fonts fonts;
+		// Zone labels: column numbers above and below the frame, row letters left and right of it.
+		const double offset = kZoneLabelOffsetMm * mm;
+		const double labelSize = kZoneLabelMm * mm;
+		const auto label = [&](const QPointF& at, const QString& text)
+		{
+			if (margin.contains(at))
+				drawUprightText(painter, fonts, base, at, text, TextAnchor::Center, labelSize, QFont::Normal, m_theme.ink);
+		};
+		for (int column = 1; column <= kZoneColumns; ++column)
+		{
+			const QString text = QString::number(column);
+			const double x = zoneRect(layout, column, 0).center().x();
+			label(QPointF(x, frame.top() - offset), text);
+			label(QPointF(x, frame.bottom() + offset), text);
+		}
+		for (int row = 0; row < kZoneRows; ++row)
+		{
+			Zone zone;
+			zone.row = row;
+			const QString text(zone.rowLetter());
+			const double y = zoneRect(layout, 1, row).center().y();
+			label(QPointF(frame.left() - offset, y), text);
+			label(QPointF(frame.right() + offset, y), text);
+		}
+
+		if (!blockVisible)
+			return;
+		// Captions top-left in each cell, values bottom-left.
+		const double inset = kCellInsetMm * mm;
+		for (const TitleCell& cell : kTitleCells)
+		{
+			const QRectF rect = cellRect(cell, block);
+			drawUprightText(painter, fonts, base, rect.topLeft() + QPointF(inset, inset * 0.6),
+							QCoreApplication::translate("CircuitSimulator::SheetRenderer", cell.caption), TextAnchor::TopLeft, kCaptionMm * mm,
+							QFont::Normal, m_theme.label);
+		}
+		for (const TitleText& text : *titleTexts(m_project, m_block, m_sheet, layout, m_language, fonts))
+			drawUprightText(painter, fonts, base, text.at, text.text, TextAnchor::BottomLeft, text.size, text.bold ? QFont::Bold : QFont::Normal,
+							m_theme.ink);
 	}
 
 	double SheetRenderer::wireWidth(Id wire) const
@@ -297,13 +519,31 @@ namespace CircuitSimulator
 
 		// Layer 1: paper and grid, every 5th dot stronger.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("paper and grid", CS_COLOR_STAGE_2);
-		painter.fillRect(visible, m_theme.bg);
-		if (m_theme.showGrid && m_gridVisible)
+		// Page mode: the paper of a sheet with a format on the desk, the grid only where a whole dot fits on the paper.
+		const Sheet* shown = m_pageMode ? m_block.sheet(m_sheet) : nullptr;
+		const SheetLayout layout = shown ? sheetLayout(shown->format, m_project.settings.gridMm) : SheetLayout();
+		bool gridShown = m_theme.showGrid && m_gridVisible;
+		int x0 = int(std::floor(visible.left()));
+		int x1 = int(std::ceil(visible.right()));
+		int y0 = int(std::floor(visible.top()));
+		int y1 = int(std::ceil(visible.bottom()));
+		if (layout.hasPaper())
 		{
-			const int x0 = int(std::floor(visible.left()));
-			const int x1 = int(std::ceil(visible.right()));
-			const int y0 = int(std::floor(visible.top()));
-			const int y1 = int(std::ceil(visible.bottom()));
+			painter.fillRect(visible, m_theme.desk);
+			const QRectF paper = visible.intersected(layout.paper);
+			gridShown = gridShown && !paper.isEmpty();
+			if (!paper.isEmpty())
+				painter.fillRect(paper, m_theme.bg);
+			const QRectF dotArea = layout.paper.adjusted(kGridDotMajor / 2, kGridDotMajor / 2, -kGridDotMajor / 2, -kGridDotMajor / 2);
+			x0 = std::max(x0, int(std::ceil(dotArea.left())));
+			x1 = std::min(x1, int(std::floor(dotArea.right())));
+			y0 = std::max(y0, int(std::ceil(dotArea.top())));
+			y1 = std::min(y1, int(std::floor(dotArea.bottom())));
+		}
+		else
+			painter.fillRect(visible, m_theme.bg);
+		if (gridShown)
+		{
 			for (int x = x0; x <= x1; ++x)
 				for (int y = y0; y <= y1; ++y)
 				{
@@ -312,6 +552,10 @@ namespace CircuitSimulator
 				}
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
+
+		// Layer 2: frame, zones and title block (T-104).
+		if (layout.hasPaper())
+			paintPage(painter, visible, layout);
 
 		const Sheet* sheet = m_block.sheet(m_sheet);
 		if (!sheet)
@@ -839,7 +1083,7 @@ namespace CircuitSimulator
 		return filled(text, lookup);
 	}
 
-	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid)
+	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const QSize size = (area.size() * pixelsPerGrid).toSize();
@@ -851,11 +1095,13 @@ namespace CircuitSimulator
 		QPainter painter(&image);
 		painter.scale(pixelsPerGrid, pixelsPerGrid);
 		painter.translate(-area.topLeft());
-		SheetRenderer(project, block, sheet, theme).paint(painter, area);
+		SheetRenderer renderer(project, block, sheet, theme);
+		renderer.setPageMode(pageMode);
+		renderer.paint(painter, area);
 		return image;
 	}
 
-	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid)
+	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const QSize size = (area.size() * pixelsPerGrid).toSize();
@@ -872,7 +1118,9 @@ namespace CircuitSimulator
 		painter.fillRect(QRectF(QPointF(0, 0), QSizeF(size)), theme.bg);
 		painter.scale(pixelsPerGrid, pixelsPerGrid);
 		painter.translate(-area.topLeft());
-		SheetRenderer(project, block, sheet, theme).paint(painter, area);
+		SheetRenderer renderer(project, block, sheet, theme);
+		renderer.setPageMode(pageMode);
+		renderer.paint(painter, area);
 		painter.end();
 		return buffer.data();
 	}

@@ -61,3 +61,4 @@
 #include "tests/TST_sheetContent.h"
 #include "tests/TST_reports.h"
 #include "tests/TST_labelCompile.h"
+#include "tests/TST_pageRender.h"

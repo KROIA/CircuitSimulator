@@ -801,9 +801,14 @@ namespace CircuitSimulator
 
 	void SheetView::fit()
 	{
-		m_fitPending = false;
 		const Definition* definition = blockDefinition();
-		QRectF bounds = definition ? contentBounds(*m_project, *definition, sheet()) : QRectF();
+		fitRect(definition ? contentBounds(*m_project, *definition, sheet()) : QRectF());
+	}
+
+	void SheetView::fitRect(const QRectF& content)
+	{
+		m_fitPending = false;
+		QRectF bounds = content;
 		if (bounds.isNull() || size().isEmpty())
 		{
 			m_zoom = 1;
@@ -1345,6 +1350,7 @@ namespace CircuitSimulator
 		navigation("view.up", QT_TRANSLATE_NOOP("Commands", "Pops the view out of the block instance it shows, one level up."),
 				   QT_TRANSLATE_NOOP("Commands", "Up One Level"), QKeySequence(Qt::ALT | Qt::Key_Up), &SheetView::canOpenParent, &SheetView::openParent);
 		addViewDownCommand(registry, view);
+		addViewFitPageCommand(registry, view);
 		navigation("view.back", QT_TRANSLATE_NOOP("Commands", "Goes back to the view's previous location."), QT_TRANSLATE_NOOP("Commands", "Back"),
 				   QKeySequence(Qt::ALT | Qt::Key_Left), &SheetView::canGoBack, &SheetView::back);
 		navigation("view.forward", QT_TRANSLATE_NOOP("Commands", "Goes forward to the location the view went back from."), QT_TRANSLATE_NOOP("Commands", "Forward"),

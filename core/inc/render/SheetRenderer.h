@@ -1,9 +1,11 @@
 // @file SheetRenderer.h
-// @brief Draws one sheet with QPainter (05-editor-architecture section 7): layers 1 (paper, grid), 4 (wires,
+// @brief Draws one sheet with QPainter (05-editor-architecture section 7): layers 1 (paper, grid), 2 (frame, zones,
+// title block of a sheet with a format; T-104), 4 (wires,
 // junction dots), 5 (symbols with their animation values), 6 (text fields, tags, terminal designations) and 7
 // (simulation overlays: over-current marks, current flow, warning markers).
 #pragma once
 
+#include "model/SheetFormat.h"
 #include "render/AnimationState.h"
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
@@ -74,6 +76,12 @@ namespace CircuitSimulator
 		// backdrop), wires are drawn over in `sel` at double width. A single selected coil or contact (T-043): its
 		// linked parts on the sheet (linkedInstances()) get a backdrop in `hl` and a dashed `hl` line from its origin.
 		void setSelection(std::vector<Id> selection) { m_selection = std::move(selection); }
+		// Page mode (layer 2, T-104), on by default: a sheet with a format (not `none`) is drawn on its paper
+		// (sheetLayout()): the area around the paper in the theme's `desk`, the grid only on the paper, the ISO
+		// 5457-like frame with zone ticks and labels in its margin (zoneRect()), and the ISO 7200-like title block
+		// filled from titleBlockFields() (cached per block stamp). Its texts follow setTextsVisible(). Off, and on a
+		// `none` sheet, the sheet is drawn exactly as without formats (no paper, grid everywhere).
+		void setPageMode(bool on) { m_pageMode = on; }
 
 		// Draws everything that touches `visible` (grid units).
 		void paint(QPainter& painter, const QRectF& visible) const;
@@ -83,6 +91,9 @@ namespace CircuitSimulator
 		double wireWidth(Id wire) const;
 
 	private:
+		// Layer 2 of a sheet with paper: frame, zone ticks and labels, title block.
+		void paintPage(QPainter& painter, const QRectF& visible, const SheetLayout& layout) const;
+
 		const Project& m_project;
 		const Definition& m_block;
 		Id m_sheet;
@@ -97,6 +108,7 @@ namespace CircuitSimulator
 		bool m_textsVisible = true;
 		std::vector<Id> m_selection;
 		bool m_flowVisible = false;
+		bool m_pageMode = true;
 	};
 
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
@@ -115,14 +127,16 @@ namespace CircuitSimulator
 
 	// The area `area` (grid units) of a sheet drawn into an opaque image at `pixelsPerGrid`, always in the print
 	// theme whatever the app theme is (A15; T-050): the entry point for copy as image, print and export (B8). Edit
-	// mode: no frame, no selection, no flow dots. Null for an empty area.
+	// mode: no frame, no selection, no flow dots. Null for an empty area. `pageMode` (T-104) draws the paper, frame and
+	// title block of a sheet with a format (SheetRenderer::setPageMode); off by default, so a copied selection shows
+	// only its content. Export passes the paper (sheetLayout()) as `area` with `pageMode` on.
 	CIRCUIT_SIMULATOR_API QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area,
-												  double pixelsPerGrid);
+												  double pixelsPerGrid, bool pageMode = false);
 
 	// The same as SVG text (QSvgGenerator; copy as image, export): `area` maps to a view box of its size at
 	// `pixelsPerGrid`. Empty for an empty area.
 	CIRCUIT_SIMULATOR_API QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area,
-													double pixelsPerGrid);
+													double pixelsPerGrid, bool pageMode = false);
 
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box, a

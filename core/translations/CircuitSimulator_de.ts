@@ -1974,6 +1974,66 @@
         <source>unbound</source>
         <translation>nicht zugeordnet</translation>
     </message>
+    <message>
+        <source>Company</source>
+        <translation>Firma</translation>
+    </message>
+    <message>
+        <source>Customer</source>
+        <translation>Kunde</translation>
+    </message>
+    <message>
+        <source>Plant</source>
+        <translation>Anlage</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Ort</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Sheet name</source>
+        <translation>Blattname</translation>
+    </message>
+    <message>
+        <source>Function (=)</source>
+        <translation>Funktion (=)</translation>
+    </message>
+    <message>
+        <source>Mounting location (+)</source>
+        <translation>Einbauort (+)</translation>
+    </message>
+    <message>
+        <source>Drawing number</source>
+        <translation>Zeichnungsnummer</translation>
+    </message>
+    <message>
+        <source>Revision</source>
+        <translation>Revision</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation>Autor</translation>
+    </message>
+    <message>
+        <source>Checked by</source>
+        <translation>Geprüft</translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation>Blatt</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SheetTool</name>
@@ -2818,8 +2878,8 @@
         <translation>Definition löschen</translation>
     </message>
     <message>
-        <source>Sheets of a block (default: the current one): id, name.</source>
-        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name.</translation>
+        <source>Sheets of a block (default: the current one): id, name, format, function, location, fields.</source>
+        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name, Format, Funktion, Ort, Felder.</translation>
     </message>
     <message>
         <source>List Sheets</source>
@@ -3120,6 +3180,14 @@
     <message>
         <source>Export Report</source>
         <translation>Bericht exportieren</translation>
+    </message>
+    <message>
+        <source>Fits the paper of the current sheet into the view: frame, zones and title block.</source>
+        <translation>Passt das Papier des aktuellen Blatts in die Ansicht ein: Rahmen, Zonen und Schriftfeld.</translation>
+    </message>
+    <message>
+        <source>Fit Page</source>
+        <translation>Seite einpassen</translation>
     </message>
 </context>
 <context>

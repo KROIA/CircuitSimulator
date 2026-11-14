@@ -1974,6 +1974,66 @@
         <source>unbound</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Company</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Customer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plant</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheet name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Function (=)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mounting location (+)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drawing number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revision</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checked by</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SheetTool</name>
@@ -2818,7 +2878,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sheets of a block (default: the current one): id, name.</source>
+        <source>Sheets of a block (default: the current one): id, name, format, function, location, fields.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3119,6 +3179,14 @@
     </message>
     <message>
         <source>Export Report</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fits the paper of the current sheet into the view: frame, zones and title block.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit Page</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

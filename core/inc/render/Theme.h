@@ -21,6 +21,7 @@ namespace CircuitSimulator
 		};
 
 		QColor bg;		// paper
+		QColor desk;	// around the paper of a sheet with a format (T-104); print: white
 		QColor grid;	// grid dots
 		QColor ink;		// wires and symbols in edit mode
 		QColor dead;	// wires and leads without a potential while simulating
