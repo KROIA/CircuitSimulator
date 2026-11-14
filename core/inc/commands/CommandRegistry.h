@@ -172,7 +172,8 @@ namespace CircuitSimulator
 	//     off|info|warning|error}, replacing all overrides)
 	//     (partial and undoable; a bad value is command.badArgument; file.save stamps properties.modified and gives a
 	//      project without an id one)
-	//   erc.run -> finding lines
+	//   erc.run {scope?} -> finding lines (scope: block = the current block, default; project = from the project root,
+	//     each block definition checked once, so a finding in a nested block is listed once)
 	//   sim.start {threaded?, speed?, stepMs?, root?} (stepMs: default the project's simulationStepMs; root: a block
 	//     definition id to simulate standalone, its ports open ends, default the project root; an unknown id is refused
 	//     with edit.unknownDefinition, a part with edit.notBlock; signal notations then start at that block)    sim.stop

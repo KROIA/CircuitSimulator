@@ -1033,6 +1033,42 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Device %1 shows the terminal %2 on more than one pin.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device %1 has %3 contacts of kind %2, but its article offers only %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The coil of %1 switches no contacts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device %1 is not used by any part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label %1 is not connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Net label %1 is the only one with this name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page reference %1 has no partner with the same name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The nets %1 and %2 are connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lies outside the frame of sheet %1 (at %2, %3).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The formula %2 for %1 has a syntax error at position %3.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2450,6 +2486,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Checks the current block, or the whole project: ERC findings and compile errors, one line each.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2463,10 +2503,6 @@
     </message>
     <message>
         <source>Project Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Checks the current block: ERC findings and compile errors, one line each.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -1059,10 +1059,10 @@ namespace CircuitSimulator
 
 	void MainWindow::check()
 	{
-		const CommandResult result = m_hub->run(QStringLiteral("erc.run"));
+		const CommandResult result = m_hub->run(QStringLiteral("erc.run"), { { QStringLiteral("scope"), QStringLiteral("project") } });
 		if (!result.ok)
 			return;
-		m_messages->setCheckResults(result.diagnostics, m_session->context().block);	// erc.run checks the current block
+		m_messages->setCheckResults(result.diagnostics, m_session->context().project.root);	// the whole project, from its root (T-108)
 		if (result.diagnostics.empty())
 			statusBar()->showMessage(tr("Check: no problems found."), kMessageTimeout);
 		else

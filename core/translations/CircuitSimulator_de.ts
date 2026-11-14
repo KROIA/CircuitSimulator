@@ -1033,6 +1033,42 @@
         <translation>%1 hat noch einen Wert für den Parameter %2, den seine Definition nicht mehr deklariert.</translation>
     </message>
     <message>
+        <source>Device %1 shows the terminal %2 on more than one pin.</source>
+        <translation>Das Betriebsmittel %1 zeigt die Anschlussbezeichnung %2 an mehr als einem Anschluss.</translation>
+    </message>
+    <message>
+        <source>Device %1 has %3 contacts of kind %2, but its article offers only %4.</source>
+        <translation>Das Betriebsmittel %1 hat %3 Kontakte der Art %2, sein Artikel bietet aber nur %4.</translation>
+    </message>
+    <message>
+        <source>The coil of %1 switches no contacts.</source>
+        <translation>Die Spule von %1 schaltet keine Kontakte.</translation>
+    </message>
+    <message>
+        <source>Device %1 is not used by any part.</source>
+        <translation>Das Betriebsmittel %1 wird von keinem Bauteil verwendet.</translation>
+    </message>
+    <message>
+        <source>Label %1 is not connected.</source>
+        <translation>Der Netzname %1 ist nicht angeschlossen.</translation>
+    </message>
+    <message>
+        <source>Net label %1 is the only one with this name.</source>
+        <translation>Der Netzname %1 ist der einzige mit diesem Namen.</translation>
+    </message>
+    <message>
+        <source>Page reference %1 has no partner with the same name.</source>
+        <translation>Der Unterbrechungspunkt %1 hat keinen Partner mit demselben Namen.</translation>
+    </message>
+    <message>
+        <source>The nets %1 and %2 are connected.</source>
+        <translation>Die Netze %1 und %2 sind miteinander verbunden.</translation>
+    </message>
+    <message>
+        <source>Lies outside the frame of sheet %1 (at %2, %3).</source>
+        <translation>Liegt außerhalb des Rahmens von Blatt %1 (bei %2, %3).</translation>
+    </message>
+    <message>
         <source>The formula %2 for %1 has a syntax error at position %3.</source>
         <translation>Die Formel %2 für %1 hat an Position %3 einen Syntaxfehler.</translation>
     </message>
@@ -2450,6 +2486,10 @@
         <translation>Setzt Titel, Autor und Schriftfeld-Felder des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
     </message>
     <message>
+        <source>Checks the current block, or the whole project: ERC findings and compile errors, one line each.</source>
+        <translation>Prüft den aktuellen Block oder das ganze Projekt: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
+    </message>
+    <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
         <translation>ID des Projekts, das ältere Format, aus dem es geöffnet wurde (0 = aktuell), Eigenschaften und Einstellungen.</translation>
     </message>
@@ -2464,10 +2504,6 @@
     <message>
         <source>Project Settings</source>
         <translation>Projekteinstellungen</translation>
-    </message>
-    <message>
-        <source>Checks the current block: ERC findings and compile errors, one line each.</source>
-        <translation>Prüft den aktuellen Block: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
     </message>
     <message>
         <source>Check Circuit</source>

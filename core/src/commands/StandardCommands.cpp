@@ -255,6 +255,7 @@ namespace CircuitSimulator
 			CompileResult result = compile(project, root);
 			for (Diagnostic& finding : orphanedParameterValues(project, root))
 				result.diagnostics.push_back(std::move(finding));
+			applyErcSettings(project.settings, result.diagnostics);	// compile() has applied them to its own findings
 			return result;
 		}
 
@@ -861,11 +862,15 @@ namespace CircuitSimulator
 
 		void addSimulationCommands(CommandRegistry& registry)
 		{
-			registry.add({ QStringLiteral("erc.run"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Checks the current block: ERC findings and compile errors, one line each.")), {},
+			registry.add({ QStringLiteral("erc.run"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Checks the current block, or the whole project: ERC findings and compile errors, one line each.")),
+						   { { QStringLiteral("scope"), Type::Text, false, QStringLiteral("block (the current block and what it places; default) or project (from the project root; a finding in a nested block once)") } },
 						   kAnyMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Check Circuit")), {}, iconOf("erc.run") },
-						 {}, [](CommandContext& context, const Args&) {
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QString scope = args.value(QStringLiteral("scope"), QStringLiteral("block")).toString();
+							 if (scope != QLatin1String("block") && scope != QLatin1String("project"))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("erc.run"), QStringLiteral("scope") });
 							 CommandResult result;
-							 result.diagnostics = compileChecked(context.project, context.block).diagnostics;
+							 result.diagnostics = compileChecked(context.project, scope == QLatin1String("project") ? context.project.root : context.block).diagnostics;
 							 QStringList lines;
 							 for (const Diagnostic& diagnostic : result.diagnostics)
 								 lines.append(diagnosticLine(diagnostic));

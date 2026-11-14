@@ -269,15 +269,18 @@ private:
 		TEST_ASSERT_M(across(joined, junctions, "H3.X1", "H3.X2") < 0.1, std::to_string(across(joined, junctions, "H3.X1", "H3.X2")));
 		TEST_COMPARE_F(number(joined, junctions, "H3.X1.i"), 0.0, 1e-6);
 
-		// A lamp and a coil without a single wire: compiled with ERC warnings only, off, no runtime finding.
+		// A lamp and a coil without a single wire: compiled with ERC warnings only (and the info that K9 switches no
+		// contacts, T-108), off, no runtime finding.
 		std::vector<PartAt> loose = lampOnSupply;
 		loose.insert(loose.end(), { { "lamp", 30, 10, "H9" }, { "coil", 36, 10, "K9" } });
 		const Project unconnected = buildCircuit(library, loose, rails);
 		const CompileResult result = compile(unconnected, unconnected.root);
 		TEST_ASSERT(result.model != nullptr);
-		bool onlyOpenPins = result.diagnostics.size() == 4;
+		bool onlyOpenPins = result.diagnostics.size() == 5;
 		for (const Diagnostic& d : result.diagnostics)
-			onlyOpenPins = onlyOpenPins && d.code == "erc.unconnectedPin" && d.severity == Diagnostic::Severity::Warning;
+			onlyOpenPins = onlyOpenPins
+				&& ((d.code == "erc.unconnectedPin" && d.severity == Diagnostic::Severity::Warning)
+					|| (d.code == "erc.coilWithoutContacts" && d.severity == Diagnostic::Severity::Info));
 		TEST_ASSERT(onlyOpenPins);
 		if (!result.model)
 			return;

@@ -64,3 +64,4 @@
 #include "tests/TST_pageRender.h"
 #include "tests/TST_partAuthoring.h"
 #include "tests/TST_crossReferences.h"
+#include "tests/TST_fullErc.h"

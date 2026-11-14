@@ -154,7 +154,36 @@ namespace CircuitSimulator
 	//     erc.deviceWithoutDriver       tag                   warning, at the device
 	//     erc.duplicateTag              tag                   error, at every device with the tag (case-insensitive, D-037)
 	//     erc.multipleDrivers           tag                   error, at the device and at every instance driving it
+	//   Full ERC (T-108), each also once per block definition:
+	//     erc.terminalCollision         tag, terminal         error, at the device and every instance showing it: two
+	//                                                         pins of one device with the same manual designation
+	//                                                         (override or pin default; 02 section 6)
+	//     erc.tooManyContacts           tag, kind, placed, offered  warning, at the device: more placed contacts of
+	//                                                         kind no / nc / main than the device's article states (a
+	//                                                         count of 0 is not stated). A contact part with more
+	//                                                         than 2 pins counts one main contact per pole, else one
+	//                                                         NO or NC (normallyOpen)
+	//     erc.coilWithoutContacts       tag                   info, at the device and its coils: a device driven by a
+	//                                                         coil (Coil behaviour) with no contact part bound to it
+	//     erc.unusedDevice              tag                   info, at the device: no instance is bound to it
+	//     erc.unconnectedLabel          name                  warning, at the label: no pin and no wire at its point
+	//     erc.singleNetLabel            name                  info, at a net label whose name no other label of the
+	//                                                         block has (it joins nothing)
+	//     erc.unpairedPageReference     name                  warning, at a page reference with no other page
+	//                                                         reference of the same name in the block (D-045 Q9)
+	//     erc.namedNetsJoined           name, name            warning, once per net carrying labels of two or more
+	//                                                         names, at the first label of each name (first two named)
+	//     erc.outsideFrame              sheet, x, y           warning, at an instance (origin or pin), wire, label or
+	//                                                         graphic with a point outside the frame of a sheet with
+	//                                                         paper (zoneOf().inside false); once per element, at its
+	//                                                         first such point; `none` sheets never
+	// The project's ERC severity overrides apply to the findings (applyErcSettings()).
 	CIRCUIT_SIMULATOR_API CompileResult compile(const Project& project, const QUuid& root);
+
+	// ERC severity overrides (settings `erc`, D-045): an ERC finding (source Erc) whose code the settings name gets
+	// that severity; `off` drops it. Other sources keep theirs. An ERC finding never blocks the start, whatever its
+	// severity (D1): only compile errors do.
+	CIRCUIT_SIMULATOR_API void applyErcSettings(const ProjectSettings& settings, std::vector<Diagnostic>& diagnostics);
 
 	// Parameter resolution (03 section 2 step 2, 02 section 3, T-072). The walk down from `root` resolves every
 	// declared parameter of every instance to a literal:
