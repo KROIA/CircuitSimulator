@@ -29,6 +29,16 @@ namespace DefinitionIdentityTestHelpers
 		return found ? found->revision : -1;
 	}
 
+	// file.save with `arguments`; on failure `problem` gets the diagnostics, so a failed save says why.
+	inline bool saved(ProjectSession& session, const QVariantMap& arguments, std::string& problem)
+	{
+		const CommandResult result = session.run(QStringLiteral("file.save"), arguments);
+		problem.clear();
+		for (const Diagnostic& diagnostic : result.diagnostics)
+			problem += "file.save: " + diagnostic.code.toStdString() + " " + diagnostic.arguments.join(' ').toStdString() + "\n";
+		return result.ok;
+	}
+
 	// The revision of every definition of `context` but `except`.
 	inline std::map<QUuid, int> revisionsBut(const CommandContext& context, const QUuid& except)
 	{
@@ -205,11 +215,12 @@ private:
 		TEST_ASSERT(dir.isValid());
 		const QString path = dir.filePath("latch.csim");
 		ProjectSession session;
+		std::string problem;
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", LibraryTestHelpers::kLatchPath } }).ok);
 		const QUuid root = session.context().project.root;
 		const std::map<QUuid, int> before = revisionsBut(session.context(), QUuid());
-		TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", path } }).ok);
-		TEST_ASSERT(session.run(QStringLiteral("file.save")).ok);
+		TEST_ASSERT_M(saved(session, { { "path", path } }, problem), problem);
+		TEST_ASSERT_M(saved(session, {}, problem), problem);
 		TEST_ASSERT(revisionsBut(session.context(), QUuid()) == before);
 		TEST_COMPARE(revisionOf(session.context(), root), 1);
 
@@ -219,7 +230,7 @@ private:
 		const quint64 stamp = block.stamp();
 		TEST_ASSERT(session.run(QStringLiteral("sheet.rename"), { { "sheet", qulonglong(sheet) }, { "name", block.sheets().front().name } }).ok);
 		TEST_COMPARE(session.context().project.definition(root)->stamp(), stamp);
-		TEST_ASSERT(session.run(QStringLiteral("file.save")).ok);
+		TEST_ASSERT_M(saved(session, {}, problem), problem);
 		TEST_COMPARE(revisionOf(session.context(), root), 1);
 
 		Project reloaded;
@@ -240,16 +251,17 @@ private:
 		TEST_ASSERT(dir.isValid());
 		const QString path = dir.filePath("latch.csim");
 		ProjectSession session;
+		std::string problem;
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", LibraryTestHelpers::kLatchPath } }).ok);
 		const QUuid root = session.context().project.root;
 		const QString rootText = root.toString(QUuid::WithoutBraces);
 		const std::map<QUuid, int> others = revisionsBut(session.context(), root);
-		TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", path } }).ok);
+		TEST_ASSERT_M(saved(session, { { "path", path } }, problem), problem);
 
 		TEST_ASSERT(session.run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 60, 8 }, QVariantList{ 60, 4 } } } }).ok);
-		TEST_ASSERT(session.run(QStringLiteral("file.save")).ok);
+		TEST_ASSERT_M(saved(session, {}, problem), problem);
 		TEST_COMPARE(revisionOf(session.context(), root), 2);
-		TEST_ASSERT(session.run(QStringLiteral("file.save")).ok);
+		TEST_ASSERT_M(saved(session, {}, problem), problem);
 		TEST_COMPARE(revisionOf(session.context(), root), 2);
 
 		// Two edits, one of them only a public field: one step.
@@ -257,14 +269,14 @@ private:
 		const quint64 stamp = session.context().project.definition(root)->stamp();
 		TEST_ASSERT(session.run(QStringLiteral("block.rename"), { { "definition", rootText }, { "name", "Renamed" } }).ok);
 		TEST_ASSERT(session.context().project.definition(root)->stamp() != stamp);
-		TEST_ASSERT(session.run(QStringLiteral("file.save")).ok);
+		TEST_ASSERT_M(saved(session, {}, problem), problem);
 		TEST_COMPARE(revisionOf(session.context(), root), 3);
 		TEST_ASSERT(revisionsBut(session.context(), root) == others);
 
 		// Undo both: the content of revision 2 again, but the next save gives 4.
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
-		TEST_ASSERT(session.run(QStringLiteral("file.save")).ok);
+		TEST_ASSERT_M(saved(session, {}, problem), problem);
 		TEST_COMPARE(revisionOf(session.context(), root), 4);
 
 		Project reloaded;
@@ -422,6 +434,7 @@ private:
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
 		ProjectSession session;
+		std::string problem;
 		session.addLibrary(library);
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
 		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lamp.toString(QUuid::WithoutBraces) }, { "x", 4 }, { "y", 4 } }).ok);
@@ -443,7 +456,7 @@ private:
 
 		// Saved and reloaded, the origin is kept; a save does not bump a definition with an origin.
 		const QString path = dir.filePath("placed.csim");
-		TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", path } }).ok);
+		TEST_ASSERT_M(saved(session, { { "path", path } }, problem), problem);
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", path } }).ok);
 		TEST_ASSERT(session.context().project.definition(lamp) && session.context().project.definition(lamp)->origin.name == "Electrical basics");
 

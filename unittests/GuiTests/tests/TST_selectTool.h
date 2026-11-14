@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
 #include <QImage>
@@ -401,6 +402,7 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
@@ -421,6 +423,10 @@ private:
 
 		SelectTool* tool = selectTool(window);
 		TEST_ASSERT(tool != nullptr && tool->previewBlock() == nullptr);
+		// The view paints the keyboard cursor while it has the focus, which goes with the window's activation: without
+		// the focus both grabs below are alike whatever happens to the activation in between (T-098).
+		view.setFocusPolicy(Qt::NoFocus);
+		view.clearFocus();
 		bool previewed = false;
 		bool unchanged = false;
 		std::vector<Sheet> previewSheets;

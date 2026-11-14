@@ -2,8 +2,8 @@
 // @brief CoreTests: headless tests of the core library (model, file, simulation, commands, render).
 #include "CircuitSimulator.h"
 #include "tests.h"
+#include "../RunTests.h"
 #include <QGuiApplication>
-#include <iostream>
 
 int main(int argc, char* argv[])
 {
@@ -14,10 +14,5 @@ int main(int argc, char* argv[])
 	CircuitSimulator::initResources();
 	CircuitSimulator::LibraryInfo::printInfo();
 
-	std::cout << "Running " << UnitTest::Test::getTests().size() << " tests...\n";
-	UnitTest::Test::TestResults results;
-	UnitTest::Test::runAllTests(results);
-	UnitTest::Test::printResults(results);
-
-	return results.getSuccess() ? 0 : 1;
+	return TestRunner::run(app.arguments().mid(1));	// optional: test classes to run, e.g. TST_file
 }

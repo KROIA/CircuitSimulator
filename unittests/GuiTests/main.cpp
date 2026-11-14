@@ -2,10 +2,10 @@
 // @brief GuiTests: UnitTest::Gui tests of the window app (06-ui-layout, section 5).
 #include "CircuitSimulator.h"
 #include "tests.h"
+#include "../RunTests.h"
 #include <QApplication>
 #include <QDir>
 #include <QTemporaryDir>
-#include <iostream>
 
 int main(int argc, char* argv[])
 {
@@ -17,10 +17,5 @@ int main(int argc, char* argv[])
 	CircuitSimulator::FileWorkflow::setSettingsDirectory(settings.path());
 	CircuitSimulator::Autosave::setDirectory(QDir(settings.path()).filePath(QStringLiteral("autosave")));
 
-	std::cout << "Running " << UnitTest::Test::getTests().size() << " tests...\n";
-	UnitTest::Test::TestResults results;
-	UnitTest::Test::runAllTests(results);
-	UnitTest::Test::printResults(results);
-
-	return results.getSuccess() ? 0 : 1;
+	return TestRunner::run(app.arguments().mid(1));	// optional: test classes to run, e.g. TST_keyboard
 }

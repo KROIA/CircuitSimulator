@@ -6,6 +6,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -133,6 +134,7 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));

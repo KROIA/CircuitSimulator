@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include "KeyRouting.h"
 #include <QAction>
 #include <QApplication>
@@ -71,17 +72,60 @@ public:
 	}
 
 private:
+	// The system clipboard is shared with every other program, also with the GuiTests of parallel builds, which put the
+	// same formats on it (T-098). An attempt in which the clipboard changed under the test is repeated: ours is the
+	// clipboard only while this process owns it (QClipboard::ownsClipboard), and a fragment after the clear came from
+	// elsewhere. The results of the last attempt count.
+	void withClipboardRetries(TestResults& results, void (TST_clipboard::*attemptOnce)(TestResults&, bool&))
+	{
+		constexpr int kAttempts = 5;
+		for (int attempt = 1; attempt <= kAttempts; ++attempt)
+		{
+			TestResults tried;
+			bool foreign = false;
+			(this->*attemptOnce)(tried, foreign);
+			if (!foreign || attempt == kAttempts)
+			{
+				for (const TestResult& result : tried.results)
+					results.results.push_back(result);
+				if (!tried.getSuccess())
+					results.setSuccess(false);
+				TEST_ASSERT_M(!foreign, "another program changed the clipboard in each of " + std::to_string(kAttempts) + " attempts");
+				return;
+			}
+			TEST_MESSAGE("attempt " + std::to_string(attempt) + ": another program changed the clipboard; repeated");
+		}
+	}
+
 	TEST_FUNCTION(copyPasteThroughClipboard)
 	{
 		TEST_START;
+		withClipboardRetries(results, &TST_clipboard::copyPasteAttempt);
+	}
+
+	// One attempt of copyPasteThroughClipboard; `foreign` when the clipboard changed under it (its results are void then).
+	void copyPasteAttempt(TestResults& results, bool& foreign)
+	{
 		using namespace ClipboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// the real mouse and activation stay out
+		QClipboard& clipboard = *QGuiApplication::clipboard();
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ActionHub& hub = window.actionHub();
-		QGuiApplication::clipboard()->clear();
+		clipboard.clear();
+		// Paste follows the clipboard's change notice, which the platform may deliver later.
+		UnitTest::Gui::waitFor([&]() {
+			QApplication::processEvents();
+			return !hub.action(QStringLiteral("edit.paste"))->isEnabled() || clipboardHasFragment();
+		});
+		if (clipboardHasFragment())
+		{
+			foreign = true;
+			return;
+		}
 		TEST_ASSERT(!hub.action(QStringLiteral("edit.paste"))->isEnabled());
 		TEST_ASSERT(!hub.action(QStringLiteral("edit.copy"))->isEnabled());	// nothing selected
 		for (const char* id : { "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete" })
@@ -91,11 +135,18 @@ private:
 		TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.viewportPosition(QStringLiteral("K1")).value_or(QPointF()).toPoint()));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ kCoil });
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_C)));
-		TEST_ASSERT(clipboardHasFragment());
-		TEST_ASSERT(hub.action(QStringLiteral("edit.paste"))->isEnabled());
 		Project fragment;
 		Diagnostic problem;
-		TEST_ASSERT(readFragment(QGuiApplication::clipboard()->mimeData()->data(QString::fromLatin1(kFragmentMimeType)), fragment, problem));
+		const QMimeData* copied = clipboard.mimeData();
+		const bool read = copied && readFragment(copied->data(QString::fromLatin1(kFragmentMimeType)), fragment, problem);
+		if (!clipboard.ownsClipboard())
+		{
+			foreign = true;
+			return;
+		}
+		TEST_ASSERT(clipboardHasFragment());
+		TEST_ASSERT(hub.action(QStringLiteral("edit.paste"))->isEnabled());
+		TEST_ASSERT(read);
 		TEST_COMPARE(int(fragmentSheet(fragment)->instances().size()), 1);
 		TEST_COMPARE(window.session().undoStack().count(), 0);
 
@@ -103,6 +154,11 @@ private:
 		moveMouse(view, QPointF(40.2, 9.8));
 		TEST_COMPARE(window.session().context().cursor, QPoint(40, 10));
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_V)));
+		if (!clipboard.ownsClipboard())	// the paste may have taken another program's fragment
+		{
+			foreign = true;
+			return;
+		}
 		const std::vector<Id> pasted = window.session().context().selection;
 		TEST_ASSERT(pasted.size() == 1 && pasted.front() != kCoil);
 		if (pasted.size() != 1)
@@ -114,7 +170,13 @@ private:
 		// Ctrl+X cuts it again: gone, on the clipboard, one more step.
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_X)));
 		TEST_ASSERT(root(window).instance(pasted.front()) == nullptr);
-		TEST_ASSERT(clipboardHasFragment());
+		const bool cutOnClipboard = clipboardHasFragment();
+		if (!clipboard.ownsClipboard())
+		{
+			foreign = true;
+			return;
+		}
+		TEST_ASSERT(cutOnClipboard);
 		TEST_COMPARE(window.session().undoStack().count(), 2);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
 		TEST_ASSERT(root(window).instance(pasted.front()) != nullptr);
@@ -124,7 +186,15 @@ private:
 	TEST_FUNCTION(pasteFromAnotherInstance)
 	{
 		TEST_START;
+		withClipboardRetries(results, &TST_clipboard::pasteFromAnotherInstanceAttempt);
+	}
+
+	// One attempt of pasteFromAnotherInstance; `foreign` when the clipboard changed under it (its results are void then).
+	void pasteFromAnotherInstanceAttempt(TestResults& results, bool& foreign)
+	{
 		using namespace ClipboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// the real mouse and activation stay out
+		QClipboard& clipboard = *QGuiApplication::clipboard();
 
 		// The other instance: its own registry and project.
 		CommandRegistry registry;
@@ -136,16 +206,27 @@ private:
 		TEST_ASSERT(copied.ok);
 		QMimeData* mime = new QMimeData;
 		mime->setData(QString::fromLatin1(kFragmentMimeType), copied.data.toString().toUtf8());
-		QGuiApplication::clipboard()->setMimeData(mime);
+		clipboard.setMimeData(mime);
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
 		window.session().setThreaded(false);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
 		TEST_COMPARE(int(window.session().context().project.definitions().size()), 1);
-		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.paste"))->isEnabled());
+		const bool pasteEnabled = window.actionHub().action(QStringLiteral("edit.paste"))->isEnabled();
+		if (!clipboard.ownsClipboard())
+		{
+			foreign = true;
+			return;
+		}
+		TEST_ASSERT(pasteEnabled);
 		moveMouse(window.sheetView(), QPointF(4, 4));
 		TEST_ASSERT(pressKey(window, window.sheetView(), QKeySequence(Qt::CTRL | Qt::Key_V)));
+		if (!clipboard.ownsClipboard())	// the paste may have taken another program's fragment
+		{
+			foreign = true;
+			return;
+		}
 		TEST_COMPARE(int(window.session().context().selection.size()), 3);
 		TEST_COMPARE(int(window.session().context().project.definitions().size()), 3);	// root, coil, aux contact
 		TEST_COMPARE(int(root(window).devices().size()), 1);
@@ -176,7 +257,15 @@ private:
 	TEST_FUNCTION(copyAsImage)
 	{
 		TEST_START;
+		withClipboardRetries(results, &TST_clipboard::copyAsImageAttempt);
+	}
+
+	// One attempt of copyAsImage; `foreign` when the clipboard changed under it (its results are void then).
+	void copyAsImageAttempt(TestResults& results, bool& foreign)
+	{
 		using namespace ClipboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// the real mouse and activation stay out
+		QClipboard& clipboard = *QGuiApplication::clipboard();
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
@@ -190,20 +279,33 @@ private:
 
 		// Nothing selected: the whole sheet, PNG-able image and SVG.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(action));
-		const QMimeData* mime = QGuiApplication::clipboard()->mimeData();
-		TEST_ASSERT(mime && mime->hasImage() && mime->hasFormat(QStringLiteral("image/svg+xml")));
-		if (!mime)
+		const QMimeData* mime = clipboard.mimeData();
+		const bool both = mime && mime->hasImage() && mime->hasFormat(QStringLiteral("image/svg+xml"));
+		const QImage sheet = mime ? qvariant_cast<QImage>(mime->imageData()) : QImage();
+		const QByteArray svg = mime ? mime->data(QStringLiteral("image/svg+xml")) : QByteArray();
+		if (!clipboard.ownsClipboard())
+		{
+			foreign = true;
 			return;
-		const QImage sheet = qvariant_cast<QImage>(mime->imageData());
+		}
+		TEST_ASSERT(both);
 		TEST_ASSERT(!sheet.isNull());
-		TEST_ASSERT(mime->data(QStringLiteral("image/svg+xml")).contains("<svg"));
+		TEST_ASSERT(svg.contains("<svg"));
+		if (sheet.isNull())
+			return;
 		// The print theme: white paper in the corner.
 		TEST_COMPARE(qRgb(qRed(sheet.pixel(1, 1)), qGreen(sheet.pixel(1, 1)), qBlue(sheet.pixel(1, 1))), qRgb(255, 255, 255));
 
 		// The selected coil only: a smaller image.
 		TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.viewportPosition(QStringLiteral("K1")).value_or(QPointF()).toPoint()));
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C)));
-		const QImage coil = qvariant_cast<QImage>(QGuiApplication::clipboard()->mimeData()->imageData());
+		const QMimeData* selected = clipboard.mimeData();
+		const QImage coil = selected ? qvariant_cast<QImage>(selected->imageData()) : QImage();
+		if (!clipboard.ownsClipboard())
+		{
+			foreign = true;
+			return;
+		}
 		TEST_ASSERT(!coil.isNull() && coil.width() < sheet.width() && coil.height() < sheet.height());
 	}
 };

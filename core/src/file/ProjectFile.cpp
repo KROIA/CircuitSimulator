@@ -52,6 +52,7 @@
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -61,6 +62,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
+#include <QThread>
 #include <cmath>
 #include <iterator>
 #include <limits>
@@ -1958,24 +1960,45 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	namespace
+	{
+		bool saveOnce(const QString& path, const QByteArray& bytes, Diagnostic& error, bool backup)
+		{
+			QSaveFile file(path);
+			if (file.open(QIODevice::WriteOnly))
+			{
+				file.write(bytes);
+				// One backup generation, taken before the rename. On failure the old file stays untouched.
+				const QString backupPath = path + QStringLiteral(".bak");
+				if (backup && QFile::exists(path) && ((QFile::exists(backupPath) && !QFile::remove(backupPath)) || !QFile::copy(path, backupPath)))
+				{
+					error = fileError("file.backupFailed", { backupPath });
+					return false;
+				}
+				if (file.commit())
+					return true;
+			}
+			error = fileError("file.writeFailed", { path, file.errorString() });
+			return false;
+		}
+	}
+
 	bool saveProject(const QString& path, const Project& project, Diagnostic& error, bool backup)
 	{
 		CS_FILE_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
-		QSaveFile file(path);
-		if (file.open(QIODevice::WriteOnly))
+		// A virus scanner or the search indexer may hold the file or its backup open for a moment right after it was
+		// written, so a save shortly after the last one can be refused (I-010). Such a save is tried again a few times;
+		// a folder that does not exist fails at once.
+		constexpr int kAttempts = 5;
+		constexpr unsigned long kRetryStepMs = 40;
+		const QByteArray bytes = writeProject(project);
+		for (int attempt = 1;; ++attempt)
 		{
-			file.write(writeProject(project));
-			// One backup generation, taken before the rename. On failure the old file stays untouched.
-			const QString backupPath = path + QStringLiteral(".bak");
-			if (backup && QFile::exists(path) && ((QFile::exists(backupPath) && !QFile::remove(backupPath)) || !QFile::copy(path, backupPath)))
-			{
-				error = fileError("file.backupFailed", { backupPath });
-				return false;
-			}
-			if (file.commit())
+			if (saveOnce(path, bytes, error, backup))
 				return true;
+			if (attempt == kAttempts || !QFileInfo(path).absoluteDir().exists())
+				return false;
+			QThread::msleep(kRetryStepMs * attempt);
 		}
-		error = fileError("file.writeFailed", { path, file.errorString() });
-		return false;
 	}
 }

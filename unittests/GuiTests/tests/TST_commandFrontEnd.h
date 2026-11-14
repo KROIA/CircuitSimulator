@@ -6,6 +6,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QDockWidget>
 #include <QFile>
@@ -155,6 +156,7 @@ private:
 	{
 		TEST_START;
 		using namespace CommandFrontEndTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
@@ -189,7 +191,8 @@ private:
 
 		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.stop")));	// the Simulation tab is current
 		TEST_ASSERT(!window.session().context().simulating());
-		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.rotate"))->isEnabled());
+		TEST_ASSERT_M(window.actionHub().action(QStringLiteral("edit.rotate"))->isEnabled(),
+					  "edit.rotate disabled after the stop; selection size " + std::to_string(window.session().context().selection.size()));
 		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.undo"))->isEnabled());
 	}
 

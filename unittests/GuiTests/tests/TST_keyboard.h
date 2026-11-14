@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CircuitSimulator.h"
+#include "ForeignInputGuard.h"
 #include "KeyRouting.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
@@ -116,6 +117,7 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
