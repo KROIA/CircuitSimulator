@@ -147,7 +147,8 @@ namespace CircuitSimulator
 	//     allowed and that file becomes the project's)
 	//     (a save bumps the revision of every definition changed since the last load or save by one, T-069: to one more
 	//     than the higher of its current and its saved revision; not for a definition with an origin or of unknown kind)
-	//   file.new (root block with one sheet, new id, no file)            file.close (no project afterwards)
+	//   file.new (root block with one sheet of the default format A3 landscape, D-046; new id, no file)
+	//   file.close (no project afterwards)
 	//   file.updateDefinitions {library} -> replaced definition ids (dev command, T-034)
 	//   edit.place {definition, x?, y?, rotation?, mirrored?, sheet?} -> instance id
 	//     (x, y default to the cursor; a definition the project lacks is embedded from the first library that has it)

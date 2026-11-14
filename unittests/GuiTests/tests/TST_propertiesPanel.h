@@ -311,9 +311,13 @@ private:
 			return title && title->isVisible();
 		}));
 		QLineEdit* sheetName = UnitTest::Gui::find<QLineEdit>("properties.sheet.name");
-		TEST_ASSERT(sheetName && sheetName->isReadOnly());
+		TEST_ASSERT(sheetName && !sheetName->isReadOnly());	// T-114: sheet.rename
 		TEST_ASSERT(enter(title, QStringLiteral("Latch exercise")));
 		TEST_COMPARE(window.session().context().project.properties.title, QStringLiteral("Latch exercise"));
+		sheetName = waitFind<QLineEdit>(QStringLiteral("properties.sheet.name"));
+		TEST_ASSERT(enter(sheetName, QStringLiteral("Control")));
+		const Definition* block = rootBlock(window);
+		TEST_ASSERT(block && block->sheet(window.session().context().sheet)->name == QStringLiteral("Control"));
 	}
 
 	TEST_FUNCTION(liveValues)

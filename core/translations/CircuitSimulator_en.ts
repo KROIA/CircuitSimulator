@@ -1598,6 +1598,49 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ProjectPropertiesDialog</name>
+    <message>
+        <source>Project Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not saved yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom title-block fields</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A custom field with text needs a name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The custom field &quot;%1&quot; is there twice.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The change was refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ProjectSettingsDialog</name>
     <message>
         <source>Project Settings</source>
@@ -1625,6 +1668,146 @@
     </message>
     <message>
         <source>Show tags with the prefix sign (-Q1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where they differ from the sheet&apos;s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Always (=A1+S2-Q1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Never (tag only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Function and location in tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheet format of new sheets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Severity of each check. Off hides its findings; an ERC finding never blocks the simulation.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Severity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ERC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unconnected pin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dangling wire end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Action without a source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device without a driver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate tag</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device with several drivers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Terminal designation used twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More contacts than the article offers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Coil without contacts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unused device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unconnected label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Net label without a partner</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page reference without a partner</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Differently named nets joined</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Element outside the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orphaned parameter value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None (no paper)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 landscape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 portrait</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1655,14 +1838,6 @@
     </message>
     <message>
         <source>Project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Title</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Author</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1779,6 +1954,154 @@
     </message>
     <message>
         <source>The value cannot be resolved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheet format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ISO 5457 frame with ISO 7200 title block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not saved yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project Properties...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project Settings...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name of a new field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is a field &quot;%1&quot; already.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Net label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page reference</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Potential</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsupported label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsupported graphic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ink</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Warning colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlight colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Body colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paper colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line width</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3520,6 +3843,10 @@
     </message>
     <message>
         <source>Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the project properties: title, drawing number, company, customer, plant, location, author, checked by, revision and custom title-block fields; OK runs project.setProperties (one undo step).</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

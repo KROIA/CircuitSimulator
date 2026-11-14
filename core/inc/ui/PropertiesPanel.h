@@ -1,13 +1,15 @@
 // @file PropertiesPanel.h
 // @brief Content of the Properties panel (06-ui-layout section 3, `dock.properties`): the selected element's tag or
 // device binding, parameters by exposure, action bindings, terminals, linked contacts and live values; the shared
-// parameters and actions of several selected parts (B4); sheet and project properties when nothing is selected.
+// parameters and actions of several selected parts (B4); a selected label or sheet graphic (T-114); sheet and project
+// properties when nothing is selected.
 #pragma once
 
 #include "commands/ProjectSession.h"
 #include "ui/ActionHub.h"
 #include <QPointer>
 #include <QWidget>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -29,7 +31,15 @@ namespace CircuitSimulator
 	//     a list of sources (mouse, key, device; hold or
 	//     toggle), add, remove, reset to the default
 	//   terminal designation override (empty = automatic)       edit.setTerminal
-	//   project title and author (nothing selected)             project.setProperties
+	//   nothing selected (T-114): the sheet's name               sheet.rename
+	//     its format (paper and frame, D-045 Q3)                sheet.setFormat
+	//     its function and location aspects, custom fields      sheet.setFields
+	//     the project's title-block properties (H2), custom     project.setProperties
+	//     fields (`fields` replaced whole)
+	//   a label: its name                                       edit.renameLabel
+	//   a sheet graphic: text, text height, bold (text), line   edit.setGraphic (the whole shape)
+	//     colour, fill (polyline, rectangle, circle) and line
+	//     width as theme tokens
 	//   orphaned value (one part selected; a key its part no     block.removeParameterValue
 	//     longer declares): listed with a Remove button
 	// Number entry goes through parseQuantity with the parameter's unit (SI prefixes, decimal comma or point); a value
@@ -84,9 +94,33 @@ namespace CircuitSimulator
 	//   properties.live.text.warning     QLabel, the active runtime warnings of the part; its row is hidden without one
 	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
 	//   properties.live.pin.<pin name>   QLabel, live potential of a pin (simulation only)
-	//   properties.sheet.name            QLineEdit (read-only), name of the current sheet
-	//   properties.project.title         QLineEdit, project title
-	//   properties.project.author        QLineEdit, project author
+	//   properties.sheet.name            QLineEdit, name of the current sheet (read-only on a sheet of an unknown kind)
+	//   properties.sheet.format          QComboBox, item data the format (none, A0-portrait .. A4-landscape)
+	//   properties.sheet.frame           QLabel, the frame and title block the format draws, or "None"
+	//   properties.sheet.function        QLineEdit, the sheet's function aspect (without '=')
+	//   properties.sheet.location        QLineEdit, the sheet's location aspect (without '+')
+	//   properties.sheet.field.<key>     QLineEdit, custom title-block field of the sheet; `.remove` QPushButton
+	//   properties.sheet.field.new       QLineEdit, the name of a new sheet field (Return adds it, empty)
+	//   properties.project.<key>         QLineEdit, title-block property (ProjectPropertiesDialog::titleBlockProperties:
+	//                                    title, drawingNumber, documentRevision, company, customer, plant, location,
+	//                                    author, checkedBy); captions as in the title block
+	//   properties.project.date          QLabel, date of the last save
+	//   properties.project.field.<key>   QLineEdit, custom title-block field of the project; `.remove` QPushButton
+	//   properties.project.field.new     QLineEdit, the name of a new project field
+	//   properties.dialog.projectProperties, properties.dialog.projectSettings  QPushButton, open the dialog (when
+	//                                    the window registered it)
+	//   properties.label.name            QLineEdit, the selected label's name
+	//   properties.label.kind            QLabel, net label, page reference or potential
+	//   properties.label.position        QLabel, its grid point "x, y"
+	//   properties.graphic.text          QLineEdit, a text graphic's text
+	//   properties.graphic.size          QDoubleSpinBox, its text height in grid units (0 = default)
+	//   properties.graphic.bold          QCheckBox
+	//   properties.graphic.stroke        QComboBox, item data the stroke token ("" = none)
+	//   properties.graphic.fill          QComboBox, item data the fill token (polyline, rectangle, circle)
+	//   properties.graphic.width         QDoubleSpinBox, line width in grid units (0 = default; not for texts)
+	//   properties.graphic.image         QLabel, an image's resource id
+	// Title-block fields drawn in the title block: the project properties and the sheet's aspects; custom fields are
+	// stored and listed here, drawn later by the title-block designer.
 	class CIRCUIT_SIMULATOR_API PropertiesPanel : public QWidget
 	{
 		Q_OBJECT
@@ -110,6 +144,12 @@ namespace CircuitSimulator
 		void scheduleRebuild();
 		void build(QFormLayout* form);
 		void buildNothingSelected(QFormLayout* form);
+		// Custom title-block fields: a line per field with Remove, then a line for the name of a new one. `commit` gets
+		// the records {key, text} of all fields after a change.
+		void addFieldRows(QFormLayout* form, const std::map<QString, QString>& fields, const QString& prefix,
+						  const std::function<void(const QVariantList&)>& commit);
+		void buildLabel(QFormLayout* form, const Label& label);
+		void buildGraphic(QFormLayout* form, const Graphic& graphic);
 		void buildInstance(QFormLayout* form, const Definition& block, const Instance& instance);
 		// Several instances (all with a definition): their shared parameters and actions.
 		void buildShared(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances);

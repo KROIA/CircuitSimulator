@@ -401,6 +401,7 @@ namespace CircuitSimulator
 							 project.id = QUuid::createUuid();
 							 Definition root(Definition::Kind::Block);
 							 const Id sheet = root.addSheet(QStringLiteral("Main"));
+							 root.sheet(sheet)->format = project.settings.defaultSheetFormat;	// D-046
 							 project.root = root.id();
 							 project.addDefinition(root);
 							 replaceProject(context, std::move(project), QString());

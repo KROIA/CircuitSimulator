@@ -1598,6 +1598,49 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ProjectPropertiesDialog</name>
+    <message>
+        <source>Project Properties</source>
+        <translation>Projekteigenschaften</translation>
+    </message>
+    <message>
+        <source>not saved yet</source>
+        <translation>noch nicht gespeichert</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Feld</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Add Field</source>
+        <translation>Feld hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Field</source>
+        <translation>Feld entfernen</translation>
+    </message>
+    <message>
+        <source>Custom title-block fields</source>
+        <translation>Eigene Schriftfeld-Felder</translation>
+    </message>
+    <message>
+        <source>A custom field with text needs a name.</source>
+        <translation>Ein eigenes Feld mit Text braucht einen Namen.</translation>
+    </message>
+    <message>
+        <source>The custom field &quot;%1&quot; is there twice.</source>
+        <translation>Das eigene Feld „%1“ ist doppelt vorhanden.</translation>
+    </message>
+    <message>
+        <source>The change was refused.</source>
+        <translation>Die Änderung wurde abgelehnt.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ProjectSettingsDialog</name>
     <message>
         <source>Project Settings</source>
@@ -1626,6 +1669,146 @@
     <message>
         <source>Show tags with the prefix sign (-Q1)</source>
         <translation>Kennzeichen mit Vorzeichen anzeigen (-Q1)</translation>
+    </message>
+    <message>
+        <source>Where they differ from the sheet&apos;s</source>
+        <translation>Wo sie vom Blatt abweichen</translation>
+    </message>
+    <message>
+        <source>Always (=A1+S2-Q1)</source>
+        <translation>Immer (=A1+S2-Q1)</translation>
+    </message>
+    <message>
+        <source>Never (tag only)</source>
+        <translation>Nie (nur Kennzeichen)</translation>
+    </message>
+    <message>
+        <source>Function and location in tags</source>
+        <translation>Funktion und Ort im BMK</translation>
+    </message>
+    <message>
+        <source>Sheet format of new sheets</source>
+        <translation>Blattformat neuer Blätter</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Allgemein</translation>
+    </message>
+    <message>
+        <source>Severity of each check. Off hides its findings; an ERC finding never blocks the simulation.</source>
+        <translation>Schweregrad jeder Prüfung. Aus blendet ihre Befunde aus; ein ERC-Befund blockiert nie die Simulation.</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Prüfung</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Code</translation>
+    </message>
+    <message>
+        <source>Severity</source>
+        <translation>Schweregrad</translation>
+    </message>
+    <message>
+        <source>Default (%1)</source>
+        <translation>Standard (%1)</translation>
+    </message>
+    <message>
+        <source>ERC</source>
+        <translation>ERC</translation>
+    </message>
+    <message>
+        <source>Unconnected pin</source>
+        <translation>Offener Anschluss</translation>
+    </message>
+    <message>
+        <source>Dangling wire end</source>
+        <translation>Offenes Leitungsende</translation>
+    </message>
+    <message>
+        <source>Action without a source</source>
+        <translation>Aktion ohne Quelle</translation>
+    </message>
+    <message>
+        <source>Device without a driver</source>
+        <translation>Betriebsmittel ohne Ansteuerung</translation>
+    </message>
+    <message>
+        <source>Duplicate tag</source>
+        <translation>Doppeltes Kennzeichen</translation>
+    </message>
+    <message>
+        <source>Device with several drivers</source>
+        <translation>Betriebsmittel mit mehreren Ansteuerungen</translation>
+    </message>
+    <message>
+        <source>Terminal designation used twice</source>
+        <translation>Anschlussbezeichnung doppelt</translation>
+    </message>
+    <message>
+        <source>More contacts than the article offers</source>
+        <translation>Mehr Kontakte als der Artikel bietet</translation>
+    </message>
+    <message>
+        <source>Coil without contacts</source>
+        <translation>Spule ohne Kontakte</translation>
+    </message>
+    <message>
+        <source>Unused device</source>
+        <translation>Unbenutztes Betriebsmittel</translation>
+    </message>
+    <message>
+        <source>Unconnected label</source>
+        <translation>Unverbundener Netzname</translation>
+    </message>
+    <message>
+        <source>Net label without a partner</source>
+        <translation>Netzname ohne Partner</translation>
+    </message>
+    <message>
+        <source>Page reference without a partner</source>
+        <translation>Unterbrechungspunkt ohne Partner</translation>
+    </message>
+    <message>
+        <source>Differently named nets joined</source>
+        <translation>Verschieden benannte Netze verbunden</translation>
+    </message>
+    <message>
+        <source>Element outside the frame</source>
+        <translation>Element außerhalb des Rahmens</translation>
+    </message>
+    <message>
+        <source>Orphaned parameter value</source>
+        <translation>Verwaister Parameterwert</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Aus</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Warnung</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Fehler</translation>
+    </message>
+    <message>
+        <source>None (no paper)</source>
+        <translation>Keins (kein Papier)</translation>
+    </message>
+    <message>
+        <source>%1 landscape</source>
+        <translation>%1 quer</translation>
+    </message>
+    <message>
+        <source>%1 portrait</source>
+        <translation>%1 hoch</translation>
     </message>
 </context>
 <context>
@@ -1656,14 +1839,6 @@
     <message>
         <source>Project</source>
         <translation>Projekt</translation>
-    </message>
-    <message>
-        <source>Title</source>
-        <translation>Titel</translation>
-    </message>
-    <message>
-        <source>Author</source>
-        <translation>Autor</translation>
     </message>
     <message>
         <source>Missing part</source>
@@ -1780,6 +1955,154 @@
     <message>
         <source>The value cannot be resolved.</source>
         <translation>Der Wert lässt sich nicht auflösen.</translation>
+    </message>
+    <message>
+        <source>Sheet format</source>
+        <translation>Blattformat</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>ISO 5457 frame with ISO 7200 title block</source>
+        <translation>Rahmen nach ISO 5457 mit Schriftfeld nach ISO 7200</translation>
+    </message>
+    <message>
+        <source>Frame</source>
+        <translation>Rahmen</translation>
+    </message>
+    <message>
+        <source>not saved yet</source>
+        <translation>noch nicht gespeichert</translation>
+    </message>
+    <message>
+        <source>Project Properties...</source>
+        <translation>Projekteigenschaften...</translation>
+    </message>
+    <message>
+        <source>Project Settings...</source>
+        <translation>Projekteinstellungen...</translation>
+    </message>
+    <message>
+        <source>Name of a new field</source>
+        <translation>Name eines neuen Feldes</translation>
+    </message>
+    <message>
+        <source>There is a field &quot;%1&quot; already.</source>
+        <translation>Es gibt bereits ein Feld „%1“.</translation>
+    </message>
+    <message>
+        <source>Custom field</source>
+        <translation>Eigenes Feld</translation>
+    </message>
+    <message>
+        <source>Net label</source>
+        <translation>Netzname</translation>
+    </message>
+    <message>
+        <source>Page reference</source>
+        <translation>Unterbrechungspunkt</translation>
+    </message>
+    <message>
+        <source>Potential</source>
+        <translation>Potenzial</translation>
+    </message>
+    <message>
+        <source>Unsupported label</source>
+        <translation>Nicht unterstützte Beschriftung</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Art</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Linie</translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation>Polylinie</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Rechteck</translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation>Kreis</translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation>Bogen</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Gruppe</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <source>Unsupported graphic</source>
+        <translation>Nicht unterstützte Grafik</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>Text height</source>
+        <translation>Texthöhe</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Fett</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Farbe</translation>
+    </message>
+    <message>
+        <source>Ink</source>
+        <translation>Linienfarbe</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>Textfarbe</translation>
+    </message>
+    <message>
+        <source>Warning colour</source>
+        <translation>Warnfarbe</translation>
+    </message>
+    <message>
+        <source>Highlight colour</source>
+        <translation>Hervorhebungsfarbe</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Füllung</translation>
+    </message>
+    <message>
+        <source>Body colour</source>
+        <translation>Körperfarbe</translation>
+    </message>
+    <message>
+        <source>Paper colour</source>
+        <translation>Papierfarbe</translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation>Linienbreite</translation>
     </message>
     <message>
         <source>Orphaned values</source>
@@ -3521,6 +3844,10 @@
     <message>
         <source>Image</source>
         <translation>Bild</translation>
+    </message>
+    <message>
+        <source>Opens the project properties: title, drawing number, company, customer, plant, location, author, checked by, revision and custom title-block fields; OK runs project.setProperties (one undo step).</source>
+        <translation>Öffnet die Projekteigenschaften: Titel, Zeichnungsnummer, Firma, Kunde, Anlage, Ort, Autor, Geprüft, Revision und eigene Schriftfeld-Felder; OK führt project.setProperties aus (ein Rückgängig-Schritt).</translation>
     </message>
 </context>
 <context>

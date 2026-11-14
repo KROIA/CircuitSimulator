@@ -11,10 +11,14 @@
 #include <QDoubleSpinBox>
 #include <QEvent>
 #include <QFormLayout>
+#include <QHeaderView>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QScrollArea>
+#include <QTabWidget>
+#include <QTableWidget>
 #include <QVBoxLayout>
 #include <set>
 
@@ -24,6 +28,23 @@ namespace CircuitSimulator
 	{
 		// On a mouse-button row's input widget and its capture field: the navigation command (T-094).
 		const char* const kMouseCommandProperty = "mouseButtonCommand";
+
+		// The severity text of settings.erc and project.setSettings.
+		QString ercSeverityName(ErcSeverity severity)
+		{
+			switch (severity)
+			{
+			case ErcSeverity::Off:
+				return QStringLiteral("off");
+			case ErcSeverity::Info:
+				return QStringLiteral("info");
+			case ErcSeverity::Warning:
+				return QStringLiteral("warning");
+			case ErcSeverity::Error:
+				return QStringLiteral("error");
+			}
+			return QString();
+		}
 	}
 
 	SettingsDialog::SettingsDialog(QWidget* parent)
@@ -140,20 +161,23 @@ namespace CircuitSimulator
 	{
 		setObjectName("projectSettingsDialog");
 		setWindowTitle(tr("Project Settings"));
-		QFormLayout* form = new QFormLayout;
+		QTabWidget* tabs = new QTabWidget(this);
+		tabs->setObjectName("projectSettings.tabs");
+		QWidget* general = new QWidget(tabs);
+		QFormLayout* form = new QFormLayout(general);
 
 		std::set<QString> standards{ m_settings.symbolStandard };
 		for (const auto& entry : project.definitions())
 			for (const auto& symbol : entry.second.symbols)
 				standards.insert(symbol.first);
-		m_standard = new QComboBox(this);
+		m_standard = new QComboBox(general);
 		m_standard->setObjectName("projectSettings.symbolStandard");
 		for (const QString& standard : standards)
 			m_standard->addItem(standard);
 		m_standard->setCurrentText(m_settings.symbolStandard);
 		form->addRow(tr("Symbol standard"), m_standard);
 
-		m_grid = new QDoubleSpinBox(this);
+		m_grid = new QDoubleSpinBox(general);
 		m_grid->setObjectName("projectSettings.gridMm");
 		m_grid->setDecimals(2);
 		m_grid->setRange(0.1, ProjectSettings::maxGridMm);
@@ -163,7 +187,7 @@ namespace CircuitSimulator
 		m_shownGrid = m_grid->value();
 		form->addRow(tr("Grid"), m_grid);
 
-		m_step = new QDoubleSpinBox(this);
+		m_step = new QDoubleSpinBox(general);
 		m_step->setObjectName("projectSettings.simulationStepMs");
 		m_step->setDecimals(3);
 		m_step->setRange(0.001, ProjectSettings::maxSimulationStepMs);
@@ -173,10 +197,59 @@ namespace CircuitSimulator
 		m_shownStep = m_step->value();
 		form->addRow(tr("Simulation step"), m_step);
 
-		m_prefix = new QCheckBox(tr("Show tags with the prefix sign (-Q1)"), this);
+		m_prefix = new QCheckBox(tr("Show tags with the prefix sign (-Q1)"), general);
 		m_prefix->setObjectName("projectSettings.tagPrefixSign");
 		m_prefix->setChecked(m_settings.tags.prefixSign);
 		form->addRow(QString(), m_prefix);
+
+		// Same order as TagAspects.
+		m_aspects = new QComboBox(general);
+		m_aspects->setObjectName("projectSettings.tagAspects");
+		m_aspects->addItem(tr("Where they differ from the sheet's"), QStringLiteral("auto"));
+		m_aspects->addItem(tr("Always (=A1+S2-Q1)"), QStringLiteral("always"));
+		m_aspects->addItem(tr("Never (tag only)"), QStringLiteral("never"));
+		m_aspects->setCurrentIndex(int(m_settings.tags.aspects));
+		form->addRow(tr("Function and location in tags"), m_aspects);
+
+		m_sheetFormat = new QComboBox(general);
+		m_sheetFormat->setObjectName("projectSettings.defaultSheetFormat");
+		fillSheetFormats(m_sheetFormat, m_settings.defaultSheetFormat);
+		form->addRow(tr("Sheet format of new sheets"), m_sheetFormat);
+		tabs->addTab(general, tr("General"));
+
+		// ERC: one row per check; the code's own severity is the first item.
+		QWidget* erc = new QWidget(tabs);
+		QVBoxLayout* ercLayout = new QVBoxLayout(erc);
+		QLabel* intro = new QLabel(tr("Severity of each check. Off hides its findings; an ERC finding never blocks the simulation."), erc);
+		intro->setWordWrap(true);
+		ercLayout->addWidget(intro);
+		QTableWidget* table = new QTableWidget(int(ercChecks().size()), 3, erc);
+		table->setObjectName("projectSettings.erc");
+		table->setHorizontalHeaderLabels({ tr("Check"), tr("Code"), tr("Severity") });
+		table->verticalHeader()->hide();
+		table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+		table->setSelectionMode(QAbstractItemView::NoSelection);
+		int row = 0;
+		for (const ErcCheck& check : ercChecks())
+		{
+			const QString code = QString::fromLatin1(check.code);
+			table->setItem(row, 0, new QTableWidgetItem(tr(check.name)));
+			table->setItem(row, 1, new QTableWidgetItem(code));
+			QComboBox* severity = new QComboBox(table);
+			severity->setObjectName(QStringLiteral("projectSettings.severity.") + code);
+			severity->addItem(tr("Default (%1)").arg(severityName(check.severity)), QString());
+			for (ErcSeverity item : { ErcSeverity::Off, ErcSeverity::Info, ErcSeverity::Warning, ErcSeverity::Error })
+				severity->addItem(severityName(item), ercSeverityName(item));
+			const auto found = m_settings.erc.find(code);
+			severity->setCurrentIndex(found == m_settings.erc.end() ? 0 : severity->findData(ercSeverityName(found->second)));
+			table->setCellWidget(row, 2, severity);
+			m_severities.emplace_back(code, severity);
+			++row;
+		}
+		table->resizeColumnsToContents();
+		table->horizontalHeader()->setStretchLastSection(true);
+		ercLayout->addWidget(table, 1);
+		tabs->addTab(erc, tr("ERC"));
 
 		QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 		buttons->setObjectName("projectSettings.buttons");
@@ -184,7 +257,7 @@ namespace CircuitSimulator
 		connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
 		QVBoxLayout* layout = new QVBoxLayout(this);
-		layout->addLayout(form);
+		layout->addWidget(tabs);
 		layout->addWidget(buttons);
 	}
 
@@ -200,6 +273,95 @@ namespace CircuitSimulator
 			changed.insert(QStringLiteral("simulationStepMs"), m_step->value());
 		if (m_prefix->isChecked() != m_settings.tags.prefixSign)
 			changed.insert(QStringLiteral("tagPrefixSign"), m_prefix->isChecked());
+		if (m_aspects->currentIndex() != int(m_settings.tags.aspects))
+			changed.insert(QStringLiteral("tagAspects"), m_aspects->currentData());
+		if (m_sheetFormat->currentData().toString() != m_settings.defaultSheetFormat)
+			changed.insert(QStringLiteral("defaultSheetFormat"), m_sheetFormat->currentData());
+		// The whole map (project.setSettings replaces it); codes the page does not list keep their override.
+		std::map<QString, QString> erc;
+		for (const auto& [code, severity] : m_settings.erc)
+			erc[code] = ercSeverityName(severity);
+		const std::map<QString, QString> before = erc;
+		for (const auto& [code, combo] : m_severities)
+		{
+			const QString chosen = combo->currentData().toString();
+			if (chosen.isEmpty())
+				erc.erase(code);
+			else
+				erc[code] = chosen;
+		}
+		if (erc != before)
+		{
+			QVariantList records;
+			for (const auto& [code, severity] : erc)
+				records.append(QVariantMap{ { QStringLiteral("code"), code }, { QStringLiteral("severity"), severity } });
+			changed.insert(QStringLiteral("erc"), records);
+		}
 		return changed;
+	}
+
+	const std::vector<ProjectSettingsDialog::ErcCheck>& ProjectSettingsDialog::ercChecks()
+	{
+		// The codes and own severities of Compile.h (T-108) and the parameter check (T-078).
+		static const std::vector<ErcCheck> checks = {
+			{ "erc.unconnectedPin", QT_TR_NOOP("Unconnected pin"), ErcSeverity::Warning },
+			{ "erc.danglingWireEnd", QT_TR_NOOP("Dangling wire end"), ErcSeverity::Warning },
+			{ "erc.requiredActionWithoutSource", QT_TR_NOOP("Action without a source"), ErcSeverity::Error },
+			{ "erc.deviceWithoutDriver", QT_TR_NOOP("Device without a driver"), ErcSeverity::Warning },
+			{ "erc.duplicateTag", QT_TR_NOOP("Duplicate tag"), ErcSeverity::Error },
+			{ "erc.multipleDrivers", QT_TR_NOOP("Device with several drivers"), ErcSeverity::Error },
+			{ "erc.terminalCollision", QT_TR_NOOP("Terminal designation used twice"), ErcSeverity::Error },
+			{ "erc.tooManyContacts", QT_TR_NOOP("More contacts than the article offers"), ErcSeverity::Warning },
+			{ "erc.coilWithoutContacts", QT_TR_NOOP("Coil without contacts"), ErcSeverity::Info },
+			{ "erc.unusedDevice", QT_TR_NOOP("Unused device"), ErcSeverity::Info },
+			{ "erc.unconnectedLabel", QT_TR_NOOP("Unconnected label"), ErcSeverity::Warning },
+			{ "erc.singleNetLabel", QT_TR_NOOP("Net label without a partner"), ErcSeverity::Info },
+			{ "erc.unpairedPageReference", QT_TR_NOOP("Page reference without a partner"), ErcSeverity::Warning },
+			{ "erc.namedNetsJoined", QT_TR_NOOP("Differently named nets joined"), ErcSeverity::Warning },
+			{ "erc.outsideFrame", QT_TR_NOOP("Element outside the frame"), ErcSeverity::Warning },
+			{ "erc.orphanedParameterValue", QT_TR_NOOP("Orphaned parameter value"), ErcSeverity::Warning },
+		};
+		return checks;
+	}
+
+	QString ProjectSettingsDialog::severityName(ErcSeverity severity)
+	{
+		switch (severity)
+		{
+		case ErcSeverity::Off:
+			return tr("Off");
+		case ErcSeverity::Info:
+			return tr("Info");
+		case ErcSeverity::Warning:
+			return tr("Warning");
+		case ErcSeverity::Error:
+			return tr("Error");
+		}
+		return QString();
+	}
+
+	void ProjectSettingsDialog::fillSheetFormats(QComboBox* combo, const QString& current)
+	{
+		QStringList formats{ QStringLiteral("none") };
+		for (int size = 4; size >= 0; --size)
+			for (const char* orientation : { "landscape", "portrait" })
+				formats.append(QStringLiteral("A%1-%2").arg(size).arg(QLatin1String(orientation)));
+		for (const QString& format : formats)
+			combo->addItem(sheetFormatName(format), format);
+		if (combo->findData(current) < 0)
+			combo->addItem(current, current);
+		combo->setCurrentIndex(combo->findData(current));
+	}
+
+	QString ProjectSettingsDialog::sheetFormatName(const QString& format)
+	{
+		if (format == QLatin1String("none"))
+			return tr("None (no paper)");
+		const QString size = format.section(QLatin1Char('-'), 0, 0);
+		if (format.endsWith(QLatin1String("-landscape")))
+			return tr("%1 landscape").arg(size);
+		if (format.endsWith(QLatin1String("-portrait")))
+			return tr("%1 portrait").arg(size);
+		return format;
 	}
 }

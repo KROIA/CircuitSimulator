@@ -186,7 +186,7 @@ private:
 		const Id mainSheet = session.context().sheet;
 		const QByteArray initial = bytesOf(session);
 		auto sheet = [&session, mainSheet]() { return *session.context().project.definition(session.context().block)->sheet(mainSheet); };
-		TEST_COMPARE(sheet().format, QString("none"));
+		TEST_COMPARE(sheet().format, QString("A3-landscape"));	// D-046: file.new takes settings.defaultSheetFormat
 
 		TEST_ASSERT(session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(mainSheet) }, { "format", "A4-portrait" } }).ok);
 		TEST_COMPARE(sheet().format, QString("A4-portrait"));

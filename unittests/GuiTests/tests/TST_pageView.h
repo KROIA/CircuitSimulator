@@ -36,7 +36,8 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
 		const Id sheet = session.context().sheet;
 
-		// `none`: nothing to fit.
+		// `none`: nothing to fit (a new sheet has the default A3 landscape, D-046).
+		TEST_ASSERT(session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(sheet) }, { "format", "none" } }).ok);
 		TEST_ASSERT(!session.isEnabled(QStringLiteral("view.fitPage")));
 		TEST_ASSERT(!session.run(QStringLiteral("view.fitPage")).ok);
 

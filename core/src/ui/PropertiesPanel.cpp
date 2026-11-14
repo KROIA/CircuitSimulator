@@ -5,6 +5,8 @@
 #include "ui/AppSettingsStore.h"
 #include "ui/MessagesPanel.h"
 #include "ui/ProjectNavigator.h"
+#include "ui/SettingsDialogs.h"
+#include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "model/Formula.h"
 #include "model/Keys.h"
@@ -16,6 +18,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -34,6 +37,7 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kChipColumns = 4;
+
 
 		// A number in the UI locale without group separators (parseQuantity reads it back), with the unit.
 		QString quantityText(double value, const QString& unit)
@@ -405,6 +409,10 @@ namespace CircuitSimulator
 			buildInstance(form, *block, *instance);
 		else if (block->wire(selection.front()))
 			m_title->setText(tr("Wire"));
+		else if (const Label* label = block->label(selection.front()))
+			buildLabel(form, *label);
+		else if (const Graphic* graphic = block->graphic(selection.front()))
+			buildGraphic(form, *graphic);
 		else
 			buildNothingSelected(form);
 	}
@@ -417,26 +425,301 @@ namespace CircuitSimulator
 
 		const Definition* block = context.project.definition(context.block);
 		const Sheet* sheet = block ? block->sheet(context.sheet) : nullptr;
+		const bool editable = sheet && sheet->kind == Sheet::Kind::Schematic;
+		const qulonglong sheetId = qulonglong(context.sheet);
 		QLineEdit* name = new QLineEdit(sheet ? sheet->name : QString(), parent);
 		name->setObjectName("properties.sheet.name");
-		name->setReadOnly(true);
+		name->setReadOnly(!editable);
+		connect(name, &QLineEdit::editingFinished, this, [this, name, sheetId]() {
+			const Definition* now = m_session.context().project.definition(m_session.context().block);
+			const Sheet* shown = now ? now->sheet(Id(sheetId)) : nullptr;
+			if (shown && name->text().trimmed() != shown->name)
+				edit(QStringLiteral("sheet.rename"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("name"), name->text() } });
+		});
 		form->addRow(tr("Name"), name);
+		addEditor(name);
+		if (!sheet)
+			return;
 
-		form->addRow(sectionLabel(tr("Project"), parent));
-		const std::pair<const char*, QString> fields[] = { { "title", tr("Title") }, { "author", tr("Author") } };
-		for (const auto& [key, label] : fields)
+		// Paper and frame (D-045 Q3): one built-in frame; `none` has none.
+		QComboBox* format = new QComboBox(parent);
+		format->setObjectName("properties.sheet.format");
+		ProjectSettingsDialog::fillSheetFormats(format, sheet->format);
+		format->setEnabled(editable);
+		connect(format, &QComboBox::currentIndexChanged, this, [this, format, sheetId]() {
+			edit(QStringLiteral("sheet.setFormat"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("format"), format->currentData() } });
+		});
+		form->addRow(tr("Sheet format"), format);
+		addEditor(format);
+		QLabel* frame = new QLabel(sheet->format == QLatin1String("none") ? tr("None") : tr("ISO 5457 frame with ISO 7200 title block"), parent);
+		frame->setObjectName("properties.sheet.frame");
+		frame->setWordWrap(true);
+		form->addRow(tr("Frame"), frame);
+
+		// The sheet's title-block fields: its aspects and its custom fields.
+		const std::pair<const char*, const char*> aspects[] = {
+			{ "function", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Function (=)") },
+			{ "location", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Mounting location (+)") } };
+		for (const auto& [key, caption] : aspects)
 		{
 			const QString argument = QString::fromLatin1(key);
-			const ProjectProperties& properties = context.project.properties;
-			QLineEdit* field = new QLineEdit(argument == QLatin1String("title") ? properties.title : properties.author, parent);
+			const bool function = argument == QLatin1String("function");
+			QLineEdit* field = new QLineEdit(function ? sheet->function : sheet->location, parent);
+			field->setObjectName(QStringLiteral("properties.sheet.") + argument);
+			field->setReadOnly(!editable);
+			connect(field, &QLineEdit::editingFinished, this, [this, field, argument, function, sheetId]() {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Sheet* shown = now ? now->sheet(Id(sheetId)) : nullptr;
+				if (shown && field->text() != (function ? shown->function : shown->location))
+					edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { argument, field->text() } });
+			});
+			form->addRow(ProjectPropertiesDialog::caption(caption), field);
+			addEditor(field);
+		}
+		if (editable)
+			addFieldRows(form, sheet->fields, QStringLiteral("properties.sheet.field"), [this, sheetId](const QVariantList& fields) {
+				edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("fields"), fields } });
+			});
+
+		// The project's title-block properties (H2), one command per change.
+		form->addRow(sectionLabel(tr("Project"), parent));
+		const ProjectProperties& properties = context.project.properties;
+		for (const auto& [key, caption] : ProjectPropertiesDialog::titleBlockProperties())
+		{
+			const QString argument = QString::fromLatin1(key);
+			QLineEdit* field = new QLineEdit(ProjectPropertiesDialog::propertyText(properties, argument), parent);
 			field->setObjectName(QStringLiteral("properties.project.") + argument);
 			connect(field, &QLineEdit::editingFinished, this, [this, field, argument]() {
-				const ProjectProperties& now = m_session.context().project.properties;
-				if (field->text() != (argument == QLatin1String("title") ? now.title : now.author))
+				if (field->text() != ProjectPropertiesDialog::propertyText(m_session.context().project.properties, argument))
 					edit(QStringLiteral("project.setProperties"), { { argument, field->text() } });
 			});
-			form->addRow(label, field);
+			form->addRow(ProjectPropertiesDialog::caption(caption), field);
 			addEditor(field);
+		}
+		QLabel* date = new QLabel(properties.modified.isValid() ? properties.modified.toLocalTime().date().toString(Qt::ISODate) : tr("not saved yet"), parent);
+		date->setObjectName("properties.project.date");
+		form->addRow(ProjectPropertiesDialog::caption(QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Date")), date);
+		addFieldRows(form, properties.fields, QStringLiteral("properties.project.field"), [this](const QVariantList& fields) {
+			edit(QStringLiteral("project.setProperties"), { { QStringLiteral("fields"), fields } });
+		});
+
+		// The dialogs, when the window registered them.
+		QHBoxLayout* dialogs = new QHBoxLayout;
+		const std::pair<const char*, QString> buttons[] = { { "dialog.projectProperties", tr("Project Properties...") },
+															 { "dialog.projectSettings", tr("Project Settings...") } };
+		for (const auto& [command, text] : buttons)
+		{
+			const QString id = QString::fromLatin1(command);
+			if (!m_session.registry().info(id))
+				continue;
+			QPushButton* button = new QPushButton(text, parent);
+			button->setObjectName(QStringLiteral("properties.") + id);
+			connect(button, &QPushButton::clicked, this, [this, id]() {
+				if (m_hub)
+					m_hub->run(id);
+				else
+					m_session.run(id);
+			});
+			dialogs->addWidget(button);
+			addEditor(button);
+		}
+		dialogs->addStretch(1);
+		form->addRow(dialogs);
+	}
+
+	void PropertiesPanel::addFieldRows(QFormLayout* form, const std::map<QString, QString>& fields, const QString& prefix,
+									   const std::function<void(const QVariantList&)>& commit)
+	{
+		QWidget* parent = form->parentWidget();
+		// The records of sheet.setFields / project.setProperties `fields` (replace all).
+		const auto records = [](const std::map<QString, QString>& map) {
+			QVariantList list;
+			for (const auto& [key, text] : map)
+				list.append(QVariantMap{ { QStringLiteral("key"), key }, { QStringLiteral("text"), text } });
+			return list;
+		};
+		for (const auto& [key, text] : fields)
+		{
+			QWidget* row = new QWidget(parent);
+			QHBoxLayout* layout = new QHBoxLayout(row);
+			layout->setContentsMargins(0, 0, 0, 0);
+			QLineEdit* field = new QLineEdit(text, row);
+			field->setObjectName(prefix + QLatin1Char('.') + key);
+			connect(field, &QLineEdit::editingFinished, this, [field, fields, key = key, commit, records]() {
+				if (field->text() == fields.at(key))
+					return;
+				std::map<QString, QString> changed = fields;
+				changed[key] = field->text();
+				commit(records(changed));
+			});
+			QPushButton* remove = new QPushButton(tr("Remove"), row);
+			remove->setObjectName(prefix + QLatin1Char('.') + key + QStringLiteral(".remove"));
+			connect(remove, &QPushButton::clicked, this, [fields, key = key, commit, records]() {
+				std::map<QString, QString> changed = fields;
+				changed.erase(key);
+				commit(records(changed));
+			});
+			layout->addWidget(field, 1);
+			layout->addWidget(remove);
+			form->addRow(key, row);
+			addEditor(field);
+			addEditor(remove);
+		}
+		// A new field: its name, then its text in the field that appears.
+		QLineEdit* added = new QLineEdit(parent);
+		added->setObjectName(prefix + QStringLiteral(".new"));
+		added->setPlaceholderText(tr("Name of a new field"));
+		connect(added, &QLineEdit::editingFinished, this, [this, added, fields, prefix, commit, records]() {
+			const QString key = added->text().trimmed();
+			if (key.isEmpty())
+				return;
+			if (fields.count(key))
+			{
+				refuse(tr("There is a field \"%1\" already.").arg(key));
+				return;
+			}
+			std::map<QString, QString> changed = fields;
+			changed[key] = QString();
+			m_focusAfterRebuild = prefix + QLatin1Char('.') + key;
+			commit(records(changed));
+		});
+		form->addRow(tr("Custom field"), added);
+		addEditor(added);
+	}
+
+	void PropertiesPanel::buildLabel(QFormLayout* form, const Label& label)
+	{
+		QWidget* parent = form->parentWidget();
+		const QString kind = label.kind == Label::Kind::Net			  ? tr("Net label")
+							 : label.kind == Label::Kind::PageReference ? tr("Page reference")
+							 : label.kind == Label::Kind::Potential	  ? tr("Potential")
+																	  : tr("Unsupported label");
+		m_title->setText(kind + QStringLiteral(" ") + label.name);
+		const qulonglong id = qulonglong(label.id());
+		QLineEdit* name = new QLineEdit(label.name, parent);
+		name->setObjectName("properties.label.name");
+		name->setReadOnly(label.kind == Label::Kind::Unknown);
+		connect(name, &QLineEdit::editingFinished, this, [this, name, id]() {
+			const Definition* block = m_session.context().project.definition(m_session.context().block);
+			const Label* now = block ? block->label(Id(id)) : nullptr;
+			if (now && name->text() != now->name)
+				edit(QStringLiteral("edit.renameLabel"), { { QStringLiteral("label"), id }, { QStringLiteral("name"), name->text() } });
+		});
+		form->addRow(tr("Name"), name);
+		addEditor(name);
+		QLabel* kindLabel = new QLabel(kind, parent);
+		kindLabel->setObjectName("properties.label.kind");
+		form->addRow(tr("Kind"), kindLabel);
+		QLabel* position = new QLabel(QStringLiteral("%1, %2").arg(label.position.x()).arg(label.position.y()), parent);
+		position->setObjectName("properties.label.position");
+		form->addRow(tr("Position"), position);
+	}
+
+	void PropertiesPanel::buildGraphic(QFormLayout* form, const Graphic& graphic)
+	{
+		QWidget* parent = form->parentWidget();
+		const SymbolShape& shape = graphic.shape;
+		using Type = SymbolShape::Type;
+		const std::pair<Type, QString> names[] = { { Type::Line, tr("Line") },	   { Type::Polyline, tr("Polyline") }, { Type::Rect, tr("Rectangle") },
+												   { Type::Circle, tr("Circle") }, { Type::Arc, tr("Arc") },			{ Type::Text, tr("Text") },
+												   { Type::Group, tr("Group") },	   { Type::Image, tr("Image") } };
+		QString title = tr("Unsupported graphic");
+		for (const auto& [type, name] : names)
+			if (type == shape.type)
+				title = name;
+		m_title->setText(title);
+		if (shape.type == Type::Group || shape.type == Type::Unknown)
+			return;
+		const qulonglong id = qulonglong(graphic.id());
+		// One edit.setGraphic per change: the shape as now with `change` applied.
+		const auto commit = [this, id](const std::function<void(SymbolShape&)>& change) {
+			const Definition* block = m_session.context().project.definition(m_session.context().block);
+			const Graphic* now = block ? block->graphic(Id(id)) : nullptr;
+			if (!now)
+				return;
+			SymbolShape changed = now->shape;
+			change(changed);
+			edit(QStringLiteral("edit.setGraphic"), { { QStringLiteral("graphic"), id }, { QStringLiteral("shape"), writeShapeJson(changed).toVariantMap() } });
+		};
+		if (shape.type == Type::Image)
+		{
+			QLabel* image = new QLabel(shape.resource, parent);
+			image->setObjectName("properties.graphic.image");
+			form->addRow(tr("Image"), image);
+			return;
+		}
+		if (shape.type == Type::Text)
+		{
+			QLineEdit* text = new QLineEdit(shape.text, parent);
+			text->setObjectName("properties.graphic.text");
+			connect(text, &QLineEdit::editingFinished, this, [text, commit, before = shape.text]() {
+				if (text->text() != before)
+					commit([&text](SymbolShape& changed) { changed.text = text->text(); });
+			});
+			form->addRow(tr("Text"), text);
+			addEditor(text);
+			QDoubleSpinBox* size = new QDoubleSpinBox(parent);
+			size->setObjectName("properties.graphic.size");
+			size->setRange(0, 50);
+			size->setDecimals(2);
+			size->setSingleStep(0.5);
+			size->setSpecialValueText(tr("Default"));
+			size->setValue(shape.size);
+			connect(size, &QDoubleSpinBox::editingFinished, this, [size, commit, before = size->value()]() {
+				if (size->value() != before)
+					commit([&size](SymbolShape& changed) { changed.size = size->value(); });
+			});
+			form->addRow(tr("Text height"), size);
+			addEditor(size);
+			QCheckBox* bold = new QCheckBox(tr("Bold"), parent);
+			bold->setObjectName("properties.graphic.bold");
+			bold->setChecked(shape.bold);
+			connect(bold, &QCheckBox::toggled, this, [commit](bool on) { commit([on](SymbolShape& changed) { changed.bold = on; }); });
+			form->addRow(QString(), bold);
+			addEditor(bold);
+		}
+
+		// Colours are theme tokens (05 section 7), so the drawing follows the theme.
+		const auto tokenCombo = [&](const char* name, const QString& current, const std::vector<std::pair<QString, QString>>& tokens, QString SymbolShape::*member) {
+			QComboBox* combo = new QComboBox(parent);
+			combo->setObjectName(QStringLiteral("properties.graphic.") + QString::fromLatin1(name));
+			for (const auto& [token, text] : tokens)
+				combo->addItem(text, token);
+			if (combo->findData(current) < 0)
+				combo->addItem(current, current);
+			combo->setCurrentIndex(combo->findData(current));
+			connect(combo, &QComboBox::currentIndexChanged, this, [combo, commit, member]() {
+				const QString token = combo->currentData().toString();
+				commit([&token, member](SymbolShape& changed) { changed.*member = token; });
+			});
+			addEditor(combo);
+			return combo;
+		};
+		form->addRow(shape.type == Type::Text ? tr("Colour") : tr("Line"),
+					 tokenCombo("stroke", shape.stroke,
+								{ { QString(), tr("None") }, { QStringLiteral("ink"), tr("Ink") }, { QStringLiteral("label"), tr("Text colour") },
+								  { QStringLiteral("warn"), tr("Warning colour") }, { QStringLiteral("hl"), tr("Highlight colour") } },
+								&SymbolShape::stroke));
+		if (shape.type == Type::Polyline || shape.type == Type::Rect || shape.type == Type::Circle)
+			form->addRow(tr("Fill"), tokenCombo("fill", shape.fill,
+												{ { QString(), tr("None") }, { QStringLiteral("fill"), tr("Body colour") }, { QStringLiteral("bg"), tr("Paper colour") },
+												  { QStringLiteral("ink"), tr("Ink") }, { QStringLiteral("warn"), tr("Warning colour") } },
+												&SymbolShape::fill));
+		if (shape.type != Type::Text)
+		{
+			QDoubleSpinBox* width = new QDoubleSpinBox(parent);
+			width->setObjectName("properties.graphic.width");
+			width->setRange(0, 5);
+			width->setDecimals(2);
+			width->setSingleStep(0.05);
+			width->setSpecialValueText(tr("Default"));
+			width->setValue(shape.width);
+			connect(width, &QDoubleSpinBox::editingFinished, this, [width, commit, before = width->value()]() {
+				if (width->value() != before)
+					commit([&width](SymbolShape& changed) { changed.width = width->value(); });
+			});
+			form->addRow(tr("Line width"), width);
+			addEditor(width);
 		}
 	}
 

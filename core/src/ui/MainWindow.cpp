@@ -525,6 +525,7 @@ namespace CircuitSimulator
 					 });
 
 		BlockParametersDialog::addCommand(*m_session, this);	// T-078
+		ProjectPropertiesDialog::addCommand(*m_session, this);	// T-114
 		// Blocks (T-077): the appearance editor as a centre tab.
 		registry.add({ QStringLiteral("dialog.blockAppearance"),
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the appearance editor of a block (default: the current one) as a tab: pins, size, title, description and image.")),

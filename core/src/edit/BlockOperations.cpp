@@ -671,6 +671,7 @@ namespace CircuitSimulator
 		created.name = { { QStringLiteral("en"), name } };
 		created.tagLetter = QStringLiteral("A");
 		const Id inside = created.addSheet(QStringLiteral("Main"));
+		created.sheet(inside)->format = project.settings.defaultSheetFormat;	// D-046
 		std::map<Id, Id> deviceMap;
 		for (Id device : devices)
 		{
