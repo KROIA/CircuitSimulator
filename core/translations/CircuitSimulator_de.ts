@@ -2362,24 +2362,12 @@
         <translation>Bauteil platzieren</translation>
     </message>
     <message>
-        <source>Moves instances and wires by a grid offset; attached wire ends follow.</source>
-        <translation>Verschiebt Instanzen und Leitungen um einen Rasterversatz; angeschlossene Leitungsenden folgen.</translation>
-    </message>
-    <message>
         <source>Move</source>
         <translation>Verschieben</translation>
     </message>
     <message>
-        <source>Rotates instances and wires clockwise by quarter turns; attached wire ends follow.</source>
-        <translation>Dreht Instanzen und Leitungen in Vierteldrehungen im Uhrzeigersinn; angeschlossene Leitungsenden folgen.</translation>
-    </message>
-    <message>
         <source>Rotate</source>
         <translation>Drehen</translation>
-    </message>
-    <message>
-        <source>Mirrors instances and wires left to right; attached wire ends follow.</source>
-        <translation>Spiegelt Instanzen und Leitungen horizontal; angeschlossene Leitungsenden folgen.</translation>
     </message>
     <message>
         <source>Mirror</source>
@@ -2392,10 +2380,6 @@
     <message>
         <source>Add Wire</source>
         <translation>Leitung hinzufügen</translation>
-    </message>
-    <message>
-        <source>Deletes sheets, instances, wires or devices.</source>
-        <translation>Löscht Blätter, Instanzen, Leitungen oder Betriebsmittel.</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -2496,6 +2480,22 @@
     <message>
         <source>Project Properties</source>
         <translation>Projekteigenschaften</translation>
+    </message>
+    <message>
+        <source>Moves instances, wires, labels and graphics by a grid offset; attached wire ends follow.</source>
+        <translation>Verschiebt Instanzen, Leitungen, Netznamen und Grafiken um einen Rasterversatz; angeschlossene Leitungsenden folgen.</translation>
+    </message>
+    <message>
+        <source>Rotates instances, wires, labels and graphics clockwise by quarter turns; attached wire ends follow.</source>
+        <translation>Dreht Instanzen, Leitungen, Netznamen und Grafiken in Vierteldrehungen im Uhrzeigersinn; angeschlossene Leitungsenden folgen.</translation>
+    </message>
+    <message>
+        <source>Mirrors instances, wires, labels and graphics left to right; attached wire ends follow.</source>
+        <translation>Spiegelt Instanzen, Leitungen, Netznamen und Grafiken horizontal; angeschlossene Leitungsenden folgen.</translation>
+    </message>
+    <message>
+        <source>Deletes sheets, instances, wires, labels, graphics or devices.</source>
+        <translation>Löscht Blätter, Instanzen, Leitungen, Netznamen, Grafiken oder Betriebsmittel.</translation>
     </message>
     <message>
         <source>Sets project settings (A16); arguments not given stay.</source>

@@ -488,7 +488,7 @@ namespace CircuitSimulator
 						 });
 
 			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances and wires (ids or notation); default: the selection") };
-			registry.add({ QStringLiteral("edit.move"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves instances and wires by a grid offset; attached wire ends follow.")),
+			registry.add({ QStringLiteral("edit.move"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves instances, wires, labels and graphics by a grid offset; attached wire ends follow.")),
 						   { elements, { QStringLiteral("dx"), Type::Number, true, {} }, { QStringLiteral("dy"), Type::Number, true, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Move")), {}, iconOf("edit.move") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
@@ -500,7 +500,7 @@ namespace CircuitSimulator
 							 });
 						 });
 
-			registry.add({ QStringLiteral("edit.rotate"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rotates instances and wires clockwise by quarter turns; attached wire ends follow.")),
+			registry.add({ QStringLiteral("edit.rotate"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rotates instances, wires, labels and graphics clockwise by quarter turns; attached wire ends follow.")),
 						   { elements, { QStringLiteral("steps"), Type::Number, false, QStringLiteral("quarter turns, default 1; negative: counter-clockwise") } },
 						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rotate")), QKeySequence(Qt::Key_R), iconOf("edit.rotate") },
 						 {}, [](CommandContext& context, const Args& args) {
@@ -513,7 +513,7 @@ namespace CircuitSimulator
 							 });
 						 });
 
-			registry.add({ QStringLiteral("edit.mirror"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Mirrors instances and wires left to right; attached wire ends follow.")),
+			registry.add({ QStringLiteral("edit.mirror"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Mirrors instances, wires, labels and graphics left to right; attached wire ends follow.")),
 						   { elements }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Mirror")), QKeySequence(Qt::SHIFT | Qt::Key_M), iconOf("edit.mirror") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
@@ -535,7 +535,7 @@ namespace CircuitSimulator
 							 });
 						 });
 
-			registry.add({ QStringLiteral("edit.delete"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Deletes sheets, instances, wires or devices.")),
+			registry.add({ QStringLiteral("edit.delete"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Deletes sheets, instances, wires, labels, graphics or devices.")),
 						   { { QStringLiteral("element"), Type::Elements, false, QStringLiteral("one or a list (ids or notation); default: the selection") } },
 						   kEdit | CommandFlag::Destructive, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Delete")), QKeySequence(Qt::Key_Delete), iconOf("edit.delete") },
 						 {}, [](CommandContext& context, const Args& args) {

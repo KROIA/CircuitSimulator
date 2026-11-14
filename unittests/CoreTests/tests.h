@@ -65,3 +65,4 @@
 #include "tests/TST_partAuthoring.h"
 #include "tests/TST_crossReferences.h"
 #include "tests/TST_fullErc.h"
+#include "tests/TST_labelRender.h"

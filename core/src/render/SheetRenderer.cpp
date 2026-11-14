@@ -1,5 +1,6 @@
 // @file SheetRenderer.cpp
-// @brief The sheet renderer: paper and grid, wires (bus nets thick) and junction dots, symbols (blocks without one from
+// @brief The sheet renderer: paper and grid, frame and title block, sheet graphics and images, wires (bus nets thick)
+// and junction dots, labels, symbols (blocks without one from
 // their appearance, fan-outs from their pins, stand-in boxes for other parts without one), text fields, tags and
 // terminal designations, simulation overlays and bus mismatch markers; and symbol thumbnails.
 #include "render/SheetRenderer.h"
@@ -80,6 +81,8 @@ namespace CircuitSimulator
 			{
 				int degree = 0;
 				bool end = false;	// a segment end
+				bool wired = false;	// a wire touches it: a segment end, or a segment runs through
+				int labels = 0;		// labels of a known kind (T-109)
 			};
 			std::unordered_map<quint64, Point> points;
 			for (const Wire& wire : sheet.wires())
@@ -89,14 +92,18 @@ namespace CircuitSimulator
 						Point& point = points[packed(p)];
 						++point.degree;
 						point.end = true;
+						point.wired = true;
 					}
 			for (const Instance& instance : sheet.instances())
 				if (const Definition* definition = project.definition(instance.definition))
 					for (const PinDecl& pin : pinsOf(project, *definition))
 						++points[packed(instance.pinPosition(pin))].degree;
+			for (const Label& label : sheet.labels())
+				if (label.kind != Label::Kind::Unknown)
+					++points[packed(label.position)].labels;
 
-			// A segment end inside another segment: the segment's inner grid points (the lattice points strictly between
-			// its ends, the same points as the web app's onSeg()).
+			// A segment end or a label inside another segment: the segment's inner grid points (the lattice points
+			// strictly between its ends, the same points as the web app's onSeg()). The segment counts 2 there.
 			for (const Wire& wire : sheet.wires())
 				for (std::size_t i = 1; i < wire.points.size(); ++i)
 				{
@@ -109,14 +116,18 @@ namespace CircuitSimulator
 					for (int j = 1; j < steps; ++j)
 					{
 						const auto found = points.find(packed(a + step * j));
-						if (found != points.end() && found->second.end)
+						if (found != points.end() && (found->second.end || found->second.labels > 0))
+						{
 							found->second.degree += 2;
+							found->second.wired = true;
+						}
 					}
 				}
 
+			// A label carries its net on like a wire where a wire touches it (2), else it counts like a pin (1).
 			std::vector<QPoint> dots;
 			for (const auto& [key, point] : points)
-				if (point.degree >= 3)
+				if (point.degree + point.labels * (point.wired ? 2 : 1) >= 3)
 					dots.emplace_back(int(qint32(quint32(key >> 32))), int(qint32(quint32(key & 0xffffffffu))));
 			std::sort(dots.begin(), dots.end(), [](const QPoint& l, const QPoint& r)
 					  { return l.x() < r.x() || (l.x() == r.x() && l.y() < r.y()); });
@@ -565,8 +576,27 @@ namespace CircuitSimulator
 		}
 		const Potentials potentials(m_theme, m_frame, m_blockPath, m_sheet);
 		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// leads, dots and pens reach past the geometry
+		const QTransform base = painter.worldTransform();
+		Fonts fonts;
 
-		// Selection backdrops behind wires and symbols: the box grown by 4 px across and 2 px along, rounded.
+		// Layer 3: sheet graphics (T-109) in list order, with the symbol shape code: no rules evaluated (no animation),
+		// images from the block's resources, text shapes only above the text zoom.
+		if (!sheet->graphics().empty())
+		{
+			CS_RENDER_PROFILING_BLOCK("graphics", CS_COLOR_STAGE_2);
+			SymbolContext context;
+			context.theme = &m_theme;
+			context.fonts = &fonts;
+			context.base = base;
+			context.resources = &m_block.resources;
+			context.texts = m_textsVisible;
+			for (const Graphic& graphic : sheet->graphics())
+				if (margin.intersects(graphicBounds(graphic).adjusted(-0.001, -0.001, 0.001, 0.001)))
+					drawShape(painter, graphic.shape, context);
+		}
+
+		// Selection backdrops behind wires and symbols: the box grown by 4 px across and 2 px along, rounded; labels and
+		// graphics get theirs around their boxes (T-109).
 		const auto selected = [this](Id id) { return std::find(m_selection.begin(), m_selection.end(), id) != m_selection.end(); };
 		if (!m_selection.empty())
 		{
@@ -577,6 +607,12 @@ namespace CircuitSimulator
 			for (const Instance& instance : sheet->instances())
 				if (selected(instance.id()))
 					painter.drawRoundedRect(backdropOf(instanceBounds(m_project, instance, m_standard)), 8 * kPixel, 8 * kPixel);
+			for (const Label& label : sheet->labels())
+				if (selected(label.id()))
+					painter.drawRoundedRect(backdropOf(labelBounds(label)), 8 * kPixel, 8 * kPixel);
+			for (const Graphic& graphic : sheet->graphics())
+				if (selected(graphic.id()))
+					painter.drawRoundedRect(backdropOf(graphicBounds(graphic)), 8 * kPixel, 8 * kPixel);
 			painter.setBrush(Qt::NoBrush);
 		}
 		// One selected coil or contact (T-043): its linked parts on this sheet get a backdrop in `hl` and a dashed line
@@ -678,8 +714,6 @@ namespace CircuitSimulator
 			settled->update(m_project, m_block, m_blockPath, *m_frame, m_standard);
 			animation = settled.get();
 		}
-		const QTransform base = painter.worldTransform();
-		Fonts fonts;
 
 		// Layer 7 input gathered with the symbols: the parts with an active runtime condition, the leads carrying current.
 		const RuntimeModel* model = m_frame ? m_frame->model.get() : nullptr;
@@ -759,6 +793,7 @@ namespace CircuitSimulator
 				context.animation = animation;
 				context.path = &m_blockPath;
 				context.instance = instance.id();
+				context.resources = definition ? &definition->resources : nullptr;
 				if (m_frame)
 					for (const PinDecl& pin : pins)
 						context.leads.emplace_back(QPointF(pin.position), potentials.at(instance.pinPosition(pin)));
@@ -929,6 +964,47 @@ namespace CircuitSimulator
 									anchor, kTerminalSize, QFont::Normal, m_theme.label);
 				}
 			}
+		}
+
+		// Labels (T-109), per kind (labelLook()): the line, flag or bar in the net's stroke (ink in edit mode), a page
+		// reference's flag on the paper colour; an unknown kind dashed in `warn`. Texts only above the text zoom.
+		for (const Label& label : sheet->labels())
+		{
+			const double reach = labelReach(label);
+			if (!margin.adjusted(-reach, -reach, reach, reach).contains(QPointF(label.position)))
+				continue;
+			const LabelLook look = labelLook(label);
+			const bool known = label.kind != Label::Kind::Unknown;
+			if (!margin.intersects(look.bounds))
+				continue;
+			if (known)
+			{
+				if (look.closed)
+				{
+					painter.setPen(Qt::NoPen);
+					painter.setBrush(m_theme.bg);
+					painter.drawPolygon(look.line);
+					painter.setBrush(Qt::NoBrush);
+				}
+				stroked(painter, potentials.at(label.position), m_theme, [&painter, &look]() {
+					if (look.closed)
+						painter.drawPolygon(look.line);
+					else
+						painter.drawPolyline(look.line);
+					if (!look.bar.isNull())
+						painter.drawLine(look.bar);
+				});
+			}
+			else
+			{
+				QPen dashed = linePen(m_theme.warn, kPixel);
+				dashed.setStyle(Qt::DashLine);
+				painter.setPen(dashed);
+				painter.drawPolygon(look.line);
+			}
+			if (m_textsVisible)
+				drawUprightText(painter, fonts, base, look.textAt, look.text, look.anchor, kLabelTextSize, kLabelWeight, known ? m_theme.label : m_theme.warn,
+								look.angle);
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 
@@ -1180,6 +1256,7 @@ namespace CircuitSimulator
 			context.theme = &theme;
 			context.fonts = &fonts;
 			context.base = painter.worldTransform();
+			context.resources = &definition.resources;
 			drawSymbol(painter, *symbol, context);
 			drawImageFitted(painter, picture, blockImageArea(pins, blockSize(project, definition)));
 		}

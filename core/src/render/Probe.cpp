@@ -68,6 +68,8 @@ namespace CircuitSimulator
 			}
 			return result;
 		}
+		if (!block.wire(hit))
+			return result;	// a label or a graphic (T-109)
 		result.kind = ProbeResult::Kind::Wire;
 		result.wire = hit;
 		const int segment = model.segment(blockPath, hit, 0);	// member 0 on a bus net

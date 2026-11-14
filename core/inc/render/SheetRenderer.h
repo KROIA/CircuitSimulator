@@ -1,7 +1,7 @@
 // @file SheetRenderer.h
 // @brief Draws one sheet with QPainter (05-editor-architecture section 7): layers 1 (paper, grid), 2 (frame, zones,
-// title block of a sheet with a format; T-104), 4 (wires,
-// junction dots), 5 (symbols with their animation values), 6 (text fields, tags, terminal designations) and 7
+// title block of a sheet with a format; T-104), 3 (sheet graphics and images; T-109), 4 (wires,
+// junction dots), 5 (symbols with their animation values), 6 (text fields, tags, terminal designations, labels) and 7
 // (simulation overlays: over-current marks, current flow, warning markers).
 #pragma once
 
@@ -40,6 +40,12 @@ namespace CircuitSimulator
 	// and the potentials of its member 0 are the ones kept per point. A fan-out part without a symbol of its own is
 	// drawn from its pins (a bus bar with a stub and the name per member). A net with a bus or domain mismatch gets a
 	// warning sign in the middle of its first wire segment.
+	// Sheet content (T-109): the sheet's graphics are drawn in layer 3, in list order, with the symbol shape code (no
+	// rules evaluated; their text shapes follow setTextsVisible(); an image from the block's resources, decoded once
+	// per content through resourceImage(), a missing or broken one as a dashed `warn` box with diagonals). Labels are
+	// drawn in layer 6 per kind (Painting::labelLook(): net label underlined, page reference in a flag, potential with
+	// a bar; an unknown kind as a dashed `warn` square with "?"): their lines take the net's stroke while simulating,
+	// their texts are in `label` (DemiBold, tag size) and follow setTextsVisible().
 	class CIRCUIT_SIMULATOR_API SheetRenderer
 	{
 	public:
@@ -69,11 +75,12 @@ namespace CircuitSimulator
 		// Benchmark only (T-030): stand-ins at the web app's symbol complexity (about 8 strokes, 1 fill and 2 texts
 		// per part: five more strokes inside the box and the first pin's name) for parts without a symbol.
 		void setBenchSymbols(bool on) { m_benchSymbols = on; }
-		// Texts (tags, symbol text fields, terminal designations) can be switched off; the sheet view does so at very
-		// low zoom (T-032).
+		// Texts (tags, symbol text fields, terminal designations, label texts and text graphics) can be switched off;
+		// the sheet view does so at very low zoom (T-032).
 		void setTextsVisible(bool visible) { m_textsVisible = visible; }
 		// Selected instances and wires (T-041): instances get a backdrop in `sel` behind them (the web app's
-		// backdrop), wires are drawn over in `sel` at double width. A single selected coil or contact (T-043): its
+		// backdrop), wires are drawn over in `sel` at double width; selected labels and graphics get the backdrop
+		// around labelBounds() / graphicBounds() (T-109). A single selected coil or contact (T-043): its
 		// linked parts on the sheet (linkedInstances()) get a backdrop in `hl` and a dashed `hl` line from its origin.
 		void setSelection(std::vector<Id> selection) { m_selection = std::move(selection); }
 		// Page mode (layer 2, T-104), on by default: a sheet with a format (not `none`) is drawn on its paper
@@ -112,7 +119,10 @@ namespace CircuitSimulator
 	};
 
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
-	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. Empty for an
+	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. A label of a known
+	// kind (T-109) carries its net on like a wire: it counts 2 where a wire touches its point (a segment end there or
+	// the segment running through), else 1 like a pin; so a label on a wire end, a corner or inside a segment draws a
+	// dot, a label on a pin without a wire does not. Empty for an
 	// unknown sheet. Cached per sheet (T-060): computed again only when `block` or a definition of `project` changed,
 	// which their Definition::stamp() tells.
 	CIRCUIT_SIMULATOR_API std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block,
@@ -137,6 +147,14 @@ namespace CircuitSimulator
 	// `pixelsPerGrid`. Empty for an empty area.
 	CIRCUIT_SIMULATOR_API QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area,
 													double pixelsPerGrid, bool pageMode = false);
+
+	// The image of `resource` decoded (PNG, JPEG, GIF, ... as the Qt image plug-ins allow; SVG rendered to 512 px on its
+	// long side); null when it is empty or does not decode. Decoded once per content (T-109): kept in a cache of 32
+	// images keyed by the data's hash (qHash), size and kind, so the block appearance image, image shapes of symbols and
+	// sheet image graphics showing the same bytes share one decode, and a frame costs a lookup.
+	CIRCUIT_SIMULATOR_API QImage resourceImage(const Resource& resource);
+	// How many resources resourceImage() has decoded since the start (test hook: a cache hit does not count).
+	CIRCUIT_SIMULATOR_API std::size_t decodedImageCount();
 
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box, a

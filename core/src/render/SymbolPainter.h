@@ -8,7 +8,10 @@
 #include "render/Theme.h"
 #include <QFont>
 #include <QImage>
+#include <QLineF>
 #include <QPainter>
+#include <QPainterPath>
+#include <QPolygonF>
 #include <QTransform>
 #include <map>
 
@@ -87,11 +90,54 @@ namespace CircuitSimulator
 			// The stroke carries on, in drawing order, to such lines that start or end where a line coloured before
 			// ends (a contact's blade at its pivot, an NC contact's seat), also inside groups.
 			std::vector<std::pair<QPointF, Stroke>> leads;
+			// The resources image shapes name (the definition's; T-109). nullptr or an id not found: the placeholder.
+			const std::vector<Resource>* resources = nullptr;
+			// Text shapes are drawn (sheet graphics follow the view's text zoom threshold; T-109).
+			bool texts = true;
 		};
 
 		// Draws the shapes of `symbol`; the painter maps symbol coordinates (the instance's move, rotation and mirror
-		// already applied). Unknown shapes are skipped.
+		// already applied). Unknown shapes are skipped. An image shape shows its resource (resourceImage()) fitted into
+		// its corners, keeping the aspect ratio; without the resource, or when it does not decode, a dashed `warn` box
+		// with its diagonals (T-109).
 		void drawSymbol(QPainter& painter, const Symbol& symbol, const SymbolContext& context);
+		// Draws one shape the same way (a sheet graphic, layer 3; T-109): no rules are evaluated without an animation.
+		void drawShape(QPainter& painter, const SymbolShape& shape, const SymbolContext& context);
+
+		// The outline of a line, polyline, rect, circle or arc shape in its own coordinates; empty for other types.
+		QPainterPath shapeOutline(const SymbolShape& shape);
+
+		// The box drawUprightText() fills with `text` (grid units): its width from the schematic font's metrics (an
+		// estimate of 0.6 `size` per character without a QGuiApplication), turned by `angle` around `at`.
+		QRectF uprightTextBox(const QPointF& at, const QString& text, TextAnchor anchor, double size, QFont::Weight weight, double angle = 0.0);
+		// The angle a text shape with `angle` is drawn at on an unturned, unmirrored part: never upside down
+		// (-90 < result <= 90).
+		double uprightAngle(double angle);
+
+		// How a label is drawn (T-109), in sheet coordinates. The text runs from the label's point in the direction of
+		// its rotation (0 right, 90 down, 180 left, 270 up); horizontally it stays level, vertically it reads top to
+		// bottom (turned by 90, like an angled symbol text).
+		//   - net label: a line under the text, from the point along the direction;
+		//   - page reference: a closed flag around the text, its tip pointing away from the point;
+		//   - potential: a stub with a bar across its end, the text beyond the bar;
+		//   - unknown kind: a dashed square around the point, "?" as its text (drawn in `warn`).
+		struct LabelLook
+		{
+			QPolygonF line;			// stroked; closed for a page reference and an unknown kind
+			bool closed = false;
+			QLineF bar;				// potential: the bar across the stub's end; else null
+			QPointF textAt;
+			TextAnchor anchor = TextAnchor::Center;
+			double angle = 0.0;		// 0 or 90
+			QString text;
+			QRectF bounds;			// line, bar and text box
+		};
+		// Label texts: the tags' size and weight.
+		constexpr double kLabelTextSize = kLabelSize;
+		constexpr QFont::Weight kLabelWeight = QFont::DemiBold;
+		LabelLook labelLook(const Label& label);
+		// A cheap upper bound of how far a label's drawing reaches from its point (culling before labelLook()).
+		double labelReach(const Label& label);
 
 		// Unit direction from a pin into the part: along the lead that starts or ends on the pin, else towards the
 		// middle of the bounds along the main axis.

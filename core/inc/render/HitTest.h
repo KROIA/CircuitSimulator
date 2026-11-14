@@ -35,9 +35,17 @@ namespace CircuitSimulator
 	// of its appearance instead: (0, 0) to blockSize() from its origin, rotated and mirrored with the instance (T-067).
 	CIRCUIT_SIMULATOR_API QRectF standInBox(const Project& project, const Instance& instance);
 
-	// The box around the content of a sheet: the stand-in boxes of its instances and the points of its wires; with
-	// `elements` not empty only those of them. Null when there is nothing (sheet view fit, copy as image, CLI bench).
+	// The box around the content of a sheet: the stand-in boxes of its instances, the points of its wires, and the
+	// boxes of its labels and graphics (T-109); with `elements` not empty only those of them. Null when there is
+	// nothing (sheet view fit, copy as image, CLI bench).
 	CIRCUIT_SIMULATOR_API QRectF contentBounds(const Project& project, const Definition& block, Id sheet, const std::vector<Id>& elements = {});
+
+	// The box of a label as drawn (T-109): its point, its line, flag or bar, and its text (measured in the schematic
+	// font even where the view hides texts).
+	CIRCUIT_SIMULATOR_API QRectF labelBounds(const Label& label);
+	// The box of a sheet graphic (T-109): the outline of a line, polyline, rect, circle or arc grown by half its line
+	// width, a text's box, an image's corners, a group's shapes together. Null for an unknown shape.
+	CIRCUIT_SIMULATOR_API QRectF graphicBounds(const Graphic& graphic);
 
 	// The box of an instance on the sheet: the `bounds` of its symbol in `standard` (else IEC), rotated and mirrored
 	// with the instance; a fan-out part without one: the bounds of its generated symbol (T-081); else the stand-in box
@@ -45,12 +53,16 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
 												const QString& standard = QStringLiteral("IEC"));
 
-	// The topmost element at `point`: an instance whose box (instanceBounds) contains it (last drawn first), else a
-	// wire passing within `tolerance`. 0 when there is none.
+	// The topmost element at `point`, in the order the layers are drawn, the last drawn first: a label whose box
+	// (labelBounds) contains it (T-109), an instance whose box (instanceBounds) contains it, a wire passing within
+	// `tolerance`, else a graphic (T-109): an image or text inside its box, a filled rect, circle or closed polyline
+	// inside, any line within `tolerance` of its stroke (an unfilled rect is hit on its edge only, so a drawn frame
+	// does not cover the sheet). 0 when there is none.
 	CIRCUIT_SIMULATOR_API Id elementAt(const Project& project, const Definition& block, Id sheet, const QPointF& point,
 									   double tolerance = 0.3, const QString& standard = QStringLiteral("IEC"));
 
-	// Instances whose box and pins, and wires whose points, lie wholly inside `rect`; instances first, in sheet order.
+	// Instances whose box and pins, wires whose points, and labels and graphics whose boxes lie wholly inside `rect`;
+	// instances first, then wires, labels and graphics, each in sheet order.
 	CIRCUIT_SIMULATOR_API std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect,
 													 const QString& standard = QStringLiteral("IEC"));
 

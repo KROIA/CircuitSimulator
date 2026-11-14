@@ -2362,23 +2362,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Moves instances and wires by a grid offset; attached wire ends follow.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Move</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Rotates instances and wires clockwise by quarter turns; attached wire ends follow.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Rotate</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Mirrors instances and wires left to right; attached wire ends follow.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2391,10 +2379,6 @@
     </message>
     <message>
         <source>Add Wire</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Deletes sheets, instances, wires or devices.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2495,6 +2479,22 @@
     </message>
     <message>
         <source>Project Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves instances, wires, labels and graphics by a grid offset; attached wire ends follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotates instances, wires, labels and graphics clockwise by quarter turns; attached wire ends follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirrors instances, wires, labels and graphics left to right; attached wire ends follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deletes sheets, instances, wires, labels, graphics or devices.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

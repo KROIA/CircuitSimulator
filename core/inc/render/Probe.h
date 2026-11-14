@@ -35,7 +35,8 @@ namespace CircuitSimulator
 
 	// Probes `point` (grid units) on `sheet` of `block`, the block whose instances sit at `blockPath` in the frame's
 	// model (empty = the root). A pin within `pinDistance` wins over the part around it; then a part box
-	// (instanceBounds), then a wire within `tolerance`. Kind None without a frame or when nothing is hit.
+	// (instanceBounds), then a wire within `tolerance`. Kind None without a frame or when nothing is hit (a label or a
+	// graphic on top, elementAt(), gives None too; T-109).
 	// A wire of a bus net (T-080: one node per member) reads member 0, the bus type's first member, and names it in
 	// `member`. A bus pin (a fan-out's, a block's or a port's) belongs to no component and gives no potential.
 	CIRCUIT_SIMULATOR_API ProbeResult probe(const Frame& frame, const Project& project, const Definition& block, Id sheet,
