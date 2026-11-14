@@ -41,7 +41,7 @@ namespace ProjectSettingsTestHelpers
 		project.settings.symbolStandard = QStringLiteral("ANSI");
 		project.settings.gridMm = 5;
 		project.settings.simulationStepMs = 0.5;
-		project.settings.tagPrefixSign = false;
+		project.settings.tags.prefixSign = false;
 		return project;
 	}
 
@@ -150,7 +150,9 @@ private:
 									"        \"gridMm\": 5,\n"
 									"        \"simulationStepMs\": 0.5,\n"
 									"        \"symbolStandard\": \"ANSI\",\n"
-									"        \"tagPrefixSign\": false\n"
+									"        \"tags\": {\n"
+									"            \"prefixSign\": false\n"
+									"        }\n"
 									"    },\n";
 		TEST_ASSERT_M(written.contains(expected), written.right(700).toStdString());
 
@@ -166,7 +168,7 @@ private:
 
 		// Settings written at their default value read as the default and are dropped on write.
 		QByteArray explicitDefaults = writeProject(sampleProject());
-		explicitDefaults.replace("\"root\":", "\"settings\": { \"gridMm\": 2.5, \"symbolStandard\": \"IEC\", \"simulationStepMs\": 1, \"tagPrefixSign\": true },\n    \"root\":");
+		explicitDefaults.replace("\"root\":", "\"settings\": { \"gridMm\": 2.5, \"symbolStandard\": \"IEC\", \"simulationStepMs\": 1, \"tags\": { \"prefixSign\": true, \"aspects\": \"auto\" }, \"defaultSheetFormat\": \"A3-landscape\", \"erc\": {} },\n    \"root\":");
 		Project defaults;
 		TEST_ASSERT_M(readProject(explicitDefaults, defaults, error), (error.code + " " + error.arguments.join(' ')).toStdString());
 		TEST_ASSERT(defaults.settings == ProjectSettings());
@@ -211,7 +213,7 @@ private:
 		expect("\"settings\": { \"simulationStepMs\": \"1\" }", "/settings/simulationStepMs");
 		expect("\"settings\": { \"simulationStepMs\": -1 }", "/settings/simulationStepMs");
 		expect("\"settings\": { \"symbolStandard\": \"\" }", "/settings/symbolStandard");
-		expect("\"settings\": { \"tagPrefixSign\": 1 }", "/settings/tagPrefixSign");
+		expect("\"settings\": { \"tags\": { \"prefixSign\": 1 } }", "/settings/tags/prefixSign");
 		TEST_ASSERT_M(problems.empty(), "wrong refusal:" + problems);
 	}
 

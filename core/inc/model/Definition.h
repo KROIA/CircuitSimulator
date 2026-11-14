@@ -242,10 +242,40 @@ namespace CircuitSimulator
 		QJsonObject extra;	// unknown keys (T-022)
 	};
 
+	// The contacts an article offers (C1): the contact mirror and erc.tooManyContacts compare them with the placed
+	// ones. 0 = not stated.
+	struct DeviceContacts
+	{
+		int no = 0;			// normally open auxiliary contacts
+		int nc = 0;			// normally closed auxiliary contacts
+		int main = 0;		// main (power) contacts
+		QJsonObject extra;	// unknown keys (T-022)
+
+		static constexpr int maxCount = 999;
+
+		bool empty() const { return no == 0 && nc == 0 && main == 0 && extra.isEmpty(); }
+	};
+
+	// Article data of a device (C1, H1): what the BOM lists. Empty texts and counts of 0 are not written.
+	struct DeviceArticle
+	{
+		QString manufacturer;
+		QString orderNumber;
+		QString description;
+		DeviceContacts contacts;
+		QJsonObject extra;	// unknown keys (T-022)
+
+		bool empty() const { return manufacturer.isEmpty() && orderNumber.isEmpty() && description.isEmpty() && contacts.empty() && extra.isEmpty(); }
+	};
+
 	// Holds the tag. Coil and contacts of one relay are instances bound to the same device (rule 3).
 	struct Device : Element
 	{
 		QString tag;
+		// IEC 81346 aspects (D-045 Q1) without their sign: function `=` and location `+`. Empty = the sheet's.
+		QString function;
+		QString location;
+		DeviceArticle article;
 	};
 
 	struct Wire : Element
@@ -298,6 +328,10 @@ namespace CircuitSimulator
 		QString name;
 		Kind kind = Kind::Schematic;
 		QJsonObject raw;	// Kind::Unknown only: the sheet's JSON object as read
+		QString format = QStringLiteral("none");	// paper (D-045 Q3), isSheetFormat(); `none` = no paper, no frame
+		QString function;					// IEC 81346 aspects of the sheet without their sign (`=`, `+`); its devices
+		QString location;					// inherit them
+		std::map<QString, QString> fields;	// custom title-block fields of the sheet: key -> text
 
 		// The `kind` text of an unknown sheet, as in the file; empty for a schematic.
 		QString unknownKind() const { return kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
@@ -428,6 +462,7 @@ namespace CircuitSimulator
 		Id addPin(const PinDecl& pin, Id id = 0);			// part only
 		Id addSheet(const QString& name, Id id = 0);		// block only
 		Id addDevice(const QString& tag, Id id = 0);		// block only
+		Id addDevice(const Device& device, Id id = 0);		// block only; a copy of everything but the id
 		Id addWire(Id sheet, const Wire& wire, Id id = 0);
 		// addWire and addInstance are refused on a sheet of an unknown kind.
 		// Refused when the instance carries a device that is not in this block.
@@ -505,6 +540,9 @@ namespace CircuitSimulator
 	// block shows (D-042).
 	CIRCUIT_SIMULATOR_API QString freePortName(const Project& project, const Definition& block, const QString& direction);
 
+	// A paper format name of a sheet (D-045 Q3): `none`, or A0 to A4 with `-portrait` or `-landscape`, e.g. "A3-landscape".
+	CIRCUIT_SIMULATOR_API bool isSheetFormat(const QString& name);
+
 	// Field-wise equality of the model entities, all in one place (a transaction drops definitions it did not change).
 	// Every field counts, the id counter and the order of the lists included.
 	inline bool operator==(const ParameterChoice& a, const ParameterChoice& b)
@@ -543,9 +581,18 @@ namespace CircuitSimulator
 	{
 		return std::tie(a.id, a.type, a.data, a.extra) == std::tie(b.id, b.type, b.data, b.extra);
 	}
+	inline bool operator==(const DeviceContacts& a, const DeviceContacts& b)
+	{
+		return std::tie(a.no, a.nc, a.main, a.extra) == std::tie(b.no, b.nc, b.main, b.extra);
+	}
+	inline bool operator==(const DeviceArticle& a, const DeviceArticle& b)
+	{
+		return std::tie(a.manufacturer, a.orderNumber, a.description, a.contacts, a.extra)
+			== std::tie(b.manufacturer, b.orderNumber, b.description, b.contacts, b.extra);
+	}
 	inline bool operator==(const Device& a, const Device& b)
 	{
-		return a.id() == b.id() && a.tag == b.tag && a.extra == b.extra;
+		return a.id() == b.id() && std::tie(a.tag, a.function, a.location, a.article, a.extra) == std::tie(b.tag, b.function, b.location, b.article, b.extra);
 	}
 	inline bool operator==(const Wire& a, const Wire& b)
 	{
@@ -560,7 +607,7 @@ namespace CircuitSimulator
 	inline bool operator==(const Sheet& a, const Sheet& b)
 	{
 		return a.id() == b.id() && a.name == b.name && a.kind == b.kind && a.raw == b.raw && a.instances() == b.instances() && a.wires() == b.wires()
-			&& a.extra == b.extra;
+			&& std::tie(a.format, a.function, a.location, a.fields, a.extra) == std::tie(b.format, b.function, b.location, b.fields, b.extra);
 	}
 	inline bool operator==(const ChangeNote& a, const ChangeNote& b)
 	{

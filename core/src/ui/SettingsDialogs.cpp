@@ -175,7 +175,7 @@ namespace CircuitSimulator
 
 		m_prefix = new QCheckBox(tr("Show tags with the prefix sign (-Q1)"), this);
 		m_prefix->setObjectName("projectSettings.tagPrefixSign");
-		m_prefix->setChecked(m_settings.tagPrefixSign);
+		m_prefix->setChecked(m_settings.tags.prefixSign);
 		form->addRow(QString(), m_prefix);
 
 		QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -198,7 +198,7 @@ namespace CircuitSimulator
 			changed.insert(QStringLiteral("gridMm"), m_grid->value());
 		if (m_step->value() != m_shownStep)
 			changed.insert(QStringLiteral("simulationStepMs"), m_step->value());
-		if (m_prefix->isChecked() != m_settings.tagPrefixSign)
+		if (m_prefix->isChecked() != m_settings.tags.prefixSign)
 			changed.insert(QStringLiteral("tagPrefixSign"), m_prefix->isChecked());
 		return changed;
 	}

@@ -50,13 +50,11 @@ namespace CircuitSimulator
 			return Project();
 
 		Project fragment;
-		// Devices first: an instance may only be bound to a device of its block. Ids stay as in the source block.
+		// Devices first: an instance may only be bound to a device of its block. Ids stay as in the source block; aspects,
+		// article and extras travel with them (T-095).
 		for (const Instance* instance : instances)
 			if (const Device* device = source->device(instance->device()); device && !root.device(device->id()))
-			{
-				root.addDevice(device->tag, device->id());
-				root.device(device->id())->extra = device->extra;
-			}
+				root.addDevice(*device, device->id());
 		for (const Instance* instance : instances)
 		{
 			root.addInstance(sheet, *instance, instance->id());

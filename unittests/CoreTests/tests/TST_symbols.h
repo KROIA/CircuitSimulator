@@ -576,7 +576,7 @@ namespace SymbolTestHelpers
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "root": "5b000000-0000-4000-8000-000000000002",
     "writtenBy": "0.0.0"
 }

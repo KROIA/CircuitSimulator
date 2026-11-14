@@ -1938,7 +1938,7 @@
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "root": "1c0190f5-1e28-5f26-a308-c1b90834f6cb",
     "writtenBy": "0.2.0"
 }

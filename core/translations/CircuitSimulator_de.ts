@@ -901,6 +901,10 @@
         <translation>Die Sicherungskopie %1 konnte nicht erstellt werden; es wurde nichts gespeichert.</translation>
     </message>
     <message>
+        <source>%1 has the older file format %2; saving over it needs a confirmation, or save as a new file.</source>
+        <translation>%1 hat das ältere Dateiformat %2; Überschreiben braucht eine Bestätigung, oder als neue Datei speichern.</translation>
+    </message>
+    <message>
         <source>The element %1 does not exist.</source>
         <translation>Das Element %1 existiert nicht.</translation>
     </message>
@@ -2023,8 +2027,8 @@
         <translation>Wiederholen</translation>
     </message>
     <message>
-        <source>Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project&apos;s (recovery of an autosave).</source>
-        <translation>Öffnet eine Projektdatei oder Ressource; der Hauptblock wird aktuell. Mit `untitled` erhält das Projekt keine Datei (Speichern fragt nach einer); mit `file` wird diese Datei die des Projekts (Wiederherstellung einer automatischen Speicherung).</translation>
+        <source>Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project&apos;s (recovery of an autosave). A file of an older format is converted in memory; `older` decides whether it is saved at once.</source>
+        <translation>Öffnet eine Projektdatei oder Ressource; der Hauptblock wird aktuell. Mit `untitled` erhält das Projekt keine Datei (Speichern fragt nach einer); mit `file` wird diese Datei die des Projekts (Wiederherstellung einer automatischen Speicherung). Eine Datei in einem älteren Format wird im Speicher umgewandelt; `older` entscheidet, ob sie sofort gespeichert wird.</translation>
     </message>
     <message>
         <source>Open</source>
@@ -2199,8 +2203,12 @@
         <translation>Duplizieren</translation>
     </message>
     <message>
-        <source>Sets the project&apos;s title and author; arguments not given stay.</source>
-        <translation>Setzt Titel und Autor des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
+        <source>Sets the project&apos;s title, author and title-block fields; arguments not given stay.</source>
+        <translation>Setzt Titel, Autor und Schriftfeld-Felder des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
+        <translation>ID des Projekts, das ältere Format, aus dem es geöffnet wurde (0 = aktuell), Eigenschaften und Einstellungen.</translation>
     </message>
     <message>
         <source>Project Properties</source>
@@ -2293,10 +2301,6 @@
     <message>
         <source>List Parts</source>
         <translation>Bauteile auflisten</translation>
-    </message>
-    <message>
-        <source>The project&apos;s id, properties (title, author, modified) and settings.</source>
-        <translation>ID, Eigenschaften (Titel, Autor, Änderungsdatum) und Einstellungen des Projekts.</translation>
     </message>
     <message>
         <source>Project Information</source>
@@ -2857,6 +2861,22 @@
     <message>
         <source>Goes down one level: into the selected block instance, else the block instance under the mouse, else back into the block the view last came up from.</source>
         <translation>Geht eine Ebene nach unten: in die gewählte Blockinstanz, sonst in die Blockinstanz unter der Maus, sonst zurück in den Block, aus dem die Ansicht zuletzt nach oben kam.</translation>
+    </message>
+    <message>
+        <source>Sets the article data of a device (manufacturer, order number, description, contact counts); arguments not given stay.</source>
+        <translation>Setzt die Artikeldaten eines Betriebsmittels (Hersteller, Bestellnummer, Beschreibung, Kontaktanzahl); nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Article Data</source>
+        <translation>Artikeldaten setzen</translation>
+    </message>
+    <message>
+        <source>Sets the function (=) and location (+) aspects of a device; empty takes the sheet&apos;s; arguments not given stay.</source>
+        <translation>Setzt Funktions- (=) und Ortskennzeichen (+) eines Betriebsmittels; leer übernimmt die des Blatts; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Device Aspects</source>
+        <translation>Kennzeichen des Betriebsmittels setzen</translation>
     </message>
 </context>
 <context>

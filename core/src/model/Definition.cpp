@@ -3,6 +3,7 @@
 #include "model/Definition.h"
 #include "model/Keys.h"
 #include "model/Project.h"
+#include <QRegularExpression>
 #include <atomic>
 #include <numeric>
 #include <set>
@@ -117,13 +118,25 @@ namespace CircuitSimulator
 
 	Id Definition::addDevice(const QString& tag, Id id)
 	{
+		Device device;
+		device.tag = tag;
+		return addDevice(device, id);
+	}
+
+	Id Definition::addDevice(const Device& device, Id id)
+	{
 		if (m_kind != Kind::Block || !(id = claim(id)))
 			return 0;
-		m_devices.emplace_back();
+		m_devices.push_back(device);
 		m_devices.back().m_id = id;
-		m_devices.back().tag = tag;
 		touch();
 		return id;
+	}
+
+	bool isSheetFormat(const QString& name)
+	{
+		static const QRegularExpression paper(QStringLiteral("^A[0-4]-(portrait|landscape)$"));
+		return name == QLatin1String("none") || paper.match(name).hasMatch();
 	}
 
 	Id Definition::addWire(Id sheetId, const Wire& wire, Id id)

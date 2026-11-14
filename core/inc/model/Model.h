@@ -7,6 +7,7 @@
 #include "model/Binding.h"
 #include "model/Bus.h"
 #include "model/Definition.h"
+#include "model/Designation.h"
 #include "model/Diagnostic.h"
 #include "model/Formula.h"
 #include "model/Keys.h"

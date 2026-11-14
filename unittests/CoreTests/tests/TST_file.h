@@ -462,7 +462,7 @@ namespace FileTestHelpers
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "root": "9a1e0000-0000-4000-8000-000000000001",
     "writtenBy": "0.0.0"
 }
@@ -667,9 +667,9 @@ private:
 		TEST_ASSERT(refusal("[1, 2]").code == "file.wrongFormat");
 
 		// Newer format version: names the version and who wrote it.
-		error = refusal(QString(valid).replace("\"formatVersion\": 1", "\"formatVersion\": 2").replace(QRegularExpression("\"writtenBy\": \"[^\"]*\""), "\"writtenBy\": \"9.0.0\"").toUtf8());
+		error = refusal(QString(valid).replace("\"formatVersion\": 2", "\"formatVersion\": 3").replace(QRegularExpression("\"writtenBy\": \"[^\"]*\""), "\"writtenBy\": \"9.0.0\"").toUtf8());
 		TEST_ASSERT(error.code == "file.newerVersion");
-		TEST_ASSERT_M(error.arguments == QStringList({ "/formatVersion", "2", "9.0.0" }), error.arguments.join(' ').toStdString());
+		TEST_ASSERT_M(error.arguments == QStringList({ "/formatVersion", "3", "9.0.0" }), error.arguments.join(' ').toStdString());
 
 		// Missing field, wrong type, unknown enum value, bad formula, duplicate id, foreign device: each with its JSON pointer.
 		// The root block is definitions[1] (definitions are sorted by id).
@@ -874,7 +874,7 @@ private:
 		TEST_ASSERT(loaded.definition(kRoot)->instance(5)->extra == QJsonObject({ { "locked", true } }));
 
 		// A newer format version is refused even when everything else is readable (04 section 4, no minor versions).
-		const QByteArray newer = QString::fromUtf8(written).replace("\"formatVersion\": 1", "\"formatVersion\": 2").toUtf8();
+		const QByteArray newer = QString::fromUtf8(written).replace("\"formatVersion\": 2", "\"formatVersion\": 3").toUtf8();
 		TEST_ASSERT(refusal(newer).code == "file.newerVersion");
 	}
 

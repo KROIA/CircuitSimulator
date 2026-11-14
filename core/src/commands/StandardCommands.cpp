@@ -5,6 +5,7 @@
 #include "BlockLockCommands.h"
 #include "BlockParameterCommands.h"
 #include "BusCommands.h"
+#include "DeviceCommands.h"
 #include "FindCommands.h"
 #include "LibraryCommands.h"
 #include "ParameterValueCommands.h"
@@ -21,6 +22,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QDateTime>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QPoint>
 #include <QSaveFile>
@@ -286,6 +288,7 @@ namespace CircuitSimulator
 			context.selection.clear();
 			context.project = std::move(project);
 			context.path = path;
+			context.olderFormat = 0;
 			context.block = context.project.root;
 			context.instancePath.clear();
 			const Definition* root = context.project.definition(context.block);
@@ -293,11 +296,14 @@ namespace CircuitSimulator
 			recordSaved(context);
 		}
 
-		// file.save, file.saveAs.
-		CommandResult saveTo(CommandContext& context, const QString& path)
+		// file.save, file.saveAs. Over the project's file of an older format (file.open loadOnly) only with `confirmOlder`.
+		CommandResult saveTo(CommandContext& context, const QString& path, bool confirmOlder)
 		{
 			if (path.isEmpty())
 				return failure(QStringLiteral("file.noPath"), {});
+			if (context.olderFormat != 0 && !confirmOlder
+				&& QFileInfo(path).absoluteFilePath().compare(QFileInfo(context.path).absoluteFilePath(), Qt::CaseInsensitive) == 0)
+				return failure({ error(Diagnostic::Source::File, QStringLiteral("file.olderFormatOverwrite"), { path, QString::number(context.olderFormat) }) });
 			// The save stamps the modified date (UTC, whole seconds) and gives a project without an id one;
 			// a failed save keeps both as they were.
 			Project& project = context.project;
@@ -330,6 +336,7 @@ namespace CircuitSimulator
 				return failure({ problem });
 			}
 			context.path = path;
+			context.olderFormat = 0;
 			recordSaved(context);
 			return success(path);
 		}
@@ -337,24 +344,33 @@ namespace CircuitSimulator
 		void addFileCommands(CommandRegistry& registry)
 		{
 			registry.add({ QStringLiteral("file.open"),
-						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project's (recovery of an autosave).")),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project's (recovery of an autosave). A file of an older format is converted in memory; `older` decides whether it is saved at once.")),
 						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file or resource path") },
 							 { QStringLiteral("untitled"), Type::Bool, false, QStringLiteral("open as an untitled copy; default false") },
-							 { QStringLiteral("file"), Type::Text, false, QStringLiteral("the project's file instead of `path`; ignored with `untitled`") } },
+							 { QStringLiteral("file"), Type::Text, false, QStringLiteral("the project's file instead of `path`; ignored with `untitled`") },
+							 { QStringLiteral("older"), Type::Text, false, QStringLiteral("file of an older format: migrateAndSave (save it converted at once, with .bak) or loadOnly (leave the file); default loadOnly") } },
 						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Open")), QKeySequence(Qt::CTRL | Qt::Key_O), iconOf("file.open") },
 						 {}, [](CommandContext& context, const Args& args) {
+							 const QString older = args.value(QStringLiteral("older"), QStringLiteral("loadOnly")).toString();
+							 if (older != QLatin1String("loadOnly") && older != QLatin1String("migrateAndSave"))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("file.open"), QStringLiteral("older") });
 							 Project project;
 							 Diagnostic problem;
 							 const QString path = args.value(QStringLiteral("path")).toString();
-							 if (!loadProject(path, project, problem))
+							 int migratedFrom = 0;
+							 if (!loadProject(path, project, problem, &migratedFrom))
 								 return failure({ problem });
 							 const bool untitled = args.value(QStringLiteral("untitled"), false).toBool();
 							 const QString file = args.value(QStringLiteral("file"), path).toString();
 							 replaceProject(context, std::move(project), untitled ? QString() : file);
+							 if (!untitled && file == path)
+								 context.olderFormat = migratedFrom;
 							 // A recovered autosave (T-069): what differs from the project's file counts as changed since the last save.
 							 Project onDisk;
-							 if (!untitled && file != path && loadProject(file, onDisk, problem))
+							 int onDiskMigratedFrom = 0;
+							 if (!untitled && file != path && loadProject(file, onDisk, problem, &onDiskMigratedFrom))
 							 {
+								 context.olderFormat = onDiskMigratedFrom;	// recovered work is never saved by migrateAndSave
 								 for (const auto& [id, definition] : context.project.definitions())
 								 {
 									 const Definition* saved = onDisk.definition(id);
@@ -364,7 +380,12 @@ namespace CircuitSimulator
 										 context.saved[id] = SavedDefinition{ 0, saved->revision };
 								 }
 							 }
-							 return success(path);
+							 // T-095 (04 section 4): migrateAndSave writes the converted file at once; a failed save leaves it
+							 // open as loadOnly and reports why.
+							 CommandResult result = success(path);
+							 if (context.olderFormat != 0 && file == path && older == QLatin1String("migrateAndSave"))
+								 result.diagnostics = saveTo(context, file, true).diagnostics;
+							 return result;
 						 });
 
 			registry.add({ QStringLiteral("file.new"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Starts a new, untitled project: a root block with one empty sheet.")), {},
@@ -389,17 +410,18 @@ namespace CircuitSimulator
 							 return success();
 						 });
 
+			const ArgumentInfo confirmOlder{ QStringLiteral("confirmOlder"), Type::Bool, false, QStringLiteral("overwrite the project's file of an older format (opened with loadOnly); default false") };
 			registry.add({ QStringLiteral("file.save"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Saves the project, to `path` when given (it becomes the project's file).")),
-						   { { QStringLiteral("path"), Type::Text, false, QStringLiteral("file path; default: the project's file") } }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save")), QKeySequence(Qt::CTRL | Qt::Key_S), iconOf("file.save") },
+						   { { QStringLiteral("path"), Type::Text, false, QStringLiteral("file path; default: the project's file") }, confirmOlder }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save")), QKeySequence(Qt::CTRL | Qt::Key_S), iconOf("file.save") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 return saveTo(context, args.value(QStringLiteral("path"), context.path).toString());
+							 return saveTo(context, args.value(QStringLiteral("path"), context.path).toString(), args.value(QStringLiteral("confirmOlder"), false).toBool());
 						 });
 
 			registry.add({ QStringLiteral("file.saveAs"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Saves the project to `path`; it becomes the project's file.")),
-						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file path") } }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save As")),
+						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file path") }, confirmOlder }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save As")),
 						   QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), iconOf("file.saveAs") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 return saveTo(context, args.value(QStringLiteral("path")).toString());
+							 return saveTo(context, args.value(QStringLiteral("path")).toString(), args.value(QStringLiteral("confirmOlder"), false).toBool());
 						 });
 
 			// Dev command (T-034), seed of M3's "update from library": whole definitions are replaced, ids kept.
@@ -713,20 +735,69 @@ namespace CircuitSimulator
 			return std::none_of(text.begin(), text.end(), [](QChar c) { return c.category() == QChar::Other_Control; });
 		}
 
+		// The title-block properties project.setProperties takes besides title and author (T-095).
+		const std::pair<const char*, QString ProjectProperties::*> kPropertyTexts[] = {
+			{ "title", &ProjectProperties::title }, { "author", &ProjectProperties::author }, { "company", &ProjectProperties::company },
+			{ "customer", &ProjectProperties::customer }, { "drawingNumber", &ProjectProperties::drawingNumber },
+			{ "documentRevision", &ProjectProperties::documentRevision }, { "plant", &ProjectProperties::plant },
+			{ "location", &ProjectProperties::location }, { "checkedBy", &ProjectProperties::checkedBy } };
+
+		const std::pair<const char*, TagAspects> kTagAspectNames[] = {
+			{ "auto", TagAspects::Auto }, { "always", TagAspects::Always }, { "never", TagAspects::Never } };
+		const std::pair<const char*, ErcSeverity> kSeverityNames[] = {
+			{ "off", ErcSeverity::Off }, { "info", ErcSeverity::Info }, { "warning", ErcSeverity::Warning }, { "error", ErcSeverity::Error } };
+
+		template <typename E, std::size_t N>
+		std::optional<E> enumOf(const std::pair<const char*, E> (&names)[N], const QString& text)
+		{
+			for (const auto& [name, item] : names)
+				if (text == QLatin1String(name))
+					return item;
+			return std::nullopt;
+		}
+
+		template <typename E, std::size_t N>
+		QString enumName(const std::pair<const char*, E> (&names)[N], E item)
+		{
+			for (const auto& [name, candidate] : names)
+				if (candidate == item)
+					return QString::fromLatin1(name);
+			return {};
+		}
+
 		void addProjectCommands(CommandRegistry& registry)
 		{
-			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the project's title and author; arguments not given stay.")),
-						   { { QStringLiteral("title"), Type::Text, false, QStringLiteral("one line") },
-							 { QStringLiteral("author"), Type::Text, false, QStringLiteral("one line") } },
-						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Properties")), {}, iconOf("project.setProperties") },
+			std::vector<ArgumentInfo> propertyArguments;
+			for (const auto& property : kPropertyTexts)
+				propertyArguments.push_back({ QString::fromLatin1(property.first), Type::Text, false, QStringLiteral("one line") });
+			propertyArguments.push_back({ QStringLiteral("fields"), Type::Records, false, QStringLiteral("custom title-block fields {key, text}; replace all; key not empty, both one line") });
+			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the project's title, author and title-block fields; arguments not given stay.")),
+						   propertyArguments, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Properties")), {}, iconOf("project.setProperties") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 for (const QString& name : { QStringLiteral("title"), QStringLiteral("author") })
-								 if (!isPlainLine(args.value(name).toString()))
-									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("project.setProperties"), name });
-							 return commitEdit(context, QStringLiteral("project.setProperties"), [&](Transaction& t) {
-								 ProjectProperties& properties = t.editProperties();
-								 properties.title = args.value(QStringLiteral("title"), properties.title).toString();
-								 properties.author = args.value(QStringLiteral("author"), properties.author).toString();
+							 const QString id = QStringLiteral("project.setProperties");
+							 ProjectProperties properties = context.project.properties;
+							 for (const auto& [name, member] : kPropertyTexts)
+							 {
+								 const QString key = QString::fromLatin1(name);
+								 if (!isPlainLine(args.value(key).toString()))
+									 return failure(QStringLiteral("command.badArgument"), { id, key });
+								 properties.*member = args.value(key, properties.*member).toString();
+							 }
+							 if (args.contains(QStringLiteral("fields")))
+							 {
+								 properties.fields.clear();
+								 for (const QVariant& record : args.value(QStringLiteral("fields")).toList())
+								 {
+									 const QVariantMap field = record.toMap();
+									 const QString key = field.value(QStringLiteral("key")).toString();
+									 const QString text = field.value(QStringLiteral("text")).toString();
+									 if (key.isEmpty() || !isPlainLine(key) || !isPlainLine(text) || properties.fields.count(key))
+										 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("fields") });
+									 properties.fields[key] = text;
+								 }
+							 }
+							 return commitEdit(context, id, [&](Transaction& t) {
+								 t.editProperties() = properties;
 								 return std::optional<QVariant>(QVariant());
 							 });
 						 });
@@ -735,7 +806,10 @@ namespace CircuitSimulator
 						   { { QStringLiteral("symbolStandard"), Type::Text, false, QStringLiteral("symbol standard, e.g. IEC; not empty") },
 							 { QStringLiteral("gridMm"), Type::Number, false, QStringLiteral("grid pitch in mm, above 0 and at most 100") },
 							 { QStringLiteral("simulationStepMs"), Type::Number, false, QStringLiteral("simulation step in ms, above 0 and at most 1000") },
-							 { QStringLiteral("tagPrefixSign"), Type::Bool, false, QStringLiteral("tags shown with the prefix sign: -Q1") } },
+							 { QStringLiteral("tagPrefixSign"), Type::Bool, false, QStringLiteral("tags shown with the prefix sign: -Q1") },
+							 { QStringLiteral("tagAspects"), Type::Text, false, QStringLiteral("aspects in device designations: auto, always or never") },
+							 { QStringLiteral("defaultSheetFormat"), Type::Text, false, QStringLiteral("format of new sheets: none, or A0 to A4 with -portrait or -landscape") },
+							 { QStringLiteral("erc"), Type::Records, false, QStringLiteral("ERC severity overrides {code, severity: off|info|warning|error}; replace all") } },
 						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Settings")), {}, iconOf("project.setSettings") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString id = QStringLiteral("project.setSettings");
@@ -743,13 +817,36 @@ namespace CircuitSimulator
 							 settings.symbolStandard = args.value(QStringLiteral("symbolStandard"), settings.symbolStandard).toString();
 							 settings.gridMm = args.value(QStringLiteral("gridMm"), settings.gridMm).toDouble();
 							 settings.simulationStepMs = args.value(QStringLiteral("simulationStepMs"), settings.simulationStepMs).toDouble();
-							 settings.tagPrefixSign = args.value(QStringLiteral("tagPrefixSign"), settings.tagPrefixSign).toBool();
+							 settings.tags.prefixSign = args.value(QStringLiteral("tagPrefixSign"), settings.tags.prefixSign).toBool();
+							 settings.defaultSheetFormat = args.value(QStringLiteral("defaultSheetFormat"), settings.defaultSheetFormat).toString();
 							 if (settings.symbolStandard.isEmpty() || !isPlainLine(settings.symbolStandard))
 								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("symbolStandard") });
 							 if (!ProjectSettings::validGridMm(settings.gridMm))
 								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("gridMm") });
 							 if (!ProjectSettings::validSimulationStepMs(settings.simulationStepMs))
 								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("simulationStepMs") });
+							 if (args.contains(QStringLiteral("tagAspects")))
+							 {
+								 const std::optional<TagAspects> aspects = enumOf(kTagAspectNames, args.value(QStringLiteral("tagAspects")).toString());
+								 if (!aspects)
+									 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("tagAspects") });
+								 settings.tags.aspects = *aspects;
+							 }
+							 if (!isSheetFormat(settings.defaultSheetFormat))
+								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("defaultSheetFormat") });
+							 if (args.contains(QStringLiteral("erc")))
+							 {
+								 settings.erc.clear();
+								 for (const QVariant& record : args.value(QStringLiteral("erc")).toList())
+								 {
+									 const QVariantMap entry = record.toMap();
+									 const QString code = entry.value(QStringLiteral("code")).toString();
+									 const std::optional<ErcSeverity> severity = enumOf(kSeverityNames, entry.value(QStringLiteral("severity")).toString());
+									 if (code.isEmpty() || !isPlainLine(code) || !severity || settings.erc.count(code))
+										 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("erc") });
+									 settings.erc[code] = *severity;
+								 }
+							 }
 							 return commitEdit(context, id, [&](Transaction& t) {
 								 t.editSettings() = settings;
 								 return std::optional<QVariant>(QVariant());
@@ -999,21 +1096,33 @@ namespace CircuitSimulator
 							 return success(parts);
 						 });
 
-			registry.add({ QStringLiteral("query.project"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "The project's id, properties (title, author, modified) and settings.")), {}, query,
+			registry.add({ QStringLiteral("query.project"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "The project's id, the older format it was opened from (0 = current), properties and settings.")), {}, query,
 						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Information")), {}, {} },
 						 {}, [](CommandContext& context, const Args&) {
 							 const Project& project = context.project;
 							 const ProjectSettings& settings = project.settings;
 							 const QString modified = project.properties.modified.isValid() ? project.properties.modified.toUTC().toString(Qt::ISODate) : QString();
+							 QVariantMap properties{ { QStringLiteral("modified"), modified } };
+							 for (const auto& [name, member] : kPropertyTexts)
+								 properties.insert(QString::fromLatin1(name), project.properties.*member);
+							 QVariantMap fields;
+							 for (const auto& [key, text] : project.properties.fields)
+								 fields.insert(key, text);
+							 properties.insert(QStringLiteral("fields"), fields);
+							 QVariantMap erc;
+							 for (const auto& [code, severity] : settings.erc)
+								 erc.insert(code, enumName(kSeverityNames, severity));
 							 return success(QVariantMap{
 								 { QStringLiteral("id"), project.id.isNull() ? QString() : project.id.toString(QUuid::WithoutBraces) },
-								 { QStringLiteral("properties"), QVariantMap{ { QStringLiteral("title"), project.properties.title },
-																			   { QStringLiteral("author"), project.properties.author },
-																			   { QStringLiteral("modified"), modified } } },
+								 { QStringLiteral("olderFormat"), context.olderFormat },
+								 { QStringLiteral("properties"), properties },
 								 { QStringLiteral("settings"), QVariantMap{ { QStringLiteral("symbolStandard"), settings.symbolStandard },
 																			 { QStringLiteral("gridMm"), settings.gridMm },
 																			 { QStringLiteral("simulationStepMs"), settings.simulationStepMs },
-																			 { QStringLiteral("tagPrefixSign"), settings.tagPrefixSign } } } });
+																			 { QStringLiteral("tagPrefixSign"), settings.tags.prefixSign },
+																			 { QStringLiteral("tagAspects"), enumName(kTagAspectNames, settings.tags.aspects) },
+																			 { QStringLiteral("defaultSheetFormat"), settings.defaultSheetFormat },
+																			 { QStringLiteral("erc"), erc } } } });
 						 });
 
 			registry.add({ QStringLiteral("query.devices"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Devices of the current block: id, tag, instance ids.")), {}, query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "List Devices")), {}, {} },
@@ -1095,5 +1204,6 @@ namespace CircuitSimulator
 		addLibraryCommands(registry);
 		addWireCommands(registry);
 		addFindCommands(registry);
+		addDeviceCommands(registry);
 	}
 }

@@ -37,6 +37,13 @@
 // actions, appearance) stay in clear, and so do unknown keys (those of the body join the definition's). A `protected`
 // on a part, beside a body key, or that does not decode to an object is file.invalid; one that declares more than
 // kMaxProtectedBytes is file.tooLarge.
+// Format version 2 (T-095, D-045 Q10): an older file is migrated step by step on its JSON before it is parsed (1->2
+// moves settings.tagPrefixSign to settings.tags.prefixSign); readProject reports the version it migrated from. The
+// documentation keys of version 2 are optional when read and written only when not at their default: a sheet's
+// `format` (not `none`), `function`, `location`, `fields`; a device's `function`, `location` and `article`
+// (manufacturer, orderNumber, description, contacts {no, nc, main}); the title-block properties and `fields`; the
+// settings `tags` {prefixSign, aspects}, `defaultSheetFormat` (not A3-landscape) and `erc` {code: severity}. A wrong
+// JSON type is file.invalid, an unknown sheet format, aspects mode or severity file.unsupported.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include <QDateTime>
@@ -50,6 +57,7 @@
 #include <QSaveFile>
 #include <QSet>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <utility>
 
@@ -124,6 +132,16 @@ namespace CircuitSimulator
 			{ "right", PinSide::Right },
 			{ "top", PinSide::Top },
 			{ "bottom", PinSide::Bottom } };
+
+		const std::pair<const char*, TagAspects> kTagAspects[] = {
+			{ "auto", TagAspects::Auto },
+			{ "always", TagAspects::Always },
+			{ "never", TagAspects::Never } };
+		const std::pair<const char*, ErcSeverity> kSeverities[] = {
+			{ "off", ErcSeverity::Off },
+			{ "info", ErcSeverity::Info },
+			{ "warning", ErcSeverity::Warning },
+			{ "error", ErcSeverity::Error } };
 
 		const QString kSchematic = QStringLiteral("schematic");
 
@@ -261,6 +279,34 @@ namespace CircuitSimulator
 
 		// ---- read ----
 
+		QString readOptionalString(const Node& node) { return node.present() ? node.string() : QString(); }
+
+		// An object of texts (custom title-block fields): keys not empty, values strings.
+		std::map<QString, QString> readTextMap(const Node& node)
+		{
+			std::map<QString, QString> map;
+			if (!node.present())
+				return map;
+			const QJsonObject object = node.object();
+			for (auto it = object.begin(); it != object.end(); ++it)
+			{
+				const Node item = node[it.key()];
+				if (it.key().isEmpty())
+					refuse("file.invalid", item.path);
+				map[it.key()] = item.string();
+			}
+			return map;
+		}
+
+		// A sheet format name (D-045 Q3); a name the app does not know is file.unsupported.
+		QString readSheetFormat(const Node& node)
+		{
+			const QString format = node.string();
+			if (!isSheetFormat(format))
+				refuse("file.unsupported", node.path);
+			return format;
+		}
+
 		ProjectProperties readProperties(const Node& node)
 		{
 			ProjectProperties properties;
@@ -280,6 +326,14 @@ namespace CircuitSimulator
 				properties.modified = modified.toUTC();
 				properties.modified.setTime(QTime(properties.modified.time().hour(), properties.modified.time().minute(), properties.modified.time().second()));
 			}
+			properties.company = readOptionalString(node["company"]);
+			properties.customer = readOptionalString(node["customer"]);
+			properties.drawingNumber = readOptionalString(node["drawingNumber"]);
+			properties.documentRevision = readOptionalString(node["documentRevision"]);
+			properties.plant = readOptionalString(node["plant"]);
+			properties.location = readOptionalString(node["location"]);
+			properties.checkedBy = readOptionalString(node["checkedBy"]);
+			properties.fields = readTextMap(node["fields"]);
 			properties.extra = extrasOf(node);
 			return properties;
 		}
@@ -308,8 +362,28 @@ namespace CircuitSimulator
 				if (!ProjectSettings::validSimulationStepMs(settings.simulationStepMs))
 					refuse("file.invalid", node["simulationStepMs"].path);
 			}
-			if (node["tagPrefixSign"].present())
-				settings.tagPrefixSign = node["tagPrefixSign"].boolean();
+			if (const Node tags = node["tags"]; tags.present())
+			{
+				tags.object();
+				if (tags["prefixSign"].present())
+					settings.tags.prefixSign = tags["prefixSign"].boolean();
+				if (tags["aspects"].present())
+					settings.tags.aspects = tags["aspects"].oneOf(kTagAspects);
+				settings.tags.extra = extrasOf(tags);
+			}
+			if (node["defaultSheetFormat"].present())
+				settings.defaultSheetFormat = readSheetFormat(node["defaultSheetFormat"]);
+			if (const Node erc = node["erc"]; erc.present())
+			{
+				const QJsonObject codes = erc.object();
+				for (auto it = codes.begin(); it != codes.end(); ++it)
+				{
+					const Node item = erc[it.key()];
+					if (it.key().isEmpty())
+						refuse("file.invalid", item.path);
+					settings.erc[it.key()] = item.oneOf(kSeverities);
+				}
+			}
 			settings.extra = extrasOf(node);
 			return settings;
 		}
@@ -370,7 +444,6 @@ namespace CircuitSimulator
 
 		// T-034 metadata: absent reads as empty.
 		LocalizedText readOptionalText(const Node& node) { return node.present() ? readText(node) : LocalizedText(); }
-		QString readOptionalString(const Node& node) { return node.present() ? node.string() : QString(); }
 		std::optional<double> readOptionalNumber(const Node& node) { return node.present() ? std::optional<double>(node.number()) : std::nullopt; }
 
 		// A literal: choice values and symbol conditions take no formula.
@@ -758,6 +831,35 @@ namespace CircuitSimulator
 			return resources;
 		}
 
+		// A device (T-095): tag, aspects and article; every key but id and tag optional.
+		Device readDevice(const Node& node)
+		{
+			Device device;
+			device.tag = node["tag"].string();
+			device.function = readOptionalString(node["function"]);
+			device.location = readOptionalString(node["location"]);
+			if (const Node article = node["article"]; article.present())
+			{
+				article.object();
+				device.article.manufacturer = readOptionalString(article["manufacturer"]);
+				device.article.orderNumber = readOptionalString(article["orderNumber"]);
+				device.article.description = readOptionalString(article["description"]);
+				if (const Node contacts = article["contacts"]; contacts.present())
+				{
+					contacts.object();
+					DeviceContacts& counts = device.article.contacts;
+					const std::pair<const char*, int*> keys[] = { { "no", &counts.no }, { "nc", &counts.nc }, { "main", &counts.main } };
+					for (const auto& [key, count] : keys)
+						if (contacts[QLatin1String(key)].present())
+							*count = int(contacts[QLatin1String(key)].integer(0, DeviceContacts::maxCount));
+					counts.extra = extrasOf(contacts);
+				}
+				device.article.extra = extrasOf(article);
+			}
+			device.extra = extrasOf(node);
+			return device;
+		}
+
 		BlockAppearance readAppearance(const Node& node)
 		{
 			BlockAppearance appearance;
@@ -948,8 +1050,7 @@ namespace CircuitSimulator
 				for (qsizetype k = 0; k < devices.size(); ++k)
 				{
 					const Id deviceId = devices[k]["id"].id();
-					require(definition.addDevice(devices[k]["tag"].string(), deviceId), devices[k]["id"]);
-					definition.device(deviceId)->extra = extrasOf(devices[k]);
+					require(definition.addDevice(readDevice(devices[k]), deviceId), devices[k]["id"]);
 				}
 				const Node sheets = body["sheets"];
 				for (qsizetype s = 0; s < sheets.size(); ++s)
@@ -967,6 +1068,12 @@ namespace CircuitSimulator
 						continue;
 					}
 					require(definition.addSheet(sheet["name"].string(), sheetId), sheet["id"]);
+					Sheet* added = definition.sheet(sheetId);
+					if (sheet["format"].present())
+						added->format = readSheetFormat(sheet["format"]);
+					added->function = readOptionalString(sheet["function"]);
+					added->location = readOptionalString(sheet["location"]);
+					added->fields = readTextMap(sheet["fields"]);
 					const Node instances = sheet["instances"];
 					for (qsizetype k = 0; k < instances.size(); ++k)
 					{
@@ -1000,6 +1107,37 @@ namespace CircuitSimulator
 						definition.extra.insert(it.key(), it.value());
 			}
 			return definition;
+		}
+
+		// ---- migration (04 section 4) ----
+
+		// 1 -> 2 (T-095, D-045 Q10): settings.tagPrefixSign becomes settings.tags.prefixSign; everything else of version 2
+		// is new optional keys. A `tags` that is not an object is left alone (the reader refuses it).
+		void migrate1to2(QJsonObject& root)
+		{
+			if (!root.value(QStringLiteral("settings")).isObject())
+				return;
+			QJsonObject settings = root.value(QStringLiteral("settings")).toObject();
+			const QJsonValue tagsValue = settings.value(QStringLiteral("tags"));
+			if (!settings.contains(QStringLiteral("tagPrefixSign")) || !(tagsValue.isUndefined() || tagsValue.isObject()))
+				return;
+			QJsonObject tags = tagsValue.toObject();
+			const QJsonValue prefixSign = settings.take(QStringLiteral("tagPrefixSign"));
+			if (!tags.contains(QStringLiteral("prefixSign")))
+				tags.insert(QStringLiteral("prefixSign"), prefixSign);
+			settings.insert(QStringLiteral("tags"), tags);
+			root.insert(QStringLiteral("settings"), settings);
+		}
+
+		// Converts the JSON of format version `from` step by step to kFormatVersion, before it is parsed.
+		void migrate(QJsonObject& root, int from)
+		{
+			using Step = void (*)(QJsonObject&);
+			static constexpr Step steps[] = { migrate1to2 };	// steps[k] converts version k + 1 to k + 2
+			static_assert(std::size(steps) == kFormatVersion - 1, "one migration step per format version");
+			for (int version = from; version < kFormatVersion; ++version)
+				steps[version - 1](root);
+			root.insert(QStringLiteral("formatVersion"), kFormatVersion);
 		}
 
 		// ---- write ----
@@ -1275,6 +1413,46 @@ namespace CircuitSimulator
 			return withExtras(object, instance.extra);
 		}
 
+		QJsonObject writeTextMap(const std::map<QString, QString>& map)
+		{
+			QJsonObject object;
+			for (const auto& [key, text] : map)
+				object[key] = text;
+			return object;
+		}
+
+		// Every key but id and tag only when set (T-095).
+		QJsonObject writeDevice(const Device& device)
+		{
+			QJsonObject object{ { "id", qint64(device.id()) }, { "tag", device.tag } };
+			if (!device.function.isEmpty())
+				object["function"] = device.function;
+			if (!device.location.isEmpty())
+				object["location"] = device.location;
+			const DeviceArticle& article = device.article;
+			if (!article.empty())
+			{
+				QJsonObject item;
+				if (!article.manufacturer.isEmpty())
+					item["manufacturer"] = article.manufacturer;
+				if (!article.orderNumber.isEmpty())
+					item["orderNumber"] = article.orderNumber;
+				if (!article.description.isEmpty())
+					item["description"] = article.description;
+				if (!article.contacts.empty())
+				{
+					QJsonObject contacts;
+					const std::pair<const char*, int> counts[] = { { "no", article.contacts.no }, { "nc", article.contacts.nc }, { "main", article.contacts.main } };
+					for (const auto& [key, count] : counts)
+						if (count != 0)
+							contacts[QLatin1String(key)] = count;
+					item["contacts"] = withExtras(contacts, article.contacts.extra);
+				}
+				object["article"] = withExtras(item, article.extra);
+			}
+			return withExtras(object, device.extra);
+		}
+
 		QJsonObject writeAppearance(const BlockAppearance& appearance)
 		{
 			QJsonObject object;
@@ -1415,7 +1593,7 @@ namespace CircuitSimulator
 					object["appearance"] = writeAppearance(definition.appearance);
 				QJsonArray devices;
 				for (const Device* device : sortedById(definition.devices()))
-					devices.append(withExtras({ { "id", qint64(device->id()) }, { "tag", device->tag } }, device->extra));
+					devices.append(writeDevice(*device));
 				object["devices"] = devices;
 				QJsonArray sheets;
 				for (const Sheet* sheet : sortedById(definition.sheets()))
@@ -1431,8 +1609,16 @@ namespace CircuitSimulator
 					QJsonArray wires;
 					for (const Wire* wire : sortedById(sheet->wires()))
 						wires.append(withExtras({ { "id", qint64(wire->id()) }, { "points", writePoints(wire->points) } }, wire->extra));
-					sheets.append(withExtras({ { "id", qint64(sheet->id()) }, { "name", sheet->name }, { "instances", instances }, { "wires", wires } },
-											 sheet->extra));
+					QJsonObject item{ { "id", qint64(sheet->id()) }, { "name", sheet->name }, { "instances", instances }, { "wires", wires } };
+					if (sheet->format != Sheet().format)
+						item["format"] = sheet->format;
+					if (!sheet->function.isEmpty())
+						item["function"] = sheet->function;
+					if (!sheet->location.isEmpty())
+						item["location"] = sheet->location;
+					if (!sheet->fields.empty())
+						item["fields"] = writeTextMap(sheet->fields);
+					sheets.append(withExtras(item, sheet->extra));
 				}
 				object["sheets"] = sheets;
 				if (definition.locked)
@@ -1460,7 +1646,7 @@ namespace CircuitSimulator
 		}
 	}
 
-	bool readProject(const QByteArray& json, Project& project, Diagnostic& error)
+	bool readProject(const QByteArray& json, Project& project, Diagnostic& error, int* migratedFrom)
 	{
 		CS_FILE_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 		QJsonParseError parseError;
@@ -1477,15 +1663,21 @@ namespace CircuitSimulator
 		try
 		{
 			QSet<QString> seen;
-			const Node root{ document.object(), QString(), &seen };
+			QJsonObject object = document.object();
+			Node root{ object, QString(), &seen };
 			const Node format = root["format"];
 			if (format.value.toString() != kFormatName)
 				refuse("file.wrongFormat", format.path, { format.value.toString() });
 			const Node version = root["formatVersion"];
 			root["writtenBy"];	// information only; the writer writes its own
-			if (version.integer(1, std::numeric_limits<int>::max()) > kFormatVersion)
+			const int found = int(version.integer(1, std::numeric_limits<int>::max()));
+			if (found > kFormatVersion)
 				refuse("file.newerVersion", version.path, { QString::number(version.value.toInteger()), root["writtenBy"].value.toString() });
-			// Older versions get their migration step (1->2, ...) here when version 2 arrives (04 section 4).
+			if (found < kFormatVersion)	// 04 section 4: step by step on the JSON, before it is parsed
+			{
+				migrate(object, found);
+				root.value = object;
+			}
 
 			Project loaded;
 			if (root["id"].present())
@@ -1500,6 +1692,8 @@ namespace CircuitSimulator
 					refuse("file.invalid", definitions[k]["id"].path);
 			loaded.extra = extrasOf(root);
 			project = std::move(loaded);
+			if (migratedFrom)
+				*migratedFrom = found < kFormatVersion ? found : 0;
 			return true;
 		}
 		catch (const Refused& refused)
@@ -1528,6 +1722,15 @@ namespace CircuitSimulator
 			properties["author"] = project.properties.author;
 		if (project.properties.modified.isValid())
 			properties["modified"] = project.properties.modified.toUTC().toString(Qt::ISODate);
+		const std::pair<const char*, const QString*> texts[] = {
+			{ "company", &project.properties.company }, { "customer", &project.properties.customer },
+			{ "drawingNumber", &project.properties.drawingNumber }, { "documentRevision", &project.properties.documentRevision },
+			{ "plant", &project.properties.plant }, { "location", &project.properties.location }, { "checkedBy", &project.properties.checkedBy } };
+		for (const auto& [key, text] : texts)
+			if (!text->isEmpty())
+				properties[QLatin1String(key)] = *text;
+		if (!project.properties.fields.empty())
+			properties["fields"] = writeTextMap(project.properties.fields);
 		properties = withExtras(properties, project.properties.extra);
 		if (!properties.isEmpty())
 			root["properties"] = properties;
@@ -1541,8 +1744,21 @@ namespace CircuitSimulator
 			settings["gridMm"] = set.gridMm;
 		if (set.simulationStepMs != defaults.simulationStepMs)
 			settings["simulationStepMs"] = set.simulationStepMs;
-		if (set.tagPrefixSign != defaults.tagPrefixSign)
-			settings["tagPrefixSign"] = set.tagPrefixSign;
+		QJsonObject tags;
+		if (set.tags.prefixSign != defaults.tags.prefixSign)
+			tags["prefixSign"] = set.tags.prefixSign;
+		if (set.tags.aspects != defaults.tags.aspects)
+			tags["aspects"] = nameOf(kTagAspects, set.tags.aspects);
+		tags = withExtras(tags, set.tags.extra);
+		if (!tags.isEmpty())
+			settings["tags"] = tags;
+		if (set.defaultSheetFormat != defaults.defaultSheetFormat)
+			settings["defaultSheetFormat"] = set.defaultSheetFormat;
+		QJsonObject erc;
+		for (const auto& [code, severity] : set.erc)
+			erc[code] = nameOf(kSeverities, severity);
+		if (!erc.isEmpty())
+			settings["erc"] = erc;
 		settings = withExtras(settings, set.extra);
 		if (!settings.isEmpty())
 			root["settings"] = settings;
@@ -1582,7 +1798,7 @@ namespace CircuitSimulator
 		return QJsonDocument(root).toJson(QJsonDocument::Indented);
 	}
 
-	bool loadProject(const QString& path, Project& project, Diagnostic& error)
+	bool loadProject(const QString& path, Project& project, Diagnostic& error, int* migratedFrom)
 	{
 		CS_FILE_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		QFile file(path);
@@ -1591,7 +1807,7 @@ namespace CircuitSimulator
 			error = fileError("file.readFailed", { path, file.errorString() });
 			return false;
 		}
-		if (!readProject(file.readAll(), project, error))
+		if (!readProject(file.readAll(), project, error, migratedFrom))
 			return false;
 		if (project.id.isNull())	// a file without an id gets one; it stays once the project is saved
 			project.id = QUuid::createUuid();

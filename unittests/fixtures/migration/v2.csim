@@ -1,0 +1,364 @@
+{
+    "definitions": [
+        {
+            "actions": [
+            ],
+            "behaviour": "Load",
+            "category": "loads",
+            "categoryName": {
+                "de": "Verbraucher",
+                "en": "Loads"
+            },
+            "description": {
+                "en": "Indicator lamp."
+            },
+            "drives": "",
+            "id": "1a300000-0000-4000-8000-000000000003",
+            "kind": "part",
+            "name": {
+                "en": "Lamp"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        }
+                    ],
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "max": 1000,
+                    "min": 0.1,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1.5,
+                    "exposure": "editable",
+                    "key": "power",
+                    "label": {
+                    },
+                    "min": 0,
+                    "unit": "W"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Gruen",
+                                "en": "Green"
+                            },
+                            "value": "green"
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": "red"
+                        }
+                    ],
+                    "default": "green",
+                    "exposure": "hidden",
+                    "key": "colour",
+                    "label": {
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "X1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "X2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "H"
+        },
+        {
+            "actions": [
+            ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
+            "devices": [
+                {
+                    "id": 2,
+                    "tag": "S1"
+                },
+                {
+                    "id": 3,
+                    "tag": "H1"
+                }
+            ],
+            "id": "9a1e0000-0000-4000-8000-000000000001",
+            "kind": "block",
+            "name": {
+                "en": "Main"
+            },
+            "nextId": 20,
+            "parameters": [
+            ],
+            "sheets": [
+                {
+                    "id": 1,
+                    "instances": [
+                        {
+                            "actions": {
+                                "switchManual": [
+                                    {
+                                        "key": "F5",
+                                        "kind": "key",
+                                        "mode": "hold"
+                                    },
+                                    {
+                                        "kind": "mouse",
+                                        "mode": "toggle"
+                                    }
+                                ]
+                            },
+                            "definition": "c44b0000-0000-4000-8000-000000000002",
+                            "device": 2,
+                            "id": 4,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 10,
+                            "y": 8
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "1a300000-0000-4000-8000-000000000003",
+                            "device": 3,
+                            "id": 5,
+                            "mirrored": true,
+                            "parameters": {
+                                "ratedVoltage": 230
+                            },
+                            "rotation": 90,
+                            "terminals": {
+                                "1": "X1a"
+                            },
+                            "x": 10,
+                            "y": 14
+                        },
+                        {
+                            "actions": {
+                                "open": [
+                                    {
+                                        "kind": "device"
+                                    }
+                                ]
+                            },
+                            "definition": "dead0000-0000-4000-8000-000000000005",
+                            "device": 2,
+                            "id": 6,
+                            "mirrored": false,
+                            "parameters": {
+                                "label": "Y1",
+                                "spring": false,
+                                "stroke": 0.25
+                            },
+                            "rotation": 270,
+                            "terminals": {
+                                "10": "R",
+                                "2": "P"
+                            },
+                            "x": -20,
+                            "y": 8
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "e7e70000-0000-4000-8000-000000000004",
+                            "device": 0,
+                            "id": 7,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 30,
+                            "y": 8
+                        }
+                    ],
+                    "name": "Control",
+                    "wires": [
+                        {
+                            "id": 8,
+                            "points": "10,10 10,14 16,14"
+                        },
+                        {
+                            "id": 9,
+                            "points": "-4,0 4,0"
+                        }
+                    ]
+                },
+                {
+                    "id": 10,
+                    "instances": [
+                    ],
+                    "name": "Power",
+                    "wires": [
+                    ]
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "device"
+                        }
+                    ],
+                    "exposure": "hidden",
+                    "key": "switch",
+                    "label": {
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betaetigen",
+                        "en": "Operate by hand"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
+            "drives": "switchManual",
+            "id": "c44b0000-0000-4000-8000-000000000002",
+            "kind": "part",
+            "name": {
+                "de": "Taster Schliesser",
+                "en": "Pushbutton NO"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": true,
+                    "exposure": "readOnly",
+                    "key": "normallyOpen",
+                    "label": {
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "shift",
+                    "label": {
+                    },
+                    "required": true
+                }
+            ],
+            "behaviour": "Valve52",
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
+            "drives": "",
+            "id": "e7e70000-0000-4000-8000-000000000004",
+            "kind": "part",
+            "name": {
+                "en": "Valve 5/2"
+            },
+            "nextId": 2,
+            "parameters": [
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "P",
+                    "x": -1,
+                    "y": 2
+                }
+            ],
+            "tagLetter": ""
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 2,
+    "id": "5e77a000-0000-4000-8000-000000000095",
+    "properties": {
+        "author": "A. Krieg",
+        "title": "Migration fixture"
+    },
+    "root": "9a1e0000-0000-4000-8000-000000000001",
+    "settings": {
+        "gridMm": 5,
+        "tags": {
+            "prefixSign": false
+        }
+    },
+    "writtenBy": "0.0.0"
+}

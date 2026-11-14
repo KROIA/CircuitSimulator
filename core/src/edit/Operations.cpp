@@ -544,9 +544,9 @@ namespace CircuitSimulator
 					--letters;
 				tag = freeTag(*target, tag.left(letters));
 			}
-			const Id added = target->addDevice(tag);
-			target->device(added)->extra = device.extra;
-			devices[device.id()] = added;
+			Device copy = device;	// aspects, article and extras travel along (T-095)
+			copy.tag = tag;
+			devices[device.id()] = target->addDevice(copy);
 		}
 
 		std::vector<Id> instances;

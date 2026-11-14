@@ -4692,7 +4692,7 @@
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "id": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
     "properties": {
         "title": "Electrical basics"

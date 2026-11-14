@@ -77,6 +77,9 @@ namespace CircuitSimulator
 	{
 		Project project;
 		QString path;		// file of the project; empty = never saved
+		// The format version `path` has on disk when file.open {older: loadOnly} migrated it in memory (T-095); 0 = current.
+		// file.save over that file is refused with file.olderFormatOverwrite unless confirmed.
+		int olderFormat = 0;
 		QUuid block;		// the block being edited; the root after file.open
 		Id sheet = 0;		// the current sheet; the block's first after file.open
 		// The block instances from the root down to the viewed instance of `block` (view.open): empty for the root,
@@ -135,7 +138,12 @@ namespace CircuitSimulator
 	};
 
 	// Adds the M1 commands and queries:
-	//   file.open {path, untitled?}          file.save {path?}        file.saveAs {path}
+	//   file.open {path, untitled?, file?, older?}   file.save {path?, confirmOlder?}   file.saveAs {path, confirmOlder?}
+	//     (T-095, 04 section 4: a file of an older format version is migrated in memory; older = migrateAndSave saves it
+	//     in the current format at once (with .bak), older = loadOnly (the default, so headless and CLI runs never write)
+	//     leaves the file and sets context.olderFormat; a later save over that file then fails with
+	//     file.olderFormatOverwrite (path, its format version) unless confirmOlder is true; a save to another file is
+	//     allowed and that file becomes the project's)
 	//     (a save bumps the revision of every definition changed since the last load or save by one, T-069: to one more
 	//     than the higher of its current and its saved revision; not for a definition with an origin or of unknown kind)
 	//   file.new (root block with one sheet, new id, no file)            file.close (no project afterwards)
@@ -156,8 +164,11 @@ namespace CircuitSimulator
 	//   edit.paste {fragment?, at?, sheet?} -> new ids (fragment: JSON text, default context.clipboard; at: the grid
 	//     point the fragment's anchor goes to, default the cursor; the pasted elements become the selection)
 	//   edit.duplicate {elements?} -> new ids (a copy pasted 2 grid right and down; it becomes the selection)
-	//   project.setProperties {title?, author?}
-	//   project.setSettings {symbolStandard?, gridMm?, simulationStepMs?, tagPrefixSign?}
+	//   project.setProperties {title?, author?, company?, customer?, drawingNumber?, documentRevision?, plant?, location?,
+	//     checkedBy?, fields?} (fields: records {key, text}, replacing all custom fields)
+	//   project.setSettings {symbolStandard?, gridMm?, simulationStepMs?, tagPrefixSign?, tagAspects?, defaultSheetFormat?,
+	//     erc?} (tagAspects: auto|always|never; defaultSheetFormat: isSheetFormat(); erc: records {code, severity
+	//     off|info|warning|error}, replacing all overrides)
 	//     (partial and undoable; a bad value is command.badArgument; file.save stamps properties.modified and gives a
 	//      project without an id one)
 	//   erc.run -> finding lines
@@ -170,7 +181,9 @@ namespace CircuitSimulator
 	//   sim.saveRecording {path} -> number of stimuli
 	//   query.parts  query.devices  query.diagnostics -> lines  query.signal {signal} -> value
 	//   query.speed -> {speed, reached, running}
-	//   query.project -> {id, properties {title, author, modified}, settings {symbolStandard, gridMm, simulationStepMs, tagPrefixSign}}
+	//   query.project -> {id, olderFormat, properties {title, author, modified, company, customer, drawingNumber,
+	//     documentRevision, plant, location, checkedBy, fields {key: text}}, settings {symbolStandard, gridMm,
+	//     simulationStepMs, tagPrefixSign, tagAspects, defaultSheetFormat, erc {code: severity}}}
 	// and the navigation and structure commands of commands/BlockCommands.cpp (view.open, sheet.*, block.*,
 	// definition.delete, query.sheets, query.definitions, query.whereUsed; documented in its header), and
 	// block.fromSelection and block.dissolve of commands/BlockEditCommands.cpp (T-076; documented in its header), and
@@ -181,7 +194,8 @@ namespace CircuitSimulator
 	// documented in its header), and block.lock and block.unlock of commands/BlockLockCommands.cpp (T-085; documented
 	// in its header), and library.update and query.outdatedDefinitions of commands/LibraryUpdateCommands.cpp (T-084;
 	// documented in its header), and edit.moveWireVertex of commands/WireCommands.cpp (T-093; documented in its
-	// header), and query.find of commands/FindCommands.cpp (T-087; documented in its header).
+	// header), and query.find of commands/FindCommands.cpp (T-087; documented in its header), and device.setArticle and
+	// device.setAspects of commands/DeviceCommands.cpp (T-095; documented in its header).
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".

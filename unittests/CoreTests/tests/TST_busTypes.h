@@ -203,7 +203,7 @@ namespace BusTypesTestHelpers
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "root": "00000000-0000-0000-0000-000000000001",
     "writtenBy": "0.0.0"
 }

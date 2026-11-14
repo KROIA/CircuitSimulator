@@ -56,3 +56,4 @@
 #include "tests/TST_wireVertex.h"
 #include "tests/TST_find.h"
 #include "tests/TST_benchGenerators.h"
+#include "tests/TST_formatVersion2.h"

@@ -901,6 +901,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 has the older file format %2; saving over it needs a confirmation, or save as a new file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The element %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2023,7 +2027,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project&apos;s (recovery of an autosave).</source>
+        <source>Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project&apos;s (recovery of an autosave). A file of an older format is converted in memory; `older` decides whether it is saved at once.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2199,7 +2203,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets the project&apos;s title and author; arguments not given stay.</source>
+        <source>Sets the project&apos;s title, author and title-block fields; arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2292,10 +2300,6 @@
     </message>
     <message>
         <source>List Parts</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The project&apos;s id, properties (title, author, modified) and settings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2856,6 +2860,22 @@
     </message>
     <message>
         <source>Goes down one level: into the selected block instance, else the block instance under the mouse, else back into the block the view last came up from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the article data of a device (manufacturer, order number, description, contact counts); arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Article Data</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the function (=) and location (+) aspects of a device; empty takes the sheet&apos;s; arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Device Aspects</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

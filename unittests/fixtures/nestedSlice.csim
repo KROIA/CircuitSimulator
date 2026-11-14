@@ -1295,7 +1295,7 @@
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "id": "5b0c2f4e-7d1a-4c39-9a51-70a0b1c2d3e4",
     "properties": {
         "title": "Nested slice"

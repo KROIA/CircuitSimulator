@@ -1868,7 +1868,7 @@
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "root": "5b03043d-246c-5439-a522-4a530afd77d1",
     "writtenBy": "0.0.0"
 }

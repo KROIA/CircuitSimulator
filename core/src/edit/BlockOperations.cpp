@@ -667,9 +667,7 @@ namespace CircuitSimulator
 		std::map<Id, Id> deviceMap;
 		for (Id device : devices)
 		{
-			const Device* d = source->device(device);
-			deviceMap[device] = created.addDevice(d->tag);
-			created.device(deviceMap[device])->extra = d->extra;
+			deviceMap[device] = created.addDevice(*source->device(device));	// with aspects, article and extras
 		}
 		Groups innerGroups;
 		Definition unbound = *source;
@@ -1035,8 +1033,9 @@ namespace CircuitSimulator
 						--letters;
 					tag = freeTag(scratch, tag.left(letters));
 				}
-				deviceMap[device] = scratch.addDevice(tag);
-				scratch.device(deviceMap[device])->extra = d->extra;
+				Device copy = *d;	// aspects, article and extras travel along (T-095)
+				copy.tag = tag;
+				deviceMap[device] = scratch.addDevice(copy);
 			}
 			std::vector<Id> added;
 			std::vector<Id> addedWires;
