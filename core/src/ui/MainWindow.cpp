@@ -12,6 +12,7 @@
 #include "ui/FileWorkflow.h"
 #include "ui/FindBar.h"
 #include "ui/LibraryPanel.h"
+#include "ui/ExportTools.h"
 #include "ui/LibraryTools.h"
 #include "ui/ProjectNavigator.h"
 #include "ui/MessagesPanel.h"
@@ -789,6 +790,8 @@ namespace CircuitSimulator
 		recent->setObjectName(QStringLiteral("ribbon.") + m_files->recentAction()->objectName());
 		recent->setPopupMode(QToolButton::InstantPopup);
 		addButtons(project, { "file.save", "file.saveAs", "file.close" });
+		new ExportTools(*m_hub, this);	// T-110: the save prompt of the Export group
+		addButtons(new RibbonButtonGroup(tr("Export"), file), { "file.exportPdf", "file.exportSvg", "file.exportPng" });
 		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
 		for (QAction* example : { m_latch, m_starDelta, m_nested })
 			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());

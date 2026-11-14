@@ -23,6 +23,9 @@
         <file>icons/commands/erc.run.svg</file>
         <file>icons/commands/file.close.svg</file>
         <file>icons/commands/file.example.svg</file>
+        <file>icons/commands/file.exportPdf.svg</file>
+        <file>icons/commands/file.exportPng.svg</file>
+        <file>icons/commands/file.exportSvg.svg</file>
         <file>icons/commands/file.new.svg</file>
         <file>icons/commands/file.open.svg</file>
         <file>icons/commands/file.openRecent.svg</file>

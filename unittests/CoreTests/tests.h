@@ -67,3 +67,4 @@
 #include "tests/TST_fullErc.h"
 #include "tests/TST_labelRender.h"
 #include "tests/TST_renumberReplace.h"
+#include "tests/TST_pageExport.h"

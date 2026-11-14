@@ -361,10 +361,11 @@ int main(int argc, char* argv[])
 	CommandLineParser::Argument::setValueListSeparator(",");
 	CommandLineParser::ArgumentList arguments;
 	arguments.parse(argc, argv);
-	// Text drawn into a QImage needs a QGuiApplication; the default platform (qwindows) opens no window.
+	// Text drawn into a QImage (or a PDF, an SVG) needs a QGuiApplication; the default platform (qwindows) opens no window.
 	const bool renderRun = arguments.hasArgument("bench-render");
-	const std::unique_ptr<QCoreApplication> app = renderRun ? std::make_unique<QGuiApplication>(argc, argv)
-															: std::make_unique<QCoreApplication>(argc, argv);
+	const bool pageExportRun = arguments.hasArgument("export-pdf") || arguments.hasArgument("export-svg") || arguments.hasArgument("export-png");
+	const std::unique_ptr<QCoreApplication> app = renderRun || pageExportRun ? std::make_unique<QGuiApplication>(argc, argv)
+																			 : std::make_unique<QCoreApplication>(argc, argv);
 	CircuitSimulator::initResources();
 
 	if (arguments.hasArgument("version"))
@@ -393,6 +394,10 @@ int main(int argc, char* argv[])
 		options.reportKind = words.at(report + 1);
 		options.reportFile = words.at(report + 2);
 	}
+	// Page export (T-110): the whole document as PDF, SVG or PNG (one file per page when there are several).
+	options.exportPdf = value(arguments, "export-pdf");
+	options.exportSvg = value(arguments, "export-svg");
+	options.exportPng = value(arguments, "export-png");
 	const int rungs = value(arguments, "generate").toInt();
 	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
@@ -402,6 +407,7 @@ int main(int argc, char* argv[])
 	{
 		std::cerr << "Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
+					 "       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>]\n"
 					 "       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance]) [--frames <n>] [--image <png>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"

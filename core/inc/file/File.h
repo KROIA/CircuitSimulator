@@ -11,3 +11,4 @@
 #include "file/ProjectLock.h"
 #include "file/ReportWriter.h"
 #include "file/Resources.h"
+#include "file/SafeWrite.h"

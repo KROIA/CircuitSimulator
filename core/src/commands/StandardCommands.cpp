@@ -8,6 +8,7 @@
 #include "CrossReferenceCommands.h"
 #include "DeviceCommands.h"
 #include "DocumentCommands.h"
+#include "ExportCommands.h"
 #include "FindCommands.h"
 #include "LibraryCommands.h"
 #include "ParameterValueCommands.h"
@@ -1224,5 +1225,6 @@ namespace CircuitSimulator
 		addReportCommands(registry);
 		addPartCommands(registry);
 		addCrossReferenceCommands(registry);
+		addExportCommands(registry);
 	}
 }

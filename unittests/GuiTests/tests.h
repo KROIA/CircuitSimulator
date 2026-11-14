@@ -49,3 +49,4 @@
 #include "tests/TST_pageView.h"
 #include "tests/TST_insertTools.h"
 #include "tests/TST_documentProperties.h"
+#include "tests/TST_exportUi.h"

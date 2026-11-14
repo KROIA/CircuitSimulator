@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <algorithm>
+#include <iterator>
 
 namespace CircuitSimulator
 {
@@ -85,12 +86,39 @@ namespace CircuitSimulator
 		if (!run(QStringLiteral("file.open"), { { QStringLiteral("path"), options.project } }).ok)
 			return finish(false);
 
-		if (!options.reportKind.isEmpty())
+		struct PageExport
 		{
-			const CommandResult exported = run(QStringLiteral("report.export"), { { QStringLiteral("kind"), options.reportKind }, { QStringLiteral("file"), options.reportFile } });
-			if (exported.ok)
-				out << "report " << options.reportKind << ' ' << exported.data.toInt() << " rows " << options.reportFile << '\n';
-			return finish(exported.ok);
+			const char* kind;
+			const char* command;
+			QString file;
+		};
+		const PageExport pageExports[] = { { "pdf", "file.exportPdf", options.exportPdf },
+										   { "svg", "file.exportSvg", options.exportSvg },
+										   { "png", "file.exportPng", options.exportPng } };
+		const bool exportRun = std::any_of(std::begin(pageExports), std::end(pageExports), [](const PageExport& entry) { return !entry.file.isEmpty(); });
+		if (!options.reportKind.isEmpty() || exportRun)
+		{
+			bool passed = true;
+			if (!options.reportKind.isEmpty())
+			{
+				const CommandResult exported = run(QStringLiteral("report.export"), { { QStringLiteral("kind"), options.reportKind }, { QStringLiteral("file"), options.reportFile } });
+				if (exported.ok)
+					out << "report " << options.reportKind << ' ' << exported.data.toInt() << " rows " << options.reportFile << '\n';
+				passed = exported.ok;
+			}
+			// Page export (T-110): the whole document into each file asked for.
+			for (const PageExport& entry : pageExports)
+			{
+				if (entry.file.isEmpty() || !passed)
+					continue;
+				const CommandResult exported = run(QString::fromLatin1(entry.command), { { QStringLiteral("file"), entry.file }, { QStringLiteral("scope"), QStringLiteral("all") } });
+				const QVariantMap data = exported.data.toMap();
+				if (exported.ok)
+					out << "export " << entry.kind << ' ' << data.value(QStringLiteral("pages")).toInt() << " pages "
+						<< data.value(QStringLiteral("files")).toStringList().join(QStringLiteral(", ")) << '\n';
+				passed = exported.ok;
+			}
+			return finish(passed);
 		}
 
 		std::vector<QVariantMap> stimuli;

@@ -1,11 +1,11 @@
 // @file ReportWriter.cpp
 // @brief BOM and wire-list tables, CSV and XLSX writing (T-105).
 #include "file/ReportWriter.h"
+#include "file/SafeWrite.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QUuid>
 #include <exception>
 #include <string>
@@ -100,14 +100,7 @@ namespace CircuitSimulator
 
 	bool writeReportCsv(const QString& path, const ReportTable& table, Diagnostic& error)
 	{
-		QSaveFile file(path);
-		const QByteArray bytes = reportCsv(table);
-		if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
-		{
-			error = writeFailed(path, file.errorString());
-			return false;
-		}
-		return true;
+		return writeFileBytes(path, reportCsv(table), error);	// tried again while the old file is held (I-015)
 	}
 
 	bool writeReportXlsx(const QString& path, const std::vector<ReportTable>& tables, Diagnostic& error)
@@ -158,12 +151,20 @@ namespace CircuitSimulator
 			error = writeFailed(path, QString::fromUtf8(exception.what()));
 			return false;
 		}
-		if ((QFile::exists(path) && !QFile::remove(path)) || !QFile::rename(temporary, path))
-		{
+		// The old file may be held for a moment after it was written (I-015): the replace is tried again.
+		const bool replaced = retryWrite(
+			path,
+			[&path, &temporary](Diagnostic& failure) {
+				if ((QFile::exists(path) && !QFile::remove(path)) || !QFile::rename(temporary, path))
+				{
+					failure = writeFailed(path, QStringLiteral("cannot replace the file"));
+					return false;
+				}
+				return true;
+			},
+			error);
+		if (!replaced)
 			QFile::remove(temporary);
-			error = writeFailed(path, QStringLiteral("cannot replace the file"));
-			return false;
-		}
-		return true;
+		return replaced;
 	}
 }

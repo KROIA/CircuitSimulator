@@ -441,6 +441,29 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ExportTools</name>
+    <message>
+        <source>Untitled</source>
+        <translation>Unbenannt</translation>
+    </message>
+    <message>
+        <source>PDF documents (*.pdf)</source>
+        <translation>PDF-Dokumente (*.pdf)</translation>
+    </message>
+    <message>
+        <source>SVG drawings (*.svg)</source>
+        <translation>SVG-Zeichnungen (*.svg)</translation>
+    </message>
+    <message>
+        <source>PNG images (*.png)</source>
+        <translation>PNG-Bilder (*.png)</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Exportieren</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::FileWorkflow</name>
     <message>
         <source>Recent</source>
@@ -779,6 +802,10 @@
     <message>
         <source>Project</source>
         <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Exportieren</translation>
     </message>
     <message>
         <source>Examples</source>
@@ -1489,6 +1516,13 @@
     <message>
         <source>Current into the pin: %1</source>
         <translation>Strom in den Anschluss: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PageRenderer</name>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Seite %1 von %2</translation>
     </message>
 </context>
 <context>
@@ -3848,6 +3882,30 @@
     <message>
         <source>Opens the project properties: title, drawing number, company, customer, plant, location, author, checked by, revision and custom title-block fields; OK runs project.setProperties (one undo step).</source>
         <translation>Öffnet die Projekteigenschaften: Titel, Zeichnungsnummer, Firma, Kunde, Anlage, Ort, Autor, Geprüft, Revision und eigene Schriftfeld-Felder; OK führt project.setProperties aus (ein Rückgängig-Schritt).</translation>
+    </message>
+    <message>
+        <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document or the shown one.</source>
+        <translation>Schreibt die Blätter als PDF-Datei im Maßstab 1:1 auf Papier, mit Rahmen und Schriftfeld: alle Blätter des Dokuments oder das angezeigte.</translation>
+    </message>
+    <message>
+        <source>Export PDF</source>
+        <translation>PDF exportieren</translation>
+    </message>
+    <message>
+        <source>Writes the shown sheet (or every sheet, one file each) as an SVG drawing on its paper.</source>
+        <translation>Schreibt das angezeigte Blatt (oder jedes Blatt, je eine Datei) als SVG-Zeichnung auf seinem Papier.</translation>
+    </message>
+    <message>
+        <source>Export SVG</source>
+        <translation>SVG exportieren</translation>
+    </message>
+    <message>
+        <source>Writes the shown sheet (or every sheet, one file each) as a PNG image of its paper.</source>
+        <translation>Schreibt das angezeigte Blatt (oder jedes Blatt, je eine Datei) als PNG-Bild seines Papiers.</translation>
+    </message>
+    <message>
+        <source>Export PNG</source>
+        <translation>PNG exportieren</translation>
     </message>
 </context>
 <context>
