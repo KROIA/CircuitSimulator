@@ -120,6 +120,13 @@ namespace CircuitSimulator
 	// of the member with that name at its bus pin. A Port with a bus merges every member, inner with outer. A
 	// single-conductor net must join pins of one domain (a Port's domain: its domain parameter; a member pin's: the
 	// member's); the bus net's member nodes have the members' domains, so a fan-out joins like domains only.
+	// Labels (T-103, D-045 Q9). A label of a known kind is a point node like a pin (a label inside a wire segment
+	// splits it). Labels with the same trimmed, case-sensitive name join their nets across the sheets of the block
+	// (net labels, page references and potentials share one name space, as in Definition::nets()); the joined net is
+	// one net for the bus and domain checks above, and on a bus net it joins member by member. A potential also joins
+	// the same-name potential of the same domain (its net's pins' domain; electrical without pins) anywhere in the
+	// instance tree; on bus nets only with the same bus type, member by member. The joins use the node merge (the
+	// lowest node stays, the others become aliases), so the numbering stays deterministic.
 	// Each block definition is checked once, so its findings are reported once, located by (definition, element):
 	//   errors (source Compile, block the start):
 	//     compile.missingDefinition     definition id         at the instance (or at the missing root, element 0)
@@ -128,7 +135,10 @@ namespace CircuitSimulator
 	//     compile.recursiveDefinition   definition id         at the instance that closes the cycle
 	//     compile.busMismatch           pin, bus, pin, bus    a bus net touching two bus types, or a bus and a single-
 	//                                                         conductor pin (its bus empty); once per net, at both
-	//                                                         instances. A pin is "X1:L1" ("#7:bus" when untagged)
+	//                                                         instances. A pin is "X1:L1" ("#7:bus" when untagged).
+	//                                                         Also a potential name on two bus types, or on a bus and
+	//                                                         a single-conductor net: once per name, at both labels
+	//                                                         (pin = "A1/A2:PE", "PE" on the root; bus side first)
 	//     compile.mixedDomains          pin, domain, pin, domain  a net joining two domains; once per net, at both
 	//                                                         instances (a stale fan-out pin: at the fan-out twice)
 	//     compile.unknownBusType        pin, bus type text    a bus pin whose bus type the project does not have

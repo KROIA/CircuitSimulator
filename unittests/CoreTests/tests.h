@@ -60,3 +60,4 @@
 #include "tests/TST_sheetFormat.h"
 #include "tests/TST_sheetContent.h"
 #include "tests/TST_reports.h"
+#include "tests/TST_labelCompile.h"
