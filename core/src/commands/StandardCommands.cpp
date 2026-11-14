@@ -5,6 +5,7 @@
 #include "BlockLockCommands.h"
 #include "BlockParameterCommands.h"
 #include "BusCommands.h"
+#include "CrossReferenceCommands.h"
 #include "DeviceCommands.h"
 #include "DocumentCommands.h"
 #include "FindCommands.h"
@@ -1213,5 +1214,6 @@ namespace CircuitSimulator
 		addSheetContentCommands(registry);
 		addReportCommands(registry);
 		addPartCommands(registry);
+		addCrossReferenceCommands(registry);
 	}
 }

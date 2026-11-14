@@ -3273,6 +3273,14 @@
         <source>List Behaviours</source>
         <translation>Verhalten auflisten</translation>
     </message>
+    <message>
+        <source>Cross-references of a block (default: the current one): per device its coils and its contact mirror (sheet.column and terminals), and the partners of every page reference.</source>
+        <translation>Querverweise eines Blocks (Standard: der aktuelle): je Betriebsmittel seine Spulen und sein Kontaktspiegel (Blatt.Spalte und Anschlüsse) sowie die Partner jedes Unterbrechungspunkts.</translation>
+    </message>
+    <message>
+        <source>Cross-References</source>
+        <translation>Querverweise</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

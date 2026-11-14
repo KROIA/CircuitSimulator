@@ -3273,6 +3273,14 @@
         <source>List Behaviours</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Cross-references of a block (default: the current one): per device its coils and its contact mirror (sheet.column and terminals), and the partners of every page reference.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cross-References</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>

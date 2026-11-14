@@ -63,3 +63,4 @@
 #include "tests/TST_labelCompile.h"
 #include "tests/TST_pageRender.h"
 #include "tests/TST_partAuthoring.h"
+#include "tests/TST_crossReferences.h"
