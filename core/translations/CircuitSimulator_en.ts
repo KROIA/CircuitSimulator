@@ -487,6 +487,50 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is open, but it could not be saved in the new file format.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1 in the new file format; the old file is kept as %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has the older file format %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Migrate and save converts it to the current file format %1 now and keeps the old file as a backup (.bak). Only load opens it without changing the file; saving over it asks again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file is open elsewhere, so it can only be loaded. Your changes can then only be saved to another file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Migrate and Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only Load</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has the older file format %2. Save it in the new file format?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file is replaced by the current file format %1 and the old one is kept as a backup (.bak). Older versions of Circuit Simulator cannot open it then.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save in New Format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save As...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation type="unfinished"></translation>
     </message>

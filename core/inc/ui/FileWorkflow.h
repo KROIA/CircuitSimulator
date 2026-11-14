@@ -15,6 +15,7 @@ class QAction;
 class QMainWindow;
 class QMenu;
 class QTimer;
+class QWidget;
 
 namespace CircuitSimulator
 {
@@ -44,12 +45,28 @@ namespace CircuitSimulator
 	// - restore() opens an autosave left by a crash (RecoveryDialog) through the same steps as open(): save prompt,
 	//   the lock of the original file (read-only offer). The project keeps its original file (untitled stays
 	//   untitled) and is not clean, so the user has to save it.
+	// - Older format (T-101, 04 section 4): opening a file of an older format version asks first (message box
+	//   "dialog.olderFormat", buttons ".migrate", ".loadOnly", ".cancel"): Migrate and save runs file.open {older:
+	//   migrateAndSave} (the file is written in the current format, the old one kept as `<file>.bak`; not offered
+	//   read-only); Only load runs file.open {older: loadOnly} and leaves the file; Cancel opens nothing. A failed
+	//   migration leaves the project open as only loaded and shows why. Saving such a project over its file asks
+	//   (askOlderFormatSave): Save in new format runs file.save {confirmOlder: true}, Save as... asks for another file,
+	//   Cancel saves nothing. Examples (resources) and restore() never ask.
 	// The path dialogs go through a PathPrompt, so tests can answer them.
 	class CIRCUIT_SIMULATOR_API FileWorkflow : public QObject
 	{
 		Q_OBJECT
 	public:
 		static constexpr int kRecentCount = 10;
+		// The answers of the older-format questions (T-101).
+		enum class OlderFormatChoice
+		{
+			Migrate,	// dialog.olderFormat: Migrate and save
+			LoadOnly,	// dialog.olderFormat: Only load
+			SaveNew,	// dialog.olderFormatSave: Save in new format
+			SaveAs,		// dialog.olderFormatSave: Save as...
+			Cancel
+		};
 		// Returns the chosen file, or an empty string for cancel. `save`: a save dialog, else an open dialog.
 		using PathPrompt = std::function<QString(bool save, const QString& directory)>;
 
@@ -91,6 +108,14 @@ namespace CircuitSimulator
 		static void setSettingsDirectory(const QString& directory);
 		static QString settingsDirectory();
 
+		// The format version of `file` when it is older than kFormatVersion; 0 when it is current, newer, missing or
+		// not a JSON object (file.open then says why).
+		static int olderFormatOf(const QString& file);
+		// Asks before `file` (of the older format `version`) is overwritten in the current format (message box
+		// "dialog.olderFormatSave", buttons ".saveNew", ".saveAs", ".cancel"; Esc cancels). Returns SaveNew, SaveAs or
+		// Cancel. Also used by library.export into an older library file (LibraryTools).
+		static OlderFormatChoice askOlderFormatSave(QWidget* parent, const QString& file, int version);
+
 	signals:
 		// After new, open and close: the views show the new project.
 		void projectReplaced();
@@ -102,7 +127,12 @@ namespace CircuitSimulator
 		bool eventFilter(QObject* watched, QEvent* event) override;
 
 	private:
-		bool replace(const QString& id, const QVariantMap& arguments, std::unique_ptr<ProjectLock> lock, bool readOnly);
+		// Runs `id`; `result` (when given) gets its result.
+		bool replace(const QString& id, const QVariantMap& arguments, std::unique_ptr<ProjectLock> lock, bool readOnly,
+					 CommandResult* result = nullptr);
+		// dialog.olderFormat for opening `file` of the older format `version`: Migrate (only with `canMigrate`),
+		// LoadOnly or Cancel.
+		OlderFormatChoice askOlderFormatOpen(const QString& file, int version, bool canMigrate);
 		bool offerReadOnly(const QString& path, const ProjectLock& lock);
 		// The lock for opening `file` (absolute): the current one when it is the same file, else a new one; a lock of
 		// another live process asks (offerReadOnly). False when cancelled.

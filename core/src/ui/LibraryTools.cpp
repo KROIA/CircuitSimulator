@@ -4,6 +4,7 @@
 #include "ui/LibraryTools.h"
 #include "file/ProjectFile.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/FileWorkflow.h"
 #include "ui/LibraryPanel.h"
 #include "ui/UpdateFromLibraryDialog.h"
 #include <QCoreApplication>
@@ -59,7 +60,18 @@ namespace CircuitSimulator
 			const QUuid definition = exportDefinition();
 			if (definition.isNull())
 				return;
-			const QString file = askFile(true);
+			QString file = askFile(true);
+			// T-101: an existing library file of an older format asks before it is written in the current one.
+			while (!file.isEmpty())
+			{
+				const int older = FileWorkflow::olderFormatOf(file);
+				if (older == 0)
+					break;
+				const FileWorkflow::OlderFormatChoice choice = FileWorkflow::askOlderFormatSave(m_window, file, older);
+				if (choice == FileWorkflow::OlderFormatChoice::SaveNew)
+					break;
+				file = choice == FileWorkflow::OlderFormatChoice::SaveAs ? askFile(true) : QString();
+			}
 			if (!file.isEmpty())
 				m_hub.run(QStringLiteral("library.export"), { { "definition", definition.toString(QUuid::WithoutBraces) }, { "file", file } });
 		});

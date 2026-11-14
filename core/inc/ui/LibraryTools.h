@@ -19,8 +19,9 @@ namespace CircuitSimulator
 	//     prompt asks (Cancel: nothing happens). The file is checked with loadLibrary first; its errors refuse the
 	//     command (file.*), and so does library.launchFailed (path) when the process does not start. Both modes.
 	// Sets the hub's handler of library.export (T-082) for the ribbon: it exports the definition exportDefinition()
-	// names to a file the prompt asks for (save; Cancel: nothing happens) and runs library.export with both. The
-	// action is enabled while exportDefinition() names one.
+	// names to a file the prompt asks for (save; Cancel: nothing happens) and runs library.export with both. An
+	// existing file of an older format asks first (FileWorkflow::askOlderFormatSave, T-101): Save in new format exports,
+	// Save as... asks for another file, Cancel exports nothing. The action is enabled while exportDefinition() names one.
 	//   dialog.updateFromLibrary {onOpen?} (edit mode, T-084): reloads the user libraries (LibraryPanel::
 	//     reloadLibraries, so a library saved by another window counts), then opens UpdateFromLibraryDialog modeless
 	//     over the window with query.outdatedDefinitions; Update runs library.update with the checked definitions. With

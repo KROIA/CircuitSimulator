@@ -1,8 +1,9 @@
 // @file FileWorkflow.cpp
-// @brief FileWorkflow: save prompt, lock file, untitled examples, recent files, the window title, autosave and
-// recovery.
+// @brief FileWorkflow: save prompt, lock file, untitled examples, recent files, the window title, autosave,
+// recovery and the older-format questions (T-101).
 #include "ui/FileWorkflow.h"
 #include "file/Autosave.h"
+#include "file/ProjectFile.h"
 #include "file/ProjectLock.h"
 #include "ui/ActionHub.h"
 #include "ui/AppSettingsStore.h"
@@ -11,7 +12,10 @@
 #include <QCloseEvent>
 #include <QDir>
 #include <QFileDialog>
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMessageBox>
@@ -136,10 +140,101 @@ namespace CircuitSimulator
 		bool readOnly = false;
 		if (!lockFor(file, lock, readOnly))
 			return false;
-		if (!replace(QStringLiteral("file.open"), { { "path", file } }, std::move(lock), readOnly))
+		// T-101 (04 section 4): an older format asks before anything is opened or written.
+		QVariantMap arguments{ { "path", file } };
+		bool migrate = false;
+		if (const int older = olderFormatOf(file))
+		{
+			switch (askOlderFormatOpen(file, older, !readOnly))
+			{
+			case OlderFormatChoice::Migrate:
+				migrate = true;
+				arguments.insert(QStringLiteral("older"), QStringLiteral("migrateAndSave"));
+				break;
+			case OlderFormatChoice::LoadOnly:
+				arguments.insert(QStringLiteral("older"), QStringLiteral("loadOnly"));
+				break;
+			default:
+				if (lock && !m_lock)
+					m_lock = std::move(lock);	// the current lock was handed in (the same file again)
+				return false;
+			}
+		}
+		CommandResult result;
+		if (!replace(QStringLiteral("file.open"), arguments, std::move(lock), readOnly, &result))
 			return false;
 		addRecent(file);
+		if (migrate)
+		{
+			if (m_session.context().olderFormat != 0)	// the save failed: open as only loaded
+				showError(tr("%1 is open, but it could not be saved in the new file format.").arg(QDir::toNativeSeparators(file)), QStringLiteral("file.open"), result);
+			else
+				status(tr("Saved %1 in the new file format; the old file is kept as %2.").arg(QFileInfo(file).fileName(), QFileInfo(file).fileName() + QStringLiteral(".bak")));
+		}
 		return true;
+	}
+
+	int FileWorkflow::olderFormatOf(const QString& file)
+	{
+		QFile in(file);
+		if (!in.open(QIODevice::ReadOnly))
+			return 0;
+		const QJsonDocument document = QJsonDocument::fromJson(in.readAll());
+		if (!document.isObject())
+			return 0;
+		const int version = document.object().value(QStringLiteral("formatVersion")).toInt(0);
+		return version >= 1 && version < kFormatVersion ? version : 0;
+	}
+
+	FileWorkflow::OlderFormatChoice FileWorkflow::askOlderFormatOpen(const QString& file, int version, bool canMigrate)
+	{
+		QMessageBox box(QMessageBox::Question, tr("Circuit Simulator"),
+						tr("%1 has the older file format %2.").arg(QDir::toNativeSeparators(file)).arg(version), QMessageBox::NoButton, &m_window);
+		box.setObjectName("dialog.olderFormat");
+		box.setInformativeText(canMigrate ? tr("Migrate and save converts it to the current file format %1 now and keeps the old file as a backup (.bak). "
+											   "Only load opens it without changing the file; saving over it asks again.")
+												.arg(kFormatVersion)
+										  : tr("The file is open elsewhere, so it can only be loaded. Your changes can then only be saved to another file."));
+		QPushButton* migrate = box.addButton(tr("Migrate and Save"), QMessageBox::AcceptRole);
+		migrate->setObjectName("dialog.olderFormat.migrate");
+		migrate->setEnabled(canMigrate);
+		QPushButton* loadOnly = box.addButton(tr("Only Load"), QMessageBox::AcceptRole);
+		loadOnly->setObjectName("dialog.olderFormat.loadOnly");
+		QPushButton* cancel = box.addButton(QMessageBox::Cancel);
+		cancel->setObjectName("dialog.olderFormat.cancel");
+		box.setDefaultButton(canMigrate ? migrate : loadOnly);
+		box.setEscapeButton(cancel);
+		box.exec();
+		if (box.clickedButton() == migrate && canMigrate)
+			return OlderFormatChoice::Migrate;
+		if (box.clickedButton() == loadOnly)
+			return OlderFormatChoice::LoadOnly;
+		return OlderFormatChoice::Cancel;
+	}
+
+	FileWorkflow::OlderFormatChoice FileWorkflow::askOlderFormatSave(QWidget* parent, const QString& file, int version)
+	{
+		QMessageBox box(QMessageBox::Question, tr("Circuit Simulator"),
+						tr("%1 has the older file format %2. Save it in the new file format?").arg(QDir::toNativeSeparators(file)).arg(version),
+						QMessageBox::NoButton, parent);
+		box.setObjectName("dialog.olderFormatSave");
+		box.setInformativeText(tr("The file is replaced by the current file format %1 and the old one is kept as a backup (.bak). "
+								  "Older versions of Circuit Simulator cannot open it then.")
+								   .arg(kFormatVersion));
+		QPushButton* saveNew = box.addButton(tr("Save in New Format"), QMessageBox::AcceptRole);
+		saveNew->setObjectName("dialog.olderFormatSave.saveNew");
+		QPushButton* saveAs = box.addButton(tr("Save As..."), QMessageBox::ActionRole);
+		saveAs->setObjectName("dialog.olderFormatSave.saveAs");
+		QPushButton* cancel = box.addButton(QMessageBox::Cancel);
+		cancel->setObjectName("dialog.olderFormatSave.cancel");
+		box.setDefaultButton(saveNew);
+		box.setEscapeButton(cancel);
+		box.exec();
+		if (box.clickedButton() == saveNew)
+			return OlderFormatChoice::SaveNew;
+		if (box.clickedButton() == saveAs)
+			return OlderFormatChoice::SaveAs;
+		return OlderFormatChoice::Cancel;
 	}
 
 	bool FileWorkflow::restore(const AutosaveEntry& entry)
@@ -251,7 +346,20 @@ namespace CircuitSimulator
 		// Untitled (new, an example) or read-only: ask for a file.
 		if (context.path.isEmpty() || m_readOnly)
 			return saveAs();
-		const CommandResult result = m_session.run(QStringLiteral("file.save"));
+		// T-101: the file has an older format (opened with Only load).
+		QVariantMap arguments;
+		if (context.olderFormat != 0)
+			switch (askOlderFormatSave(&m_window, context.path, context.olderFormat))
+			{
+			case OlderFormatChoice::SaveNew:
+				arguments.insert(QStringLiteral("confirmOlder"), true);
+				break;
+			case OlderFormatChoice::SaveAs:
+				return saveAs();
+			default:
+				return false;
+			}
+		const CommandResult result = m_session.run(QStringLiteral("file.save"), arguments);
 		if (!result.ok)
 		{
 			showError(tr("Could not save %1.").arg(QDir::toNativeSeparators(context.path)), QStringLiteral("file.save"), result);
@@ -275,6 +383,20 @@ namespace CircuitSimulator
 		if (path.isEmpty() || m_session.context().project.root.isNull())
 			return false;
 		const QString file = absolute(path);
+		// T-101: Save As onto the project's own file of an older format asks like Save.
+		QVariantMap arguments{ { "path", file } };
+		const CommandContext& context = m_session.context();
+		if (context.olderFormat != 0 && !m_readOnly && sameFile(file, context.path))
+			switch (askOlderFormatSave(&m_window, file, context.olderFormat))
+			{
+			case OlderFormatChoice::SaveNew:
+				arguments.insert(QStringLiteral("confirmOlder"), true);
+				break;
+			case OlderFormatChoice::SaveAs:
+				return saveAs();
+			default:
+				return false;
+			}
 		auto lock = std::make_unique<ProjectLock>();
 		if (m_lock->isLocked() && sameFile(m_lock->file(), file))
 			lock = std::move(m_lock);
@@ -290,7 +412,7 @@ namespace CircuitSimulator
 			box.exec();
 			return false;
 		}
-		const CommandResult result = m_session.run(QStringLiteral("file.saveAs"), { { "path", file } });
+		const CommandResult result = m_session.run(QStringLiteral("file.saveAs"), arguments);
 		if (!result.ok)
 		{
 			if (!m_lock)
@@ -384,9 +506,12 @@ namespace CircuitSimulator
 		return QObject::eventFilter(watched, event);
 	}
 
-	bool FileWorkflow::replace(const QString& id, const QVariantMap& arguments, std::unique_ptr<ProjectLock> lock, bool readOnly)
+	bool FileWorkflow::replace(const QString& id, const QVariantMap& arguments, std::unique_ptr<ProjectLock> lock, bool readOnly,
+							   CommandResult* resultOut)
 	{
 		const CommandResult result = m_session.run(id, arguments);
+		if (resultOut)
+			*resultOut = result;
 		if (!result.ok)
 		{
 			if (lock && !m_lock)

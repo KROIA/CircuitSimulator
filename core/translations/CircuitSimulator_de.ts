@@ -487,6 +487,50 @@
         <translation>Circuit Simulator</translation>
     </message>
     <message>
+        <source>%1 is open, but it could not be saved in the new file format.</source>
+        <translation>%1 ist geöffnet, konnte aber nicht im neuen Dateiformat gespeichert werden.</translation>
+    </message>
+    <message>
+        <source>Saved %1 in the new file format; the old file is kept as %2.</source>
+        <translation>%1 im neuen Dateiformat gespeichert; die alte Datei bleibt als %2 erhalten.</translation>
+    </message>
+    <message>
+        <source>%1 has the older file format %2.</source>
+        <translation>%1 hat das ältere Dateiformat %2.</translation>
+    </message>
+    <message>
+        <source>Migrate and save converts it to the current file format %1 now and keeps the old file as a backup (.bak). Only load opens it without changing the file; saving over it asks again.</source>
+        <translation>Migrieren und speichern wandelt sie jetzt in das aktuelle Dateiformat %1 um und behält die alte Datei als Sicherungskopie (.bak). Nur laden öffnet sie, ohne die Datei zu ändern; vor dem Überschreiben wird erneut gefragt.</translation>
+    </message>
+    <message>
+        <source>The file is open elsewhere, so it can only be loaded. Your changes can then only be saved to another file.</source>
+        <translation>Die Datei ist bereits anderswo geöffnet und kann daher nur geladen werden. Ihre Änderungen können dann nur in eine andere Datei gespeichert werden.</translation>
+    </message>
+    <message>
+        <source>Migrate and Save</source>
+        <translation>Migrieren und speichern</translation>
+    </message>
+    <message>
+        <source>Only Load</source>
+        <translation>Nur laden</translation>
+    </message>
+    <message>
+        <source>%1 has the older file format %2. Save it in the new file format?</source>
+        <translation>%1 hat das ältere Dateiformat %2. Im neuen Dateiformat speichern?</translation>
+    </message>
+    <message>
+        <source>The file is replaced by the current file format %1 and the old one is kept as a backup (.bak). Older versions of Circuit Simulator cannot open it then.</source>
+        <translation>Die Datei wird im aktuellen Dateiformat %1 ersetzt, die alte bleibt als Sicherungskopie (.bak) erhalten. Ältere Versionen von Circuit Simulator können sie dann nicht mehr öffnen.</translation>
+    </message>
+    <message>
+        <source>Save in New Format</source>
+        <translation>Im neuen Format speichern</translation>
+    </message>
+    <message>
+        <source>Save As...</source>
+        <translation>Speichern unter...</translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation>%1 ist auf %2 von %3 geöffnet und kann daher nicht überschrieben werden.</translation>
     </message>
