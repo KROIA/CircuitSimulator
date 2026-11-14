@@ -53,6 +53,32 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
 												const QString& standard = QStringLiteral("IEC"));
 
+	// A cross-reference text hit (T-111) and the place it refers to.
+	struct CrossReferenceHit
+	{
+		enum class Kind
+		{
+			Contact,		// a row of a driver's contact mirror: `target` is the contact (follower) instance
+			Driver,			// "/1.3" beside a follower: `target` is the driver instance
+			PageReference	// "/2.1" beside a page reference: `target` is the partner label
+		};
+
+		Kind kind = Kind::Contact;
+		Id source = 0;		// the driver, follower or page reference the text is drawn for
+		Id target = 0;
+		Id sheet = 0;		// the target's sheet in the block
+		QPointF point;		// the target's reference point (CrossReferencePlace::point)
+		QString location;	// "1.5" (referenceText())
+		QString text;		// the text as drawn, e.g. "1.5 13-14", "/1.3"
+	};
+
+	// The cross-reference text drawn at `point` on `sheet` (SheetRenderer, in `standard`): a contact mirror row, a
+	// follower's driver place or a page-reference partner; the text drawn last wins. nullopt when none is there (also a
+	// mirror's lines and glyphs, which refer to no single contact).
+	CIRCUIT_SIMULATOR_API std::optional<CrossReferenceHit> crossReferenceAt(const Project& project, const Definition& block, Id sheet,
+																			const QPointF& point,
+																			const QString& standard = QStringLiteral("IEC"));
+
 	// The topmost element at `point`, in the order the layers are drawn, the last drawn first: a label whose box
 	// (labelBounds) contains it (T-109), an instance whose box (instanceBounds) contains it, a wire passing within
 	// `tolerance`, else a graphic (T-109): an image or text inside its box, a filled rect, circle or closed polyline

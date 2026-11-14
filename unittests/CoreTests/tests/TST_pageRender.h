@@ -235,7 +235,10 @@ private:
 		TEST_ASSERT(renderSheetSvg(latch, *block, sheet, area, 10, true) == renderSheetSvg(latch, *block, sheet, area, 10, false));
 		TEST_ASSERT(renderSheetImage(latch, *block, sheet, area, 10, true) == renderSheetImage(latch, *block, sheet, area, 10, false));
 
-		// The same content on A3: page mode off draws it as the `none` sheet did.
+		// The same content on A3: page mode off draws it as the `none` sheet did. The cross-references are hidden
+		// (instance text `xref`, T-111): their columns follow the format, 16-grid zones on `none`, the frame's on A3.
+		for (const Instance& instance : block->sheets().front().instances())
+			latch.definition(latch.root)->instance(instance.id())->texts[QStringLiteral("xref")].hidden = true;
 		const QImage none = render(latch, sheet, Theme::Kind::Dark, area);
 		latch.definition(latch.root)->sheet(sheet)->format = "A3-landscape";
 		TEST_ASSERT(render(latch, sheet, Theme::Kind::Dark, area, true, false) == none);

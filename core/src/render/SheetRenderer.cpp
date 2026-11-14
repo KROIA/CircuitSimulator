@@ -5,10 +5,12 @@
 // terminal designations, simulation overlays and bus mismatch markers; and symbol thumbnails.
 #include "render/SheetRenderer.h"
 #include "model/Binding.h"
+#include "model/Designation.h"
 #include "model/Keys.h"
 #include "render/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
+#include "CrossReferenceLayout.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
 #include <QBuffer>
@@ -52,6 +54,30 @@ namespace CircuitSimulator
 		QString unboundText()
 		{
 			return QCoreApplication::translate("CircuitSimulator::SheetRenderer", "unbound");
+		}
+
+		// The head of a contact mirror column (T-111) in `box`, with the painter's pen: a make contact (NO), a break
+		// contact with its seat (NC), a main contact as a make contact with the arc of a main pole.
+		void drawContactGlyph(QPainter& painter, const QRectF& box, CrossReferenceContact::Kind kind)
+		{
+			const double x = box.center().x();
+			const double top = box.top();
+			const double bottom = box.bottom();
+			const double stub = box.height() / 4;
+			painter.drawLine(QPointF(x, top), QPointF(x, top + stub));
+			painter.drawLine(QPointF(x, bottom), QPointF(x, bottom - stub));
+			if (kind == CrossReferenceContact::Kind::NormallyClosed)
+			{
+				painter.drawLine(QPointF(x, top + stub), QPointF(x + box.width() / 3, top + stub));
+				painter.drawLine(QPointF(x, bottom - stub), QPointF(x + box.width() * 0.42, top + stub * 0.7));
+				return;
+			}
+			painter.drawLine(QPointF(x, bottom - stub), QPointF(x - box.width() * 0.38, top + stub * 1.2));
+			if (kind == CrossReferenceContact::Kind::Main)
+			{
+				const double radius = box.width() / 8;
+				painter.drawArc(QRectF(x - radius, top + stub - radius, 2 * radius, 2 * radius), 180 * 16, 180 * 16);
+			}
 		}
 
 		// The backdrop of an instance: its box grown by 4 px across and 2 px along, rounded.
@@ -738,6 +764,19 @@ namespace CircuitSimulator
 			return &electrical->pinCurrents[std::size_t(component)];
 		};
 
+		// Cross-reference texts and designations (T-111), laid out once per content (crossReferenceLayout()); none below
+		// the text zoom.
+		const std::shared_ptr<const CrossReferenceLayout> references =
+			m_textsVisible ? crossReferenceLayout(m_project, m_block, m_sheet, m_standard) : nullptr;
+		// The designation drawn for an instance's device ("-Q1", "=A1+S2-Q1"); empty without a device, tag or aspect.
+		const QString noDesignation;
+		const auto designationOf = [&references, &noDesignation](Id instance) -> const QString& {
+			if (!references)
+				return noDesignation;
+			const auto found = references->designations.find(instance);
+			return found != references->designations.end() ? found->second : noDesignation;
+		};
+
 		// Layer 5: symbols; blocks without one from their appearance; parts without one as a stand-in box from the pin
 		// extents with a lead to every pin.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
@@ -875,10 +914,10 @@ namespace CircuitSimulator
 					pinNames.emplace_back(box, pins.front().name);
 			}
 
-			if (const Device* device = m_textsVisible ? m_block.device(instance.device()) : nullptr)
+			if (m_textsVisible && m_block.device(instance.device()))
 			{
-				if (!device->tag.isEmpty())
-					tags.emplace_back(box, device->tag);
+				if (const QString& designation = designationOf(instance.id()); !designation.isEmpty())
+					tags.emplace_back(box, designation);
 			}
 			else if (m_textsVisible && isUnboundFollower(m_project, instance))
 				unbound.push_back(box);
@@ -910,7 +949,7 @@ namespace CircuitSimulator
 			{
 				const Instance& instance = *part.instance;
 				const int turns = quarterTurns(instance);
-				const Device* device = m_block.device(instance.device());
+				const QString& designation = designationOf(instance.id());
 				const bool unboundContact = isUnboundFollower(m_project, instance);	// "unbound" in `warn` where the tag goes
 
 				bool tagShown = false;
@@ -927,14 +966,14 @@ namespace CircuitSimulator
 						offset = placement->second.offset;
 					}
 					const bool markUnbound = unboundContact && tagField;
-					const QString text = markUnbound ? unboundText() : instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath).trimmed();
+					const QString text = markUnbound ? unboundText() : instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath, &designation).trimmed();
 					drawUprightText(painter, fonts, base, Geometry::toSheet(instance, field.position) + offset, text,
 									orientAnchor(field.anchor, turns, instance.mirrored), field.size > 0 ? field.size : kLabelSize,
 									QFont::DemiBold, markUnbound ? m_theme.warn : m_theme.label);
 				}
-				if (!tagShown && ((device && !device->tag.isEmpty()) || unboundContact))
+				if (!tagShown && (!designation.isEmpty() || unboundContact))
 					drawUprightText(painter, fonts, base, Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0)),
-									unboundContact ? unboundText() : device->tag, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
+									unboundContact ? unboundText() : designation, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
 									QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label);
 
 				// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
@@ -1005,6 +1044,25 @@ namespace CircuitSimulator
 			if (m_textsVisible)
 				drawUprightText(painter, fonts, base, look.textAt, look.text, look.anchor, kLabelTextSize, kLabelWeight, known ? m_theme.label : m_theme.warn,
 								look.angle);
+		}
+
+		// Cross-references (T-111): the contact mirror under each driver (heads with contact glyphs, lines, rows
+		// "1.5 13-14"), "/1.3" beside each follower, the partners "/2.1" beyond each page reference.
+		if (references)
+		{
+			painter.setPen(linePen(m_theme.label, kPixel));
+			for (const ContactMirrorLook& mirror : references->mirrors)
+			{
+				if (!margin.intersects(mirror.bounds))
+					continue;
+				for (const QLineF& line : mirror.lines)
+					painter.drawLine(line);
+				for (const auto& [box, kind] : mirror.glyphs)
+					drawContactGlyph(painter, box, kind);
+			}
+			for (const CrossReferenceText& text : references->texts)
+				if (margin.intersects(text.box))
+					drawUprightText(painter, fonts, base, text.at, text.text, text.anchor, kCrossReferenceTextSize, QFont::Normal, m_theme.label);
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 
@@ -1125,15 +1183,21 @@ namespace CircuitSimulator
 	}
 
 	QString instanceText(const Project& project, const Definition& block, const Instance& instance, const QString& text, const Frame* frame,
-						 const InstancePath& blockPath)
+						 const InstancePath& blockPath, const QString* tag)
 	{
 		const Definition* definition = project.definition(instance.definition);
 		const auto lookup = [&](const QString& name) -> QString
 		{
 			if (name == QLatin1String("tag"))
 			{
+				if (tag)
+					return *tag;
 				const Device* device = block.device(instance.device());
-				return device ? device->tag : QString();
+				if (!device)
+					return QString();
+				// The designation reads the block from the project; a block outside it (a preview) shows its tag.
+				const Sheet* sheet = project.definition(block.id()) ? block.sheetOf(instance.id()) : nullptr;
+				return sheet ? deviceDesignation(project, block.id(), sheet->id(), device->id()) : device->tag;
 			}
 			// A port shows the name of the block pin it makes, a default name (IN1, ...) included (T-067).
 			if (name == Keys::kName && definition && definition->kind() == Definition::Kind::Part && definition->behaviour == Keys::kPort)

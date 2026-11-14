@@ -3,6 +3,7 @@
 // or the stand-in box of a part without a symbol; on labels and sheet graphics as drawn (T-109).
 #include "render/HitTest.h"
 #include "render/AnimationState.h"
+#include "CrossReferenceLayout.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
 #include <QPainterPathStroker>
@@ -190,6 +191,39 @@ namespace CircuitSimulator
 			return standInBox(project, instance);
 		return QRectF(Geometry::toSheet(instance, symbol->bounds.topLeft()), Geometry::toSheet(instance, symbol->bounds.bottomRight()))
 			.normalized();
+	}
+
+	std::optional<CrossReferenceHit> crossReferenceAt(const Project& project, const Definition& block, Id sheet, const QPointF& point,
+													  const QString& standard)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const std::shared_ptr<const Painting::CrossReferenceLayout> layout = Painting::crossReferenceLayout(project, block, sheet, standard);
+		for (auto it = layout->texts.rbegin(); it != layout->texts.rend(); ++it)
+		{
+			if (!it->box.contains(point))
+				continue;
+			CrossReferenceHit hit;
+			switch (it->kind)
+			{
+			case Painting::CrossReferenceText::Kind::MirrorRow:
+				hit.kind = CrossReferenceHit::Kind::Contact;
+				break;
+			case Painting::CrossReferenceText::Kind::Driver:
+				hit.kind = CrossReferenceHit::Kind::Driver;
+				break;
+			case Painting::CrossReferenceText::Kind::Partner:
+				hit.kind = CrossReferenceHit::Kind::PageReference;
+				break;
+			}
+			hit.source = it->source;
+			hit.target = it->target;
+			hit.sheet = it->place.sheet;
+			hit.point = it->place.point;
+			hit.location = it->place.location;
+			hit.text = it->text;
+			return hit;
+		}
+		return std::nullopt;
 	}
 
 	Id elementAt(const Project& project, const Definition& block, Id sheet, const QPointF& point, double tolerance, const QString& standard)

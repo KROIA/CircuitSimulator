@@ -46,6 +46,12 @@ namespace CircuitSimulator
 	// drawn in layer 6 per kind (Painting::labelLook(): net label underlined, page reference in a flag, potential with
 	// a bar; an unknown kind as a dashed `warn` square with "?"): their lines take the net's stroke while simulating,
 	// their texts are in `label` (DemiBold, tag size) and follow setTextsVisible().
+	// Cross-references (T-111, D-045 Q2), from the T-107 engine (crossReferences()) and laid out once per content: under
+	// each driver (a coil) its contact mirror, one column per contact kind present (main, NO, NC) headed by a contact
+	// glyph, one row per pole "1.5 13-14"; "/1.3" (the first driver's place) left of each follower; the partners "/2.1"
+	// beyond each page reference's flag. The instance text `xref` (Instance::texts) moves a driver's mirror or a
+	// follower's text by its offset or hides it. Tags are drawn as designations (deviceDesignation(): "-Q1",
+	// "=A1+S2-Q1"). All in `label` at the terminal size, and only above the text zoom (setTextsVisible()).
 	class CIRCUIT_SIMULATOR_API SheetRenderer
 	{
 	public:
@@ -128,12 +134,14 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block,
 																				  Id sheet);
 
-	// A text template of an instance's symbol filled in: "{tag}" is the device tag, "{key}" the instance's parameter
-	// (else the definition's default), else, with a frame, the part's signal; any other name is empty. On a Port part
-	// "{name}" is the name of the block pin it makes (pinOf(): its default name IN1, OUT1, ... when unnamed). Numbers are
-	// written without trailing zeros ("24", "0.5").
+	// A text template of an instance's symbol filled in: "{tag}" is the device's designation (deviceDesignation() on the
+	// instance's sheet: "-Q1", "=A1+S2-Q1"; T-111), or `tag` when given (the renderer passes its cached one), "{key}" the
+	// instance's parameter (else the definition's default), else, with a frame, the part's signal; any other name is
+	// empty. On a Port part "{name}" is the name of the block pin it makes (pinOf(): its default name IN1, OUT1, ... when
+	// unnamed). Numbers are written without trailing zeros ("24", "0.5").
 	CIRCUIT_SIMULATOR_API QString instanceText(const Project& project, const Definition& block, const Instance& instance,
-											   const QString& text, const Frame* frame = nullptr, const InstancePath& blockPath = {});
+											   const QString& text, const Frame* frame = nullptr, const InstancePath& blockPath = {},
+											   const QString* tag = nullptr);
 
 	// The area `area` (grid units) of a sheet drawn into an opaque image at `pixelsPerGrid`, always in the print
 	// theme whatever the app theme is (A15; T-050): the entry point for copy as image, print and export (B8). Edit

@@ -210,7 +210,8 @@ private:
 		TEST_ASSERT(rebindK1Contacts(window, latch));
 		TEST_ASSERT(UnitTest::Gui::keyClick(&window.sheetView(), Qt::Key_Escape));
 
-		// One rename of the device: the coil and every contact bound by the tool show the new tag.
+		// One rename of the device: the coil and every contact bound by the tool show the new tag (as the designation
+		// with the prefix sign, T-111).
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "K1" }, { "tag", "K9" } }).ok);
 		const CommandContext& context = window.session().context();
 		const Definition* block = context.project.definition(context.block);
@@ -218,8 +219,8 @@ private:
 		if (!block)
 			return;
 		for (Id id : { latch.k1, latch.contacts[0], latch.contacts[1], latch.contacts[2] })
-			TEST_COMPARE(instanceText(context.project, *block, *block->instance(id), QStringLiteral("{tag}")), QString("K9"));
-		TEST_COMPARE(instanceText(context.project, *block, *block->instance(latch.timerContact), QStringLiteral("{tag}")), QString("T1"));
+			TEST_COMPARE(instanceText(context.project, *block, *block->instance(id), QStringLiteral("{tag}")), QString("-K9"));
+		TEST_COMPARE(instanceText(context.project, *block, *block->instance(latch.timerContact), QStringLiteral("{tag}")), QString("-T1"));
 		// The notation follows: K9 names the coil.
 		TEST_ASSERT(window.sheetView().viewportPosition(QStringLiteral("K9")).has_value());
 	}
