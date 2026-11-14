@@ -1165,6 +1165,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A label needs a name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The graphic is not valid (at &quot;%1&quot;).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The label %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The project has no file name yet; use Save As.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2984,6 +2996,46 @@
     </message>
     <message>
         <source>Set Sheet Fields</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places a net label, page reference or potential; labels of the same name connect their nets across the block&apos;s sheets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Place Label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renames a label: it leaves the nets of its old name and joins those of the new one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws a line, rectangle, circle, arc, text or image on the sheet; it has no electrical meaning.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Graphic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces the drawing of a sheet graphic; an image nothing shows any more is removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change Graphic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brings sheet graphics to the front or sends them to the back, or one step forward or backward.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Graphic Order</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -4,6 +4,7 @@
 #include "model/Keys.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <set>
 
@@ -155,6 +156,57 @@ namespace CircuitSimulator
 				instance.rotation = (instance.rotation + 90 * turns) % 360;
 				instance.position = (*this)(instance.position);
 			}
+
+			QPointF linear(QPointF v) const
+			{
+				if (mirror)
+					v.setX(-v.x());
+				for (int turn = 0; turn < turns; ++turn)
+					v = QPointF(-v.y(), v.x());
+				return v;
+			}
+			QPointF operator()(const QPointF& p) const { return linear(p - QPointF(pivot)) + QPointF(pivot) + QPointF(offset); }
+
+			// An angle in degrees clockwise: negated when `flip`, then turned; in [0, 360). A plain move keeps it as it is.
+			double angle(double degrees, bool flip) const
+			{
+				if (!flip && turns == 0)
+					return degrees;
+				const double wrapped = std::fmod((flip ? -degrees : degrees) + 90.0 * turns, 360.0);
+				return wrapped < 0 ? wrapped + 360.0 : wrapped + 0.0;	// + 0.0 turns -0 into 0
+			}
+
+			// The label point moves; the side its text goes to (rotation) turns and mirrors with it (T-099).
+			void apply(Label& label) const
+			{
+				label.position = (*this)(label.position);
+				if (mirror)
+					label.rotation = (540 - label.rotation) % 360;
+				label.rotation = (label.rotation + 90 * turns) % 360;
+			}
+
+			// Every point of a shape moves; arcs and texts turn with it. A mirrored text keeps reading forwards and an
+			// image keeps its picture upright: only its corners move (T-099).
+			void apply(SymbolShape& shape) const
+			{
+				for (QPointF& point : shape.points)
+					point = (*this)(point);
+				shape.position = (*this)(shape.position);
+				shape.pivot = (*this)(shape.pivot);
+				if (shape.type == SymbolShape::Type::Arc)
+				{
+					if (mirror)
+					{
+						shape.startAngle = 180.0 - shape.startAngle;
+						shape.sweepAngle = -shape.sweepAngle;
+					}
+					shape.startAngle = angle(shape.startAngle, false);
+				}
+				if (shape.type == SymbolShape::Type::Text)
+					shape.angle = angle(shape.angle, mirror);
+				for (SymbolShape& child : shape.shapes)
+					apply(child);
+			}
 		};
 
 		void append(std::vector<QPoint>& points, const QPoint& p)
@@ -288,16 +340,30 @@ namespace CircuitSimulator
 			}
 		}
 
-		// Moves instances and wires of one sheet (see moveElements).
-		void transformSheet(const Project& project, Definition& block, Id sheet, const std::set<Id>& instances, std::set<Id> whole,
-							const Transform& transform)
+		// The listed instances, wires, labels and graphics, by sheet.
+		struct Selection
 		{
+			std::set<Id> instances;
+			std::set<Id> wires;
+			std::set<Id> labels;
+			std::set<Id> graphics;
+		};
+
+		// Moves the selected elements of one sheet (see moveElements). A moved label point takes wire ends with it like
+		// a pin; graphics are connected to nothing.
+		void transformSheet(const Project& project, Definition& block, Id sheet, const Selection& selection, const Transform& transform)
+		{
+			const std::set<Id>& instances = selection.instances;
+			std::set<Id> whole = selection.wires;
 			const Sheet& s = *block.sheet(sheet);
 			std::set<std::pair<int, int>> movedPins;
 			for (const Instance& i : s.instances())
 				if (instances.count(i.id()))
 					for (const QPoint& p : pinPoints(project, i))
 						movedPins.insert(keyOf(p));
+			for (const Label& l : s.labels())
+				if (selection.labels.count(l.id()))
+					movedPins.insert(keyOf(l.position));
 			const auto attached = [&](const QPoint& p) {
 				if (movedPins.count(keyOf(p)))
 					return true;
@@ -351,16 +417,13 @@ namespace CircuitSimulator
 					landed.push_back(p);
 			}
 			splitAtPins(block, sheet, landed, touched);
+			for (Id id : selection.labels)
+				transform.apply(*block.label(id));
+			for (Id id : selection.graphics)
+				transform.apply(block.graphic(id)->shape);
 		}
 
-		// The listed instances and wires, by sheet.
-		struct Selection
-		{
-			std::set<Id> instances;
-			std::set<Id> wires;
-		};
-
-		// Refused for an empty list or an id that is neither an instance nor a wire of the block.
+		// Refused for an empty list or an id that is not an instance, wire, label (of a known kind) or graphic of the block.
 		std::optional<std::map<Id, Selection>> selectionOf(Transaction& transaction, const Definition& block, const std::vector<Id>& elements)
 		{
 			if (elements.empty())
@@ -371,29 +434,49 @@ namespace CircuitSimulator
 			std::map<Id, Selection> sheets;
 			for (Id id : elements)
 			{
-				const auto sheet = std::find_if(block.sheets().begin(), block.sheets().end(), [id](const Sheet& s) {
-					return std::any_of(s.instances().begin(), s.instances().end(), [id](const Instance& i) { return i.id() == id; })
-						|| std::any_of(s.wires().begin(), s.wires().end(), [id](const Wire& w) { return w.id() == id; });
-				});
-				if (id == 0 || sheet == block.sheets().end())
+				const Sheet* sheet = block.sheetOf(id);
+				const Label* label = block.label(id);
+				if (!sheet || (label && label->kind == Label::Kind::Unknown))
 				{
 					transaction.refuse(QStringLiteral("edit.notMovable"), { QString::number(id) });
 					return std::nullopt;
 				}
 				Selection& selection = sheets[sheet->id()];
-				(block.instance(id) ? selection.instances : selection.wires).insert(id);
+				if (block.instance(id))
+					selection.instances.insert(id);
+				else if (block.wire(id))
+					selection.wires.insert(id);
+				else if (label)
+					selection.labels.insert(id);
+				else
+					selection.graphics.insert(id);
 			}
 			return sheets;
 		}
 
+		// The grid point a shape turns about when it is the first of a selection: a group's pivot, else its first point,
+		// else its position, rounded down to the grid.
+		QPoint anchorOf(const SymbolShape& shape)
+		{
+			const QPointF at = shape.type == SymbolShape::Type::Group ? shape.pivot : !shape.points.empty() ? shape.points.front() : shape.position;
+			return QPoint(int(std::floor(at.x())), int(std::floor(at.y())));
+		}
+
 		// Rotate and mirror turn about the origin of the selection's first instance (lowest id), else the first point
-		// of its first wire. The pivot stays put, so four quarter turns or two mirrors give the selection back exactly.
+		// of its first wire, else the point of its first label, else the anchor of its first graphic. The pivot stays
+		// put, so four quarter turns or two mirrors give the selection back exactly.
 		QPoint pivotOf(const Definition& block, const Selection& selection)
 		{
 			if (!selection.instances.empty())
 				return block.instance(*selection.instances.begin())->position;
-			const Wire& first = *block.wire(*selection.wires.begin());
-			return first.points.empty() ? QPoint() : first.points.front();
+			if (!selection.wires.empty())
+			{
+				const Wire& first = *block.wire(*selection.wires.begin());
+				return first.points.empty() ? QPoint() : first.points.front();
+			}
+			if (!selection.labels.empty())
+				return block.label(*selection.labels.begin())->position;
+			return anchorOf(block.graphic(*selection.graphics.begin())->shape);
 		}
 
 		// Moves the listed elements of each sheet by the transform `transformOf` gives for that sheet's selection.
@@ -407,7 +490,7 @@ namespace CircuitSimulator
 			if (!sheets)
 				return false;
 			for (const auto& [sheet, selection] : *sheets)
-				transformSheet(transaction.project(), *target, sheet, selection.instances, selection.wires, transformOf(*target, selection));
+				transformSheet(transaction.project(), *target, sheet, selection, transformOf(*target, selection));
 			return true;
 		}
 	}
@@ -491,7 +574,8 @@ namespace CircuitSimulator
 	std::vector<Id> pasteFragment(Transaction& transaction, const QUuid& block, Id sheet, const Project& fragment, const QPoint& offset)
 	{
 		const Definition* source = fragment.definition(fragment.root);
-		if (!source || source->sheets().empty() || (source->sheets().front().instances().empty() && source->sheets().front().wires().empty()))
+		const auto emptySheet = [](const Sheet& s) { return s.instances().empty() && s.wires().empty() && s.labels().empty() && s.graphics().empty(); };
+		if (!source || source->sheets().empty() || emptySheet(source->sheets().front()))
 		{
 			transaction.refuse(QStringLiteral("edit.noElements"));
 			return {};
@@ -577,6 +661,52 @@ namespace CircuitSimulator
 			instances.push_back(id);
 		}
 		instances.insert(instances.end(), wires.begin(), wires.end());
+
+		// Labels and graphics (T-099). An image takes its resource from the fragment's block: the block's resource of
+		// that id when it is the same, else a copy (under the next free image<n> when the id is taken).
+		for (Label label : content.labels())
+		{
+			label.position += offset;
+			instances.push_back(target->addLabel(sheet, label));
+		}
+		std::map<QString, QString> resourceIds;	// fragment resource id -> block resource id
+		const auto resourceFor = [&](const QString& id) -> QString {
+			if (const auto known = resourceIds.find(id); known != resourceIds.end())
+				return known->second;
+			const auto inBlock = [target](const QString& candidate) {
+				return std::find_if(target->resources.begin(), target->resources.end(), [&candidate](const Resource& r) { return r.id == candidate; });
+			};
+			const auto from = std::find_if(source->resources.begin(), source->resources.end(), [&id](const Resource& r) { return r.id == id; });
+			QString mapped = id;
+			if (from != source->resources.end())
+			{
+				const auto same = inBlock(id);
+				if (same == target->resources.end() || same->type != from->type || same->data != from->data)
+				{
+					for (int number = 1; inBlock(mapped) != target->resources.end(); ++number)
+						mapped = QStringLiteral("image%1").arg(number);
+					Resource copy = *from;
+					copy.id = mapped;
+					target->resources.push_back(copy);
+				}
+			}
+			resourceIds[id] = mapped;
+			return mapped;
+		};
+		const std::function<void(SymbolShape&)> remap = [&](SymbolShape& shape) {
+			if (shape.type == SymbolShape::Type::Image)
+				shape.resource = resourceFor(shape.resource);
+			for (SymbolShape& child : shape.shapes)
+				remap(child);
+		};
+		Transform shift;
+		shift.offset = offset;
+		for (Graphic graphic : content.graphics())
+		{
+			shift.apply(graphic.shape);
+			remap(graphic.shape);
+			instances.push_back(target->addGraphic(sheet, graphic));
+		}
 		return instances;
 	}
 
@@ -778,9 +908,21 @@ namespace CircuitSimulator
 				for (const Instance& i : s.instances())
 					if (i.device() == element)
 						target->setDevice(i.id(), 0);
+		// An image graphic takes its resource with it when nothing else of the block shows it (T-099).
+		std::vector<QString> images;
+		if (const Graphic* graphic = std::as_const(*target).graphic(element))
+			images = imageResources(graphic->shape);
+		if (const Sheet* sheet = std::as_const(*target).sheet(element))
+			for (const Graphic& graphic : sheet->graphics())
+				for (const QString& image : imageResources(graphic.shape))
+					images.push_back(image);
 		// The model's other refusal, a device in use, cannot happen after unbinding.
 		if (target->remove(element))
+		{
+			for (const QString& image : images)
+				dropUnusedResource(*target, image);
 			return true;
+		}
 		refuseUnknownElement(transaction, element);
 		return false;
 	}
@@ -1055,16 +1197,14 @@ namespace CircuitSimulator
 			return target;
 		}
 
-		// Sets the appearance image; the resource of the image it replaces goes (only the image uses resources so far).
+		// Sets the appearance image; the resource of the image it replaces goes unless an image graphic or symbol image
+		// still shows it (T-099).
 		void replaceImage(Definition& block, const QString& image)
 		{
 			const QString old = block.appearance.image;
 			block.appearance.image = image;
-			if (old.isEmpty() || old == image)
-				return;
-			block.resources.erase(std::remove_if(block.resources.begin(), block.resources.end(),
-												 [&old](const Resource& resource) { return resource.id == old; }),
-								  block.resources.end());
+			if (old != image)
+				dropUnusedResource(block, old);
 		}
 
 		// The pins of the block's instances moved: renews its content stamp, so the caches keyed by it notice (T-060).

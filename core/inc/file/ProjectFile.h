@@ -42,6 +42,12 @@ namespace CircuitSimulator
 	// Deterministic JSON text: sorted keys, elements sorted by id, same bytes for the same project.
 	CIRCUIT_SIMULATOR_API QByteArray writeProject(const Project& project);
 
+	// One symbol shape as the file stores it in a symbol or as a sheet graphic (04 section 2b; T-099). readShapeJson
+	// refuses like readProject (file.invalid, file.unsupported) with the JSON pointer inside `json` ("/points"); a shape
+	// of an unknown type reads as SymbolShape::Type::Unknown with its raw JSON.
+	CIRCUIT_SIMULATOR_API bool readShapeJson(const QJsonObject& json, SymbolShape& shape, Diagnostic& error);
+	CIRCUIT_SIMULATOR_API QJsonObject writeShapeJson(const SymbolShape& shape);
+
 	// readProject of the file; a project without an id gets a new one (it stays once the project is saved).
 	CIRCUIT_SIMULATOR_API bool loadProject(const QString& path, Project& project, Diagnostic& error, int* migratedFrom = nullptr);
 	// A library is a project file used as a source of definitions (A10). Its id and title name it in the origin of

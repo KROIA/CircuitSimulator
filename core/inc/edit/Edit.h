@@ -6,4 +6,5 @@
 
 #include "edit/BlockOperations.h"
 #include "edit/Operations.h"
+#include "edit/SheetContentOperations.h"
 #include "edit/Transaction.h"

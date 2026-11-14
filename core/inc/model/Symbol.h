@@ -136,6 +136,7 @@ namespace CircuitSimulator
 			Arc,		// position = centre; radius; start and sweep angle
 			Text,		// position, text, anchor, size, bold, angle (static rotation); drawn in the stroke colour
 			Group,		// shapes, pivot
+			Image,		// points: 2 opposite corners; resource = id of a resource of the definition (T-099); no style
 			Unknown		// type this app does not know: `raw` is kept
 		};
 
@@ -158,6 +159,7 @@ namespace CircuitSimulator
 		QPointF pivot;							// Group
 		std::vector<SymbolShape> shapes;		// Group
 		std::vector<SymbolRule> rules;
+		QString resource;						// Image: id of a resource of the definition (Definition::resources)
 		QJsonObject raw;						// Unknown only
 		QJsonObject extra;						// known type: unknown keys (T-022)
 	};
@@ -207,9 +209,9 @@ namespace CircuitSimulator
 	inline bool operator==(const SymbolShape& a, const SymbolShape& b)
 	{
 		return std::tie(a.type, a.points, a.closed, a.position, a.radius, a.startAngle, a.sweepAngle, a.text, a.anchor, a.size, a.bold,
-						a.angle, a.stroke, a.fill, a.width, a.dash, a.pivot, a.shapes, a.rules, a.raw, a.extra)
+						a.angle, a.stroke, a.fill, a.width, a.dash, a.pivot, a.shapes, a.rules, a.resource, a.raw, a.extra)
 			== std::tie(b.type, b.points, b.closed, b.position, b.radius, b.startAngle, b.sweepAngle, b.text, b.anchor, b.size, b.bold,
-						b.angle, b.stroke, b.fill, b.width, b.dash, b.pivot, b.shapes, b.rules, b.raw, b.extra);
+						b.angle, b.stroke, b.fill, b.width, b.dash, b.pivot, b.shapes, b.rules, b.resource, b.raw, b.extra);
 	}
 	inline bool operator==(const Symbol& a, const Symbol& b)
 	{

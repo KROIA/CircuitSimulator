@@ -44,6 +44,11 @@
 // (manufacturer, orderNumber, description, contacts {no, nc, main}); the title-block properties and `fields`; the
 // settings `tags` {prefixSign, aspects}, `defaultSheetFormat` (not A3-landscape) and `erc` {code: severity}. A wrong
 // JSON type is file.invalid, an unknown sheet format, aspects mode or severity file.unsupported.
+// Sheet content (T-099, additive in version 2): a sheet's `labels` (sorted by id; {id, kind net|pageReference|potential,
+// name, x, y, rotation only when not 0}) and `graphics` (in drawing order; each a symbol shape object with its `id`) are
+// optional when read and written only when not empty. A label of an unknown kind and a graphic of an unknown shape type
+// are kept as raw JSON. The shape type `image` {points (2 corners), resource} takes no style keys; its resource is not
+// looked up on read (a dangling one is kept). An empty label name or a rotation other than 0/90/180/270 is file.invalid.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include <QDateTime>
@@ -94,7 +99,8 @@ namespace CircuitSimulator
 			{ "circle", SymbolShape::Type::Circle },
 			{ "arc", SymbolShape::Type::Arc },
 			{ "text", SymbolShape::Type::Text },
-			{ "group", SymbolShape::Type::Group } };
+			{ "group", SymbolShape::Type::Group },
+			{ "image", SymbolShape::Type::Image } };
 		const std::pair<const char*, TextAnchor> kAnchors[] = {
 			{ "center", TextAnchor::Center },
 			{ "left", TextAnchor::Left },
@@ -132,6 +138,11 @@ namespace CircuitSimulator
 			{ "right", PinSide::Right },
 			{ "top", PinSide::Top },
 			{ "bottom", PinSide::Bottom } };
+
+		const std::pair<const char*, Label::Kind> kLabelKinds[] = {
+			{ "net", Label::Kind::Net },
+			{ "pageReference", Label::Kind::PageReference },
+			{ "potential", Label::Kind::Potential } };
 
 		const std::pair<const char*, TagAspects> kTagAspects[] = {
 			{ "auto", TagAspects::Auto },
@@ -682,10 +693,17 @@ namespace CircuitSimulator
 					shape.shapes.push_back(readShape(shapes[k]));
 				break;
 			}
+			case SymbolShape::Type::Image:
+				// T-099: the resource is not looked up here; a missing one is a dangling reference (04 section 5), kept.
+				shape.points = readPointsF(node["points"], 2, 2);
+				shape.resource = node["resource"].string();
+				if (shape.resource.isEmpty())
+					refuse("file.invalid", node["resource"].path);
+				break;
 			case SymbolShape::Type::Unknown:
 				break;
 			}
-			if (shape.type != SymbolShape::Type::Group)
+			if (shape.type != SymbolShape::Type::Group && shape.type != SymbolShape::Type::Image)
 			{
 				if (node["stroke"].present())
 					shape.stroke = readToken(node["stroke"]);
@@ -947,6 +965,35 @@ namespace CircuitSimulator
 			return document.object();
 		}
 
+		// ---- read: sheet labels (T-099) ----
+
+		// A label of an unknown kind is kept as raw JSON without its id (04 section 5); the caller reads the id.
+		Label readLabel(const Node& node)
+		{
+			Label label;
+			const std::optional<Label::Kind> kind = find(kLabelKinds, node["kind"].string());
+			if (!kind)
+			{
+				label.kind = Label::Kind::Unknown;
+				label.raw = node.object();
+				label.raw.remove(QStringLiteral("id"));
+				return label;
+			}
+			label.kind = *kind;
+			label.name = node["name"].string();
+			if (label.name.trimmed().isEmpty())
+				refuse("file.invalid", node["name"].path);
+			label.position = QPoint(node["x"].coordinate(), node["y"].coordinate());
+			if (node["rotation"].present())
+			{
+				label.rotation = node["rotation"].coordinate();
+				if (label.rotation % 90 != 0 || label.rotation < 0 || label.rotation > 270)
+					refuse("file.invalid", node["rotation"].path);
+			}
+			label.extra = extrasOf(node);
+			return label;
+		}
+
 		Definition readDefinition(const Node& node)
 		{
 			const std::optional<Definition::Kind> kind = find(kKinds, node["kind"].string());
@@ -1093,6 +1140,21 @@ namespace CircuitSimulator
 						const Id wireId = wires[k]["id"].id();
 						wire.extra = extrasOf(wires[k]);
 						require(definition.addWire(sheetId, wire, wireId), wires[k]["id"]);
+					}
+					const Node labels = sheet["labels"];
+					for (qsizetype k = 0; labels.present() && k < labels.size(); ++k)
+					{
+						const Id labelId = labels[k]["id"].id();
+						require(definition.addLabel(sheetId, readLabel(labels[k]), labelId), labels[k]["id"]);
+					}
+					const Node graphics = sheet["graphics"];
+					for (qsizetype k = 0; graphics.present() && k < graphics.size(); ++k)
+					{
+						Graphic graphic;
+						const Id graphicId = graphics[k]["id"].id();
+						graphic.shape = readShape(graphics[k]);
+						graphic.shape.raw.remove(QStringLiteral("id"));	// the id belongs to the graphic
+						require(definition.addGraphic(sheetId, graphic, graphicId), graphics[k]["id"]);
 					}
 					definition.sheet(sheetId)->extra = extrasOf(sheet);
 				}
@@ -1325,10 +1387,14 @@ namespace CircuitSimulator
 				object["shapes"] = shapes;
 				break;
 			}
+			case SymbolShape::Type::Image:
+				object["points"] = writePointsF(shape.points);
+				object["resource"] = shape.resource;
+				break;
 			case SymbolShape::Type::Unknown:
 				break;
 			}
-			if (shape.type != SymbolShape::Type::Group)
+			if (shape.type != SymbolShape::Type::Group && shape.type != SymbolShape::Type::Image)
 			{
 				if (shape.stroke != QLatin1String("ink"))
 					object["stroke"] = shape.stroke;
@@ -1419,6 +1485,22 @@ namespace CircuitSimulator
 			for (const auto& [key, text] : map)
 				object[key] = text;
 			return object;
+		}
+
+		// T-099: rotation only when not 0; an unknown kind as read, with its id.
+		QJsonObject writeLabel(const Label& label)
+		{
+			if (label.kind == Label::Kind::Unknown)
+			{
+				QJsonObject object = label.raw;
+				object["id"] = qint64(label.id());
+				return object;
+			}
+			QJsonObject object{ { "id", qint64(label.id()) }, { "kind", nameOf(kLabelKinds, label.kind) }, { "name", label.name },
+								{ "x", label.position.x() }, { "y", label.position.y() } };
+			if (label.rotation != 0)
+				object["rotation"] = label.rotation;
+			return withExtras(object, label.extra);
 		}
 
 		// Every key but id and tag only when set (T-095).
@@ -1610,6 +1692,24 @@ namespace CircuitSimulator
 					for (const Wire* wire : sortedById(sheet->wires()))
 						wires.append(withExtras({ { "id", qint64(wire->id()) }, { "points", writePoints(wire->points) } }, wire->extra));
 					QJsonObject item{ { "id", qint64(sheet->id()) }, { "name", sheet->name }, { "instances", instances }, { "wires", wires } };
+					if (!sheet->labels().empty())	// T-099: absent in files without labels
+					{
+						QJsonArray labels;
+						for (const Label* label : sortedById(sheet->labels()))
+							labels.append(writeLabel(*label));
+						item["labels"] = labels;
+					}
+					if (!sheet->graphics().empty())	// in drawing order, not by id
+					{
+						QJsonArray graphics;
+						for (const Graphic& graphic : sheet->graphics())
+						{
+							QJsonObject shape = writeShape(graphic.shape);
+							shape["id"] = qint64(graphic.id());
+							graphics.append(shape);
+						}
+						item["graphics"] = graphics;
+					}
 					if (sheet->format != Sheet().format)
 						item["format"] = sheet->format;
 					if (!sheet->function.isEmpty())
@@ -1644,6 +1744,26 @@ namespace CircuitSimulator
 			}
 			return withExtras(object, definition.extra);
 		}
+	}
+
+	bool readShapeJson(const QJsonObject& json, SymbolShape& shape, Diagnostic& error)
+	{
+		try
+		{
+			QSet<QString> seen;
+			shape = readShape(Node{ json, QString(), &seen });
+			return true;
+		}
+		catch (const Refused& refused)
+		{
+			error = refused.diagnostic;
+			return false;
+		}
+	}
+
+	QJsonObject writeShapeJson(const SymbolShape& shape)
+	{
+		return writeShape(shape);
 	}
 
 	bool readProject(const QByteArray& json, Project& project, Diagnostic& error, int* migratedFrom)

@@ -1165,6 +1165,18 @@
         <translation>Die Leitung %1 hat keinen Punkt %2.</translation>
     </message>
     <message>
+        <source>A label needs a name.</source>
+        <translation>Ein Netzname braucht einen Namen.</translation>
+    </message>
+    <message>
+        <source>The graphic is not valid (at &quot;%1&quot;).</source>
+        <translation>Die Grafik ist ungültig (bei &quot;%1&quot;).</translation>
+    </message>
+    <message>
+        <source>The label %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
+        <translation>Der Netzname %1 hat die unbekannte Art &quot;%2&quot; und kann nicht bearbeitet werden.</translation>
+    </message>
+    <message>
         <source>The project has no file name yet; use Save As.</source>
         <translation>Das Projekt hat noch keinen Dateinamen; verwenden Sie Speichern unter.</translation>
     </message>
@@ -2985,6 +2997,46 @@
     <message>
         <source>Set Sheet Fields</source>
         <translation>Blattfelder setzen</translation>
+    </message>
+    <message>
+        <source>Places a net label, page reference or potential; labels of the same name connect their nets across the block&apos;s sheets.</source>
+        <translation>Platziert einen Netznamen, Unterbrechungspunkt oder ein Potenzial; gleichnamige verbinden ihre Netze über die Blätter des Blocks hinweg.</translation>
+    </message>
+    <message>
+        <source>Place Label</source>
+        <translation>Netzname platzieren</translation>
+    </message>
+    <message>
+        <source>Renames a label: it leaves the nets of its old name and joins those of the new one.</source>
+        <translation>Benennt einen Netznamen um: er verlässt die Netze des alten Namens und verbindet sich mit denen des neuen.</translation>
+    </message>
+    <message>
+        <source>Rename Label</source>
+        <translation>Netzname umbenennen</translation>
+    </message>
+    <message>
+        <source>Draws a line, rectangle, circle, arc, text or image on the sheet; it has no electrical meaning.</source>
+        <translation>Zeichnet eine Linie, ein Rechteck, einen Kreis, einen Bogen, einen Text oder ein Bild auf das Blatt; ohne elektrische Bedeutung.</translation>
+    </message>
+    <message>
+        <source>Add Graphic</source>
+        <translation>Grafik hinzufügen</translation>
+    </message>
+    <message>
+        <source>Replaces the drawing of a sheet graphic; an image nothing shows any more is removed.</source>
+        <translation>Ersetzt die Zeichnung einer Blattgrafik; ein Bild, das nichts mehr zeigt, wird entfernt.</translation>
+    </message>
+    <message>
+        <source>Change Graphic</source>
+        <translation>Grafik ändern</translation>
+    </message>
+    <message>
+        <source>Brings sheet graphics to the front or sends them to the back, or one step forward or backward.</source>
+        <translation>Bringt Blattgrafiken ganz nach vorne oder ganz nach hinten oder eine Ebene nach vorne oder hinten.</translation>
+    </message>
+    <message>
+        <source>Graphic Order</source>
+        <translation>Grafikreihenfolge</translation>
     </message>
 </context>
 <context>

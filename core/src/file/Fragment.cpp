@@ -3,6 +3,8 @@
 #include "file/Fragment.h"
 #include "file/ProjectFile.h"
 #include <algorithm>
+#include <cmath>
+#include <functional>
 
 namespace CircuitSimulator
 {
@@ -35,6 +37,8 @@ namespace CircuitSimulator
 		Id sheet = 0;
 		std::vector<const Instance*> instances;
 		std::vector<const Wire*> wires;
+		std::vector<const Label*> labels;
+		std::vector<const Graphic*> graphics;	// in drawing order
 		for (const Sheet& from : source->sheets())
 		{
 			for (const Instance& instance : from.instances())
@@ -43,7 +47,13 @@ namespace CircuitSimulator
 			for (const Wire& wire : from.wires())
 				if (listed(elements, wire.id()))
 					wires.push_back(&wire);
-			if (sheet == 0 && (!instances.empty() || !wires.empty()))
+			for (const Label& label : from.labels())
+				if (listed(elements, label.id()))
+					labels.push_back(&label);
+			for (const Graphic& graphic : from.graphics())
+				if (listed(elements, graphic.id()))
+					graphics.push_back(&graphic);
+			if (sheet == 0 && (!instances.empty() || !wires.empty() || !labels.empty() || !graphics.empty()))
 				sheet = root.addSheet(from.name, from.id());
 		}
 		if (sheet == 0)
@@ -62,6 +72,20 @@ namespace CircuitSimulator
 		}
 		for (const Wire* wire : wires)
 			root.addWire(sheet, *wire, wire->id());
+		for (const Label* label : labels)
+			root.addLabel(sheet, *label, label->id());
+		// Graphics with the resources their images show (T-099).
+		for (const Graphic* graphic : graphics)
+		{
+			root.addGraphic(sheet, *graphic, graphic->id());
+			for (const QString& id : imageResources(graphic->shape))
+			{
+				const auto has = [&id](const Resource& r) { return r.id == id; };
+				const auto from = std::find_if(source->resources.begin(), source->resources.end(), has);
+				if (from != source->resources.end() && std::none_of(root.resources.begin(), root.resources.end(), has))
+					root.resources.push_back(*from);
+			}
+		}
 		root.setNextId(source->nextId());
 		fragment.root = root.id();
 		fragment.addDefinition(root);
@@ -111,6 +135,19 @@ namespace CircuitSimulator
 		for (const Wire& wire : sheet->wires())
 			for (const QPoint& point : wire.points)
 				unite(point);
+		for (const Label& label : sheet->labels())
+			unite(label.position);
+		const std::function<void(const SymbolShape&)> uniteShape = [&](const SymbolShape& shape) {
+			const auto floored = [](const QPointF& p) { return QPoint(int(std::floor(p.x())), int(std::floor(p.y()))); };
+			for (const QPointF& point : shape.points)
+				unite(floored(point));
+			if (shape.type == SymbolShape::Type::Text || shape.type == SymbolShape::Type::Circle || shape.type == SymbolShape::Type::Arc)
+				unite(floored(shape.position));
+			for (const SymbolShape& child : shape.shapes)
+				uniteShape(child);
+		};
+		for (const Graphic& graphic : sheet->graphics())
+			uniteShape(graphic.shape);
 		return anchor;
 	}
 }

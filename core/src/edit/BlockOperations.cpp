@@ -76,7 +76,8 @@ namespace CircuitSimulator
 			return pins;
 		}
 
-		// The nets of one sheet of `block`.
+		// The nets of one sheet of `block`: each net of the block cut down to the pins and wires of that sheet (a net that
+		// labels join across sheets keeps only its part here).
 		std::vector<Net> sheetNets(const Project& project, const Definition& block, Id sheet)
 		{
 			std::set<Id> here;
@@ -88,11 +89,17 @@ namespace CircuitSimulator
 					here.insert(wire.id());
 			}
 			std::vector<Net> result;
-			for (Net& net : block.nets(project))
+			for (const Net& net : block.nets(project))
 			{
-				const Id first = !net.pins.empty() ? net.pins.front().instance : !net.wires.empty() ? net.wires.front() : 0;
-				if (here.count(first))
-					result.push_back(std::move(net));
+				Net part;
+				for (const PinRef& pin : net.pins)
+					if (here.count(pin.instance))
+						part.pins.push_back(pin);
+				for (Id wire : net.wires)
+					if (here.count(wire))
+						part.wires.push_back(wire);
+				if (!part.pins.empty() || !part.wires.empty())
+					result.push_back(std::move(part));
 			}
 			return result;
 		}

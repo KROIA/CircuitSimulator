@@ -21,6 +21,9 @@
 // Lock (T-085, 04 section 8, A17): a locked block's body (its sheets, devices and id counter) is written to the file as
 // one compressed base64 blob (`protected`); everything else stays readable. Compile sees the full body. Opening its
 // sheets is refused (edit.locked); block.lock and block.unlock change the flag.
+// Sheet content (T-099, D-045 Q7/Q9): besides instances and wires a sheet holds labels (net label, page reference,
+// potential; their point connects like a pin, same names join across the block's sheets in nets()) and graphics (one
+// symbol shape each, image included; drawing order = list order). Both are numbered from the definition's counter.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -283,6 +286,35 @@ namespace CircuitSimulator
 		std::vector<QPoint> points;	// polyline on the grid
 	};
 
+	// A named connection point on a sheet (01 Label, B3; T-099). Its point connects like a pin (rule 1): to a pin, a
+	// wire point or the inside of a wire segment there. Labels of a known kind with the same name join their nets
+	// within the block definition, across its sheets (Definition::nets(); D-045 Q9). The name is trimmed and
+	// case-sensitive; edits refuse an empty one (edit.badLabelName).
+	struct Label : Element
+	{
+		enum class Kind
+		{
+			Net,			// net label: joins the same-name nets of the block
+			PageReference,	// page reference: the same, drawn as a sheet-to-sheet arrow; ERC wants a partner (T-108)
+			Potential,		// global potential (PE, N, L1..L3): joins across the instance tree in compile (T-103)
+			Unknown			// kind this app does not know: `raw` is kept, the label connects nothing and stays put
+		};
+
+		QString name;
+		Kind kind = Kind::Net;
+		QPoint position;	// grid point that connects
+		int rotation = 0;	// degrees clockwise: 0, 90, 180, 270 (where the text goes)
+		QJsonObject raw;	// Unknown only: the label's JSON object as read, without its id
+	};
+
+	// Static drawing on a sheet (B7, D-045 Q7; T-099): one symbol shape (line, polyline, rect, circle, arc, text, group,
+	// image) in sheet grid units. No electrical meaning, no animation (rules are kept, not evaluated). The sheet's list
+	// is the drawing order (first = bottom).
+	struct Graphic : Element
+	{
+		SymbolShape shape;
+	};
+
 	class Instance : public Element
 	{
 	public:
@@ -338,11 +370,15 @@ namespace CircuitSimulator
 
 		const std::vector<Instance>& instances() const { return m_instances; }
 		const std::vector<Wire>& wires() const { return m_wires; }
+		const std::vector<Label>& labels() const { return m_labels; }
+		const std::vector<Graphic>& graphics() const { return m_graphics; }	// drawing order
 
 	private:
 		friend class Definition;
 		std::vector<Instance> m_instances;
 		std::vector<Wire> m_wires;
+		std::vector<Label> m_labels;
+		std::vector<Graphic> m_graphics;
 	};
 
 	// A note on one revision of a definition (04 section 6), shown by the update dialog.
@@ -375,11 +411,13 @@ namespace CircuitSimulator
 		bool operator==(const PinRef& other) const { return instance == other.instance && pin == other.pin; }
 	};
 
-	// Pins and wires joined by the drawing of one sheet. Derived, never stored (rule 2).
+	// Pins, wires and labels joined by the drawing of a block: by geometry on each sheet, and by label names across its
+	// sheets (T-099). Derived, never stored (rule 2).
 	struct Net
 	{
 		std::vector<PinRef> pins;
 		std::vector<Id> wires;
+		std::vector<Id> labels;
 	};
 
 	// A part (C++ behaviour, pins) or a block (sheets, devices). Refuses changes that break a hard invariant (rule 9).
@@ -467,7 +505,14 @@ namespace CircuitSimulator
 		// addWire and addInstance are refused on a sheet of an unknown kind.
 		// Refused when the instance carries a device that is not in this block.
 		Id addInstance(Id sheet, const Instance& instance, Id id = 0);
-		// Removes a sheet (with its content), an instance, a wire, or a device no instance is bound to.
+		// A label or graphic on a sheet (T-099); refused on a sheet of an unknown kind like addWire. A graphic goes on top
+		// (the end of the drawing order).
+		Id addLabel(Id sheet, const Label& label, Id id = 0);
+		Id addGraphic(Id sheet, const Graphic& graphic, Id id = 0);
+		// Puts the graphics of `sheet` into the drawing order `order` (first = bottom). Refused unless `order` lists
+		// every graphic of the sheet once.
+		bool setGraphicOrder(Id sheet, const std::vector<Id>& order);
+		// Removes a sheet (with its content), an instance, a wire, a label, a graphic, or a device no instance is bound to.
 		bool remove(Id id);
 		// Binds an instance to a device of this block; device 0 unbinds.
 		bool setDevice(Id instance, Id device);
@@ -483,14 +528,23 @@ namespace CircuitSimulator
 		const Device* device(Id id) const;
 		const Instance* instance(Id id) const;
 		const Wire* wire(Id id) const;
+		const Label* label(Id id) const;
+		const Graphic* graphic(Id id) const;
 		Sheet* sheet(Id id);
 		Device* device(Id id);
 		Instance* instance(Id id);
 		Wire* wire(Id id);
+		Label* label(Id id);
+		Graphic* graphic(Id id);
+		// The sheet holding the instance, wire, label or graphic `element`; nullptr when none does.
+		const Sheet* sheetOf(Id element) const;
 
-		// Connectivity (rule 1): the nets of every sheet, by union-find over pins and wires.
-		// Pins and wire points connect on the same grid point; a point inside a segment connects (T-junction);
-		// segments that only cross do not. Instances of missing definitions have no pins.
+		// Connectivity (rule 1): the nets of the block, by union-find over pins, wires and labels.
+		// On each sheet, pins, wire points and label points connect on the same grid point; a point inside a segment
+		// connects (T-junction); segments that only cross do not. Instances of missing definitions have no pins.
+		// Across the block's sheets, labels of a known kind with the same name join (T-099, D-045 Q9): net labels, page
+		// references and potentials share one name space here; potentials join beyond the block only in compile
+		// (T-103). Nets come in the order of their first item: sheet by sheet, pins, then wires, then labels.
 		std::vector<Net> nets(const Project& project) const;
 
 		// Terminal designations (02 section 6) of the pins of every instance bound to `device`.
@@ -539,6 +593,14 @@ namespace CircuitSimulator
 	// Default name of a new port of `direction` in `block`: IN<n>, OUT<n> or IO<n> with the lowest n no port of the
 	// block shows (D-042).
 	CIRCUIT_SIMULATOR_API QString freePortName(const Project& project, const Definition& block, const QString& direction);
+
+	// Whether something of `definition` shows the resource `resource`: the appearance image, an image shape of a symbol
+	// (groups included) or an image graphic of a sheet (T-099).
+	CIRCUIT_SIMULATOR_API bool usesResource(const Definition& definition, const QString& resource);
+	// The resources the image shapes of `shape` show: itself and those inside groups, in drawing order.
+	CIRCUIT_SIMULATOR_API std::vector<QString> imageResources(const SymbolShape& shape);
+	// Removes the resource `resource` of `definition` unless something still shows it (usesResource).
+	CIRCUIT_SIMULATOR_API void dropUnusedResource(Definition& definition, const QString& resource);
 
 	// A paper format name of a sheet (D-045 Q3): `none`, or A0 to A4 with `-portrait` or `-landscape`, e.g. "A3-landscape".
 	CIRCUIT_SIMULATOR_API bool isSheetFormat(const QString& name);
@@ -604,9 +666,18 @@ namespace CircuitSimulator
 			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra)
 				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra);
 	}
+	inline bool operator==(const Label& a, const Label& b)
+	{
+		return a.id() == b.id() && std::tie(a.name, a.kind, a.position, a.rotation, a.raw, a.extra) == std::tie(b.name, b.kind, b.position, b.rotation, b.raw, b.extra);
+	}
+	inline bool operator==(const Graphic& a, const Graphic& b)
+	{
+		return a.id() == b.id() && a.shape == b.shape && a.extra == b.extra;
+	}
 	inline bool operator==(const Sheet& a, const Sheet& b)
 	{
 		return a.id() == b.id() && a.name == b.name && a.kind == b.kind && a.raw == b.raw && a.instances() == b.instances() && a.wires() == b.wires()
+			&& a.labels() == b.labels() && a.graphics() == b.graphics()
 			&& std::tie(a.format, a.function, a.location, a.fields, a.extra) == std::tie(b.format, b.function, b.location, b.fields, b.extra);
 	}
 	inline bool operator==(const ChangeNote& a, const ChangeNote& b)

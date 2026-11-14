@@ -32,7 +32,8 @@ namespace CircuitSimulator
 			Binding,	// list of action sources: { kind: mouse|key|device, mode: hold|toggle, key }
 			Elements,	// list of elements of the current block (ids, or instance notation as for Element), or one of them
 			Point,		// one grid point: QPoint or [x, y]
-			Records		// list of objects (maps) with named fields, e.g. pin placements { port, side, offset }
+			Records,	// list of objects (maps) with named fields, e.g. pin placements { port, side, offset }
+			Record		// one object (map) with named fields, e.g. a shape { type, points } (T-099)
 		};
 
 		QString name;
@@ -196,7 +197,9 @@ namespace CircuitSimulator
 	// documented in its header), and edit.moveWireVertex of commands/WireCommands.cpp (T-093; documented in its
 	// header), and query.find of commands/FindCommands.cpp (T-087; documented in its header), and device.setArticle and
 	// device.setAspects of commands/DeviceCommands.cpp (T-095; documented in its header), and sheet.setFormat and
-	// sheet.setFields of commands/DocumentCommands.cpp (T-100; documented in its header).
+	// sheet.setFields of commands/DocumentCommands.cpp (T-100; documented in its header), and edit.placeLabel,
+	// edit.renameLabel, edit.addGraphic, edit.setGraphic and edit.setGraphicOrder of commands/SheetContentCommands.cpp
+	// (T-099; documented in its header).
 	CIRCUIT_SIMULATOR_API void addStandardCommands(CommandRegistry& registry);
 
 	// One stable line of text: "<severity> <code> (<arguments>) at <locations> t=<time>".

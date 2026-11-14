@@ -5,6 +5,7 @@
 #include "model/Project.h"
 #include <QRegularExpression>
 #include <atomic>
+#include <functional>
 #include <numeric>
 #include <set>
 #include <utility>
@@ -82,7 +83,7 @@ namespace CircuitSimulator
 
 	bool Definition::isUsed(Id id) const
 	{
-		return pin(id) || sheet(id) || device(id) || instance(id) || wire(id);
+		return pin(id) || sheet(id) || device(id) || sheetOf(id);
 	}
 
 	Id Definition::claim(Id id)
@@ -159,6 +160,44 @@ namespace CircuitSimulator
 		return id;
 	}
 
+	Id Definition::addLabel(Id sheetId, const Label& label, Id id)
+	{
+		Sheet* target = sheet(sheetId);
+		if (!target || target->kind != Sheet::Kind::Schematic || !(id = claim(id)))
+			return 0;
+		target->m_labels.push_back(label);
+		target->m_labels.back().m_id = id;
+		return id;
+	}
+
+	Id Definition::addGraphic(Id sheetId, const Graphic& graphic, Id id)
+	{
+		Sheet* target = sheet(sheetId);
+		if (!target || target->kind != Sheet::Kind::Schematic || !(id = claim(id)))
+			return 0;
+		target->m_graphics.push_back(graphic);
+		target->m_graphics.back().m_id = id;
+		return id;
+	}
+
+	bool Definition::setGraphicOrder(Id sheetId, const std::vector<Id>& order)
+	{
+		Sheet* target = sheet(sheetId);
+		if (!target || order.size() != target->m_graphics.size())
+			return false;
+		std::vector<Graphic> sorted;
+		sorted.reserve(order.size());
+		for (Id id : order)
+		{
+			const Graphic* found = findById(target->m_graphics, id);
+			if (!found || std::any_of(sorted.begin(), sorted.end(), [id](const Graphic& g) { return g.id() == id; }))
+				return false;
+			sorted.push_back(*found);
+		}
+		target->m_graphics = std::move(sorted);
+		return true;
+	}
+
 	bool Definition::remove(Id id)
 	{
 		if (id == 0)
@@ -167,7 +206,7 @@ namespace CircuitSimulator
 		if (eraseById(m_sheets, id))
 			return true;
 		for (Sheet& s : m_sheets)
-			if (eraseById(s.m_instances, id) || eraseById(s.m_wires, id))
+			if (eraseById(s.m_instances, id) || eraseById(s.m_wires, id) || eraseById(s.m_labels, id) || eraseById(s.m_graphics, id))
 				return true;
 		for (const Sheet& s : m_sheets)
 			for (const Instance& i : s.m_instances)
@@ -229,38 +268,121 @@ namespace CircuitSimulator
 		return const_cast<Wire*>(std::as_const(*this).wire(id));
 	}
 
+	const Label* Definition::label(Id id) const
+	{
+		for (const Sheet& s : m_sheets)
+			if (const Label* found = findById(s.m_labels, id))
+				return found;
+		return nullptr;
+	}
+
+	const Graphic* Definition::graphic(Id id) const
+	{
+		for (const Sheet& s : m_sheets)
+			if (const Graphic* found = findById(s.m_graphics, id))
+				return found;
+		return nullptr;
+	}
+
+	Label* Definition::label(Id id)
+	{
+		touch();
+		return const_cast<Label*>(std::as_const(*this).label(id));
+	}
+
+	Graphic* Definition::graphic(Id id)
+	{
+		touch();
+		return const_cast<Graphic*>(std::as_const(*this).graphic(id));
+	}
+
+	const Sheet* Definition::sheetOf(Id element) const
+	{
+		if (element == 0)
+			return nullptr;
+		for (const Sheet& s : m_sheets)
+			if (findById(s.m_instances, element) || findById(s.m_wires, element) || findById(s.m_labels, element) || findById(s.m_graphics, element))
+				return &s;
+		return nullptr;
+	}
+
+	bool usesResource(const Definition& definition, const QString& resource)
+	{
+		if (resource.isEmpty())
+			return false;
+		if (definition.appearance.image == resource)
+			return true;
+		const std::function<bool(const std::vector<SymbolShape>&)> inShapes = [&](const std::vector<SymbolShape>& shapes) {
+			return std::any_of(shapes.begin(), shapes.end(), [&](const SymbolShape& shape) {
+				return (shape.type == SymbolShape::Type::Image && shape.resource == resource) || inShapes(shape.shapes);
+			});
+		};
+		for (const auto& [standard, symbol] : definition.symbols)
+			if (inShapes(symbol.shapes))
+				return true;
+		for (const Sheet& s : definition.sheets())
+			for (const Graphic& g : s.graphics())
+				if (inShapes({ g.shape }))
+					return true;
+		return false;
+	}
+
+	std::vector<QString> imageResources(const SymbolShape& shape)
+	{
+		std::vector<QString> resources;
+		if (shape.type == SymbolShape::Type::Image && !shape.resource.isEmpty())
+			resources.push_back(shape.resource);
+		for (const SymbolShape& child : shape.shapes)
+			for (const QString& resource : imageResources(child))
+				resources.push_back(resource);
+		return resources;
+	}
+
+	void dropUnusedResource(Definition& definition, const QString& resource)
+	{
+		if (resource.isEmpty() || usesResource(definition, resource))
+			return;
+		std::vector<Resource>& resources = definition.resources;
+		resources.erase(std::remove_if(resources.begin(), resources.end(), [&resource](const Resource& r) { return r.id == resource; }), resources.end());
+	}
+
 	std::vector<Net> Definition::nets(const Project& project) const
 	{
 		CS_MODEL_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
-		std::vector<Net> result;
+		// Items of the whole block, sheet by sheet: the pins of its instances, then its wires, then its labels.
+		// Union-find over item indexes.
+		enum class ItemKind
+		{
+			Pin,
+			Wire,
+			Label
+		};
+		struct Item
+		{
+			ItemKind kind;
+			PinRef pin;		// Pin
+			Id id = 0;		// Wire, Label
+		};
+		std::vector<Item> items;
+		std::vector<std::size_t> parent;
+		auto find = [&parent](std::size_t item)
+		{
+			while (parent[item] != item)
+				item = parent[item] = parent[parent[item]];
+			return item;
+		};
+		auto unite = [&](std::size_t a, std::size_t b) { parent[find(a)] = find(b); };
+		auto add = [&](const Item& item)
+		{
+			items.push_back(item);
+			parent.push_back(parent.size());
+			return items.size() - 1;
+		};
+		std::map<QString, std::size_t> labelOfName;	// first label item of each name
+
 		for (const Sheet& s : m_sheets)
 		{
-			// Items: the pins of all instances, then the wires. Union-find over item indexes.
-			std::vector<PinRef> pins;
-			std::vector<QPoint> pinPoints;
-			for (const Instance& i : s.instances())
-			{
-				if (const Definition* definition = project.definition(i.definition))
-				{
-					for (const PinDecl& p : pinsOf(project, *definition))
-					{
-						pins.push_back({ i.id(), p.id() });
-						pinPoints.push_back(i.pinPosition(p));
-					}
-				}
-			}
-			const std::vector<Wire>& wires = s.wires();
-			std::vector<std::size_t> parent(pins.size() + wires.size());
-			std::iota(parent.begin(), parent.end(), std::size_t(0));
-			auto find = [&parent](std::size_t item)
-			{
-				while (parent[item] != item)
-					item = parent[item] = parent[parent[item]];
-				return item;
-			};
-			auto unite = [&](std::size_t a, std::size_t b) { parent[find(a)] = find(b); };
-
-			// Everything on the same grid point connects.
+			// Everything on the same grid point of this sheet connects.
 			std::map<std::pair<int, int>, std::size_t> atPoint;
 			auto place = [&](const QPoint& point, std::size_t item)
 			{
@@ -268,35 +390,61 @@ namespace CircuitSimulator
 				if (!isNew)
 					unite(it->second, item);
 			};
-			for (std::size_t p = 0; p < pins.size(); ++p)
-				place(pinPoints[p], p);
-			for (std::size_t w = 0; w < wires.size(); ++w)
-				for (const QPoint& point : wires[w].points)
-					place(point, pins.size() + w);
+			for (const Instance& i : s.instances())
+				if (const Definition* definition = project.definition(i.definition))
+					for (const PinDecl& p : pinsOf(project, *definition))
+						place(i.pinPosition(p), add({ ItemKind::Pin, { i.id(), p.id() }, 0 }));
+			std::vector<std::pair<std::size_t, const Wire*>> wires;
+			for (const Wire& w : s.wires())
+			{
+				const std::size_t item = add({ ItemKind::Wire, {}, w.id() });
+				wires.emplace_back(item, &w);
+				for (const QPoint& point : w.points)
+					place(point, item);
+			}
+			for (const Label& l : s.labels())
+			{
+				const std::size_t item = add({ ItemKind::Label, {}, l.id() });
+				if (l.kind == Label::Kind::Unknown)
+					continue;	// connects nothing
+				place(l.position, item);
+				const auto [it, isNew] = labelOfName.emplace(l.name.trimmed(), item);
+				if (!isNew)
+					unite(it->second, item);
+			}
 
-			// A pin or wire point inside a segment connects to that wire (T-junction).
+			// A pin, wire point or label point inside a segment connects to that wire (T-junction).
 			// Segments that only cross share no such point and stay apart.
 			// ponytail: every point against every segment, O(points x segments); a spatial index if sheets get large.
-			for (std::size_t w = 0; w < wires.size(); ++w)
+			for (const auto& [wireItem, wire] : wires)
 			{
-				const std::vector<QPoint>& points = wires[w].points;
+				const std::vector<QPoint>& points = wire->points;
 				for (std::size_t k = 1; k < points.size(); ++k)
 					for (const auto& [key, item] : atPoint)
 						if (onSegment(QPoint(key.first, key.second), points[k - 1], points[k]))
-							unite(item, pins.size() + w);
+							unite(item, wireItem);
 			}
+		}
 
-			std::map<std::size_t, std::size_t> netOfRoot;
-			for (std::size_t item = 0; item < parent.size(); ++item)
+		std::vector<Net> result;
+		std::map<std::size_t, std::size_t> netOfRoot;
+		for (std::size_t item = 0; item < items.size(); ++item)
+		{
+			const auto [it, isNew] = netOfRoot.emplace(find(item), result.size());
+			if (isNew)
+				result.emplace_back();
+			Net& net = result[it->second];
+			switch (items[item].kind)
 			{
-				const auto [it, isNew] = netOfRoot.emplace(find(item), result.size());
-				if (isNew)
-					result.emplace_back();
-				Net& net = result[it->second];
-				if (item < pins.size())
-					net.pins.push_back(pins[item]);
-				else
-					net.wires.push_back(wires[item - pins.size()].id());
+			case ItemKind::Pin:
+				net.pins.push_back(items[item].pin);
+				break;
+			case ItemKind::Wire:
+				net.wires.push_back(items[item].id);
+				break;
+			case ItemKind::Label:
+				net.labels.push_back(items[item].id);
+				break;
 			}
 		}
 		return result;

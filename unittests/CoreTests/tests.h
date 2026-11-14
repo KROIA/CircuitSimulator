@@ -58,3 +58,4 @@
 #include "tests/TST_benchGenerators.h"
 #include "tests/TST_formatVersion2.h"
 #include "tests/TST_sheetFormat.h"
+#include "tests/TST_sheetContent.h"

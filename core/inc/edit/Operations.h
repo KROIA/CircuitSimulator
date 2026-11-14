@@ -29,26 +29,31 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition);
 
 	// Pastes a clipboard fragment (file/Fragment.h: its root block's first sheet) into `sheet`, every point shifted
-	// by `offset`; returns the new ids, instances first, then wires. Definitions the fragment places that the project
+	// by `offset`; returns the new ids, instances first, then wires, labels and graphics (T-099). Definitions the fragment places that the project
 	// lacks are embedded from it (an instance of a definition neither has stays a placeholder). Each device of the
 	// fragment becomes a new device of the block with its tag; a tag the block uses already gets the next free number
 	// of its letters (K1 -> the lowest free K<n>), and the instances pasted with it stay bound to it (D-039 Q9). Only
 	// a device whose pasted instances are all followers (their definition has no tag letter: contacts) binds to the
 	// block's device of the same tag instead, as in the web app. Pasted pins split the block's wires as placing does.
-	// Refused for a fragment without instances and wires (edit.noElements), a missing sheet (edit.unknownElement) and
+	// An image graphic shows the block's resource of the same id when it has the same type and bytes, else a copy of
+	// the fragment's resource (under the lowest free "image<n>" when the id is taken).
+	// Refused for an empty fragment (edit.noElements), a missing sheet (edit.unknownElement) and
 	// a wire that addWire refuses.
 	CIRCUIT_SIMULATOR_API std::vector<Id> pasteFragment(Transaction& transaction, const QUuid& block, Id sheet, const Project& fragment,
 														const QPoint& offset);
 
-	// Move, rotate and mirror act on instances and wires of the block (B2), per sheet:
+	// Move, rotate and mirror act on instances, wires, labels and graphics of the block (B2), per sheet:
 	//   - a wire in the list, or one whose ends all sit on moved pins or moved wires, moves as a whole;
 	//   - an end of any other wire that sits on a moved pin or wire follows it; a bend keeps the wire orthogonal;
 	//   - a wire that a moved pin lands inside is split there, as on placing.
 	// Rotate and mirror turn about the origin of the sheet's listed instance with the lowest id (no instance: the
 	// first point of the listed wire with the lowest id); that point stays, so four quarter turns or two mirrors give
 	// the elements back. Rotation is clockwise in 90 degree steps (negative: counter-clockwise); mirror flips x.
-	// Instance texts keep their offsets. Refused for an empty list (edit.noElements) and for an id that is not an
-	// instance or wire (edit.notMovable, the id).
+	// Instance texts keep their offsets. A label point connects like a pin (wire ends on it follow it); its rotation
+	// turns and mirrors along. A graphic's points move; arcs and texts turn with them, an image stays upright (T-099).
+	// The pivot without instances and wires is the lowest-id label's point, else the lowest-id graphic's first point.
+	// Refused for an empty list (edit.noElements) and for an id that is not an instance, wire, label or graphic, or a
+	// label of an unknown kind (edit.notMovable, the id).
 	CIRCUIT_SIMULATOR_API bool moveElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QPoint& offset);
 	CIRCUIT_SIMULATOR_API bool rotateElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, int steps);
 	CIRCUIT_SIMULATOR_API bool mirrorElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements);
@@ -69,8 +74,9 @@ namespace CircuitSimulator
 	// segment that is neither horizontal nor vertical (edit.wireNotOrthogonal, its x1, y1, x2, y2) (D-037).
 	CIRCUIT_SIMULATOR_API Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire);
 
-	// Deletes a sheet (with its content), an instance, a wire or a device. A device that instances are bound to
-	// unbinds them first (D-032); ERC then reports them. Refused (edit.unknownElement) for an id the block lacks.
+	// Deletes a sheet (with its content), an instance, a wire, a label, a graphic or a device. A device that instances
+	// are bound to unbinds them first (D-032); ERC then reports them. An image resource that nothing shows any more
+	// goes with its graphic (dropUnusedResource). Refused (edit.unknownElement) for an id the block lacks.
 	CIRCUIT_SIMULATOR_API bool deleteElement(Transaction& transaction, const QUuid& block, Id element);
 	// Deletes each element as above. Refused for an empty list (edit.noElements) or when one delete is refused.
 	CIRCUIT_SIMULATOR_API bool deleteElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements);

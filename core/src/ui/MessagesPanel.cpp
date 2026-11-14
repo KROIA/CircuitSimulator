@@ -114,6 +114,9 @@ namespace CircuitSimulator
 			{ "edit.wireTooShort", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A wire needs at least two points.") },
 			{ "edit.wireVertexOnPin", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Point %2 of wire %1 sits on a pin; move the part instead.") },
 			{ "edit.badWireVertex", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Wire %1 has no point %2.") },
+			{ "edit.badLabelName", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A label needs a name.") },	// T-099
+			{ "edit.badShape", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The graphic is not valid (at \"%1\").") },
+			{ "edit.unsupportedLabel", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The label %1 is of the unknown kind \"%2\" and cannot be edited.") },
 			{ "file.noPath", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The project has no file name yet; use Save As.") },
 			{ "file.notImage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an image.") },
 			{ "file.tooLarge", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is too large (the limit is %2).") },

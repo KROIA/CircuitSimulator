@@ -69,7 +69,7 @@ private:
 			ids.append(info.id);
 		// Stable names: the GUI, ScriptHost and the LLM bind to them.
 		TEST_COMPARE(ids.join(' '), QString("block.dissolve block.fromSelection block.lock block.new block.removeParameterValue block.rename block.setAppearance block.setImage block.setParameters block.unlock bus.define bus.delete bus.edit definition.delete definition.makeLocal device.setArticle device.setAspects "
-											"edit.addWire edit.bindDevice edit.copy edit.cut edit.delete edit.duplicate edit.mirror edit.move edit.moveWireVertex edit.paste edit.place edit.rotate edit.setActionBinding edit.setParameter "
+											"edit.addGraphic edit.addWire edit.bindDevice edit.copy edit.cut edit.delete edit.duplicate edit.mirror edit.move edit.moveWireVertex edit.paste edit.place edit.placeLabel edit.renameLabel edit.rotate edit.setActionBinding edit.setGraphic edit.setGraphicOrder edit.setParameter "
 											"edit.setTag edit.setTerminal edit.unbind erc.run file.close file.new file.open file.save file.saveAs file.updateDefinitions library.export library.update project.setProperties "
 											"project.setSettings "
 											"query.definitions query.devices query.diagnostics query.find query.libraryDefinitions query.outdatedDefinitions query.parameters query.parts query.project query.sheets query.signal query.speed query.whereUsed "
