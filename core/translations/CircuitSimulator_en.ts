@@ -1868,6 +1868,65 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::Reports</name>
+    <message>
+        <source>BOM</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quantity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manufacturer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Order number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Net</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From location</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To location</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
         <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
@@ -3036,6 +3095,30 @@
     </message>
     <message>
         <source>Graphic Order</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The bill of materials of the project: quantity, device tags, part, manufacturer, order number, description.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bill of Materials</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The wire list of the project: per block, each connection from pin to pin with its net name and locations.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire List</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes the bill of materials or the wire list as a CSV or Excel file; the format comes from the file extension.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Report</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

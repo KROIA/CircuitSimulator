@@ -1,6 +1,7 @@
 // @file main.cpp
 // @brief CircuitSimCli: command-line front end of the library (runs without a window). Parses the arguments and
-// hands them to runCli, which works through registry commands only. `--bench` measures compile, solve and step
+// hands them to runCli, which works through registry commands only (`--export-report <kind> <file>` writes the BOM or
+// wire list instead of simulating, T-105). `--bench` measures compile, solve and step
 // times instead (T-021; `--generate-nested` a block hierarchy against the flat ladder, T-089), `--bench-render` frame
 // times of the sheet renderer (T-030; `--instance` the view of a block instance, T-089), `--bench-edit` the cost of
 // busNets() and block.fromSelection (T-089); `--profile` writes an easy_profiler capture of any run (profile build only).
@@ -379,6 +380,19 @@ int main(int argc, char* argv[])
 	const QString watch = value(arguments, "signals");
 	if (!watch.isEmpty())
 		options.watch = watch.split(',');
+	// --export-report <kind> <file> takes two values; the parser keeps one per argument, so they are read here (T-105).
+	const QStringList words = QCoreApplication::arguments();
+	const qsizetype report = words.indexOf(QStringLiteral("--export-report"));
+	if (report >= 0)
+	{
+		if (report + 2 >= words.size())
+		{
+			std::cerr << "--export-report needs <kind> <file>\n";
+			return 1;
+		}
+		options.reportKind = words.at(report + 1);
+		options.reportFile = words.at(report + 2);
+	}
 	const int rungs = value(arguments, "generate").toInt();
 	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
@@ -387,6 +401,7 @@ int main(int argc, char* argv[])
 	if (options.project.isEmpty() && !generatedRun)
 	{
 		std::cerr << "Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--profile <out.prof>]\n"
+					 "       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
 					 "       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance]) [--frames <n>] [--image <png>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"

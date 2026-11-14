@@ -10,6 +10,7 @@
 #include "FindCommands.h"
 #include "LibraryCommands.h"
 #include "ParameterValueCommands.h"
+#include "ReportCommands.h"
 #include "SheetContentCommands.h"
 #include "WireCommands.h"
 #include "commands/CommandRegistry.h"
@@ -1209,5 +1210,6 @@ namespace CircuitSimulator
 		addDeviceCommands(registry);
 		addDocumentCommands(registry);
 		addSheetContentCommands(registry);
+		addReportCommands(registry);
 	}
 }

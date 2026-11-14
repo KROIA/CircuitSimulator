@@ -85,6 +85,14 @@ namespace CircuitSimulator
 		if (!run(QStringLiteral("file.open"), { { QStringLiteral("path"), options.project } }).ok)
 			return finish(false);
 
+		if (!options.reportKind.isEmpty())
+		{
+			const CommandResult exported = run(QStringLiteral("report.export"), { { QStringLiteral("kind"), options.reportKind }, { QStringLiteral("file"), options.reportFile } });
+			if (exported.ok)
+				out << "report " << options.reportKind << ' ' << exported.data.toInt() << " rows " << options.reportFile << '\n';
+			return finish(exported.ok);
+		}
+
 		std::vector<QVariantMap> stimuli;
 		std::vector<Expectation> expectations;
 		if (!options.stimuli.isEmpty())

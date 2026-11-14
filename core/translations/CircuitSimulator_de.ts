@@ -1868,6 +1868,65 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::Reports</name>
+    <message>
+        <source>BOM</source>
+        <translation>Stückliste</translation>
+    </message>
+    <message>
+        <source>Quantity</source>
+        <translation>Menge</translation>
+    </message>
+    <message>
+        <source>Device tags</source>
+        <translation>Betriebsmittelkennzeichen (BMK)</translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation>Bauteil</translation>
+    </message>
+    <message>
+        <source>Manufacturer</source>
+        <translation>Hersteller</translation>
+    </message>
+    <message>
+        <source>Order number</source>
+        <translation>Bestellnummer</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>Wire list</source>
+        <translation>Verbindungsliste</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Net</source>
+        <translation>Netz</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Von</translation>
+    </message>
+    <message>
+        <source>From location</source>
+        <translation>Ort von</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Nach</translation>
+    </message>
+    <message>
+        <source>To location</source>
+        <translation>Ort nach</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
         <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
@@ -3037,6 +3096,30 @@
     <message>
         <source>Graphic Order</source>
         <translation>Grafikreihenfolge</translation>
+    </message>
+    <message>
+        <source>The bill of materials of the project: quantity, device tags, part, manufacturer, order number, description.</source>
+        <translation>Die Stückliste des Projekts: Menge, Betriebsmittelkennzeichen (BMK), Bauteil, Hersteller, Bestellnummer, Beschreibung.</translation>
+    </message>
+    <message>
+        <source>Bill of Materials</source>
+        <translation>Stückliste</translation>
+    </message>
+    <message>
+        <source>The wire list of the project: per block, each connection from pin to pin with its net name and locations.</source>
+        <translation>Die Verbindungsliste des Projekts: je Block jede Verbindung von Anschluss zu Anschluss mit Netzname und Orten.</translation>
+    </message>
+    <message>
+        <source>Wire List</source>
+        <translation>Verbindungsliste</translation>
+    </message>
+    <message>
+        <source>Writes the bill of materials or the wire list as a CSV or Excel file; the format comes from the file extension.</source>
+        <translation>Schreibt die Stückliste oder die Verbindungsliste als CSV- oder Excel-Datei; das Format ergibt sich aus der Dateiendung.</translation>
+    </message>
+    <message>
+        <source>Export Report</source>
+        <translation>Bericht exportieren</translation>
     </message>
 </context>
 <context>

@@ -13,5 +13,6 @@
 #include "model/Keys.h"
 #include "model/Project.h"
 #include "model/Quantity.h"
+#include "model/Reports.h"
 #include "model/SheetFormat.h"
 #include "model/Symbol.h"
