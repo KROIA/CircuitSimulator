@@ -1145,6 +1145,34 @@
         <translation>Das Bild %1 existiert nicht.</translation>
     </message>
     <message>
+        <source>The symbol is not valid at %1.</source>
+        <translation>Das Symbol ist bei %1 ungültig.</translation>
+    </message>
+    <message>
+        <source>A part with the behaviour %1 cannot have %2 pins (allowed: %3).</source>
+        <translation>Ein Bauteil mit dem Verhalten %1 kann nicht %2 Anschlüsse haben (erlaubt: %3).</translation>
+    </message>
+    <message>
+        <source>The behaviour %2 has no parameter %1 of this kind.</source>
+        <translation>Das Verhalten %2 hat keinen Parameter %1 dieser Art.</translation>
+    </message>
+    <message>
+        <source>The behaviour %2 has no action %1, or it is listed twice.</source>
+        <translation>Das Verhalten %2 hat keine Aktion %1, oder sie ist doppelt aufgeführt.</translation>
+    </message>
+    <message>
+        <source>There is no behaviour %1 a part can be built on.</source>
+        <translation>Es gibt kein Verhalten %1, auf dem ein Bauteil aufbauen kann.</translation>
+    </message>
+    <message>
+        <source>%1 is not a part.</source>
+        <translation>%1 ist kein Bauteil.</translation>
+    </message>
+    <message>
+        <source>%1 is neither a signal of the behaviour nor an action of the part, so it cannot drive the device.</source>
+        <translation>%1 ist weder ein Signal des Verhaltens noch eine Aktion des Bauteils und kann das Betriebsmittel daher nicht ansteuern.</translation>
+    </message>
+    <message>
         <source>The sheet %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
         <translation>Das Blatt %1 hat die unbekannte Art &quot;%2&quot; und kann nicht bearbeitet werden.</translation>
     </message>
@@ -3188,6 +3216,62 @@
     <message>
         <source>Fit Page</source>
         <translation>Seite einpassen</translation>
+    </message>
+    <message>
+        <source>Creates a new part from a behaviour or as a copy of a part; it is listed under This project.</source>
+        <translation>Legt ein neues Bauteil aus einem Verhalten oder als Kopie eines Bauteils an; es erscheint unter Dieses Projekt.</translation>
+    </message>
+    <message>
+        <source>New Part</source>
+        <translation>Neues Bauteil</translation>
+    </message>
+    <message>
+        <source>Replaces the symbol of a part or block for one standard; without a symbol it removes it.</source>
+        <translation>Ersetzt das Symbol eines Bauteils oder Blocks für eine Norm; ohne Symbol wird es entfernt.</translation>
+    </message>
+    <message>
+        <source>Set Symbol</source>
+        <translation>Symbol festlegen</translation>
+    </message>
+    <message>
+        <source>Replaces the pins of a part; pins keep their ids and wires on moved pins follow.</source>
+        <translation>Ersetzt die Anschlüsse eines Bauteils; Anschlüsse behalten ihre IDs, Leitungen an verschobenen Anschlüssen folgen.</translation>
+    </message>
+    <message>
+        <source>Set Pins</source>
+        <translation>Anschlüsse festlegen</translation>
+    </message>
+    <message>
+        <source>Declares, edits, reorders and removes the parameters of a part or block in one step.</source>
+        <translation>Deklariert, ändert, ordnet und entfernt die Parameter eines Bauteils oder Blocks in einem Schritt.</translation>
+    </message>
+    <message>
+        <source>Definition Parameters</source>
+        <translation>Definitionsparameter</translation>
+    </message>
+    <message>
+        <source>Replaces the actions of a part: labels, default bindings, required flags and exposure.</source>
+        <translation>Ersetzt die Aktionen eines Bauteils: Beschriftungen, Standardzuordnungen, Pflichtangaben und Sichtbarkeit.</translation>
+    </message>
+    <message>
+        <source>Part Actions</source>
+        <translation>Bauteilaktionen</translation>
+    </message>
+    <message>
+        <source>Changes the name, description, category, tag letter or drive of a definition.</source>
+        <translation>Ändert Name, Beschreibung, Kategorie, Kennbuchstaben oder Ansteuerung einer Definition.</translation>
+    </message>
+    <message>
+        <source>Definition Info</source>
+        <translation>Definitionsangaben</translation>
+    </message>
+    <message>
+        <source>Lists the behaviours a part can be built on: pin rule, parameters, actions and signals.</source>
+        <translation>Listet die Verhalten, auf denen ein Bauteil aufbauen kann: Anschlussregel, Parameter, Aktionen und Signale.</translation>
+    </message>
+    <message>
+        <source>List Behaviours</source>
+        <translation>Verhalten auflisten</translation>
     </message>
 </context>
 <context>

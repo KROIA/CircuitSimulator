@@ -11,6 +11,7 @@
 #include "LibraryCommands.h"
 #include "ParameterValueCommands.h"
 #include "ReportCommands.h"
+#include "PartCommands.h"
 #include "SheetContentCommands.h"
 #include "WireCommands.h"
 #include "commands/CommandRegistry.h"
@@ -1211,5 +1212,6 @@ namespace CircuitSimulator
 		addDocumentCommands(registry);
 		addSheetContentCommands(registry);
 		addReportCommands(registry);
+		addPartCommands(registry);
 	}
 }

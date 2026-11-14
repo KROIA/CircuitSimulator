@@ -106,6 +106,26 @@ namespace CircuitSimulator
 		return id;
 	}
 
+	bool Definition::setPins(const std::vector<std::pair<Id, PinDecl>>& pins)
+	{
+		if (m_kind != Kind::Part)
+			return false;
+		std::set<Id> listed;
+		for (const auto& [id, pin] : pins)
+			if (id != 0 && (!this->pin(id) || !listed.insert(id).second))
+				return false;
+		std::vector<PinDecl> replaced;
+		replaced.reserve(pins.size());
+		for (const auto& [id, pin] : pins)
+		{
+			replaced.push_back(pin);
+			replaced.back().m_id = id != 0 ? id : m_nextId++;
+		}
+		m_pins = std::move(replaced);
+		touch();
+		return true;
+	}
+
 	Id Definition::addSheet(const QString& name, Id id)
 	{
 		if (m_kind != Kind::Block || !(id = claim(id)))

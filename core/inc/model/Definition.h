@@ -498,6 +498,11 @@ namespace CircuitSimulator
 		// The add functions return the new id, or 0 when the change is refused.
 		// `id` 0 takes the next number; any other id must not be in use in this definition.
 		Id addPin(const PinDecl& pin, Id id = 0);			// part only
+		// Replaces the pins of a part (T-106) with `pins` in that order: (id, pin) where id names one of its pins (that
+		// pin keeps its id) or is 0 (a new pin, numbered from the counter in list order). Pins left out are removed.
+		// Refused (false, nothing changed) for a block or unknown kind, an id that is no pin of the part or one listed
+		// twice.
+		bool setPins(const std::vector<std::pair<Id, PinDecl>>& pins);
 		Id addSheet(const QString& name, Id id = 0);		// block only
 		Id addDevice(const QString& tag, Id id = 0);		// block only
 		Id addDevice(const Device& device, Id id = 0);		// block only; a copy of everything but the id
@@ -543,8 +548,8 @@ namespace CircuitSimulator
 		// On each sheet, pins, wire points and label points connect on the same grid point; a point inside a segment
 		// connects (T-junction); segments that only cross do not. Instances of missing definitions have no pins.
 		// Across the block's sheets, labels of a known kind with the same name join (T-099, D-045 Q9): net labels, page
-		// references and potentials share one name space here; potentials join beyond the block only in compile
-		// (T-103). Nets come in the order of their first item: sheet by sheet, pins, then wires, then labels.
+		// references and potentials share one name space here; potentials join across the instance tree in
+		// compile (Compile.cpp, 03 section 2d). Nets come in the order of their first item: sheet by sheet, pins, then wires, then labels.
 		std::vector<Net> nets(const Project& project) const;
 
 		// Terminal designations (02 section 6) of the pins of every instance bound to `device`.

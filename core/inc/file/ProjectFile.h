@@ -47,6 +47,10 @@ namespace CircuitSimulator
 	// of an unknown type reads as SymbolShape::Type::Unknown with its raw JSON.
 	CIRCUIT_SIMULATOR_API bool readShapeJson(const QJsonObject& json, SymbolShape& shape, Diagnostic& error);
 	CIRCUIT_SIMULATOR_API QJsonObject writeShapeJson(const SymbolShape& shape);
+	// One symbol (bounds, shapes, texts) as the file stores it under a standard of `symbols` (T-106); the shapes read
+	// as readShapeJson reads them. Refusals as readShapeJson, with the JSON pointer inside `json` ("/shapes/2/points").
+	CIRCUIT_SIMULATOR_API bool readSymbolJson(const QJsonObject& json, Symbol& symbol, Diagnostic& error);
+	CIRCUIT_SIMULATOR_API QJsonObject writeSymbolJson(const Symbol& symbol);
 
 	// readProject of the file; a project without an id gets a new one (it stays once the project is saved).
 	CIRCUIT_SIMULATOR_API bool loadProject(const QString& path, Project& project, Diagnostic& error, int* migratedFrom = nullptr);

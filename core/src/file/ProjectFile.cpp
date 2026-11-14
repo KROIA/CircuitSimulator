@@ -1422,30 +1422,33 @@ namespace CircuitSimulator
 			return withExtras(object, shape.extra);
 		}
 
+		QJsonObject writeSymbol(const Symbol& symbol)
+		{
+			QJsonArray shapes;
+			for (const SymbolShape& shape : symbol.shapes)
+				shapes.append(writeShape(shape));
+			QJsonArray texts;
+			for (const SymbolText& text : symbol.texts)
+			{
+				QJsonObject item{ { "key", text.key }, { "text", text.text }, { "at", writePointF(text.position) } };
+				if (text.anchor != TextAnchor::Center)
+					item["anchor"] = nameOf(kAnchors, text.anchor);
+				if (text.size != 0.0)
+					item["size"] = text.size;
+				texts.append(withExtras(item, text.extra));
+			}
+			const QRectF& b = symbol.bounds;
+			return withExtras({ { "bounds", withExtras({ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } }, symbol.boundsExtra) },
+								{ "shapes", shapes },
+								{ "texts", texts } },
+							  symbol.extra);
+		}
+
 		QJsonObject writeSymbols(const Symbols& symbols)
 		{
 			QJsonObject object;
 			for (const auto& [standard, symbol] : symbols)
-			{
-				QJsonArray shapes;
-				for (const SymbolShape& shape : symbol.shapes)
-					shapes.append(writeShape(shape));
-				QJsonArray texts;
-				for (const SymbolText& text : symbol.texts)
-				{
-					QJsonObject item{ { "key", text.key }, { "text", text.text }, { "at", writePointF(text.position) } };
-					if (text.anchor != TextAnchor::Center)
-						item["anchor"] = nameOf(kAnchors, text.anchor);
-					if (text.size != 0.0)
-						item["size"] = text.size;
-					texts.append(withExtras(item, text.extra));
-				}
-				const QRectF& b = symbol.bounds;
-				object[standard] = withExtras({ { "bounds", withExtras({ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } }, symbol.boundsExtra) },
-												{ "shapes", shapes },
-												{ "texts", texts } },
-											  symbol.extra);
-			}
+				object[standard] = writeSymbol(symbol);
 			return object;
 		}
 
@@ -1766,6 +1769,26 @@ namespace CircuitSimulator
 	QJsonObject writeShapeJson(const SymbolShape& shape)
 	{
 		return writeShape(shape);
+	}
+
+	bool readSymbolJson(const QJsonObject& json, Symbol& symbol, Diagnostic& error)
+	{
+		try
+		{
+			QSet<QString> seen;
+			symbol = readSymbol(Node{ json, QString(), &seen });
+			return true;
+		}
+		catch (const Refused& refused)
+		{
+			error = refused.diagnostic;
+			return false;
+		}
+	}
+
+	QJsonObject writeSymbolJson(const Symbol& symbol)
+	{
+		return writeSymbol(symbol);
 	}
 
 	bool readProject(const QByteArray& json, Project& project, Diagnostic& error, int* migratedFrom)

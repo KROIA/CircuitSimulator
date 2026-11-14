@@ -4,6 +4,7 @@
 #pragma once
 
 #include "commands/CommandRegistry.h"
+#include <optional>
 
 namespace CircuitSimulator
 {
@@ -36,4 +37,14 @@ namespace CircuitSimulator
 	// parameters). query.parameters: an instance that names nothing is command.badArgument (query.parameters,
 	// instance); an instance of a missing definition gives edit.unknownDefinition (its id).
 	void addBlockParameterCommands(CommandRegistry& registry);
+
+	// One parameter record as block.setParameters reads it, on top of `decl` (the definition's declaration of the key,
+	// or the one a new key starts from; `isNew`: a default of the type when the record has none). Shared with
+	// definition.setParameters (T-106). nullopt with `error` set when refused: command.badArgument (command,
+	// parameters), edit.unknownParameterType (key, text).
+	std::optional<ParameterDecl> parameterDeclarationOf(const QString& command, const QVariantMap& record, const ParameterDecl& decl, bool isNew,
+														CommandResult& error);
+	// A localized text as the commands take a label: English text, or an object {language: text}; empty texts are left
+	// out. nullopt for anything else.
+	std::optional<LocalizedText> localizedTextArgument(const QVariant& value);
 }

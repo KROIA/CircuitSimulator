@@ -170,11 +170,10 @@ namespace CircuitSimulator
 			return text;
 		}
 
-		// One record of block.setParameters on top of the declaration `decl` (the block's one of that key, or a new one).
-		// nullopt when it was refused; `error` holds why.
-		std::optional<ParameterDecl> declarationOf(const QVariantMap& record, ParameterDecl decl, bool isNew, CommandResult& error)
+		// One record of the command `id` (block.setParameters, definition.setParameters) on top of the declaration `decl`
+		// (the definition's one of that key, or a new one). nullopt when it was refused; `error` holds why.
+		std::optional<ParameterDecl> declarationOf(const QString& id, const QVariantMap& record, ParameterDecl decl, bool isNew, CommandResult& error)
 		{
-			const QString id = QStringLiteral("block.setParameters");
 			static const QStringList kFields = { QStringLiteral("key"),	   QStringLiteral("type"),	QStringLiteral("default"),
 												 QStringLiteral("tunable"), QStringLiteral("exposure"), QStringLiteral("label"),
 												 QStringLiteral("unit"),	QStringLiteral("min"),		QStringLiteral("max"),
@@ -373,6 +372,17 @@ namespace CircuitSimulator
 		}
 	}
 
+	std::optional<ParameterDecl> parameterDeclarationOf(const QString& command, const QVariantMap& record, const ParameterDecl& decl, bool isNew,
+														CommandResult& error)
+	{
+		return declarationOf(command, record, decl, isNew, error);
+	}
+
+	std::optional<LocalizedText> localizedTextArgument(const QVariant& value)
+	{
+		return labelArgument(value);
+	}
+
 	void addBlockParameterCommands(CommandRegistry& registry)
 	{
 		registry.add({ QStringLiteral("block.setParameters"),
@@ -402,7 +412,7 @@ namespace CircuitSimulator
 								 start = *current;
 							 start.key = key;
 							 CommandResult refused;
-							 std::optional<ParameterDecl> decl = declarationOf(record, start, !current, refused);
+							 std::optional<ParameterDecl> decl = declarationOf(id, record, start, !current, refused);
 							 if (!decl)
 								 return refused;
 							 parameters.push_back(std::move(*decl));

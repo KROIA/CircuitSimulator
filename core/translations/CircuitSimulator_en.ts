@@ -1145,6 +1145,34 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The symbol is not valid at %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A part with the behaviour %1 cannot have %2 pins (allowed: %3).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The behaviour %2 has no parameter %1 of this kind.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The behaviour %2 has no action %1, or it is listed twice.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no behaviour %1 a part can be built on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is neither a signal of the behaviour nor an action of the part, so it cannot drive the device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The sheet %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3187,6 +3215,62 @@
     </message>
     <message>
         <source>Fit Page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Creates a new part from a behaviour or as a copy of a part; it is listed under This project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces the symbol of a part or block for one standard; without a symbol it removes it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Symbol</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces the pins of a part; pins keep their ids and wires on moved pins follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Pins</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Declares, edits, reorders and removes the parameters of a part or block in one step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Definition Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces the actions of a part: labels, default bindings, required flags and exposure.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Part Actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes the name, description, category, tag letter or drive of a definition.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Definition Info</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lists the behaviours a part can be built on: pin rule, parameters, actions and signals.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Behaviours</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
