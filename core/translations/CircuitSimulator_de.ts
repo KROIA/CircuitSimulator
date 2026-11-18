@@ -2778,6 +2778,10 @@
 <context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
+        <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
+        <translation>Gelöst verschieben um %1, %2 Raster (die Leitungen bleiben liegen); Loslassen platziert, Esc bricht ab</translation>
+    </message>
+    <message>
         <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
         <translation>Verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
     </message>
@@ -2788,6 +2792,10 @@
     <message>
         <source>Release to select what lies inside the frame; Esc cancels</source>
         <translation>Loslassen wählt aus, was im Rahmen liegt; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection</source>
+        <translation>Leitung: ein Ende ziehen verschiebt es, die Leitung ziehen verschiebt sie mit ihren Verbindungen, Alt+Ziehen verschiebt sie allein; Doppelklick oder U wählt die Verbindung aus</translation>
     </message>
     <message>
         <source>Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu</source>
@@ -3729,8 +3737,8 @@
 <context>
     <name>CircuitSimulator::WireTool</name>
     <message>
-        <source>Wire from %1, %2: click a pin or wire to end it there, elsewhere to place a corner; click the same point, right-click or Esc to finish</source>
-        <translation>Leitung ab %1, %2: Klick auf einen Anschluss oder eine Leitung beendet sie dort, anderswo setzt er eine Ecke; erneuter Klick auf denselben Punkt, Rechtsklick oder Esc beendet</translation>
+        <source>Wire from %1, %2: click to add a corner; a click on a pin, wire or label ends it; double-click or right-click finishes, Esc discards, / switches the corner</source>
+        <translation>Leitung ab %1, %2: Klick setzt eine Ecke; ein Klick auf einen Anschluss, eine Leitung oder einen Netznamen beendet sie; Doppelklick oder Rechtsklick beendet, Esc verwirft, / wechselt die Ecke</translation>
     </message>
     <message>
         <source>Wire: click to start; right-click or Esc returns to Select</source>

@@ -2778,6 +2778,10 @@
 <context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
+        <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2787,6 +2791,10 @@
     </message>
     <message>
         <source>Release to select what lies inside the frame; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3729,7 +3737,7 @@
 <context>
     <name>CircuitSimulator::WireTool</name>
     <message>
-        <source>Wire from %1, %2: click a pin or wire to end it there, elsewhere to place a corner; click the same point, right-click or Esc to finish</source>
+        <source>Wire from %1, %2: click to add a corner; a click on a pin, wire or label ends it; double-click or right-click finishes, Esc discards, / switches the corner</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

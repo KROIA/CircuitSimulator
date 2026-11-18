@@ -1,13 +1,15 @@
 // @file SelectTool.h
 // @brief The select and move tool (05-editor-architecture, sections 4 and 5; T-041): the default edit-mode tool.
-// Click selects, Ctrl+click adds or removes, Shift+drag selects an area, a drag on a part moves the selection
-// (one edit.move on release), a drag on a wire corner or end moves that point (one edit.moveWireVertex, T-093), a
-// drag on empty space pans; the right button opens the context menu.
+// Click selects, Ctrl+click adds or removes, Shift+drag selects an area, a drag on a part or wire moves the selection
+// (one edit.move on release; Alt: detached, T-129), a drag on a wire end moves that point (one edit.moveWireVertex,
+// T-093), a double click on a wire or U selects its connection (T-129), a drag on empty space pans; the right button
+// opens the context menu.
 #pragma once
 
 #include "render/HitTest.h"
 #include "ui/ActionHub.h"
 #include "ui/SheetTool.h"
+#include <QMetaObject>
 #include <QPoint>
 #include <QPointF>
 #include <QStringList>
@@ -28,12 +30,19 @@ namespace CircuitSimulator
 	//   element in the selection. Moving past the drag distance previews the move: the view draws the sheet as the
 	//   move will leave it (previewBlock(): edit.move run on a copy of the project, so the parts, the wires that
 	//   follow them and the junctions look exactly as after the release); the release runs one edit.move with the
-	//   selection and the grid offset (one undo step).
-	// - press without modifiers on a wire vertex (a corner or an end within the hit tolerance, not inside a part's
-	//   box; HitTest wireVertexAt) (T-093): the wire becomes the selection and the vertex the selected vertex; a drag
-	//   moves the vertex by whole grid steps, previewed the same way, and the release runs one edit.moveWireVertex.
-	//   The vertex under the mouse and the selected vertex are marked with a small square in `sel` (hollow and
-	//   filled). A refused move (a vertex on a pin) shows no preview and the release reports the refusal.
+	//   selection and the grid offset (one undo step). Wires are segments (T-129): a click on a wire selects that one
+	//   segment, and the drag is KiCad's drag (attached wires follow, an end on a pin that stays keeps it through a new
+	//   piece, labels on it ride along). Alt held at the press moves detached (edit.move {detach: true}): only the
+	//   selection moves. The preview runs the same edit, detached or not, so it always matches the result.
+	// - press without modifiers on a wire vertex (an end, or a corner of an old polyline, within the hit tolerance, not
+	//   inside a part's box) (T-093): the wire becomes the selection and the vertex the selected vertex; a drag
+	//   moves the point by whole grid steps, previewed the same way, and the release runs one edit.moveWireVertex
+	//   (every segment ending there follows; an end may leave a pin, T-129). When the point merged away (result -1)
+	//   no vertex stays selected. Where several segments end at the point, the hit is (vertexAt, deterministic): a
+	//   selected segment first, else the segment whose direction from the point is nearest to the direction of the
+	//   mouse from it (only one pointing within 90 degrees of it counts), else the lowest id.
+	//   Each selected wire shows grips at its ends (grips(): hollow squares in `sel`); the hovered vertex is marked
+	//   hollow, the selected vertex filled. A refused move shows no preview and the release reports the refusal.
 	// - press on empty space: a drag pans the sheet (the web app's behaviour); a click without moving clears the
 	//   selection (with Ctrl it keeps it).
 	// - Shift+press anywhere: rubber band; the release selects what lies wholly inside (HitTest elementsIn).
@@ -43,13 +52,18 @@ namespace CircuitSimulator
 	//   block instance the view pushes into it instead (SheetView::openInstance, T-075): the block's definition,
 	//   shared by all its instances, is edited there.
 	// - double click on a label or a text graphic (T-113): the in-place editor opens over it (editText).
+	// - double click on a wire (T-129): edit.selectConnection on it; again on the selection that made: the whole net on
+	//   the sheet (the first click of the second double click shrinks the selection to one segment; the double click
+	//   puts the connection back first, so the command sees it unchanged).
 	// - double click on a cross-reference text (T-116; before the above): a contact mirror row, a follower's "/1.3" or
 	//   a page reference's partner text shows the place it names and selects the target (followCrossReference).
 	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse. On a block instance it also
 	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096).
 	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a
-	// block instance, SheetView). The keys of edit.rotate (R), edit.mirror
-	// (Shift+M) and edit.delete (Del) trigger these actions when the window's shortcuts did not take the key first.
+	// block instance, SheetView). The keys of edit.rotate (R), edit.mirror (Shift+M), edit.delete (Del) and
+	// edit.selectConnection (U) trigger these actions when the window's shortcuts did not take the key first.
+	// After every document change, ids the current block no longer has (a wire merged away by normalizeWires) leave
+	// the selection (pruneSelection).
 	// F2 edits the only selected label or text graphic in place (editText).
 	// A move the edit refuses shows dashed outlines at the new place instead of the preview: the boxes of the selected
 	// instances, labels and graphics and the lines of the selected wires.
@@ -95,10 +109,17 @@ namespace CircuitSimulator
 		bool banding() const { return m_state == State::Band && m_moved; }
 		// A wire vertex is being dragged (dragOffset() is its offset).
 		bool draggingVertex() const { return m_state == State::VertexDrag; }
+		// The drag moves detached (Alt held at the press).
+		bool detached() const { return m_detach; }
 		// Test hooks: the wire vertex under the mouse, and the selected one (only while its wire is the only selected
 		// element); nullopt when there is none.
 		std::optional<WireVertexHit> hoveredVertex() const { return m_hover; }
 		std::optional<WireVertexHit> selectedVertex() const;
+		// The grips drawn: the ends of each selected wire of the shown sheet (all points of an old polyline), in
+		// selection order. None while dragging.
+		std::vector<WireVertexHit> grips(const SheetView& view) const;
+		// The wire vertex at a viewport point, unless a part's box is there (the tie rule above).
+		std::optional<WireVertexHit> vertexAt(const SheetView& view, const QPointF& viewport) const;
 
 	private:
 		enum class State
@@ -119,8 +140,8 @@ namespace CircuitSimulator
 		// Adds Lock or Unlock (sheet.menu.lock / sheet.menu.unlock) when `hit` is an instance of a block in `block`.
 		void addLockAction(QMenu& menu, const Definition* block, Id hit);
 		void setState(SheetView& view, State state);
-		// The wire vertex at a viewport point, unless a part's box is there.
-		std::optional<WireVertexHit> vertexAt(const SheetView& view, const QPointF& viewport) const;
+		// Drops the ids the current block no longer has from the session's selection.
+		void pruneSelection();
 		// Runs the dragged edit on the scratch copy of the project for previewBlock(); the copy is made at the first
 		// step of a drag and dropped with the drag.
 		void updatePreview(const SheetView& view);
@@ -137,10 +158,13 @@ namespace CircuitSimulator
 		bool m_moved = false;		// past the drag distance since the press
 		bool m_collapse = false;	// a click without moving makes m_hit the only selection
 		bool m_additive = false;	// Ctrl held at the press
+		bool m_detach = false;		// Alt held at the press: the drag moves detached
+		std::vector<Id> m_beforePress;	// the selection before the last press (the second double click of a connection)
 		std::optional<WireVertexHit> m_hover;
 		std::optional<WireVertexHit> m_vertex;	// the selected vertex
 		std::unique_ptr<Project> m_scratch;
 		std::unique_ptr<Transaction> m_scratchEdit;	// on m_scratch, rolled back before each step
 		const Definition* m_preview = nullptr;
+		QMetaObject::Connection m_documentChanged;
 	};
 }

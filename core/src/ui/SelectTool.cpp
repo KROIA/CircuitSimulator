@@ -1,7 +1,8 @@
 // @file SelectTool.cpp
-// @brief SelectTool: click, Ctrl+click and rubber-band selection, drag to move (one edit.move) with a preview of the
-// result, drag a wire vertex (one edit.moveWireVertex), pan on empty space, the context menu (with Lock or Unlock on a
-// block instance, T-096) and the edit keys.
+// @brief SelectTool: click, Ctrl+click and rubber-band selection, drag to move (one edit.move, Alt: detached) with a
+// preview of the result, wire grips and dragging a wire point (one edit.moveWireVertex), double click or U for
+// edit.selectConnection, pan on empty space, the context menu (with Lock or Unlock on a block instance, T-096) and the
+// edit keys.
 #include "ui/SelectTool.h"
 #include "edit/Operations.h"
 #include "edit/Transaction.h"
@@ -21,6 +22,7 @@
 #include <QPolygonF>
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace CircuitSimulator
 {
@@ -41,6 +43,14 @@ namespace CircuitSimulator
 			return QPoint(int(std::lround(p.x())), int(std::lround(p.y())));
 		}
 
+		// The direction from `from` to `to`, of length 1 (null for the same point).
+		QPointF unit(const QPointF& from, const QPointF& to)
+		{
+			const QPointF d = to - from;
+			const double length = std::hypot(d.x(), d.y());
+			return length > 1e-9 ? d / length : QPointF();
+		}
+
 		const Sheet* shownSheet(const SheetView& view, const Definition** block = nullptr)
 		{
 			const Definition* definition = view.project() ? view.project()->definition(view.block()) : nullptr;
@@ -58,7 +68,7 @@ namespace CircuitSimulator
 												QStringLiteral("edit.rotate"), QStringLiteral("edit.mirror"), QStringLiteral("edit.duplicate"),
 												QStringLiteral("edit.copy"), QStringLiteral("-"), QStringLiteral("block.fromSelection"),
 												QStringLiteral("block.dissolve"), QStringLiteral("-"), QStringLiteral("edit.delete") };
-	const QStringList SelectTool::kWireMenu = { QStringLiteral("edit.delete") };
+	const QStringList SelectTool::kWireMenu = { QStringLiteral("edit.selectConnection"), QStringLiteral("-"), QStringLiteral("edit.delete") };
 	const QStringList SelectTool::kEmptyMenu = { QStringLiteral("edit.paste"), QStringLiteral("tool.wire"), QStringLiteral("view.fit") };
 
 	SelectTool::SelectTool(ActionHub& hub)
@@ -72,11 +82,29 @@ namespace CircuitSimulator
 			const Definition* placed = instance ? context.project.definition(instance->definition) : nullptr;
 			return placed && placed->kind() == Definition::Kind::Block;
 		});
+		// A wire edit may merge a selected segment away (normalizeWires, T-129).
+		m_documentChanged = QObject::connect(&hub.session(), &ProjectSession::documentChanged, &hub, [this]() { pruneSelection(); });
 	}
 
 	SelectTool::~SelectTool()
 	{
+		QObject::disconnect(m_documentChanged);
 		dropPreview();
+	}
+
+	void SelectTool::pruneSelection()
+	{
+		ProjectSession& session = m_hub.session();
+		const CommandContext& context = session.context();
+		const Definition* block = context.project.definition(context.block);
+		if (!block)
+			return;
+		std::vector<Id> ids = context.selection;
+		ids.erase(std::remove_if(ids.begin(), ids.end(),
+								 [block](Id id) { return !block->instance(id) && !block->wire(id) && !block->label(id) && !block->graphic(id); }),
+				  ids.end());
+		if (ids.size() != context.selection.size())
+			session.setSelection(ids);
 	}
 
 	std::vector<Id> SelectTool::selection() const
@@ -121,7 +149,49 @@ namespace CircuitSimulator
 		if (const Id hit = view.elementAt(viewport); hit != 0 && block->instance(hit))
 			return std::nullopt;	// a part's box: the part
 		const double tolerance = std::max(0.3, kVertexHitPixels / view.pixelsPerGrid());
-		return wireVertexAt(*block, view.sheet(), view.toGrid(viewport), tolerance);
+		const QPointF grid = view.toGrid(viewport);
+		const std::optional<WireVertexHit> nearest = wireVertexAt(*block, view.sheet(), grid, tolerance);
+		if (!nearest)
+			return std::nullopt;
+
+		// Every wire point at that place; the tie rule picks one: selected, then the approach direction, then the id.
+		const std::vector<Id> selected = selection();
+		const QPointF approach = unit(QPointF(nearest->position), grid);
+		std::optional<WireVertexHit> best;
+		std::tuple<int, double, Id> bestKey;
+		for (const Wire& wire : block->sheet(view.sheet())->wires())
+			for (std::size_t k = 0; k < wire.points.size(); ++k)
+			{
+				if (wire.points[k] != nearest->position)
+					continue;
+				double along = 0;	// how well the wire leaves the point towards the mouse: 0 (not within 90 degrees) to 1
+				for (const std::size_t next : { k - 1, k + 1 })
+					if (next < wire.points.size())	// k - 1 wraps around for k = 0
+						along = std::max(along, QPointF::dotProduct(unit(QPointF(nearest->position), QPointF(wire.points[next])), approach));
+				const std::tuple<int, double, Id> key{ contains(selected, wire.id()) ? 0 : 1, -along, wire.id() };
+				if (!best || key < bestKey)
+				{
+					best = WireVertexHit{ wire.id(), int(k), wire.points[k] };
+					bestKey = key;
+				}
+			}
+		return best;
+	}
+
+	std::vector<WireVertexHit> SelectTool::grips(const SheetView& view) const
+	{
+		std::vector<WireVertexHit> list;
+		const Definition* block = nullptr;
+		const Sheet* sheet = shownSheet(view, &block);
+		if (!sheet || m_hub.session().context().simulating() || (m_state != State::Idle && m_state != State::Pressed && m_state != State::VertexPressed))
+			return list;
+		const std::vector<Id> ids = selection();
+		for (Id id : ids)
+			for (const Wire& wire : sheet->wires())
+				if (wire.id() == id)
+					for (std::size_t k = 0; k < wire.points.size(); ++k)
+						list.push_back(WireVertexHit{ id, int(k), wire.points[k] });
+		return list;
 	}
 
 	void SelectTool::updatePreview(const SheetView& view)
@@ -141,7 +211,7 @@ namespace CircuitSimulator
 		m_scratchEdit->rollBack();
 		const bool previewed = m_state == State::VertexDrag && m_vertex
 			? moveWireVertex(*m_scratchEdit, view.block(), m_vertex->wire, m_vertex->index, m_vertex->position + m_offset)
-			: moveElements(*m_scratchEdit, view.block(), selection(), m_offset);
+			: moveElements(*m_scratchEdit, view.block(), selection(), m_offset, m_detach);
 		m_preview = previewed ? m_scratch->definition(view.block()) : nullptr;
 	}
 
@@ -171,6 +241,8 @@ namespace CircuitSimulator
 		m_moved = false;
 		m_collapse = false;
 		m_additive = event->modifiers().testFlag(Qt::ControlModifier);
+		m_detach = event->modifiers().testFlag(Qt::AltModifier);
+		m_beforePress = selection();
 		m_hit = view.elementAt(event->position());
 
 		// A wire corner or end: select the wire and the vertex; a drag moves the vertex (T-093).
@@ -292,10 +364,12 @@ namespace CircuitSimulator
 				const QPoint to = m_vertex->position + m_offset;
 				const CommandResult result = m_hub.run(QStringLiteral("edit.moveWireVertex"),
 													   { { "wire", qulonglong(m_vertex->wire) }, { "vertex", m_vertex->index }, { "to", to } });
-				if (result.ok && result.data.toInt() >= 0)
+				const Definition* block = nullptr;
+				shownSheet(view, &block);
+				if (result.ok && result.data.toInt() >= 0 && block && block->wire(m_vertex->wire))
 					m_vertex = WireVertexHit{ m_vertex->wire, result.data.toInt(), to };
 				else if (result.ok)
-					m_vertex.reset();	// the wire runs straight through the point now
+					m_vertex.reset();	// the point merged away (the wire runs straight through it now), or the wire did
 			}
 			break;
 		case State::Drag:
@@ -304,7 +378,10 @@ namespace CircuitSimulator
 				QVariantList elements;
 				for (Id id : selection())
 					elements.append(qulonglong(id));
-				m_hub.run(QStringLiteral("edit.move"), { { "elements", elements }, { "dx", m_offset.x() }, { "dy", m_offset.y() } });
+				QVariantMap args{ { "elements", elements }, { "dx", m_offset.x() }, { "dy", m_offset.y() } };
+				if (m_detach)
+					args.insert(QStringLiteral("detach"), true);
+				m_hub.run(QStringLiteral("edit.move"), args);
 			}
 			break;
 		case State::Pressed:
@@ -365,8 +442,24 @@ namespace CircuitSimulator
 			event->accept();
 			return true;
 		}
+		// A wire (T-129): its connection; on the connection the last call selected, the whole net on the sheet.
+		const std::optional<WireVertexHit> vertex = sheet ? vertexAt(view, event->position()) : std::nullopt;
+		const Id wire = vertex ? vertex->wire : sheet && hit != 0 && block->wire(hit) ? hit : 0;
+		if (wire != 0)
+		{
+			setState(view, State::Idle);	// the release that follows does nothing
+			std::vector<Id> before = m_beforePress;
+			std::sort(before.begin(), before.end());
+			const CommandContext& context = m_hub.session().context();
+			if (context.connectionRun.block == context.block && context.connectionRun.wires == before && contains(before, wire))
+				select(m_beforePress);	// the first click of this double click shrank it to one segment
+			m_vertex.reset();
+			m_hub.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(wire) } });
+			event->accept();
+			return true;
+		}
 		if (!sheet || hit == 0 || !block->instance(hit))
-			return false;	// a wire or empty space: a plain press
+			return false;	// empty space: a plain press
 		setState(view, State::Idle);	// the release that follows does nothing
 		// A block instance: push into it (T-075); edits there change the shared definition.
 		const Definition* placed = view.project()->definition(block->instance(hit)->definition);
@@ -420,7 +513,7 @@ namespace CircuitSimulator
 		Qt::KeyboardModifiers modifiers = event->modifiers();
 		modifiers.setFlag(Qt::KeypadModifier, false);
 		const QKeySequence pressed(QKeyCombination(modifiers, Qt::Key(event->key())));
-		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
+		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete", "edit.selectConnection" })
 		{
 			QAction* action = m_hub.action(QString::fromLatin1(id));
 			if (action && !action->shortcut().isEmpty() && action->shortcut() == pressed)
@@ -454,6 +547,8 @@ namespace CircuitSimulator
 		};
 		if (sheet && !m_hub.session().context().simulating())
 		{
+			for (const WireVertexHit& grip : grips(view))
+				mark(grip, false, QPoint());
 			if (m_hover && m_state == State::Idle)
 				mark(*m_hover, false, QPoint());
 			if (const std::optional<WireVertexHit> selected = selectedVertex())
@@ -527,14 +622,21 @@ namespace CircuitSimulator
 		switch (m_state)
 		{
 		case State::Drag:
+			if (m_detach)
+				return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
 		case State::VertexDrag:
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving the wire corner by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
 		case State::Band:
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Release to select what lies inside the frame; Esc cancels");
 		default:
-			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu");
+			break;
 		}
+		const CommandContext& context = m_hub.session().context();
+		const Definition* block = context.project.definition(context.block);
+		if (block && std::any_of(context.selection.begin(), context.selection.end(), [block](Id id) { return block->wire(id) != nullptr; }))
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection");
+		return QCoreApplication::translate("CircuitSimulator::SelectTool", "Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu");
 	}
 
 	QMenu* SelectTool::contextMenu(SheetView& view, const QPointF& viewport)

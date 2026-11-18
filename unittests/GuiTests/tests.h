@@ -14,6 +14,7 @@
 #include "tests/TST_messagesPanel.h"
 #include "tests/TST_fileWorkflow.h"
 #include "tests/TST_wireAndPlaceTools.h"
+#include "tests/TST_wireEditor.h"
 #include "tests/TST_themes.h"
 #include "tests/TST_settings.h"
 #include "tests/TST_bindTool.h"

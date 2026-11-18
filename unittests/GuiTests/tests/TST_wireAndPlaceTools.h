@@ -2,7 +2,7 @@
 // @brief The wire and place tools (T-042): the latch drawn from scratch with the tools compiles to the example's nets;
 // the ghost turns with R (the view claims R from the window shortcut); Esc and right click return to select; a part
 // dropped on a wire splits it; the Insert tab and the part shortcuts; a wire completes on a pin or wire and goes on
-// from a click in free space (T-093). Synthetic input, no sleeps.
+// from a click in free space (T-093), one undo step per chain (T-129). Synthetic input, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -253,8 +253,8 @@ private:
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_ASSERT(toolOf<SelectTool>(window) != nullptr);
 
-		// Wires with the wire tool: each click after the first is one edit.addWire (one undo step); a click in free
-		// space is a corner the chain goes on from, the click on a pin at its end completes it (T-093). Two L-shaped
+		// Wires with the wire tool: a click in free space is a corner the chain goes on from, the click on a pin at its
+		// end completes it (T-093) and commits the whole chain as one edit.addWire (one undo step, T-129). Two L-shaped
 		// clicks put S2's pins on the corners.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("tool.wire"))));
 		WireTool* wire = toolOf<WireTool>(window);
@@ -289,8 +289,8 @@ private:
 				{
 					TEST_ASSERT(!wire->start().has_value());	// the last point lies on a pin or wire: complete
 				}
-				if (i > 0)
-					++steps;
+				if (i + 1 == chain.size())
+					++steps;	// the chain is committed when it completes
 				TEST_COMPARE(window.session().undoStack().count(), steps);
 			}
 			TEST_ASSERT(toolOf<WireTool>(window) == wire);	// finishing keeps the tool
@@ -298,7 +298,7 @@ private:
 		// The L: two segments, the corner where S2's pin is.
 		const Definition* block = root(context);
 		TEST_ASSERT(drawnRun(*block, { 12, 10 }, { 8, 10 }) && drawnRun(*block, { 8, 10 }, { 8, 9 }));
-		// Undo takes back one click's wire.
+		// Undo takes back one chain.
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
 		TEST_COMPARE(window.session().undoStack().index(), steps - 1);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.redo")).ok);
@@ -451,7 +451,7 @@ private:
 		TEST_ASSERT(wireAction->isEnabled());
 		TEST_COMPARE(wireAction->shortcut(), QKeySequence(Qt::Key_W));
 
-		// Wire tool: Esc while drawing finishes the wire, the next Esc returns to select.
+		// Wire tool: Esc while drawing discards the chain (T-129), the next Esc returns to select.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(wireAction));
 		TEST_ASSERT(toolOf<WireTool>(window) != nullptr);
 		TEST_ASSERT(viewClaims(view, Qt::Key_Escape));
@@ -556,7 +556,8 @@ private:
 	// The status-bar hint field follows the active tool (SheetTool::statusHint, SheetView::toolStateChanged): the
 	// wire tool's hint when it starts, another one while a wire is drawn, the select tool's again after Esc.
 	// T-093: a click whose point lands on a pin or on a wire completes the wire (committed, the tool stops drawing it
-	// but stays active); a click in free space adds a corner and the wire goes on following the mouse.
+	// but stays active); a click in free space adds a corner and the wire goes on following the mouse. T-129: the chain
+	// is committed once, when it completes (one undo step per chain).
 	TEST_FUNCTION(wireCompletesOnConnection)
 	{
 		TEST_START;
@@ -597,17 +598,17 @@ private:
 		TEST_COMPARE(session.undoStack().count(), ++steps);
 		TEST_ASSERT(toolOf<WireTool>(window) == wire);
 
-		// Free space: each click is a corner and the drawing goes on; the click on the last point finishes.
+		// Free space: each click is a corner and the drawing goes on; the click on the last point finishes and commits.
 		clickGrid(view, QPointF(46, 16));
 		clickGrid(view, QPointF(46, 20));
 		TEST_ASSERT(wire->start() == QPoint(46, 20));
-		TEST_COMPARE(session.undoStack().count(), ++steps);
+		TEST_COMPARE(session.undoStack().count(), steps);
 		clickGrid(view, QPointF(42, 22));
 		TEST_ASSERT(wire->start() == QPoint(42, 22));
-		TEST_COMPARE(session.undoStack().count(), ++steps);
+		TEST_COMPARE(session.undoStack().count(), steps);
 		clickGrid(view, QPointF(42, 22));
 		TEST_ASSERT(!wire->start().has_value());
-		TEST_COMPARE(session.undoStack().count(), steps);
+		TEST_COMPARE(session.undoStack().count(), ++steps);
 
 		// The end of an earlier wire counts too: from free space to (46, 16), where the last chain began.
 		clickGrid(view, QPointF(46, 12));
@@ -656,7 +657,7 @@ private:
 		TEST_ASSERT(hint->text() != wireHint);
 		TEST_COMPARE(hint->text(), wire->statusHint());
 
-		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));	// finishes the wire
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));	// discards the chain
 		TEST_COMPARE(hint->text(), wireHint);
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));	// back to select
 		TEST_ASSERT(toolOf<SelectTool>(window) != nullptr);

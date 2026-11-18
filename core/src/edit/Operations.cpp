@@ -1003,9 +1003,10 @@ namespace CircuitSimulator
 		}
 		normalizeWires(project, *target, sheet);
 
-		// The point must still be a wire end; when every segment at it shrank to nothing, nothing moved there.
+		// A wire must still reach the point: when every segment at it shrank to nothing, nothing moved there. The point
+		// may lie inside a wire now, where the moved end merged with a collinear segment (T-129b).
 		const Sheet& result = *std::as_const(*target).sheet(sheet);
-		if (std::none_of(result.wires().begin(), result.wires().end(), [&to](const Wire& w) { return !w.points.empty() && (w.points.front() == to || w.points.back() == to); }))
+		if (std::none_of(result.wires().begin(), result.wires().end(), [&to](const Wire& w) { return onWire(to, w.points); }))
 		{
 			*target = before;
 			transaction.refuse(QStringLiteral("edit.wireTooShort"), { QStringLiteral("1") });

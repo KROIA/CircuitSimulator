@@ -77,8 +77,9 @@ namespace CircuitSimulator
 	// stays put and gets a bend, so the segment becomes an L. Pins and labels at the point stay: dragging a wire end
 	// off a pin disconnects it (T-129 decision 6). Afterwards the sheet is in segment form again (normalizeWires).
 	// `from == to` changes nothing. Refused for a wire the block lacks (edit.unknownElement), an index out of range
-	// (edit.badWireVertex, wire id and index) and a move after which no wire ends at `to` any more, because every
-	// segment at the point shrank to nothing (edit.wireTooShort, 1).
+	// (edit.badWireVertex, wire id and index) and a move after which no wire reaches `to` any more, because every
+	// segment at the point shrank to nothing (edit.wireTooShort, 1). An end that merged with a collinear segment at
+	// `to` is fine: `to` lies inside that segment then (T-129b).
 	CIRCUIT_SIMULATOR_API bool moveWireVertex(Transaction& transaction, const QUuid& block, Id wire, int vertex, const QPoint& to);
 
 	// Adds a wire chain (one undo step, T-129) and brings the sheet into segment form (normalizeWires): the chain
