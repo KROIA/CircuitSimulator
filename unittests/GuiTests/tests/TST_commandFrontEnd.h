@@ -114,6 +114,8 @@ private:
 									   "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror", "view.find",
 									   "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut", "view.split", "view.splitDown", "view.closeTab", "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages", "block.new", "sheet.add", "bus.types",
 									   "tool.netLabel", "tool.pageReference", "tool.potential", "tool.line", "tool.polyline", "tool.rect", "tool.circle", "tool.arc", "tool.text", "tool.image", "dialog.blockAppearance", "dialog.blockParameters", "block.lock",
+									   "symbol.select", "symbol.line", "symbol.polyline", "symbol.rect", "symbol.circle", "symbol.arc", "symbol.text", "symbol.textField", "symbol.pin",
+									   "symbol.toFront", "symbol.toBack", "symbol.forward", "symbol.backward", "symbol.group", "symbol.ungroup", "symbol.fitBounds",
 									   "view.toggleFlow", "view.toggleLegend", "view.theme.system", "view.theme.light", "view.theme.dark", "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "sim.saveRecording", "erc.run",
 									   "library.open", "library.export", "library.update" };
 		for (const QString& id : expected)

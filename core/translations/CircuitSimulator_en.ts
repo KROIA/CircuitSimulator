@@ -714,6 +714,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Edit Symbol</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Place: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -905,6 +913,10 @@
     </message>
     <message>
         <source>Overlays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Symbol</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2796,6 +2808,157 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::SymbolEditor</name>
+    <message>
+        <source>This part is read-only. Copy it (Library: Edit Copy) to change its symbol.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>IEC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ANSI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The symbol standard edited here. Sheets draw the IEC symbol.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy IEC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starts this standard&apos;s symbol as a copy of the IEC symbol.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bounds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit to Drawing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the bounds to the box of the shapes and pins.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Terminal designation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Template of text field &quot;%1&quot;: {tag}, {&lt;parameter&gt;}</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolEditors</name>
+    <message>
+        <source>Edit Symbol</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Symbol: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolPinTool</name>
+    <message>
+        <source>Pin: click %1 grid points, the pins are added together (%2 so far); Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin: click a grid point to add a pin; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolSelectTool</name>
+    <message>
+        <source>Select: click or drag a box; drag to move, drag a corner to resize; double-click a text to edit it; Delete removes</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolTextFieldTool</name>
+    <message>
+        <source>Text field: click and type a template such as {tag}, Enter adds it; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateFromLibraryDialog</name>
     <message>
         <source>Update from Library</source>
@@ -4021,6 +4184,114 @@
     </message>
     <message>
         <source>Set Label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selects, moves and resizes the shapes, text fields and pins of the symbol.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws lines in the symbol: drag, or click the start and the end.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws polylines in the symbol: click the corners, double-click to finish, click the first corner to close.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws rectangles in the symbol: drag, or click two opposite corners.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws circles in the symbol: drag from the centre, or click the centre and a point on the circle.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws arcs in the symbol: click the centre, the start and the end (clockwise).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes fixed texts in the symbol: click and type, Enter adds the text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds text fields to the symbol: click and type a template such as {tag}; each placed part fills it in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text Field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds pins to the symbol: click grid points; where the behaviour needs pins in pairs, two clicks add a pair.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws the selected shapes of the symbol on top of the others.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bring to Front</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws the selected shapes of the symbol below the others.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send to Back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the selected shapes of the symbol one step up in the drawing order.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bring Forward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the selected shapes of the symbol one step down in the drawing order.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send Backward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Groups the selected shapes of the symbol; a group moves, scales and animates as one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Splits the selected group of the symbol into its shapes (not a group with animation rules).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ungroup</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the bounds of the symbol to the box of its shapes and pins.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit Bounds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the symbol editor of a part of the project as a tab: shapes, text fields, pins and bounds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Symbol</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

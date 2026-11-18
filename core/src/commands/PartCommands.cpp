@@ -242,6 +242,32 @@ namespace CircuitSimulator
 
 		// ---- the commands ----
 
+		// The `standard` (IEC (default) or ANSI) and `symbol` arguments of definition.setSymbol and part.setPins: the
+		// symbol read as the file stores it (nullopt without `symbol`). The refusal, else nullopt.
+		std::optional<CommandResult> symbolArguments(const QString& id, const Definition& definition, const Args& args, QString& standard,
+													 std::optional<Symbol>& symbol)
+		{
+			standard = args.value(QStringLiteral("standard"), QStringLiteral("IEC")).toString();
+			if (standard != QLatin1String("IEC") && standard != QLatin1String("ANSI"))
+				return badArgument(id, QStringLiteral("standard"));
+			if (!args.contains(QStringLiteral("symbol")))
+				return std::nullopt;
+			QJsonObject json = QJsonObject::fromVariantMap(args.value(QStringLiteral("symbol")).toMap());
+			for (const char* list : { "shapes", "texts" })
+				if (!json.contains(QLatin1String(list)))
+					json.insert(QLatin1String(list), QJsonArray());
+			Symbol read;
+			Diagnostic error;
+			if (!readSymbolJson(json, read, error))
+				return editFailure(QStringLiteral("edit.badSymbol"), { error.arguments.value(0) });
+			if (definition.kind() == Definition::Kind::Part)
+				if (const QStringList* signalNames = behaviourSignals(definition.behaviour))
+					if (const QString at = unknownSignal(read.shapes, QStringLiteral("/shapes"), *signalNames); !at.isEmpty())
+						return editFailure(QStringLiteral("edit.badSymbol"), { at });
+			symbol = std::move(read);
+			return std::nullopt;
+		}
+
 		CommandResult newPartCommand(CommandContext& context, const Args& args)
 		{
 			const QString id = QStringLiteral("part.new");
@@ -277,26 +303,10 @@ namespace CircuitSimulator
 			const Definition* definition = definitionArgument(context, args, refused);
 			if (!definition)
 				return refused;
-			const QString standard = args.value(QStringLiteral("standard"), QStringLiteral("IEC")).toString();
-			if (standard != QLatin1String("IEC") && standard != QLatin1String("ANSI"))
-				return badArgument(id, QStringLiteral("standard"));
+			QString standard;
 			std::optional<Symbol> symbol;
-			if (args.contains(QStringLiteral("symbol")))
-			{
-				QJsonObject json = QJsonObject::fromVariantMap(args.value(QStringLiteral("symbol")).toMap());
-				for (const char* list : { "shapes", "texts" })
-					if (!json.contains(QLatin1String(list)))
-						json.insert(QLatin1String(list), QJsonArray());
-				Symbol read;
-				Diagnostic error;
-				if (!readSymbolJson(json, read, error))
-					return editFailure(QStringLiteral("edit.badSymbol"), { error.arguments.value(0) });
-				if (definition->kind() == Definition::Kind::Part)
-					if (const QStringList* signalNames = behaviourSignals(definition->behaviour))
-						if (const QString at = unknownSignal(read.shapes, QStringLiteral("/shapes"), *signalNames); !at.isEmpty())
-							return editFailure(QStringLiteral("edit.badSymbol"), { at });
-				symbol = std::move(read);
-			}
+			if (const std::optional<CommandResult> bad = symbolArguments(id, *definition, args, standard, symbol))
+				return *bad;
 			const QUuid target = definition->id();
 			return commitEdit(context, id, [&](Transaction& transaction) { return done(setSymbol(transaction, target, standard, symbol)); });
 		}
@@ -351,8 +361,15 @@ namespace CircuitSimulator
 					p.name = !p.designation.isEmpty() ? p.designation : QString::number(k + 1);
 				pins.emplace_back(Id(pinId), p);
 			}
+			// With `symbol`, the symbol of `standard` changes in the same step (the symbol editor moves pins and shapes together).
+			QString standard;
+			std::optional<Symbol> symbol;
+			if (const std::optional<CommandResult> bad = symbolArguments(id, *part, args, standard, symbol))
+				return *bad;
 			const QUuid target = part->id();
-			return commitEdit(context, id, [&](Transaction& transaction) { return done(setPins(transaction, target, pins)); });
+			return commitEdit(context, id, [&](Transaction& transaction) {
+				return done(setPins(transaction, target, pins) && (!symbol || setSymbol(transaction, target, standard, symbol)));
+			});
 		}
 
 		CommandResult setParametersCommand(CommandContext& context, const Args& args)
@@ -565,7 +582,9 @@ namespace CircuitSimulator
 					   { definition,
 						 { QStringLiteral("pins"), Type::Records, true,
 						   QStringLiteral("the new list in order: [{id?, name?, x?, y?, designation?, domain?, busType?}]; a listed id keeps the fields not given, "
-										  "a new pin needs x and y") } },
+										  "a new pin needs x and y") },
+						 { QStringLiteral("symbol"), Type::Record, false, QStringLiteral("{bounds, shapes, texts}: also replaces the symbol of `standard` in the same step") },
+						 { QStringLiteral("standard"), Type::Text, false, QStringLiteral("IEC (default) or ANSI; with symbol") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Pins")), {}, {} },
 					 projectOpen, setPinsCommand);
 		registry.add({ QStringLiteral("definition.setParameters"),

@@ -11,6 +11,7 @@
 #include <QDir>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMimeData>
 #include <QSplitter>
 #include <QTreeWidget>
@@ -138,6 +139,13 @@ namespace CircuitSimulator
 		connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this]() { applyFilter(); });
 		connect(m_list, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { arm(item); });
 		connect(m_list, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) { arm(item); });
+		// Edit Symbol and Edit Copy (T-118).
+		m_list->setContextMenuPolicy(Qt::CustomContextMenu);
+		connect(m_list, &QListWidget::customContextMenuRequested, this, [this](const QPoint& at) {
+			QMenu* menu = contextMenu(m_list->itemAt(at));
+			menu->setAttribute(Qt::WA_DeleteOnClose);
+			menu->popup(m_list->viewport()->mapToGlobal(at));
+		});
 
 		// The part shortcuts in the tooltips follow the settings (T-052).
 		connect(&AppSettingsStore::instance(), &AppSettingsStore::partShortcutChanged, this, [this]() { updateTooltips(); });
@@ -456,6 +464,34 @@ namespace CircuitSimulator
 		if (!item || !m_hub.isEnabled(QStringLiteral("tool.place")))
 			return;
 		m_hub.run(QStringLiteral("tool.place"), { { "definition", item->data(kDefinitionRole).toString() } });
+	}
+
+	QMenu* LibraryPanel::contextMenu(QListWidgetItem* item)
+	{
+		QMenu* menu = new QMenu(this);
+		menu->setObjectName(QStringLiteral("library.menu"));
+		const int source = item ? item->data(kSourceRole).toInt() : kProjectSource;
+		const QString id = item ? item->data(kDefinitionRole).toString() : QString();
+		const Definition* definition = item ? definitionOf(source, QUuid::fromString(id)) : nullptr;
+		const bool part = definition && definition->kind() == Definition::Kind::Part;
+		const QString symbolEditor = QStringLiteral("view.symbolEditor");
+
+		QAction* editSymbol = menu->addAction(tr("Edit Symbol"));
+		editSymbol->setObjectName(QStringLiteral("library.menu.editSymbol"));
+		editSymbol->setEnabled(part && source == kProjectSource && !definition->readOnly() && m_hub.isEnabled(symbolEditor));
+		connect(editSymbol, &QAction::triggered, this, [this, id, symbolEditor]() { m_hub.run(symbolEditor, { { QStringLiteral("definition"), id } }); });
+
+		// A copy in the project (part.new {from}, named "<name> (copy)" in English), opened in the symbol editor.
+		QAction* editCopy = menu->addAction(tr("Edit Copy"));
+		editCopy->setObjectName(QStringLiteral("library.menu.editCopy"));
+		editCopy->setEnabled(part && m_hub.isEnabled(QStringLiteral("part.new")) && m_hub.isEnabled(symbolEditor));
+		const QString name = part ? localized(definition->name, QStringLiteral("en")) + QStringLiteral(" (copy)") : QString();
+		connect(editCopy, &QAction::triggered, this, [this, id, name, symbolEditor]() {
+			const CommandResult made = m_hub.run(QStringLiteral("part.new"), { { QStringLiteral("name"), name }, { QStringLiteral("from"), id } });
+			if (made.ok)
+				m_hub.run(symbolEditor, { { QStringLiteral("definition"), made.data.toString() } });
+		});
+		return menu;
 	}
 
 	void LibraryPanel::notePlaced(const QUuid& definition)

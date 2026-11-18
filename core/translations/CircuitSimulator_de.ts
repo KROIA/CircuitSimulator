@@ -714,6 +714,14 @@
         <translation>%1 (%2): anklicken oder auf das Blatt ziehen</translation>
     </message>
     <message>
+        <source>Edit Symbol</source>
+        <translation>Symbol bearbeiten</translation>
+    </message>
+    <message>
+        <source>Edit Copy</source>
+        <translation>Kopie bearbeiten</translation>
+    </message>
+    <message>
         <source>Place: %1</source>
         <translation>Platzieren: %1</translation>
     </message>
@@ -906,6 +914,10 @@
     <message>
         <source>Overlays</source>
         <translation>Einblendungen</translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation>Symbol</translation>
     </message>
     <message>
         <source>Theme</source>
@@ -2796,6 +2808,157 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::SymbolEditor</name>
+    <message>
+        <source>This part is read-only. Copy it (Library: Edit Copy) to change its symbol.</source>
+        <translation>Dieses Bauteil ist schreibgeschützt. Kopieren Sie es (Bibliothek: Kopie bearbeiten), um sein Symbol zu ändern.</translation>
+    </message>
+    <message>
+        <source>IEC</source>
+        <translation>IEC</translation>
+    </message>
+    <message>
+        <source>ANSI</source>
+        <translation>ANSI</translation>
+    </message>
+    <message>
+        <source>The symbol standard edited here. Sheets draw the IEC symbol.</source>
+        <translation>Die hier bearbeitete Symbolnorm. Blätter zeichnen das IEC-Symbol.</translation>
+    </message>
+    <message>
+        <source>Copy IEC</source>
+        <translation>IEC kopieren</translation>
+    </message>
+    <message>
+        <source>Starts this standard&apos;s symbol as a copy of the IEC symbol.</source>
+        <translation>Beginnt das Symbol dieser Norm als Kopie des IEC-Symbols.</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>Norm</translation>
+    </message>
+    <message>
+        <source>Bounds</source>
+        <translation>Umgrenzung</translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Breite</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Höhe</translation>
+    </message>
+    <message>
+        <source>Fit to Drawing</source>
+        <translation>An Zeichnung anpassen</translation>
+    </message>
+    <message>
+        <source>Sets the bounds to the box of the shapes and pins.</source>
+        <translation>Setzt die Umgrenzung auf den Rahmen der Formen und Anschlüsse.</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation>Auswahl</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Farbschema</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Fett</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Linienfarbe</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Füllung</translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation>Linienbreite</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>Textgröße</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Pin name</source>
+        <translation>Anschlussname</translation>
+    </message>
+    <message>
+        <source>Terminal designation</source>
+        <translation>Anschlussbezeichnung</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation>Symbol</translation>
+    </message>
+    <message>
+        <source>Template of text field &quot;%1&quot;: {tag}, {&lt;parameter&gt;}</source>
+        <translation>Vorlage des Textfelds &quot;%1&quot;: {tag}, {&lt;Parameter&gt;}</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolEditors</name>
+    <message>
+        <source>Edit Symbol</source>
+        <translation>Symbol bearbeiten</translation>
+    </message>
+    <message>
+        <source>Symbol: %1</source>
+        <translation>Symbol: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolPinTool</name>
+    <message>
+        <source>Pin: click %1 grid points, the pins are added together (%2 so far); Esc cancels</source>
+        <translation>Anschluss: %1 Rasterpunkte anklicken, die Anschlüsse werden zusammen hinzugefügt (bisher %2); Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Pin: click a grid point to add a pin; Esc or right-click returns to Select</source>
+        <translation>Anschluss: einen Rasterpunkt anklicken fügt einen Anschluss hinzu; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolSelectTool</name>
+    <message>
+        <source>Select: click or drag a box; drag to move, drag a corner to resize; double-click a text to edit it; Delete removes</source>
+        <translation>Auswählen: klicken oder einen Rahmen ziehen; ziehen verschiebt, eine Ecke ziehen ändert die Größe; Doppelklick auf einen Text bearbeitet ihn; Entf löscht</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolTextFieldTool</name>
+    <message>
+        <source>Text field: click and type a template such as {tag}, Enter adds it; Esc or right-click returns to Select</source>
+        <translation>Textfeld: klicken und eine Vorlage wie {tag} eingeben, Enter fügt es ein; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateFromLibraryDialog</name>
     <message>
         <source>Update from Library</source>
@@ -4022,6 +4185,114 @@
     <message>
         <source>Set Label</source>
         <translation>Netzname ändern</translation>
+    </message>
+    <message>
+        <source>Selects, moves and resizes the shapes, text fields and pins of the symbol.</source>
+        <translation>Wählt die Formen, Textfelder und Anschlüsse des Symbols aus, verschiebt sie und ändert ihre Größe.</translation>
+    </message>
+    <message>
+        <source>Draws lines in the symbol: drag, or click the start and the end.</source>
+        <translation>Zeichnet Linien in das Symbol: ziehen oder Anfang und Ende anklicken.</translation>
+    </message>
+    <message>
+        <source>Draws polylines in the symbol: click the corners, double-click to finish, click the first corner to close.</source>
+        <translation>Zeichnet Polylinien in das Symbol: die Ecken anklicken, Doppelklick beendet, ein Klick auf die erste Ecke schließt.</translation>
+    </message>
+    <message>
+        <source>Draws rectangles in the symbol: drag, or click two opposite corners.</source>
+        <translation>Zeichnet Rechtecke in das Symbol: ziehen oder zwei gegenüberliegende Ecken anklicken.</translation>
+    </message>
+    <message>
+        <source>Draws circles in the symbol: drag from the centre, or click the centre and a point on the circle.</source>
+        <translation>Zeichnet Kreise in das Symbol: vom Mittelpunkt aus ziehen oder Mittelpunkt und einen Punkt auf dem Kreis anklicken.</translation>
+    </message>
+    <message>
+        <source>Draws arcs in the symbol: click the centre, the start and the end (clockwise).</source>
+        <translation>Zeichnet Bögen in das Symbol: Mittelpunkt, Anfang und Ende anklicken (im Uhrzeigersinn).</translation>
+    </message>
+    <message>
+        <source>Writes fixed texts in the symbol: click and type, Enter adds the text.</source>
+        <translation>Schreibt feste Texte in das Symbol: klicken und eingeben, Enter fügt den Text ein.</translation>
+    </message>
+    <message>
+        <source>Adds text fields to the symbol: click and type a template such as {tag}; each placed part fills it in.</source>
+        <translation>Fügt dem Symbol Textfelder hinzu: klicken und eine Vorlage wie {tag} eingeben; jedes platzierte Bauteil füllt sie aus.</translation>
+    </message>
+    <message>
+        <source>Text Field</source>
+        <translation>Textfeld</translation>
+    </message>
+    <message>
+        <source>Adds pins to the symbol: click grid points; where the behaviour needs pins in pairs, two clicks add a pair.</source>
+        <translation>Fügt dem Symbol Anschlüsse hinzu: Rasterpunkte anklicken; wo das Verhalten Anschlüsse paarweise braucht, fügen zwei Klicks ein Paar hinzu.</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Anschluss</translation>
+    </message>
+    <message>
+        <source>Draws the selected shapes of the symbol on top of the others.</source>
+        <translation>Zeichnet die ausgewählten Formen des Symbols über den anderen.</translation>
+    </message>
+    <message>
+        <source>Bring to Front</source>
+        <translation>In den Vordergrund</translation>
+    </message>
+    <message>
+        <source>Draws the selected shapes of the symbol below the others.</source>
+        <translation>Zeichnet die ausgewählten Formen des Symbols unter den anderen.</translation>
+    </message>
+    <message>
+        <source>Send to Back</source>
+        <translation>In den Hintergrund</translation>
+    </message>
+    <message>
+        <source>Moves the selected shapes of the symbol one step up in the drawing order.</source>
+        <translation>Rückt die ausgewählten Formen des Symbols in der Zeichenreihenfolge eine Ebene nach oben.</translation>
+    </message>
+    <message>
+        <source>Bring Forward</source>
+        <translation>Eine Ebene nach vorn</translation>
+    </message>
+    <message>
+        <source>Moves the selected shapes of the symbol one step down in the drawing order.</source>
+        <translation>Rückt die ausgewählten Formen des Symbols in der Zeichenreihenfolge eine Ebene nach unten.</translation>
+    </message>
+    <message>
+        <source>Send Backward</source>
+        <translation>Eine Ebene nach hinten</translation>
+    </message>
+    <message>
+        <source>Groups the selected shapes of the symbol; a group moves, scales and animates as one.</source>
+        <translation>Gruppiert die ausgewählten Formen des Symbols; eine Gruppe wird als Ganzes verschoben, skaliert und animiert.</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Gruppieren</translation>
+    </message>
+    <message>
+        <source>Splits the selected group of the symbol into its shapes (not a group with animation rules).</source>
+        <translation>Teilt die ausgewählte Gruppe des Symbols in ihre Formen auf (nicht eine Gruppe mit Animationsregeln).</translation>
+    </message>
+    <message>
+        <source>Ungroup</source>
+        <translation>Gruppierung aufheben</translation>
+    </message>
+    <message>
+        <source>Sets the bounds of the symbol to the box of its shapes and pins.</source>
+        <translation>Setzt die Umgrenzung des Symbols auf den Rahmen seiner Formen und Anschlüsse.</translation>
+    </message>
+    <message>
+        <source>Fit Bounds</source>
+        <translation>Umgrenzung anpassen</translation>
+    </message>
+    <message>
+        <source>Opens the symbol editor of a part of the project as a tab: shapes, text fields, pins and bounds.</source>
+        <translation>Öffnet den Symboleditor eines Bauteils des Projekts als Registerkarte: Formen, Textfelder, Anschlüsse und Umgrenzung.</translation>
+    </message>
+    <message>
+        <source>Edit Symbol</source>
+        <translation>Symbol bearbeiten</translation>
     </message>
 </context>
 <context>

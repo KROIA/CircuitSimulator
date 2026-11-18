@@ -21,12 +21,14 @@ namespace CircuitSimulator
 	//     standard's symbol goes (a part keeps its IEC one). Refused with edit.badSymbol (JSON pointer in the symbol) for
 	//     a symbol that does not read, a text field without key or a repeated key, and a rule of a part that reads a
 	//     signal its behaviour does not set; edit.unknownResource for an image naming a resource the definition lacks.
-	//   part.setPins {definition, pins}
+	//   part.setPins {definition, pins, symbol?, standard?}
 	//     The new pin list in its order: [{id?, name?, x?, y?, designation?, domain?, busType?}]. A pin with the id of
 	//     one the part has keeps that id and the fields not given; a pin without id is new and needs x and y (name
 	//     default: the designation, else its 1-based place in the list). Wire ends on moved pins follow in every block
 	//     that places the part. Refusals: edit.unknownElement, edit.pinPositionTaken (x, y), edit.badPinCount
 	//     (behaviour, count, allowed counts), edit.unknownBusType; a record that is not as above is command.badArgument.
+	//     With `symbol` (as definition.setSymbol; `standard` IEC (default) or ANSI) the symbol changes in the same step,
+	//     with its refusals (T-118: the symbol editor moves pins and shapes with one gesture).
 	//   definition.setParameters {definition, parameters}
 	//     block.setParameters for parts and blocks: the same records. A new key of a part starts from its behaviour's
 	//     declaration; every key must be one the behaviour reads (edit.behaviourParameter (key, behaviour)).

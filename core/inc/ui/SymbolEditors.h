@@ -1,0 +1,93 @@
+// @file SymbolEditors.h
+// @brief The window's symbol editor tabs (06-ui-layout sections 2 and 4; T-118): view.symbolEditor opens one centre tab
+// per part; the Symbol ribbon tab, shown only while a symbol editor has the focus, runs the symbol.* commands on it.
+#pragma once
+
+#include "commands/CommandRegistry.h"
+#include "ui/SymbolEditor.h"
+#include <QObject>
+#include <QPointer>
+#include <QStringList>
+#include <functional>
+#include <map>
+#include <vector>
+
+class QMenu;
+
+namespace RibbonWidget
+{
+	class Ribbon;
+	class RibbonTab;
+}
+
+namespace CircuitSimulator
+{
+	class ActionHub;
+	class MainWindow;
+
+	// Commands (absent in the CLI):
+	//   view.symbolEditor {definition, standard?} -> definition id   opens (or shows) the symbol editor of a part of the
+	//       project as the centre tab "symbolTab.<id>" titled "Symbol: <name>"; refusals edit.unknownDefinition,
+	//       edit.notPart, command.badArgument (standard not IEC or ANSI). A read-only part opens read-only.
+	//   symbol.select, symbol.line, symbol.polyline, symbol.rect, symbol.circle, symbol.arc, symbol.text,
+	//   symbol.textField, symbol.pin   the tool of the active editor (checked while it is the tool)
+	//   symbol.toFront, symbol.toBack, symbol.forward, symbol.backward   the drawing order of the selected shapes
+	//   symbol.group, symbol.ungroup, symbol.fitBounds                   SymbolEditor::groupSelection, ... (one step each)
+	// The symbol.* commands act on the active editor (active()) and are enabled while it is editable (the arrange
+	// commands also need a fitting selection). The active editor is the one holding the focus; it stays active while
+	// the focus is in the ribbon or outside the window, and none is active once the focus is anywhere else. The Symbol
+	// ribbon tab is shown exactly while there is an active editor (and the project is not simulating), and becomes the
+	// current tab when it appears. An editor whose part is gone (deleted, undone, another project) closes.
+	class CIRCUIT_SIMULATOR_API SymbolEditors : public QObject
+	{
+		Q_OBJECT
+	public:
+		// The Symbol tab's groups Tools and Arrange, in button order.
+		static const QStringList kToolCommands;
+		static const QStringList kArrangeCommands;
+
+		SymbolEditors(MainWindow& window, ActionHub& hub);
+		~SymbolEditors() override;
+
+		// Registers the commands; `editors` gives the window's SymbolEditors (looked up when a command runs).
+		static void addCommands(CommandRegistry& registry, std::function<SymbolEditors*()> editors);
+		// Adds "Edit Symbol" ("project.menu.editSymbol", view.symbolEditor) to the Project panel's menu of `definition`:
+		// enabled for a part of the project that is not read-only.
+		static void addMenuEntry(QMenu& menu, ActionHub& hub, const Definition* definition);
+
+		// The Symbol tab and the area holding the ribbon (the focus there keeps the active editor).
+		void setRibbonTab(RibbonWidget::Ribbon* ribbon, RibbonWidget::RibbonTab* tab, QWidget* ribbonArea);
+		RibbonWidget::RibbonTab* ribbonTab() const { return m_tab; }
+
+		// The open editor of `definition`; null when there is none.
+		SymbolEditor* editor(const QUuid& definition) const;
+		// Opens the editor of a part of the project (or shows the open one); null for anything else.
+		SymbolEditor* open(const QUuid& definition);
+		std::vector<SymbolEditor*> editors() const;
+		SymbolEditor* active() const { return m_active; }
+
+		// The window closes `page`: forgets it when it is an editor (true).
+		bool forget(QWidget* page);
+		// Closes every editor (another project).
+		void closeAll();
+		void setTheme(Theme::Kind theme);
+		// The tab titles follow the part names.
+		void updateTitles();
+		// The application's focus moved to `now` (QApplication::focusChanged).
+		void focusChanged(QWidget* now);
+		// Shows or hides the Symbol tab (also on a mode change).
+		void updateTab();
+
+	private:
+		void close(SymbolEditor* editor);
+
+		MainWindow& m_window;
+		ActionHub& m_hub;
+		std::map<QUuid, QPointer<SymbolEditor>> m_editors;	// by definition
+		QPointer<SymbolEditor> m_active;
+		Theme::Kind m_theme = Theme::Kind::Dark;
+		RibbonWidget::Ribbon* m_ribbon = nullptr;
+		RibbonWidget::RibbonTab* m_tab = nullptr;
+		QPointer<QWidget> m_ribbonArea;
+	};
+}

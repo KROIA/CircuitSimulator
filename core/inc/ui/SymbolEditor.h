@@ -1,0 +1,278 @@
+// @file SymbolEditor.h
+// @brief The symbol editor (06-ui-layout section 4, 02 section 7, D-045 Q6; T-118): a centre tab where a part's symbol
+// is drawn (shapes, text fields, pins, bounds) on a 0.25 grid, styled with theme tokens and previewed in the three
+// themes. Every gesture is one command: definition.setSymbol with the whole symbol, or part.setPins (with the symbol
+// when shapes move along).
+#pragma once
+
+#include "edit/SymbolEdits.h"
+#include "model/Project.h"
+#include "render/Theme.h"
+#include "ui/SheetTool.h"
+#include <QImage>
+#include <QUuid>
+#include <QWidget>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <vector>
+
+class QCheckBox;
+class QComboBox;
+class QDoubleSpinBox;
+class QGroupBox;
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QTabWidget;
+
+namespace CircuitSimulator
+{
+	class ActionHub;
+	class SheetView;
+	class ShapeTool;
+	class SymbolPinTool;
+	class SymbolSelectTool;
+	class SymbolShapeTarget;
+	class SymbolTextFieldTool;
+
+	// One element of the edited symbol: a top-level shape (a group as a whole), a text field or a pin.
+	struct SymbolItem
+	{
+		enum class Kind
+		{
+			Shape,	// `index` into Symbol::shapes
+			Text,	// `index` into Symbol::texts
+			Pin		// `index` is the pin id
+		};
+
+		Kind kind = Kind::Shape;
+		std::size_t index = 0;
+
+		bool operator==(const SymbolItem& other) const { return kind == other.kind && index == other.index; }
+		bool operator<(const SymbolItem& other) const { return kind != other.kind ? kind < other.kind : index < other.index; }
+	};
+
+	// What the editor edits: the symbol of one standard and the part's pins (a pin with id 0 is new), plus the
+	// definition's resources so image shapes draw.
+	struct SymbolDraft
+	{
+		Symbol symbol;
+		std::vector<PinDecl> pins;
+		std::vector<Resource> resources;
+	};
+
+	// The scratch project the canvas shows a draft on: one block with one sheet holding a graphic per element, in this
+	// order: the bounds (a dashed rectangle in the grid colour, no element), the shapes, the text fields (their template
+	// as a text in the label colour), each pin (a small filled circle in the highlight colour and its name). Hit tests go
+	// through the sheet's (HitTest) and map the graphics back to elements.
+	class CIRCUIT_SIMULATOR_API SymbolScene
+	{
+	public:
+		static constexpr double kPinRadius = 0.15;	// grid units
+		static constexpr double kPinTextSize = 0.6;
+
+		SymbolScene();
+
+		// Draws `draft` from now on.
+		void set(const SymbolDraft& draft);
+		// The block of the scene with `draft`, under the scene's block and sheet ids (a drag preview); `items` gets the
+		// element of each graphic.
+		Definition build(const SymbolDraft& draft, std::map<Id, SymbolItem>* items = nullptr) const;
+
+		const Project& project() const { return m_project; }
+		QUuid block() const { return m_block; }
+		Id sheet() const { return m_sheet; }
+
+		// The element of a graphic; nullopt for the bounds and unknown ids.
+		std::optional<SymbolItem> itemOf(Id graphic) const;
+		// The graphics of an element.
+		std::vector<Id> graphicsOf(const SymbolItem& item) const;
+		// The topmost element at `point` (grid) within `tolerance`; nullopt when there is none.
+		std::optional<SymbolItem> itemAt(const QPointF& point, double tolerance) const;
+		// The elements whose graphics all lie inside `rect`, each once, sorted.
+		std::vector<SymbolItem> itemsIn(const QRectF& rect) const;
+		// The box of the elements' graphics as drawn (HitTest graphicBounds); null when none draws.
+		QRectF boundsOf(const std::vector<SymbolItem>& items) const;
+
+	private:
+		Project m_project;
+		QUuid m_block;
+		Id m_sheet = 0;
+		std::map<Id, SymbolItem> m_items;
+	};
+
+	// Edits the symbol of one part (standard IEC or ANSI, setStandard) through the action hub (refusals go to the
+	// Messages panel), one undo step per gesture. Object names, <name> = "symbolTab.<definition id without braces>" (the
+	// editor itself, the centre page):
+	//   <name>.canvas        the drawing (a SheetView on the SymbolScene; pan, zoom and F as on a sheet). Its tool is the
+	//                        editor's tool (setTool): Select, the ShapeTools (line, polyline, rectangle, circle, arc,
+	//                        text) on a SymbolShapeTarget, TextField or Pin. Points snap to kSnap (Alt: free), pins to
+	//                        whole grid points. The selection is outlined in every tool. The canvas keeps the keys the
+	//                        window's sheet commands would take (isSheetCommandKey), so they never act on a sheet.
+	//   <name>.pages         the side panel's tabs; the first page "<name>.page.symbol" (T-119 adds rules, parameters,
+	//                        actions and info pages here: addPage):
+	//     <name>.standard        IEC or ANSI (an ANSI symbol is authored and stored; sheets draw IEC until the project
+	//                            setting picks ANSI); <name>.copyIec copies the IEC symbol into a missing ANSI one
+	//     <name>.bounds.<x|y|width|height>, <name>.fitBounds   the symbol bounds; Fit = the shapes, texts and pins
+	//     <name>.style.<stroke|fill|width|size|bold>, <name>.text, <name>.pin.<name|designation>   the selection
+	//     <name>.preview.<dark|light|print>    the symbol as the Library draws it, in each theme
+	//     <name>.readOnly        shown while the part cannot be edited (a library part: copy it with part.new {from})
+	//   <name>.hint          the active tool's status hint
+	// The editor follows the session (documentChanged: undo and redo included). It edits only a part of the project
+	// that is not read-only, in edit mode; otherwise the tools take no input and the fields are disabled. When the
+	// definition is gone it emits definitionGone.
+	class CIRCUIT_SIMULATOR_API SymbolEditor : public QWidget
+	{
+		Q_OBJECT
+	public:
+		static constexpr double kSnap = 0.25;	// grid units (D-045 gap default)
+		static constexpr int kPreviewPixels = 72;
+		// The tools; the Symbol ribbon tab has one command per tool (SymbolEditors).
+		enum class Tool
+		{
+			Select,
+			Line,
+			Polyline,
+			Rect,
+			Circle,
+			Arc,
+			Text,
+			TextField,
+			Pin
+		};
+
+		SymbolEditor(ActionHub& hub, const QUuid& definition, QWidget* parent = nullptr);
+		~SymbolEditor() override;
+
+		QUuid definition() const { return m_definition; }
+		// The part in the session's project; null when it is gone or no part.
+		const Definition* part() const;
+		// A part of the project, not read-only, in edit mode.
+		bool editable() const;
+		const QString& standard() const { return m_standard; }
+		// IEC or ANSI; anything else is ignored. Drops the selection.
+		void setStandard(const QString& standard);
+		void setTheme(Theme::Kind theme);
+		Theme::Kind theme() const { return m_theme; }
+
+		SheetView& canvas() const;
+		const SymbolScene& scene() const { return m_scene; }
+		// The symbol of the standard and the pins as committed (a missing standard: an empty symbol).
+		const SymbolDraft& draft() const { return m_draft; }
+		// The definition has a symbol in the edited standard.
+		bool hasSymbol() const;
+
+		void setTool(Tool tool);
+		Tool tool() const { return m_tool; }
+		// Test hook: the pin tool (its pending points).
+		const SymbolPinTool& pinTool() const { return *m_pinTool; }
+
+		const std::vector<SymbolItem>& selection() const { return m_selection; }
+		// Keeps only elements that exist; refreshes the canvas and the panel.
+		void setSelection(std::vector<SymbolItem> items);
+		// The selected shapes and text fields can be scaled (no pin is selected, something is).
+		bool selectionResizable() const;
+
+		// Edits, one command each; false when refused (reported) or nothing changed.
+		// Commits `draft`: part.setPins {pins, symbol?} when the pins changed, else definition.setSymbol.
+		bool commit(const SymbolDraft& draft);
+		bool addShape(const SymbolShape& shape);
+		bool addTextField(const QPointF& position, const QString& text);
+		// New pins at `points` (whole grid points), named by part.setPins.
+		bool addPins(const std::vector<QPoint>& points);
+		bool deleteSelection();
+		bool reorderSelection(ShapeOrder order);
+		bool groupSelection();
+		bool ungroupSelection();
+		// Bounds = the box of the shapes, text fields and pins, outward to kSnap.
+		bool fitBounds();
+		// Copies the IEC symbol into the edited standard (ANSI without a symbol).
+		bool copyIec();
+		// Sets the text of a text shape or the template of a text field; false when `item` has none or it is refused.
+		bool setItemText(const SymbolItem& item, const QString& text);
+		// The draft with the selection moved by `delta` (pins by whole grid steps) or scaled about `origin`.
+		SymbolDraft moved(const QPointF& delta) const;
+		SymbolDraft scaled(const QPointF& origin, double sx, double sy) const;
+		// The draft with `change` applied to every selected shape (a group's shapes instead of the group).
+		SymbolDraft styled(const std::function<void(SymbolShape&)>& change) const;
+		// The text of an element as the in-place editor shows it; nullopt for one without text.
+		std::optional<QString> itemText(const SymbolItem& item) const;
+		// Where the in-place editor of an element's text sits (grid).
+		QPointF itemTextPosition(const SymbolItem& item) const;
+
+		// How many pins one gesture of the pin tool adds: the fewest that make the count fit the behaviour's pin rule
+		// (a contact's pins come in pairs), 1 when no count up to 6 more fits or there is no rule.
+		int pinsPerGesture() const;
+		// The text field templates offered while typing one: {tag} and {<parameter key>} of the part's parameters.
+		QStringList textCompletions() const;
+
+		// A drag's preview: the canvas draws `draft` instead until it is cleared (nullopt).
+		void setPreview(const std::optional<SymbolDraft>& draft);
+		// The preview's block (SheetTool::previewBlock); null without a preview.
+		const Definition* previewBlock() const { return m_preview ? &*m_preview : nullptr; }
+
+		// Adds a page to the side panel after the pages there (T-119: rules, parameters, actions, info).
+		void addPage(QWidget* page, const QString& title);
+		// The preview of the committed symbol in `theme` (the <name>.preview.* images).
+		QImage previewImage(Theme::Kind theme) const;
+		// Reads the definition again (normally on documentChanged).
+		void refresh();
+
+	signals:
+		void definitionGone();
+		// The tool, the selection or the editable state changed (the Symbol ribbon tab follows).
+		void stateChanged();
+
+	private:
+		bool run(const QString& command, const QVariantMap& arguments);
+		void buildPanel();
+		void updatePanel();
+		void updatePreviews();
+		void updateCanvas();
+		// Commits a style change of the selected shapes.
+		void commitStyle(const std::function<void(SymbolShape&)>& change);
+		void commitSize(double size);
+		void commitBounds();
+		void commitPin();
+
+		ActionHub& m_hub;
+		QUuid m_definition;
+		QString m_standard = QStringLiteral("IEC");
+		Theme::Kind m_theme = Theme::Kind::Dark;
+		SymbolScene m_scene;
+		SymbolDraft m_draft;
+		std::optional<Definition> m_preview;
+		std::vector<SymbolItem> m_selection;
+		Tool m_tool = Tool::Select;
+		bool m_gone = false;
+		bool m_updating = false;	// the panel is being filled: its signals commit nothing
+		std::map<Theme::Kind, QImage> m_previewImages;
+
+		SheetView* m_canvas = nullptr;
+		std::unique_ptr<SymbolShapeTarget> m_target;
+		std::unique_ptr<SymbolSelectTool> m_selectTool;
+		std::vector<std::unique_ptr<ShapeTool>> m_shapeTools;
+		std::unique_ptr<SymbolTextFieldTool> m_textFieldTool;
+		std::unique_ptr<SymbolPinTool> m_pinTool;
+
+		QTabWidget* m_pages = nullptr;
+		QComboBox* m_standardBox = nullptr;
+		QPushButton* m_copyIec = nullptr;
+		QDoubleSpinBox* m_bounds[4] = {};
+		QPushButton* m_fitBounds = nullptr;
+		QGroupBox* m_selectionBox = nullptr;
+		QComboBox* m_stroke = nullptr;
+		QComboBox* m_fill = nullptr;
+		QDoubleSpinBox* m_width = nullptr;
+		QDoubleSpinBox* m_size = nullptr;
+		QCheckBox* m_bold = nullptr;
+		QLineEdit* m_text = nullptr;
+		QLineEdit* m_pinName = nullptr;
+		QLineEdit* m_pinDesignation = nullptr;
+		std::map<Theme::Kind, QLabel*> m_previews;
+		QLabel* m_readOnly = nullptr;
+		QLabel* m_hint = nullptr;
+	};
+}

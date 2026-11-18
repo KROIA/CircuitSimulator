@@ -8,6 +8,7 @@
 #include "ui/BusTypeDialog.h"
 #include "ui/MainWindow.h"
 #include "ui/SheetView.h"
+#include "ui/SymbolEditors.h"
 #include "ui/Translations.h"
 #include <QCollator>
 #include <QDockWidget>
@@ -799,6 +800,7 @@ namespace CircuitSimulator
 		connect(newBus, &QAction::triggered, this, [this]() { busTypeDialog(); });
 		QAction* editBus = add(QStringLiteral("editBusType"), tr("Edit Bus Type..."), kind == Kind::BusType && current->isEnabled(QStringLiteral("bus.edit")));
 		connect(editBus, &QAction::triggered, this, [this, id]() { busTypeDialog(id); });
+		SymbolEditors::addMenuEntry(*menu, *m_hub, definition);	// T-118
 		return menu;
 	}
 

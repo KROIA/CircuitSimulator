@@ -1,0 +1,394 @@
+// @file SymbolEditors.cpp
+// @brief The symbol editor tabs of the window, their commands and the Symbol ribbon tab.
+#include "ui/SymbolEditors.h"
+#include "ui/ActionHub.h"
+#include "ui/CentreArea.h"
+#include "ui/MainWindow.h"
+#include "ui/SheetView.h"
+#include "ui/Translations.h"
+#include "RibbonWidget.h"
+#include <QAction>
+#include <QMenu>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		using Type = ArgumentInfo::Type;
+
+		struct ToolCommand
+		{
+			const char* id;
+			SymbolEditor::Tool tool;
+			const char* icon;
+			const char* description;
+			const char* title;
+		};
+		const ToolCommand kTools[] = {
+			{ "symbol.select", SymbolEditor::Tool::Select, "tool.select",
+			  QT_TRANSLATE_NOOP("Commands", "Selects, moves and resizes the shapes, text fields and pins of the symbol."), QT_TRANSLATE_NOOP("Commands", "Select") },
+			{ "symbol.line", SymbolEditor::Tool::Line, "tool.line", QT_TRANSLATE_NOOP("Commands", "Draws lines in the symbol: drag, or click the start and the end."),
+			  QT_TRANSLATE_NOOP("Commands", "Line") },
+			{ "symbol.polyline", SymbolEditor::Tool::Polyline, "tool.polyline",
+			  QT_TRANSLATE_NOOP("Commands", "Draws polylines in the symbol: click the corners, double-click to finish, click the first corner to close."),
+			  QT_TRANSLATE_NOOP("Commands", "Polyline") },
+			{ "symbol.rect", SymbolEditor::Tool::Rect, "tool.rect", QT_TRANSLATE_NOOP("Commands", "Draws rectangles in the symbol: drag, or click two opposite corners."),
+			  QT_TRANSLATE_NOOP("Commands", "Rectangle") },
+			{ "symbol.circle", SymbolEditor::Tool::Circle, "tool.circle",
+			  QT_TRANSLATE_NOOP("Commands", "Draws circles in the symbol: drag from the centre, or click the centre and a point on the circle."),
+			  QT_TRANSLATE_NOOP("Commands", "Circle") },
+			{ "symbol.arc", SymbolEditor::Tool::Arc, "tool.arc", QT_TRANSLATE_NOOP("Commands", "Draws arcs in the symbol: click the centre, the start and the end (clockwise)."),
+			  QT_TRANSLATE_NOOP("Commands", "Arc") },
+			{ "symbol.text", SymbolEditor::Tool::Text, "tool.text", QT_TRANSLATE_NOOP("Commands", "Writes fixed texts in the symbol: click and type, Enter adds the text."),
+			  QT_TRANSLATE_NOOP("Commands", "Text") },
+			{ "symbol.textField", SymbolEditor::Tool::TextField, "tool.text",
+			  QT_TRANSLATE_NOOP("Commands", "Adds text fields to the symbol: click and type a template such as {tag}; each placed part fills it in."),
+			  QT_TRANSLATE_NOOP("Commands", "Text Field") },
+			{ "symbol.pin", SymbolEditor::Tool::Pin, "generic",
+			  QT_TRANSLATE_NOOP("Commands", "Adds pins to the symbol: click grid points; where the behaviour needs pins in pairs, two clicks add a pair."),
+			  QT_TRANSLATE_NOOP("Commands", "Pin") },
+		};
+
+		enum class Arrange
+		{
+			ToFront,
+			ToBack,
+			Forward,
+			Backward,
+			Group,
+			Ungroup,
+			FitBounds
+		};
+		struct ArrangeCommand
+		{
+			const char* id;
+			Arrange arrange;
+			const char* description;
+			const char* title;
+		};
+		const ArrangeCommand kArranges[] = {
+			{ "symbol.toFront", Arrange::ToFront, QT_TRANSLATE_NOOP("Commands", "Draws the selected shapes of the symbol on top of the others."),
+			  QT_TRANSLATE_NOOP("Commands", "Bring to Front") },
+			{ "symbol.toBack", Arrange::ToBack, QT_TRANSLATE_NOOP("Commands", "Draws the selected shapes of the symbol below the others."), QT_TRANSLATE_NOOP("Commands", "Send to Back") },
+			{ "symbol.forward", Arrange::Forward, QT_TRANSLATE_NOOP("Commands", "Moves the selected shapes of the symbol one step up in the drawing order."),
+			  QT_TRANSLATE_NOOP("Commands", "Bring Forward") },
+			{ "symbol.backward", Arrange::Backward, QT_TRANSLATE_NOOP("Commands", "Moves the selected shapes of the symbol one step down in the drawing order."),
+			  QT_TRANSLATE_NOOP("Commands", "Send Backward") },
+			{ "symbol.group", Arrange::Group, QT_TRANSLATE_NOOP("Commands", "Groups the selected shapes of the symbol; a group moves, scales and animates as one."),
+			  QT_TRANSLATE_NOOP("Commands", "Group") },
+			{ "symbol.ungroup", Arrange::Ungroup, QT_TRANSLATE_NOOP("Commands", "Splits the selected group of the symbol into its shapes (not a group with animation rules)."),
+			  QT_TRANSLATE_NOOP("Commands", "Ungroup") },
+			{ "symbol.fitBounds", Arrange::FitBounds, QT_TRANSLATE_NOOP("Commands", "Sets the bounds of the symbol to the box of its shapes and pins."),
+			  QT_TRANSLATE_NOOP("Commands", "Fit Bounds") },
+		};
+
+		QString iconPath(const char* id)
+		{
+			return QStringLiteral(":/icons/commands/") + QString::fromLatin1(id) + QStringLiteral(".svg");
+		}
+
+		CommandResult refused(const QString& code, const QStringList& arguments, Diagnostic::Source source)
+		{
+			CommandResult result;
+			result.ok = false;
+			result.diagnostics.push_back({ Diagnostic::Severity::Error, code, arguments, {}, source });
+			return result;
+		}
+
+		bool projectOpen(const CommandContext& context)
+		{
+			return !context.project.root.isNull();
+		}
+
+		// A part of the project by id (with or without braces) or English name.
+		const Definition* findPart(const Project& project, const QString& text)
+		{
+			if (const Definition* byId = project.definition(QUuid::fromString(text)))
+				return byId;
+			for (const auto& [id, definition] : project.definitions())
+				if (localized(definition.name, QStringLiteral("en")) == text)
+					return &definition;
+			return nullptr;
+		}
+
+		std::size_t shapeCount(const SymbolEditor& editor)
+		{
+			std::size_t count = 0;
+			for (const SymbolItem& item : editor.selection())
+				count += item.kind == SymbolItem::Kind::Shape ? 1 : 0;
+			return count;
+		}
+
+		bool arrangeEnabled(const SymbolEditor& editor, Arrange arrange)
+		{
+			switch (arrange)
+			{
+			case Arrange::ToFront:
+			case Arrange::ToBack:
+			case Arrange::Forward:
+			case Arrange::Backward:
+				return shapeCount(editor) > 0;
+			case Arrange::Group:
+				return shapeCount(editor) >= 2;
+			case Arrange::Ungroup:
+			{
+				const std::vector<SymbolItem>& selection = editor.selection();
+				if (selection.size() != 1 || selection.front().kind != SymbolItem::Kind::Shape || selection.front().index >= editor.draft().symbol.shapes.size())
+					return false;
+				const SymbolShape& shape = editor.draft().symbol.shapes[selection.front().index];
+				return shape.type == SymbolShape::Type::Group && shape.rules.empty();
+			}
+			case Arrange::FitBounds:
+				break;
+			}
+			return !editor.draft().symbol.shapes.empty() || !editor.draft().pins.empty();
+		}
+
+		bool runArrange(SymbolEditor& editor, Arrange arrange)
+		{
+			switch (arrange)
+			{
+			case Arrange::ToFront:
+				return editor.reorderSelection(ShapeOrder::ToFront);
+			case Arrange::ToBack:
+				return editor.reorderSelection(ShapeOrder::ToBack);
+			case Arrange::Forward:
+				return editor.reorderSelection(ShapeOrder::Forward);
+			case Arrange::Backward:
+				return editor.reorderSelection(ShapeOrder::Backward);
+			case Arrange::Group:
+				return editor.groupSelection();
+			case Arrange::Ungroup:
+				return editor.ungroupSelection();
+			case Arrange::FitBounds:
+				break;
+			}
+			return editor.fitBounds();
+		}
+	}
+
+	const QStringList SymbolEditors::kToolCommands = { QStringLiteral("symbol.select"), QStringLiteral("symbol.line"),		QStringLiteral("symbol.polyline"),
+													   QStringLiteral("symbol.rect"),	QStringLiteral("symbol.circle"),	QStringLiteral("symbol.arc"),
+													   QStringLiteral("symbol.text"),	QStringLiteral("symbol.textField"), QStringLiteral("symbol.pin") };
+	const QStringList SymbolEditors::kArrangeCommands = { QStringLiteral("symbol.toFront"), QStringLiteral("symbol.toBack"), QStringLiteral("symbol.forward"),
+														  QStringLiteral("symbol.backward"), QStringLiteral("symbol.group"), QStringLiteral("symbol.ungroup"),
+														  QStringLiteral("symbol.fitBounds") };
+
+	SymbolEditors::SymbolEditors(MainWindow& window, ActionHub& hub)
+		: QObject(&window)
+		, m_window(window)
+		, m_hub(hub)
+	{
+		for (const ToolCommand& command : kTools)
+		{
+			const SymbolEditor::Tool tool = command.tool;
+			hub.setCheckedState(QString::fromLatin1(command.id), [this, tool]() { return m_active && m_active->tool() == tool; });
+		}
+		ProjectSession& session = hub.session();
+		connect(&session, &ProjectSession::modeChanged, this, [this]() { updateTab(); });
+		connect(&session, &ProjectSession::documentChanged, this, [this]() { updateTitles(); });
+	}
+
+	SymbolEditors::~SymbolEditors() = default;
+
+	void SymbolEditors::addCommands(CommandRegistry& registry, std::function<SymbolEditors*()> editors)
+	{
+		registry.add({ QStringLiteral("view.symbolEditor"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the symbol editor of a part of the project as a tab: shapes, text fields, pins and bounds.")),
+					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("part id or English name, in the project (copy a library part with part.new {from})") },
+						 { QStringLiteral("standard"), Type::Text, false, QStringLiteral("IEC (default) or ANSI") } },
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Edit Symbol")), {}, iconPath("generic") },
+					 projectOpen, [editors](CommandContext& context, const QVariantMap& args) {
+						 const QString id = QStringLiteral("view.symbolEditor");
+						 const QString text = args.value(QStringLiteral("definition")).toString();
+						 const Definition* part = findPart(context.project, text);
+						 if (!part)
+							 return refused(QStringLiteral("edit.unknownDefinition"), { text }, Diagnostic::Source::Edit);
+						 const QString shown = part->id().toString(QUuid::WithoutBraces);
+						 if (part->kind() != Definition::Kind::Part)
+							 return refused(QStringLiteral("edit.notPart"), { shown }, Diagnostic::Source::Edit);
+						 const QString standard = args.value(QStringLiteral("standard"), QStringLiteral("IEC")).toString();
+						 if (standard != QLatin1String("IEC") && standard != QLatin1String("ANSI"))
+							 return refused(QStringLiteral("command.badArgument"), { id, QStringLiteral("standard") }, Diagnostic::Source::Command);
+						 SymbolEditor* editor = editors()->open(part->id());
+						 if (!editor)
+							 return refused(QStringLiteral("edit.notPart"), { shown }, Diagnostic::Source::Edit);
+						 editor->setStandard(standard);
+						 CommandResult result;
+						 result.data = shown;
+						 return result;
+					 });
+
+		const auto activeEditable = [editors]() -> SymbolEditor* {
+			SymbolEditors* all = editors();
+			SymbolEditor* active = all ? all->active() : nullptr;
+			return active && active->editable() ? active : nullptr;
+		};
+		for (const ToolCommand& command : kTools)
+		{
+			const SymbolEditor::Tool tool = command.tool;
+			const QString id = QString::fromLatin1(command.id);
+			registry.add({ id, QString::fromLatin1(command.description), {}, CommandFlag::EditMode, QString::fromLatin1(command.title), {}, iconPath(command.icon) },
+						 [activeEditable](const CommandContext&) { return activeEditable() != nullptr; },
+						 [activeEditable, tool, id](CommandContext&, const QVariantMap&) {
+							 SymbolEditor* editor = activeEditable();
+							 if (!editor)
+								 return refused(QStringLiteral("command.disabled"), { id }, Diagnostic::Source::Command);
+							 editor->setTool(tool);
+							 editor->canvas().setFocus(Qt::OtherFocusReason);
+							 return CommandResult();
+						 });
+		}
+		for (const ArrangeCommand& command : kArranges)
+		{
+			const Arrange arrange = command.arrange;
+			const QString id = QString::fromLatin1(command.id);
+			registry.add({ id, QString::fromLatin1(command.description), {}, CommandFlag::EditMode, QString::fromLatin1(command.title), {}, iconPath("generic") },
+						 [activeEditable, arrange](const CommandContext&) {
+							 const SymbolEditor* editor = activeEditable();
+							 return editor && arrangeEnabled(*editor, arrange);
+						 },
+						 [activeEditable, arrange, id](CommandContext&, const QVariantMap&) {
+							 SymbolEditor* editor = activeEditable();
+							 if (!editor)
+								 return refused(QStringLiteral("command.disabled"), { id }, Diagnostic::Source::Command);
+							 runArrange(*editor, arrange);	// a refusal of its command is reported by the hub
+							 return CommandResult();
+						 });
+		}
+	}
+
+	void SymbolEditors::addMenuEntry(QMenu& menu, ActionHub& hub, const Definition* definition)
+	{
+		QAction* action = menu.addAction(tr("Edit Symbol"));
+		action->setObjectName(QStringLiteral("project.menu.editSymbol"));
+		const bool part = definition && definition->kind() == Definition::Kind::Part && !definition->readOnly();
+		action->setEnabled(part && hub.isEnabled(QStringLiteral("view.symbolEditor")));
+		const QString id = definition ? definition->id().toString(QUuid::WithoutBraces) : QString();
+		connect(action, &QAction::triggered, &hub, [&hub, id]() { hub.run(QStringLiteral("view.symbolEditor"), { { QStringLiteral("definition"), id } }); });
+	}
+
+	void SymbolEditors::setRibbonTab(RibbonWidget::Ribbon* ribbon, RibbonWidget::RibbonTab* tab, QWidget* ribbonArea)
+	{
+		m_ribbon = ribbon;
+		m_tab = tab;
+		m_ribbonArea = ribbonArea;
+		if (m_ribbon && m_tab)
+			m_ribbon->setTabVisible(m_tab, false);
+		updateTab();
+	}
+
+	SymbolEditor* SymbolEditors::editor(const QUuid& definition) const
+	{
+		const auto found = m_editors.find(definition);
+		return found != m_editors.end() ? found->second.data() : nullptr;
+	}
+
+	SymbolEditor* SymbolEditors::open(const QUuid& definition)
+	{
+		const Definition* part = m_hub.session().context().project.definition(definition);
+		if (!part || part->kind() != Definition::Kind::Part)
+			return nullptr;
+		SymbolEditor* opened = editor(definition);
+		if (!opened)
+		{
+			opened = new SymbolEditor(m_hub, definition, &m_window.centreArea());
+			opened->setTheme(m_theme);
+			m_editors[definition] = opened;
+			connect(opened, &SymbolEditor::definitionGone, this, [this, opened]() { close(opened); });
+			connect(opened, &SymbolEditor::stateChanged, this, [this, opened]() {
+				if (opened == m_active)
+					m_hub.refresh();
+			});
+			m_window.addCentreTab(opened, QString());
+			updateTitles();
+		}
+		m_window.centreArea().showPage(opened);
+		opened->canvas().setFocus(Qt::OtherFocusReason);
+		focusChanged(&opened->canvas());	// active at once, also while the window is not the active one
+		return opened;
+	}
+
+	std::vector<SymbolEditor*> SymbolEditors::editors() const
+	{
+		std::vector<SymbolEditor*> open;
+		for (const auto& [definition, editor] : m_editors)
+			if (editor)
+				open.push_back(editor);
+		return open;
+	}
+
+	bool SymbolEditors::forget(QWidget* page)
+	{
+		for (auto entry = m_editors.begin(); entry != m_editors.end(); ++entry)
+			if (entry->second == page)
+			{
+				m_editors.erase(entry);
+				if (m_active == page)
+				{
+					m_active = nullptr;
+					updateTab();
+				}
+				return true;
+			}
+		return false;
+	}
+
+	void SymbolEditors::close(SymbolEditor* editor)
+	{
+		if (!forget(editor))
+			return;
+		m_window.centreArea().removePage(editor);
+		editor->deleteLater();
+	}
+
+	void SymbolEditors::closeAll()
+	{
+		for (SymbolEditor* editor : editors())
+			close(editor);
+		m_editors.clear();
+	}
+
+	void SymbolEditors::setTheme(Theme::Kind theme)
+	{
+		m_theme = theme;
+		for (SymbolEditor* editor : editors())
+			editor->setTheme(theme);
+	}
+
+	void SymbolEditors::updateTitles()
+	{
+		const Project& project = m_hub.session().context().project;
+		for (SymbolEditor* editor : editors())
+			if (const Definition* part = project.definition(editor->definition()))
+				m_window.centreArea().setTitle(editor, tr("Symbol: %1").arg(localized(part->name, uiLanguage())));
+	}
+
+	void SymbolEditors::focusChanged(QWidget* now)
+	{
+		if (!now)
+			return;	// another window has the focus
+		SymbolEditor* focused = nullptr;
+		for (QWidget* widget = now; widget && !focused; widget = widget->parentWidget())
+			focused = qobject_cast<SymbolEditor*>(widget);
+		if (focused)
+			m_active = focused;
+		else if (!(m_ribbonArea && (m_ribbonArea == now || m_ribbonArea->isAncestorOf(now))))
+			m_active = nullptr;
+		updateTab();
+		m_hub.refresh();
+	}
+
+	void SymbolEditors::updateTab()
+	{
+		if (!m_ribbon || !m_tab)
+			return;
+		const bool visible = m_active && !m_hub.session().context().simulating();
+		if (m_ribbon->isTabVisible(m_tab) == visible)
+			return;
+		m_ribbon->setTabVisible(m_tab, visible);
+		if (visible)
+			m_ribbon->setCurrentTab(m_tab);
+		m_hub.refresh();
+	}
+}

@@ -23,6 +23,7 @@
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
+#include "ui/SymbolEditors.h"
 #include "ui/Translations.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
@@ -197,6 +198,8 @@ namespace CircuitSimulator
 		connect(m_centre, &CentreArea::pageActivated, this, [this](QWidget* page) {
 			if (SheetView* view = qobject_cast<SheetView*>(page))
 				setCurrentView(view);
+			else if (SymbolEditor* editor = qobject_cast<SymbolEditor*>(page))
+				editor->canvas().setFocus(Qt::OtherFocusReason);	// shows the Symbol ribbon tab
 		});
 		connect(m_centre, &CentreArea::closeRequested, this, [this](QWidget* page) { closePage(page); });
 		connect(m_centre, &CentreArea::splitRequested, this, [this](QWidget* page, Qt::Orientation orientation) { splitPage(page, orientation); });
@@ -230,6 +233,7 @@ namespace CircuitSimulator
 		m_placeTool = std::make_unique<PlaceTool>(*m_hub);
 		m_bindTool = std::make_unique<BindTool>(*m_hub);
 		m_insertTools = std::make_unique<InsertTools>(*m_hub);
+		m_symbolEditors = new SymbolEditors(*this, *m_hub);	// T-118
 		QDockWidget* libraryDock = m_panels.at(QStringLiteral("library"));
 		delete libraryDock->widget();
 		m_library = new LibraryPanel(*m_hub, libraryDock);
@@ -291,6 +295,7 @@ namespace CircuitSimulator
 					setCurrentView(view);
 			if (QWidget* pane = paneOf(now))
 				m_lastFocus[pane] = now;
+			m_symbolEditors->focusChanged(now);	// the Symbol ribbon tab (T-118)
 			updateFocusFrame();
 		});
 	}
@@ -383,6 +388,7 @@ namespace CircuitSimulator
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
 		addSheetViewCommands(registry, [this]() { return m_view; });
 		InsertTools::addCommands(registry, [this]() { return m_view; }, [this]() { return m_insertTools.get(); });	// T-113
+		SymbolEditors::addCommands(registry, [this]() { return m_symbolEditors; });	// T-118
 
 		// Keyboard-only operation (T-056): the focus from pane to pane; the selection by one grid step.
 		registry.add({ QStringLiteral("view.nextPanel"),
@@ -876,6 +882,12 @@ namespace CircuitSimulator
 		addButtons(block, { "dialog.blockAppearance", "dialog.blockParameters", "block.lock" });
 		m_ribbon->setTabVisible(m_blockTab, false);
 		updateBlockTab();
+
+		// Symbol (T-118): only while a symbol editor has the focus (SymbolEditors).
+		RibbonTab* symbol = addTab(QStringLiteral("symbol"), tr("Symbol"));
+		addButtons(new RibbonButtonGroup(tr("Tools"), symbol), SymbolEditors::kToolCommands);
+		addButtons(new RibbonButtonGroup(tr("Arrange"), symbol), SymbolEditors::kArrangeCommands);
+		m_symbolEditors->setRibbonTab(m_ribbon, symbol, m_ribbonBar);
 	}
 
 	void MainWindow::setUpThemes()
@@ -906,6 +918,7 @@ namespace CircuitSimulator
 			for (const auto& entry : m_appearanceTabs)
 				if (entry.second)
 					entry.second->setTheme(kind);
+			m_symbolEditors->setTheme(kind);
 			if (!m_session->context().libraries.empty())
 				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
 			const QPalette colours = AppTheme::palette(kind);
@@ -1294,6 +1307,7 @@ namespace CircuitSimulator
 				m_appearanceTabs.erase(entry);
 				break;
 			}
+		m_symbolEditors->forget(page);
 		m_centre->removePage(page);
 		page->deleteLater();
 	}
@@ -1376,6 +1390,7 @@ namespace CircuitSimulator
 	{
 		saveTabs();	// of the project before
 		closeAppearanceEditors(true);
+		m_symbolEditors->closeAll();
 		const CommandContext& context = m_session->context();
 		m_tabsProject = context.project.id;
 		// The first view goes to the new project's location before it becomes current (and writes it back).

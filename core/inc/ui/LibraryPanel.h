@@ -18,6 +18,7 @@ class QAction;
 class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
+class QMenu;
 class QTreeWidget;
 
 namespace CircuitSimulator
@@ -90,6 +91,10 @@ namespace CircuitSimulator
 		QList<QAction*> recentActions() const { return m_recentActions; }
 		// Puts a part at the front of the recently used parts.
 		void notePlaced(const QUuid& definition);
+		// The list's context menu "library.menu" for `item` (T-118); the caller owns it:
+		//   "library.menu.editSymbol"  view.symbolEditor, for a part of the project that is not read-only
+		//   "library.menu.editCopy"    part.new {from} named "<English name> (copy)", then view.symbolEditor on the copy
+		QMenu* contextMenu(QListWidgetItem* item);
 
 	signals:
 		void recentChanged();

@@ -44,6 +44,7 @@ namespace CircuitSimulator
 	class SheetView;
 	class SimulationControls;
 	class StatusBar;
+	class SymbolEditors;
 
 	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
@@ -180,6 +181,8 @@ namespace CircuitSimulator
 		AppearanceEditor* openAppearanceEditor(const QUuid& definition);
 		ProjectNavigator& projectNavigator() { return *m_navigator; }
 		FindBar& findBar() { return *m_findBar; }
+		// The symbol editor tabs (T-118).
+		SymbolEditors& symbolEditors() { return *m_symbolEditors; }
 
 	protected:
 		void closeEvent(QCloseEvent* event) override;
@@ -256,6 +259,7 @@ namespace CircuitSimulator
 		ProjectNavigator* m_navigator = nullptr;
 		FindBar* m_findBar = nullptr;
 		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition
+		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
 		QAction* m_latch = nullptr;
 		QAction* m_starDelta = nullptr;
 		QAction* m_nested = nullptr;

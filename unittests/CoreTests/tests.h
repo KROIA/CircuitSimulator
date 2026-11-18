@@ -72,3 +72,5 @@
 #include "tests/TST_docSlice.h"
 #include "tests/TST_reportPages.h"
 #include "tests/TST_instanceTextLabel.h"
+#include "tests/TST_behaviourCatalogue.h"
+#include "tests/TST_symbolEdits.h"
