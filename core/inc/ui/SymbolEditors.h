@@ -24,13 +24,19 @@ namespace CircuitSimulator
 {
 	class ActionHub;
 	class MainWindow;
+	class NewPartDialog;
 
 	// Commands (absent in the CLI):
-	//   view.symbolEditor {definition, standard?} -> definition id   opens (or shows) the symbol editor of a part of the
-	//       project as the centre tab "symbolTab.<id>" titled "Symbol: <name>"; refusals edit.unknownDefinition,
-	//       edit.notPart, command.badArgument (standard not IEC or ANSI). A read-only part opens read-only.
+	//   view.symbolEditor {definition, standard?} -> definition id   opens (or shows) the symbol editor of a part or of a
+	//       block below the root (T-119: its own static symbol) of the project as the centre tab "symbolTab.<id>" titled
+	//       "Symbol: <name>", with the pages of addSymbolPages(); refusals edit.unknownDefinition, edit.rootDefinition,
+	//       edit.notPart (no part or block), command.badArgument (standard not IEC or ANSI). A read-only one opens read-only.
+	//   dialog.newPart {name?, behaviour?, category?, standard?}   opens the New Part dialog over the window (filled in
+	//       from the arguments); OK runs part.new {name, behaviour, category} (one undo step), then view.symbolEditor
+	//       {definition, standard}. Refusals edit.unknownBehaviour (not authorable), command.badArgument (standard).
 	//   symbol.select, symbol.line, symbol.polyline, symbol.rect, symbol.circle, symbol.arc, symbol.text,
-	//   symbol.textField, symbol.pin   the tool of the active editor (checked while it is the tool)
+	//   symbol.textField, symbol.pin   the tool of the active editor (checked while it is the tool; symbol.pin is off for
+	//   a block, whose pins are its ports)
 	//   symbol.toFront, symbol.toBack, symbol.forward, symbol.backward   the drawing order of the selected shapes
 	//   symbol.group, symbol.ungroup, symbol.fitBounds                   SymbolEditor::groupSelection, ... (one step each)
 	// The symbol.* commands act on the active editor (active()) and are enabled while it is editable (the arrange
@@ -52,8 +58,11 @@ namespace CircuitSimulator
 		// Registers the commands; `editors` gives the window's SymbolEditors (looked up when a command runs).
 		static void addCommands(CommandRegistry& registry, std::function<SymbolEditors*()> editors);
 		// Adds "Edit Symbol" ("project.menu.editSymbol", view.symbolEditor) to the Project panel's menu of `definition`:
-		// enabled for a part of the project that is not read-only.
+		// enabled for a part or a block below the root of the project that is not read-only; and "New Part..."
+		// ("project.menu.newPart", dialog.newPart).
 		static void addMenuEntry(QMenu& menu, ActionHub& hub, const Definition* definition);
+		// Opens the New Part dialog (dialog.newPart) filled in from `arguments`; an open one is closed first.
+		NewPartDialog* showNewPart(const QVariantMap& arguments);
 
 		// The Symbol tab and the area holding the ribbon (the focus there keeps the active editor).
 		void setRibbonTab(RibbonWidget::Ribbon* ribbon, RibbonWidget::RibbonTab* tab, QWidget* ribbonArea);
@@ -61,7 +70,7 @@ namespace CircuitSimulator
 
 		// The open editor of `definition`; null when there is none.
 		SymbolEditor* editor(const QUuid& definition) const;
-		// Opens the editor of a part of the project (or shows the open one); null for anything else.
+		// Opens the editor of a part or of a block below the root (or shows the open one); null for anything else.
 		SymbolEditor* open(const QUuid& definition);
 		std::vector<SymbolEditor*> editors() const;
 		SymbolEditor* active() const { return m_active; }

@@ -110,6 +110,7 @@ public:
 		ADD_TEST(TST_partAuthoring::goldenRoundTrip);
 		ADD_TEST(TST_partAuthoring::refusals);
 		ADD_TEST(TST_partAuthoring::behaviourCatalogue);
+		ADD_TEST(TST_partAuthoring::newPartCategory);
 	}
 
 private:
@@ -448,6 +449,25 @@ private:
 		motor.behaviour = QStringLiteral("Motor3");
 		const std::optional<PinRule> motorRule = behaviourPinRule(motor);
 		TEST_ASSERT(motorRule && motorRule->allows(3) && motorRule->allows(4) && motorRule->allows(7) && !motorRule->allows(6));
+	}
+
+	// T-119: part.new {category} files the new part under that category in the same undo step; an empty one is refused.
+	TEST_FUNCTION(newPartCategory)
+	{
+		TEST_START;
+		using namespace PartAuthoringTestHelpers;
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		const int steps = session.undoStack().count();
+		const CommandResult made = session.run(QStringLiteral("part.new"), { { "name", "Horn" }, { "behaviour", "Load" }, { "category", "signalling" } });
+		TEST_ASSERT(made.ok);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		const Definition* part = session.context().project.definition(QUuid::fromString(made.data.toString()));
+		TEST_ASSERT(part && part->category == QStringLiteral("signalling"));
+		TEST_ASSERT(!session.run(QStringLiteral("part.new"), { { "name", "Bell" }, { "behaviour", "Load" }, { "category", " " } }).ok);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(session.context().project.definition(QUuid::fromString(made.data.toString())) == nullptr);
 	}
 };
 

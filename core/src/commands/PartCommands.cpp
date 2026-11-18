@@ -289,10 +289,28 @@ namespace CircuitSimulator
 			}
 			else if (behaviour.isEmpty())
 				return failure(Diagnostic::Source::Command, QStringLiteral("command.missingArgument"), { id, QStringLiteral("behaviour") });
+			// T-119: `category` (dialog.newPart) is set in the same step.
+			std::optional<QString> category;
+			if (args.contains(QStringLiteral("category")))
+			{
+				category = args.value(QStringLiteral("category")).toString().trimmed();
+				if (category->isEmpty())
+					return badArgument(id, QStringLiteral("category"));
+			}
 			const Definition copied = from ? *from : Definition(Definition::Kind::Part);	// a library's may go with a reload
 			return commitEdit(context, id, [&](Transaction& transaction) -> std::optional<QVariant> {
 				const QUuid made = newPart(transaction, name, behaviour, from ? &copied : nullptr);
-				return made.isNull() ? std::nullopt : std::optional<QVariant>(idText(made));
+				if (made.isNull())
+					return std::nullopt;
+				if (category && *category != QLatin1String("custom"))
+				{
+					DefinitionInfo info;
+					info.category = *category;
+					info.categoryName = LocalizedText();	// the key is shown until the category gets a name
+					if (!setDefinitionInfo(transaction, made, info))
+						return std::nullopt;
+				}
+				return std::optional<QVariant>(idText(made));
 			});
 		}
 
@@ -567,7 +585,8 @@ namespace CircuitSimulator
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Creates a new part from a behaviour or as a copy of a part; it is listed under This project.")),
 					   { { QStringLiteral("name"), Type::Text, true, QStringLiteral("English name, not empty") },
 						 { QStringLiteral("behaviour"), Type::Text, false, QStringLiteral("behaviour key (query.behaviours); needed without from") },
-						 { QStringLiteral("from"), Type::Text, false, QStringLiteral("part to copy: id or English name, in the project or a library") } },
+						 { QStringLiteral("from"), Type::Text, false, QStringLiteral("part to copy: id or English name, in the project or a library") },
+						 { QStringLiteral("category"), Type::Text, false, QStringLiteral("category key; default custom") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "New Part")), {}, {} },
 					 projectOpen, newPartCommand);
 		registry.add({ QStringLiteral("definition.setSymbol"),

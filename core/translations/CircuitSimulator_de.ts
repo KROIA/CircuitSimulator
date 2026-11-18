@@ -1556,6 +1556,73 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::NewPartDialog</name>
+    <message>
+        <source>New Part</source>
+        <translation>Neues Bauteil</translation>
+    </message>
+    <message>
+        <source>English name, e.g. Buzzer</source>
+        <translation>Englischer Name, z. B. Buzzer</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Pins: %1</source>
+        <translation>Anschlüsse: %1</translation>
+    </message>
+    <message>
+        <source>any</source>
+        <translation>beliebig</translation>
+    </message>
+    <message>
+        <source>The built-in behaviour the part simulates with; parameters, actions and pins start from it.</source>
+        <translation>Das eingebaute Verhalten, mit dem das Bauteil simuliert; Parameter, Aktionen und Anschlüsse gehen davon aus.</translation>
+    </message>
+    <message>
+        <source>Based on</source>
+        <translation>Basiert auf</translation>
+    </message>
+    <message>
+        <source>The library category key; custom lists the part under This project.</source>
+        <translation>Der Schlüssel der Bibliothekskategorie; custom listet das Bauteil unter Dieses Projekt.</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>IEC</source>
+        <translation>IEC</translation>
+    </message>
+    <message>
+        <source>ANSI</source>
+        <translation>ANSI</translation>
+    </message>
+    <message>
+        <source>The symbol standard the symbol editor opens with.</source>
+        <translation>Die Symbolnorm, mit der der Symboleditor öffnet.</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>Norm</translation>
+    </message>
+    <message>
+        <source>Enter a name for the part.</source>
+        <translation>Geben Sie einen Namen für das Bauteil ein.</translation>
+    </message>
+    <message>
+        <source>Enter a category, e.g. custom.</source>
+        <translation>Geben Sie eine Kategorie ein, z. B. custom.</translation>
+    </message>
+    <message>
+        <source>The part was not created.</source>
+        <translation>Das Bauteil wurde nicht angelegt.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::OperateTool</name>
     <message>
         <source>Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan</source>
@@ -2923,6 +2990,57 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::SymbolActionsPage</name>
+    <message>
+        <source>Read-only</source>
+        <translation>Schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Verborgen</translation>
+    </message>
+    <message>
+        <source>Editable</source>
+        <translation>Änderbar</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Schlüssel</translation>
+    </message>
+    <message>
+        <source>Label (English)</source>
+        <translation>Bezeichnung (Englisch)</translation>
+    </message>
+    <message>
+        <source>Label (German)</source>
+        <translation>Bezeichnung (Deutsch)</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>Erforderlich</translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Default binding</source>
+        <translation>Standardbelegung</translation>
+    </message>
+    <message>
+        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</source>
+        <translation>Standardbelegung: Quellen durch Kommas getrennt, z. B. "mouse", "mouse toggle", "key F5", "device".</translation>
+    </message>
+    <message>
+        <source>Add Action</source>
+        <translation>Aktion hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Action</source>
+        <translation>Aktion entfernen</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SymbolEditor</name>
     <message>
         <source>This part is read-only. Copy it (Library: Edit Copy) to change its symbol.</source>
@@ -2951,6 +3069,14 @@
     <message>
         <source>Standard</source>
         <translation>Norm</translation>
+    </message>
+    <message>
+        <source>Use Appearance</source>
+        <translation>Darstellung verwenden</translation>
+    </message>
+    <message>
+        <source>Removes the block&apos;s own symbol of this standard; the block is drawn from its appearance again.</source>
+        <translation>Entfernt das eigene Symbol des Blocks in dieser Norm; der Block wird wieder aus seiner Darstellung gezeichnet.</translation>
     </message>
     <message>
         <source>Bounds</source>
@@ -3033,8 +3159,36 @@
         <translation>Symbol</translation>
     </message>
     <message>
+        <source>This block is read-only. Make a local copy (Project panel) to change its symbol.</source>
+        <translation>Dieser Block ist schreibgeschützt. Legen Sie eine lokale Kopie an (Projektbereich), um sein Symbol zu ändern.</translation>
+    </message>
+    <message>
+        <source>The block is drawn from its appearance. Any change gives it its own symbol, starting from this drawing.</source>
+        <translation>Der Block wird aus seiner Darstellung gezeichnet. Jede Änderung gibt ihm ein eigenes Symbol, ausgehend von dieser Zeichnung.</translation>
+    </message>
+    <message>
+        <source>The block has its own symbol; its pins stay where the appearance places them.</source>
+        <translation>Der Block hat ein eigenes Symbol; seine Anschlüsse bleiben dort, wo die Darstellung sie platziert.</translation>
+    </message>
+    <message>
         <source>Template of text field &quot;%1&quot;: {tag}, {&lt;parameter&gt;}</source>
         <translation>Vorlage des Textfelds &quot;%1&quot;: {tag}, {&lt;Parameter&gt;}</translation>
+    </message>
+    <message>
+        <source>Rules</source>
+        <translation>Regeln</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Parameter</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Aktionen</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
     </message>
 </context>
 <context>
@@ -3044,8 +3198,126 @@
         <translation>Symbol bearbeiten</translation>
     </message>
     <message>
+        <source>New Part...</source>
+        <translation>Neues Bauteil...</translation>
+    </message>
+    <message>
         <source>Symbol: %1</source>
         <translation>Symbol: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolInfoPage</name>
+    <message>
+        <source>Name (English)</source>
+        <translation>Name (Englisch)</translation>
+    </message>
+    <message>
+        <source>Name (German)</source>
+        <translation>Name (Deutsch)</translation>
+    </message>
+    <message>
+        <source>Description (English)</source>
+        <translation>Beschreibung (Englisch)</translation>
+    </message>
+    <message>
+        <source>Description (German)</source>
+        <translation>Beschreibung (Deutsch)</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>Category name (English)</source>
+        <translation>Kategoriename (Englisch)</translation>
+    </message>
+    <message>
+        <source>Category name (German)</source>
+        <translation>Kategoriename (Deutsch)</translation>
+    </message>
+    <message>
+        <source>Tag letter</source>
+        <translation>Kennbuchstabe</translation>
+    </message>
+    <message>
+        <source>The key of the library category, e.g. custom.</source>
+        <translation>Der Schlüssel der Bibliothekskategorie, z. B. custom.</translation>
+    </message>
+    <message>
+        <source>Letters of the tag a placed part gets (e.g. P for a lamp); empty: it starts unbound.</source>
+        <translation>Buchstaben der Kennzeichnung, die ein platziertes Bauteil erhält (z. B. P für eine Lampe); leer: es beginnt ungebunden.</translation>
+    </message>
+    <message>
+        <source>The signal or action that drives the part&apos;s device (a coil&apos;s output, a pushbutton&apos;s press).</source>
+        <translation>Das Signal oder die Aktion, die das Betriebsmittel des Bauteils treibt (der Ausgang einer Spule, das Drücken eines Tasters).</translation>
+    </message>
+    <message>
+        <source>Drives</source>
+        <translation>Treibt</translation>
+    </message>
+    <message>
+        <source>Export to Library...</source>
+        <translation>In Bibliothek exportieren...</translation>
+    </message>
+    <message>
+        <source>Adds or replaces this definition in a library file (Export to Library).</source>
+        <translation>Fügt diese Definition einer Bibliotheksdatei hinzu oder ersetzt sie dort (In Bibliothek exportieren).</translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation>In Bibliothek exportieren</translation>
+    </message>
+    <message>
+        <source>Circuit libraries (*.csim)</source>
+        <translation>Schaltungsbibliotheken (*.csim)</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Nichts</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolParametersPage</name>
+    <message>
+        <source>Key</source>
+        <translation>Schlüssel</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Bezeichnung</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Standardwert</translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation>Einheit</translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Edit Parameters...</source>
+        <translation>Parameter bearbeiten...</translation>
+    </message>
+    <message>
+        <source>Opens the parameter table: defaults, labels, units, ranges, choices and exposure; OK is one undo step.</source>
+        <translation>Öffnet die Parametertabelle: Standardwerte, Bezeichnungen, Einheiten, Bereiche, Auswahlwerte und Sichtbarkeit; OK ist ein Rückgängig-Schritt.</translation>
+    </message>
+    <message>
+        <source>Parameters: %1</source>
+        <translation>Parameter: %1</translation>
+    </message>
+    <message>
+        <source>The behaviour reads no parameters.</source>
+        <translation>Das Verhalten liest keine Parameter.</translation>
+    </message>
+    <message>
+        <source>Keys the behaviour reads: %1</source>
+        <translation>Vom Verhalten gelesene Schlüssel: %1</translation>
     </message>
 </context>
 <context>
@@ -3057,6 +3329,245 @@
     <message>
         <source>Pin: click a grid point to add a pin; Esc or right-click returns to Select</source>
         <translation>Anschluss: einen Rasterpunkt anklicken fügt einen Anschluss hinzu; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolRulesPage</name>
+    <message>
+        <source>Visible</source>
+        <translation>Sichtbar</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Deckkraft</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Linienfarbe</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Füllung</translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation>Versatz</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Drehung</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Skalierung</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation>Strichversatz</translation>
+    </message>
+    <message>
+        <source>line</source>
+        <translation>Linie</translation>
+    </message>
+    <message>
+        <source>polyline</source>
+        <translation>Polylinie</translation>
+    </message>
+    <message>
+        <source>rectangle</source>
+        <translation>Rechteck</translation>
+    </message>
+    <message>
+        <source>circle</source>
+        <translation>Kreis</translation>
+    </message>
+    <message>
+        <source>arc</source>
+        <translation>Bogen</translation>
+    </message>
+    <message>
+        <source>text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>group</source>
+        <translation>Gruppe</translation>
+    </message>
+    <message>
+        <source>image</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <source>shape</source>
+        <translation>Form</translation>
+    </message>
+    <message>
+        <source>(no states)</source>
+        <translation>(keine Zustände)</translation>
+    </message>
+    <message>
+        <source> per second</source>
+        <translation> pro Sekunde</translation>
+    </message>
+    <message>
+        <source>Unknown rule (kept as it is)</source>
+        <translation>Unbekannte Regel (bleibt unverändert)</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>keine</translation>
+    </message>
+    <message>
+        <source>Add Rule</source>
+        <translation>Regel hinzufügen</translation>
+    </message>
+    <message>
+        <source>Adds a state rule to the selected shape: its fill turns lamp-coloured while the first signal is on.</source>
+        <translation>Fügt der gewählten Form eine Zustandsregel hinzu: ihre Füllung wird lampenfarben, solange das erste Signal an ist.</translation>
+    </message>
+    <message>
+        <source>Remove Rule</source>
+        <translation>Regel entfernen</translation>
+    </message>
+    <message>
+        <source>Rule</source>
+        <translation>Regel</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Zustand</translation>
+    </message>
+    <message>
+        <source>Proportional</source>
+        <translation>Proportional</translation>
+    </message>
+    <message>
+        <source>Rate</source>
+        <translation>Rate</translation>
+    </message>
+    <message>
+        <source>State: the first matching state sets the value. Proportional: base + factor * signal. Rate: changes by factor * signal per second.</source>
+        <translation>Zustand: der erste passende Zustand setzt den Wert. Proportional: Basis + Faktor * Signal. Rate: ändert sich um Faktor * Signal pro Sekunde.</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Art</translation>
+    </message>
+    <message>
+        <source>Property</source>
+        <translation>Eigenschaft</translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation>Signal</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Prüfung</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Vergleich</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation>Wert</translation>
+    </message>
+    <message>
+        <source>Add State</source>
+        <translation>Zustand hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove State</source>
+        <translation>Zustand entfernen</translation>
+    </message>
+    <message>
+        <source>Base</source>
+        <translation>Basis</translation>
+    </message>
+    <message>
+        <source>Factor</source>
+        <translation>Faktor</translation>
+    </message>
+    <message>
+        <source>As entering</source>
+        <translation>Wie beim Eintreten</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Linear</translation>
+    </message>
+    <message>
+        <source>Ease in-out</source>
+        <translation>Weich ein und aus</translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation>Übergang</translation>
+    </message>
+    <message>
+        <source>Leaving</source>
+        <translation>Verlassen</translation>
+    </message>
+    <message>
+        <source>Easing</source>
+        <translation>Verlauf</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>The symbol with its rules, driven by the signal values below; no simulation needed.</source>
+        <translation>Das Symbol mit seinen Regeln, getrieben von den Signalwerten unten; keine Simulation nötig.</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Neu starten</translation>
+    </message>
+    <message>
+        <source>Starts the preview&apos;s time over.</source>
+        <translation>Startet die Zeit der Vorschau von vorn.</translation>
+    </message>
+    <message>
+        <source>Shown</source>
+        <translation>Sichtbar</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Verborgen</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>x; y in grid units</source>
+        <translation>x; y in Rastereinheiten</translation>
+    </message>
+    <message>
+        <source>A number</source>
+        <translation>Eine Zahl</translation>
+    </message>
+    <message>
+        <source>A block&apos;s symbol is static: animation rules for blocks come in a later version.</source>
+        <translation>Das Symbol eines Blocks ist statisch: Animationsregeln für Blöcke folgen in einer späteren Version.</translation>
+    </message>
+    <message>
+        <source>Select one shape or group to edit its animation rules.</source>
+        <translation>Wählen Sie eine Form oder Gruppe, um ihre Animationsregeln zu bearbeiten.</translation>
+    </message>
+    <message>
+        <source>Rules of the selected %1</source>
+        <translation>Regeln der gewählten Form: %1</translation>
+    </message>
+    <message>
+        <source>is on</source>
+        <translation>ist an</translation>
+    </message>
+    <message>
+        <source>is off</source>
+        <translation>ist aus</translation>
     </message>
 </context>
 <context>
@@ -4402,8 +4913,16 @@
         <translation>Umgrenzung anpassen</translation>
     </message>
     <message>
-        <source>Opens the symbol editor of a part of the project as a tab: shapes, text fields, pins and bounds.</source>
-        <translation>Öffnet den Symboleditor eines Bauteils des Projekts als Registerkarte: Formen, Textfelder, Anschlüsse und Umgrenzung.</translation>
+        <source>Opens the symbol editor of a part or block of the project as a tab: shapes, text fields, pins, rules and metadata.</source>
+        <translation>Öffnet den Symboleditor eines Bauteils oder Blocks des Projekts als Registerkarte: Formen, Textfelder, Anschlüsse, Regeln und Metadaten.</translation>
+    </message>
+    <message>
+        <source>Asks for the name, behaviour, category and standard of a new part; OK creates it and opens it in the symbol editor.</source>
+        <translation>Fragt nach Name, Verhalten, Kategorie und Norm eines neuen Bauteils; OK legt es an und öffnet es im Symboleditor.</translation>
+    </message>
+    <message>
+        <source>New Part...</source>
+        <translation>Neues Bauteil...</translation>
     </message>
     <message>
         <source>Edit Symbol</source>

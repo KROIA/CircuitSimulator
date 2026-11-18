@@ -54,3 +54,4 @@
 #include "tests/TST_devicesUi.h"
 #include "tests/TST_symbolEditor.h"
 #include "tests/TST_replaceRenumberUi.h"
+#include "tests/TST_symbolEditorPages.h"

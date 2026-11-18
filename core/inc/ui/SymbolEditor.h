@@ -103,7 +103,7 @@ namespace CircuitSimulator
 		std::map<Id, SymbolItem> m_items;
 	};
 
-	// Edits the symbol of one part (standard IEC or ANSI, setStandard) through the action hub (refusals go to the
+	// Edits the symbol of one part or block (standard IEC or ANSI, setStandard) through the action hub (refusals go to the
 	// Messages panel), one undo step per gesture. Object names, <name> = "symbolTab.<definition id without braces>" (the
 	// editor itself, the centre page):
 	//   <name>.canvas        the drawing (a SheetView on the SymbolScene; pan, zoom and F as on a sheet). Its tool is the
@@ -111,16 +111,18 @@ namespace CircuitSimulator
 	//                        text) on a SymbolShapeTarget, TextField or Pin. Points snap to kSnap (Alt: free), pins to
 	//                        whole grid points. The selection is outlined in every tool. The canvas keeps the keys the
 	//                        window's sheet commands would take (isSheetCommandKey), so they never act on a sheet.
-	//   <name>.pages         the side panel's tabs; the first page "<name>.page.symbol" (T-119 adds rules, parameters,
-	//                        actions and info pages here: addPage):
+	//   <name>.pages         the side panel's tabs; the first page "<name>.page.symbol"; SymbolEditors::open adds the
+	//                        rules, parameters, actions and info pages (addSymbolPages, T-119):
 	//     <name>.standard        IEC or ANSI (an ANSI symbol is authored and stored; sheets draw IEC until the project
 	//                            setting picks ANSI); <name>.copyIec copies the IEC symbol into a missing ANSI one
 	//     <name>.bounds.<x|y|width|height>, <name>.fitBounds   the symbol bounds; Fit = the shapes, texts and pins
 	//     <name>.style.<stroke|fill|width|size|bold>, <name>.text, <name>.pin.<name|designation>   the selection
 	//     <name>.preview.<dark|light|print>    the symbol as the Library draws it, in each theme
 	//     <name>.readOnly        shown while the part cannot be edited (a library part: copy it with part.new {from})
+	//     <name>.appearance, <name>.useAppearance   a block only (T-119): whether it has its own symbol; Use Appearance
+	//                            removes it (useAppearance())
 	//   <name>.hint          the active tool's status hint
-	// The editor follows the session (documentChanged: undo and redo included). It edits only a part of the project
+	// The editor follows the session (documentChanged: undo and redo included). It edits only a part or block of the project
 	// that is not read-only, in edit mode; otherwise the tools take no input and the fields are disabled. When the
 	// definition is gone it emits definitionGone.
 	class CIRCUIT_SIMULATOR_API SymbolEditor : public QWidget
@@ -147,9 +149,22 @@ namespace CircuitSimulator
 		~SymbolEditor() override;
 
 		QUuid definition() const { return m_definition; }
+		ActionHub& hub() const { return m_hub; }
 		// The part in the session's project; null when it is gone or no part.
 		const Definition* part() const;
-		// A part of the project, not read-only, in edit mode.
+		// The edited definition: a part, or a block below the root (T-119: its own static symbol); null when it is gone.
+		const Definition* target() const;
+		// The edited definition is a block. Its pins are its ports: drawn, not selectable, never committed.
+		bool isBlock() const;
+		// A block without its own symbol in the edited standard: the draft is its appearance (blockSymbol()), and the
+		// first change commits it as the block's symbol.
+		bool usesAppearance() const;
+		// A block: removes its symbol of the edited standard (definition.setSymbol without symbol, one undo step), so it
+		// is drawn from its appearance again; false when it has none or it is not editable.
+		bool useAppearance();
+		// The theme tokens the style and rule fields offer (02 section 7).
+		static QStringList themeTokens();
+		// The target in the project, not read-only, in edit mode.
 		bool editable() const;
 		const QString& standard() const { return m_standard; }
 		// IEC or ANSI; anything else is ignored. Drops the selection.
@@ -273,6 +288,8 @@ namespace CircuitSimulator
 		QLineEdit* m_pinDesignation = nullptr;
 		std::map<Theme::Kind, QLabel*> m_previews;
 		QLabel* m_readOnly = nullptr;
+		QLabel* m_appearance = nullptr;
+		QPushButton* m_useAppearance = nullptr;
 		QLabel* m_hint = nullptr;
 	};
 }

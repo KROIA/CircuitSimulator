@@ -1556,6 +1556,73 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::NewPartDialog</name>
+    <message>
+        <source>New Part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>English name, e.g. Buzzer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pins: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>any</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The built-in behaviour the part simulates with; parameters, actions and pins start from it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Based on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The library category key; custom lists the part under This project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>IEC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ANSI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The symbol standard the symbol editor opens with.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter a name for the part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter a category, e.g. custom.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The part was not created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::OperateTool</name>
     <message>
         <source>Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan</source>
@@ -2923,6 +2990,57 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::SymbolActionsPage</name>
+    <message>
+        <source>Read-only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label (English)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label (German)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default binding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Action</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Action</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SymbolEditor</name>
     <message>
         <source>This part is read-only. Copy it (Library: Edit Copy) to change its symbol.</source>
@@ -2950,6 +3068,14 @@
     </message>
     <message>
         <source>Standard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the block&apos;s own symbol of this standard; the block is drawn from its appearance again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3033,7 +3159,35 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>This block is read-only. Make a local copy (Project panel) to change its symbol.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The block is drawn from its appearance. Any change gives it its own symbol, starting from this drawing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The block has its own symbol; its pins stay where the appearance places them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Template of text field &quot;%1&quot;: {tag}, {&lt;parameter&gt;}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rules</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Info</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3044,7 +3198,125 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>New Part...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Symbol: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolInfoPage</name>
+    <message>
+        <source>Name (English)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name (German)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Description (English)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Description (German)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Category name (English)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Category name (German)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tag letter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key of the library category, e.g. custom.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Letters of the tag a placed part gets (e.g. P for a lamp); empty: it starts unbound.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The signal or action that drives the part&apos;s device (a coil&apos;s output, a pushbutton&apos;s press).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drives</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export to Library...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds or replaces this definition in a library file (Export to Library).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit libraries (*.csim)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolParametersPage</name>
+    <message>
+        <source>Key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Parameters...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the parameter table: defaults, labels, units, ranges, choices and exposure; OK is one undo step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The behaviour reads no parameters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keys the behaviour reads: %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3056,6 +3328,245 @@
     </message>
     <message>
         <source>Pin: click a grid point to add a pin; Esc or right-click returns to Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolRulesPage</name>
+    <message>
+        <source>Visible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>polyline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>rectangle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>circle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>arc</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(no states)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> per second</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown rule (kept as it is)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Rule</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a state rule to the selected shape: its fill turns lamp-coloured while the first signal is on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Rule</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rule</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Proportional</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>State: the first matching state sets the value. Proportional: base + factor * signal. Rate: changes by factor * signal per second.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Property</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add State</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove State</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Base</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Factor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As entering</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ease in-out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leaving</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Easing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The symbol with its rules, driven by the signal values below; no simulation needed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starts the preview&apos;s time over.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>x; y in grid units</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A block&apos;s symbol is static: animation rules for blocks come in a later version.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select one shape or group to edit its animation rules.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rules of the selected %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>is on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>is off</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4402,7 +4913,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Opens the symbol editor of a part of the project as a tab: shapes, text fields, pins and bounds.</source>
+        <source>Opens the symbol editor of a part or block of the project as a tab: shapes, text fields, pins, rules and metadata.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Asks for the name, behaviour, category and standard of a new part; OK creates it and opens it in the symbol editor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Part...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

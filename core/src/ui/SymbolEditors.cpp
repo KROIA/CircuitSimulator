@@ -1,14 +1,20 @@
 // @file SymbolEditors.cpp
 // @brief The symbol editor tabs of the window, their commands and the Symbol ribbon tab.
 #include "ui/SymbolEditors.h"
+#include "edit/PartOperations.h"
 #include "ui/ActionHub.h"
 #include "ui/CentreArea.h"
 #include "ui/MainWindow.h"
+#include "ui/NewPartDialog.h"
 #include "ui/SheetView.h"
+#include "ui/SymbolDefinitionPages.h"
 #include "ui/Translations.h"
 #include "RibbonWidget.h"
 #include <QAction>
+#include <QComboBox>
+#include <QLineEdit>
 #include <QMenu>
+#include <set>
 
 namespace CircuitSimulator
 {
@@ -194,8 +200,9 @@ namespace CircuitSimulator
 	void SymbolEditors::addCommands(CommandRegistry& registry, std::function<SymbolEditors*()> editors)
 	{
 		registry.add({ QStringLiteral("view.symbolEditor"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the symbol editor of a part of the project as a tab: shapes, text fields, pins and bounds.")),
-					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("part id or English name, in the project (copy a library part with part.new {from})") },
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the symbol editor of a part or block of the project as a tab: shapes, text fields, pins, rules and metadata.")),
+					   { { QStringLiteral("definition"), Type::Text, true,
+						   QStringLiteral("part or block id or English name, in the project (copy a library part with part.new {from}); not the root") },
 						 { QStringLiteral("standard"), Type::Text, false, QStringLiteral("IEC (default) or ANSI") } },
 					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Edit Symbol")), {}, iconPath("generic") },
 					 projectOpen, [editors](CommandContext& context, const QVariantMap& args) {
@@ -205,7 +212,9 @@ namespace CircuitSimulator
 						 if (!part)
 							 return refused(QStringLiteral("edit.unknownDefinition"), { text }, Diagnostic::Source::Edit);
 						 const QString shown = part->id().toString(QUuid::WithoutBraces);
-						 if (part->kind() != Definition::Kind::Part)
+						 if (part->id() == context.project.root)
+							 return refused(QStringLiteral("edit.rootDefinition"), { shown }, Diagnostic::Source::Edit);
+						 if (part->kind() != Definition::Kind::Part && part->kind() != Definition::Kind::Block)
 							 return refused(QStringLiteral("edit.notPart"), { shown }, Diagnostic::Source::Edit);
 						 const QString standard = args.value(QStringLiteral("standard"), QStringLiteral("IEC")).toString();
 						 if (standard != QLatin1String("IEC") && standard != QLatin1String("ANSI"))
@@ -229,7 +238,10 @@ namespace CircuitSimulator
 			const SymbolEditor::Tool tool = command.tool;
 			const QString id = QString::fromLatin1(command.id);
 			registry.add({ id, QString::fromLatin1(command.description), {}, CommandFlag::EditMode, QString::fromLatin1(command.title), {}, iconPath(command.icon) },
-						 [activeEditable](const CommandContext&) { return activeEditable() != nullptr; },
+						 [activeEditable, tool](const CommandContext&) {
+							 const SymbolEditor* editor = activeEditable();
+							 return editor && !(tool == SymbolEditor::Tool::Pin && editor->isBlock());	// a block's pins are its ports
+						 },
 						 [activeEditable, tool, id](CommandContext&, const QVariantMap&) {
 							 SymbolEditor* editor = activeEditable();
 							 if (!editor)
@@ -256,16 +268,89 @@ namespace CircuitSimulator
 							 return CommandResult();
 						 });
 		}
+
+		// T-119: the New Part dialog.
+		registry.add({ QStringLiteral("dialog.newPart"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Asks for the name, behaviour, category and standard of a new part; OK creates it and opens it in the symbol editor.")),
+					   { { QStringLiteral("name"), Type::Text, false, QStringLiteral("English name filled in") },
+						 { QStringLiteral("behaviour"), Type::Text, false, QStringLiteral("behaviour key selected (query.behaviours)") },
+						 { QStringLiteral("category"), Type::Text, false, QStringLiteral("category key filled in; default custom") },
+						 { QStringLiteral("standard"), Type::Text, false, QStringLiteral("IEC (default) or ANSI") } },
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "New Part...")), {}, iconPath("generic") },
+					 projectOpen, [editors](CommandContext&, const QVariantMap& args) {
+						 const QString id = QStringLiteral("dialog.newPart");
+						 SymbolEditors* all = editors();
+						 if (!all)
+							 return refused(QStringLiteral("command.disabled"), { id }, Diagnostic::Source::Command);
+						 const QString behaviour = args.value(QStringLiteral("behaviour")).toString();
+						 const BehaviourInfo* info = behaviour.isEmpty() ? nullptr : behaviourInfo(behaviour);
+						 if (!behaviour.isEmpty() && (!info || !info->authorable))
+							 return refused(QStringLiteral("edit.unknownBehaviour"), { behaviour }, Diagnostic::Source::Edit);
+						 const QString standard = args.value(QStringLiteral("standard"), QStringLiteral("IEC")).toString();
+						 if (standard != QLatin1String("IEC") && standard != QLatin1String("ANSI"))
+							 return refused(QStringLiteral("command.badArgument"), { id, QStringLiteral("standard") }, Diagnostic::Source::Command);
+						 all->showNewPart(args);
+						 return CommandResult();
+					 });
 	}
 
 	void SymbolEditors::addMenuEntry(QMenu& menu, ActionHub& hub, const Definition* definition)
 	{
 		QAction* action = menu.addAction(tr("Edit Symbol"));
 		action->setObjectName(QStringLiteral("project.menu.editSymbol"));
-		const bool part = definition && definition->kind() == Definition::Kind::Part && !definition->readOnly();
-		action->setEnabled(part && hub.isEnabled(QStringLiteral("view.symbolEditor")));
+		// A part, or a block below the root (its own static symbol, T-119).
+		const QUuid root = hub.session().context().project.root;
+		const bool editable = definition && !definition->readOnly()
+			&& (definition->kind() == Definition::Kind::Part || (definition->kind() == Definition::Kind::Block && definition->id() != root));
+		action->setEnabled(editable && hub.isEnabled(QStringLiteral("view.symbolEditor")));
 		const QString id = definition ? definition->id().toString(QUuid::WithoutBraces) : QString();
 		connect(action, &QAction::triggered, &hub, [&hub, id]() { hub.run(QStringLiteral("view.symbolEditor"), { { QStringLiteral("definition"), id } }); });
+
+		QAction* newPart = menu.addAction(tr("New Part..."));
+		newPart->setObjectName(QStringLiteral("project.menu.newPart"));
+		newPart->setEnabled(hub.isEnabled(QStringLiteral("dialog.newPart")));
+		connect(newPart, &QAction::triggered, &hub, [&hub]() { hub.run(QStringLiteral("dialog.newPart")); });
+	}
+
+	NewPartDialog* SymbolEditors::showNewPart(const QVariantMap& arguments)
+	{
+		if (NewPartDialog* open = m_window.findChild<NewPartDialog*>(QStringLiteral("dialog.newPart"), Qt::FindDirectChildrenOnly))
+		{
+			open->setObjectName(QString());	// until it is deleted, nothing finds it by name
+			open->close();
+		}
+		const CommandContext& context = m_hub.session().context();
+		std::set<QString> categories;
+		for (const auto& [id, definition] : context.project.definitions())
+			if (definition.kind() == Definition::Kind::Part)
+				categories.insert(definition.category);
+		for (const Project& library : context.libraries)
+			for (const auto& [id, definition] : library.definitions())
+				if (definition.kind() == Definition::Kind::Part)
+					categories.insert(definition.category);
+		QStringList list;
+		for (const QString& category : categories)
+			list.append(category);
+		ActionHub* hub = &m_hub;
+		NewPartDialog* dialog = new NewPartDialog(list, [hub](const QString& name, const QString& behaviour, const QString& category, const QString& standard) {
+			const CommandResult made = hub->run(QStringLiteral("part.new"), { { QStringLiteral("name"), name },
+																			   { QStringLiteral("behaviour"), behaviour },
+																			   { QStringLiteral("category"), category } });
+			if (made.ok)
+				hub->run(QStringLiteral("view.symbolEditor"), { { QStringLiteral("definition"), made.data.toString() }, { QStringLiteral("standard"), standard } });
+			return made;
+		}, &m_window);
+		if (arguments.contains(QStringLiteral("name")))
+			dialog->nameField().setText(arguments.value(QStringLiteral("name")).toString());
+		if (arguments.contains(QStringLiteral("behaviour")))
+			dialog->setBehaviour(arguments.value(QStringLiteral("behaviour")).toString());
+		if (arguments.contains(QStringLiteral("category")))
+			dialog->categoryBox().setCurrentText(arguments.value(QStringLiteral("category")).toString());
+		if (arguments.contains(QStringLiteral("standard")))
+			dialog->setStandard(arguments.value(QStringLiteral("standard")).toString());
+		dialog->setAttribute(Qt::WA_DeleteOnClose);
+		dialog->open();
+		return dialog;
 	}
 
 	void SymbolEditors::setRibbonTab(RibbonWidget::Ribbon* ribbon, RibbonWidget::RibbonTab* tab, QWidget* ribbonArea)
@@ -286,14 +371,16 @@ namespace CircuitSimulator
 
 	SymbolEditor* SymbolEditors::open(const QUuid& definition)
 	{
-		const Definition* part = m_hub.session().context().project.definition(definition);
-		if (!part || part->kind() != Definition::Kind::Part)
+		const Project& project = m_hub.session().context().project;
+		const Definition* part = project.definition(definition);
+		if (!part || !(part->kind() == Definition::Kind::Part || (part->kind() == Definition::Kind::Block && definition != project.root)))
 			return nullptr;
 		SymbolEditor* opened = editor(definition);
 		if (!opened)
 		{
 			opened = new SymbolEditor(m_hub, definition, &m_window.centreArea());
 			opened->setTheme(m_theme);
+			addSymbolPages(*opened);	// T-119: rules, parameters, actions, info
 			m_editors[definition] = opened;
 			connect(opened, &SymbolEditor::definitionGone, this, [this, opened]() { close(opened); });
 			connect(opened, &SymbolEditor::stateChanged, this, [this, opened]() {

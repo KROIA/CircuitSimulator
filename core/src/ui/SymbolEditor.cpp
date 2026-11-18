@@ -1,6 +1,7 @@
 // @file SymbolEditor.cpp
 // @brief SymbolEditor: the scene the canvas draws, the edits (one command each), the side panel and the previews.
 #include "ui/SymbolEditor.h"
+#include "../render/SymbolPainter.h"
 #include "edit/PartOperations.h"
 #include "file/ProjectFile.h"
 #include "render/HitTest.h"
@@ -332,9 +333,48 @@ namespace CircuitSimulator
 		return definition && definition->kind() == Definition::Kind::Part ? definition : nullptr;
 	}
 
+	const Definition* SymbolEditor::target() const
+	{
+		const Project& project = m_hub.session().context().project;
+		const Definition* definition = project.definition(m_definition);
+		if (!definition)
+			return nullptr;
+		if (definition->kind() == Definition::Kind::Part)
+			return definition;
+		return definition->kind() == Definition::Kind::Block && definition->id() != project.root ? definition : nullptr;
+	}
+
+	bool SymbolEditor::isBlock() const
+	{
+		const Definition* definition = target();
+		return definition && definition->kind() == Definition::Kind::Block;
+	}
+
+	bool SymbolEditor::usesAppearance() const
+	{
+		return isBlock() && !hasSymbol();
+	}
+
+	bool SymbolEditor::useAppearance()
+	{
+		if (!editable() || !isBlock() || !hasSymbol())
+			return false;
+		setSelection({});
+		return run(QStringLiteral("definition.setSymbol"), { { QStringLiteral("definition"), m_definition.toString(QUuid::WithoutBraces) },
+															 { QStringLiteral("standard"), m_standard } });
+	}
+
+	QStringList SymbolEditor::themeTokens()
+	{
+		QStringList tokens;
+		for (const char* token : kTokens)
+			tokens.append(QString::fromLatin1(token));
+		return tokens;
+	}
+
 	bool SymbolEditor::editable() const
 	{
-		const Definition* definition = part();
+		const Definition* definition = target();
 		return definition && !definition->readOnly() && !m_hub.session().context().simulating();
 	}
 
@@ -361,7 +401,7 @@ namespace CircuitSimulator
 
 	bool SymbolEditor::hasSymbol() const
 	{
-		const Definition* definition = part();
+		const Definition* definition = target();
 		return definition && definition->symbols.count(m_standard) > 0;
 	}
 
@@ -405,7 +445,9 @@ namespace CircuitSimulator
 			case SymbolItem::Kind::Pin:
 				break;
 			}
-			return std::any_of(m_draft.pins.begin(), m_draft.pins.end(), [&item](const PinDecl& pin) { return std::size_t(pin.id()) == item.index; });
+			// A block's pins are its ports: shown, not edited here.
+			return !isBlock()
+				&& std::any_of(m_draft.pins.begin(), m_draft.pins.end(), [&item](const PinDecl& pin) { return std::size_t(pin.id()) == item.index; });
 		};
 		items.erase(std::remove_if(items.begin(), items.end(), [&exists](const SymbolItem& item) { return !exists(item); }), items.end());
 		std::sort(items.begin(), items.end());
@@ -433,12 +475,17 @@ namespace CircuitSimulator
 
 	bool SymbolEditor::commit(const SymbolDraft& draft)
 	{
-		const Definition* definition = part();
+		const Definition* definition = target();
 		if (!definition || !editable())
 			return false;
-		const bool pinsChanged = !samePins(draft.pins, pinsOf(m_hub.session().context().project, *definition));
+		// A block's pins are its ports (not edited here); without a symbol of its own it shows its appearance, which the
+		// first change turns into its symbol.
+		const bool block = definition->kind() == Definition::Kind::Block;
+		const bool pinsChanged = !block && !samePins(draft.pins, pinsOf(m_hub.session().context().project, *definition));
 		const auto stored = definition->symbols.find(m_standard);
-		const bool symbolChanged = stored == definition->symbols.end() ? !(draft.symbol == Symbol()) : !(stored->second == draft.symbol);
+		const bool symbolChanged = stored != definition->symbols.end() ? !(stored->second == draft.symbol)
+								   : block							   ? !(m_draft.symbol == draft.symbol)
+																	   : !(draft.symbol == Symbol());
 		if (!pinsChanged && !symbolChanged)
 			return false;
 		QVariantMap arguments{ { QStringLiteral("definition"), m_definition.toString(QUuid::WithoutBraces) }, { QStringLiteral("standard"), m_standard } };
@@ -622,7 +669,7 @@ namespace CircuitSimulator
 
 	bool SymbolEditor::copyIec()
 	{
-		const Definition* definition = part();
+		const Definition* definition = target();
 		if (!definition || m_standard == QLatin1String("IEC"))
 			return false;
 		const auto iec = definition->symbols.find(QStringLiteral("IEC"));
@@ -713,7 +760,7 @@ namespace CircuitSimulator
 
 	int SymbolEditor::pinsPerGesture() const
 	{
-		const Definition* definition = part();
+		const Definition* definition = target();
 		const std::optional<PinRule> rule = definition ? behaviourPinRule(*definition) : std::nullopt;
 		if (!rule)
 			return 1;
@@ -727,7 +774,7 @@ namespace CircuitSimulator
 	QStringList SymbolEditor::textCompletions() const
 	{
 		QStringList completions{ QStringLiteral("{tag}") };
-		if (const Definition* definition = part())
+		if (const Definition* definition = target())
 			for (const ParameterDecl& parameter : definition->parameters)
 				completions.append(QLatin1Char('{') + parameter.key + QLatin1Char('}'));
 		return completions;
@@ -755,7 +802,7 @@ namespace CircuitSimulator
 
 	void SymbolEditor::refresh()
 	{
-		const Definition* definition = part();
+		const Definition* definition = target();
 		if (!definition)
 		{
 			if (!m_gone)
@@ -769,10 +816,13 @@ namespace CircuitSimulator
 		m_gone = false;
 		setEnabled(true);
 		SymbolDraft draft;
+		const Project& project = m_hub.session().context().project;
+		draft.pins = pinsOf(project, *definition);	// a part: its declared pins; a block: its ports
 		const auto symbol = definition->symbols.find(m_standard);
 		if (symbol != definition->symbols.end())
 			draft.symbol = symbol->second;
-		draft.pins = pinsOf(m_hub.session().context().project, *definition);	// a part: its declared pins
+		else if (definition->kind() == Definition::Kind::Block)	// its appearance, the start of its own symbol
+			draft.symbol = Painting::blockSymbol(*definition, draft.pins, blockSize(project, *definition), uiLanguage());
 		draft.resources = definition->resources;
 		m_draft = std::move(draft);
 		m_preview.reset();
@@ -790,7 +840,7 @@ namespace CircuitSimulator
 
 	void SymbolEditor::updatePreviews()
 	{
-		const Definition* definition = part();
+		const Definition* definition = target();
 		for (const auto& [kind, label] : m_previews)
 		{
 			const QImage image = definition ? renderThumbnail(*definition, QSize(kPreviewPixels, kPreviewPixels), Theme::get(kind), m_standard,
@@ -832,6 +882,17 @@ namespace CircuitSimulator
 		QFormLayout* standardForm = new QFormLayout;
 		standardForm->addRow(tr("Standard"), standardRow);
 		pageLayout->addLayout(standardForm);
+
+		// A block: its own symbol or its appearance (T-119).
+		m_appearance = new QLabel(page);
+		m_appearance->setObjectName(name + QStringLiteral(".appearance"));
+		m_appearance->setWordWrap(true);
+		m_useAppearance = new QPushButton(tr("Use Appearance"), page);
+		m_useAppearance->setObjectName(name + QStringLiteral(".useAppearance"));
+		m_useAppearance->setToolTip(tr("Removes the block's own symbol of this standard; the block is drawn from its appearance again."));
+		connect(m_useAppearance, &QPushButton::clicked, this, [this]() { useAppearance(); });
+		pageLayout->addWidget(m_appearance);
+		pageLayout->addWidget(m_useAppearance);
 
 		// Bounds.
 		QGroupBox* boundsBox = new QGroupBox(tr("Bounds"), page);
@@ -980,8 +1041,16 @@ namespace CircuitSimulator
 			return;
 		m_updating = true;
 		const bool editing = editable();
-		const Definition* definition = part();
+		const Definition* definition = target();
+		const bool block = definition && definition->kind() == Definition::Kind::Block;
+		m_readOnly->setText(block ? tr("This block is read-only. Make a local copy (Project panel) to change its symbol.")
+								  : tr("This part is read-only. Copy it (Library: Edit Copy) to change its symbol."));
 		m_readOnly->setVisible(definition && definition->readOnly());
+		m_appearance->setVisible(block);
+		m_appearance->setText(usesAppearance() ? tr("The block is drawn from its appearance. Any change gives it its own symbol, starting from this drawing.")
+											   : tr("The block has its own symbol; its pins stay where the appearance places them."));
+		m_useAppearance->setVisible(block);
+		m_useAppearance->setEnabled(editing && block && hasSymbol());
 		m_standardBox->setCurrentIndex(m_standardBox->findData(m_standard));
 		m_copyIec->setEnabled(editing && m_standard != QLatin1String("IEC") && !hasSymbol() && definition && definition->symbols.count(QStringLiteral("IEC")));
 
