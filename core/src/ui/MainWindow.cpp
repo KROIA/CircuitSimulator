@@ -771,6 +771,10 @@ namespace CircuitSimulator
 		m_starDelta->setObjectName("file.example.stardelta");
 		m_starDelta->setToolTip(tr("Open the example: star-delta starter"));
 		connect(m_starDelta, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/stardelta.csim")); });
+		m_starDeltaDoc = new QAction(example, tr("Star-delta (documentation)"), this);
+		m_starDeltaDoc->setObjectName("file.example.stardeltaDoc");
+		m_starDeltaDoc->setToolTip(tr("Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM"));
+		connect(m_starDeltaDoc, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/stardelta-doc.csim")); });
 		m_nested = new QAction(example, tr("Nested blocks"), this);
 		m_nested->setObjectName("file.example.nested");
 		m_nested->setToolTip(tr("Open the example: two delayed lights from one nested block with different delays"));
@@ -800,7 +804,7 @@ namespace CircuitSimulator
 		new ExportTools(*m_hub, this);	// T-110: the save prompt of the Export group
 		addButtons(new RibbonButtonGroup(tr("Export"), file), { "file.exportPdf", "file.exportSvg", "file.exportPng" });
 		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
-		for (QAction* example : { m_latch, m_starDelta, m_nested })
+		for (QAction* example : { m_latch, m_starDelta, m_starDeltaDoc, m_nested })
 			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());
 		addButtons(new RibbonButtonGroup(tr("Settings"), file), { "dialog.projectSettings", "dialog.settings" });
 		addButtons(new RibbonButtonGroup(tr("Help"), file), { "help.about" });
@@ -1111,6 +1115,7 @@ namespace CircuitSimulator
 		const bool canOpen = m_session->isEnabled(QStringLiteral("file.open"));
 		m_latch->setEnabled(canOpen);
 		m_starDelta->setEnabled(canOpen);
+		m_starDeltaDoc->setEnabled(canOpen);
 		m_nested->setEnabled(canOpen);
 		m_ribbon->setTabVisible(m_homeTab, !simulating);
 		m_ribbon->setTabVisible(m_insertTab, !simulating);

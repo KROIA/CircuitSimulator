@@ -836,6 +836,14 @@
         <translation>Beispiel öffnen: Stern-Dreieck-Anlauf</translation>
     </message>
     <message>
+        <source>Star-delta (documentation)</source>
+        <translation>Stern-Dreieck (Dokumentation)</translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM</source>
+        <translation>Beispiel öffnen: Stern-Dreieck-Anlauf als Dokumentationsprojekt mit Leistungs-, Steuer- und Meldeleuchtenblatt, Querverweisen und Stückliste</translation>
+    </message>
+    <message>
         <source>Nested blocks</source>
         <translation>Verschachtelte Blöcke</translation>
     </message>

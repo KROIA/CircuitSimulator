@@ -110,7 +110,7 @@ private:
 		for (const char* tab : { "file", "home", "insert", "view", "simulation", "tools" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("ribbon.tab.") + tab) != nullptr, std::string("ribbon tab ") + tab);
 
-		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.exportPdf", "file.exportSvg", "file.exportPng", "file.example.latch", "file.example.stardelta", "file.example.nested", "dialog.projectSettings", "dialog.settings", "help.about",
+		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.exportPdf", "file.exportSvg", "file.exportPng", "file.example.latch", "file.example.stardelta", "file.example.stardeltaDoc", "file.example.nested", "dialog.projectSettings", "dialog.settings", "help.about",
 									   "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror", "view.find",
 									   "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut", "view.split", "view.splitDown", "view.closeTab", "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages", "block.new", "sheet.add", "bus.types",
 									   "tool.netLabel", "tool.pageReference", "tool.potential", "tool.line", "tool.polyline", "tool.rect", "tool.circle", "tool.arc", "tool.text", "tool.image", "dialog.blockAppearance", "dialog.blockParameters", "block.lock",

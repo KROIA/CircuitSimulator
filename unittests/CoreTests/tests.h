@@ -74,3 +74,4 @@
 #include "tests/TST_instanceTextLabel.h"
 #include "tests/TST_behaviourCatalogue.h"
 #include "tests/TST_symbolEdits.h"
+#include "tests/TST_starDeltaDoc.h"

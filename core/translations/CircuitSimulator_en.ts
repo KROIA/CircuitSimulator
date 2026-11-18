@@ -836,6 +836,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Star-delta (documentation)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nested blocks</source>
         <translation type="unfinished"></translation>
     </message>

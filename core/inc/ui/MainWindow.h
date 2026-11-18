@@ -262,6 +262,7 @@ namespace CircuitSimulator
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
 		QAction* m_latch = nullptr;
 		QAction* m_starDelta = nullptr;
+		QAction* m_starDeltaDoc = nullptr;
 		QAction* m_nested = nullptr;
 		MessagesPanel* m_messages = nullptr;
 		StatusBar* m_status = nullptr;
