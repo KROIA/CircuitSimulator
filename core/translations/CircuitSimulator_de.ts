@@ -1575,6 +1575,30 @@
         <translation>Betriebsmittel</translation>
     </message>
     <message>
+        <source>Missing part</source>
+        <translation>Fehlendes Bauteil</translation>
+    </message>
+    <message>
+        <source>Designation: %1</source>
+        <translation>Kennzeichnung: %1</translation>
+    </message>
+    <message>
+        <source>Aspects: %1</source>
+        <translation>Aspekte: %1</translation>
+    </message>
+    <message>
+        <source>Manufacturer: %1</source>
+        <translation>Hersteller: %1</translation>
+    </message>
+    <message>
+        <source>Order number: %1</source>
+        <translation>Bestellnummer: %1</translation>
+    </message>
+    <message>
+        <source>Description: %1</source>
+        <translation>Beschreibung: %1</translation>
+    </message>
+    <message>
         <source>Bus types</source>
         <translation>Bustypen</translation>
     </message>
@@ -2051,6 +2075,10 @@
         <translation>Art</translation>
     </message>
     <message>
+        <source>Rotation</source>
+        <translation>Drehung</translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>Position</translation>
     </message>
@@ -2137,6 +2165,78 @@
     <message>
         <source>Line width</source>
         <translation>Linienbreite</translation>
+    </message>
+    <message>
+        <source>Designation</source>
+        <translation>Kennzeichnung</translation>
+    </message>
+    <message>
+        <source>as the sheet (none)</source>
+        <translation>wie das Blatt (keine)</translation>
+    </message>
+    <message>
+        <source>as the sheet (%1)</source>
+        <translation>wie das Blatt (%1)</translation>
+    </message>
+    <message>
+        <source>Manufacturer</source>
+        <translation>Hersteller</translation>
+    </message>
+    <message>
+        <source>Order number</source>
+        <translation>Bestellnummer</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>NO</source>
+        <translation>Schließer</translation>
+    </message>
+    <message>
+        <source>NC</source>
+        <translation>Öffner</translation>
+    </message>
+    <message>
+        <source>main</source>
+        <translation>Hauptkontakte</translation>
+    </message>
+    <message>
+        <source>Contacts of this kind the article offers; - = not stated</source>
+        <translation>Kontakte dieser Art, die der Artikel bietet; - = nicht angegeben</translation>
+    </message>
+    <message>
+        <source>%1 %2 of %3</source>
+        <translation>%1 %2 von %3</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Contacts offered</source>
+        <translation>Kontakte laut Artikel</translation>
+    </message>
+    <message>
+        <source>Contacts used</source>
+        <translation>Kontakte belegt</translation>
+    </message>
+    <message>
+        <source>Contact mirror</source>
+        <translation>Kontaktspiegel</translation>
+    </message>
+    <message>
+        <source>Cross-reference</source>
+        <translation>Querverweis</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Verborgen</translation>
+    </message>
+    <message>
+        <source>Offset (grid)</source>
+        <translation>Versatz (Raster)</translation>
     </message>
     <message>
         <source>Orphaned values</source>
@@ -3906,6 +4006,22 @@
     <message>
         <source>Export PNG</source>
         <translation>PNG exportieren</translation>
+    </message>
+    <message>
+        <source>Moves or hides a text of a placed part, e.g. its cross-reference text (key xref); arguments not given stay.</source>
+        <translation>Verschiebt oder verbirgt einen Text eines platzierten Bauteils, z. B. seinen Querverweistext (Schlüssel xref); nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Text Placement</source>
+        <translation>Textposition setzen</translation>
+    </message>
+    <message>
+        <source>Changes the kind (net label, page reference, potential) or the rotation of a label; arguments not given stay.</source>
+        <translation>Ändert die Art (Netzname, Unterbrechungspunkt, Potenzial) oder die Drehung eines Netznamens; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Label</source>
+        <translation>Netzname ändern</translation>
     </message>
 </context>
 <context>

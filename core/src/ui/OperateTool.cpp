@@ -3,6 +3,7 @@
 // source, selection for inspection, pan on empty space and the hover probe.
 #include "ui/OperateTool.h"
 #include "model/Keys.h"
+#include "ui/CrossReferenceNavigation.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QCoreApplication>
@@ -164,6 +165,15 @@ namespace CircuitSimulator
 	{
 		if (event->button() != Qt::LeftButton || event->modifiers() != Qt::NoModifier || !simulatingOn(view))
 			return false;
+		// A cross-reference text (T-116): shows the place it names.
+		if (const std::optional<CrossReferenceHit> reference = crossReferenceUnder(view, event->position());
+			reference && followCrossReference(view, *reference, &m_session))
+		{
+			releaseHeld();
+			m_panning = false;
+			event->accept();
+			return true;
+		}
 		if (!view.openInstance(view.elementAt(event->position())))
 			return false;	// not a block instance: a plain press
 		releaseHeld();

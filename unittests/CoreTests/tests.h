@@ -71,3 +71,4 @@
 #include "tests/TST_pageExport.h"
 #include "tests/TST_docSlice.h"
 #include "tests/TST_reportPages.h"
+#include "tests/TST_instanceTextLabel.h"

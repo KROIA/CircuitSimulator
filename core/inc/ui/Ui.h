@@ -16,6 +16,7 @@
 #include "ui/BlockParametersDialog.h"
 #include "ui/BusTypeDialog.h"
 #include "ui/Clipboard.h"
+#include "ui/CrossReferenceNavigation.h"
 #include "ui/ExportTools.h"
 #include "ui/FileWorkflow.h"
 #include "ui/FindBar.h"

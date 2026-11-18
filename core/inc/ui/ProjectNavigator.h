@@ -33,7 +33,12 @@ namespace CircuitSimulator
 	//                chooser), on a where-used row its first sheet at that path.
 	//   Parts:       the project's part definitions placed anywhere, by name; column 1 the number of placements.
 	//   Devices:     the devices of the current block, by tag (numbers in numeric order); column 1 the number of
-	//                instances bound to it. A double click shows the sheet of its first instance and pulses it.
+	//                instances bound to it. The text is the tag, followed by the article's manufacturer and order
+	//                number in brackets when set; the tooltip lists designation, aspects and article (T-116). Each has
+	//                one row per bound part (Kind DevicePart; kIdRole the instance id): the part's name, column 1 its
+	//                location "sheet.column" (D-045 Q2), in sheet order, then x, then y. A double click on a device
+	//                shows the sheet of its first part, on a part row that part's: the part is centred, pulsed and,
+	//                in edit mode, selected.
 	//   Bus types:   the project's bus types by name (T-081); column 1 their uses (busTypeUses), the tooltip the
 	//                members. Always shown (New Bus Type works on the section). A double click edits it (the dialog).
 	//   Unsupported: definitions and sheets of a kind this version does not know (kept as raw JSON, 04 section 5),
@@ -81,7 +86,8 @@ namespace CircuitSimulator
 			Device,
 			UnsupportedDefinition,
 			UnsupportedSheet,
-			BusType		// kIdRole: the bus type id text without braces
+			BusType,	// kIdRole: the bus type id text without braces
+			DevicePart	// a part bound to a device (T-116); kIdRole: the instance id, kBlockRole: its block
 		};
 		static constexpr int kKindRole = Qt::UserRole;
 		static constexpr int kIdRole = Qt::UserRole + 1;

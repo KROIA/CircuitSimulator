@@ -37,14 +37,29 @@ namespace CircuitSimulator
 	//     the project's title-block properties (H2), custom     project.setProperties
 	//     fields (`fields` replaced whole)
 	//   a label: its name                                       edit.renameLabel
+	//     its kind and rotation (T-116)                         edit.setLabel
 	//   a sheet graphic: text, text height, bold (text), line   edit.setGraphic (the whole shape)
 	//     colour, fill (polyline, rectangle, circle) and line
 	//     width as theme tokens
+	//   device (T-116; a part bound to a device, driver or       device.setAspects
+	//     follower): its function and location aspects
+	//     its article: manufacturer, order number, description  device.setArticle
+	//     and the contacts it offers (NO, NC, main; 0 = not
+	//     stated)
+	//   cross-reference text (T-116; a driver with a contact    edit.setInstanceText {key xref}
+	//     mirror or a follower with a "/1.3" text): hidden,
+	//     offset x and y in grid units
 	//   orphaned value (one part selected; a key its part no     block.removeParameterValue
 	//     longer declares): listed with a Remove button
 	// Number entry goes through parseQuantity with the parameter's unit (SI prefixes, decimal comma or point); a value
 	// outside the declared range is refused here. A refused edit shows its reason in `properties.message` and the
-	// field returns to the model's value.
+	// field returns to the model's value. An edit that succeeds with an info note (edit.unusualTag of edit.setTag, T-102)
+	// shows the note in `properties.note` until the next edit or selection change.
+	// Device section (T-116): the device's designation as drawn (deviceDesignation on the part's sheet), its aspects
+	// (empty = the sheet's, shown as the placeholder), its article and the contacts used against those offered, per
+	// kind as erc.tooManyContacts counts them (a contact part with more than 2 pins: one main contact per pole, else NO
+	// or NC by normallyOpen): "2 NO of 3", "1 NC" (not stated). A kind with more placed than offered is drawn in the
+	// warning colour, its tooltip the erc.tooManyContacts message.
 	// Formulas (T-078; number and integer parameters): an entry starting with '=' is a formula. It is syntax-checked
 	// while typing (FormulaExpression::parse), the error shown under the field; a formula that does not parse is
 	// refused here (no command; the reason in `properties.message`, the entry stays). With one part selected, a formula
@@ -69,6 +84,7 @@ namespace CircuitSimulator
 	//   properties                       this panel
 	//   properties.title                 heading: part name, "Sheet", "Wire", or the selection count
 	//   properties.message               reason of the last refused edit; empty otherwise
+	//   properties.note                  info note of the last successful edit (edit.unusualTag); hidden otherwise
 	//   properties.tag                   QLineEdit, device tag
 	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
 	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit
@@ -86,6 +102,15 @@ namespace CircuitSimulator
 	//   properties.action.<key>.mixed    QLabel, the selected parts have different bindings
 	//   properties.action.<key>.clash    QLabel, warning: a key is also a command shortcut
 	//   properties.action.<key>.shared   QLabel, info: other instances use the same key
+	//   properties.device.designation    QLabel, the device designation as drawn, e.g. "=A1+S2-Q1"
+	//   properties.device.function       QLineEdit, the device's function aspect (without '=')
+	//   properties.device.location       QLineEdit, the device's location aspect (without '+')
+	//   properties.device.manufacturer, properties.device.orderNumber, properties.device.description  QLineEdit
+	//   properties.device.offered.<no|nc|main>  QSpinBox, the contacts the article offers (0 = not stated)
+	//   properties.device.used.<no|nc|main>     QLabel, the contacts used ("2 NO of 3"); property "over" true and the
+	//                                    warning colour when more are placed than offered; only kinds placed or stated
+	//   properties.xref.hidden           QCheckBox, hides the cross-reference text of the part
+	//   properties.xref.x, properties.xref.y  QDoubleSpinBox, its offset in grid units
 	//   properties.terminal.<pin name>   QLineEdit, the pin's designation
 	//   properties.linked.<instance id>  QPushButton chip of an instance bound to the same device; a click selects it
 	//   properties.live.text.state       QLabel, the state in words (simulation only; Contact, Coil, Load, Motor3)
@@ -110,7 +135,9 @@ namespace CircuitSimulator
 	//   properties.dialog.projectProperties, properties.dialog.projectSettings  QPushButton, open the dialog (when
 	//                                    the window registered it)
 	//   properties.label.name            QLineEdit, the selected label's name
-	//   properties.label.kind            QLabel, net label, page reference or potential
+	//   properties.label.kind            QComboBox, item data net, pageReference or potential (disabled for an
+	//                                    unsupported label)
+	//   properties.label.rotation        QComboBox, item data 0, 90, 180 or 270 (where the text goes)
 	//   properties.label.position        QLabel, its grid point "x, y"
 	//   properties.graphic.text          QLineEdit, a text graphic's text
 	//   properties.graphic.size          QDoubleSpinBox, its text height in grid units (0 = default)
@@ -151,6 +178,10 @@ namespace CircuitSimulator
 		void buildLabel(QFormLayout* form, const Label& label);
 		void buildGraphic(QFormLayout* form, const Graphic& graphic);
 		void buildInstance(QFormLayout* form, const Definition& block, const Instance& instance);
+		// The device section (T-116) of a part bound to `device`.
+		void addDeviceRows(QFormLayout* form, const Definition& block, const Instance& instance, const Device& device);
+		// The cross-reference text of a driver or follower (T-116): hidden and offset (Instance::texts["xref"]).
+		void addCrossReferenceRows(QFormLayout* form, const Definition& block, const Instance& instance);
 		// Several instances (all with a definition): their shared parameters and actions.
 		void buildShared(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances);
 		// `preview`: the resolved values of the one shown instance; nullptr for several.
@@ -172,6 +203,8 @@ namespace CircuitSimulator
 		// Runs a command; on failure shows its reason and rebuilds (the fields return to the model).
 		bool edit(const QString& id, const QVariantMap& arguments);
 		void refuse(const QString& message);
+		// The info note of a successful edit; empty hides it.
+		void note(const QString& message);
 		// The refusal text: MessagesPanel::messageText of the first diagnostic.
 		QString messageOf(const CommandResult& result) const;
 		// Parses and checks a typed number of `parameter`, then sets it; refuses a bad entry.
@@ -196,6 +229,7 @@ namespace CircuitSimulator
 		QString m_focusAfterRebuild;	// object name of the field to focus after the next rebuild
 		QLabel* m_title = nullptr;
 		QLabel* m_message = nullptr;
+		QLabel* m_note = nullptr;
 		QScrollArea* m_scroll = nullptr;
 		QPointer<QWidget> m_tagField;	// tag edit or bound-to combo of the shown element
 		std::vector<QPointer<QWidget>> m_editors;

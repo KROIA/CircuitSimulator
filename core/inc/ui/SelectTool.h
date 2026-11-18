@@ -43,6 +43,8 @@ namespace CircuitSimulator
 	//   block instance the view pushes into it instead (SheetView::openInstance, T-075): the block's definition,
 	//   shared by all its instances, is edited there.
 	// - double click on a label or a text graphic (T-113): the in-place editor opens over it (editText).
+	// - double click on a cross-reference text (T-116; before the above): a contact mirror row, a follower's "/1.3" or
+	//   a page reference's partner text shows the place it names and selects the target (followCrossReference).
 	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse. On a block instance it also
 	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096).
 	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a

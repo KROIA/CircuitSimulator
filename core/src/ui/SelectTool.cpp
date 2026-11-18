@@ -8,6 +8,7 @@
 #include "file/ProjectFile.h"
 #include "render/HitTest.h"
 #include "render/Theme.h"
+#include "ui/CrossReferenceNavigation.h"
 #include "ui/LabelTool.h"
 #include "ui/SheetView.h"
 #include <QAction>
@@ -347,6 +348,14 @@ namespace CircuitSimulator
 	{
 		if (m_hub.session().context().simulating() || event->button() != Qt::LeftButton || event->modifiers() != Qt::NoModifier)
 			return false;
+		// A cross-reference text (T-116; drawn over the parts): shows the place it names.
+		if (const std::optional<CrossReferenceHit> reference = crossReferenceUnder(view, event->position());
+			reference && followCrossReference(view, *reference, &m_hub.session()))
+		{
+			setState(view, State::Idle);	// the release that follows does nothing
+			event->accept();
+			return true;
+		}
 		const Definition* block = nullptr;
 		const Sheet* sheet = shownSheet(view, &block);
 		const Id hit = view.elementAt(event->position());

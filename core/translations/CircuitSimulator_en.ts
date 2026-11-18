@@ -1575,6 +1575,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Missing part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Designation: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aspects: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manufacturer: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Order number: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Description: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Bus types</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2051,6 +2075,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Rotation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2136,6 +2164,78 @@
     </message>
     <message>
         <source>Line width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Designation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>as the sheet (none)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>as the sheet (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manufacturer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Order number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NO</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>main</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contacts of this kind the article offers; - = not stated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2 of %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contacts offered</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contacts used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contact mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cross-reference</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Offset (grid)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3905,6 +4005,22 @@
     </message>
     <message>
         <source>Export PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves or hides a text of a placed part, e.g. its cross-reference text (key xref); arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Text Placement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes the kind (net label, page reference, potential) or the rotation of a label; arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Label</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

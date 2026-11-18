@@ -32,6 +32,7 @@ namespace CircuitSimulator
 	// wire's net potential, a part's signals.
 	// Double click (T-070) on a block instance pushes the view into it (SheetView::openInstance); hover and operating
 	// use the view's instance path (livePath), so a view of A1/A3 operates and probes the parts of that instance.
+	// A double click on a cross-reference text (T-116) shows the place it names (followCrossReference).
 	// In edit mode, and on a view that shows no instance of the simulated tree (livePath is nullopt), it takes nothing.
 	class CIRCUIT_SIMULATOR_API OperateTool : public SheetTool
 	{

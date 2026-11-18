@@ -3,6 +3,8 @@
 // items), its in-place update, opening through the main window, the context menu and the bus type dialog.
 #include "ui/ProjectNavigator.h"
 #include "model/Bus.h"
+#include "model/Designation.h"
+#include "model/SheetFormat.h"
 #include "ui/BusTypeDialog.h"
 #include "ui/MainWindow.h"
 #include "ui/SheetView.h"
@@ -53,6 +55,34 @@ namespace CircuitSimulator
 			for (const QVariant& step : value.toList())
 				path.push_back(Id(step.toULongLong()));
 			return path;
+		}
+
+		// The location "sheet.column" of a part (D-045 Q2): the zone of its pins' centre (its origin without pins), as
+		// the cross-references name it.
+		QString locationOf(const Project& project, const Definition& block, const Sheet& sheet, const Instance& instance)
+		{
+			QPointF low;
+			QPointF high;
+			bool any = false;
+			if (const Definition* part = project.definition(instance.definition))
+				for (const PinDecl& pin : pinsOf(project, *part))
+				{
+					const QPointF at(instance.pinPosition(pin));
+					low = any ? QPointF(std::min(low.x(), at.x()), std::min(low.y(), at.y())) : at;
+					high = any ? QPointF(std::max(high.x(), at.x()), std::max(high.y(), at.y())) : at;
+					any = true;
+				}
+			const QPointF point = any ? (low + high) / 2 : QPointF(instance.position);
+			return referenceText(sheetNumberOf(block, sheet.id()), zoneOf(sheetLayout(project, block.id(), sheet.id()), point));
+		}
+
+		// Selects `element` of the view's sheet in edit mode, centres and pulses it (a device or part row, T-116).
+		void showElement(SheetView& view, ProjectSession& session, Id element)
+		{
+			view.centreOn(element);
+			view.attend(element);
+			if (!session.context().simulating() && view.isCurrent())
+				session.setSelection({ element });
 		}
 
 		void sortByText(std::vector<std::pair<QString, const Definition*>>& entries)
@@ -354,16 +384,54 @@ namespace CircuitSimulator
 			std::stable_sort(sorted.begin(), sorted.end(), [&collator](const Device* a, const Device* b) { return collator.compare(a->tag, b->tag) < 0; });
 			for (const Device* device : sorted)
 			{
-				int bound = 0;
-				for (const Sheet& sheet : block->sheets())
-					for (const Instance& instance : sheet.instances())
-						bound += instance.device() == device->id() ? 1 : 0;
 				Node node;
 				node.kind = Kind::Device;
 				node.key = node.id = QString::number(device->id());
 				node.block = idText(block->id());
 				node.text = device->tag.isEmpty() ? QStringLiteral("#%1").arg(device->id()) : device->tag;
-				node.count = QString::number(bound);
+				// The article (C1): manufacturer and order number beside the tag; all of it in the tooltip.
+				const DeviceArticle& article = device->article;
+				const QString order = QStringList({ article.manufacturer, article.orderNumber }).join(QLatin1Char(' ')).trimmed();
+				if (!order.isEmpty())
+					node.text += QStringLiteral(" (") + order + QLatin1Char(')');
+				QStringList tip;
+				// The parts bound to it, in sheet order, then by position.
+				Id firstSheet = 0;
+				for (const Sheet& sheet : block->sheets())
+				{
+					std::vector<const Instance*> bound;
+					for (const Instance& instance : sheet.instances())
+						if (instance.device() == device->id())
+							bound.push_back(&instance);
+					std::stable_sort(bound.begin(), bound.end(), [](const Instance* a, const Instance* b) {
+						return std::make_pair(a->position.x(), a->position.y()) < std::make_pair(b->position.x(), b->position.y());
+					});
+					for (const Instance* instance : bound)
+					{
+						if (firstSheet == 0)
+							firstSheet = sheet.id();
+						const Definition* part = project.definition(instance->definition);
+						Node row;
+						row.kind = Kind::DevicePart;
+						row.key = row.id = QString::number(instance->id());
+						row.block = node.block;
+						row.text = part ? definitionName(*part, language) : tr("Missing part");
+						row.count = locationOf(project, *block, sheet, *instance);
+						node.children.push_back(row);
+					}
+				}
+				node.count = QString::number(node.children.size());
+				tip.append(tr("Designation: %1").arg(deviceDesignation(project, block->id(), firstSheet, device->id())));
+				if (!device->function.isEmpty() || !device->location.isEmpty())
+					tip.append(tr("Aspects: %1").arg((device->function.isEmpty() ? QString() : QLatin1Char('=') + device->function)
+													  + (device->location.isEmpty() ? QString() : QLatin1Char('+') + device->location)));
+				if (!article.manufacturer.isEmpty())
+					tip.append(tr("Manufacturer: %1").arg(article.manufacturer));
+				if (!article.orderNumber.isEmpty())
+					tip.append(tr("Order number: %1").arg(article.orderNumber));
+				if (!article.description.isEmpty())
+					tip.append(tr("Description: %1").arg(article.description));
+				node.toolTip = tip.join(QLatin1Char('\n'));
 				devices.children.push_back(node);
 			}
 		}
@@ -541,22 +609,24 @@ namespace CircuitSimulator
 			return m_locator(block, sheet, kind == Kind::WhereUsed ? pathOf(item->data(0, kPathRole)) : InstancePath()) != nullptr;
 		}
 		case Kind::Device:
+		case Kind::DevicePart:
 		{
 			const QUuid block = uuidOf(item->data(0, kBlockRole).toString());
 			const Definition* definition = project.definition(block);
 			if (!definition)
 				return false;
-			const Id device = Id(id.toULongLong());
+			// A device: its first part (the first row); a part row: that part.
+			const QTreeWidgetItem* row = kind == Kind::Device ? item->child(0) : item;
+			const Id element = row ? Id(row->data(0, kIdRole).toString().toULongLong()) : 0;
 			for (const Sheet& sheet : definition->sheets())
-				for (const Instance& instance : sheet.instances())
-					if (instance.device() == device)
-					{
-						const Id element = instance.id();
-						SheetView* view = m_locator(block, sheet.id(), block == context.block ? context.instancePath : InstancePath());
-						if (view)
-							view->attend(element);
-						return view != nullptr;
-					}
+				if (sheet.kind == Sheet::Kind::Schematic
+					&& std::any_of(sheet.instances().begin(), sheet.instances().end(), [element](const Instance& placed) { return placed.id() == element; }))
+				{
+					SheetView* view = m_locator(block, sheet.id(), block == context.block ? context.instancePath : InstancePath());
+					if (view && m_hub)
+						showElement(*view, m_hub->session(), element);
+					return view != nullptr;
+				}
 			return false;
 		}
 		default:
@@ -636,7 +706,7 @@ namespace CircuitSimulator
 		const Definition* definition = (kind == Kind::Block || kind == Kind::Part) ? project.definition(uuidOf(id)) : nullptr;
 		const bool root = definition && definition->id() == project.root;
 		const bool openable = item && (item->flags() & Qt::ItemIsEnabled)
-			&& (kind == Kind::Sheet || kind == Kind::Block || kind == Kind::WhereUsed || kind == Kind::Device);
+			&& (kind == Kind::Sheet || kind == Kind::Block || kind == Kind::WhereUsed || kind == Kind::Device || kind == Kind::DevicePart);
 
 		const auto add = [menu](const QString& name, const QString& text, bool enabled) {
 			QAction* action = menu->addAction(text);

@@ -10,6 +10,8 @@
 #include "DocumentCommands.h"
 #include "ExportCommands.h"
 #include "FindCommands.h"
+#include "InstanceTextCommands.h"
+#include "LabelCommands.h"
 #include "LibraryCommands.h"
 #include "ParameterValueCommands.h"
 #include "ReportCommands.h"
@@ -1222,6 +1224,8 @@ namespace CircuitSimulator
 		addDeviceCommands(registry);
 		addDocumentCommands(registry);
 		addSheetContentCommands(registry);
+		addInstanceTextCommands(registry);
+		addLabelCommands(registry);
 		addReportCommands(registry);
 		addPartCommands(registry);
 		addCrossReferenceCommands(registry);

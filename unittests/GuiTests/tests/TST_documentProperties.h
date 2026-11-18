@@ -245,8 +245,8 @@ private:
 		window.session().setSelection({ label });
 		QLineEdit* name = waitFind<QLineEdit>(QStringLiteral("properties.label.name"));
 		TEST_ASSERT(name && name->text() == QStringLiteral("L+"));
-		QLabel* kind = UnitTest::Gui::find<QLabel>("properties.label.kind");
-		TEST_ASSERT(kind && !kind->text().isEmpty());
+		QComboBox* kind = UnitTest::Gui::find<QComboBox>("properties.label.kind");
+		TEST_ASSERT(kind && !kind->currentText().isEmpty());
 		const int steps = window.session().undoStack().count();
 		TEST_ASSERT(enter(name, QStringLiteral("M-")));
 		TEST_COMPARE(currentBlock(window)->label(label)->name, QStringLiteral("M-"));
