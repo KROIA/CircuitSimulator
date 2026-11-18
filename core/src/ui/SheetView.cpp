@@ -1173,6 +1173,8 @@ namespace CircuitSimulator
 
 	bool SheetView::event(QEvent* event)
 	{
+		if (event->type() == QEvent::Hide)
+			m_staticLayers.clear();	// a view in a background tab keeps no image (T-122)
 		if (event->type() == QEvent::ShortcutOverride
 			&& (m_tool->shortcutOverride(*this, static_cast<QKeyEvent*>(event)) || isCursorKey(static_cast<QKeyEvent*>(event))))
 		{
@@ -1200,7 +1202,8 @@ namespace CircuitSimulator
 		const QRectF dirty(event->rect());
 		const QRectF visible(toGrid(dirty.topLeft()), dirty.size() / scale);
 
-		// The renderer's convention (CircuitSimCli --bench-render): the caller maps grid units to pixels.
+		// The renderer's convention (CircuitSimCli --bench-render, which draws through a StaticLayerCache too): the caller
+		// maps grid units to pixels.
 		QPainter painter(this);
 		painter.scale(scale, scale);
 		painter.translate(-m_origin);
@@ -1217,7 +1220,7 @@ namespace CircuitSimulator
 			renderer.setSelection(selection());
 			renderer.setFlowVisible(m_flowVisible);
 			renderer.setLanguage(uiLanguage());
-			renderer.paint(painter, visible);
+			m_staticLayers.paint(painter, renderer, visible);	// layers 1-3 from the image while they are unchanged (T-122)
 		}
 		else
 			painter.fillRect(visible, theme.bg);

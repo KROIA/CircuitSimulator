@@ -37,6 +37,7 @@ namespace CircuitSimulator::Bench
 			Id sheet = 0;
 			bool unlimitedSupply = false;	// see generateLadder()
 			std::map<QString, Id> devices;	// tag -> device of `block`
+			QPoint offset;					// added to every point placed or wired (the rows of generateDocLadder)
 
 			Id place(const QUuid& type, int x, int y, const QString& tag)
 			{
@@ -52,7 +53,7 @@ namespace CircuitSimulator::Bench
 					}
 				Instance instance;
 				instance.definition = type;
-				instance.position = QPoint(x, y);
+				instance.position = QPoint(x, y) + offset;
 				const Id id = block.addInstance(sheet, instance);
 				if (!tag.isEmpty())
 				{
@@ -66,7 +67,12 @@ namespace CircuitSimulator::Bench
 
 			Id place(const char* type, int x, int y, const QString& tag) { return place(stableId(type), x, y, tag); }
 
-			Id wire(std::vector<QPoint> points) { return block.addWire(sheet, { {}, std::move(points) }); }
+			Id wire(std::vector<QPoint> points)
+			{
+				for (QPoint& point : points)
+					point += offset;
+				return block.addWire(sheet, { {}, std::move(points) });
+			}
 
 			// An input port named `name` at (0, y): its pin is at (2, y).
 			Id port(const char* name, int y)
@@ -100,26 +106,28 @@ namespace CircuitSimulator::Bench
 				wire({ QPoint(2, 4), QPoint(right, 4) });
 				wire({ QPoint(2, 20), QPoint(right, 20) });
 				for (int k = 0; k < rungs; ++k)
-				{
-					const int x = 8 + 10 * k;
-					const QString n = QString::number(k + 1);
-					place("pb_no", x, 8, "S" + n);
-					place("no", x + 3, 8, "K" + n);
-					const Id coil = place("coil", x, 14, "K" + n);
-					place("no", x + 6, 8, "K" + n);
-					const Id lamp = place("lamp", x + 6, 14, "H" + n);
-					if (!voltage.isEmpty())
-						for (const Id id : { coil, lamp })
-							block.instance(id)->parameters[Keys::kRatedVoltage] = Formula{ voltage };
-					wire({ QPoint(x, 4), QPoint(x, 6) });
-					wire({ QPoint(x + 3, 4), QPoint(x + 3, 6) });
-					wire({ QPoint(x, 10), QPoint(x + 3, 10) });
-					wire({ QPoint(x, 10), QPoint(x, 12) });
-					wire({ QPoint(x, 16), QPoint(x, 20) });
-					wire({ QPoint(x + 6, 4), QPoint(x + 6, 6) });
-					wire({ QPoint(x + 6, 10), QPoint(x + 6, 12) });
-					wire({ QPoint(x + 6, 16), QPoint(x + 6, 20) });
-				}
+					rung(8 + 10 * k, QString::number(k + 1), voltage);
+			}
+
+			// One rung of ladder() at column x between the rails at y 4 and 20, its devices numbered `n`.
+			void rung(int x, const QString& n, const QString& voltage = {})
+			{
+				place("pb_no", x, 8, "S" + n);
+				place("no", x + 3, 8, "K" + n);
+				const Id coil = place("coil", x, 14, "K" + n);
+				place("no", x + 6, 8, "K" + n);
+				const Id lamp = place("lamp", x + 6, 14, "H" + n);
+				if (!voltage.isEmpty())
+					for (const Id id : { coil, lamp })
+						block.instance(id)->parameters[Keys::kRatedVoltage] = Formula{ voltage };
+				wire({ QPoint(x, 4), QPoint(x, 6) });
+				wire({ QPoint(x + 3, 4), QPoint(x + 3, 6) });
+				wire({ QPoint(x, 10), QPoint(x + 3, 10) });
+				wire({ QPoint(x, 10), QPoint(x, 12) });
+				wire({ QPoint(x, 16), QPoint(x, 20) });
+				wire({ QPoint(x + 6, 4), QPoint(x + 6, 6) });
+				wire({ QPoint(x + 6, 10), QPoint(x + 6, 12) });
+				wire({ QPoint(x + 6, 16), QPoint(x + 6, 20) });
 			}
 		};
 
@@ -219,6 +227,129 @@ namespace CircuitSimulator::Bench
 		project.addDefinition(root);
 		if (generated)
 			*generated = made;
+		return true;
+	}
+
+	// The ladder as an M4 document (T-122, --doc): the root's sheets are A3 landscape with frame and title block (the
+	// project properties filled), each holding up to three rows of up to 14 rungs (rows at y 6, 32, 58, shifted 12 grid
+	// right so that everything sits inside the frame). Only the first row of the first sheet is fed by G1; each row
+	// continues to the next one (on the same or the next sheet) through a page-reference pair per rail ("P2"/"N2" into
+	// row 2). Each row carries the potentials L+ and M on its rails, a net label W<n> on every rung's middle wire, a
+	// dashed outline and a heading; every sheet has a note (rectangle, two texts, a line and a circle) above the title
+	// block. The coils drive two contacts each, so every coil gets a contact mirror and every contact a "/1.3" text.
+	// The view is the first sheet. 40 rungs: one sheet, 200 parts, as the D-038 budget; 625: 15 sheets (compile).
+	// Compile reports ERC notes only (erc.singleNetLabel for W<n>, erc.namedNetsJoined for the page references on L+/M).
+	inline bool generateDocLadder(int rungs, Project& project, Diagnostic& error, Generated* generated = nullptr)
+	{
+		constexpr int kRungsPerRow = 14;
+		constexpr int kRowsPerSheet = 3;
+		constexpr int kRowPitch = 26;
+		const QPoint origin(12, 6);	// first row's offset on the sheet
+		Project library;
+		if (!loadProject(QStringLiteral(":/library/electrical-basics.csim"), library, error))
+			return false;
+		project.properties.title = QStringLiteral("Bench documentation");
+		project.properties.author = QStringLiteral("CircuitSimCli");
+		project.properties.company = QStringLiteral("Bench");
+		project.properties.drawingNumber = QStringLiteral("BENCH-001");
+		project.properties.documentRevision = QStringLiteral("A");
+		project.properties.plant = QStringLiteral("Ladder");
+		Definition root(Definition::Kind::Block, stableId("bench:docLadder"));
+		root.name = { { "en", "Ladder" } };
+		Detail::SheetWriter writer{ project, library, root, 0, true, {} };
+		const auto label = [&](Label::Kind kind, const QString& name, QPoint at, int rotation)
+		{
+			Label made;
+			made.kind = kind;
+			made.name = name;
+			made.position = at + writer.offset;
+			made.rotation = rotation;
+			root.addLabel(writer.sheet, made);
+		};
+		const auto graphic = [&](SymbolShape shape) { root.addGraphic(writer.sheet, { {}, std::move(shape) }); };
+		const auto text = [](const QString& content, QPointF at, double size, bool bold)
+		{
+			SymbolShape shape;
+			shape.type = SymbolShape::Type::Text;
+			shape.text = content;
+			shape.position = at;
+			shape.anchor = TextAnchor::Left;
+			shape.size = size;
+			shape.bold = bold;
+			return shape;
+		};
+		const int rows = (rungs + kRungsPerRow - 1) / kRungsPerRow;
+		Id firstSheet = 0;
+		for (int row = 0; row < rows; ++row)
+		{
+			const int rowOnSheet = row % kRowsPerSheet;
+			if (rowOnSheet == 0)
+			{
+				writer.sheet = root.addSheet(QStringLiteral("Control %1").arg(row / kRowsPerSheet + 1));
+				root.sheet(writer.sheet)->format = QStringLiteral("A3-landscape");
+				if (firstSheet == 0)
+					firstSheet = writer.sheet;
+				writer.offset = QPoint();
+				SymbolShape note;
+				note.type = SymbolShape::Type::Rect;
+				note.points = { QPointF(12, 86), QPointF(84, 112) };
+				graphic(note);
+				graphic(text(QStringLiteral("Bench documentation sheet"), QPointF(14, 89), 1.2, true));
+				graphic(text(QStringLiteral("Generated by CircuitSimCli --bench-render --doc"), QPointF(14, 92), 0.8, false));
+				SymbolShape line;
+				line.points = { QPointF(14, 94), QPointF(82, 94) };
+				graphic(line);
+				SymbolShape circle;
+				circle.type = SymbolShape::Type::Circle;
+				circle.position = QPointF(78, 104);
+				circle.radius = 4;
+				graphic(circle);
+			}
+			writer.offset = origin + QPoint(0, kRowPitch * rowOnSheet);
+			const int first = row * kRungsPerRow;
+			const int count = std::min(kRungsPerRow, rungs - first);
+			const bool last = row + 1 == rows;
+			const int right = 10 * count + (last ? 4 : 6);	// the last lamp column, then 2 more for the outgoing page references
+			if (row == 0)
+			{
+				writer.source(false);
+				writer.wire({ QPoint(2, 10), QPoint(2, 4) });
+				writer.wire({ QPoint(2, 14), QPoint(2, 20) });
+			}
+			else
+			{
+				label(Label::Kind::PageReference, QStringLiteral("P%1").arg(row + 1), QPoint(2, 4), 180);
+				label(Label::Kind::PageReference, QStringLiteral("N%1").arg(row + 1), QPoint(2, 20), 180);
+			}
+			writer.wire({ QPoint(2, 4), QPoint(right, 4) });
+			writer.wire({ QPoint(2, 20), QPoint(right, 20) });
+			if (!last)
+			{
+				label(Label::Kind::PageReference, QStringLiteral("P%1").arg(row + 2), QPoint(right, 4), 0);
+				label(Label::Kind::PageReference, QStringLiteral("N%1").arg(row + 2), QPoint(right, 20), 0);
+			}
+			label(Label::Kind::Potential, QStringLiteral("L+"), QPoint(5, 4), 270);
+			label(Label::Kind::Potential, QStringLiteral("M"), QPoint(5, 20), 90);
+			for (int k = 0; k < count; ++k)
+			{
+				const int x = 8 + 10 * k;
+				const QString n = QString::number(first + k + 1);
+				writer.rung(x, n);
+				label(Label::Kind::Net, "W" + n, QPoint(x + 1, 10), 0);
+			}
+			SymbolShape outline;
+			outline.type = SymbolShape::Type::Rect;
+			outline.points = { QPointF(writer.offset + QPoint(-1, 1)), QPointF(writer.offset + QPoint(right + 1, 23)) };
+			outline.stroke = QStringLiteral("label");
+			outline.dash = { 0.5, 0.5 };
+			graphic(outline);
+			graphic(text(QStringLiteral("Row %1: rungs %2 - %3").arg(row + 1).arg(first + 1).arg(first + count),
+						 QPointF(writer.offset + QPoint(8, 2)), 0.8, false));
+		}
+		project.root = root.id();
+		project.addDefinition(root);
+		if (generated)
+			*generated = { root.id(), firstSheet, {}, {}, rungs };
 		return true;
 	}
 

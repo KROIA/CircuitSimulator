@@ -11,6 +11,8 @@
 #include "simulation/Runtime.h"
 #include <QImage>
 #include <QRectF>
+#include <QSize>
+#include <QTransform>
 #include <memory>
 #include <vector>
 
@@ -96,14 +98,22 @@ namespace CircuitSimulator
 		// `none` sheet, the sheet is drawn exactly as without formats (no paper, grid everywhere).
 		void setPageMode(bool on) { m_pageMode = on; }
 
-		// Draws everything that touches `visible` (grid units).
+		// Draws everything that touches `visible` (grid units): paintStatic(), then paintDynamic().
 		void paint(QPainter& painter, const QRectF& visible) const;
+		// Layers 1 to 3 (paper and grid, frame and title block, sheet graphics): nothing in them depends on the frame,
+		// the animation, the flow or the selection, so the sheet view keeps them in a StaticLayerCache (T-122).
+		void paintStatic(QPainter& painter, const QRectF& visible) const;
+		// The rest over paintStatic(): selection backdrops, wires and junction dots, symbols, texts, labels,
+		// cross-references, simulation overlays. Each half starts from the painter state it is given.
+		void paintDynamic(QPainter& painter, const QRectF& visible) const;
 
 		// The line width `wire` is drawn with (grid units): the theme's busWidth on a bus net (busNets()), else the
 		// wire width (2 px). Tests and tools read it instead of pixels.
 		double wireWidth(Id wire) const;
 
 	private:
+		friend class StaticLayerCache;	// reads what paintStatic() depends on for its key
+
 		// Layer 2 of a sheet with paper: frame, zone ticks and labels, title block.
 		void paintPage(QPainter& painter, const QRectF& visible, const SheetLayout& layout) const;
 
@@ -122,6 +132,48 @@ namespace CircuitSimulator
 		std::vector<Id> m_selection;
 		bool m_flowVisible = false;
 		bool m_pageMode = true;
+	};
+
+	// The static layers of a sheet view kept as an image (T-122, 05 section 8 step 2): paint() draws like
+	// SheetRenderer::paint(), pixel for pixel, but takes layers 1 to 3 (paintStatic()) from an image of the painter's
+	// whole device, drawn again only when its key changes: the block (id and content stamp), the sheet, the project's
+	// title-block properties and grid pitch, the block name, the theme, the grid, text and page switches, the language,
+	// the painter's world transform (zoom and scroll), the device size and its devicePixelRatio. Frames, animation,
+	// flow and selection do not touch it. The image is opaque ARGB32 premultiplied, as the raster backing store.
+	class CIRCUIT_SIMULATOR_API StaticLayerCache
+	{
+	public:
+		void paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible);
+		// Drops the image (a hidden view); the next paint() draws it again.
+		void clear();
+		// Test hook: how often the static layers were drawn into the image.
+		std::size_t renders() const { return m_renders; }
+
+	private:
+		struct Key
+		{
+			const Project* project = nullptr;
+			QUuid block;
+			quint64 stamp = 0;
+			Id sheet = 0;
+			LocalizedText blockName;
+			ProjectProperties properties;
+			double gridMm = 0;
+			const Theme* theme = nullptr;
+			bool grid = false;
+			bool texts = false;
+			bool pageMode = false;
+			QString language;
+			QTransform transform;
+			QSize pixels;
+			qreal devicePixelRatio = 1;
+
+			bool operator==(const Key& other) const;
+		};
+
+		Key m_key;
+		QImage m_image;
+		std::size_t m_renders = 0;
 	};
 
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.

@@ -556,6 +556,13 @@ namespace CircuitSimulator
 	void SheetRenderer::paint(QPainter& painter, const QRectF& visible) const
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		paintStatic(painter, visible);
+		paintDynamic(painter, visible);
+	}
+
+	void SheetRenderer::paintStatic(QPainter& painter, const QRectF& visible) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		painter.save();
 		painter.setRenderHint(QPainter::Antialiasing);
 
@@ -599,32 +606,39 @@ namespace CircuitSimulator
 		if (layout.hasPaper())
 			paintPage(painter, visible, layout);
 
-		const Sheet* sheet = m_block.sheet(m_sheet);
-		if (!sheet)
-		{
-			painter.restore();
-			return;
-		}
-		const Potentials potentials(m_theme, m_frame, m_blockPath, m_sheet);
-		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// leads, dots and pens reach past the geometry
-		const QTransform base = painter.worldTransform();
-		Fonts fonts;
-
 		// Layer 3: sheet graphics (T-109) in list order, with the symbol shape code: no rules evaluated (no animation),
 		// images from the block's resources, text shapes only above the text zoom.
-		if (!sheet->graphics().empty())
+		const Sheet* sheet = m_block.sheet(m_sheet);
+		if (sheet && !sheet->graphics().empty())
 		{
 			CS_RENDER_PROFILING_BLOCK("graphics", CS_COLOR_STAGE_2);
+			const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// pens reach past the geometry
+			Fonts fonts;
 			SymbolContext context;
 			context.theme = &m_theme;
 			context.fonts = &fonts;
-			context.base = base;
+			context.base = painter.worldTransform();
 			context.resources = &m_block.resources;
 			context.texts = m_textsVisible;
 			for (const Graphic& graphic : sheet->graphics())
 				if (margin.intersects(graphicBounds(graphic).adjusted(-0.001, -0.001, 0.001, 0.001)))
 					drawShape(painter, graphic.shape, context);
 		}
+		painter.restore();
+	}
+
+	void SheetRenderer::paintDynamic(QPainter& painter, const QRectF& visible) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const Sheet* sheet = m_block.sheet(m_sheet);
+		if (!sheet)
+			return;
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing);
+		const Potentials potentials(m_theme, m_frame, m_blockPath, m_sheet);
+		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// leads, dots and pens reach past the geometry
+		const QTransform base = painter.worldTransform();
+		Fonts fonts;
 
 		// Selection backdrops behind wires and symbols: the box grown by 4 px across and 2 px along, rounded; labels and
 		// graphics get theirs around their boxes (T-109).
@@ -1163,6 +1177,76 @@ namespace CircuitSimulator
 		CS_RENDER_PROFILING_END_BLOCK;
 
 		painter.restore();
+	}
+
+	bool StaticLayerCache::Key::operator==(const Key& other) const
+	{
+		return project == other.project && block == other.block && stamp == other.stamp && sheet == other.sheet && gridMm == other.gridMm
+			&& theme == other.theme && grid == other.grid && texts == other.texts && pageMode == other.pageMode && transform == other.transform
+			&& pixels == other.pixels && devicePixelRatio == other.devicePixelRatio && language == other.language && blockName == other.blockName
+			&& properties == other.properties;
+	}
+
+	void StaticLayerCache::paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const QPaintDevice* device = painter.device();
+		const QTransform transform = painter.worldTransform();
+		if (!device || !transform.isInvertible())
+		{
+			renderer.paint(painter, visible);
+			return;
+		}
+		const qreal ratio = device->devicePixelRatioF();
+		// The device in logical pixels: a widget measures itself so, an image or pixmap in device pixels.
+		QSizeF logical(device->width(), device->height());
+		if (device->devType() == QInternal::Image || device->devType() == QInternal::Pixmap)
+			logical /= ratio;
+		Key key{ &renderer.m_project,
+				 renderer.m_block.id(),
+				 renderer.m_block.stamp(),
+				 renderer.m_sheet,
+				 renderer.m_block.name,
+				 renderer.m_project.properties,
+				 renderer.m_project.settings.gridMm,
+				 &renderer.m_theme,
+				 renderer.m_gridVisible,
+				 renderer.m_textsVisible,
+				 renderer.m_pageMode,
+				 renderer.m_language,
+				 transform,
+				 QSize(int(std::lround(logical.width() * ratio)), int(std::lround(logical.height() * ratio))),
+				 ratio };
+		if (m_image.isNull() || !(key == m_key))
+		{
+			CS_RENDER_PROFILING_BLOCK("draw static layers", CS_COLOR_STAGE_2);
+			if (m_image.size() != key.pixels)
+				m_image = QImage(key.pixels, QImage::Format_ARGB32_Premultiplied);
+			m_image.setDevicePixelRatio(ratio);
+			m_image.fill(Qt::transparent);
+			QPainter cached(&m_image);
+			cached.setWorldTransform(transform);
+			// The whole device and a pixel more around it, so that the fills cover every pixel of the image whatever
+			// rounding the inverted transform has: an opaque image blends like painting directly.
+			renderer.paintStatic(cached, transform.inverted().mapRect(QRectF(QPointF(-1, -1), logical + QSizeF(2, 2))));
+			cached.end();
+			m_image.setDevicePixelRatio(1);
+			m_key = std::move(key);
+			++m_renders;
+		}
+		// Copied pixel for pixel: the image at ratio 1 under the inverse of the device's ratio is the unscaled blit (an
+		// image at a fractional ratio goes through the scaling path and may come out a hair off).
+		painter.save();
+		painter.setWorldTransform(QTransform::fromScale(1 / ratio, 1 / ratio));
+		painter.drawImage(QPointF(0, 0), m_image);
+		painter.restore();
+		renderer.paintDynamic(painter, visible);
+	}
+
+	void StaticLayerCache::clear()
+	{
+		m_image = QImage();
+		m_key = Key();
 	}
 
 	std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block, Id sheet)

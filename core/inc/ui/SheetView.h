@@ -7,6 +7,7 @@
 #include "commands/CommandRegistry.h"
 #include "commands/InstancePaths.h"	// instancePathsOf, instancePathText
 #include "render/AnimationState.h"
+#include "render/SheetRenderer.h"
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
 #include "ui/SheetTool.h"
@@ -257,7 +258,8 @@ namespace CircuitSimulator
 		void hoveredBlockChanged();
 
 	protected:
-		bool event(QEvent* event) override;	// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride)
+		// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride); Hide drops the static-layer image.
+		bool event(QEvent* event) override;
 		void paintEvent(QPaintEvent* event) override;
 		void resizeEvent(QResizeEvent* event) override;
 		void mousePressEvent(QMouseEvent* event) override;
@@ -342,6 +344,7 @@ namespace CircuitSimulator
 		InstancePath m_blockPath;
 		AnimationState m_animation;	// advanced by setFrame
 		QUuid m_animatedBlock;		// the block m_animation holds values of
+		StaticLayerCache m_staticLayers;	// layers 1-3 as an image (T-122)
 		Theme::Kind m_theme = Theme::Kind::Dark;
 		bool m_flowVisible = true;
 		bool m_legendEnabled = true;
