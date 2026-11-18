@@ -172,7 +172,7 @@
                 "de": "Zwei verzögerte Lichter (verschachtelte Blöcke)",
                 "en": "Two delayed lights (nested blocks)"
             },
-            "nextId": 20,
+            "nextId": 24,
             "parameters": [
             ],
             "sheets": [
@@ -261,11 +261,11 @@
                     "wires": [
                         {
                             "id": 12,
-                            "points": "2,8 2,4 32,4"
+                            "points": "2,8 2,4"
                         },
                         {
                             "id": 13,
-                            "points": "2,12 2,26 32,26"
+                            "points": "2,12 2,26"
                         },
                         {
                             "id": 14,
@@ -290,6 +290,22 @@
                         {
                             "id": 19,
                             "points": "32,20 32,26"
+                        },
+                        {
+                            "id": 20,
+                            "points": "2,4 12,4"
+                        },
+                        {
+                            "id": 21,
+                            "points": "2,26 12,26"
+                        },
+                        {
+                            "id": 22,
+                            "points": "12,4 32,4"
+                        },
+                        {
+                            "id": 23,
+                            "points": "12,26 32,26"
                         }
                     ]
                 }
@@ -685,7 +701,7 @@
                 "de": "Zeitstufe",
                 "en": "Timer stage"
             },
-            "nextId": 13,
+            "nextId": 16,
             "parameters": [
                 {
                     "choices": [
@@ -791,7 +807,7 @@
                     "wires": [
                         {
                             "id": 8,
-                            "points": "4,4 18,4"
+                            "points": "4,4 10,4"
                         },
                         {
                             "id": 9,
@@ -803,11 +819,23 @@
                         },
                         {
                             "id": 11,
-                            "points": "18,12 18,16 22,16"
+                            "points": "18,12 18,16"
                         },
                         {
                             "id": 12,
-                            "points": "10,12 10,20 22,20"
+                            "points": "10,12 10,20"
+                        },
+                        {
+                            "id": 13,
+                            "points": "18,16 22,16"
+                        },
+                        {
+                            "id": 14,
+                            "points": "10,20 22,20"
+                        },
+                        {
+                            "id": 15,
+                            "points": "10,4 18,4"
                         }
                     ]
                 }
@@ -1181,7 +1209,7 @@
                 "de": "Verzögertes Licht",
                 "en": "Delayed light"
             },
-            "nextId": 12,
+            "nextId": 15,
             "parameters": [
                 {
                     "choices": [
@@ -1271,7 +1299,7 @@
                     "wires": [
                         {
                             "id": 8,
-                            "points": "4,4 10,4 10,7"
+                            "points": "4,4 10,4"
                         },
                         {
                             "id": 9,
@@ -1279,11 +1307,23 @@
                         },
                         {
                             "id": 10,
-                            "points": "10,21 10,24 20,24"
+                            "points": "10,21 10,24"
                         },
                         {
                             "id": 11,
                             "points": "16,15 16,24"
+                        },
+                        {
+                            "id": 12,
+                            "points": "10,4 10,7"
+                        },
+                        {
+                            "id": 13,
+                            "points": "10,24 16,24"
+                        },
+                        {
+                            "id": 14,
+                            "points": "16,24 20,24"
                         }
                     ]
                 }

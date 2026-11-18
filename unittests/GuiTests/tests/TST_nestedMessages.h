@@ -120,10 +120,12 @@ private:
 		const Project& project = session.context().project;
 		const Id rootSheet = project.definition(ids.root)->sheets().front().id();
 		const Id lightSheet = project.definition(ids.light)->sheets().front().id();
-		constexpr Id kLightNWire = 7;	// N port to A3's pin N
-		TEST_ASSERT(project.definition(ids.light)->wire(kLightNWire) != nullptr);
+		// N port to A3's pin N: the segments (2,12)-(4,12), (4,12)-(4,14) and (4,14)-(9,14) (T-129).
+		const QVariantList lightNWire = { 7, 10, 11 };
+		for (const QVariant& id : lightNWire)
+			TEST_ASSERT(project.definition(ids.light)->wire(Id(id.toULongLong())) != nullptr);
 		TEST_ASSERT(window.showLocation(ids.light, lightSheet, { ids.a1 }) != nullptr);
-		TEST_ASSERT(session.run(QStringLiteral("edit.delete"), { { "element", qulonglong(kLightNWire) } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.delete"), { { "element", lightNWire } }).ok);
 		TEST_ASSERT(window.showLocation(ids.root, rootSheet) != nullptr);
 
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("erc.run"))));

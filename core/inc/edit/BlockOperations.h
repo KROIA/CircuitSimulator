@@ -5,6 +5,7 @@
 // leave the document unchanged then (the transaction may still hold an unchanged copy). Connectivity is what they
 // keep: every net of the sheet stays one net with the same pins, the block pins taking the place of the cut. Where a
 // new pin or wire would touch another net, they try another position; when none fits they refuse.
+// Both bring the sheets they change into segment form at the end (normalizeWires, model/Wires.h; T-129).
 #pragma once
 
 #include "edit/Transaction.h"
@@ -37,7 +38,7 @@ namespace CircuitSimulator
 	// when nothing else is bound to it. Each port joins the outer net at its block pin to the inner net at the port by a
 	// new wire (none when either side is open). A device tag the block uses already gets the next free number of its
 	// letters (K1 -> the lowest free K<n>). The definition stays in the project. Returns the new instance ids, then the
-	// new wire ids. Refused:
+	// new wire ids (the segments the sheet lacked before, ascending). Refused:
 	//   edit.unknownElement (id) for an instance the block lacks; edit.unknownDefinition for a placeholder;
 	//   edit.notBlock (definition id): the instance places a part;
 	//   edit.multipleSheets (definition id): the block has content on more than one sheet;

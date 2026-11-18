@@ -1442,10 +1442,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Point %2 of wire %1 sits on a pin; move the part instead.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Wire %1 has no point %2.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4581,6 +4577,14 @@
     </message>
     <message>
         <source>Move Wire Corner</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selects the wire segments connected to a wire up to junctions, pins and labels; again: the whole net on the sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select Connection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

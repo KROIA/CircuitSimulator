@@ -248,12 +248,12 @@ private:
 		const ProbeResult bare = probe(*frame, context.project, *root, sheet, {}, QPointF(16, 4));
 		TEST_ASSERT(bare.kind == ProbeResult::Kind::Wire);
 
-		// A net label on the top rail (wire 21, 2,4 - 30,4), probed exactly on its point: the rail's net (I-016).
+		// A net label on the top rail (its segment wire 39, 8,4 - 18,4; T-129), probed exactly on its point: the rail's net (I-016).
 		root->addLabel(sheet, LabelCompileTestHelpers::labelAt("L+", 16, 4, Label::Kind::Net));
-		TEST_ASSERT(elementAt(context.project, *root, sheet, QPointF(16, 4)) != Id(21));	// the label is on top
+		TEST_ASSERT(elementAt(context.project, *root, sheet, QPointF(16, 4)) != Id(39));	// the label is on top
 		const ProbeResult labelled = probe(*frame, context.project, *root, sheet, {}, QPointF(16, 4));
 		TEST_ASSERT(labelled.kind == ProbeResult::Kind::Wire);
-		TEST_COMPARE(labelled.wire, Id(21));
+		TEST_COMPARE(labelled.wire, Id(39));
 		TEST_ASSERT(labelled.potential.has_value() && bare.potential.has_value());
 		if (labelled.potential && bare.potential)
 			TEST_COMPARE_F(labelled.potential->dc, bare.potential->dc, 1e-9);

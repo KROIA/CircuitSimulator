@@ -119,7 +119,7 @@
             "name": {
                 "en": "Main"
             },
-            "nextId": 20,
+            "nextId": 21,
             "parameters": [
             ],
             "sheets": [
@@ -214,11 +214,15 @@
                     "wires": [
                         {
                             "id": 8,
-                            "points": "10,10 10,14 16,14"
+                            "points": "10,10 10,14"
                         },
                         {
                             "id": 9,
                             "points": "-4,0 4,0"
+                        },
+                        {
+                            "id": 20,
+                            "points": "10,14 16,14"
                         }
                     ]
                 },

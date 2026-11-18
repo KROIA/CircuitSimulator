@@ -102,9 +102,10 @@ namespace FileTestHelpers
 		valveInstance.position = QPoint(30, 8);
 		root.addInstance(control, valveInstance);
 
-		root.addWire(control, { {}, { QPoint(10, 10), QPoint(10, 14), QPoint(16, 14) } });
+		root.addWire(control, { {}, { QPoint(10, 10), QPoint(10, 14) } });
 		root.addWire(control, { {}, { QPoint(-4, 0), QPoint(4, 0) } });
 		root.addSheet("Power");
+		root.addWire(control, { {}, { QPoint(10, 14), QPoint(16, 14) } }, 11);	// wires are written as segments (T-129)
 		root.setNextId(20);	// the counter is saved, not derived from the highest id
 		project.addDefinition(root);
 		return project;
@@ -329,11 +330,15 @@ namespace FileTestHelpers
                     "wires": [
                         {
                             "id": 8,
-                            "points": "10,10 10,14 16,14"
+                            "points": "10,10 10,14"
                         },
                         {
                             "id": 9,
                             "points": "-4,0 4,0"
+                        },
+                        {
+                            "id": 11,
+                            "points": "10,14 16,14"
                         }
                     ]
                 },

@@ -191,20 +191,25 @@ private:
 		TEST_ASSERT(dynamic_cast<WireTool*>(&view.tool()) == wire);
 		TEST_ASSERT(session.undoStack().count() > steps);
 
-		// The drawn wires are joined to what they ended on: the lamp's pin and the rail are on their nets.
+		// The drawn wires are joined to what they ended on: the lamp's pin and the rail are on their nets. The chains are
+		// stored as segments (T-129), so their ends are segment ends.
+		bool fromStart = false;
 		bool toPin = false;
 		bool toRail = false;
 		for (const Wire& drawn : shown(window)->sheets().front().wires())
 		{
-			toPin = toPin || (drawn.points.front() == QPoint(27, 4) && drawn.points.back() == QPoint(30, 8));
-			toRail = toRail || drawn.points.back() == QPoint(6, 4);
+			const auto endsAt = [&drawn](const QPoint& at) { return drawn.points.front() == at || drawn.points.back() == at; };
+			fromStart = fromStart || endsAt(QPoint(27, 4));
+			toPin = toPin || endsAt(QPoint(30, 8));
+			toRail = toRail || endsAt(QPoint(6, 4));
 		}
-		TEST_ASSERT(toPin && toRail);
+		TEST_ASSERT(fromStart && toPin && toRail);
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 	}
 
 	// Inside A1/A3, the corner (18, 16) of the wire from the contact to the port "out" is hovered (marked), dragged
-	// to (16, 18): one edit.moveWireVertex step, the wire keeps both ends on the pins; undo puts it back.
+	// to (16, 18): one edit.moveWireVertex step, the wire keeps both ends on the pins; undo puts it back. The wire is
+	// two segments (T-129), 11 and 13, meeting at the corner.
 	TEST_FUNCTION(wireVertexDrag)
 	{
 		TEST_START;
@@ -221,28 +226,47 @@ private:
 		TEST_ASSERT(tool != nullptr);
 		if (!tool)
 			return;
-		constexpr Id kOutWire = 11;	// (18, 12)-(18, 16)-(22, 16)
+		constexpr Id kOutWire = 11;	// (18, 12)-(18, 16)
+		constexpr Id kOutBend = 13;	// (18, 16)-(22, 16)
 		const Wire* original = shown(window)->wire(kOutWire);
-		TEST_ASSERT(original && original->points == (std::vector<QPoint>{ { 18, 12 }, { 18, 16 }, { 22, 16 } }));
+		TEST_ASSERT(original && original->points == (std::vector<QPoint>{ { 18, 12 }, { 18, 16 } }));
+		const Wire* bend = shown(window)->wire(kOutBend);
+		TEST_ASSERT(bend && bend->points == (std::vector<QPoint>{ { 18, 16 }, { 22, 16 } }));
 		const int steps = session.undoStack().count();
 		const QPointF corner = view.toViewport(QPointF(18, 16));
 
 		SelectToolTestHelpers::mouse(view, QEvent::MouseMove, corner + QPointF(2, -1), Qt::NoButton, Qt::NoButton);
 		const std::optional<WireVertexHit> hovered = tool->hoveredVertex();
-		TEST_ASSERT(hovered && hovered->wire == kOutWire && hovered->position == QPoint(18, 16));
+		TEST_ASSERT(hovered && (hovered->wire == kOutWire || hovered->wire == kOutBend) && hovered->position == QPoint(18, 16));
 		SelectToolTestHelpers::dragWith(view, corner, view.toViewport(QPointF(16, 18)), Qt::NoModifier);
 		TEST_COMPARE(session.undoStack().count(), steps + 1);
 		TEST_COMPARE(session.undoStack().text(steps), QString("edit.moveWireVertex"));
-		const Wire* moved = shown(window)->wire(kOutWire);
-		TEST_ASSERT(moved != nullptr);
-		if (!moved)
-			return;
-		TEST_ASSERT(moved->points.front() == QPoint(18, 12) && moved->points.back() == QPoint(22, 16));
-		TEST_ASSERT(std::find(moved->points.begin(), moved->points.end(), QPoint(16, 18)) != moved->points.end());
-		TEST_ASSERT(std::find(moved->points.begin(), moved->points.end(), QPoint(18, 16)) == moved->points.end());
+		// The segments still run from (18, 12) through the moved corner (16, 18) to (22, 16); none ends at the old corner.
+		std::vector<std::pair<QPoint, QPoint>> segments;
+		for (const Wire& w : shown(window)->sheets().front().wires())
+			segments.emplace_back(w.points.front(), w.points.back());
+		std::vector<QPoint> reached{ QPoint(18, 12) };
+		for (bool grown = true; grown;)
+		{
+			grown = false;
+			for (const auto& [a, b] : segments)
+			{
+				const bool hasA = std::find(reached.begin(), reached.end(), a) != reached.end();
+				const bool hasB = std::find(reached.begin(), reached.end(), b) != reached.end();
+				if (hasA != hasB)
+				{
+					reached.push_back(hasA ? b : a);
+					grown = true;
+				}
+			}
+		}
+		const auto isReached = [&reached](const QPoint& at) { return std::find(reached.begin(), reached.end(), at) != reached.end(); };
+		TEST_ASSERT(isReached(QPoint(16, 18)) && isReached(QPoint(22, 16)));
+		TEST_ASSERT(!isReached(QPoint(18, 16)));
 
 		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.home"), QStringLiteral("edit.undo")));
-		TEST_ASSERT(shown(window)->wire(kOutWire)->points == (std::vector<QPoint>{ { 18, 12 }, { 18, 16 }, { 22, 16 } }));
+		TEST_ASSERT(shown(window)->wire(kOutWire)->points == (std::vector<QPoint>{ { 18, 12 }, { 18, 16 } }));
+		TEST_ASSERT(shown(window)->wire(kOutBend)->points == (std::vector<QPoint>{ { 18, 16 }, { 22, 16 } }));
 	}
 
 	// A Switch NC placed from the Insert tab; simulating, a click opens it: the pixels its blade gains lie right of the

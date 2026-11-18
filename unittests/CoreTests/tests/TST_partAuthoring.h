@@ -175,7 +175,10 @@ private:
 		TEST_ASSERT(part->pin(x1) && part->pin(x1)->position == QPoint(0, -4) && part->pin(x1)->name == QString("X1"));
 		TEST_ASSERT(part->pin(x2) && part->pin(x2)->position == QPoint(0, 2));
 		const Definition& block = currentBlock(session);
-		TEST_COMPARE(block.sheets().front().wires().size(), wires);
+		// The rerouted wire is in segment form (T-129): its first segment keeps the id and the start, a bend piece
+		// reaches the moved pin; every segment is orthogonal.
+		const std::vector<Wire>& after = block.sheets().front().wires();
+		TEST_ASSERT(after.size() >= wires);
 		const Wire* toLamp = block.wire(circuit.toLamp);
 		const Instance* lamp = block.instance(circuit.lamp);
 		TEST_ASSERT(toLamp && lamp);
@@ -183,9 +186,9 @@ private:
 			return;
 		TEST_COMPARE(lamp->pinPosition(*part->pin(x1)), QPoint(20, 6));
 		TEST_COMPARE(toLamp->points.front(), QPoint(10, 12));
-		TEST_COMPARE(toLamp->points.back(), QPoint(20, 6));
-		for (std::size_t k = 1; k < toLamp->points.size(); ++k)
-			TEST_ASSERT(toLamp->points[k].x() == toLamp->points[k - 1].x() || toLamp->points[k].y() == toLamp->points[k - 1].y());
+		TEST_ASSERT(std::any_of(after.begin(), after.end(), [](const Wire& w) { return w.points.front() == QPoint(20, 6) || w.points.back() == QPoint(20, 6); }));
+		for (const Wire& w : after)
+			TEST_ASSERT(w.points.size() == 2 && (w.points[0].x() == w.points[1].x() || w.points[0].y() == w.points[1].y()));
 		TEST_COMPARE(block.wire(circuit.back)->points.front(), QPoint(20, 12));	// X2 did not move
 
 		const QString lampTag = tagOf(session, circuit.lamp);

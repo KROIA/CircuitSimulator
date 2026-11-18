@@ -17,8 +17,8 @@ namespace CircuitSimulator
 	// Places an instance of a definition of the project. A part or block with a tag letter that is placed without a
 	// device gets a new device tagged with the letter and the lowest free number (K1, K2, ...) (02 section 5).
 	// A wire with a pin of the new instance inside it is split there (B2): a wire passing through two pins loses the
-	// piece between them. Returns the new instance id. Refused (edit.badRotation) for a rotation other than 0, 90,
-	// 180 or 270.
+	// piece between them. The sheet's wires are then brought into segment form (normalizeWires, model/Wires.h).
+	// Returns the new instance id. Refused (edit.badRotation) for a rotation other than 0, 90, 180 or 270.
 	CIRCUIT_SIMULATOR_API Id placeInstance(Transaction& transaction, const QUuid& block, Id sheet, const Instance& instance);
 
 	// Adds a definition of `library` to the project (project-level unit), with the definitions its sheets place that
@@ -29,7 +29,8 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool embedDefinition(Transaction& transaction, const Project& library, const QUuid& definition);
 
 	// Pastes a clipboard fragment (file/Fragment.h: its root block's first sheet) into `sheet`, every point shifted
-	// by `offset`; returns the new ids, instances first, then wires, labels and graphics (T-099). Definitions the fragment places that the project
+	// by `offset`; returns the new ids, instances first, then wires (the segments the sheet lacked before; the sheet
+	// is brought into segment form at the end, T-129), labels and graphics (T-099). Definitions the fragment places that the project
 	// lacks are embedded from it (an instance of a definition neither has stays a placeholder). Each device of the
 	// fragment becomes a new device of the block with its tag; a tag the block uses already gets the next free number
 	// of its letters (K1 -> the lowest free K<n>), and the instances pasted with it stay bound to it (D-039 Q9). Only
@@ -42,10 +43,19 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API std::vector<Id> pasteFragment(Transaction& transaction, const QUuid& block, Id sheet, const Project& fragment,
 														const QPoint& offset);
 
-	// Move, rotate and mirror act on instances, wires, labels and graphics of the block (B2), per sheet:
+	// Move, rotate and mirror act on instances, wires, labels and graphics of the block (B2), per sheet (a drag in
+	// KiCad's sense, T-129):
 	//   - a wire in the list, or one whose ends all sit on moved pins or moved wires, moves as a whole;
-	//   - an end of any other wire that sits on a moved pin or wire follows it; a bend keeps the wire orthogonal;
+	//   - an end of such a wire that sits on a pin or label that stays, stays there: the end segment moves to its new
+	//     line and a new straight piece joins it to the pin or label (an L when the end segment is not orthogonal);
+	//   - a label of a known kind on a wire that moves as a whole moves with it, unless a pin that stays or another
+	//     wire is at its point;
+	//   - an end of any other wire that sits on a moved pin, label or wire follows it; a bend keeps the wire orthogonal;
 	//   - a wire that a moved pin lands inside is split there, as on placing.
+	// With `detach` (edit.move {detach: true}) only the listed elements move: no wire grows into the move, follows it
+	// or is kept attached, and no label rides along; landing pins still split wires.
+	// Afterwards the sheet's wires are brought into segment form (normalizeWires, model/Wires.h), so a listed wire id
+	// may be gone (merged into a lower id) or be one segment of several.
 	// Rotate and mirror turn about the origin of the sheet's listed instance with the lowest id (no instance: the
 	// first point of the listed wire with the lowest id); that point stays, so four quarter turns or two mirrors give
 	// the elements back. Rotation is clockwise in 90 degree steps (negative: counter-clockwise); mirror flips x.
@@ -54,31 +64,39 @@ namespace CircuitSimulator
 	// The pivot without instances and wires is the lowest-id label's point, else the lowest-id graphic's first point.
 	// Refused for an empty list (edit.noElements) and for an id that is not an instance, wire, label or graphic, or a
 	// label of an unknown kind (edit.notMovable, the id).
-	CIRCUIT_SIMULATOR_API bool moveElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QPoint& offset);
+	CIRCUIT_SIMULATOR_API bool moveElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QPoint& offset,
+											bool detach = false);
 	CIRCUIT_SIMULATOR_API bool rotateElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, int steps);
 	CIRCUIT_SIMULATOR_API bool mirrorElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements);
 
-	// Moves one point (`vertex`: index into the wire's points, a corner or an end) of a wire to `to` (T-093). The wire
-	// stays orthogonal (D-037): the segments at the point keep their direction. A neighbouring corner slides across
-	// with the point, so its other segment only gets longer or shorter; a neighbouring wire end, or a point the wire
-	// runs straight through, stays put and a bend is added before it. Repeated points and straight-through corners are
-	// dropped afterwards. Connections: an end of another wire on a point that moves goes with it, and one inside a
-	// segment at the vertex goes across with that segment, both rerouted orthogonally as edit.move does. The vertex
-	// leaves a wire it ended inside of (a T junction); that is the point of dragging it. A point that sits on a pin
-	// does not move: refused (edit.wireVertexOnPin, wire id and vertex index); move the part instead.
+	// Moves a wire point (T-093; "move the point" since T-129): the point `vertex` (index into the wire's points) of
+	// `wire` goes to `to`, and with it the end of every segment of the sheet that ends there (the sheet is in segment
+	// form first; a segment running straight through the point is broken there). Each such segment keeps its
+	// direction (D-037). Its other end slides across when it is a free corner (exactly one other segment ends there,
+	// at right angles, and no pin or label sits there), so that segment only gets longer or shorter; any other end
+	// stays put and gets a bend, so the segment becomes an L. Pins and labels at the point stay: dragging a wire end
+	// off a pin disconnects it (T-129 decision 6). Afterwards the sheet is in segment form again (normalizeWires).
 	// `from == to` changes nothing. Refused for a wire the block lacks (edit.unknownElement), an index out of range
-	// (edit.badWireVertex, wire id and index) and a wire that would shrink to one point (edit.wireTooShort, 1).
+	// (edit.badWireVertex, wire id and index) and a move after which no wire ends at `to` any more, because every
+	// segment at the point shrank to nothing (edit.wireTooShort, 1).
 	CIRCUIT_SIMULATOR_API bool moveWireVertex(Transaction& transaction, const QUuid& block, Id wire, int vertex, const QPoint& to);
 
-	// Returns the new wire id. Refused for fewer than two points (edit.wireTooShort, the point count) and for a
-	// segment that is neither horizontal nor vertical (edit.wireNotOrthogonal, its x1, y1, x2, y2) (D-037).
+	// Adds a wire chain (one undo step, T-129) and brings the sheet into segment form (normalizeWires): the chain
+	// becomes 2-point segments, an end of it that lies inside an existing wire breaks that wire there (a junction), and
+	// collinear pieces merge. Returns the id of the segment that holds the start of the chain's first segment with a
+	// length (it may be an existing wire the chain merged into). Refused for fewer than two points
+	// (edit.wireTooShort, the point count), for a chain without length (edit.wireTooShort, 1) and for a segment that
+	// is neither horizontal nor vertical (edit.wireNotOrthogonal, its x1, y1, x2, y2) (D-037).
 	CIRCUIT_SIMULATOR_API Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire);
 
 	// Deletes a sheet (with its content), an instance, a wire, a label, a graphic or a device. A device that instances
 	// are bound to unbinds them first (D-032); ERC then reports them. An image resource that nothing shows any more
-	// goes with its graphic (dropUnusedResource). Refused (edit.unknownElement) for an id the block lacks.
+	// goes with its graphic (dropUnusedResource). The sheet of a deleted instance, wire or label is brought into
+	// segment form afterwards: wires may merge where the element was (T-129). Refused (edit.unknownElement) for an id
+	// the block lacks.
 	CIRCUIT_SIMULATOR_API bool deleteElement(Transaction& transaction, const QUuid& block, Id element);
-	// Deletes each element as above. Refused for an empty list (edit.noElements) or when one delete is refused.
+	// Deletes each element as above, the segment form restored once at the end. Refused for an empty list
+	// (edit.noElements) or when one delete is refused.
 	CIRCUIT_SIMULATOR_API bool deleteElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements);
 
 	// Binds an instance to a device of the same block; device 0 unbinds.

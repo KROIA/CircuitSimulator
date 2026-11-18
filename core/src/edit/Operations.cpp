@@ -2,6 +2,7 @@
 // @brief Edit operations on a transaction.
 #include "edit/Operations.h"
 #include "model/Keys.h"
+#include "model/Wires.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -30,6 +31,29 @@ namespace CircuitSimulator
 			if (!target || target->kind == Sheet::Kind::Schematic)
 				return false;
 			transaction.refuse(QStringLiteral("edit.unsupportedSheet"), { QString::number(sheet), target->unknownKind() });
+			return true;
+		}
+
+		// D-037: at least two points, every segment horizontal or vertical; refused with edit.wireTooShort or
+		// edit.wireNotOrthogonal otherwise.
+		bool wireAllowed(Transaction& transaction, const Wire& wire)
+		{
+			if (wire.points.size() < 2)
+			{
+				transaction.refuse(QStringLiteral("edit.wireTooShort"), { QString::number(wire.points.size()) });
+				return false;
+			}
+			for (std::size_t k = 1; k < wire.points.size(); ++k)
+			{
+				const QPoint& a = wire.points[k - 1];
+				const QPoint& b = wire.points[k];
+				if (a.x() != b.x() && a.y() != b.y())
+				{
+					transaction.refuse(QStringLiteral("edit.wireNotOrthogonal"),
+									   { QString::number(a.x()), QString::number(a.y()), QString::number(b.x()), QString::number(b.y()) });
+					return false;
+				}
+			}
 			return true;
 		}
 
@@ -340,6 +364,36 @@ namespace CircuitSimulator
 			}
 		}
 
+		// The points of `sheet` where exactly one wire ends and nothing else is: no pin, no label, no wire through it.
+		std::set<std::pair<int, int>> looseEnds(const Project& project, const Sheet& sheet)
+		{
+			std::map<std::pair<int, int>, int> ends;
+			for (const Wire& w : sheet.wires())
+				if (w.points.size() >= 2)
+				{
+					++ends[keyOf(w.points.front())];
+					++ends[keyOf(w.points.back())];
+				}
+			std::set<std::pair<int, int>> taken;
+			for (const Instance& i : sheet.instances())
+				for (const QPoint& p : pinPoints(project, i))
+					taken.insert(keyOf(p));
+			for (const Label& l : sheet.labels())
+				taken.insert(keyOf(l.position));
+			std::set<std::pair<int, int>> loose;
+			for (const auto& [key, count] : ends)
+			{
+				if (count != 1 || taken.count(key))
+					continue;
+				const QPoint p(key.first, key.second);
+				if (std::none_of(sheet.wires().begin(), sheet.wires().end(), [&p](const Wire& w) {
+						return !w.points.empty() && p != w.points.front() && p != w.points.back() && onWire(p, w.points);
+					}))
+					loose.insert(key);
+			}
+			return loose;
+		}
+
 		// The listed instances, wires, labels and graphics, by sheet.
 		struct Selection
 		{
@@ -350,33 +404,34 @@ namespace CircuitSimulator
 		};
 
 		// Moves the selected elements of one sheet (see moveElements). A moved label point takes wire ends with it like
-		// a pin; graphics are connected to nothing.
-		void transformSheet(const Project& project, Definition& block, Id sheet, const Selection& selection, const Transform& transform)
+		// a pin; graphics are connected to nothing. `detach`: only the listed elements move (no wire follows, none is
+		// kept attached).
+		void transformSheet(const Project& project, Definition& block, Id sheet, const Selection& selection, const Transform& transform, bool detach)
 		{
 			const std::set<Id>& instances = selection.instances;
 			std::set<Id> whole = selection.wires;
+			std::set<Id> labels = selection.labels;
 			const Sheet& s = *block.sheet(sheet);
-			std::set<std::pair<int, int>> movedPins;
+			std::set<std::pair<int, int>> movedPins;	// pins of moved instances and points of moved labels
+			std::set<std::pair<int, int>> fixedPins;	// pins of the other instances
 			for (const Instance& i : s.instances())
-				if (instances.count(i.id()))
-					for (const QPoint& p : pinPoints(project, i))
-						movedPins.insert(keyOf(p));
+				for (const QPoint& p : pinPoints(project, i))
+					(instances.count(i.id()) ? movedPins : fixedPins).insert(keyOf(p));
 			for (const Label& l : s.labels())
-				if (selection.labels.count(l.id()))
+				if (labels.count(l.id()))
 					movedPins.insert(keyOf(l.position));
-			const auto attached = [&](const QPoint& p) {
+			// A pin or label that stays: a wire end on it stays too.
+			const auto fixedAt = [&](const QPoint& p) {
 				if (movedPins.count(keyOf(p)))
-					return true;
+					return false;
+				return fixedPins.count(keyOf(p)) != 0 || std::any_of(s.labels().begin(), s.labels().end(), [&](const Label& l) {
+					return l.position == p && l.kind != Label::Kind::Unknown && !labels.count(l.id());
+				});
+			};
+			const auto onWhole = [&](const QPoint& p) {
 				return std::any_of(whole.begin(), whole.end(), [&](Id w) { return onWire(p, block.wire(w)->points); });
 			};
-			// A wire whose ends all sit on moved things moves as a whole; that can take further wires along.
-			for (bool grown = true; grown;)
-			{
-				grown = false;
-				for (const Wire& w : s.wires())
-					if (!whole.count(w.id()) && !w.points.empty() && attached(w.points.front()) && attached(w.points.back()))
-						grown = whole.insert(w.id()).second || grown;
-			}
+			const auto attached = [&](const QPoint& p) { return movedPins.count(keyOf(p)) != 0 || (!fixedAt(p) && onWhole(p)); };
 			struct Follow
 			{
 				Id wire;
@@ -384,21 +439,71 @@ namespace CircuitSimulator
 			};
 			std::vector<Follow> follows;
 			std::set<Id> touched = whole;
-			for (const Wire& w : s.wires())
+			const std::set<std::pair<int, int>> looseBefore = detach ? std::set<std::pair<int, int>>() : looseEnds(project, s);
+			std::set<std::pair<int, int>> anchors;	// the ends of following wires that stay
+			if (!detach)
 			{
-				if (whole.count(w.id()) || w.points.size() < 2)
-					continue;
-				const bool front = attached(w.points.front());
-				if (front || attached(w.points.back()))
+				// A wire whose ends all sit on moved things moves as a whole; that can take further wires along.
+				for (bool grown = true; grown;)
 				{
-					follows.push_back({ w.id(), !front });
-					touched.insert(w.id());
+					grown = false;
+					for (const Wire& w : s.wires())
+						if (!whole.count(w.id()) && !w.points.empty() && attached(w.points.front()) && attached(w.points.back()))
+							grown = whole.insert(w.id()).second || grown;
+				}
+				touched = whole;
+				// A label on a moving wire goes with it (T-129), unless a pin that stays or another wire is there too.
+				for (const Label& l : s.labels())
+				{
+					if (labels.count(l.id()) || l.kind == Label::Kind::Unknown || fixedPins.count(keyOf(l.position)) || !onWhole(l.position))
+						continue;
+					if (std::any_of(s.wires().begin(), s.wires().end(), [&](const Wire& w) { return !whole.count(w.id()) && onWire(l.position, w.points); }))
+						continue;
+					labels.insert(l.id());
+					movedPins.insert(keyOf(l.position));
+				}
+				for (const Wire& w : s.wires())
+				{
+					if (whole.count(w.id()) || w.points.size() < 2)
+						continue;
+					const bool front = attached(w.points.front());
+					if (front || attached(w.points.back()))
+					{
+						follows.push_back({ w.id(), !front });
+						touched.insert(w.id());
+						anchors.insert(keyOf(front ? w.points.back() : w.points.front()));
+					}
 				}
 			}
 
+			// A moving wire with an end on a pin or label that stays keeps that end (KiCad drag, T-129): the end segment
+			// moves to its new line and a new piece joins it to the pin.
+			std::vector<std::pair<QPoint, QPoint>> stubs;	// pin -> foot on the moved line
 			for (Id w : whole)
-				for (QPoint& p : block.wire(w)->points)
+			{
+				std::vector<QPoint>& points = block.wire(w)->points;
+				const std::vector<QPoint> old = points;
+				for (QPoint& p : points)
 					p = transform(p);
+				if (detach || old.size() < 2)
+					continue;
+				for (const bool back : { false, true })
+				{
+					const std::size_t end = back ? old.size() - 1 : 0;
+					const std::size_t neighbour = back ? old.size() - 2 : 1;
+					const QPoint anchor = old[end];
+					if (!fixedAt(anchor) || points[end] == anchor)
+						continue;
+					const QPoint direction = transform.linear(old[neighbour] - anchor);
+					QPoint foot = points[end];
+					if (direction.y() == 0 && direction.x() != 0)
+						foot = QPoint(anchor.x(), points[end].y());
+					else if (direction.x() == 0 && direction.y() != 0)
+						foot = QPoint(points[end].x(), anchor.y());
+					points[end] = foot;
+					stubs.emplace_back(anchor, foot);
+				}
+			}
 			for (const Follow& follow : follows)
 			{
 				std::vector<QPoint>& points = block.wire(follow.wire)->points;
@@ -417,10 +522,42 @@ namespace CircuitSimulator
 					landed.push_back(p);
 			}
 			splitAtPins(block, sheet, landed, touched);
-			for (Id id : selection.labels)
+			for (Id id : labels)
 				transform.apply(*block.label(id));
 			for (Id id : selection.graphics)
 				transform.apply(block.graphic(id)->shape);
+			for (const auto& [anchor, foot] : stubs)
+			{
+				Wire stub;
+				stub.points = { anchor };
+				if (anchor.x() != foot.x() && anchor.y() != foot.y())
+					stub.points.push_back(QPoint(foot.x(), anchor.y()));	// a diagonal end segment: an L
+				stub.points.push_back(foot);
+				block.addWire(sheet, stub);
+			}
+			normalizeWires(project, block, sheet);
+
+			// A following wire whose bend runs back along another wire to the point where the two met lies on top of
+			// that wire there; in segment form the two are one, so the point is left as a loose end that nothing else
+			// reaches. That piece goes (it was only the old corner).
+			bool pruned = false;
+			for (bool again = !anchors.empty(); again;)
+			{
+				again = false;
+				const std::set<std::pair<int, int>> loose = looseEnds(project, *block.sheet(sheet));
+				for (const Wire& w : block.sheet(sheet)->wires())
+				{
+					const auto deadEnd = [&](const QPoint& p) { return anchors.count(keyOf(p)) && loose.count(keyOf(p)) && !looseBefore.count(keyOf(p)); };
+					if (w.points.size() >= 2 && (deadEnd(w.points.front()) || deadEnd(w.points.back())))
+					{
+						block.remove(w.id());
+						again = pruned = true;
+						break;
+					}
+				}
+			}
+			if (pruned)
+				normalizeWires(project, block, sheet);
 		}
 
 		// Refused for an empty list or an id that is not an instance, wire, label (of a known kind) or graphic of the block.
@@ -481,7 +618,7 @@ namespace CircuitSimulator
 
 		// Moves the listed elements of each sheet by the transform `transformOf` gives for that sheet's selection.
 		template<typename TransformOf>
-		bool transformElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, TransformOf transformOf)
+		bool transformElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, bool detach, TransformOf transformOf)
 		{
 			Definition* target = edited(transaction, block);
 			if (!target)
@@ -490,7 +627,7 @@ namespace CircuitSimulator
 			if (!sheets)
 				return false;
 			for (const auto& [sheet, selection] : *sheets)
-				transformSheet(transaction.project(), *target, sheet, selection, transformOf(*target, selection));
+				transformSheet(transaction.project(), *target, sheet, selection, transformOf(*target, selection), detach);
 			return true;
 		}
 	}
@@ -536,7 +673,10 @@ namespace CircuitSimulator
 		if (id != 0 && instance.device() == 0 && !placedDefinition->tagLetter.isEmpty())
 			target->setDevice(id, target->addDevice(freeTag(*target, placedDefinition->tagLetter)));
 		if (id != 0)
+		{
 			splitAtPins(*target, sheet, pinPoints(transaction.project(), *target->instance(id)), {});
+			normalizeWires(transaction.project(), *target, sheet);
+		}
 		return id;
 	}
 
@@ -639,13 +779,12 @@ namespace CircuitSimulator
 		{
 			for (QPoint& point : wire.points)
 				point += offset;
-			const Id id = addWire(transaction, block, sheet, wire);
-			if (id == 0)
+			if (!wireAllowed(transaction, wire))
 			{
 				*target = before;
 				return {};
 			}
-			wires.insert(id);
+			wires.insert(target->addWire(sheet, wire));
 		}
 		// A copy of the fragment's block unbinds its instances, so they can go into a block without those devices.
 		Definition unbound = *source;
@@ -660,14 +799,14 @@ namespace CircuitSimulator
 			splitAtPins(*target, sheet, pinPoints(project, *target->instance(id)), wires);
 			instances.push_back(id);
 		}
-		instances.insert(instances.end(), wires.begin(), wires.end());
 
 		// Labels and graphics (T-099). An image takes its resource from the fragment's block: the block's resource of
 		// that id when it is the same, else a copy (under the next free image<n> when the id is taken).
+		std::vector<Id> others;
 		for (Label label : content.labels())
 		{
 			label.position += offset;
-			instances.push_back(target->addLabel(sheet, label));
+			others.push_back(target->addLabel(sheet, label));
 		}
 		std::map<QString, QString> resourceIds;	// fragment resource id -> block resource id
 		const auto resourceFor = [&](const QString& id) -> QString {
@@ -705,14 +844,27 @@ namespace CircuitSimulator
 		{
 			shift.apply(graphic.shape);
 			remap(graphic.shape);
-			instances.push_back(target->addGraphic(sheet, graphic));
+			others.push_back(target->addGraphic(sheet, graphic));
 		}
+
+		// Segment form (T-129): the pasted wires are the segments the sheet did not have before.
+		normalizeWires(project, *target, sheet);
+		std::set<Id> old;
+		for (const Wire& wire : before.sheet(sheet)->wires())
+			old.insert(wire.id());
+		std::vector<Id> pastedWires;
+		for (const Wire& wire : std::as_const(*target).sheet(sheet)->wires())
+			if (!old.count(wire.id()))
+				pastedWires.push_back(wire.id());
+		std::sort(pastedWires.begin(), pastedWires.end());
+		instances.insert(instances.end(), pastedWires.begin(), pastedWires.end());
+		instances.insert(instances.end(), others.begin(), others.end());
 		return instances;
 	}
 
-	bool moveElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QPoint& offset)
+	bool moveElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QPoint& offset, bool detach)
 	{
-		return transformElements(transaction, block, elements, [&offset](const Definition&, const Selection&) {
+		return transformElements(transaction, block, elements, detach, [&offset](const Definition&, const Selection&) {
 			Transform transform;
 			transform.offset = offset;
 			return transform;
@@ -721,7 +873,7 @@ namespace CircuitSimulator
 
 	bool rotateElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, int steps)
 	{
-		return transformElements(transaction, block, elements, [steps](const Definition& target, const Selection& selection) {
+		return transformElements(transaction, block, elements, false, [steps](const Definition& target, const Selection& selection) {
 			Transform transform;
 			transform.pivot = pivotOf(target, selection);
 			transform.turns = (steps % 4 + 4) % 4;
@@ -731,7 +883,7 @@ namespace CircuitSimulator
 
 	bool mirrorElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements)
 	{
-		return transformElements(transaction, block, elements, [](const Definition& target, const Selection& selection) {
+		return transformElements(transaction, block, elements, false, [](const Definition& target, const Selection& selection) {
 			Transform transform;
 			transform.pivot = pivotOf(target, selection);
 			transform.mirror = true;
@@ -765,126 +917,107 @@ namespace CircuitSimulator
 		const QPoint from = old[std::size_t(vertex)];
 		if (from == to)
 			return true;
+		const Project& project = transaction.project();
+		const Definition before = *target;	// a refusal below puts it back
 
-		// The points that move (old -> new position): the vertex, and each neighbour that slides across with it.
-		std::vector<std::pair<QPoint, QPoint>> moved{ { from, to } };
-		// One side of the vertex, its points listed from the vertex outwards. The neighbour slides across when it is a
-		// corner whose other segment runs across the moved one (that segment only gets longer or shorter); a wire end,
-		// or a point the wire runs straight through, stays put and gets a bend towards the vertex instead (returned).
-		const auto followSide = [&](std::vector<QPoint>& side) -> std::optional<QPoint> {
-			if (side.empty())
-				return std::nullopt;
-			const QPoint neighbour = side.front();
-			const bool horizontal = neighbour.y() == from.y();
-			const QPoint across = horizontal ? QPoint(neighbour.x(), to.y()) : QPoint(to.x(), neighbour.y());
-			if (across == neighbour)
-				return std::nullopt;
-			const bool corner = side.size() >= 2
-				&& (horizontal ? side[1].x() == neighbour.x() && side[1].y() != neighbour.y()
-							   : side[1].y() == neighbour.y() && side[1].x() != neighbour.x());
-			if (!corner)
-				return across;
-			moved.push_back({ neighbour, across });
-			side.front() = across;
-			return std::nullopt;
-		};
-		std::vector<QPoint> before(old.rbegin() + (count - vertex), old.rend());	// vertex - 1 down to 0
-		std::vector<QPoint> after(old.begin() + vertex + 1, old.end());
-		const std::optional<QPoint> bendBefore = followSide(before);
-		const std::optional<QPoint> bendAfter = followSide(after);
-		std::vector<QPoint> points(before.rbegin(), before.rend());
-		if (bendBefore)
-			points.push_back(*bendBefore);
-		points.push_back(to);
-		if (bendAfter)
-			points.push_back(*bendAfter);
-		points.insert(points.end(), after.begin(), after.end());
-
-		// A moved point on a pin is the wire's connection to the part (placing splits wires there, so such a point is
-		// a wire end): it is not dragged off the pin; moving the part moves it.
-		std::set<std::pair<int, int>> pins;
-		for (const Instance& i : home->instances())
-			for (const QPoint& p : pinPoints(transaction.project(), i))
-				pins.insert(keyOf(p));
-		for (const auto& move : moved)
-			if (pins.count(keyOf(move.first)))
-			{
-				const auto index = std::find(old.begin(), old.end(), move.first) - old.begin();
-				transaction.refuse(QStringLiteral("edit.wireVertexOnPin"), { QString::number(wire), QString::number(index) });
-				return false;
-			}
-
-		simplify(points, 0);
-		if (std::all_of(points.begin(), points.end(), [&points](const QPoint& p) { return p == points.front(); }))
+		// Segment form; a segment that runs straight through the point is broken there, so the point is an end of every
+		// wire on it.
+		normalizeWires(project, *target, sheet);
 		{
+			std::vector<Id> through;
+			for (const Wire& w : std::as_const(*target).sheet(sheet)->wires())
+				if (w.points.size() == 2 && w.points[0] != from && w.points[1] != from && onSegment(from, w.points[0], w.points[1]))
+					through.push_back(w.id());
+			for (Id id : through)
+			{
+				Wire piece;
+				piece.points = { from, target->wire(id)->points[1] };
+				target->wire(id)->points[1] = from;
+				target->addWire(sheet, piece);
+			}
+		}
+		const Sheet& onSheet = *std::as_const(*target).sheet(sheet);
+		std::set<std::pair<int, int>> fixed;	// pins and labels
+		for (const Instance& i : onSheet.instances())
+			for (const QPoint& p : pinPoints(project, i))
+				fixed.insert(keyOf(p));
+		for (const Label& l : onSheet.labels())
+			fixed.insert(keyOf(l.position));
+		std::map<std::pair<int, int>, std::vector<Id>> endsAt;
+		for (const Wire& w : onSheet.wires())
+			if (w.points.size() == 2)
+			{
+				endsAt[keyOf(w.points.front())].push_back(w.id());
+				endsAt[keyOf(w.points.back())].push_back(w.id());
+			}
+		const std::vector<Id> incident = endsAt[keyOf(from)];
+
+		// Each segment ending at the point keeps its direction. Its other end slides across when it is a free corner
+		// (exactly one other segment there, at right angles, no pin or label), so that segment only gets longer or
+		// shorter; any other end stays put and gets a bend: the segment becomes an L.
+		std::vector<std::pair<Id, std::vector<QPoint>>> updates;
+		std::vector<std::vector<QPoint>> added;
+		for (Id id : incident)
+		{
+			const Wire& w = *std::as_const(*target).wire(id);
+			const bool atFront = w.points.front() == from;
+			const QPoint remote = atFront ? w.points.back() : w.points.front();
+			const bool horizontal = remote.y() == from.y();
+			const QPoint across = horizontal ? QPoint(remote.x(), to.y()) : QPoint(to.x(), remote.y());
+			// The segment keeps its id on the piece at the point; a bend is a new segment.
+			std::vector<QPoint> own{ to, across };
+			std::vector<QPoint> bend;
+			if (across != remote)
+			{
+				const std::vector<Id>& atRemote = endsAt[keyOf(remote)];
+				const Id other = !fixed.count(keyOf(remote)) && atRemote.size() == 2 ? (atRemote[0] == id ? atRemote[1] : atRemote[0]) : 0;
+				const Wire* corner = other != id && other != 0 ? std::as_const(*target).wire(other) : nullptr;
+				const QPoint beyond = corner ? (corner->points.front() == remote ? corner->points.back() : corner->points.front()) : QPoint();
+				const bool slides = corner && std::find(incident.begin(), incident.end(), other) == incident.end()
+					&& (horizontal ? beyond.x() == remote.x() : beyond.y() == remote.y());
+				if (slides)
+				{
+					std::vector<QPoint> points = corner->points;
+					std::replace(points.begin(), points.end(), remote, across);
+					updates.emplace_back(other, points);
+				}
+				else
+					bend = { across, remote };
+			}
+			if (!atFront)
+			{
+				std::reverse(own.begin(), own.end());
+				std::reverse(bend.begin(), bend.end());
+			}
+			updates.emplace_back(id, own);
+			if (!bend.empty())
+				added.push_back(bend);
+		}
+		for (const auto& [id, points] : updates)
+			target->wire(id)->points = points;
+		for (const std::vector<QPoint>& points : added)
+		{
+			Wire piece;
+			piece.points = points;
+			target->addWire(sheet, piece);
+		}
+		normalizeWires(project, *target, sheet);
+
+		// The point must still be a wire end; when every segment at it shrank to nothing, nothing moved there.
+		const Sheet& result = *std::as_const(*target).sheet(sheet);
+		if (std::none_of(result.wires().begin(), result.wires().end(), [&to](const Wire& w) { return !w.points.empty() && (w.points.front() == to || w.points.back() == to); }))
+		{
+			*target = before;
 			transaction.refuse(QStringLiteral("edit.wireTooShort"), { QStringLiteral("1") });
 			return false;
-		}
-
-		// Ends of other wires keep their connection: one on a moved point goes with it, one inside a segment next to the
-		// vertex goes across with that segment (where a bend was added, onto the part of the segment that moved).
-		const auto newPlace = [&](const QPoint& p) -> std::optional<QPoint> {
-			for (const auto& move : moved)
-				if (p == move.first)
-					return move.second;
-			for (int side : { -1, 1 })
-			{
-				const int other = vertex + side;
-				if (other < 0 || other >= count || !onSegment(p, old[std::size_t(other)], from))
-					continue;
-				return old[std::size_t(other)].y() == from.y() ? QPoint(p.x(), to.y()) : QPoint(to.x(), p.y());
-			}
-			return std::nullopt;
-		};
-		struct Follow
-		{
-			Id wire;
-			bool back;	// the last point follows, else the first
-			QPoint to;
-		};
-		std::vector<Follow> follows;
-		for (const Wire& w : home->wires())
-		{
-			if (w.id() == wire || w.points.size() < 2)
-				continue;
-			if (const std::optional<QPoint> front = newPlace(w.points.front()); front && *front != w.points.front())
-				follows.push_back({ w.id(), false, *front });
-			if (const std::optional<QPoint> back = newPlace(w.points.back()); back && *back != w.points.back())
-				follows.push_back({ w.id(), true, *back });
-		}
-
-		target->wire(wire)->points = points;
-		for (const Follow& follow : follows)
-		{
-			std::vector<QPoint>& others = target->wire(follow.wire)->points;
-			if (follow.back)
-				std::reverse(others.begin(), others.end());
-			reroute(others, follow.to, others[1] - others[0]);
-			if (follow.back)
-				std::reverse(others.begin(), others.end());
 		}
 		return true;
 	}
 
 	Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire)
 	{
-		// D-037: at least two points, every segment horizontal or vertical.
-		if (wire.points.size() < 2)
-		{
-			transaction.refuse(QStringLiteral("edit.wireTooShort"), { QString::number(wire.points.size()) });
+		if (!wireAllowed(transaction, wire))
 			return 0;
-		}
-		for (std::size_t k = 1; k < wire.points.size(); ++k)
-		{
-			const QPoint& a = wire.points[k - 1];
-			const QPoint& b = wire.points[k];
-			if (a.x() != b.x() && a.y() != b.y())
-			{
-				transaction.refuse(QStringLiteral("edit.wireNotOrthogonal"),
-								   { QString::number(a.x()), QString::number(a.y()), QString::number(b.x()), QString::number(b.y()) });
-				return 0;
-			}
-		}
 		Definition* target = edited(transaction, block);
 		if (!target)
 			return 0;
@@ -895,36 +1028,58 @@ namespace CircuitSimulator
 		}
 		if (refuseUnsupportedSheet(transaction, *target, sheet))
 			return 0;
-		return target->addWire(sheet, wire);
+		// The first drawn segment that has a length; the segment holding its start afterwards is the result.
+		const auto first = std::adjacent_find(wire.points.begin(), wire.points.end(), [](const QPoint& a, const QPoint& b) { return a != b; });
+		if (first == wire.points.end())
+		{
+			transaction.refuse(QStringLiteral("edit.wireTooShort"), { QStringLiteral("1") });
+			return 0;
+		}
+		const QPoint start = *first;
+		const QPoint next = *(first + 1);
+		const QPoint step(sign(next.x() - start.x()), sign(next.y() - start.y()));
+		if (target->addWire(sheet, wire) == 0)
+			return 0;
+		normalizeWires(transaction.project(), *target, sheet);
+		for (const Wire& w : std::as_const(*target).sheet(sheet)->wires())
+			if (onWire(start, w.points) && onWire(start + step, w.points))
+				return w.id();
+		return 0;
+	}
+
+	namespace
+	{
+		// deleteElement without bringing the wires into segment form; true when deleted.
+		bool deleteOne(Transaction& transaction, Definition& target, Id element)
+		{
+			if (element != 0 && target.device(element))
+				for (const Sheet& s : target.sheets())
+					for (const Instance& i : s.instances())
+						if (i.device() == element)
+							target.setDevice(i.id(), 0);
+			// An image graphic takes its resource with it when nothing else of the block shows it (T-099).
+			std::vector<QString> images;
+			if (const Graphic* graphic = std::as_const(target).graphic(element))
+				images = imageResources(graphic->shape);
+			if (const Sheet* sheet = std::as_const(target).sheet(element))
+				for (const Graphic& graphic : sheet->graphics())
+					for (const QString& image : imageResources(graphic.shape))
+						images.push_back(image);
+			// The model's other refusal, a device in use, cannot happen after unbinding.
+			if (target.remove(element))
+			{
+				for (const QString& image : images)
+					dropUnusedResource(target, image);
+				return true;
+			}
+			refuseUnknownElement(transaction, element);
+			return false;
+		}
 	}
 
 	bool deleteElement(Transaction& transaction, const QUuid& block, Id element)
 	{
-		Definition* target = edited(transaction, block);
-		if (!target)
-			return false;
-		if (element != 0 && target->device(element))
-			for (const Sheet& s : target->sheets())
-				for (const Instance& i : s.instances())
-					if (i.device() == element)
-						target->setDevice(i.id(), 0);
-		// An image graphic takes its resource with it when nothing else of the block shows it (T-099).
-		std::vector<QString> images;
-		if (const Graphic* graphic = std::as_const(*target).graphic(element))
-			images = imageResources(graphic->shape);
-		if (const Sheet* sheet = std::as_const(*target).sheet(element))
-			for (const Graphic& graphic : sheet->graphics())
-				for (const QString& image : imageResources(graphic.shape))
-					images.push_back(image);
-		// The model's other refusal, a device in use, cannot happen after unbinding.
-		if (target->remove(element))
-		{
-			for (const QString& image : images)
-				dropUnusedResource(*target, image);
-			return true;
-		}
-		refuseUnknownElement(transaction, element);
-		return false;
+		return deleteElements(transaction, block, { element });
 	}
 
 	bool deleteElements(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements)
@@ -934,18 +1089,26 @@ namespace CircuitSimulator
 			transaction.refuse(QStringLiteral("edit.noElements"));
 			return false;
 		}
-		const Definition* target = edited(transaction, block);
+		Definition* target = edited(transaction, block);
 		if (!target)
 			return false;
 		const Definition before = *target;
+		// The sheets that lose an instance, wire or label: their wires may merge where the element was (T-129).
+		std::set<Id> sheets;
 		for (Id element : elements)
 		{
-			if (!deleteElement(transaction, block, element))
+			const Sheet* sheet = std::as_const(*target).sheetOf(element);
+			if (sheet && !std::as_const(*target).graphic(element))
+				sheets.insert(sheet->id());
+			if (!deleteOne(transaction, *target, element))
 			{
-				*transaction.edit(block) = before;	// a refused operation leaves the document unchanged
+				*target = before;	// a refused operation leaves the document unchanged
 				return false;
 			}
 		}
+		for (Id sheet : sheets)
+			if (target->sheet(sheet))
+				normalizeWires(transaction.project(), *target, sheet);
 		return true;
 	}
 

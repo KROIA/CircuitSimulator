@@ -49,8 +49,13 @@
 // optional when read and written only when not empty. A label of an unknown kind and a graphic of an unknown shape type
 // are kept as raw JSON. The shape type `image` {points (2 corners), resource} takes no style keys; its resource is not
 // looked up on read (a dangling one is kept). An empty label name or a rotation other than 0/90/180/270 is file.invalid.
+// Wire segments (T-129, no format change): wires are written as segments; a reader accepts polylines. After the
+// definitions are read, every schematic sheet of every definition (library, read-only and locked ones included) is
+// brought into segment form (normalizeWires, model/Wires.h), so the file reads as it will be written and a project
+// loads unmodified.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
+#include "model/Wires.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -1835,6 +1840,11 @@ namespace CircuitSimulator
 			for (qsizetype k = 0; k < definitions.size(); ++k)
 				if (!loaded.addDefinition(readDefinition(definitions[k])))
 					refuse("file.invalid", definitions[k]["id"].path);
+			std::vector<QUuid> ids;
+			for (const auto& entry : loaded.definitions())
+				ids.push_back(entry.first);
+			for (const QUuid& id : ids)
+				normalizeWires(loaded, *loaded.definition(id));
 			loaded.extra = extrasOf(root);
 			project = std::move(loaded);
 			if (migratedFrom)

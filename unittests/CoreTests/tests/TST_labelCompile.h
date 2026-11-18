@@ -390,7 +390,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace LabelCompileTestHelpers;
 
-		const Project split = starDeltaSplit(loadOrEmpty(kLibraryPath));
+		const Project split = LibraryTestHelpers::segmented(starDeltaSplit(loadOrEmpty(kLibraryPath)));	// wires as the loader gives them (T-129)
 		const std::string first = BlockCompileTestHelpers::dump(compile(split, split.root));
 		TEST_ASSERT(first.find("alias") != std::string::npos);
 		TEST_ASSERT(BlockCompileTestHelpers::dump(compile(split, split.root)) == first);

@@ -7,6 +7,7 @@
 #include "edit/BlockOperations.h"
 #include "edit/Operations.h"
 #include "model/Keys.h"
+#include "model/Wires.h"
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
@@ -776,6 +777,7 @@ namespace CircuitSimulator
 			if (!keepsGroups(project, created, inside, innerGroups, true))
 				return giveUp({});
 		}
+		normalizeWires(project, created, inside);	// segment form (T-129)
 		if (!transaction.addDefinition(created))
 			return giveUp({});
 		const Definition& placedBlock = *project.definition(created.id());
@@ -850,6 +852,7 @@ namespace CircuitSimulator
 			trimLooseEnds(project, scratch, sheet, touchedOutside);
 			if (!keepsGroups(project, scratch, sheet, groups, true))
 				continue;
+			normalizeWires(project, scratch, sheet);	// segment form (T-129)
 			*transaction.edit(block) = scratch;
 			return x;
 		}
@@ -1046,7 +1049,6 @@ namespace CircuitSimulator
 				deviceMap[device] = scratch.addDevice(copy);
 			}
 			std::vector<Id> added;
-			std::vector<Id> addedWires;
 			std::map<Id, Id> instanceMap;
 			for (Id id : contentInstances)
 			{
@@ -1068,7 +1070,6 @@ namespace CircuitSimulator
 					p += offset;
 				const Id now = scratch.addWire(sheet, copy);
 				groups.wires[now] = innerWireGroups[id];
-				addedWires.push_back(now);
 			}
 			if (!keepsGroups(project, scratch, sheet, groups, false))
 				continue;
@@ -1104,12 +1105,21 @@ namespace CircuitSimulator
 					fits = false;
 					break;
 				}
-				addedWires.push_back(route);
 			}
 			if (!fits || !keepsGroups(project, scratch, sheet, groups, true))
 				continue;
+			// Segment form (T-129): the new wires are the segments the sheet did not have before.
+			normalizeWires(project, scratch, sheet);
+			std::set<Id> old;
+			for (const Wire& wire : source->sheet(sheet)->wires())
+				old.insert(wire.id());
+			std::vector<Id> newWires;
+			for (const Wire& wire : std::as_const(scratch).sheet(sheet)->wires())
+				if (!old.count(wire.id()))
+					newWires.push_back(wire.id());
+			std::sort(newWires.begin(), newWires.end());
 			*transaction.edit(block) = scratch;
-			added.insert(added.end(), addedWires.begin(), addedWires.end());
+			added.insert(added.end(), newWires.begin(), newWires.end());
 			return added;
 		}
 		transaction.refuse(QStringLiteral("edit.noFreePlacement"), { QString::number(instance) });

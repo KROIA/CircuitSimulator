@@ -129,7 +129,6 @@ namespace CircuitSimulator
 			{ "edit.unsupportedSheet", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The sheet %1 is of the unknown kind \"%2\" and cannot be edited.") },
 			{ "edit.wireNotOrthogonal", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The wire segment from (%1, %2) to (%3, %4) is neither horizontal nor vertical.") },
 			{ "edit.wireTooShort", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A wire needs at least two points.") },
-			{ "edit.wireVertexOnPin", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Point %2 of wire %1 sits on a pin; move the part instead.") },
 			{ "edit.badWireVertex", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Wire %1 has no point %2.") },
 			{ "edit.badLabelName", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A label needs a name.") },	// T-099
 			{ "edit.badShape", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The graphic is not valid (at \"%1\").") },

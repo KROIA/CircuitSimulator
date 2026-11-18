@@ -62,6 +62,17 @@ namespace LibraryTestHelpers
 	// Like the web app's build(): a root block with one sheet holding the parts in list order (instance ids rise
 	// with it, which fixes the contact numbering) and the wires. A tag creates its device on first use; parts
 	// with the same tag share it. The used library parts are copied into the project.
+	// The project as the loader gives it: the wires of every definition in segment form (T-129).
+	inline Project segmented(Project project)
+	{
+		std::vector<QUuid> ids;
+		for (const auto& entry : project.definitions())
+			ids.push_back(entry.first);
+		for (const QUuid& id : ids)
+			normalizeWires(project, *project.definition(id));
+		return project;
+	}
+
 	inline Project buildCircuit(const Project& library, const std::vector<PartAt>& parts, const std::vector<WireAt>& wires,
 								const QUuid& rootId = QUuid::createUuid())
 	{
@@ -94,7 +105,8 @@ namespace LibraryTestHelpers
 	}
 
 	// The web app's EXAMPLES.latch.
-	inline Project latch(const Project& library)
+	// `asLoaded`: the wires in segment form like the example file (T-129); false: as drawn (polylines, ends inside wires).
+	inline Project latch(const Project& library, bool asLoaded = true)
 	{
 		Project project = buildCircuit(library,
 			{ { "supply", 2, 10, "G1" }, { "pb_nc", 8, 7, "S1" }, { "pb_no", 8, 12, "S2" }, { "coil", 8, 17, "K1" }, { "no", 12, 12, "K1" },
@@ -104,12 +116,15 @@ namespace LibraryTestHelpers
 			  { 8, 14, 8, 15 }, { 8, 14, 12, 14 }, { 8, 19, 8, 20 }, { 18, 4, 18, 6 }, { 18, 10, 18, 13 }, { 18, 17, 18, 20 },
 			  { 24, 4, 24, 6 }, { 24, 10, 24, 13 }, { 24, 17, 24, 20 }, { 30, 4, 30, 6 }, { 30, 10, 30, 13 }, { 30, 17, 30, 20 } },
 			stableId("example:latch"));
+		if (asLoaded)
+			project = segmented(std::move(project));	// in segment form, as the loader gives it (T-129)
 		project.definition(project.root)->name = { { "en", "24 V DC self-holding circuit" }, { "de", "Selbsthaltung 24 V DC" } };
 		return project;
 	}
 
 	// The web app's EXAMPLES.stardelta.
-	inline Project starDelta(const Project& library)
+	// `asLoaded`: the wires in segment form like the example file (T-129); false: as drawn (polylines, ends inside wires).
+	inline Project starDelta(const Project& library, bool asLoaded = true)
 	{
 		Project project = buildCircuit(library,
 			{ { "grid3", 2, 10, "X1" }, { "main3", 10, 20, "K1" }, { "main3", 20, 20, "K3" }, { "motor3yd", 10, 34, "M1" },
@@ -137,6 +152,8 @@ namespace LibraryTestHelpers
 			  { 58, 32, 58, 33 }, { 58, 37, 58, 38 }, { 58, 42, 58, 44 }, { 58, 48, 58, 50 },
 			  { 34, 50, 58, 50 } },
 			stableId("example:stardelta"));
+		if (asLoaded)
+			project = segmented(std::move(project));	// in segment form, as the loader gives it (T-129)
 		project.definition(project.root)->name = { { "en", "Star-delta starter (3~ motor)" }, { "de", "Stern-Dreieck-Anlauf (Motor 3~)" } };
 		return project;
 	}
@@ -185,7 +202,7 @@ namespace LibraryTestHelpers
 	// the `start` port of an instance of the block "Delayed light" (A1 delay 2 s, A2 delay 5 s). "Delayed light" passes
 	// its `delay` to its nested block "Timer stage" (A3, delay =delay) and lights its lamp H1 from the stage's `out`.
 	// "Timer stage" holds the on-delay timer T1 (preset =delay) and its contact T1 switching `start` to `out`.
-	inline Project nested(const Project& library)
+	inline Project nested(const Project& library, bool asLoaded = true)
 	{
 		Project project;
 		for (const char* part : { "supply", "sw_no", "lamp", "ton", "no", "port_in", "port_out", "port_bidir" })
@@ -270,7 +287,7 @@ namespace LibraryTestHelpers
 		}
 		project.root = root.id();
 		project.addDefinition(root);
-		return project;
+		return asLoaded ? segmented(std::move(project)) : project;	// in segment form, as the loader gives it (T-129)
 	}
 
 	// Every instance of every block names a definition that is in the project (no placeholder).

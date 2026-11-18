@@ -493,14 +493,17 @@ namespace CircuitSimulator
 
 			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances, wires, labels and graphics (ids or notation); default: the selection") };
 			registry.add({ QStringLiteral("edit.move"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves instances, wires, labels and graphics by a grid offset; attached wire ends follow.")),
-						   { elements, { QStringLiteral("dx"), Type::Number, true, {} }, { QStringLiteral("dy"), Type::Number, true, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Move")), {}, iconOf("edit.move") },
+						   { elements, { QStringLiteral("dx"), Type::Number, true, {} }, { QStringLiteral("dy"), Type::Number, true, {} },
+							 { QStringLiteral("detach"), Type::Bool, false, QStringLiteral("move only the elements, wires stay where they are; default false") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Move")), {}, iconOf("edit.move") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
 							 if (!ids)
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.move"), QStringLiteral("elements") });
 							 const QPoint offset(int(std::lround(args.value(QStringLiteral("dx")).toDouble())), int(std::lround(args.value(QStringLiteral("dy")).toDouble())));
+							 const bool detach = args.value(QStringLiteral("detach"), false).toBool();
 							 return commitEdit(context, QStringLiteral("edit.move"), [&](Transaction& t) {
-								 return done(moveElements(t, context.block, *ids, offset));
+								 return done(moveElements(t, context.block, *ids, offset, detach));
 							 });
 						 });
 

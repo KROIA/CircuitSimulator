@@ -74,8 +74,8 @@ namespace ReferenceTestHelpers
 	inline Project starDeltaSwapped()
 	{
 		Project project = loadOrEmpty(kStarDeltaPath);
-		Wire* l1 = wireBetween(project, { 4, 6 }, { 18, 6 });
-		Wire* l2 = wireBetween(project, { 4, 8 }, { 20, 8 });
+		Wire* l1 = wireBetween(project, { 4, 6 }, { 8, 6 });	// the rails' first segments, up to K1's leads (T-129)
+		Wire* l2 = wireBetween(project, { 4, 8 }, { 10, 8 });
 		if (!l1 || !l2)
 			return Project();
 		l1->points.front() = QPoint(7, 6);

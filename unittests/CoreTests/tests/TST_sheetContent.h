@@ -551,7 +551,9 @@ private:
 		}
 		const Definition& moved = *project.definition(kBlock);
 		TEST_ASSERT(moved.label(l)->position == QPoint(4, 2));
-		TEST_ASSERT(moved.wire(w)->points.back() == QPoint(4, 2));	// the wire end followed
+		// The wire end followed: the wire gets a bend, so a new segment ends there (T-129).
+		const std::vector<Wire>& wires = moved.sheet(sheet)->wires();
+		TEST_ASSERT(std::any_of(wires.begin(), wires.end(), [](const Wire& x) { return x.points.back() == QPoint(4, 2) || x.points.front() == QPoint(4, 2); }));
 		TEST_COMPARE(netOfLabel(project, moved, l), netOfWire(project, moved, w));
 		TEST_ASSERT(moved.graphic(g)->shape.points == (std::vector<QPointF>{ { 4, 2 }, { 6, 4 } }));
 		{

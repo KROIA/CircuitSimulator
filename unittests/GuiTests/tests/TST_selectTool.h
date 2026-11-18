@@ -438,10 +438,14 @@ private:
 			std::vector<QPoint> moved = between;
 			for (QPoint& p : moved)
 				p += offset;
-			const Wire* upper = preview->wire(24);	// the rail to S1's upper pin: its pin end follows
+			// The wire from the rail to S1's upper pin follows the pin; in segment form (T-129) its bend along the
+			// rail joins the rail, so the piece that reaches the pin is looked up by its end.
+			const std::vector<Wire>& wires = preview->sheets().front().wires();
+			const bool upper = std::any_of(wires.begin(), wires.end(), [&offset](const Wire& w) {
+				return w.points.front() == QPoint(8, 5) + offset || w.points.back() == QPoint(8, 5) + offset;
+			});
 			previewed = preview->instance(s1)->position == s1Before + offset && preview->instance(s2)->position == s2Before + offset
-						&& preview->wire(25)->points == moved && upper && upper->points.front() == QPoint(8, 4)
-						&& upper->points.back() == QPoint(8, 5) + offset;
+						&& preview->wire(25) && preview->wire(25)->points == moved && upper;
 			unchanged = instancePosition(window, s1) == s1Before && instancePosition(window, s2) == s2Before
 						&& window.session().undoStack().count() == 0;
 			previewSheets = preview->sheets();
@@ -471,6 +475,19 @@ private:
 		const QVariantList points{ QVariantList{ 34, 2 }, QVariantList{ 38, 2 }, QVariantList{ 38, 6 } };
 		const Id wire = Id(window.session().run(QStringLiteral("edit.addWire"), { { "points", points } }).data.toULongLong());
 		TEST_ASSERT(wire != 0);
+		// The chain is two segments (T-129): `wire` (34, 2)-(38, 2) and `second` (38, 2)-(38, 6); the corner is an end of
+		// both, so the hit test may name either.
+		Id second = 0;
+		for (const Wire& w : root(window)->sheets().front().wires())
+			if (w.points == std::vector<QPoint>{ { 38, 2 }, { 38, 6 } })
+				second = w.id();
+		TEST_ASSERT(second != 0);
+		const auto isCorner = [wire, second](const std::optional<WireVertexHit>& hit, const QPoint& at, const Definition& block) {
+			if (!hit || hit->position != at || (hit->wire != wire && hit->wire != second))
+				return false;
+			const Wire* w = block.wire(hit->wire);
+			return w && hit->index >= 0 && hit->index < int(w->points.size()) && w->points[std::size_t(hit->index)] == at;
+		};
 		view.fit();
 		SelectTool* tool = selectTool(window);
 		TEST_ASSERT(tool != nullptr);
@@ -485,28 +502,39 @@ private:
 		const QImage plain = view.grab().toImage();
 		mouse(view, QEvent::MouseMove, corner + QPointF(2, -1), Qt::NoButton, Qt::NoButton);
 		const std::optional<WireVertexHit> hovered = tool->hoveredVertex();
-		TEST_ASSERT(hovered && hovered->wire == wire && hovered->index == 1 && hovered->position == QPoint(38, 2));
+		TEST_ASSERT(isCorner(hovered, QPoint(38, 2), *root(window)));
 		TEST_ASSERT(view.grab().toImage() != plain);
 
-		// Drag the corner to (40, 4): both ends get a bend.
-		const std::vector<QPoint> expected{ { 34, 2 }, { 34, 4 }, { 40, 4 }, { 40, 6 }, { 38, 6 } };
+		// Drag the corner to (40, 4): both segments keep their direction, their far ends get a bend.
+		const std::vector<std::vector<QPoint>> expected{ { { 34, 2 }, { 34, 4 } }, { { 34, 4 }, { 40, 4 } }, { { 40, 4 }, { 40, 6 } }, { { 40, 6 }, { 38, 6 } } };
+		const auto drawn = [&expected](const Definition& block) {
+			return std::all_of(expected.begin(), expected.end(), [&block](const std::vector<QPoint>& segment) {
+				const std::vector<Wire>& wires = block.sheets().front().wires();
+				return std::any_of(wires.begin(), wires.end(), [&segment](const Wire& w) {
+					return w.points == segment || w.points == std::vector<QPoint>{ segment[1], segment[0] };
+				});
+			});
+		};
 		bool previewed = false;
 		dragWith(view, corner, corner + QPointF(2, 2) * view.pixelsPerGrid(), Qt::NoModifier, [&]() {
 			const Definition* preview = tool->previewBlock();
-			previewed = tool->draggingVertex() && preview && preview->wire(wire)->points == expected
-						&& root(window)->wire(wire)->points.size() == 3 && window.session().undoStack().count() == steps;
+			previewed = tool->draggingVertex() && preview && drawn(*preview) && root(window)->wire(wire)->points.size() == 2
+						&& window.session().undoStack().count() == steps;
 		});
 		TEST_ASSERT(previewed);
-		TEST_ASSERT(root(window)->wire(wire)->points == expected);
+		TEST_ASSERT(drawn(*root(window)));
+		TEST_ASSERT(root(window)->wire(wire)->points == (std::vector<QPoint>{ { 34, 4 }, { 40, 4 } }));
 		TEST_COMPARE(window.session().undoStack().count(), steps + 1);
 		TEST_COMPARE(window.session().undoStack().text(steps), QString("edit.moveWireVertex"));
-		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ wire });
+		const std::vector<Id>& selection = window.session().context().selection;
+		TEST_ASSERT(selection.size() == 1 && (selection.front() == wire || selection.front() == second));
 		const std::optional<WireVertexHit> selected = tool->selectedVertex();
-		TEST_ASSERT(selected && selected->wire == wire && selected->index == 2 && selected->position == QPoint(40, 4));
+		TEST_ASSERT(isCorner(selected, QPoint(40, 4), *root(window)) && selected->wire == selection.front());
 
 		// Undo gives the L back; Esc clears the selection and with it the selected vertex.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("edit.undo"))));
-		TEST_ASSERT(root(window)->wire(wire)->points == (std::vector<QPoint>{ { 34, 2 }, { 38, 2 }, { 38, 6 } }));
+		TEST_ASSERT(root(window)->wire(wire)->points == (std::vector<QPoint>{ { 34, 2 }, { 38, 2 } }));
+		TEST_ASSERT(root(window)->wire(second)->points == (std::vector<QPoint>{ { 38, 2 }, { 38, 6 } }));
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_ASSERT(!tool->selectedVertex().has_value());
 

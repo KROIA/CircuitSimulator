@@ -74,7 +74,8 @@ namespace CircuitSimulator
 	// Replaces the pins of a part (02 section 2): `pins` is the new list in its order, (id, pin) with the id of a pin
 	// the part has (it keeps it) or 0 for a new one. Every block that places the part and can be edited follows: a wire
 	// end on a pin that moved goes with it (a bend keeps the wire orthogonal), and terminal overrides of removed pins
-	// go. Wires on removed pins stay (ERC: dangling ends). Refused:
+	// go. Wires on removed pins stay (ERC: dangling ends). Those blocks' sheets are then brought into segment form
+	// (normalizeWires, T-129). Refused:
 	//   edit.unknownElement (id): an id that is no pin of the part, or one listed twice;
 	//   edit.pinPositionTaken (x, y): two pins on one grid point;
 	//   edit.badPinCount (behaviour, count, rule text): the count does not fit behaviourPinRule();

@@ -1442,10 +1442,6 @@
         <translation>Eine Leitung braucht mindestens zwei Punkte.</translation>
     </message>
     <message>
-        <source>Point %2 of wire %1 sits on a pin; move the part instead.</source>
-        <translation>Punkt %2 der Leitung %1 liegt auf einem Anschluss; verschieben Sie stattdessen das Bauteil.</translation>
-    </message>
-    <message>
         <source>Wire %1 has no point %2.</source>
         <translation>Die Leitung %1 hat keinen Punkt %2.</translation>
     </message>
@@ -4582,6 +4578,14 @@
     <message>
         <source>Move Wire Corner</source>
         <translation>Leitungsecke verschieben</translation>
+    </message>
+    <message>
+        <source>Selects the wire segments connected to a wire up to junctions, pins and labels; again: the whole net on the sheet.</source>
+        <translation>Wählt die Leitungsabschnitte aus, die mit einer Leitung bis zu Abzweigen, Anschlüssen und Netznamen verbunden sind; erneut: das ganze Netz auf dem Blatt.</translation>
+    </message>
+    <message>
+        <source>Select Connection</source>
+        <translation>Verbindung auswählen</translation>
     </message>
     <message>
         <source>Finds text in tags, notations, definition names, sheet names, labels and text graphics of all blocks, ignoring case.</source>

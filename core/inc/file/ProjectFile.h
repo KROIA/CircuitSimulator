@@ -37,7 +37,9 @@ namespace CircuitSimulator
 
 	// Parses a project; on failure returns false, fills `error` and leaves `project` unchanged. A missing project id
 	// stays null, so the text round-trips; loadProject assigns one. A file of an older format version is migrated on
-	// its JSON first (04 section 4); `migratedFrom` (when given) gets that version on success, else 0.
+	// its JSON first (04 section 4); `migratedFrom` (when given) gets that version on success, else 0. The wires of
+	// every schematic sheet are brought into segment form after reading (normalizeWires, T-129): a polyline is accepted
+	// and read as its segments.
 	CIRCUIT_SIMULATOR_API bool readProject(const QByteArray& json, Project& project, Diagnostic& error, int* migratedFrom = nullptr);
 	// Deterministic JSON text: sorted keys, elements sorted by id, same bytes for the same project.
 	CIRCUIT_SIMULATOR_API QByteArray writeProject(const Project& project);

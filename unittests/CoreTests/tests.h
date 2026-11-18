@@ -77,3 +77,4 @@
 #include "tests/TST_symbolEdits.h"
 #include "tests/TST_starDeltaDoc.h"
 #include "tests/TST_staticLayerCache.h"
+#include "tests/TST_wireSegments.h"

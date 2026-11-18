@@ -17,3 +17,4 @@
 #include "model/Reports.h"
 #include "model/SheetFormat.h"
 #include "model/Symbol.h"
+#include "model/Wires.h"

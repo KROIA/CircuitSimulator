@@ -78,6 +78,21 @@ namespace WireAndPlaceTestHelpers
 	}
 
 	// The instance of the root block at a grid point (0 = none).
+	// Whether the straight run a-b is drawn on the block's first sheet: wires are segments (T-129), and collinear
+	// pieces are merged, so the run lies inside one segment.
+	inline bool drawnRun(const Definition& block, const QPoint& a, const QPoint& b)
+	{
+		const auto inside = [](const QPoint& p, const QPoint& s, const QPoint& e) {
+			const QPoint d = e - s;
+			const QPoint v = p - s;
+			return d.x() * v.y() - d.y() * v.x() == 0 && v.x() * d.x() + v.y() * d.y() >= 0 && v.x() * d.x() + v.y() * d.y() <= d.x() * d.x() + d.y() * d.y();
+		};
+		for (const Wire& w : block.sheets().front().wires())
+			if (w.points.size() == 2 && inside(a, w.points[0], w.points[1]) && inside(b, w.points[0], w.points[1]))
+				return true;
+		return false;
+	}
+
 	inline Id instanceAt(MainWindow& window, const QPoint& position)
 	{
 		const Definition* block = root(window.session().context());
@@ -280,12 +295,9 @@ private:
 			}
 			TEST_ASSERT(toolOf<WireTool>(window) == wire);	// finishing keeps the tool
 		}
-		// The L: three points, the corner where S2's pin is.
+		// The L: two segments, the corner where S2's pin is.
 		const Definition* block = root(context);
-		bool corner = false;
-		for (const Wire& drawn : block->sheets().front().wires())
-			corner = corner || drawn.points == std::vector<QPoint>{ { 12, 10 }, { 8, 10 }, { 8, 9 } };
-		TEST_ASSERT(corner);
+		TEST_ASSERT(drawnRun(*block, { 12, 10 }, { 8, 10 }) && drawnRun(*block, { 8, 10 }, { 8, 9 }));
 		// Undo takes back one click's wire.
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
 		TEST_COMPARE(window.session().undoStack().index(), steps - 1);
@@ -603,15 +615,14 @@ private:
 		TEST_ASSERT(!wire->start().has_value());
 		TEST_COMPARE(session.undoStack().count(), ++steps);
 
-		// The wires as committed: one piece per click after the first.
+		// The wires as committed: one piece per click after the first, stored as straight segments (T-129); the runs
+		// (46, 12)-(46, 16) and (46, 16)-(46, 20) are merged into one.
 		const Definition* block = root(session.context());
-		std::vector<std::vector<QPoint>> drawn;
-		for (const Wire& w : block->sheets().front().wires())
-			drawn.push_back(w.points);
 		for (const std::vector<QPoint>& piece : std::vector<std::vector<QPoint>>{
 				 { { 44, 6 }, { 40, 6 }, { 40, 8 } }, { { 20, 0 }, { 20, 4 } }, { { 46, 16 }, { 46, 20 } }, { { 46, 20 }, { 42, 20 }, { 42, 22 } },
 				 { { 46, 12 }, { 46, 16 } } })
-			TEST_ASSERT_M(std::find(drawn.begin(), drawn.end(), piece) != drawn.end(), "wire from " + std::to_string(piece.front().x()) + "," + std::to_string(piece.front().y()));
+			for (std::size_t i = 0; i + 1 < piece.size(); ++i)
+				TEST_ASSERT_M(drawnRun(*block, piece[i], piece[i + 1]), "wire from " + std::to_string(piece[i].x()) + "," + std::to_string(piece[i].y()));
 	}
 
 	TEST_FUNCTION(wireToolHintInStatusBar)

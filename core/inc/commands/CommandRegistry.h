@@ -93,6 +93,14 @@ namespace CircuitSimulator
 		// `element`) act on the selection; edit.place without x, y places at the cursor. file.open clears the selection.
 		std::vector<Id> selection;	// instances and wires of the current block
 		QPoint cursor;				// grid point
+		// The selection the last edit.selectConnection made (T-129): a call while the selection is still exactly these
+		// wires of this block selects the whole net on the sheet.
+		struct ConnectionRun
+		{
+			QUuid block;
+			std::vector<Id> wires;	// ascending
+		};
+		ConnectionRun connectionRun;
 		std::vector<Project> libraries;	// sources edit.place takes a definition from that the project lacks
 		QByteArray clipboard;			// the fragment edit.copy and edit.cut made last; edit.paste without `fragment` pastes it
 		// Every definition of the project at the last file.open, file.new or save (T-069). file.save bumps the revision of
@@ -152,8 +160,10 @@ namespace CircuitSimulator
 	//   file.updateDefinitions {library} -> replaced definition ids (dev command, T-034)
 	//   edit.place {definition, x?, y?, rotation?, mirrored?, sheet?} -> instance id
 	//     (x, y default to the cursor; a definition the project lacks is embedded from the first library that has it)
-	//   edit.addWire {points, sheet?} -> wire id
-	//   edit.move {elements?, dx, dy}        edit.rotate {elements?, steps?}        edit.mirror {elements?}
+	//   edit.addWire {points, sheet?} -> wire id (the chain is one undo step and becomes segments, T-129: the id of
+	//     the segment holding the start of its first segment; addWire in edit/Operations.h)
+	//   edit.move {elements?, dx, dy, detach?}        edit.rotate {elements?, steps?}        edit.mirror {elements?}
+	//     (a drag that keeps wires attached, T-129; detach: true moves only the listed elements, moveElements)
 	//   edit.delete {element?}               edit.bindDevice {instance, device}
 	//   edit.unbind {elements?} (the bound contacts among them lose their device; none: edit.notBound)
 	//   edit.setTag {device, tag}            edit.setParameter {instance?, key, value?}
@@ -197,8 +207,8 @@ namespace CircuitSimulator
 	// definition.makeLocal, library.export and query.libraryDefinitions of commands/LibraryCommands.cpp (T-082;
 	// documented in its header), and block.lock and block.unlock of commands/BlockLockCommands.cpp (T-085; documented
 	// in its header), and library.update and query.outdatedDefinitions of commands/LibraryUpdateCommands.cpp (T-084;
-	// documented in its header), and edit.moveWireVertex of commands/WireCommands.cpp (T-093; documented in its
-	// header), and query.find and edit.replace of commands/FindCommands.cpp (T-087, T-102; documented in its header),
+	// documented in its header), and edit.moveWireVertex and edit.selectConnection of commands/WireCommands.cpp (T-093,
+	// T-129; documented in its header), and query.find and edit.replace of commands/FindCommands.cpp (T-087, T-102; documented in its header),
 	// and device.setArticle, device.setAspects and device.renumber of commands/DeviceCommands.cpp (T-095, T-102;
 	// documented in its header), and sheet.setFormat and
 	// sheet.setFields of commands/DocumentCommands.cpp (T-100; documented in its header), and edit.placeLabel,

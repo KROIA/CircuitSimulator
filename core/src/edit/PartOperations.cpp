@@ -4,6 +4,7 @@
 #include "edit/Operations.h"
 #include "model/Formula.h"
 #include "model/Keys.h"
+#include "model/Wires.h"
 #include <algorithm>
 #include <set>
 #include <utility>
@@ -608,6 +609,7 @@ namespace CircuitSimulator
 						instance->restoreTerminalOverrides(overrides);
 				}
 			}
+			normalizeWires(transaction.project(), *block);	// segment form (T-129)
 		}
 		return true;
 	}

@@ -32,8 +32,8 @@ namespace ProjectNavigatorTestHelpers
 
 	const QString kPlc = QStringLiteral("5b0c2f4e-7d1a-4c39-9a51-70a0b1c2d3f0");
 	const QString kNameless = QStringLiteral("5b0c2f4e-7d1a-4c39-9a51-70a0b1c2d3f1");
-	constexpr Id kPlcInstance = 20;
-	constexpr Id kNamelessInstance = 21;
+	constexpr Id kPlcInstance = 40;	// above the fixture root's ids (its wire segments go up to 29, T-129)
+	constexpr Id kNamelessInstance = 41;
 
 	// The window's navigator, its dock shown and raised (the tree updated).
 	inline ProjectNavigator* showNavigator(MainWindow& window)
