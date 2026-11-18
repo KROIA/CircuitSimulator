@@ -2,7 +2,9 @@
 // @brief Tests of labels and sheet graphics in the renderer and hit testing (T-109): elementAt, elementsIn and
 // contentBounds cover labels and graphics; labels per kind, a rect graphic and a missing image are drawn in all three
 // themes and the label texts follow setTextsVisible; an image resource is decoded once per content; a label on a wire
-// end, a corner or inside a segment draws a junction dot, a lone wire end and a label of an unknown kind do not.
+// end, a corner or inside a segment draws a junction dot, a lone wire end and a label of an unknown kind do not. A page
+// reference (I-017) draws an arrow tip into its flag and no dot on a wire end, a dot at a corner or a T; its name is in
+// the SVG and the partner texts stay clear of it at all four rotations.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -95,6 +97,8 @@ public:
 		ADD_TEST(TST_labelRender::threeThemes);
 		ADD_TEST(TST_labelRender::imageCache);
 		ADD_TEST(TST_labelRender::labelOnWireEndDrawsDot);
+		ADD_TEST(TST_labelRender::pageReferenceOnWireEndDrawsArrow);
+		ADD_TEST(TST_labelRender::pageReferenceNameShown);
 	}
 
 private:
@@ -175,7 +179,7 @@ private:
 		block.addGraphic(1, graphicOf(image({ 20, 12 }, { 26, 16 }, QStringLiteral("missing"))));
 		const QRectF area(0, 0, 32, 18);
 		const QRectF netText(2, 4.1, 3, 0.75);		// above the net label's line
-		const QRectF flagText(2.2, 9.7, 0.7, 0.6);	// inside the flag, short of its tip
+		const QRectF flagText(2.7, 9.7, 0.6, 0.6);	// inside the flag (beyond the arrow tip), short of its tip
 		const QRectF potentialText(2.9, 14.6, 1.2, 0.8);	// beyond the bar
 		for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light, Theme::Kind::Print })
 		{
@@ -185,7 +189,9 @@ private:
 			// Net label: the line from (2, 5) to the right, the text above it.
 			TEST_ASSERT_M(pixelAt(image, area, QPointF(2.6, 5)) == theme.ink, name);
 			TEST_ASSERT_M(pixelsOtherThan(image, area, netText, theme.bg) > 20, name);
-			// Page reference: the flag's top edge 0.45 above the point, the text inside.
+			// Page reference: the arrow tip from the point into the flag, the flag's top edge 0.45 above the point, the
+			// text inside.
+			TEST_ASSERT_M(pixelAt(image, area, QPointF(2.15, 10)) == theme.ink, name);
 			TEST_ASSERT_M(pixelAt(image, area, QPointF(2.6, 9.55)) == theme.ink, name);
 			TEST_ASSERT_M(pixelsOtherThan(image, area, flagText, theme.bg) > 5, name);
 			// Potential: the stub, the bar across its end (0.6 right of the point, 0.5 up and down), the text beyond.
@@ -200,6 +206,7 @@ private:
 			const QImage bare = render(project, kind, area, false);
 			TEST_ASSERT_M(pixelAt(bare, area, QPointF(2.6, 5)) == theme.ink, name);
 			TEST_ASSERT_M(pixelAt(bare, area, QPointF(2.6, 14.6)) == theme.ink, name);
+			TEST_ASSERT_M(pixelAt(bare, area, QPointF(2.15, 10)) == theme.ink, name);
 			TEST_ASSERT_M(pixelsOtherThan(bare, area, netText, theme.bg) == 0, name);
 			TEST_ASSERT_M(pixelsOtherThan(bare, area, flagText, theme.bg) == 0, name);
 			TEST_ASSERT_M(pixelsOtherThan(bare, area, potentialText, theme.bg) == 0, name);
@@ -281,6 +288,116 @@ private:
 
 		TEST_ASSERT(block.remove(end));
 		TEST_ASSERT(!hasDot(project, block, QPoint(2, 2)));
+	}
+
+	// A page reference on a wire end draws no junction dot but an arrow tip pointing into its flag (along its
+	// rotation); at a corner and inside a segment it still draws one, a T keeps its dot, and a net label on a wire end
+	// keeps its dot (T-109). The arrow is part of the label's bounds and hit.
+	TEST_FUNCTION(pageReferenceOnWireEndDrawsArrow)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LabelRenderTestHelpers;
+
+		Project project = blockProject(1);
+		Definition& block = rootOf(project);
+		block.addWire(1, SheetContentTestHelpers::wire({ { 2, 2 }, { 8, 2 }, { 8, 8 } }));
+		block.addWire(1, SheetContentTestHelpers::wire({ { 2, 12 }, { 12, 12 } }));
+		block.addWire(1, SheetContentTestHelpers::wire({ { 6, 12 }, { 6, 16 } }));	// a T at (6, 12)
+		block.addWire(1, SheetContentTestHelpers::wire({ { 20, 2 }, { 20, 8 } }));
+		block.addWire(1, SheetContentTestHelpers::wire({ { 30, 2 }, { 36, 2 } }));
+		const Id end = block.addLabel(1, label("L1", { 2, 2 }, Label::Kind::PageReference));
+		block.addLabel(1, label("L2", { 8, 2 }, Label::Kind::PageReference));					// a corner
+		block.addLabel(1, label("L3", { 12, 12 }, Label::Kind::PageReference));				// a wire end
+		block.addLabel(1, rotated(label("L4", { 20, 8 }, Label::Kind::PageReference), 90));	// a wire end, flag down
+		block.addLabel(1, label("L5", { 6, 16 }, Label::Kind::PageReference));				// the T's stem end
+		block.addLabel(1, label("N1", { 30, 2 }));												// a net label on a wire end
+		block.addLabel(1, label("L6", { 33, 2 }, Label::Kind::PageReference));				// inside a segment
+
+		TEST_ASSERT(!hasDot(project, block, QPoint(2, 2)));
+		TEST_ASSERT(!hasDot(project, block, QPoint(12, 12)));
+		TEST_ASSERT(!hasDot(project, block, QPoint(20, 8)));
+		TEST_ASSERT(!hasDot(project, block, QPoint(6, 16)));
+		TEST_ASSERT(hasDot(project, block, QPoint(8, 2)));
+		TEST_ASSERT(hasDot(project, block, QPoint(6, 12)));	// the T
+		TEST_ASSERT(hasDot(project, block, QPoint(30, 2)));	// net label: unchanged
+		TEST_ASSERT(hasDot(project, block, QPoint(33, 2)));
+		TEST_COMPARE(junctionDots(project, block, 1)->size(), std::size_t(4));
+
+		// The arrow tip: wide at the point, narrowing towards the flag; no dot before the point.
+		const QRectF area(0, 0, 40, 18);
+		const Theme& theme = Theme::get(Theme::Kind::Light);
+		const QImage image = render(project, Theme::Kind::Light, area, false);
+		TEST_ASSERT(pixelAt(image, area, QPointF(2.05, 2.1)) == theme.ink);	// the arrow's base, off the wire
+		TEST_ASSERT(pixelAt(image, area, QPointF(2.3, 2.15)) != theme.ink);		// beside its narrow tip
+		TEST_ASSERT(pixelAt(image, area, QPointF(1.9, 2.15)) != theme.ink);		// no dot
+		TEST_ASSERT(pixelAt(image, area, QPointF(20.1, 8.05)) == theme.ink);	// turned by 90: the arrow points down
+		TEST_ASSERT(pixelAt(image, area, QPointF(20.15, 7.9)) != theme.ink);
+
+		const QRectF box = labelBounds(*block.label(end));
+		TEST_ASSERT(box.left() <= 2 && box.top() < 1.56 && box.bottom() > 2.44);
+		TEST_COMPARE(elementAt(project, block, 1, QPointF(2.2, 2.05)), end);	// on the arrow
+
+		TEST_ASSERT(block.remove(end));
+		TEST_ASSERT(!hasDot(project, block, QPoint(2, 2)));
+	}
+
+	// A page reference's name is drawn level inside its flag: in the SVG, and in pixels at all four rotations; the partner
+	// texts "/2.1" of a paired page reference lie beyond its bounds in its direction, never on its name.
+	TEST_FUNCTION(pageReferenceNameShown)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LabelRenderTestHelpers;
+
+		Project project = blockProject(2);
+		Definition& block = rootOf(project);
+		const Id sheet1 = block.sheets().front().id();
+		const Id sheet2 = block.sheets().back().id();
+		const QPoint points[4] = { { 4, 4 }, { 14, 4 }, { 26, 4 }, { 34, 10 } };
+		Id labels[4] = {};
+		for (int k = 0; k < 4; ++k)
+		{
+			const QString name = QStringLiteral("PR%1").arg(k);
+			labels[k] = block.addLabel(sheet1, rotated(label(name, points[k], Label::Kind::PageReference), 90 * k));
+			block.addLabel(sheet2, label(name, QPoint(4, 4 + 4 * k), Label::Kind::PageReference));
+		}
+
+		const QRectF area(0, 0, 40, 14);
+		const QString svg = QString::fromUtf8(renderSheetSvg(project, block, sheet1, area, 20));
+		for (int k = 0; k < 4; ++k)
+			TEST_ASSERT_M(svg.contains(QStringLiteral("PR%1").arg(k)), std::to_string(k));
+		TEST_ASSERT(svg.contains(QLatin1String("/2.")));
+
+		const Theme& theme = Theme::get(Theme::Kind::Light);
+		const QImage texts = render(project, Theme::Kind::Light, area);
+		const QImage bare = render(project, Theme::Kind::Light, area, false);
+		for (int k = 0; k < 4; ++k)
+		{
+			const std::string which = std::to_string(k);
+			const QRectF box = labelBounds(*block.label(labels[k]));
+			TEST_ASSERT_M(pixelsOtherThan(texts, area, box, theme.bg) > pixelsOtherThan(bare, area, box, theme.bg) + 5, which);
+			if (k % 2 == 1)
+				TEST_ASSERT_M(box.width() > 1.2, which);	// vertical: the flag as wide as the level name "PRn"
+			// No partner text inside the bounds; one within 3 grid beyond them, in the label's direction.
+			bool inside = false;
+			for (double y = box.top(); y <= box.bottom(); y += 0.05)
+				for (double x = box.left(); x <= box.right(); x += 0.05)
+					inside = inside || crossReferenceAt(project, block, sheet1, QPointF(x, y)).has_value();
+			TEST_ASSERT_M(!inside, which);
+			const QRectF beyond = k == 0 ? QRectF(box.right(), box.top(), 3, box.height())
+								: k == 1 ? QRectF(box.left(), box.bottom(), box.width(), 3)
+								: k == 2 ? QRectF(box.left() - 3, box.top(), 3, box.height())
+										 : QRectF(box.left(), box.top() - 3, box.width(), 3);
+			bool found = false;
+			for (double y = beyond.top(); y <= beyond.bottom() && !found; y += 0.05)
+				for (double x = beyond.left(); x <= beyond.right() && !found; x += 0.05)
+				{
+					const std::optional<CrossReferenceHit> hit = crossReferenceAt(project, block, sheet1, QPointF(x, y));
+					found = hit && hit->kind == CrossReferenceHit::Kind::PageReference && hit->source == labels[k];
+				}
+			TEST_ASSERT_M(found, which);
+		}
 	}
 };
 

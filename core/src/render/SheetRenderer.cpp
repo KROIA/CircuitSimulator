@@ -108,7 +108,8 @@ namespace CircuitSimulator
 				int degree = 0;
 				bool end = false;	// a segment end
 				bool wired = false;	// a wire touches it: a segment end, or a segment runs through
-				int labels = 0;		// labels of a known kind (T-109)
+				int labels = 0;		// net labels and potentials (T-109)
+				int pageReferences = 0;	// page references (I-017)
 			};
 			std::unordered_map<quint64, Point> points;
 			for (const Wire& wire : sheet.wires())
@@ -125,7 +126,9 @@ namespace CircuitSimulator
 					for (const PinDecl& pin : pinsOf(project, *definition))
 						++points[packed(instance.pinPosition(pin))].degree;
 			for (const Label& label : sheet.labels())
-				if (label.kind != Label::Kind::Unknown)
+				if (label.kind == Label::Kind::PageReference)
+					++points[packed(label.position)].pageReferences;
+				else if (label.kind != Label::Kind::Unknown)
 					++points[packed(label.position)].labels;
 
 			// A segment end or a label inside another segment: the segment's inner grid points (the lattice points
@@ -142,7 +145,7 @@ namespace CircuitSimulator
 					for (int j = 1; j < steps; ++j)
 					{
 						const auto found = points.find(packed(a + step * j));
-						if (found != points.end() && (found->second.end || found->second.labels > 0))
+						if (found != points.end() && (found->second.end || found->second.labels > 0 || found->second.pageReferences > 0))
 						{
 							found->second.degree += 2;
 							found->second.wired = true;
@@ -150,10 +153,12 @@ namespace CircuitSimulator
 					}
 				}
 
-			// A label carries its net on like a wire where a wire touches it (2), else it counts like a pin (1).
+			// A net label or potential carries its net on like a wire where a wire touches it (2), else it counts like a
+			// pin (1). A page reference ends the wire on this sheet (its arrow tip shows where): it counts 1, so a wire
+			// end with one draws no dot, a corner or a segment through it does (I-017).
 			std::vector<QPoint> dots;
 			for (const auto& [key, point] : points)
-				if (point.degree + point.labels * (point.wired ? 2 : 1) >= 3)
+				if (point.degree + point.labels * (point.wired ? 2 : 1) + point.pageReferences >= 3)
 					dots.emplace_back(int(qint32(quint32(key >> 32))), int(qint32(quint32(key & 0xffffffffu))));
 			std::sort(dots.begin(), dots.end(), [](const QPoint& l, const QPoint& r)
 					  { return l.x() < r.x() || (l.x() == r.x() && l.y() < r.y()); });
@@ -1006,7 +1011,8 @@ namespace CircuitSimulator
 		}
 
 		// Labels (T-109), per kind (labelLook()): the line, flag or bar in the net's stroke (ink in edit mode), a page
-		// reference's flag on the paper colour; an unknown kind dashed in `warn`. Texts only above the text zoom.
+		// reference's flag on the paper colour with its arrow tip filled in the net's colour (I-017); an unknown kind
+		// dashed in `warn`. Texts only above the text zoom.
 		for (const Label& label : sheet->labels())
 		{
 			const double reach = labelReach(label);
@@ -1023,6 +1029,18 @@ namespace CircuitSimulator
 					painter.setPen(Qt::NoPen);
 					painter.setBrush(m_theme.bg);
 					painter.drawPolygon(look.line);
+					painter.setBrush(Qt::NoBrush);
+				}
+				if (!look.arrow.isEmpty())
+				{
+					// The arrow tip, filled in the net's colour (the PE dashes stay on the lines).
+					const Stroke style = potentials.at(label.position);
+					QColor colour = style.colour;
+					if (style.alpha < 1.0)
+						colour.setAlphaF(float(colour.alphaF() * style.alpha));
+					painter.setPen(Qt::NoPen);
+					painter.setBrush(colour);
+					painter.drawPolygon(look.arrow);
 					painter.setBrush(Qt::NoBrush);
 				}
 				stroked(painter, potentials.at(label.position), m_theme, [&painter, &look]() {

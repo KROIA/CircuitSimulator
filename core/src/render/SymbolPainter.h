@@ -118,19 +118,21 @@ namespace CircuitSimulator
 		// its rotation (0 right, 90 down, 180 left, 270 up); horizontally it stays level, vertically it reads top to
 		// bottom (turned by 90, like an angled symbol text).
 		//   - net label: a line under the text, from the point along the direction;
-		//   - page reference: a closed flag around the text, its tip pointing away from the point;
+		//   - page reference: a filled arrow tip from the point (the wire end) into a closed flag around the text, the
+		//     flag's tip pointing away from the point; its name always level, a vertical flag as wide as the name (I-017);
 		//   - potential: a stub with a bar across its end, the text beyond the bar;
 		//   - unknown kind: a dashed square around the point, "?" as its text (drawn in `warn`).
 		struct LabelLook
 		{
 			QPolygonF line;			// stroked; closed for a page reference and an unknown kind
 			bool closed = false;
+			QPolygonF arrow;		// page reference: the filled arrow tip into the flag; else empty
 			QLineF bar;				// potential: the bar across the stub's end; else null
 			QPointF textAt;
 			TextAnchor anchor = TextAnchor::Center;
 			double angle = 0.0;		// 0 or 90
 			QString text;
-			QRectF bounds;			// line, bar and text box
+			QRectF bounds;			// line, arrow, bar and text box
 		};
 		// Label texts: the tags' size and weight.
 		constexpr double kLabelTextSize = kLabelSize;

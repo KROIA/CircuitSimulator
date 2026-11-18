@@ -531,6 +531,8 @@ namespace CircuitSimulator
 			constexpr double kNetLift = 0.1;		// a net label's text above its line
 			constexpr double kFlagHalf = 0.45;		// half the height of a page reference's flag
 			constexpr double kFlagTip = 0.45;		// the length of its tip
+			constexpr double kArrowLength = 0.4;	// the arrow tip from a page reference's point to its flag (I-017)
+			constexpr double kArrowHalf = 0.2;		// half its base
 			constexpr double kStub = 0.6;			// a potential's stub
 			constexpr double kBarHalf = 0.5;		// half its bar
 			constexpr double kUnknownHalf = 0.4;	// half the square of a label of an unknown kind
@@ -563,11 +565,23 @@ namespace CircuitSimulator
 			}
 			case Label::Kind::PageReference:
 			{
-				const double body = width + 2 * kLabelPad;
-				look.line << p + across * kFlagHalf << p + d * body + across * kFlagHalf << p + d * (body + kFlagTip) << p + d * body - across * kFlagHalf
-						  << p - across * kFlagHalf;
+				// The arrow tip from the point (the wire end) into the flag, the flag beyond it. The name stays level (I-017):
+				// a vertical flag is as wide as the name and as long as its line height.
+				look.arrow << p + across * kArrowHalf << p + d * kArrowLength << p - across * kArrowHalf;
+				const QPointF base = p + d * kArrowLength;
+				double body = width + 2 * kLabelPad;
+				double half = kFlagHalf;
+				if (vertical)
+				{
+					const double height = uprightTextBox(QPointF(), look.text, TextAnchor::Left, kLabelTextSize, kLabelWeight).height();
+					body = height + kLabelPad;
+					half = std::max(kFlagHalf, width / 2 + kLabelPad);
+					look.angle = 0.0;
+				}
+				look.line << base + across * half << base + d * body + across * half << base + d * (body + kFlagTip) << base + d * body - across * half
+						  << base - across * half;
 				look.closed = true;
-				look.textAt = p + d * (body / 2);
+				look.textAt = base + d * (body / 2);
 				look.anchor = TextAnchor::Center;
 				break;
 			}
@@ -587,6 +601,8 @@ namespace CircuitSimulator
 				break;
 			}
 			look.bounds = look.line.boundingRect() | QRectF(p, QSizeF(0.001, 0.001));	// a QRectF without size unites as nothing
+			if (!look.arrow.isEmpty())
+				look.bounds |= look.arrow.boundingRect();
 			if (!look.bar.isNull())
 				look.bounds |= QRectF(look.bar.p1(), look.bar.p2()).normalized().adjusted(-0.001, -0.001, 0.001, 0.001);
 			look.bounds |= uprightTextBox(look.textAt, look.text, look.anchor, kLabelTextSize, kLabelWeight, look.angle);
@@ -595,7 +611,7 @@ namespace CircuitSimulator
 
 		double labelReach(const Label& label)
 		{
-			return 2.0 + kStub + kFlagTip + kLabelTextSize * double(label.name.size());
+			return 2.0 + kStub + kFlagTip + kArrowLength + kLabelTextSize * double(label.name.size());
 		}
 
 		QPointF leadEnd(const Symbol& symbol, const QPointF& pin)

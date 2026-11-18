@@ -125,10 +125,11 @@ namespace CircuitSimulator
 	};
 
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
-	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. A label of a known
-	// kind (T-109) carries its net on like a wire: it counts 2 where a wire touches its point (a segment end there or
-	// the segment running through), else 1 like a pin; so a label on a wire end, a corner or inside a segment draws a
-	// dot, a label on a pin without a wire does not. Empty for an
+	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. A net label or a
+	// potential (T-109) carries its net on like a wire: it counts 2 where a wire touches its point (a segment end there
+	// or the segment running through), else 1 like a pin; so such a label on a wire end, a corner or inside a segment
+	// draws a dot, one on a pin without a wire does not. A page reference always counts 1 (I-017): on a wire end it
+	// draws no dot (its arrow tip marks the end), at a corner, inside a segment or on a wired pin it does. Empty for an
 	// unknown sheet. Cached per sheet (T-060): computed again only when `block` or a definition of `project` changed,
 	// which their Definition::stamp() tells.
 	CIRCUIT_SIMULATOR_API std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block,
