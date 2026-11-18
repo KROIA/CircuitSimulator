@@ -8,7 +8,7 @@
 namespace CircuitSimulator
 {
 	// An embedded definition (it has an origin) is outdated when one of the session's libraries (CommandContext::
-	// libraries: the standard library and the user libraries the Library panel loads) has the origin's library id and
+	// libraries: the standard library and the user libraries the component browser loads) has the origin's library id and
 	// offers (LibraryCommands.h) a definition of the same id at a higher revision than the origin's (an origin without
 	// a revision: the definition's own). Of several libraries with that id the highest revision counts.
 	// Adds:

@@ -441,6 +441,129 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ComponentBrowser</name>
+    <message>
+        <source>Electrical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electronics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pneumatics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hydraulics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mechanics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ports</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Supplies</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Earthing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transformers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Multi-pole switches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pushbuttons and switches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Main contacts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auxiliary contacts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timing relays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Coils</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Motors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Indicators</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loads</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filter parts (/)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No parts match the filter.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click or drag onto the sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Symbol</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Part...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Place: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ExportTools</name>
     <message>
         <source>Untitled</source>
@@ -728,49 +851,6 @@
     </message>
 </context>
 <context>
-    <name>CircuitSimulator::LibraryPanel</name>
-    <message>
-        <source>Blocks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Search parts (/)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Standard library</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Library %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: click or drag onto the sheet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 (%2): click or drag onto the sheet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Edit Symbol</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Edit Copy</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Place: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>CircuitSimulator::LibraryTools</name>
     <message>
         <source>Circuit libraries (*.csim)</source>
@@ -793,6 +873,10 @@
     </message>
     <message>
         <source>Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Component Browser</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -909,6 +993,10 @@
     </message>
     <message>
         <source>Recently used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Part</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2793,6 +2881,17 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::SheetFormatBox</name>
+    <message>
+        <source>Sheet format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paper format of the current sheet; None has no frame.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SheetRenderer</name>
     <message>
         <source>unbound</source>
@@ -4053,7 +4152,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Moves the focus to the next pane: ribbon, Library, sheet, Properties, Messages.</source>
+        <source>Moves the focus to the next pane: ribbon, Component Browser, sheet, Properties, Messages.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Component Browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the component browser; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the component browser and focuses its filter field.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4098,14 +4209,6 @@
     </message>
     <message>
         <source>Move Down</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Shows or hides the Library panel; without `visible` it toggles.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4170,10 +4273,6 @@
     </message>
     <message>
         <source>Insert Part</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Shows the Library panel and focuses its search field.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

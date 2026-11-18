@@ -5,7 +5,7 @@
 #include "file/ProjectFile.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/FileWorkflow.h"
-#include "ui/LibraryPanel.h"
+#include "ui/ComponentBrowser.h"
 #include "ui/UpdateFromLibraryDialog.h"
 #include <QCoreApplication>
 #include <QFileDialog>
@@ -50,7 +50,7 @@ namespace CircuitSimulator
 				Project library;
 				Diagnostic problem;
 				if (!loadLibrary(file, library, problem))
-					return refused(LibraryPanel::unreadableLibrary(file, problem));	// T-097
+					return refused(ComponentBrowser::unreadableLibrary(file, problem));	// T-097
 				if (!m_launcher(QCoreApplication::applicationFilePath(), { file }))
 					return refused({ Diagnostic::Severity::Error, QStringLiteral("library.launchFailed"), { file }, {}, Diagnostic::Source::Command });
 				return CommandResult();
@@ -100,7 +100,7 @@ namespace CircuitSimulator
 	{
 		ProjectSession& session = m_hub.session();
 		if (!onOpen || !AppSettingsStore::instance().libraryFolders().isEmpty())
-			if (LibraryPanel* panel = m_window ? m_window->findChild<LibraryPanel*>() : nullptr)
+			if (ComponentBrowser* panel = m_window ? m_window->findChild<ComponentBrowser*>() : nullptr)
 				panel->reloadLibraries();
 		const CommandResult query = session.run(QStringLiteral("query.outdatedDefinitions"));
 		if (!query.ok)

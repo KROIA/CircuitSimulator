@@ -31,8 +31,9 @@ namespace CircuitSimulator
 	//                 (<id>.secondKey) and a mouse button (<id>.mouseButton: back | forward | extra3 ... extra24 | empty)
 	//   shortcuts     one key sequence per registry command (not the queries), key = command id
 	//   partShortcuts one key sequence per part of the standard library, key = definition id without braces
-	//   libraries     libraryFolders (the folders whose .csim files the Library panel offers as libraries, T-083)
-	//   window        geometry and state of the main window (base64; not shown in the dialog)
+	//   libraries     libraryFolders (the folders whose .csim files the component browser offers as libraries, T-083)
+	//   window        geometry and state of the main window (base64), the component browser's collapsed sections
+	//                 (componentBrowserCollapsed, keys joined by ';'; not shown in the dialog)
 	// - `recentFiles.json`: the recent files (not shown in the dialog), read again before each change, so windows of
 	//   other instances do not lose each other's entries.
 	// - `viewState.json`: the open sheet tabs per project id (04 section 9: view state is never in the project file),
@@ -142,6 +143,10 @@ namespace CircuitSimulator
 		QByteArray windowGeometry() const;
 		QByteArray windowState() const;
 		void setWindowLayout(const QByteArray& geometry, const QByteArray& state);
+		// The collapsed sections of the component browser (ComponentBrowser::collapsedSections, T-127), saved with the
+		// window layout.
+		QStringList componentBrowserCollapsed() const;
+		void setComponentBrowserCollapsed(const QStringList& sections);
 
 		QStringList recentFiles();
 		void setRecentFiles(const QStringList& files);

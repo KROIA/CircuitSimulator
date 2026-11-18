@@ -110,9 +110,9 @@ private:
 		for (const char* tab : { "file", "home", "insert", "view", "simulation", "tools" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("ribbon.tab.") + tab) != nullptr, std::string("ribbon tab ") + tab);
 
-		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.exportPdf", "file.exportSvg", "file.exportPng", "file.example.latch", "file.example.stardelta", "file.example.stardeltaDoc", "file.example.nested", "dialog.projectSettings", "dialog.settings", "help.about",
+		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.exportPdf", "file.exportSvg", "file.exportPng", "file.example.latch", "file.example.stardelta", "file.example.stardeltaDoc", "file.example.nested", "dialog.projectProperties", "dialog.projectSettings", "dialog.settings", "help.about",
 									   "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror", "view.find",
-									   "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut", "view.split", "view.splitDown", "view.closeTab", "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages", "block.new", "sheet.add", "bus.types",
+									   "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut", "view.split", "view.splitDown", "view.closeTab", "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages", "dialog.newPart", "block.new", "sheet.add", "bus.types",
 									   "tool.netLabel", "tool.pageReference", "tool.potential", "tool.line", "tool.polyline", "tool.rect", "tool.circle", "tool.arc", "tool.text", "tool.image", "dialog.blockAppearance", "dialog.blockParameters", "block.lock",
 									   "symbol.select", "symbol.line", "symbol.polyline", "symbol.rect", "symbol.circle", "symbol.arc", "symbol.text", "symbol.textField", "symbol.pin",
 									   "symbol.toFront", "symbol.toBack", "symbol.forward", "symbol.backward", "symbol.group", "symbol.ungroup", "symbol.fitBounds",
@@ -128,8 +128,9 @@ private:
 
 		// Every other button is named "ribbon.<id>" after its action; a command's icon file exists.
 		const QList<QToolButton*> buttons = ribbonButtons();
-		// Besides these, the Insert tab's part buttons "ribbon.tool.place.<definition id>" (TST_wireAndPlaceTools) and
-		// its recently used parts "ribbon.insert.recent.<n>" (TST_libraryPanel; no icon while unused).
+		// Besides these, the Insert tab's port buttons "ribbon.tool.place.<definition id>" (TST_wireAndPlaceTools; the
+		// other parts are in the component browser, T-127) and its recently used parts "ribbon.insert.recent.<n>"
+		// (TST_componentBrowser; no icon while unused).
 		const qsizetype partButtons = std::count_if(buttons.begin(), buttons.end(), [](QToolButton* button) {
 			return button->objectName().startsWith(QStringLiteral("ribbon.tool.place.")) || button->objectName().startsWith(QStringLiteral("ribbon.insert.recent."));
 		});

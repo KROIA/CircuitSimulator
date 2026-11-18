@@ -249,6 +249,7 @@ namespace CircuitSimulator
 			libraries.add(libraryFolders);
 			window.add(geometry);
 			window.add(state);
+			window.add(browserCollapsed);
 			files.add(recentList);
 
 			name(general, QStringLiteral("general"));
@@ -324,6 +325,7 @@ namespace CircuitSimulator
 		AS::ListSetting libraryFolders{ AppSettingsStore::tr("Library folders") };
 		AS::Setting geometry{ QStringLiteral("geometry"), QString() };
 		AS::Setting state{ QStringLiteral("state"), QString() };
+		AS::Setting browserCollapsed{ QStringLiteral("componentBrowserCollapsed"), QString() };	// section keys, one per line (T-127)
 		AS::ListSetting recentList{ QStringLiteral("Recent files") };	// the key since T-053
 
 		std::vector<Named> named;
@@ -848,6 +850,17 @@ namespace CircuitSimulator
 	{
 		m->geometry.setValue(QString::fromLatin1(geometry.toBase64()));
 		m->state.setValue(QString::fromLatin1(state.toBase64()));
+		save();
+	}
+
+	QStringList AppSettingsStore::componentBrowserCollapsed() const
+	{
+		return m->browserCollapsed.getValue().toString().split(QLatin1Char(';'), Qt::SkipEmptyParts);
+	}
+
+	void AppSettingsStore::setComponentBrowserCollapsed(const QStringList& sections)
+	{
+		m->browserCollapsed.setValue(sections.join(QLatin1Char(';')));
 		save();
 	}
 

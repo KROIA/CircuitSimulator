@@ -11,7 +11,6 @@
 #include <QAction>
 #include <QApplication>
 #include <QLineEdit>
-#include <QListWidget>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QToolButton>
@@ -78,12 +77,11 @@ namespace SymbolEditorTestHelpers
 		QApplication::processEvents();
 	}
 
-	inline QListWidgetItem* listItem(QListWidget& list, const QString& definition)
+	// The component browser's context menu of the tile of `definition` (T-127); null without a tile.
+	inline QMenu* tileMenu(MainWindow& window, const QString& definition)
 	{
-		for (int k = 0; k < list.count(); ++k)
-			if (list.item(k)->data(LibraryPanel::kDefinitionRole).toString() == definition)
-				return list.item(k);
-		return nullptr;
+		QToolButton* tile = window.componentBrowser().tile(definition);
+		return tile ? window.componentBrowser().contextMenu(tile->property("source").toInt(), definition) : nullptr;
 	}
 }
 
@@ -205,15 +203,10 @@ private:
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
 		TEST_ASSERT(newProject(window));
-		QListWidget* list = UnitTest::Gui::find<QListWidget>(QStringLiteral("library.list"));
-		TEST_ASSERT(list != nullptr);
-		if (!list)
+		std::unique_ptr<QMenu> menu(tileMenu(window, kLamp));
+		TEST_ASSERT(menu != nullptr);
+		if (!menu)
 			return;
-		QListWidgetItem* lamp = listItem(*list, kLamp);
-		TEST_ASSERT(lamp != nullptr);
-		if (!lamp)
-			return;
-		std::unique_ptr<QMenu> menu(window.libraryPanel().contextMenu(lamp));
 		QAction* editSymbol = menu->findChild<QAction*>(QStringLiteral("library.menu.editSymbol"));
 		QAction* editCopy = menu->findChild<QAction*>(QStringLiteral("library.menu.editCopy"));
 		TEST_ASSERT(editSymbol && editCopy);
@@ -242,13 +235,22 @@ private:
 		TEST_ASSERT(symbolTabShown(window));
 
 		// The copy is listed under "This project", where Edit Symbol opens it.
-		QListWidgetItem* listed = listItem(*list, copy->id().toString(QUuid::WithoutBraces));
+		const QString copyId = copy->id().toString(QUuid::WithoutBraces);
+		QToolButton* listed = window.componentBrowser().tile(copyId, ComponentBrowser::kProjectSource);
 		TEST_ASSERT(listed != nullptr);
 		if (!listed)
 			return;
-		menu.reset(window.libraryPanel().contextMenu(listed));
+		menu.reset(tileMenu(window, copyId));
 		editSymbol = menu->findChild<QAction*>(QStringLiteral("library.menu.editSymbol"));
 		TEST_ASSERT(editSymbol && editSymbol->isEnabled());
+		// A double click on the copy's tile opens its editor too (one editor per part: the open one stays).
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.searchParts")).ok);	// the browser in front
+		listed = window.componentBrowser().tile(copyId, ComponentBrowser::kProjectSource);
+		TEST_ASSERT(listed && listed->isVisible());
+		if (!listed)
+			return;
+		TEST_ASSERT(UnitTest::Gui::doubleClick(listed));
+		TEST_COMPARE(window.symbolEditors().editors().size(), std::size_t(1));
 	}
 
 	// The Symbol tab shows while the editor's canvas has the focus, stays while the focus is in the ribbon and hides once

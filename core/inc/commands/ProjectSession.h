@@ -57,7 +57,7 @@ namespace CircuitSimulator
 		}
 		// A library source edit.place embeds missing definitions from (searched in the order added).
 		void addLibrary(const Project& library) { m_context.libraries.push_back(library); }
-		// Replaces all library sources (the Library panel's user libraries follow the settings, T-083).
+		// Replaces all library sources (the component browser's user libraries follow the settings, T-083).
 		void setLibraries(std::vector<Project> libraries) { m_context.libraries = std::move(libraries); }
 
 		// Runs a command on the context. sim.start without `threaded` gets the session's threaded option.

@@ -1,9 +1,9 @@
 // @file TST_m3Blocks.h
 // @brief GUI M3 acceptance (T-090), block features: a new block with ports built and wired with the ribbon, keys and
-// the wire tool, placed from the Library panel and simulated (T-063 to T-068, T-070); the appearance editor moving a
+// the wire tool, placed from the component browser and simulated (T-063 to T-068, T-070); the appearance editor moving a
 // pin of a placed block (T-077); block parameters and formulas resolved per instance in the Properties panel and in
 // the run (T-071 to T-073, T-078); Create Block from Selection and Dissolve from the context menu keeping the latch
-// working (T-076); a bus type made in the Project panel, its fan-outs placed from the Library panel, a bus wire drawn
+// working (T-076); a bus type made in the Project panel, its fan-outs placed from the component browser, a bus wire drawn
 // thick and a lamp lit through the bus, a mismatched pin refusing the start (T-079 to T-081). Unthreaded, no sleeps.
 #pragma once
 
@@ -16,7 +16,7 @@
 #include <QDockWidget>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
+#include <QToolButton>
 #include <QMenu>
 #include <QTreeWidget>
 #include <cmath>
@@ -98,7 +98,7 @@ public:
 private:
 	// File > New; Insert > New Block "Lamp unit" opens it; Insert's port buttons place an input and an output port
 	// (named IN1 and OUT1), key L a lamp, the wire tool joins them. Back at the root (Alt+Up) the block is placed from
-	// the Library panel: its instance A1 has the pins IN1 left and OUT1 right; a supply (key 1) wired to them lights
+	// the component browser: its instance A1 has the pins IN1 left and OUT1 right; a supply (key 1) wired to them lights
 	// the lamp inside A1 in the run, also in the view pushed into A1.
 	TEST_FUNCTION(blockWithPortsBuiltAndRun)
 	{
@@ -162,22 +162,17 @@ private:
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_COMPARE(project.definition(unitId)->sheets().front().wires().size(), std::size_t(2));
 
-		// Alt+Up to the root; the Library panel's "This project" places the block.
+		// Alt+Up to the root; the component browser's "This project" places the block.
 		TEST_ASSERT(KeyRoutingTestHelpers::pressKey(window, view, QKeySequence(Qt::ALT | Qt::Key_Up)));
 		TEST_COMPARE(view.block(), root);
 		TEST_ASSERT(!CommandFrontEndTestHelpers::tabVisible(QStringLiteral("ribbon.tab.block")));
 		TEST_ASSERT(showPanel(window, QStringLiteral("library")));
 		QApplication::processEvents();
-		QListWidget* list = UnitTest::Gui::find<QListWidget>("library.list");
-		TEST_ASSERT(list != nullptr);
-		if (!list)
-			return;
-		QListWidgetItem* entry = NestedSliceUiTestHelpers::projectEntry(*list, QStringLiteral("Lamp unit"));
+		QToolButton* entry = NestedSliceUiTestHelpers::projectEntry(window, QStringLiteral("Lamp unit"));
 		TEST_ASSERT(entry != nullptr);
 		if (!entry)
 			return;
-		list->scrollToItem(entry);
-		TEST_ASSERT(UnitTest::Gui::clickAt(list->viewport(), list->visualItemRect(entry).center()));
+		TEST_ASSERT(UnitTest::Gui::click(entry));
 		view.setZoom(1, QPointF());
 		view.setOrigin(QPointF(-2, -2));
 		ParityTestHelpers::clickGrid(view, QPointF(20, 10));
@@ -506,23 +501,18 @@ private:
 			return;
 		const QUuid fanOut = fanOutId(bus->id);
 
-		// The fan-out from the Library panel, twice.
+		// The fan-out from the component browser, twice.
 		TEST_ASSERT(showPanel(window, QStringLiteral("library")));
 		QApplication::processEvents();
 		view.setZoom(0.8, QPointF());
 		view.setOrigin(QPointF(-2, -2));
-		QListWidget* list = UnitTest::Gui::find<QListWidget>("library.list");
-		TEST_ASSERT(list != nullptr);
-		if (!list)
-			return;
 		for (const QPoint at : { QPoint(10, 10), QPoint(10, 30) })
 		{
-			QListWidgetItem* entry = BusUiTestHelpers::libraryItem(window, idText(fanOut));
+			QToolButton* entry = BusUiTestHelpers::libraryItem(window, idText(fanOut));
 			TEST_ASSERT(entry != nullptr);
 			if (!entry)
 				return;
-			list->scrollToItem(entry);
-			TEST_ASSERT(UnitTest::Gui::clickAt(list->viewport(), list->visualItemRect(entry).center()));
+			TEST_ASSERT(UnitTest::Gui::click(entry));
 			ParityTestHelpers::clickGrid(view, QPointF(at));
 		}
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));

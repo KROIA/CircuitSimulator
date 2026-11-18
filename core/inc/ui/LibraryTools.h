@@ -22,7 +22,7 @@ namespace CircuitSimulator
 	// names to a file the prompt asks for (save; Cancel: nothing happens) and runs library.export with both. An
 	// existing file of an older format asks first (FileWorkflow::askOlderFormatSave, T-101): Save in new format exports,
 	// Save as... asks for another file, Cancel exports nothing. The action is enabled while exportDefinition() names one.
-	//   dialog.updateFromLibrary {onOpen?} (edit mode, T-084): reloads the user libraries (LibraryPanel::
+	//   dialog.updateFromLibrary {onOpen?} (edit mode, T-084): reloads the user libraries (ComponentBrowser::
 	//     reloadLibraries, so a library saved by another window counts), then opens UpdateFromLibraryDialog modeless
 	//     over the window with query.outdatedDefinitions; Update runs library.update with the checked definitions. With
 	//     `onOpen` the definitions remembered as "stay" at their offered revision are left out, and nothing opens when

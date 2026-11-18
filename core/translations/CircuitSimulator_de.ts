@@ -441,6 +441,129 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ComponentBrowser</name>
+    <message>
+        <source>Electrical</source>
+        <translation>Elektrik</translation>
+    </message>
+    <message>
+        <source>Electronics</source>
+        <translation>Elektronik</translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation>Logik</translation>
+    </message>
+    <message>
+        <source>Pneumatics</source>
+        <translation>Pneumatik</translation>
+    </message>
+    <message>
+        <source>Hydraulics</source>
+        <translation>Hydraulik</translation>
+    </message>
+    <message>
+        <source>Mechanics</source>
+        <translation>Mechanik</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blöcke</translation>
+    </message>
+    <message>
+        <source>Ports</source>
+        <translation>Ports</translation>
+    </message>
+    <message>
+        <source>Supplies</source>
+        <translation>Versorgungen</translation>
+    </message>
+    <message>
+        <source>Earthing</source>
+        <translation>Erdung</translation>
+    </message>
+    <message>
+        <source>Transformers</source>
+        <translation>Transformatoren</translation>
+    </message>
+    <message>
+        <source>Multi-pole switches</source>
+        <translation>Mehrpolige Schalter</translation>
+    </message>
+    <message>
+        <source>Pushbuttons and switches</source>
+        <translation>Taster und Schalter</translation>
+    </message>
+    <message>
+        <source>Main contacts</source>
+        <translation>Hauptkontakte</translation>
+    </message>
+    <message>
+        <source>Auxiliary contacts</source>
+        <translation>Hilfskontakte</translation>
+    </message>
+    <message>
+        <source>Timing relays</source>
+        <translation>Zeitrelais</translation>
+    </message>
+    <message>
+        <source>Coils</source>
+        <translation>Spulen</translation>
+    </message>
+    <message>
+        <source>Motors</source>
+        <translation>Motoren</translation>
+    </message>
+    <message>
+        <source>Indicators</source>
+        <translation>Meldeleuchten</translation>
+    </message>
+    <message>
+        <source>Loads</source>
+        <translation>Verbraucher</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Sonstige</translation>
+    </message>
+    <message>
+        <source>Filter parts (/)</source>
+        <translation>Bauteile filtern (/)</translation>
+    </message>
+    <message>
+        <source>This project</source>
+        <translation>Dieses Projekt</translation>
+    </message>
+    <message>
+        <source>No parts match the filter.</source>
+        <translation>Keine Bauteile passen zum Filter.</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Click or drag onto the sheet.</source>
+        <translation>Anklicken oder auf das Blatt ziehen.</translation>
+    </message>
+    <message>
+        <source>Edit Symbol</source>
+        <translation>Symbol bearbeiten</translation>
+    </message>
+    <message>
+        <source>Edit Copy</source>
+        <translation>Kopie bearbeiten</translation>
+    </message>
+    <message>
+        <source>New Part...</source>
+        <translation>Neues Bauteil...</translation>
+    </message>
+    <message>
+        <source>Place: %1</source>
+        <translation>Platzieren: %1</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ExportTools</name>
     <message>
         <source>Untitled</source>
@@ -728,49 +851,6 @@
     </message>
 </context>
 <context>
-    <name>CircuitSimulator::LibraryPanel</name>
-    <message>
-        <source>Blocks</source>
-        <translation>Blöcke</translation>
-    </message>
-    <message>
-        <source>Search parts (/)</source>
-        <translation>Bauteile suchen (/)</translation>
-    </message>
-    <message>
-        <source>This project</source>
-        <translation>Dieses Projekt</translation>
-    </message>
-    <message>
-        <source>Standard library</source>
-        <translation>Standardbibliothek</translation>
-    </message>
-    <message>
-        <source>Library %1</source>
-        <translation>Bibliothek %1</translation>
-    </message>
-    <message>
-        <source>%1: click or drag onto the sheet</source>
-        <translation>%1: anklicken oder auf das Blatt ziehen</translation>
-    </message>
-    <message>
-        <source>%1 (%2): click or drag onto the sheet</source>
-        <translation>%1 (%2): anklicken oder auf das Blatt ziehen</translation>
-    </message>
-    <message>
-        <source>Edit Symbol</source>
-        <translation>Symbol bearbeiten</translation>
-    </message>
-    <message>
-        <source>Edit Copy</source>
-        <translation>Kopie bearbeiten</translation>
-    </message>
-    <message>
-        <source>Place: %1</source>
-        <translation>Platzieren: %1</translation>
-    </message>
-</context>
-<context>
     <name>CircuitSimulator::LibraryTools</name>
     <message>
         <source>Circuit libraries (*.csim)</source>
@@ -794,6 +874,10 @@
     <message>
         <source>Properties</source>
         <translation>Eigenschaften</translation>
+    </message>
+    <message>
+        <source>Component Browser</source>
+        <translation>Bauteilbrowser</translation>
     </message>
     <message>
         <source>Messages</source>
@@ -910,6 +994,10 @@
     <message>
         <source>Recently used</source>
         <translation>Zuletzt verwendet</translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation>Bauteil</translation>
     </message>
     <message>
         <source>Block</source>
@@ -2793,6 +2881,17 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::SheetFormatBox</name>
+    <message>
+        <source>Sheet format</source>
+        <translation>Blattformat</translation>
+    </message>
+    <message>
+        <source>Paper format of the current sheet; None has no frame.</source>
+        <translation>Papierformat des aktuellen Blatts; bei Keine gibt es keinen Rahmen.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SheetRenderer</name>
     <message>
         <source>unbound</source>
@@ -4053,8 +4152,20 @@
         <translation>Reiter schließen</translation>
     </message>
     <message>
-        <source>Moves the focus to the next pane: ribbon, Library, sheet, Properties, Messages.</source>
-        <translation>Setzt den Fokus in den nächsten Bereich: Menüband, Bibliothek, Blatt, Eigenschaften, Meldungen.</translation>
+        <source>Moves the focus to the next pane: ribbon, Component Browser, sheet, Properties, Messages.</source>
+        <translation>Setzt den Fokus in den nächsten Bereich: Menüband, Bauteilbrowser, Blatt, Eigenschaften, Meldungen.</translation>
+    </message>
+    <message>
+        <source>Component Browser</source>
+        <translation>Bauteilbrowser</translation>
+    </message>
+    <message>
+        <source>Shows or hides the component browser; without `visible` it toggles.</source>
+        <translation>Blendet den Bauteilbrowser ein oder aus; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Shows the component browser and focuses its filter field.</source>
+        <translation>Zeigt den Bauteilbrowser und setzt den Fokus in sein Filterfeld.</translation>
     </message>
     <message>
         <source>Next Pane</source>
@@ -4099,14 +4210,6 @@
     <message>
         <source>Move Down</source>
         <translation>Nach unten verschieben</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Bibliothek</translation>
-    </message>
-    <message>
-        <source>Shows or hides the Library panel; without `visible` it toggles.</source>
-        <translation>Blendet den Bereich Bibliothek ein oder aus; ohne `visible` wird umgeschaltet.</translation>
     </message>
     <message>
         <source>Properties</source>
@@ -4171,10 +4274,6 @@
     <message>
         <source>Insert Part</source>
         <translation>Bauteil einfügen</translation>
-    </message>
-    <message>
-        <source>Shows the Library panel and focuses its search field.</source>
-        <translation>Zeigt den Bereich Bibliothek und setzt den Fokus in sein Suchfeld.</translation>
     </message>
     <message>
         <source>Search Parts</source>

@@ -1,7 +1,7 @@
 // @file TST_nestedSlice.h
 // @brief The M3 vertical slice (T-070) in the main window: the fixture unittests/fixtures/nestedSlice.csim (two
 // instances A1 and A2 of the block "Light", each holding A3 of the block "Stage" with the lamp H1 and the coil K1).
-// The Library panel lists the project's blocks, a click arms the place tool with one; in simulation mode S1 lights
+// The component browser lists the project's blocks, a click arms the place tool with one; in simulation mode S1 lights
 // A1's lamp only, a double click pushes the view into A1 and then into its Stage, which shows that instance's values
 // (coil on), the breadcrumb shows the path and Esc pops out level by level. Unthreaded, no sleeps.
 #pragma once
@@ -11,7 +11,7 @@
 #include "UnitTest_Gui.h"
 #include <QApplication>
 #include <QImage>
-#include <QListWidget>
+#include <QToolButton>
 
 namespace NestedSliceUiTestHelpers
 {
@@ -45,12 +45,14 @@ namespace NestedSliceUiTestHelpers
 		return 0;
 	}
 
-	// The project's list entry named `name`; null when none.
-	inline QListWidgetItem* projectEntry(QListWidget& list, const QString& name)
+	// The component browser tile of the project's definition named `name` (UI language) under "This project"; null
+	// when none.
+	inline QToolButton* projectEntry(MainWindow& window, const QString& name)
 	{
-		for (int k = 0; k < list.count(); ++k)
-			if (list.item(k)->text() == name && list.item(k)->data(LibraryPanel::kSourceRole).toInt() == LibraryPanel::kProjectSource)
-				return list.item(k);
+		for (const auto& [id, definition] : window.session().context().project.definitions())
+			if (localized(definition.name, uiLanguage()) == name)
+				if (QToolButton* tile = window.componentBrowser().tile(id.toString(QUuid::WithoutBraces), ComponentBrowser::kProjectSource))
+					return tile;
 		return nullptr;
 	}
 
@@ -110,34 +112,29 @@ private:
 
 		window.actionHub().run(QStringLiteral("view.panel.library"), { { "visible", true } });
 		QApplication::processEvents();
-		QListWidget* list = UnitTest::Gui::find<QListWidget>("library.list");
-		TEST_ASSERT(list != nullptr);
-		if (!list)
-			return;
 		const Definition* lightBlock = project.definition(light);
 		const Instance* a3 = lightBlock ? lightBlock->instance(taggedId(*lightBlock, QStringLiteral("A3"))) : nullptr;
 		const Definition* stageBlock = a3 ? project.definition(a3->definition) : nullptr;
 		TEST_ASSERT(lightBlock != nullptr && stageBlock != nullptr);
 		if (!lightBlock || !stageBlock)
 			return;
-		QListWidgetItem* lightItem = projectEntry(*list, localized(lightBlock->name, uiLanguage()));
+		QToolButton* lightItem = projectEntry(window, localized(lightBlock->name, uiLanguage()));
 		TEST_ASSERT(lightItem != nullptr);
-		TEST_ASSERT(projectEntry(*list, localized(stageBlock->name, uiLanguage())) != nullptr);
-		TEST_ASSERT(projectEntry(*list, localized(root->name, uiLanguage())) == nullptr);	// not the root
+		TEST_ASSERT(projectEntry(window, localized(stageBlock->name, uiLanguage())) != nullptr);
+		TEST_ASSERT(projectEntry(window, localized(root->name, uiLanguage())) == nullptr);	// not the root
 		if (!lightItem)
 			return;
-		TEST_COMPARE(QUuid::fromString(lightItem->data(LibraryPanel::kDefinitionRole).toString()), light);
+		TEST_COMPARE(QUuid::fromString(lightItem->property("definition").toString()), light);
 		TEST_ASSERT(!lightItem->isHidden());
 		// The thumbnail is drawn (not empty).
-		const QImage thumbnail = lightItem->icon().pixmap(LibraryPanel::kThumbnailPixels).toImage();
+		const QImage thumbnail = lightItem->icon().pixmap(ComponentBrowser::kThumbnailPixels).toImage();
 		bool drawn = false;
 		for (int y = 0; y < thumbnail.height() && !drawn; ++y)
 			for (int x = 0; x < thumbnail.width() && !drawn; ++x)
 				drawn = qAlpha(thumbnail.pixel(x, y)) > 0;
 		TEST_ASSERT_M(drawn, "the block thumbnail is drawn");
 
-		list->scrollToItem(lightItem);
-		TEST_ASSERT(UnitTest::Gui::clickAt(list->viewport(), list->visualItemRect(lightItem).center()));
+		TEST_ASSERT(UnitTest::Gui::click(lightItem));
 		PlaceTool* place = dynamic_cast<PlaceTool*>(&window.sheetView().tool());
 		TEST_ASSERT(place != nullptr && place->definition() == light);
 		// The root is not placeable.

@@ -1,6 +1,6 @@
 // @file TST_translations.h
 // @brief The interface language (T-051): a window made with the German translators installed shows German ribbon
-// tabs, command titles and library names (Insert tab, Library panel); with the English ones it shows English again,
+// tabs, command titles and library names (part actions, component browser); with the English ones it shows English again,
 // the AppSettings editor's texts included. Every command of the window has a German title and description. Messages
 // use the plural form of their count and translate the placeholder of an unknown definition kind (T-061). The
 // translators are removed at the end.
@@ -10,11 +10,10 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include <QAction>
-#include <QListWidget>
+#include <QDockWidget>
 #include <QTabWidget>
 #include <QTranslator>
-#include <QTreeWidget>
-#include <QTreeWidgetItemIterator>
+#include <QToolButton>
 
 namespace TranslationsGuiTestHelpers
 {
@@ -39,24 +38,19 @@ namespace TranslationsGuiTestHelpers
 		return tabs ? tabs->tabText(tabs->indexOf(page)) : QString();
 	}
 
-	// The Library panel's list entry text of a part.
-	inline QString libraryText(const QString& definition)
+	// The full name of a part's component browser tile.
+	inline QString libraryText(MainWindow& window, const QString& definition)
 	{
-		QListWidget* list = UnitTest::Gui::find<QListWidget>("library.list");
-		if (list)
-			for (int k = 0; k < list->count(); ++k)
-				if (list->item(k)->data(LibraryPanel::kDefinitionRole).toString() == definition)
-					return list->item(k)->text();
-		return QString();
+		QToolButton* tile = window.componentBrowser().tile(definition);
+		return tile ? tile->property("name").toString() : QString();
 	}
 
-	inline bool treeHas(const QString& text)
+	// A section header of the component browser shows `text`.
+	inline bool treeHas(MainWindow& window, const QString& text)
 	{
-		QTreeWidget* tree = UnitTest::Gui::find<QTreeWidget>("library.tree");
-		if (tree)
-			for (QTreeWidgetItemIterator it(tree); *it; ++it)
-				if ((*it)->text(0) == text)
-					return true;
+		for (QToolButton* header : window.componentBrowser().findChildren<QToolButton*>())
+			if (header->objectName().endsWith(QLatin1String(".header")) && header->text() == text)
+				return true;
 		return false;
 	}
 
@@ -131,10 +125,14 @@ private:
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("file.open"))->text(), QStringLiteral("Öffnen"));
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("sim.start"))->text(), QStringLiteral("Simulation starten"));
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("edit.copyImage"))->text(), QStringLiteral("Als Bild kopieren"));
-			// Library texts follow the language: the Insert tab's part, the Library panel's entry and category.
+			// Library texts follow the language: the part action, the component browser's tile, category, subcategory
+			// and group, the dock title.
 			TEST_COMPARE(actionText(window, QStringLiteral("tool.place.") + kCoil), QStringLiteral("Schütz- / Relaisspule"));
-			TEST_COMPARE(libraryText(kCoil), QStringLiteral("Schütz- / Relaisspule"));
-			TEST_ASSERT(treeHas(QStringLiteral("Schütze & Zeitrelais")));
+			TEST_COMPARE(libraryText(window, kCoil), QStringLiteral("Schütz- / Relaisspule"));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Schütze & Zeitrelais")));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Zeitrelais")));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Elektrik")));
+			TEST_COMPARE(window.findChild<QDockWidget*>(QStringLiteral("dock.library"))->windowTitle(), QStringLiteral("Bauteilbrowser"));
 			// Ids and object names stay untranslated.
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("file.open"))->objectName(), QStringLiteral("file.open"));
 		}
@@ -149,8 +147,10 @@ private:
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("file.open"))->text(), QStringLiteral("Open"));
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("sim.start"))->text(), QStringLiteral("Start Simulation"));
 			TEST_COMPARE(actionText(window, QStringLiteral("tool.place.") + kCoil), QStringLiteral("Contactor / relay coil"));
-			TEST_COMPARE(libraryText(kCoil), QStringLiteral("Contactor / relay coil"));
-			TEST_ASSERT(treeHas(QStringLiteral("Contactors & timers")));
+			TEST_COMPARE(libraryText(window, kCoil), QStringLiteral("Contactor / relay coil"));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Contactors & timers")));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Timing relays")));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Electrical")));
 		}
 		// The AppSettings editor (German source texts) follows with the library's own translation.
 		TEST_COMPARE(QCoreApplication::translate("UI_AppSettingsEditor", "Speichern"), QStringLiteral("Save"));

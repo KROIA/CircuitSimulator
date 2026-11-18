@@ -1,6 +1,6 @@
 // @file TST_m3Libraries.h
 // @brief GUI M3 acceptance (T-090), libraries and lock: "Delayed light" exported from inside A1 with Tools > Export to
-// library, the export folder made the user library folder, the block listed in the Library panel under its source and
+// library, the export folder made the user library folder, the block listed in the component browser under its group and
 // placed from there read-only (breadcrumb marker, an edit inside refused), the project saved and reopened after the
 // library moved on to revision 2: the update prompt brings it in (T-082 to T-084); Make Local Copy in the Project panel
 // makes it editable. Lock (T-085): Block > Lock inside A1, the block left, entering it refused with the reason, the
@@ -17,7 +17,6 @@
 #include <QDir>
 #include <QFile>
 #include <QLabel>
-#include <QListWidget>
 #include <QMenu>
 #include <QStatusBar>
 #include <QTemporaryDir>
@@ -105,30 +104,25 @@ private:
 		TEST_ASSERT(loadLibrary(file, library, problem));
 		TEST_ASSERT(library.definition(ids.light) != nullptr && library.definition(ids.stage) != nullptr);
 
-		// A new project; the folder becomes the user library folder (Settings > Library folders): the Library panel
-		// lists the source "Lights" with both blocks.
+		// A new project; the folder becomes the user library folder (Settings > Library folders): the component browser
+		// lists the group "Lights" with both blocks.
 		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.new")));
 		TEST_ASSERT(project.definition(ids.light) == nullptr);
 		AppSettingsStore::instance().setLibraryFolders({ folder.path() });
 		TEST_ASSERT(showPanel(window, QStringLiteral("library")));
-		QTreeWidget* tree = UnitTest::Gui::find<QTreeWidget>("library.tree");
-		bool listed = false;
-		for (int t = 0; tree && t < tree->topLevelItemCount(); ++t)
-			listed = listed || tree->topLevelItem(t)->text(0) == QStringLiteral("Lights");
-		TEST_ASSERT_M(listed, "the source Lights is listed");
+		QToolButton* group = UnitTest::Gui::find<QToolButton>("componentBrowser.group.library.1.header");
+		TEST_ASSERT_M(group != nullptr && group->text() == QStringLiteral("Lights"), "the group Lights is listed");
 		TEST_ASSERT(LibraryUiTestHelpers::libraryItem(window, ids.stage) != nullptr);
-		QListWidgetItem* entry = LibraryUiTestHelpers::libraryItem(window, ids.light);
-		QListWidget* list = UnitTest::Gui::find<QListWidget>("library.list");
-		TEST_ASSERT(entry != nullptr && list != nullptr);
-		if (!entry || !list)
+		QToolButton* entry = LibraryUiTestHelpers::libraryItem(window, ids.light);
+		TEST_ASSERT(entry != nullptr);
+		if (!entry)
 			return;
 
 		// Placed from the panel: embedded read-only, with its origin.
 		SheetView& view = window.sheetView();
 		view.setZoom(1, QPointF());
 		view.setOrigin(QPointF(-2, -2));
-		list->scrollToItem(entry);
-		TEST_ASSERT(UnitTest::Gui::clickAt(list->viewport(), list->visualItemRect(entry).center()));
+		TEST_ASSERT(UnitTest::Gui::click(entry));
 		ParityTestHelpers::clickGrid(view, QPointF(20, 10));
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		const Id placed = LibraryUiTestHelpers::rootInstanceOf(window, ids.light);

@@ -11,7 +11,7 @@
 #include "ui/Clipboard.h"
 #include "ui/FileWorkflow.h"
 #include "ui/FindBar.h"
-#include "ui/LibraryPanel.h"
+#include "ui/ComponentBrowser.h"
 #include "ui/ExportTools.h"
 #include "ui/LibraryTools.h"
 #include "ui/ProjectNavigator.h"
@@ -21,6 +21,7 @@
 #include "ui/RecoveryDialog.h"
 #include "ui/RenumberDialog.h"
 #include "ui/SettingsDialogs.h"
+#include "ui/SheetFormatBox.h"
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
@@ -35,6 +36,7 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDockWidget>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
 #include <QStatusBar>
@@ -206,7 +208,7 @@ namespace CircuitSimulator
 		connect(m_centre, &CentreArea::splitRequested, this, [this](QWidget* page, Qt::Orientation orientation) { splitPage(page, orientation); });
 		setCurrentView(addView({}, 0, nullptr));	// follows the session until a project opens
 
-		addPanel(QStringLiteral("library"), tr("Library"), Qt::LeftDockWidgetArea);
+		addPanel(QStringLiteral("library"), tr("Component Browser"), Qt::LeftDockWidgetArea);	// T-127: the component browser
 		addPanel(QStringLiteral("properties"), tr("Properties"), Qt::RightDockWidgetArea);
 		addPanel(QStringLiteral("messages"), tr("Messages"), Qt::BottomDockWidgetArea);
 		QDockWidget* properties = m_panels.at(QStringLiteral("properties"));
@@ -237,7 +239,7 @@ namespace CircuitSimulator
 		m_symbolEditors = new SymbolEditors(*this, *m_hub);	// T-118
 		QDockWidget* libraryDock = m_panels.at(QStringLiteral("library"));
 		delete libraryDock->widget();
-		m_library = new LibraryPanel(*m_hub, libraryDock);
+		m_library = new ComponentBrowser(*m_hub, libraryDock);
 		libraryDock->setWidget(m_library);
 		// Library files that fail to load (T-097): library.unreadable warnings in the Messages panel.
 		const auto reportUnreadable = [this](const std::vector<Diagnostic>& diagnostics) {
@@ -248,9 +250,9 @@ namespace CircuitSimulator
 			result.diagnostics = diagnostics;
 			m_messages->addFailure(QString(), result);
 		};
-		reportUnreadable(m_library->unreadable());	// the load while the panel was made
-		connect(m_library, &LibraryPanel::librariesUnreadable, this, reportUnreadable);
-		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the Library (T-074)
+		reportUnreadable(m_library->unreadable());	// the load while the browser was made
+		connect(m_library, &ComponentBrowser::librariesUnreadable, this, reportUnreadable);
+		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the component browser (T-074)
 		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
 		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
 		setUpActions();
@@ -312,9 +314,12 @@ namespace CircuitSimulator
 		for (SheetView* view : m_views)
 			view->setTool(nullptr);	// the tools go before the views
 		// The hub's conditions and the file workflow read the session, which as the first child is deleted first;
-		// panels hidden while being deleted must not refresh it then. The library panel reads the hub.
+		// panels hidden while being deleted must not refresh it then. The component browser and the sheet format
+		// dropdown read the hub.
 		delete m_library;
 		m_library = nullptr;
+		delete m_sheetFormat;
+		m_sheetFormat = nullptr;
 		delete m_files;
 		m_files = nullptr;
 		delete m_hub;
@@ -393,7 +398,7 @@ namespace CircuitSimulator
 
 		// Keyboard-only operation (T-056): the focus from pane to pane; the selection by one grid step.
 		registry.add({ QStringLiteral("view.nextPanel"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves the focus to the next pane: ribbon, Library, sheet, Properties, Messages.")), {},
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves the focus to the next pane: ribbon, Component Browser, sheet, Properties, Messages.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Next Pane")), QKeySequence(Qt::Key_F6), iconPath("view.nextPanel") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 focusPanel(1);
@@ -447,7 +452,7 @@ namespace CircuitSimulator
 			const char* description;
 		};
 		const Panel panels[] = {
-			{ "library", QT_TRANSLATE_NOOP("Commands", "Library"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Library panel; without `visible` it toggles.") },
+			{ "library", QT_TRANSLATE_NOOP("Commands", "Component Browser"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the component browser; without `visible` it toggles.") },
 			{ "properties", QT_TRANSLATE_NOOP("Commands", "Properties"),
 			  QT_TRANSLATE_NOOP("Commands", "Shows or hides the Properties panel; without `visible` it toggles.") },
 			{ "messages", QT_TRANSLATE_NOOP("Commands", "Messages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Messages panel; without `visible` it toggles.") }
@@ -520,12 +525,12 @@ namespace CircuitSimulator
 						 return success();
 					 });
 
-		// The library panel's name for tool.place (T-044).
+		// The component browser's name for tool.place (T-044).
 		registry.add({ QStringLiteral("insert.part"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Places parts of a definition (id or English name) with the mouse; same as tool.place.")),
 					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") } }, CommandFlag::EditMode,
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Insert Part")), {}, iconPath("tool.place") },
 					 {}, [this](CommandContext& context, const QVariantMap& args) { return m_session->registry().run(QStringLiteral("tool.place"), context, args); });
-		registry.add({ QStringLiteral("view.searchParts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the Library panel and focuses its search field.")), {}, CommandFlag::EditMode,
+		registry.add({ QStringLiteral("view.searchParts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the component browser and focuses its filter field.")), {}, CommandFlag::EditMode,
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Search Parts")), QKeySequence(Qt::Key_Slash), iconPath("view.searchParts") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_library->focusSearch();
@@ -806,7 +811,7 @@ namespace CircuitSimulator
 		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
 		for (QAction* example : { m_latch, m_starDelta, m_starDeltaDoc, m_nested })
 			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());
-		addButtons(new RibbonButtonGroup(tr("Settings"), file), { "dialog.projectSettings", "dialog.settings" });
+		addButtons(new RibbonButtonGroup(tr("Settings"), file), { "dialog.projectProperties", "dialog.projectSettings", "dialog.settings" });
 		addButtons(new RibbonButtonGroup(tr("Help"), file), { "help.about" });
 
 		m_homeTab = addTab(QStringLiteral("home"), tr("Home"));
@@ -816,7 +821,8 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Arrange"), m_homeTab), { "edit.rotate", "edit.mirror" });
 		addButtons(new RibbonButtonGroup(tr("Find"), m_homeTab), { "view.find" });
 
-		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));	// the standard library's parts, one group per category
+		// The parts are in the component browser (T-127); the Insert tab keeps the recently used ones and the Port parts.
+		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));
 		RibbonButtonGroup* recentParts = new RibbonButtonGroup(tr("Recently used"), m_insertTab);
 		for (QAction* action : m_library->recentActions())	// hidden while unused
 		{
@@ -825,32 +831,30 @@ namespace CircuitSimulator
 			button->setVisible(action->isVisible());
 			connect(action, &QAction::changed, button, [button, action]() { button->setVisible(action->isVisible()); });
 		}
-		RibbonButtonGroup* parts = nullptr;
-		QString category;
 		// The Port parts go to the group "Block": in, out, bidirectional (T-077).
 		std::vector<std::pair<int, QAction*>> ports;
 		const Project* library = m_session->context().libraries.empty() ? nullptr : &m_session->context().libraries.front();
 		for (const PlaceTool::PartAction& part : m_partActions)
 		{
 			const Definition* definition = library ? library->definition(QUuid::fromString(part.action->objectName().mid(int(qstrlen("tool.place."))))) : nullptr;
-			if (definition && definition->behaviour == Keys::kPort)
-			{
-				const ParameterDecl* direction = definition->parameter(Keys::kDirection);
-				const QString* value = direction ? std::get_if<QString>(&direction->defaultValue) : nullptr;
-				ports.emplace_back(!value ? 3 : *value == Keys::kIn ? 0 : *value == Keys::kOut ? 1 : 2, part.action);
+			if (!definition || definition->behaviour != Keys::kPort)
 				continue;
-			}
-			if (!parts || part.category != category)
-				parts = new RibbonButtonGroup(part.category, m_insertTab);
-			category = part.category;
-			(new RibbonButton(part.action, parts))->setObjectName(QStringLiteral("ribbon.") + part.action->objectName());
+			const ParameterDecl* direction = definition->parameter(Keys::kDirection);
+			const QString* value = direction ? std::get_if<QString>(&direction->defaultValue) : nullptr;
+			ports.emplace_back(!value ? 3 : *value == Keys::kIn ? 0 : *value == Keys::kOut ? 1 : 2, part.action);
 		}
 		std::stable_sort(ports.begin(), ports.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+		if (m_hub->action(QStringLiteral("dialog.newPart")))	// T-119's New Part dialog, where the window has it
+			addButtons(new RibbonButtonGroup(tr("Part"), m_insertTab), { "dialog.newPart" });
 		RibbonButtonGroup* blocks = new RibbonButtonGroup(tr("Block"), m_insertTab);
 		addButtons(blocks, { "block.new" });
 		for (const auto& port : ports)
 			(new RibbonButton(port.second, blocks))->setObjectName(QStringLiteral("ribbon.") + port.second->objectName());
-		addButtons(new RibbonButtonGroup(tr("Sheet"), m_insertTab), { "sheet.add" });
+		RibbonButtonGroup* sheetGroup = new RibbonButtonGroup(tr("Sheet"), m_insertTab);
+		addButtons(sheetGroup, { "sheet.add" });
+		m_sheetFormat = new SheetFormatBox(*m_hub, sheetGroup);	// T-128: the current sheet's format
+		if (QHBoxLayout* buttons = sheetGroup->findChild<QHBoxLayout*>(QStringLiteral("horizontalLayout")))
+			buttons->addWidget(m_sheetFormat);
 		addButtons(new RibbonButtonGroup(tr("Labels"), m_insertTab), InsertTools::kLabelCommands);	// T-113
 		addButtons(new RibbonButtonGroup(tr("Drawing"), m_insertTab), InsertTools::kDrawingCommands);
 		addButtons(new RibbonButtonGroup(tr("Bus"), m_insertTab), { "bus.types" });	// T-097: Project panel, Bus types
@@ -961,6 +965,7 @@ namespace CircuitSimulator
 			restoreGeometry(settings.windowGeometry());
 		if (!settings.windowState().isEmpty())
 			restoreState(settings.windowState());
+		m_library->setCollapsedSections(settings.componentBrowserCollapsed());
 		m_saveLayout = true;
 	}
 
@@ -970,6 +975,7 @@ namespace CircuitSimulator
 		if (event->isAccepted() && m_saveLayout)
 		{
 			AppSettingsStore::instance().setWindowLayout(saveGeometry(), saveState());
+			AppSettingsStore::instance().setComponentBrowserCollapsed(m_library->collapsedSections());
 			saveTabs();
 		}
 	}
@@ -1247,6 +1253,8 @@ namespace CircuitSimulator
 			m_messages->setView(view);
 		if (m_hub)
 			m_hub->refresh();
+		if (m_sheetFormat)
+			m_sheetFormat->refresh();
 		updateBlockTab();
 		updateFocusFrame();
 	}

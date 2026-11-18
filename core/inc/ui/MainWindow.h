@@ -37,10 +37,11 @@ namespace CircuitSimulator
 	class FileWorkflow;
 	class FindBar;
 	class FocusFrame;
-	class LibraryPanel;
+	class ComponentBrowser;
 	class MessagesPanel;
 	class ProjectNavigator;
 	class PropertiesPanel;
+	class SheetFormatBox;
 	class SheetView;
 	class SimulationControls;
 	class StatusBar;
@@ -50,7 +51,7 @@ namespace CircuitSimulator
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
 	// (the examples: "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.file.example.nested"; the recent files menu button
 	// "ribbon.file.openRecent", see FileWorkflow); the QAction behind a button is named like the command; the panels
-	// "dock.library", "dock.properties" (with the PropertiesPanel), "dock.messages" (with the MessagesPanel), "dock.project"; the sheet
+	// "dock.library" (the component browser, T-127), "dock.properties" (with the PropertiesPanel), "dock.messages" (with the MessagesPanel), "dock.project"; the sheet
 	// views "sheetView.<n>" (the first "sheetView.1"); the status bar "statusBar" and its fields (StatusBar).
 	// Sheet tabs and split view (T-065, T-126; 06 section 1, 07 section 2): the centre is a CentreArea "centreArea"
 	// (below the find bar) of plain document tabs, no dock widgets: tab groups "tabGroup.<n>" in nested splitters, each
@@ -82,18 +83,22 @@ namespace CircuitSimulator
 	// action alone re-arms the last part), tool.bind {instance?} (the bind tool armed with a coil or contact, default
 	// the only selected instance; enabled for one selected coil or contact, T-043), dialog.settings (SettingsDialog),
 	// dialog.projectSettings (ProjectSettingsDialog; OK runs project.setSettings with the changed values, one undo
-	// step), help.about. The File tab's group "Settings" has the two dialog buttons.
+	// step), help.about.
 	// The undo limit follows the application settings (AppSettingsStore::undoLimitChanged). The window loads the
 	// standard library (:/library/electrical-basics.csim) as the session's library: edit.place embeds from it.
-	// The Insert tab has one button per part of the standard library, one group per category (PlaceTool::
-	// createPartActions): the action "tool.place.<definition id without braces>", its button
-	// "ribbon.tool.place.<definition id without braces>"; the part shortcuts (1-0, G, E, T, Q, K, L, M, D) are
-	// window shortcuts of these actions.
-	// Library panel (T-044): "dock.library" holds the LibraryPanel; insert.part {definition} is tool.place under the
-	// panel's name; view.searchParts (key /) focuses its search field. A part dropped on the view
-	// (SheetView::definitionDropped) is placed there with one edit.place and selected. The Insert tab starts with the
-	// group "Recently used": the buttons "ribbon.insert.recent.<1..6>" (LibraryPanel::recentActions, hidden while
-	// unused). A theme switch draws the part thumbnails (panel and Insert tab) again.
+	// Each part of the standard library has a window action (PlaceTool::createPartActions) "tool.place.<definition id
+	// without braces>"; the part shortcuts (1-0, G, E, T, Q, K, L, M, D) are window shortcuts of these actions. The
+	// parts have no ribbon buttons (T-127) except the three Port parts in the Insert tab's group "Block".
+	// Component browser (T-127, replaces the Library panel of T-044): "dock.library" (title "Component Browser")
+	// holds the ComponentBrowser; insert.part {definition} is tool.place under its name; view.searchParts (key /)
+	// focuses its filter field. A part dropped on the view (SheetView::definitionDropped) is placed there with one
+	// edit.place and selected. The Insert tab starts with the group "Recently used": the buttons
+	// "ribbon.insert.recent.<1..6>" (ComponentBrowser::recentActions, hidden while unused). A theme switch draws the
+	// part thumbnails (browser and recent parts) again. restoreLayout() also restores the browser's collapsed sections,
+	// which are saved with the layout (AppSettingsStore::componentBrowserCollapsed). Next comes the group "Part" with
+	// dialog.newPart (T-119; only when the window has that command).
+	// The Insert tab's group "Sheet" has sheet.add and the sheet format dropdown (SheetFormatBox, "ribbon.sheet.format",
+	// T-128). The File tab's group "Settings" has dialog.projectProperties, dialog.projectSettings and dialog.settings.
 	// The session runs sim.start threaded (tests switch it off through session()). In simulation mode the view's
 	// tool is the operate tool, Home and Insert are hidden and the Simulation tab is current; back in edit mode it is
 	// the select tool. The active tool's status hint shows in the status bar field "statusBar.hint"; while the bind
@@ -102,14 +107,14 @@ namespace CircuitSimulator
 	// light|dark>"; a switch repaints the view and the panels (application palette) and re-colours the ribbon tabs.
 	// The Simulation tab's Run group also has the speed menu button "ribbon.sim.speed" and a Recording group with
 	// "ribbon.sim.saveRecording" (SimulationControls).
-	// Keyboard-only operation (T-056, I9): the panes are, in this order, the ribbon, the Library panel, the Project panel, the sheet view,
+	// Keyboard-only operation (T-056, I9): the panes are, in this order, the ribbon, the component browser, the Project panel, the sheet view,
 	// the Properties panel and the Messages panel (hidden panels are left out). view.nextPanel (F6) and
 	// view.previousPanel (Shift+F6) move the focus to the next or previous pane: to the widget there that had it last,
 	// else the ribbon's tab bar or the pane's first widget that takes Tab. Tab and Shift+Tab walk the widgets of the
 	// panes in the same order (item views in the panels leave Tab to this). The pane holding the focus gets a frame
 	// in the theme's selection colour (the widget "focusFrame", focusedPane()). edit.nudgeLeft, edit.nudgeRight,
 	// edit.nudgeUp and edit.nudgeDown (Ctrl+arrows) move the selection by one grid step (edit.move, one undo step).
-	// The sheet view's keyboard cursor: SheetView. The Project panel "dock.project" (T-074) comes between the Library and
+	// The sheet view's keyboard cursor: SheetView. The Project panel "dock.project" (T-074) comes between the component browser and
 	// the sheet view in the pane order; view.panel.project {visible?} shows, hides or toggles it (View tab, Panels).
 	// Blocks (T-077, 06 section 2): the Block tab "ribbon.tab.block" is visible while the current view shows a block
 	// definition other than the root, in edit mode. Its group "Block" has dialog.blockAppearance, the Parameters button
@@ -161,7 +166,8 @@ namespace CircuitSimulator
 		SimulationControls& simulationControls() { return *m_simulation; }
 		FileWorkflow& files() { return *m_files; }
 		AppTheme& appTheme() { return *m_theme; }
-		LibraryPanel& libraryPanel() { return *m_library; }
+		ComponentBrowser& componentBrowser() { return *m_library; }
+		SheetFormatBox& sheetFormatBox() { return *m_sheetFormat; }
 
 		// Opens through the file workflow (save prompt, lock; a failure in a message box and the Messages panel); a
 		// resource path opens as an untitled copy. Used by the examples and the command line.
@@ -269,7 +275,8 @@ namespace CircuitSimulator
 		AppTheme* m_theme = nullptr;
 		bool m_saveLayout = false;
 		SimulationControls* m_simulation = nullptr;
-		LibraryPanel* m_library = nullptr;
+		ComponentBrowser* m_library = nullptr;
+		SheetFormatBox* m_sheetFormat = nullptr;
 		QToolBar* m_ribbonBar = nullptr;
 		FocusFrame* m_focusFrame = nullptr;
 		std::map<QWidget*, QPointer<QWidget>> m_lastFocus;	// by pane

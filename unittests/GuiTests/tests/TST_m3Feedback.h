@@ -262,7 +262,8 @@ private:
 		SheetView& view = window.sheetView();
 		view.setZoom(2, QPointF());
 		view.setOrigin(QPointF(0, 0));
-		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.insert"), QStringLiteral("tool.place.") + kSwitchNc));
+		TEST_ASSERT(showPanel(window, QStringLiteral("library")));	// the component browser, T-127
+		TEST_ASSERT(UnitTest::Gui::click(window.componentBrowser().tile(kSwitchNc)));
 		ParityTestHelpers::clickGrid(view, QPointF(10, 8));
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		const Id s1 = ParityTestHelpers::instanceAt(window, QPoint(10, 8));

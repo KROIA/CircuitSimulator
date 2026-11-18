@@ -490,20 +490,26 @@ private:
 		Diagnostic problem;
 		TEST_ASSERT(loadProject(kLibrary, library, problem));
 
-		// One button per part of the standard library, named after its action, with a thumbnail icon.
+		// One action per part of the standard library with a thumbnail icon, and one component browser tile (T-127);
+		// only the ports keep a ribbon button (the Insert tab's Block group), named after the action.
 		std::size_t partCount = 0;
 		for (const auto& [id, definition] : library.definitions())
 		{
 			if (definition.kind() != Definition::Kind::Part)
 				continue;
 			++partCount;
-			const QString name = QStringLiteral("ribbon.tool.place.") + id.toString(QUuid::WithoutBraces);
+			const QString idText = id.toString(QUuid::WithoutBraces);
+			QAction* action = partAction(window, idText);
+			TEST_ASSERT_M(action != nullptr, "action " + idText.toStdString());
+			if (action)
+				TEST_ASSERT(!action->icon().isNull());
+			TEST_ASSERT_M(window.componentBrowser().tile(idText) != nullptr, "tile " + idText.toStdString());
+			const QString name = QStringLiteral("ribbon.tool.place.") + idText;
 			QToolButton* button = UnitTest::Gui::find<QToolButton>(name);
-			TEST_ASSERT_M(button != nullptr, "button " + name.toStdString());
+			TEST_COMPARE(button != nullptr, definition.behaviour == Keys::kPort);
 			if (!button)
 				continue;
-			TEST_ASSERT(button->defaultAction() != nullptr && QStringLiteral("ribbon.") + button->defaultAction()->objectName() == name);
-			TEST_ASSERT(!button->defaultAction()->icon().isNull());
+			TEST_ASSERT(button->defaultAction() == action);
 			QWidget* tab = button->parentWidget();
 			while (tab && !tab->objectName().startsWith(QLatin1String("ribbon.tab.")))
 				tab = tab->parentWidget();
@@ -526,7 +532,7 @@ private:
 		for (QAction* action : window.actionHub().actions())
 			TEST_ASSERT_M(action->shortcut().isEmpty() || !keys.count(action->shortcut().toString()), "shortcut clash: " + action->objectName().toStdString());
 
-		// The button arms the place tool with its part.
+		// The action arms the place tool with its part.
 		TEST_ASSERT(openLatch(window));
 		QAction* lamp = partAction(window, kLamp);
 		TEST_ASSERT(lamp->isEnabled());

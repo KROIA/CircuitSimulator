@@ -19,7 +19,7 @@
 #include "tests/TST_bindTool.h"
 #include "tests/TST_simulationUi.h"
 #include "tests/TST_clipboard.h"
-#include "tests/TST_libraryPanel.h"
+#include "tests/TST_componentBrowser.h"
 #include "tests/TST_recovery.h"
 #include "tests/TST_translations.h"
 #include "tests/TST_keyboard.h"
@@ -55,3 +55,4 @@
 #include "tests/TST_symbolEditor.h"
 #include "tests/TST_replaceRenumberUi.h"
 #include "tests/TST_symbolEditorPages.h"
+#include "tests/TST_sheetFormatBox.h"

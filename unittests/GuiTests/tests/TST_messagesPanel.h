@@ -314,7 +314,7 @@ private:
 		std::set<std::string> notCodes = {
 			"edit.copyImage",									// the clipboard image's id (Clipboard.cpp)
 			"file.example", "file.openRecent",					// ribbon entries
-			"library.list", "library.menu", "library.search", "library.tree",	// LibraryPanel object names
+			"library.menu",										// the component browser's context menu
 		};
 		for (const CommandInfo& info : window.session().registry().all())
 			notCodes.insert(info.id.toStdString());

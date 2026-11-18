@@ -282,7 +282,7 @@ private:
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.properties"), { { "visible", true } }).ok);
 		QApplication::processEvents();
 
-		// Tab from the sheet goes to the Properties panel, Shift+Tab to the Library panel.
+		// Tab from the sheet goes to the Properties panel, Shift+Tab to the component browser.
 		view.setFocus();
 		QKeyEvent tab(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
 		QApplication::sendEvent(&view, &tab);
