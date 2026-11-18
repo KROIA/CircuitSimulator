@@ -50,3 +50,4 @@
 #include "tests/TST_insertTools.h"
 #include "tests/TST_documentProperties.h"
 #include "tests/TST_exportUi.h"
+#include "tests/TST_docSliceUi.h"
