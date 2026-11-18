@@ -325,6 +325,21 @@ namespace CircuitSimulator
 			}
 			if (scopes.empty())
 				return badArgument(QStringLiteral("scopes"));
+			// One element only (T-117, the find bar's Replace): an instance (its device's tag), a label or a graphic.
+			const Id target = Id(args.value(QStringLiteral("element")).toULongLong());
+			QUuid targetBlock;
+			if (args.contains(QStringLiteral("element")))
+			{
+				targetBlock = args.contains(QStringLiteral("definition")) ? QUuid::fromString(args.value(QStringLiteral("definition")).toString()) : context.block;
+				const Definition* block = std::as_const(context.project).definition(targetBlock);
+				if (!block || block->kind() != Definition::Kind::Block || block->readOnly())
+					return badArgument(QStringLiteral("definition"));
+				if (target == 0 || (!block->instance(target) && !block->label(target) && !block->graphic(target)))
+					return badArgument(QStringLiteral("element"));
+				if (block->locked)
+					return failure(Diagnostic::Source::Edit, QStringLiteral("edit.locked"),
+								   { targetBlock.toString(QUuid::WithoutBraces), localized(block->name, QStringLiteral("en")) });
+			}
 
 			Transaction transaction(context.project, QStringLiteral("edit.replace"));
 			QVariantList replaced;
@@ -334,11 +349,16 @@ namespace CircuitSimulator
 				if (block->readOnly() || block->locked)
 					continue;	// a library block cannot change; a locked one cannot be opened (T-085)
 				const QUuid id = block->id();
-				if (scopes.count(QStringLiteral("tags")))
+				if (!targetBlock.isNull() && id != targetBlock)
+					continue;
+				const Instance* targetInstance = targetBlock.isNull() ? nullptr : block->instance(target);
+				if (scopes.count(QStringLiteral("tags")) && (targetBlock.isNull() || targetInstance))
 				{
 					std::map<Id, QString> tags;	// device -> new tag
 					for (const Device& device : block->devices())
-						if (const QString tag = replacement.applied(device.tag); tag != device.tag)
+						if (targetInstance && device.id() != targetInstance->device())
+							continue;
+						else if (const QString tag = replacement.applied(device.tag); tag != device.tag)
 						{
 							if (tag.isEmpty())
 								return badArgument(QStringLiteral("replace"));
@@ -365,7 +385,7 @@ namespace CircuitSimulator
 					if (scopes.count(QStringLiteral("labels")))
 						for (const Label& label : sheet.labels())
 						{
-							if (label.kind == Label::Kind::Unknown)
+							if (label.kind == Label::Kind::Unknown || (!targetBlock.isNull() && label.id() != target))
 								continue;
 							const QString name = replacement.applied(label.name).trimmed();
 							if (name == label.name)
@@ -378,6 +398,8 @@ namespace CircuitSimulator
 					if (scopes.count(QStringLiteral("texts")))
 						for (const Graphic& graphic : sheet.graphics())
 						{
+							if (!targetBlock.isNull() && graphic.id() != target)
+								continue;
 							SymbolShape shape = graphic.shape;
 							if (!replacement.applyTo(shape))
 								continue;
@@ -416,7 +438,9 @@ namespace CircuitSimulator
 						 { QStringLiteral("replace"), ArgumentInfo::Type::Text, true, QStringLiteral("the new text, may be empty") },
 						 { QStringLiteral("scopes"), ArgumentInfo::Type::Text, false, QStringLiteral("tags, labels, texts (comma-separated); default all") },
 						 { QStringLiteral("caseSensitive"), ArgumentInfo::Type::Bool, false, QStringLiteral("default false") },
-						 { QStringLiteral("wholeWord"), ArgumentInfo::Type::Bool, false, QStringLiteral("default false") } },
+						 { QStringLiteral("wholeWord"), ArgumentInfo::Type::Bool, false, QStringLiteral("default false") },
+						 { QStringLiteral("element"), ArgumentInfo::Type::Id, false, QStringLiteral("id of the only instance (its device's tag), label or graphic to change, in `definition`; default all") },
+						 { QStringLiteral("definition"), ArgumentInfo::Type::Text, false, QStringLiteral("block id of `element`; default the current block") } },
 					   CommandFlag::EditMode | CommandFlag::ChangesDocument, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Replace Text")), {}, {} },
 					 {}, replace);
 	}

@@ -53,3 +53,4 @@
 #include "tests/TST_docSliceUi.h"
 #include "tests/TST_devicesUi.h"
 #include "tests/TST_symbolEditor.h"
+#include "tests/TST_replaceRenumberUi.h"

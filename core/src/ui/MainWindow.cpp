@@ -19,6 +19,7 @@
 #include "ui/MouseNavigation.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
+#include "ui/RenumberDialog.h"
 #include "ui/SettingsDialogs.h"
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
@@ -874,6 +875,7 @@ namespace CircuitSimulator
 		RibbonButtonGroup* libraryGroup = new RibbonButtonGroup(tr("Library"), tools);
 		new LibraryTools(*m_hub, this);
 		addButtons(libraryGroup, { "library.open", "library.export", "library.update" });
+		RenumberDialog::install(*m_hub, this, tools);	// T-117: Devices group, Renumber (dialog.renumber)
 
 		// Block (T-077): only while a block below the root is shown (updateBlockTab): Appearance, Parameters (T-078) and
 		// the Lock toggle (T-085).

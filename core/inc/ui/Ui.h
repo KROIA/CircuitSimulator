@@ -32,6 +32,7 @@
 #include "ui/ProjectNavigator.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
+#include "ui/RenumberDialog.h"
 #include "ui/SelectTool.h"
 #include "ui/SettingsDialogs.h"
 #include "ui/ShapeTools.h"

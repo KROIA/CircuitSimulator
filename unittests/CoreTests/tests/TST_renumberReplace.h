@@ -3,6 +3,7 @@
 // column, row, x) on a two-sheet project, per letter code, by sheet and with a start number, one undo step each;
 // edit.replace in labels, texts and tags with case and whole-word options, one undo step; query.find finds labels and
 // text graphics; edit.unusualTag on tags off the scheme. A new library coil gets Q (TST_library::tagLetters).
+// edit.replace on one element (T-117, the find bar's Replace).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -75,6 +76,7 @@ public:
 		ADD_TEST(TST_renumberReplace::replaceInLabels);
 		ADD_TEST(TST_renumberReplace::replaceTextsAndTags);
 		ADD_TEST(TST_renumberReplace::unusualTagNote);
+		ADD_TEST(TST_renumberReplace::replaceOneElement);
 	}
 
 private:
@@ -348,6 +350,62 @@ private:
 		const CommandResult scheme = session.run(QStringLiteral("edit.setTag"), { { "device", qulonglong(device) }, { "tag", "QA5" } });
 		TEST_ASSERT(scheme.ok);
 		TEST_ASSERT(scheme.diagnostics.empty());
+	}
+
+	// edit.replace with `element` (T-117): only that label, graphic or instance's device changes, one undo step; an
+	// unknown block or an id the block lacks refuses with command.badArgument.
+	TEST_FUNCTION(replaceOneElement)
+	{
+		TEST_START;
+		using namespace RenumberReplaceTestHelpers;
+
+		ProjectSession session;
+		Id first = 0;
+		Id second = 0;
+		TEST_ASSERT(twoSheets(session, first, second));
+		const Id l1 = runForId(session, QStringLiteral("edit.placeLabel"), { { "name", "L+" }, { "x", 10 }, { "y", 0 }, { "sheet", qulonglong(first) } });
+		const Id l2 = runForId(session, QStringLiteral("edit.placeLabel"), { { "name", "L+" }, { "x", 20 }, { "y", 0 }, { "sheet", qulonglong(first) } });
+		const Id text = runForId(session, QStringLiteral("edit.addGraphic"),
+								 { { "shape", QVariantMap{ { "type", "text" }, { "at", "40,4" }, { "text", "L+ feed" } } }, { "sheet", qulonglong(first) } });
+		const Id s1 = place(session, QStringLiteral("Pushbutton NO"), 0, 10, first);
+		const Id s2 = place(session, QStringLiteral("Pushbutton NO"), 10, 10, first);
+		TEST_ASSERT(l1 && l2 && text && s1 && s2);
+		const QString block = session.context().block.toString(QUuid::WithoutBraces);
+
+		const int steps = session.undoStack().count();
+		const CommandResult one = session.run(QStringLiteral("edit.replace"),
+											  { { "find", "L+" }, { "replace", "24V" }, { "element", qulonglong(l2) }, { "definition", block } });
+		TEST_ASSERT(one.ok);
+		TEST_COMPARE(one.data.toList().size(), qsizetype(1));
+		TEST_COMPARE(currentBlock(session).label(l1)->name, QString("L+"));
+		TEST_COMPARE(currentBlock(session).label(l2)->name, QString("24V"));
+		TEST_COMPARE(currentBlock(session).graphic(text)->shape.text, QString("L+ feed"));
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+
+		// A graphic; a tag through its instance (default block: the current one); out of scope nothing changes.
+		TEST_ASSERT(session.run(QStringLiteral("edit.replace"), { { "find", "L+" }, { "replace", "24V" }, { "element", qulonglong(text) } }).ok);
+		TEST_COMPARE(currentBlock(session).graphic(text)->shape.text, QString("24V feed"));
+		TEST_COMPARE(currentBlock(session).label(l1)->name, QString("L+"));
+		const CommandResult tag = session.run(QStringLiteral("edit.replace"), { { "find", "S" }, { "replace", "SF" }, { "element", qulonglong(s2) } });
+		TEST_ASSERT(tag.ok);
+		TEST_COMPARE(tagOf(session, s1), QString("S1"));
+		TEST_COMPARE(tagOf(session, s2), QString("SF2"));
+		const CommandResult outOfScope = session.run(QStringLiteral("edit.replace"),
+													 { { "find", "S1" }, { "replace", "SF1" }, { "element", qulonglong(s1) }, { "scopes", "labels" } });
+		TEST_ASSERT(outOfScope.ok);
+		TEST_COMPARE(outOfScope.data.toList().size(), qsizetype(0));
+		TEST_COMPARE(tagOf(session, s1), QString("S1"));
+
+		// Refusals.
+		const QByteArray before = bytesOf(session);
+		const CommandResult missing = session.run(QStringLiteral("edit.replace"), { { "find", "L+" }, { "replace", "x" }, { "element", qulonglong(99999) } });
+		TEST_ASSERT(!missing.ok);
+		TEST_COMPARE(firstCode(missing), QString("command.badArgument"));
+		const CommandResult badBlock = session.run(QStringLiteral("edit.replace"),
+												   { { "find", "L+" }, { "replace", "x" }, { "element", qulonglong(l1) }, { "definition", QUuid::createUuid().toString() } });
+		TEST_ASSERT(!badBlock.ok);
+		TEST_COMPARE(firstCode(badBlock), QString("command.badArgument"));
+		TEST_ASSERT(bytesOf(session) == before);
 	}
 };
 

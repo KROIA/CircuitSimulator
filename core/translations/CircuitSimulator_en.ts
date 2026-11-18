@@ -633,6 +633,42 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Replace with:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device tags (BMK)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Texts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces in the selected hit only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaces in all editable blocks, in one undo step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 (%2)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -646,6 +682,14 @@
     </message>
     <message>
         <source>In a locked block; it cannot be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The replacement was refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to replace.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2447,6 +2491,69 @@
     </message>
     <message>
         <source>(not saved yet)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::RenumberDialog</name>
+    <message>
+        <source>The renumbering was refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renumber Devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current sheet (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Whole block (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Whole block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scope:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All letter codes, or e.g. Q, K</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Letter codes:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start number:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tags that change:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renumber</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to renumber.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Devices</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4292,6 +4399,14 @@
     </message>
     <message>
         <source>Edit Symbol</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renumbers the device tags of the current sheet or block in reading order, with a preview; one undo step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renumber</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -633,6 +633,42 @@
         <translation>Schließen (Esc)</translation>
     </message>
     <message>
+        <source>Replace with:</source>
+        <translation>Ersetzen durch:</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>BMK</translation>
+    </message>
+    <message>
+        <source>Device tags (BMK)</source>
+        <translation>Betriebsmittelkennzeichen (BMK)</translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation>Netznamen</translation>
+    </message>
+    <message>
+        <source>Texts</source>
+        <translation>Texte</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Ersetzen</translation>
+    </message>
+    <message>
+        <source>Replaces in the selected hit only.</source>
+        <translation>Ersetzt nur im ausgewählten Treffer.</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>Alle ersetzen</translation>
+    </message>
+    <message>
+        <source>Replaces in all editable blocks, in one undo step.</source>
+        <translation>Ersetzt in allen bearbeitbaren Blöcken, in einem Rückgängig-Schritt.</translation>
+    </message>
+    <message>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
@@ -647,6 +683,14 @@
     <message>
         <source>In a locked block; it cannot be opened.</source>
         <translation>In einem gesperrten Block; er lässt sich nicht öffnen.</translation>
+    </message>
+    <message>
+        <source>The replacement was refused.</source>
+        <translation>Das Ersetzen wurde abgelehnt.</translation>
+    </message>
+    <message>
+        <source>Nothing to replace.</source>
+        <translation>Nichts zu ersetzen.</translation>
     </message>
 </context>
 <context>
@@ -2448,6 +2492,69 @@
     <message>
         <source>(not saved yet)</source>
         <translation>(noch nicht gespeichert)</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::RenumberDialog</name>
+    <message>
+        <source>The renumbering was refused.</source>
+        <translation>Das Neunummerieren wurde abgelehnt.</translation>
+    </message>
+    <message>
+        <source>Renumber Devices</source>
+        <translation>Betriebsmittel neu nummerieren</translation>
+    </message>
+    <message>
+        <source>Current sheet (%1)</source>
+        <translation>Aktuelles Blatt (%1)</translation>
+    </message>
+    <message>
+        <source>Current sheet</source>
+        <translation>Aktuelles Blatt</translation>
+    </message>
+    <message>
+        <source>Whole block (%1)</source>
+        <translation>Ganzer Block (%1)</translation>
+    </message>
+    <message>
+        <source>Whole block</source>
+        <translation>Ganzer Block</translation>
+    </message>
+    <message>
+        <source>Scope:</source>
+        <translation>Bereich:</translation>
+    </message>
+    <message>
+        <source>All letter codes, or e.g. Q, K</source>
+        <translation>Alle Kennbuchstaben, oder z. B. Q, K</translation>
+    </message>
+    <message>
+        <source>Letter codes:</source>
+        <translation>Kennbuchstaben:</translation>
+    </message>
+    <message>
+        <source>Start number:</source>
+        <translation>Startnummer:</translation>
+    </message>
+    <message>
+        <source>Tags that change:</source>
+        <translation>Geänderte BMK:</translation>
+    </message>
+    <message>
+        <source>Renumber</source>
+        <translation>Neu nummerieren</translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>Nothing to renumber.</source>
+        <translation>Nichts neu zu nummerieren.</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Betriebsmittel</translation>
     </message>
 </context>
 <context>
@@ -4293,6 +4400,14 @@
     <message>
         <source>Edit Symbol</source>
         <translation>Symbol bearbeiten</translation>
+    </message>
+    <message>
+        <source>Renumbers the device tags of the current sheet or block in reading order, with a preview; one undo step.</source>
+        <translation>Nummeriert die Betriebsmittelkennzeichen (BMK) des aktuellen Blatts oder Blocks in Leserichtung neu, mit Vorschau; ein Rückgängig-Schritt.</translation>
+    </message>
+    <message>
+        <source>Renumber</source>
+        <translation>Neu nummerieren</translation>
     </message>
 </context>
 <context>

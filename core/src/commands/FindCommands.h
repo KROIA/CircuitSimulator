@@ -25,7 +25,8 @@ namespace CircuitSimulator
 	// sheets cannot be opened; hits inside it are listed all the same). `paths` lists where the block is shown, from
 	// the root in walk order (instancePathsOf): `path` the instance ids, `text` the short form (instancePathText; empty
 	// for the root, which has the one empty path). A block the root does not reach has no paths.
-	//   edit.replace {find, replace, scopes?, caseSensitive?, wholeWord?} -> [{kind, text, definition, sheet, element}]
+	//   edit.replace {find, replace, scopes?, caseSensitive?, wholeWord?, element?, definition?}
+//     -> [{kind, text, definition, sheet, element}]
 	// Replaces every match of `find` (not empty; case-insensitive unless caseSensitive; with wholeWord a match has no
 	// letter, digit or underscore right before or after it) by `replace` (one line, may be empty) in one undo step,
 	// in every block query.find searches except library (read-only) and locked ones. `scopes` (comma-separated, default
@@ -33,6 +34,10 @@ namespace CircuitSimulator
 	// shapes of the sheets' graphics (also inside groups). The result lists what changed: kind tag (element the device,
 	// sheet the one of its first part, 0 without parts), label or text (element the label or graphic), `text` the new
 	// tag, name or first text. A new tag off the IEC 81346-2 scheme adds the note edit.unusualTag (DeviceCommands.h).
+	// With `element` (T-117, the find bar's Replace) only that element of block `definition` (default the current
+	// block) changes, within the scopes: an instance (its device's tag; query.find's `element` of a tag hit), a label or a
+	// graphic; command.badArgument (definition | element) for an unknown or library block or an id it lacks, edit.locked
+	// (block id, English name) for a locked block.
 	// Refused, nothing changed: command.badArgument (edit.replace, find | replace | scopes) for an empty find, a
 	// replace with a line break, an unknown scope, or a tag that would become empty; edit.duplicateTag (the tag) when
 	// a new tag equals another tag of its block (ignoring case); edit.badLabelName when a label name would become empty.
