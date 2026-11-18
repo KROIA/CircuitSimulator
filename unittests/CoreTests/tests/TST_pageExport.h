@@ -334,6 +334,7 @@ private:
 		options.exportPdf = dir.filePath("nested.pdf");
 		options.exportSvg = dir.filePath("nested.svg");
 		options.exportPng = dir.filePath("nested.png");
+		options.reports = false;	// --no-reports: the sheets only (the report pages: TST_reportPages)
 		int exitCode = -1;
 		const QString output = cliOutput(options, exitCode);
 		TEST_ASSERT_M(exitCode == 0 && output.contains("export pdf 3 pages") && output.contains("export svg 3 pages") && output.contains("export png 3 pages")

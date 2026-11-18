@@ -3884,8 +3884,8 @@
         <translation>Öffnet die Projekteigenschaften: Titel, Zeichnungsnummer, Firma, Kunde, Anlage, Ort, Autor, Geprüft, Revision und eigene Schriftfeld-Felder; OK führt project.setProperties aus (ein Rückgängig-Schritt).</translation>
     </message>
     <message>
-        <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document or the shown one.</source>
-        <translation>Schreibt die Blätter als PDF-Datei im Maßstab 1:1 auf Papier, mit Rahmen und Schriftfeld: alle Blätter des Dokuments oder das angezeigte.</translation>
+        <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document, then the BOM and wire list pages, or the shown sheet.</source>
+        <translation>Schreibt die Blätter als PDF-Datei im Maßstab 1:1 auf Papier, mit Rahmen und Schriftfeld: alle Blätter des Dokuments, danach die Seiten der Stückliste und der Verbindungsliste, oder das angezeigte Blatt.</translation>
     </message>
     <message>
         <source>Export PDF</source>

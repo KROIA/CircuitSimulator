@@ -1,12 +1,14 @@
 // @file Reports.h
 // @brief Report data (T-105, H1, D-045 Q8): the bill of materials (BOM) and the wire list of a project, derived from
-// the model, never stored. ReportWriter (file/) writes them as CSV or XLSX; the PDF report pages come later (T-112).
+// the model, never stored. ReportWriter (file/) writes them as CSV or XLSX; ReportPages (render/) draws them as
+// table pages of the PDF (T-112).
 #pragma once
 
 #include "CircuitSimulator_base.h"
 #include "model/Project.h"
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 #include <vector>
 
 namespace CircuitSimulator
@@ -59,6 +61,20 @@ namespace CircuitSimulator
 	// terminal designation, else the pin's name); a port reads its port name; another pin without a device reads
 	// "<part name>:<pin>".
 	CIRCUIT_SIMULATOR_API std::vector<WireListEntry> wireList(const Project& project, const QString& language = QStringLiteral("en"));
+
+	// A report as a table. A cell is a QString or an int (a number in XLSX).
+	struct ReportTable
+	{
+		QString name;			// the XLSX sheet name: "BOM", "Wire list" (translated, context CircuitSimulator::Reports)
+		QStringList headers;	// column titles (translated)
+		std::vector<QVariantList> rows;
+	};
+
+	// The report tables (T-105; here since T-112, so the report pages in render/ show the columns of the CSV and XLSX
+	// files). BOM columns: Quantity, Device tags (joined by ", "), Part, Manufacturer, Order number, Description.
+	CIRCUIT_SIMULATOR_API ReportTable bomTable(const std::vector<BomEntry>& entries);
+	// Wire list columns: Block, Net, From, From location, To, To location.
+	CIRCUIT_SIMULATOR_API ReportTable wireListTable(const std::vector<WireListEntry>& entries);
 
 	// Natural order of two texts: digit runs compare by value ("K2" < "K10"), the rest case-insensitively, then
 	// exactly, so the order is total and deterministic.

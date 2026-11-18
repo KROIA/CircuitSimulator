@@ -1,9 +1,10 @@
 // @file Reports.cpp
-// @brief billOfMaterials, wireList and naturalLess (T-105).
+// @brief billOfMaterials, wireList, the report tables and naturalLess (T-105).
 #include "model/Reports.h"
 #include "model/Designation.h"
 #include "model/Keys.h"
 #include "model/SheetFormat.h"
+#include <QCoreApplication>
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -13,6 +14,11 @@ namespace CircuitSimulator
 {
 	namespace
 	{
+		QString reportText(const char* text)
+		{
+			return QCoreApplication::translate("CircuitSimulator::Reports", text);
+		}
+
 		// The instances of a block with their sheet, in id order (the order the compiler and the instance paths walk).
 		std::vector<std::pair<const Instance*, const Sheet*>> instancesById(const Definition& block)
 		{
@@ -165,6 +171,37 @@ namespace CircuitSimulator
 					entries.push_back({ blockName, netName, ends[k - 1].text, ends[k - 1].location, ends[k].text, ends[k].location });
 			}
 		}
+	}
+
+	ReportTable bomTable(const std::vector<BomEntry>& entries)
+	{
+		ReportTable table;
+		table.name = reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "BOM"));
+		table.headers = QStringList{ reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Quantity")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Device tags")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Part")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Manufacturer")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Order number")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Description")) };
+		for (const BomEntry& entry : entries)
+			table.rows.push_back(QVariantList{ entry.quantity, entry.tags.join(QStringLiteral(", ")), entry.part, entry.manufacturer, entry.orderNumber,
+											   entry.description });
+		return table;
+	}
+
+	ReportTable wireListTable(const std::vector<WireListEntry>& entries)
+	{
+		ReportTable table;
+		table.name = reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Wire list"));
+		table.headers = QStringList{ reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Block")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Net")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "From")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "From location")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "To")),
+									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "To location")) };
+		for (const WireListEntry& entry : entries)
+			table.rows.push_back(QVariantList{ entry.block, entry.net, entry.from, entry.fromLocation, entry.to, entry.toLocation });
+		return table;
 	}
 
 	bool naturalLess(const QString& a, const QString& b)

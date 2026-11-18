@@ -60,12 +60,14 @@ private:
 		TEST_ASSERT(suggestion.endsWith(".pdf"));
 		TEST_COMPARE(QDir(dir.path()).entryList(QDir::Files).size(), qsizetype(0));
 
-		// PDF: the whole document (3 pages); SVG and PNG: the shown sheet only.
+		// PDF: the whole document (3 sheets, then the BOM and wire list pages, T-112); SVG and PNG: the shown sheet only.
 		answer = dir.filePath("nested.pdf");
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("file.exportPdf"))));
 		QFile pdf(answer);
 		TEST_ASSERT(pdf.open(QIODevice::ReadOnly));
-		TEST_COMPARE(QString::fromLatin1(pdf.readAll()).count(QRegularExpression(QStringLiteral("/Type\\s*/Page(?![a-zA-Z])"))), qsizetype(3));
+		const qsizetype reportPageCount = qsizetype(reportPages(window.session().context().project).size());
+		TEST_ASSERT(reportPageCount >= 2);
+		TEST_COMPARE(QString::fromLatin1(pdf.readAll()).count(QRegularExpression(QStringLiteral("/Type\\s*/Page(?![a-zA-Z])"))), 3 + reportPageCount);
 		answer = dir.filePath("main.svg");
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("file.exportSvg"))));
 		TEST_ASSERT(QFile::exists(answer) && !QFile::exists(dir.filePath("main-1.svg")));

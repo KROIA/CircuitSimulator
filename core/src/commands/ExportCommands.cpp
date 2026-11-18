@@ -1,8 +1,9 @@
 // @file ExportCommands.cpp
-// @brief file.exportPdf, file.exportSvg and file.exportPng (T-110).
+// @brief file.exportPdf, file.exportSvg and file.exportPng (T-110), with the report pages (T-112).
 #include "ExportCommands.h"
 #include "file/SafeWrite.h"
 #include "render/PageRenderer.h"
+#include "render/ReportPages.h"
 #include <QBuffer>
 #include <QDir>
 #include <QFileInfo>
@@ -92,7 +93,10 @@ namespace CircuitSimulator
 
 			const Project& project = context.project;
 			const QString language = languageOf(args);
-			const std::vector<DocumentPage> document = documentPages(project, language);
+			// The report pages (T-112) are part of the document by default in every format: `scope: all` exports them,
+			// and the footer of a single sheet counts them, so it matches the PDF.
+			const bool reports = args.value(QStringLiteral("reports"), true).toBool();
+			const std::vector<DocumentPage> document = documentPages(project, language, reports);
 			std::vector<DocumentPage> pages;
 			std::vector<int> numbers;	// 1-based page numbers in the document; 0 = none
 			int count = int(document.size());
@@ -142,7 +146,7 @@ namespace CircuitSimulator
 					{
 						const Definition* block = project.definition(page.block);
 						const Sheet* sheet = block ? block->sheet(page.sheet) : nullptr;
-						const QString name = sheet ? sheet->name : QString();
+						const QString name = page.report ? page.report->name : sheet ? sheet->name : QString();
 						bytes = renderPageSvg(project, page, name.isEmpty() || title.isEmpty() ? title + name : title + QStringLiteral(" - ") + name, number, total,
 											  language);
 					}
@@ -173,6 +177,12 @@ namespace CircuitSimulator
 					 QStringLiteral("all (every sheet of the document) or sheet (the shown sheet); default %1").arg(defaultScope) };
 		}
 
+		ArgumentInfo reportsArgument()
+		{
+			return { QStringLiteral("reports"), Type::Bool, false,
+					 QStringLiteral("include the BOM and wire list pages after the sheets (exported with scope all, counted in the page footers); default true") };
+		}
+
 		ArgumentInfo languageArgument()
 		{
 			return { QStringLiteral("language"), Type::Text, false, QStringLiteral("language of block names and the title block, e.g. de; default en") };
@@ -182,21 +192,22 @@ namespace CircuitSimulator
 	void addExportCommands(CommandRegistry& registry)
 	{
 		registry.add({ QStringLiteral("file.exportPdf"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document or the shown one.")),
-					   { fileArgument(QStringLiteral("pdf")), scopeArgument(QStringLiteral("all")), languageArgument() },
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document, then the BOM and wire list pages, or the shown sheet.")),
+					   { fileArgument(QStringLiteral("pdf")), scopeArgument(QStringLiteral("all")), reportsArgument(), languageArgument() },
 					   kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Export PDF")), {}, QStringLiteral(":/icons/commands/file.exportPdf.svg") },
 					 projectOpen, [](CommandContext& context, const Args& args) { return exportPages(context, args, QStringLiteral("file.exportPdf"), Format::Pdf); });
 
 		registry.add({ QStringLiteral("file.exportSvg"),
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Writes the shown sheet (or every sheet, one file each) as an SVG drawing on its paper.")),
-					   { fileArgument(QStringLiteral("svg")), scopeArgument(QStringLiteral("sheet")), languageArgument() },
+					   { fileArgument(QStringLiteral("svg")), scopeArgument(QStringLiteral("sheet")), reportsArgument(), languageArgument() },
 					   kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Export SVG")), {}, QStringLiteral(":/icons/commands/file.exportSvg.svg") },
 					 projectOpen, [](CommandContext& context, const Args& args) { return exportPages(context, args, QStringLiteral("file.exportSvg"), Format::Svg); });
 
 		registry.add({ QStringLiteral("file.exportPng"),
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Writes the shown sheet (or every sheet, one file each) as a PNG image of its paper.")),
 					   { fileArgument(QStringLiteral("png")), scopeArgument(QStringLiteral("sheet")),
-						 { QStringLiteral("dpi"), Type::Number, false, QStringLiteral("resolution in dots per inch, 10 to 1200; default 150") }, languageArgument() },
+						 { QStringLiteral("dpi"), Type::Number, false, QStringLiteral("resolution in dots per inch, 10 to 1200; default 150") }, reportsArgument(),
+						 languageArgument() },
 					   kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Export PNG")), {}, QStringLiteral(":/icons/commands/file.exportPng.svg") },
 					 projectOpen, [](CommandContext& context, const Args& args) { return exportPages(context, args, QStringLiteral("file.exportPng"), Format::Png); });
 	}

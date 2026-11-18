@@ -1,8 +1,7 @@
 // @file ReportWriter.cpp
-// @brief BOM and wire-list tables, CSV and XLSX writing (T-105).
+// @brief CSV and XLSX writing of the report tables (T-105).
 #include "file/ReportWriter.h"
 #include "file/SafeWrite.h"
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -22,11 +21,6 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		QString reportText(const char* text)
-		{
-			return QCoreApplication::translate("CircuitSimulator::Reports", text);
-		}
-
 		Diagnostic writeFailed(const QString& path, const QString& reason)
 		{
 			Diagnostic error;
@@ -53,37 +47,6 @@ namespace CircuitSimulator
 			bytes += texts.join(QLatin1Char(';')).toUtf8();
 			bytes += "\r\n";
 		}
-	}
-
-	ReportTable bomTable(const std::vector<BomEntry>& entries)
-	{
-		ReportTable table;
-		table.name = reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "BOM"));
-		table.headers = QStringList{ reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Quantity")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Device tags")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Part")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Manufacturer")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Order number")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Description")) };
-		for (const BomEntry& entry : entries)
-			table.rows.push_back(QVariantList{ entry.quantity, entry.tags.join(QStringLiteral(", ")), entry.part, entry.manufacturer, entry.orderNumber,
-											   entry.description });
-		return table;
-	}
-
-	ReportTable wireListTable(const std::vector<WireListEntry>& entries)
-	{
-		ReportTable table;
-		table.name = reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Wire list"));
-		table.headers = QStringList{ reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Block")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "Net")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "From")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "From location")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "To")),
-									 reportText(QT_TRANSLATE_NOOP("CircuitSimulator::Reports", "To location")) };
-		for (const WireListEntry& entry : entries)
-			table.rows.push_back(QVariantList{ entry.block, entry.net, entry.from, entry.fromLocation, entry.to, entry.toLocation });
-		return table;
 	}
 
 	QByteArray reportCsv(const ReportTable& table)

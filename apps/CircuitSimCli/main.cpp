@@ -398,6 +398,7 @@ int main(int argc, char* argv[])
 	options.exportPdf = value(arguments, "export-pdf");
 	options.exportSvg = value(arguments, "export-svg");
 	options.exportPng = value(arguments, "export-png");
+	options.reports = !arguments.hasArgument("no-reports");	// T-112: the BOM and wire list pages by default (--reports states it)
 	const int rungs = value(arguments, "generate").toInt();
 	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
@@ -407,7 +408,7 @@ int main(int argc, char* argv[])
 	{
 		std::cerr << "Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
-					 "       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>]\n"
+					 "       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
 					 "       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance]) [--frames <n>] [--image <png>] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"

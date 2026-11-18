@@ -70,3 +70,4 @@
 #include "tests/TST_renumberReplace.h"
 #include "tests/TST_pageExport.h"
 #include "tests/TST_docSlice.h"
+#include "tests/TST_reportPages.h"

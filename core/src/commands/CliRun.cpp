@@ -111,7 +111,9 @@ namespace CircuitSimulator
 			{
 				if (entry.file.isEmpty() || !passed)
 					continue;
-				const CommandResult exported = run(QString::fromLatin1(entry.command), { { QStringLiteral("file"), entry.file }, { QStringLiteral("scope"), QStringLiteral("all") } });
+				const CommandResult exported = run(QString::fromLatin1(entry.command), { { QStringLiteral("file"), entry.file },
+																						 { QStringLiteral("scope"), QStringLiteral("all") },
+																						 { QStringLiteral("reports"), options.reports } });
 				const QVariantMap data = exported.data.toMap();
 				if (exported.ok)
 					out << "export " << entry.kind << ' ' << data.value(QStringLiteral("pages")).toInt() << " pages "

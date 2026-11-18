@@ -25,6 +25,7 @@ namespace CircuitSimulator
 		QString exportPdf;
 		QString exportSvg;
 		QString exportPng;
+		bool reports = true;	// the page exports end with the BOM and wire list pages (T-112; `reports` of the commands)
 	};
 
 	// Stimulus file (JSON; also the format a recording is saved in):

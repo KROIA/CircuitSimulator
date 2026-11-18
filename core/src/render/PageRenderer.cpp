@@ -1,9 +1,11 @@
 // @file PageRenderer.cpp
-// @brief Document pages: sheetPage, documentPages, paintPage, renderPages and the PDF, PNG and SVG outputs (T-110).
+// @brief Document pages: sheetPage, documentPages, paintPage, renderPages and the PDF, PNG and SVG outputs (T-110);
+// the report pages appended (T-112).
 #include "render/PageRenderer.h"
 #include "CircuitSimulator_info.h"
 #include "model/SheetFormat.h"
 #include "render/HitTest.h"
+#include "render/ReportPages.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
 #include <QBuffer>
@@ -19,6 +21,7 @@
 #include <QSvgGenerator>
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace CircuitSimulator
 {
@@ -106,7 +109,7 @@ namespace CircuitSimulator
 		return page;
 	}
 
-	std::vector<DocumentPage> documentPages(const Project& project, const QString& language)
+	std::vector<DocumentPage> documentPages(const Project& project, const QString& language, bool reports)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		std::vector<DocumentPage> pages;
@@ -132,6 +135,11 @@ namespace CircuitSimulator
 				if (sheet.kind == Sheet::Kind::Schematic)
 					pages.push_back(sheetPage(project, block->id(), sheet.id()));
 		}
+		if (reports)
+		{
+			std::vector<DocumentPage> report = reportPages(project, language);
+			pages.insert(pages.end(), std::make_move_iterator(report.begin()), std::make_move_iterator(report.end()));
+		}
 		return pages;
 	}
 
@@ -147,7 +155,9 @@ namespace CircuitSimulator
 		painter.scale(pixelsPerMm, pixelsPerMm);
 		painter.fillRect(paper, theme.bg);
 		const Definition* block = blockOf(project, page.block);
-		if (block && page.sheet != 0 && !page.area.isEmpty())
+		if (page.report)
+			paintReportPage(painter, project, page, language);
+		else if (block && page.sheet != 0 && !page.area.isEmpty())
 		{
 			painter.save();
 			painter.translate(page.originMm);

@@ -3884,7 +3884,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document or the shown one.</source>
+        <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document, then the BOM and wire list pages, or the shown sheet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

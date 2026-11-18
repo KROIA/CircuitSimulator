@@ -1,7 +1,7 @@
 // @file PageRenderer.h
 // @brief Document pages (T-110; 05-editor-architecture section 7, A15, D-045 Q4/Q5): the sheets of a project as paper
-// pages, drawn at 1:1 on paper in the print theme through SheetRenderer, onto a paged device (PDF, later the
-// printer), into an image (PNG) or as SVG.
+// pages, drawn at 1:1 on paper in the print theme through SheetRenderer, then the report pages (T-112, ReportPages.h),
+// onto a paged device (PDF, later the printer), into an image (PNG) or as SVG.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -13,6 +13,7 @@
 #include <QSizeF>
 #include <QString>
 #include <QUuid>
+#include <memory>
 #include <vector>
 
 class QPagedPaintDevice;
@@ -20,7 +21,9 @@ class QPainter;
 
 namespace CircuitSimulator
 {
-	// One page: one sheet on its paper.
+	struct ReportLayout;	// render/ReportPages.h
+
+	// One page: one sheet on its paper, or one page of a report (T-112).
 	struct DocumentPage
 	{
 		QUuid block;
@@ -30,6 +33,8 @@ namespace CircuitSimulator
 		QPointF originMm;		// where area's top-left corner lies on the page, mm from the page's top-left corner
 		double mmPerGrid = 2.5;	// the scale: the project's gridMm on a sheet with a format (1:1), less when fitted
 		bool pageMode = false;	// paper, frame and title block of the sheet's format (SheetRenderer::setPageMode)
+		std::shared_ptr<const ReportLayout> report;	// a report page (T-112): its report's table; block and sheet are empty
+		int reportPage = 0;		// a report page: its number within the report, 0-based
 	};
 
 	// The page of one sheet. A sheet with a format (sheetLayout() has paper) is its paper at 1:1: area = the paper,
@@ -43,12 +48,13 @@ namespace CircuitSimulator
 	// The pages of the whole document (D-045 Q5): the root's sheets, then each block definition placed below the root
 	// (directly or nested) once, in the Project panel's order (by name in `language`, numeric and case-insensitive),
 	// each with its sheets in order. A locked block is left out (only its symbol shows, where it is placed); so are
-	// sheets that are not schematics. Report pages follow in T-112.
-	CIRCUIT_SIMULATOR_API std::vector<DocumentPage> documentPages(const Project& project, const QString& language = QString());
+	// sheets that are not schematics. With `reports` the report pages follow (reportPages(): BOM, then wire list; T-112).
+	CIRCUIT_SIMULATOR_API std::vector<DocumentPage> documentPages(const Project& project, const QString& language = QString(),
+																	bool reports = false);
 
 	// Draws `page` with the painter mapping 1 mm to `pixelsPerMm` device units from the page's top-left corner: a white
 	// page, the sheet in the print theme (texts in `language`, edit mode: no simulation, no selection), clipped to the
-	// page, and with `pageCount` > 0 the footer "Page n of N" (translated, context CircuitSimulator::PageRenderer),
+	// page, or the report page (paintReportPage()), and with `pageCount` > 0 the footer "Page n of N" (translated, context CircuitSimulator::PageRenderer),
 	// 2.5 mm high, right-aligned 10 mm from the right edge and 2 mm above the bottom edge (in the frame's margin, right
 	// of the zone labels). The painter's state is restored.
 	CIRCUIT_SIMULATOR_API void paintPage(QPainter& painter, const Project& project, const DocumentPage& page, double pixelsPerMm,
