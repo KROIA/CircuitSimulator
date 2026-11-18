@@ -31,7 +31,8 @@ namespace CircuitSimulator
 		};
 
 		// A grid point of a sheet where pins or wire points sit. Nodes are points, not nets: the wire segments
-		// between them are elements (03 section 3), as in the web app's buildTopo().
+		// between them are elements (03 section 3), as in the web app's buildTopo(). The engine solves one node per
+		// net (ideal wires, D-053) and gives every point its net's potential.
 		// On a bus net (T-080) every point has one node per member of the bus type, `member` 0, 1, ... in member
 		// order; member 0 keeps the point's place in the numbering, the others follow the block's point nodes.
 		struct Node
@@ -63,7 +64,7 @@ namespace CircuitSimulator
 			int b = 0;					// node at `to`
 			QPoint from;
 			QPoint to;
-			double share = 1;			// part of the drawn segment's wire resistance (its length share), so a split keeps the total
+			double share = 1;			// its length share of the drawn segment: weight 1 / share in the current split, so a split keeps the total
 			int member = 0;				// on a bus net: one segment per member (between that member's nodes); else 0
 		};
 

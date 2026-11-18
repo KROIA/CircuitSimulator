@@ -295,8 +295,9 @@ private:
 		TEST_ASSERT(single.frame()->log.empty() && single.frame()->active.empty());
 	}
 
-	// A 230/24 V secondary shorted through 10 wire segments (0.1 ohm): 240 A on the secondary, only 25 A on the
-	// primary, so the mains stay on and the transformer itself trips after the default 10 ms.
+	// A 230/24 V secondary shorted through 10 wire segments: the ideal wires loop the secondary, so it draws through
+	// its fault resistance (0.1 ohm, D-053): 240 A on the secondary, only 25 A on the primary, so the mains stay on
+	// and the transformer itself trips after the default 10 ms.
 	// tr1 and tr3 declare no `tripDelay` by design (T-027): the web app's transformer never trips (only voltage
 	// sources and earth ties are checked against I_SHORT, latched at once), so there is no reference for a delay.
 	TEST_FUNCTION(shortedSecondaryTrips)

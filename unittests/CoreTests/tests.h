@@ -26,6 +26,7 @@
 #include "tests/TST_fileCommands.h"
 #include "tests/TST_formula.h"
 #include "tests/TST_fragment.h"
+#include "tests/TST_idealWires.h"
 #include "tests/TST_includeRule.h"
 #include "tests/TST_library.h"
 #include "tests/TST_libraryCommands.h"

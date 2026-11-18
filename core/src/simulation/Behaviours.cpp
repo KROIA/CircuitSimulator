@@ -67,7 +67,7 @@ namespace CircuitSimulator
 		// A resistance of rated voltage^2 / power between pins 0 and 1 (lamp, DC motor, coil).
 		double ratedResistance(double rated, double power)
 		{
-			return std::max(rated * rated / power, ElectricalNetwork::wireResistance);
+			return std::max(rated * rated / power, ElectricalNetwork::minimumResistance);
 		}
 
 		// Over-current protection of a source or a transformer secondary (D3): a current above `shortCircuitLimit` for

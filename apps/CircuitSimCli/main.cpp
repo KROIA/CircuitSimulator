@@ -121,7 +121,7 @@ namespace
 		const RuntimeModel& model = *compiled.model;
 		out << "circuit " << name << '\n'
 			<< "  components " << model.components.size() << ", nodes " << model.nodes.size() << ", solver nodes "
-			<< frame->electrical->nodes.size() << ", segments " << model.segments.size() << ", elements "
+			<< frame->electrical->solverNodes << ", segments " << model.segments.size() << ", elements "
 			<< frame->electrical->currents.size() << ", compile findings " << compiled.diagnostics.size() << '\n'
 			<< "  check          " << prefix << "K1.output after " << prefix << "S1 " << (latched ? valueText(*latched) : QStringLiteral("nothing")) << '\n'
 			<< "  compile        " << compileMs << " ms\n"

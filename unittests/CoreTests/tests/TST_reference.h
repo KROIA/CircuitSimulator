@@ -250,7 +250,8 @@ private:
 		for (const char* pin : { "H1.X1", "H1.X2", "G1.L+", "G1.M", "H1.X1.i" })
 		{
 			const double change = number(withStub, stub, pin) - number(reference, base, pin);
-			// The pieces of a split segment share its wire resistance (I-003), so the junction changes nothing.
+			// Wires are ideal (D-053; before: the pieces of a split segment shared its resistance, I-003), so the
+			// junction changes nothing.
 			TEST_ASSERT_M(std::abs(change) < 1e-6, std::string(pin) + " changed by " + std::to_string(change));
 		}
 		TEST_ASSERT(flag(withStub, stub, "H1.on"));
@@ -264,7 +265,7 @@ private:
 		Simulation joined(compiled(junctions));
 		joined.advance(0.005);
 		TEST_ASSERT(flag(joined, junctions, "H2.on"));
-		TEST_COMPARE_F(across(joined, junctions, "H2.X1", "H2.X2"), 24.0, 0.05);	// less the drop on 8 wire segments
+		TEST_COMPARE_F(across(joined, junctions, "H2.X1", "H2.X2"), 24.0, 0.05);	// ideal wires: no drop on the 8 wire segments
 		TEST_ASSERT(!flag(joined, junctions, "H3.on"));
 		TEST_ASSERT_M(across(joined, junctions, "H3.X1", "H3.X2") < 0.1, std::to_string(across(joined, junctions, "H3.X1", "H3.X2")));
 		TEST_COMPARE_F(number(joined, junctions, "H3.X1.i"), 0.0, 1e-6);

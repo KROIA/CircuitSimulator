@@ -54,7 +54,7 @@ private:
 		TEST_ASSERT(pin.pin != 0);
 		TEST_ASSERT(pin.potential.has_value() && pin.current.has_value());
 		if (pin.potential && rail.potential)
-			TEST_COMPARE_F(pin.potential->dc, rail.potential->dc, 0.1);	// the same net, up to the wire resistance
+			TEST_COMPARE_F(pin.potential->dc, rail.potential->dc, 1e-9);	// the same net: ideal wires (D-053)
 		if (pin.current)
 			TEST_ASSERT(std::abs(pin.current->dc) > 1e-3);
 
