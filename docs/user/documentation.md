@@ -1,0 +1,245 @@
+# Documenting a project
+
+CircuitSim draws your circuit as a real schematic document: sheets on paper with a frame and a title block, device tags after IEC 81346, net labels and page references between sheets, contact mirrors under the coils, and a bill of materials and a wire list. You can print the document or export it as PDF, SVG or PNG.
+
+To see a finished example, open **File → Examples → Star-delta (documentation)** (see [The documentation example](#the-documentation-example)).
+
+## Sheets and pages
+
+### Sheet format
+
+Every sheet has a **sheet format**: a paper size with a frame and a title block, or **None**.
+
+- **None**: an endless sheet without paper or frame, as in older projects.
+- **A4, A3, A2, A1, A0**, each in portrait or landscape.
+
+New projects and new sheets start as **A3 landscape**. To change the format of new sheets, open **File → Settings → Project Settings**, tab **General**, **Sheet format of new sheets**.
+
+To change the format of the sheet you are on, use either of these:
+- **Insert → Sheet → Sheet format**: a dropdown next to **New Sheet**.
+- The **Properties** panel with nothing selected: **Sheet format**.
+
+Each change is one undo step.
+
+### Paper, frame and title block
+
+A sheet with a format is drawn on its paper. The area around the paper is the desk, in a darker colour. The grid is shown only on the paper.
+
+- **Frame:** the drawing area is split into 10 columns (1 to 10) and 6 rows (A to F). The numbers and letters are written in the margin around the frame. The columns are used in cross-references (see [Page references and cross-references](#page-references-and-cross-references)).
+- **Title block:** in the bottom right corner of the frame. It is filled in automatically:
+  - left: company, customer, plant and location;
+  - middle: the title, the block, the sheet name and the sheet's function and mounting location;
+  - right: drawing number, revision, date, author, checked by, and the sheet number as "n / m".
+
+Anything you draw outside the frame is reported in the Messages panel as "Lies outside the frame of sheet ...".
+
+**View → Zoom → Fit Page** (Shift+F) zooms to the whole paper. **Fit** (F) zooms to the drawn content.
+
+### Sheet properties
+
+Click an empty part of the sheet so that nothing is selected. The **Properties** panel then shows the sheet:
+
+| Field | Meaning |
+|---|---|
+| Name | the sheet name, also shown in the title block and on the sheet tab |
+| Sheet format | the paper size, see above |
+| Frame | the frame that goes with the format (read-only) |
+| Function (=) | the function aspect of the sheet, for example `SD1` |
+| Mounting location (+) | the location aspect of the sheet, for example `CAB1` |
+| Custom field | adds your own field to the sheet |
+
+The devices on a sheet take its function and mounting location unless you give them their own.
+
+Below the sheet, the section **Project** shows the title block fields of the whole project, with the buttons **Project Properties...** and **Project Settings...**.
+
+### Project properties
+
+**File → Settings → Project Properties** opens the fields that fill the title block on every sheet: Title, Drawing number, Revision, Company, Customer, Plant, Location, Author and Checked by. The date is the date the project was last saved. Under **Custom title-block fields**, **Add Field** and **Remove Field** edit your own fields. Custom fields are saved with the project, but the title block does not show them yet.
+
+### Drawing on a sheet
+
+**Insert → Drawing** has Line, Polyline, Rectangle, Circle, Arc, Text and Image. These shapes are only drawings: they have no electrical meaning. Use them for notes, boxes around a group of parts or a company logo. Double-click a text (or select it and press F2) to change it.
+
+## Net labels and potentials
+
+The ribbon group **Insert → Labels** has three kinds of labels. Each label has a name, and its point connects like a pin: a wire end, a corner or a point on a wire there is connected to it.
+
+| Label | Look | Connects |
+|---|---|---|
+| **Net Label** | name with a line under it | to every label with the same name on all sheets of the same block |
+| **Page Reference** | name in a flag with an arrow tip | like a net label; also shows where its partners are (see below) |
+| **Potential** | a short bar with the name next to it | like a net label, and also to the same potential in every block of the project, for example PE or N |
+
+To place a label:
+1. Click **Net Label**, **Page Reference** or **Potential**.
+2. Click a wire or a pin.
+3. Type the name and press Enter. The list suggests PE, N, L1, L2, L3 and the names already used in the project.
+
+Press **R** to turn the label before you place it. Esc or a right-click returns to the Select tool.
+
+To change a label later:
+- Double-click it, or select it and press F2, to edit its name in place.
+- In the Properties panel, select a label to change its name, its **Kind** (net label, page reference, potential) and its **Rotation**.
+
+The names are case-sensitive: `L+` and `l+` are two different nets. Potentials join only within the same domain, so an electrical PE and a pneumatic PE stay apart.
+
+The circuit check (**Simulation → Check**) reports labels that may be a mistake:
+- a label with no wire or pin at its point;
+- a net label whose name appears only once (information only);
+- a page reference without a partner of the same name;
+- one net with two different names, because the names were joined by a wire.
+
+## Page references and cross-references
+
+A document with several sheets needs to show where things continue. CircuitSim writes these cross-references for you and keeps them up to date when you move parts or add sheets.
+
+A location is written as **sheet.column**: `2.4` means sheet 2, column 4 of the frame. The sheet number counts the sheets of the block, starting at 1. On a sheet without a format, the columns are 16 grid units wide.
+
+### Page references
+
+Use a pair of page references with the same name where a wire leaves one sheet and continues on another, for example `L+` on the Power sheet and `L+` on the Control sheet. Next to each flag, CircuitSim writes where its partners are, for example `/2.1`.
+
+### Contact mirror
+
+Under every coil that switches contacts, CircuitSim draws a **contact mirror**: a small table of all contacts of that device.
+- There is one column per contact kind: main contacts, normally open (NO) and normally closed (NC). A contact symbol heads each column.
+- There is one row per contact: its location and its terminals, for example `1.5 13-14` (sheet 1, column 5, terminals 13 and 14).
+
+Next to every contact, CircuitSim writes where its coil is, for example `/1.3`.
+
+### Jumping to the other end
+
+Double-click a row of a contact mirror, a `/1.3` text next to a contact, or a partner location next to a page reference: the view jumps there and highlights the target. **Back** (Alt+Left, or the mouse's Back button) returns. This works while editing and while the simulation runs.
+
+In the **Project** panel, **Devices** lists each device with all its parts and their sheet.column. Double-click a part to jump to it.
+
+### Hiding or moving a cross-reference
+
+Select a coil or a contact. The Properties panel has a section **Contact mirror** (for a coil) or **Cross-reference** (for a contact):
+- **Hidden** hides the mirror or the text.
+- **Offset (grid)** moves it away from the symbol.
+
+## Device tags
+
+Every device has a **tag** (BMK), for example `Q1`. A coil and its contacts share one tag, wherever they are drawn.
+
+### Tag letters
+
+New parts from the library get tag letters after IEC 81346-2: a contactor coil is **Q**, a timer relay **K**, a lamp **P**, a motor **M**. Tags that do not follow the scheme (one to three letters without I and O, then a number) are allowed. When you type one, CircuitSim shows a note, but it keeps the tag.
+
+### How tags are shown
+
+On the sheet, tags are shown with the prefix sign: `-Q1`. A device can also show its function and mounting location, for example `=SD1+CAB1-Q1`. **File → Settings → Project Settings**, tab **General**, sets this:
+- **Show tags with the prefix sign (-Q1)**;
+- **Function and location in tags**: **Where they differ from the sheet's** (default), **Always** or **Never**.
+
+### Device data
+
+Select a part that belongs to a device. The **Device** section of the Properties panel shows:
+- **Designation**: the tag as it is drawn;
+- **Function (=)** and **Mounting location (+)**: leave them empty to use the sheet's. For example, give pushbuttons in the cabinet door the location `DOOR`;
+- **Manufacturer**, **Order number** and **Description**: the article data for the bill of materials;
+- **Contacts offered**: how many NO, NC and main contacts the article has ("-" = not stated);
+- **Contacts used**: how many are drawn, for example "2 NO of 3". When more are drawn than the article offers, the count turns to the warning colour and the circuit check reports it.
+
+### Renumbering
+
+**Tools → Devices → Renumber** opens **Renumber Devices**:
+- **Scope:** **Current sheet** or **Whole block**.
+- **Letter codes:** leave empty for all devices, or enter for example `Q, K`.
+- **Start number:** the first number for each letter.
+- **Tags that change:** a preview such as `Q4 → Q1`.
+
+**Renumber** applies all changes in one undo step. Devices are numbered in reading order: sheet by sheet, then column by column, then from top to bottom. Numbers already held by other devices are skipped. Library blocks and locked blocks are not changed.
+
+### Find and Replace
+
+**Home → Find** (Ctrl+F) opens the find bar. The second row replaces text:
+1. Type the text to find in **Find:**, and the new text in **Replace with:**.
+2. Tick where to replace: **Tags** (device tags), **Labels** (net labels, page references and potentials) and **Texts** (text drawings).
+3. **Replace** changes only the selected result. **Replace All** changes all results in every block you can edit, in one undo step.
+
+The bar shows "Nothing to replace." or the reason when a replacement is refused, for example when a new tag already exists.
+
+## Reports: bill of materials and wire list
+
+CircuitSim builds two reports from the schematic. They are never stored, so they always match the drawing.
+
+**Bill of materials (BOM).** One row per article, with the columns Quantity, Device tags, Part, Manufacturer, Order number and Description. Devices with the same manufacturer and order number are counted together. Devices inside blocks are counted once per placed block, with their path, for example `A1/-K1`. Parts that do not belong to a device (they have no tag) are not listed.
+
+**Wire list.** For each block, one row per connection: from and to as `designation:terminal` (for example `-Q1:A1`), the net name from its labels, and the location as sheet.column.
+
+### Reports as pages
+
+When you print or export the document, the BOM and the wire list follow the sheets as extra pages. They use the project's default sheet format with frame and title block. A long table continues on the next page, and the column headings are repeated. An empty report gives no page. In the Export dialog you can switch the report pages off.
+
+### Reports as Excel or CSV files
+
+**File → Output → Export Reports...**:
+
+| Field | Choices |
+|---|---|
+| Report | **BOM and wire list**, **BOM** or **Wire list** |
+| Format | **Excel workbook (\*.xlsx)** or **CSV file (\*.csv)** |
+| BOM grouping | **By article (manufacturer and order number)** or **By part** |
+| File | the file to write; **...** to choose it |
+
+An Excel workbook holds both reports on the sheets "BOM" and "Wire list". A CSV file holds one report; it uses semicolons and opens directly in Excel.
+
+## Printing and exporting
+
+The ribbon group **File → Output** has everything to get the document out of CircuitSim.
+
+The document has these pages, in this order:
+1. the sheets of the top level (root);
+2. the sheets of each block that is placed, once per block, sorted by name (locked blocks are left out);
+3. the BOM and the wire list.
+
+Each page is printed 1:1 on its paper, in black on white, with "Page n of N" in the bottom right corner. A sheet without a format is fitted onto an A3 landscape page without a frame.
+
+### Print
+
+**File → Output → Print...** (Ctrl+P) opens the printer dialog. Choose:
+- all pages;
+- a page range, for example pages 2 to 4;
+- the current page: the sheet you are looking at.
+
+The page numbers in the footer stay the numbers of the whole document. If the printer does not have the paper size (for example A3 on an A4 printer), the page is scaled down to fit and turned when that fits better.
+
+### Export
+
+**File → Output → Export...** opens the Export dialog:
+
+| Field | Choices |
+|---|---|
+| Format | **PDF document**, **SVG drawing** or **PNG image** |
+| Pages | **All pages of the document** or **Shown sheet** |
+| Include BOM and wire list | adds the report pages after the sheets |
+| Resolution | for PNG only, 10 to 1200 dpi |
+| File | the file to write |
+
+A PDF holds all pages in one file. SVG and PNG write one file per page, numbered `name-1`, `name-2`, and so on.
+
+The buttons **Export PDF**, **Export SVG** and **Export PNG** in the same group skip the dialog and only ask for the file. Export PDF writes all pages with the reports; Export SVG and Export PNG write the shown sheet.
+
+### Export Reports
+
+See [Reports as Excel or CSV files](#reports-as-excel-or-csv-files).
+
+## The documentation example
+
+**File → Examples → Star-delta (documentation)** is a complete documented project: a star-delta starter for an 11 kW motor.
+
+- Three A3 landscape sheets: **Power**, **Control** and **Lamps**, all with the function `SD1` and the mounting location `CAB1`.
+- A filled title block: title, drawing number, revision, company, customer, plant and checked by.
+- Potentials L1, L2, L3, N and PE on the Power sheet, and the page references `L+` and `M-` on every sheet for the 24 V control supply.
+- Tags after IEC 81346: contactors Q1 to Q3, timer relay K1, motor M1 (location `FIELD`), pushbuttons and lamps in the door (location `DOOR`).
+- Article data for every device, matching the contacts drawn, so the circuit check finds nothing.
+- Contact mirrors under the coils and cross-references next to every contact.
+
+Things to try:
+- Press **Start Simulation** (Space) and then the start button S1 on the Control sheet: the motor starts in star and switches to delta after the timer. S0 stops it.
+- Double-click a row of a contact mirror to jump to that contact; Alt+Left returns.
+- **File → Output → Export...** as PDF: you get six pages, the three sheets, the BOM and the wire list.
+
+The other examples (**Latch**, **Star-delta** and **Nested blocks**) are smaller circuits for the simulation.

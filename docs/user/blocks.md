@@ -50,7 +50,7 @@ Dissolving works only for a block whose content is on one sheet.
 
 A block connects to the outside through **ports**. Each port you place inside the block becomes a **pin** on the block's symbol.
 
-Insert a port with **Insert → Block**, or from the Library category "Blocks":
+Insert a port with **Insert → Block**, or from the Component Browser (type "port" into its filter):
 
 | Port | Pin on the symbol |
 |---|---|
@@ -73,9 +73,9 @@ While a block is shown in a view, the ribbon has a **Block** tab. **Block → Ap
 
 - **Pins:** drag a pin along the sides of the block to move it.
 - **Size:** drag the right or bottom edge to resize the block.
-- **Title** and **Description**: the text on the symbol and the description in the Library.
+- **Title** and **Description**: the text on the symbol and the description in the Component Browser.
 - **Image:** **Import Image...** puts a picture (PNG, JPG, GIF, BMP or SVG) on the block; **Remove Image** takes it off. Files over 4 MiB or 4096 pixels are refused.
-- **Preview:** shows the block as it appears in the Library.
+- **Preview:** shows the block as it appears in the Component Browser.
 
 Every drag or change is one undo step.
 
@@ -136,7 +136,7 @@ Sheets open in tabs in the middle of the window. Each tab keeps its own position
 
 ### Project panel
 
-The **Project** panel sits next to the Library (**View → Panels → Project**). It lists:
+The **Project** panel sits next to the Component Browser (**View → Panels → Project**). It lists:
 - **Sheets** of the current block;
 - **Blocks**, each with the places where it is used;
 - **Parts in use**, **Devices** and **Bus types**.
@@ -180,7 +180,7 @@ In the Project panel, right-click **Bus types** and choose **New Bus Type...**. 
 ### Bus pins and fan-outs
 
 - To give a block a bus pin, set the port's **Bus type** to the name of the bus type.
-- For each bus type, the Library offers a **fan-out** part, "Fan-out *name*", in **This project → Buses**. Its bus pin joins the bus; its other pins break the bus out into the single members.
+- For each bus type, the Component Browser offers a **fan-out** part, "Fan-out *name*", in the group **This project**. Its bus pin joins the bus; its other pins break the bus out into the single members.
 - Wires that carry a bus are drawn thick.
 - If a net joins pins of different bus types, or a bus with a single conductor, a warning marker appears on the net and the Messages panel explains it.
 - While simulating, hovering over a bus wire shows "Bus wire" with the member.
@@ -191,7 +191,7 @@ A **library** is an ordinary project file (`.csim`) whose blocks and parts you r
 
 ### Library folders
 
-Add your library folders in **File → Settings → Settings**, group **Libraries**, **Library folders**. Every `.csim` file in these folders appears as its own source in the Library panel, next to **Standard library** and **This project**.
+Add your library folders in **File → Settings → Settings**, group **Libraries**, **Library folders**. Every `.csim` file in these folders appears as its own group in the Component Browser, after the groups of the standard library and **This project**.
 
 ### Placing from a library
 
@@ -252,10 +252,51 @@ The Messages panel shows where inside the hierarchy a problem is: the instance p
 
 These changes make everyday drawing easier (they apply to all sheets, not only blocks).
 
-- **Drag preview:** while you drag parts, they and their attached wires are shown exactly as they will be after you let go.
-- **Wire tool** (W): click a pin or an existing wire to finish the wire there; the wire tool stays active for the next wire. A click in free space adds a corner. Click the same point again, right-click or press Esc to finish.
-- **Wire corners:** with the Select tool (V), click a corner or the end of a wire and drag it. The wire stays straight and connected, and wires that join it follow. The end of a wire on a pin cannot be dragged; move the part instead. Esc during the drag cancels it.
+- **Drag preview:** while you drag parts or wires, they and their attached wires are shown exactly as they will be after you let go.
 - **NC contacts** (normally closed contacts, Pushbutton NC, Switch NC, Aux contact NC) now open to the right, away from the fixed contact, in every rotation.
+
+## Wires
+
+Wires work as in common schematic editors such as KiCad. A wire is made of straight pieces, the **segments**; each segment runs from one point to the next, horizontally or vertically.
+
+### Drawing wires
+
+Choose the **Wire** tool (W, or **Home → Tools → Wire**).
+
+1. Click where the wire starts.
+2. Move the mouse: the next piece is drawn as an L with one corner. The first mouse movement decides whether the L goes across first or down first. Press **/** to switch the corner to the other side.
+3. Click to fix the corner and go on. Every click adds the next piece.
+4. The wire ends by itself when you click a pin, another wire, a label or the wire you are drawing.
+5. To end it anywhere else, double-click, or right-click: the wire ends at the last point you clicked.
+
+- **Esc** throws away the wire you are drawing. Esc or a right-click when no wire is open returns to the Select tool.
+- The whole wire you drew, from the first click to the end, is **one undo step**.
+- **Snapping:** the point jumps to the nearest pin, label or wire nearby, otherwise to the grid. This also works when you are zoomed out.
+- A **ring** around the point shows that the wire will connect there.
+- Starting or ending a wire on the middle of another wire connects the two: the other wire is split there and a junction dot is drawn. Wires that only cross each other are not connected.
+
+### Editing wires
+
+With the **Select** tool (V):
+
+| Action | Result |
+|---|---|
+| Click a wire | selects that one segment and shows a grip at each end |
+| Drag a grip | moves that point; the wire stays straight, and wires joined at the point follow |
+| Drag the wire | moves the segment; the wires joined to it stretch, so its connections stay |
+| Alt+drag the wire | moves the segment alone; it comes loose from the other wires |
+| Double-click a wire, press **U**, or right-click → **Select Connection** | selects the connected run of wire up to the next junction, pin or label; do it again to select the whole net on this sheet |
+| Delete | removes the selected segment |
+
+- The end of a wire on a pin can be dragged off the pin. This disconnects it.
+- When you move a part, the wires on its pins come along and get new corners where needed. Labels on a dragged wire move with it. Hold **Alt** while dragging to move the part without its wires.
+- Esc during a drag cancels it.
+
+### Wires in the simulation
+
+Wires are **ideal**: they have no resistance, and the same goes for closed contacts. The simulation result therefore never depends on how a wire is drawn or split into segments. When several wires carry current in parallel, the flow display shares the current evenly among them.
+
+A short circuit, for example a wire straight across a source, draws its current through a small built-in fault resistance (0.1 Ω). The source trips as before and the wires that carried the over-current are marked.
 
 ## Keyboard shortcuts
 
@@ -268,6 +309,12 @@ These changes make everyday drawing easier (they apply to all sheets, not only b
 | Ctrl+F | Find |
 | Ctrl+F4 | Close tab |
 | W | Wire tool |
+| / | while drawing a wire: switch the corner |
+| U | Select Connection (again: the whole net on the sheet) |
+| Alt+drag | move without the attached wires |
+| Delete | delete the selection (for a wire: the selected segment) |
 | V | Select tool |
 | F | Fit the sheet in the view |
+| Shift+F | Fit the page (paper) in the view |
+| Ctrl+P | Print |
 | F6 / Shift+F6 | next / previous pane |

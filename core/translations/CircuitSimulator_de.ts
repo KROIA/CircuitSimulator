@@ -2361,7 +2361,7 @@
     </message>
     <message>
         <source>Unsupported label</source>
-        <translation>Nicht unterstützte Beschriftung</translation>
+        <translation>Nicht unterstützter Netzname</translation>
     </message>
     <message>
         <source>Kind</source>
@@ -4574,7 +4574,7 @@
     </message>
     <message>
         <source>Block Appearance</source>
-        <translation>Blockaussehen</translation>
+        <translation>Blockdarstellung</translation>
     </message>
     <message>
         <source>Embeds an image file in a block and shows it on the body; the image it replaces is removed. Returns the resource id.</source>
