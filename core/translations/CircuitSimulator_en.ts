@@ -1812,6 +1812,21 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::PinRule</name>
+    <message>
+        <source>even, at least %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 or %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::PlaceTool</name>
     <message>
         <source>Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop</source>

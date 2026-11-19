@@ -152,6 +152,8 @@ namespace CircuitSimulator
 		// `source` supplies the Port parts of a block's pins.
 		QIcon iconOf(const Definition& definition, const Project* source);
 		QKeySequence shortcutOf(const QUuid& id) const;
+		// Rebuilds when the project's parts change: added, removed, or what a tile shows of one (name, description,
+		// category, subcategory, tag letter). A part edited otherwise (symbol, pins) only gets a new thumbnail (I-022).
 		void rebuildIfPartsChanged();
 		Section* addSection(const QString& key, const QString& name, const QString& title, QWidget* parent, QVBoxLayout* into, int level);
 		void addTile(Section& section, const Definition& part, int source, const Project& project);
@@ -175,7 +177,13 @@ namespace CircuitSimulator
 		Theme::Kind m_theme = Theme::Kind::Light;
 		std::map<QUuid, QIcon> m_icons;	// thumbnails in m_theme, by definition id
 		std::map<QUuid, QAction*> m_partActions;
-		std::vector<QUuid> m_projectParts;	// the project's part ids the groups were built from
+		struct ProjectPart
+		{
+			QUuid id;
+			quint64 stamp = 0;	// Definition::stamp(): renewed by every committed edit
+			QString shown;		// what its tile shows (see rebuildIfPartsChanged)
+		};
+		std::vector<ProjectPart> m_projectParts;	// the project's parts the groups were built from, in tile order
 		std::size_t m_builtInLibraries = 0;	// the session's libraries before the user libraries
 		QStringList m_libraryFiles;			// the file of each user library, in source order
 		std::vector<Diagnostic> m_unreadable;	// library.unreadable of the last load

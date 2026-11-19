@@ -4,9 +4,7 @@
 // pixels, the panels, the written files and the simulation. The unit-level detail stays with each item's own tests.
 // Items without GUI behaviour: T-098 (test infrastructure: ForeignInputGuard is used throughout), T-123 (user docs).
 // T-119's done-when and the M4 done-when are in TST_m4DoneWhen.h.
-//
-// Gap tests check behaviour the M4 plan or the design asks for that the app lacks so far; they fail today and are
-// registered only when the environment variable CS_M4_GAPS is set (M4TestHelpers::gaps()).
+
 // Unthreaded simulation; synthetic input inside a ForeignInputGuard; condition-based waits only, no sleeps.
 #pragma once
 
@@ -226,6 +224,8 @@ public:
 		ADD_TEST(TST_m4Acceptance::t117ReplaceAllPageReferences);
 		ADD_TEST(TST_m4Acceptance::t118EditCopyOfLibraryPart);
 		ADD_TEST(TST_m4Acceptance::t119InfoPageRenamesTile);
+		ADD_TEST(TST_m4Acceptance::t119TileFollowsRename);
+		ADD_TEST(TST_m4Acceptance::t119TileFollowsSymbolEdit);
 		ADD_TEST(TST_m4Acceptance::t120PrintRangeAndReports);
 		ADD_TEST(TST_m4Acceptance::t121StarDeltaDocRuns);
 		ADD_TEST(TST_m4Acceptance::t122StaticLayersFollowEdits);
@@ -233,10 +233,6 @@ public:
 		ADD_TEST(TST_m4Acceptance::t128RibbonAdditions);
 		ADD_TEST(TST_m4Acceptance::t129WireChainSelectDelete);
 		ADD_TEST(TST_m4Acceptance::t130IdealWires);
-		if (M4TestHelpers::gaps())
-		{
-			ADD_TEST(TST_m4Acceptance::gapT119TileFollowsRename);
-		}
 	}
 
 private:
@@ -1148,9 +1144,9 @@ private:
 		TEST_COMPARE(steps(window), before + 1);
 	}
 
-	// Gap (T-119/T-127): renaming a project part on the Info page leaves its component browser tile with the old name
-	// (ComponentBrowser rebuilds only when the set of project parts changes, rebuildIfPartsChanged()).
-	TEST_FUNCTION(gapT119TileFollowsRename)
+	// T-119/T-127 (I-022): renaming a project part on the Info page (en, then de) renames its component browser tile;
+	// the filter and the collapsed sections survive the rebuild.
+	TEST_FUNCTION(t119TileFollowsRename)
 	{
 		TEST_START;
 		using namespace M4AcceptanceTestHelpers;
@@ -1161,6 +1157,16 @@ private:
 		TEST_ASSERT(browserAndView(window));
 		const QUuid part = SymbolEditorPagesTestHelpers::newPart(window, QStringLiteral("Horn"), QStringLiteral("Load"));
 		TEST_ASSERT(!part.isNull());
+		ComponentBrowser& browser = window.componentBrowser();
+		QLineEdit* filter = waitFind<QLineEdit>(QStringLiteral("componentBrowser.filter"));
+		TEST_ASSERT(filter != nullptr);
+		if (!filter)
+			return;
+		TEST_ASSERT(waitUntil([&]() { return browser.tile(idText(part), ComponentBrowser::kProjectSource) != nullptr; }));
+		browser.setSectionOpen(QStringLiteral("project"), false);	// kept only while not filtering
+		TEST_ASSERT(browser.collapsedSections().contains(QStringLiteral("project")));
+		TEST_ASSERT(UnitTest::Gui::clearAndType(filter, QStringLiteral("horn")));
+		TEST_ASSERT(waitUntil([&]() { return browser.shownParts().size() == 1; }));
 		SymbolEditor* editor = SymbolEditorPagesTestHelpers::openEditor(window, part);
 		TEST_ASSERT(editor != nullptr);
 		if (!editor)
@@ -1176,10 +1182,46 @@ private:
 		const QString expected = localized(window.session().context().project.definition(part)->name, uiLanguage());
 		QString shown;
 		TEST_ASSERT_M(waitUntil([&]() {
-			QToolButton* tile = window.componentBrowser().tile(idText(part), ComponentBrowser::kProjectSource);
+			QToolButton* tile = browser.tile(idText(part), ComponentBrowser::kProjectSource);
 			shown = tile ? tile->property("name").toString() : QString();
 			return shown == expected;
 		}, 3000), (QStringLiteral("tile shows '") + shown + QStringLiteral("', expected '") + expected + QStringLiteral("'")).toStdString());
+		TEST_COMPARE(filter->text(), QStringLiteral("horn"));
+		TEST_ASSERT(browser.collapsedSections().contains(QStringLiteral("project")));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(1));
+	}
+
+	// T-118/T-127 (I-022): a symbol edit draws the project part's browser thumbnail again, in place (same tile).
+	TEST_FUNCTION(t119TileFollowsSymbolEdit)
+	{
+		TEST_START;
+		using namespace M4AcceptanceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(newProject(window));
+		TEST_ASSERT(browserAndView(window));
+		const QUuid part = SymbolEditorPagesTestHelpers::newPart(window, QStringLiteral("Beacon"), QStringLiteral("Load"));
+		TEST_ASSERT(!part.isNull());
+		ComponentBrowser& browser = window.componentBrowser();
+		QToolButton* tile = nullptr;
+		TEST_ASSERT(waitUntil([&]() { return (tile = browser.tile(idText(part), ComponentBrowser::kProjectSource)) != nullptr; }));
+		if (!tile)
+			return;
+		const QPointer<QToolButton> before = tile;
+		const QImage thumbnail = tile->icon().pixmap(QSize(40, 40)).toImage();
+		SymbolEditor* editor = SymbolEditorPagesTestHelpers::openEditor(window, part);
+		TEST_ASSERT(editor != nullptr);
+		if (!editor)
+			return;
+		const int base = steps(window);
+		TEST_ASSERT(SymbolEditorPagesTestHelpers::drawCircle(window, *editor, QPointF(1, 1)) >= 0);
+		TEST_ASSERT(waitUntil([&]() { return steps(window) > base; }));
+		TEST_ASSERT(waitUntil([&]() {
+			QToolButton* now = browser.tile(idText(part), ComponentBrowser::kProjectSource);
+			return now && now->icon().pixmap(QSize(40, 40)).toImage() != thumbnail;
+		}, 3000));
+		TEST_ASSERT(!before.isNull() && before == browser.tile(idText(part), ComponentBrowser::kProjectSource));
 	}
 
 	// T-120: File > Print (test hook) prints the page range 4 to 5 (BOM onwards) and the current page; Export Reports

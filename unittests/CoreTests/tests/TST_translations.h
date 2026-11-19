@@ -7,6 +7,7 @@
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
+#include <QCoreApplication>
 #include <QFile>
 #include <QTranslator>
 #include <QXmlStreamReader>
@@ -101,6 +102,7 @@ public:
 		ADD_TEST(TST_translations::englishPlurals);
 		ADD_TEST(TST_translations::embeddedFilesMatch);
 		ADD_TEST(TST_translations::commandTextsTranslated);
+		ADD_TEST(TST_translations::pinRuleTextTranslated);
 	}
 
 private:
@@ -191,6 +193,31 @@ private:
 					problems << info.id + QStringLiteral(": ") + text;
 		TEST_ASSERT(session.registry().all().size() > 30);
 		TEST_ASSERT_M(problems.isEmpty(), describe(problems));
+	}
+
+	// PinRule::text() (the allowed pin counts in edit.badPinCount and the New Part dialog) follows the installed
+	// translator (I-021).
+	TEST_FUNCTION(pinRuleTextTranslated)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		const PinRule list{ { 3, 4, 7 }, 0 };
+		const PinRule two{ { 2 }, 0 };
+		const PinRule even{ {}, 2 };
+		const PinRule none{};
+		TEST_COMPARE(list.text(), QStringLiteral("3, 4 or 7"));
+		TEST_COMPARE(even.text(), QStringLiteral("even, at least 2"));
+		TEST_COMPARE(none.text(), QStringLiteral("none"));
+		QTranslator german;
+		TEST_ASSERT(german.load(QStringLiteral("CircuitSimulator_de"), QString::fromLatin1(kTranslationsPrefix)));
+		TEST_ASSERT(QCoreApplication::installTranslator(&german));
+		TEST_COMPARE(list.text(), QStringLiteral("3, 4 oder 7"));
+		TEST_COMPARE(two.text(), QStringLiteral("2"));
+		TEST_COMPARE(even.text(), QStringLiteral("gerade, mindestens 2"));
+		TEST_COMPARE(none.text(), QStringLiteral("keine"));
+		QCoreApplication::removeTranslator(&german);
+		TEST_COMPARE(list.text(), QStringLiteral("3, 4 or 7"));
 	}
 };
 

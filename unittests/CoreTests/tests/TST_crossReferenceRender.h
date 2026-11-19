@@ -260,6 +260,14 @@ private:
 		// The label's text away from any wire still gives nothing.
 		const QRectF box = labelBounds(root->sheet(sheet)->labels().back());
 		TEST_ASSERT(probe(*frame, context.project, *root, sheet, {}, QPointF(box.center().x(), box.top() + 0.05)).kind == ProbeResult::Kind::None);
+		// A label exactly on a wire end (the corner of wires 41 and 36 at 30,4, no pin there): the rail's net too.
+		root->addLabel(sheet, LabelCompileTestHelpers::labelAt("L+", 30, 4, Label::Kind::Net));
+		const ProbeResult atEnd = probe(*frame, context.project, *root, sheet, {}, QPointF(30, 4));
+		TEST_ASSERT(atEnd.kind == ProbeResult::Kind::Wire);
+		TEST_ASSERT(atEnd.wire == Id(41) || atEnd.wire == Id(36));
+		TEST_ASSERT(atEnd.potential.has_value() && bare.potential.has_value());
+		if (atEnd.potential && bare.potential)
+			TEST_COMPARE_F(atEnd.potential->dc, bare.potential->dc, 1e-9);
 		TEST_ASSERT(registry.run(QStringLiteral("sim.stop"), context).ok);
 	}
 };

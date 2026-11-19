@@ -195,6 +195,26 @@ namespace CircuitSimulator
 			return true;
 		}
 
+		// What the tile of a project part shows and is filtered and sorted by, as one text: compared after an edit to tell
+		// a rename (rebuild) from a symbol edit (new thumbnail only).
+		QString shownOf(const Project& project, const Definition& part)
+		{
+			QString text;
+			const auto add = [&text](const QString& field) { text += field + QChar(0x1F); };
+			const auto addText = [&add](const LocalizedText& localizedText) {
+				for (const auto& [language, value] : localizedText)
+					add(language + QLatin1Char('=') + value);
+				add(QString());
+			};
+			addText(part.name);
+			addText(part.description);
+			addText(part.categoryName);
+			add(part.category);
+			add(part.tagLetter);
+			add(QString::fromLatin1(subcategoryOf(project, part).key));
+			return text;
+		}
+
 		// The short name of a tile: up to two lines of `width`, the second elided.
 		QString twoLines(const QString& text, const QFontMetrics& metrics, int width)
 		{
@@ -566,7 +586,7 @@ namespace CircuitSimulator
 		const QString shown = uiLanguage();
 		m_projectParts.clear();
 		for (const Definition* part : entriesOf(context.project, true))
-			m_projectParts.push_back(part->id());
+			m_projectParts.push_back({ part->id(), part->stamp(), shownOf(context.project, *part) });
 
 		// Groups in order, each with its entries (source, definition, project).
 		struct Entry
@@ -815,11 +835,35 @@ namespace CircuitSimulator
 
 	void ComponentBrowser::rebuildIfPartsChanged()
 	{
-		std::vector<QUuid> parts;
-		for (const Definition* part : entriesOf(m_hub.session().context().project, true))
-			parts.push_back(part->id());
-		if (parts != m_projectParts)
+		const Project& project = m_hub.session().context().project;
+		const std::vector<const Definition*> parts = entriesOf(project, true);
+		bool changed = parts.size() != m_projectParts.size();
+		std::vector<const Definition*> edited;
+		for (std::size_t k = 0; k < parts.size() && !changed; ++k)
+		{
+			ProjectPart& known = m_projectParts[k];
+			if (parts[k]->id() != known.id)
+				changed = true;
+			else if (parts[k]->stamp() != known.stamp)	// edited: compare what the tile shows only then
+			{
+				m_icons.erase(known.id);	// the symbol or the pins may have changed
+				changed = shownOf(project, *parts[k]) != known.shown;
+				known.stamp = parts[k]->stamp();
+				edited.push_back(parts[k]);
+			}
+		}
+		if (changed)
+		{
 			refresh();
+			return;
+		}
+		if (edited.empty())
+			return;
+		for (const Definition* part : edited)
+			for (Tile* shown : m_tiles)	// filtered out ones too
+				if (shown->source == kProjectSource && shown->definition == idText(part->id()))
+					shown->button->setIcon(iconOf(*part, &project));
+		updateRecentActions();
 	}
 
 	void ComponentBrowser::applyFilter()

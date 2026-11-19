@@ -2,8 +2,7 @@
 // @brief Helpers of the GUI M4 acceptance suite (T-124, TST_m4Acceptance.h, TST_m4DoneWhen.h): the star-delta
 // documentation example opened through the ribbon, sheets by name, condition-based waits (no fixed sleeps), the
 // Messages panel rows of a code, SVG and PDF file checks. Builds on the helpers of the M3 suite (TST_m3Helpers.h) and
-// of the M4 unit-level GUI tests. Gap tests (behaviour the plan or design asks for that the app lacks so far) are
-// registered only when the environment variable CS_M4_GAPS is set.
+// of the M4 unit-level GUI tests.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -32,12 +31,6 @@ namespace M4TestHelpers
 	const QString kPushbuttonNo = QStringLiteral("bcdeff93-a58a-5773-b4ca-d4e99aea198d");
 	const QString kCoil = QStringLiteral("1410d0ad-08bc-54da-8118-09f866f5b249");
 	const QString kLamp = QStringLiteral("76be6b17-8096-53d4-bd53-6a2a5777b27a");
-
-	// Gap tests run only with CS_M4_GAPS set.
-	inline bool gaps()
-	{
-		return qEnvironmentVariableIsSet("CS_M4_GAPS");
-	}
 
 	// Waits until `condition` holds (events processed between the checks), at most `timeoutMs`. Generous by default:
 	// it returns as soon as the condition holds, so a loaded machine only makes it slower, not fail.

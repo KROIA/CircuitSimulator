@@ -22,7 +22,7 @@ namespace CircuitSimulator
 		int evenFrom = 0;
 
 		bool allows(int count) const;
-		// "2", "3, 4 or 7", "even, at least 2", "none".
+		// "2", "3, 4 or 7", "even, at least 2", "none"; in the UI language (context CircuitSimulator::PinRule, I-021).
 		QString text() const;
 	};
 

@@ -5,6 +5,7 @@
 #include "model/Formula.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
+#include <QCoreApplication>
 #include <algorithm>
 #include <set>
 #include <utility>
@@ -349,13 +350,16 @@ namespace CircuitSimulator
 
 	QString PinRule::text() const
 	{
+		const auto translated = [](const char* source) { return QCoreApplication::translate("CircuitSimulator::PinRule", source); };
 		if (evenFrom > 0)
-			return QStringLiteral("even, at least %1").arg(evenFrom);
+			return translated(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "even, at least %1")).arg(evenFrom);
 		if (counts.empty())
-			return QStringLiteral("none");
+			return translated(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "none"));
 		QString text = QString::number(counts.front());
-		for (std::size_t k = 1; k < counts.size(); ++k)
-			text += (k + 1 == counts.size() ? QStringLiteral(" or ") : QStringLiteral(", ")) + QString::number(counts[k]);
+		for (std::size_t k = 1; k + 1 < counts.size(); ++k)
+			text += QStringLiteral(", ") + QString::number(counts[k]);
+		if (counts.size() > 1)	// "3, 4 or 7"
+			text = translated(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "%1 or %2")).arg(text, QString::number(counts.back()));
 		return text;
 	}
 
