@@ -14,12 +14,19 @@
 #include <QSize>
 #include <QTransform>
 #include <memory>
+#include <unordered_set>
 #include <vector>
 
 class QPainter;
 
 namespace CircuitSimulator
 {
+	namespace Painting
+	{
+		struct CrossReferenceLayout;
+		class Occupancy;
+	}
+
 	// "de" when the default locale (QLocale()) is German, else "en": the language of library texts drawn without one
 	// given (the same default as the interface language).
 	CIRCUIT_SIMULATOR_API QString defaultLanguage();
@@ -112,10 +119,23 @@ namespace CircuitSimulator
 		double wireWidth(Id wire) const;
 
 	private:
-		friend class StaticLayerCache;	// reads what paintStatic() depends on for its key
+		friend class StaticLayerCache;	// reads what paintStatic() depends on for its key; bakes texts
+
+		struct LayerText;
 
 		// Layer 2 of a sheet with paper: frame, zone ticks and labels, title block.
 		void paintPage(QPainter& painter, const QRectF& visible, const SheetLayout& layout) const;
+		// paintDynamic() without the layer-6 texts whose keys are in `baked` (already in the StaticLayerCache image).
+		void paintDynamic(QPainter& painter, const QRectF& visible, const std::unordered_set<quint64>* baked) const;
+		// The stand-in and symbol texts of layer 6 that touch `margin`, in drawing order (I-018).
+		std::vector<LayerText> layerTexts(const QRectF& margin, const Painting::CrossReferenceLayout* references) const;
+		// What paintDynamic() draws before the layer-6 and the cross-reference texts, in sheet coordinates (I-018); it
+		// depends on the content, the selection, theme, symbol standard and language, not on the view.
+		std::shared_ptr<const Painting::Occupancy> occupancy() const;
+		// Draws over paintStatic() the layer-6 and cross-reference texts that may be drawn before the rest of
+		// paintDynamic() with the same pixels (I-018): their content does not depend on the frame, and nothing drawn
+		// before them (`occupied`, texts not baked) comes within a device pixel of their box. Their keys go to `baked`.
+		void bakeTexts(QPainter& painter, const QRectF& visible, const Painting::Occupancy& occupied, std::unordered_set<quint64>& baked) const;
 
 		const Project& m_project;
 		const Definition& m_block;
@@ -136,10 +156,18 @@ namespace CircuitSimulator
 
 	// The static layers of a sheet view kept as an image (T-122, 05 section 8 step 2): paint() draws like
 	// SheetRenderer::paint(), pixel for pixel, but takes layers 1 to 3 (paintStatic()) from an image of the painter's
-	// whole device, drawn again only when its key changes: the block (id and content stamp), the sheet, the project's
-	// title-block properties and grid pitch, the block name, the theme, the grid, text and page switches, the language,
-	// the painter's world transform (zoom and scroll), the device size and its devicePixelRatio. Frames, animation,
-	// flow and selection do not touch it. The image is opaque ARGB32 premultiplied, as the raster backing store.
+	// whole device, drawn again only when its key changes: the block (id and content stamp), the stamps of the
+	// project's definitions, the sheet, the project's title-block properties, grid pitch and tag scheme, the block
+	// name, the theme, the symbol standard, the grid, text and page switches, the language, the selection, the
+	// painter's world transform (zoom and scroll), the device size and its devicePixelRatio. Frames, animation and flow
+	// do not touch it. The image is opaque ARGB32 premultiplied, as the raster backing store.
+	// Texts (I-018): the image also holds the layer-6 texts that come out the same drawn early (bakeTexts(): stand-in
+	// and symbol texts without a signal, cross-reference texts, where nothing drawn before them in paintDynamic()
+	// comes within a device pixel of their box: wires, junction dots, symbols by their outlines or, animated, by all
+	// their rules can reach, backdrops, labels and mirrors, texts not baked); paint() then leaves them out of the
+	// dynamic half. Their glyphs cost about 8 us each per frame, mostly the blending. What they must not touch
+	// (SheetRenderer::occupancy()) is kept until the content, selection, theme, standard or language changes, so a
+	// scroll or zoom only measures the texts again.
 	class CIRCUIT_SIMULATOR_API StaticLayerCache
 	{
 	public:
@@ -148,6 +176,8 @@ namespace CircuitSimulator
 		void clear();
 		// Test hook: how often the static layers were drawn into the image.
 		std::size_t renders() const { return m_renders; }
+		// Test hook: how many texts the image holds (I-018).
+		std::size_t bakedTexts() const { return m_baked.size(); }
 
 	private:
 		struct Key
@@ -167,12 +197,25 @@ namespace CircuitSimulator
 			QTransform transform;
 			QSize pixels;
 			qreal devicePixelRatio = 1;
+			// What the baked texts depend on besides (I-018).
+			std::vector<quint64> revisions;	// every definition of the project, in map order
+			TagScheme tags;
+			QString standard;
+			std::vector<Id> selection;
+			bool benchSymbols = false;
+			QString unbound;	// the translated "unbound"
+			std::shared_ptr<const Painting::CrossReferenceLayout> references;
 
 			bool operator==(const Key& other) const;
+			// Equal in what SheetRenderer::occupancy() depends on.
+			bool sameContent(const Key& other) const;
 		};
 
 		Key m_key;
 		QImage m_image;
+		std::unordered_set<quint64> m_baked;	// keys of the texts in m_image
+		std::shared_ptr<const Painting::Occupancy> m_occupied;	// for the key m_occupiedKey
+		Key m_occupiedKey;
 		std::size_t m_renders = 0;
 	};
 
@@ -216,6 +259,11 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API QImage resourceImage(const Resource& resource);
 	// How many resources resourceImage() has decoded since the start (test hook: a cache hit does not count).
 	CIRCUIT_SIMULATOR_API std::size_t decodedImageCount();
+
+	// Flow dots on a raster device (I-018: the sheet view, images; print, PDF and SVG stroke them as before) are copied
+	// from small images drawn once per sub-pixel phase (an eighth of a device pixel in x and y) with the same pen,
+	// instead of stroked one by one. Test hook: off draws them stroked (on by default).
+	CIRCUIT_SIMULATOR_API void setFlowDotStampsEnabled(bool on);
 
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box, a
