@@ -10,6 +10,7 @@
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -83,6 +84,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace LibraryUiTestHelpers;
 		using namespace LibraryUpdateUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir folder;
 		TEST_ASSERT(folder.isValid());

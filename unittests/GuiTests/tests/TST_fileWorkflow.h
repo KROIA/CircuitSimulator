@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QDir>
 #include <QFile>
@@ -112,10 +113,11 @@ private:
 	{
 		TEST_START;
 		using namespace FileWorkflowTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		SettingsFolder settings;
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/latch.csim")));
 		const QUuid latchRoot = window.session().context().project.root;
 		TEST_ASSERT(!window.windowTitle().contains('*'));
@@ -153,6 +155,7 @@ private:
 	{
 		TEST_START;
 		using namespace FileWorkflowTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		SettingsFolder settings;
 		QTemporaryDir dir;
@@ -163,7 +166,7 @@ private:
 		TEST_ASSERT(writeLock(lockFile, "OTHER-PC", 4242, "colleague"));
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		UnitTest::Gui::onNextMessageBox(QStringLiteral("Cancel"));
 		TEST_ASSERT(!window.files().open(path));
 		TEST_ASSERT(window.session().context().project.root.isNull());
@@ -212,7 +215,7 @@ private:
 		TEST_ASSERT(writeLock(lockFile, QSysInfo::machineHostName(), kDeadPid, "me"));
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.files().open(path));
 		TEST_ASSERT(!window.files().isReadOnly());
 		LockOwner owner;
@@ -249,7 +252,7 @@ private:
 		TEST_ASSERT(saveLatchAs(a) && saveLatchAs(b));
 		{
 			MainWindow window;
-			TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+			TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 			TEST_ASSERT(window.files().recentFiles().isEmpty());
 			TEST_ASSERT(window.files().open(a));
 			TEST_ASSERT(window.files().open(b));
@@ -285,12 +288,13 @@ private:
 	{
 		TEST_START;
 		using namespace FileWorkflowTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		SettingsFolder settings;
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(selectFileTab());
 		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.file.example.latch")));
 		TEST_ASSERT(!window.session().context().project.root.isNull());
@@ -330,7 +334,7 @@ private:
 		const QString path = dir.filePath("close.csim");
 		TEST_ASSERT(saveLatchAs(path));
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.files().open(path));
 		TEST_ASSERT(QFile::exists(ProjectLock::lockPath(path)));
 		TEST_ASSERT(edit(window));
@@ -361,7 +365,7 @@ private:
 		file.close();
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/latch.csim")));
 		const QUuid root = window.session().context().project.root;
 		QString details;

@@ -10,6 +10,7 @@
 #include "UnitTest_Gui.h"
 #include "RibbonWidget.h"
 #include "TST_settings.h"
+#include "ForeignInputGuard.h"
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
@@ -44,9 +45,12 @@ namespace ThemesTestHelpers
 		return nullptr;
 	}
 
-	// A pixel of the view as drawn now; with no project open the view is all paper.
+	// A pixel of the view as drawn now; with no project open the view is all paper. The view takes no focus, so no
+	// keyboard cursor is drawn (I-025).
 	inline QColor viewPixel(SheetView& view)
 	{
+		view.setFocusPolicy(Qt::NoFocus);
+		view.clearFocus();
 		return view.grab().toImage().pixelColor(5, 5);
 	}
 }
@@ -68,10 +72,11 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace ThemesTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard inputGuard;
 
 		const StoredModeGuard guard;
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		SheetView& view = window.sheetView();
 		QDockWidget* panel = window.findChild<QDockWidget*>(QStringLiteral("dock.messages"));
 		TEST_ASSERT(panel != nullptr);
@@ -131,10 +136,11 @@ private:
 		using namespace CircuitSimulator;
 		using namespace ThemesTestHelpers;
 		using namespace SettingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard inputGuard;
 
 		const StoredModeGuard guard;
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		SheetView& view = window.sheetView();
 		QAction* darkAction = window.findChild<QAction*>(QStringLiteral("view.theme.dark"));
 		QAction* lightAction = window.findChild<QAction*>(QStringLiteral("view.theme.light"));

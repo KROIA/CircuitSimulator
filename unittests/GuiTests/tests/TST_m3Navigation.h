@@ -11,6 +11,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "tests/TST_m3Helpers.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QDockWidget>
@@ -48,6 +49,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace M3TestHelpers;
 		using NavigationTestHelpers::at;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -130,6 +132,7 @@ private:
 		using namespace M3TestHelpers;
 		using namespace ProjectNavigatorTestHelpers;
 		using NavigationTestHelpers::at;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -219,6 +222,7 @@ private:
 		using NavigationTestHelpers::crumb;
 		using NestedSliceUiTestHelpers::doubleClickOn;
 		using NestedSliceUiTestHelpers::viewFlag;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -300,6 +304,7 @@ private:
 		using namespace M3TestHelpers;
 		using NavigationTestHelpers::at;
 		using NestedSliceUiTestHelpers::viewFlag;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -385,6 +390,7 @@ private:
 		using namespace M3TestHelpers;
 		using NavigationTestHelpers::at;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -462,6 +468,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace M3TestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;

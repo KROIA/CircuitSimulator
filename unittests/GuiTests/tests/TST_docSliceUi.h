@@ -8,6 +8,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QFile>
 #include <QImage>
@@ -22,8 +23,11 @@ namespace DocSliceUiTestHelpers
 		return QStringLiteral(CS_FIXTURES_DIR "/docSlice.csim");
 	}
 
+	// The view's pixel at `grid`; the view takes no focus, so no keyboard cursor is drawn (I-025).
 	inline QColor pixelAt(SheetView& view, const QPointF& grid)
 	{
+		view.setFocusPolicy(Qt::NoFocus);
+		view.clearFocus();
 		const QImage image = view.grab().toImage();
 		const QPointF at = view.toViewport(grid) * image.devicePixelRatio();
 		return image.pixelColor(int(at.x()), int(at.y()));
@@ -48,10 +52,11 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace DocSliceUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		window.session().setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.session().run(QStringLiteral("file.open"), { { "path", fixturePath() } }).ok);
 		const Project& project = window.session().context().project;
 		const Definition* root = project.definition(project.root);
@@ -93,7 +98,7 @@ private:
 		TEST_ASSERT(dir.isValid());
 		MainWindow window;
 		window.session().setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.session().run(QStringLiteral("file.open"), { { "path", fixturePath() } }).ok);
 		const Project& project = window.session().context().project;
 		const Definition* root = project.definition(project.root);

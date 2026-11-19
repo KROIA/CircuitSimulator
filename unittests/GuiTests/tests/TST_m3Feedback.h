@@ -10,6 +10,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "tests/TST_m3Helpers.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QImage>
 #include <algorithm>
@@ -102,6 +103,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace M3FeedbackTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		M3TestHelpers::Nested ids;
@@ -125,6 +127,8 @@ private:
 		bool previewed = false;
 		bool unchanged = false;
 		std::vector<Sheet> previewSheets;
+		view.setFocusPolicy(Qt::NoFocus);	// no keyboard cursor in the grabs (I-025)
+		view.clearFocus();
 		QImage during;
 		SelectToolTestHelpers::dragWith(view, *at, *at + QPointF(offset) * view.pixelsPerGrid(), Qt::NoModifier, [&]() {
 			const Definition* preview = tool->previewBlock();
@@ -155,6 +159,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace M3TestHelpers;
 		using namespace M3FeedbackTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -216,6 +221,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace M3TestHelpers;
 		using namespace M3FeedbackTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -277,11 +283,12 @@ private:
 		using namespace CircuitSimulator;
 		using namespace M3TestHelpers;
 		using namespace M3FeedbackTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.new")));
 		SheetView& view = window.sheetView();
 		view.setZoom(2, QPointF());

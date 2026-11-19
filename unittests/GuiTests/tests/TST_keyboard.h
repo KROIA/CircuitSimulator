@@ -120,7 +120,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		view.setFocus();
@@ -156,9 +156,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		view.setFocus();
@@ -197,9 +198,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		view.setFocus();
@@ -232,9 +234,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		for (const char* panel : { "library", "properties", "messages" })
 			TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.") + QString::fromLatin1(panel), { { "visible", true } }).ok);
@@ -324,9 +327,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		ProjectSession& session = window.session();
 		session.setThreaded(false);	// sim.advance drives the time
 		SheetView& view = window.sheetView();

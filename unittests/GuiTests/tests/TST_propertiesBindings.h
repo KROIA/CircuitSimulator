@@ -8,6 +8,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "tests/TST_propertiesPanel.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
@@ -86,9 +87,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesBindingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const Id s1 = partTagged(window, QStringLiteral("S1"));
 		TEST_ASSERT(s1 != 0);
@@ -137,9 +139,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesBindingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const Id s1 = partTagged(window, QStringLiteral("S1"));
 		const Id s2 = partTagged(window, QStringLiteral("S2"));
@@ -185,9 +188,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesBindingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		ProjectSession& session = window.session();
 		const Id h1 = partTagged(window, QStringLiteral("H1"));
@@ -238,9 +242,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesBindingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		ProjectSession& session = window.session();
 		const Id s1 = partTagged(window, QStringLiteral("S1"));

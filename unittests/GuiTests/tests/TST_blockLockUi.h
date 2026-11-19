@@ -13,6 +13,7 @@
 #include "TST_selectTool.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QMenu>
 #include <QStatusBar>
@@ -58,6 +59,7 @@ private:
 		using namespace NavigationTestHelpers;
 		using namespace BlockLockUiTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;

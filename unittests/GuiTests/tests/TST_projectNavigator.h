@@ -12,6 +12,7 @@
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
 #include <QDockWidget>
@@ -290,6 +291,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace ProjectNavigatorTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		NavigationTestHelpers::Fixture ids;
@@ -343,6 +345,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace ProjectNavigatorTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir folder;
 		TEST_ASSERT(folder.isValid());
@@ -351,7 +354,7 @@ private:
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		const CommandResult opened = session.run(QStringLiteral("file.open"), { { "path", path }, { "untitled", true } });
 		TEST_ASSERT_M(opened.ok, opened.diagnostics.empty() ? std::string() : (opened.diagnostics.front().code + QLatin1Char(' ') + opened.diagnostics.front().arguments.join(QLatin1Char(','))).toStdString());
 		if (!opened.ok)
@@ -475,7 +478,7 @@ private:
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		const CommandResult opened = session.run(QStringLiteral("file.open"), { { "path", path }, { "untitled", true } });
 		TEST_ASSERT_M(opened.ok, opened.diagnostics.empty() ? std::string() : opened.diagnostics.front().code.toStdString());
 		if (!opened.ok)

@@ -9,6 +9,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
@@ -102,11 +103,12 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace OutputUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.session().run(QStringLiteral("file.open"), { { "path", ":/examples/nested.csim" } }).ok);
 		window.actionHub().refresh();
 		const int reportPageCount = int(reportPages(window.session().context().project).size());
@@ -260,11 +262,12 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace OutputUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.session().run(QStringLiteral("file.open"), { { "path", ":/examples/stardelta.csim" } }).ok);
 		window.actionHub().refresh();
 

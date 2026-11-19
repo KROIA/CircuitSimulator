@@ -9,6 +9,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QImage>
 #include <QToolButton>
@@ -95,11 +96,12 @@ private:
 	{
 		TEST_START;
 		using namespace NestedSliceUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", fixturePath() }, { "untitled", true } }).ok);
 		const Project& project = session.context().project;
 		const Definition* root = project.definition(project.root);
@@ -164,11 +166,12 @@ private:
 	{
 		TEST_START;
 		using namespace NestedSliceUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", fixturePath() }, { "untitled", true } }).ok);
 		const Project& project = session.context().project;
 		const Definition* root = project.definition(project.root);

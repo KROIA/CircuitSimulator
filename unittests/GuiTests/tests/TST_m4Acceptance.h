@@ -451,6 +451,7 @@ private:
 		TEST_START;
 		using namespace M4AcceptanceTestHelpers;
 		using namespace OlderFormatTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 		FileWorkflowTestHelpers::SettingsFolder settings;
 
 		QTemporaryDir folder;
@@ -562,6 +563,7 @@ private:
 	{
 		TEST_START;
 		using namespace M4AcceptanceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(openStarDeltaDoc(window));
@@ -593,6 +595,7 @@ private:
 		using namespace M4AcceptanceTestHelpers;
 		using OutputUiTestHelpers::choose;
 		using OutputUiTestHelpers::openDialog;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
@@ -718,6 +721,7 @@ private:
 	{
 		TEST_START;
 		using namespace M4AcceptanceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		{
 			MainWindow window;
@@ -785,6 +789,7 @@ private:
 	{
 		TEST_START;
 		using namespace M4AcceptanceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
@@ -840,6 +845,7 @@ private:
 		using namespace M4AcceptanceTestHelpers;
 		using OutputUiTestHelpers::openDialog;
 		using OutputUiTestHelpers::pdfPageCount;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
@@ -1045,6 +1051,7 @@ private:
 	{
 		TEST_START;
 		using namespace M4AcceptanceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(openStarDeltaDoc(window));
@@ -1247,6 +1254,7 @@ private:
 		using namespace M4AcceptanceTestHelpers;
 		using OutputUiTestHelpers::openDialog;
 		using OutputUiTestHelpers::pdfPageCount;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());

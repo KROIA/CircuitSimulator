@@ -12,6 +12,7 @@
 #include "TST_nestedSlice.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QTabWidget>
@@ -41,7 +42,7 @@ namespace NavigationTestHelpers
 		using namespace NestedSliceUiTestHelpers;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		if (!UnitTest::Gui::showAndWait(&window))
+		if (!ForeignInputGuardTestHelpers::showExposed(window))
 			return false;
 		if (!session.run(QStringLiteral("file.open"), { { "path", fixturePath() }, { "untitled", true } }).ok)
 			return false;
@@ -124,6 +125,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -191,6 +193,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -260,6 +263,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -302,6 +306,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -403,6 +408,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::viewFlag;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;

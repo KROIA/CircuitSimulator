@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <cmath>
 
@@ -25,6 +26,7 @@ private:
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		session.setThreaded(false);
@@ -32,7 +34,7 @@ private:
 		view.resize(600, 400);
 		view.setSession(&session);
 		addSheetViewCommands(session.registry(), [&view]() { return &view; });
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&view));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
 		const Id sheet = session.context().sheet;
 
@@ -55,7 +57,10 @@ private:
 		TEST_ASSERT(std::abs(centre.x() - view.width() / 2.0) < 1 && std::abs(centre.y() - view.height() / 2.0) < 1);
 		TEST_ASSERT(bottomRight.x() - topLeft.x() > 0.9 * view.width() || bottomRight.y() - topLeft.y() > 0.9 * view.height());
 
-		// The view draws the desk left of the paper (the view's theme is the app's, dark or light).
+		// The view draws the desk left of the paper (the view's theme is the app's, dark or light); no keyboard cursor
+		// in the grab (I-025).
+		view.setFocusPolicy(Qt::NoFocus);
+		view.clearFocus();
 		const QImage image = view.grab().toImage();
 		const qreal ratio = image.devicePixelRatio();
 		const QColor desk = image.pixelColor(int(topLeft.x() / 2 * ratio), int(view.height() * 0.6 * ratio));

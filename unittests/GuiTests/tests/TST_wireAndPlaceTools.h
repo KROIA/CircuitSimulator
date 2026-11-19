@@ -8,6 +8,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
 #include <QImage>
@@ -208,13 +209,14 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
 		const QString path = emptyProject(dir);
 		TEST_ASSERT(!path.isEmpty());
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		window.session().setThreaded(false);
 		TEST_ASSERT(window.openProject(path));
 		SheetView& view = window.sheetView();
@@ -333,9 +335,10 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const Id k1 = instanceAt(window, { 8, 17 });
@@ -396,9 +399,10 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 
@@ -440,9 +444,10 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(!window.actionHub().action(QStringLiteral("tool.wire"))->isEnabled());	// nothing open
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
@@ -497,7 +502,7 @@ private:
 		using namespace WireAndPlaceTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		Project library;
 		Diagnostic problem;
 		TEST_ASSERT(loadProject(kLibrary, library, problem));
@@ -562,9 +567,10 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ProjectSession& session = window.session();
@@ -630,9 +636,10 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		QLabel* hint = UnitTest::Gui::find<QLabel>("statusBar.hint");

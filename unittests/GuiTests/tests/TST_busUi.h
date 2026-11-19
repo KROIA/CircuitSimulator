@@ -12,6 +12,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "tests/ParityHelpers.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QDockWidget>
@@ -184,6 +185,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BusUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		window.session().setThreaded(false);
@@ -324,11 +326,12 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BusUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		window.session().setThreaded(false);
 		ProjectSession& session = window.session();
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
 		QDockWidget* dock = window.findChild<QDockWidget*>(QStringLiteral("dock.project"));
 		TEST_ASSERT(dock && dock->isHidden());

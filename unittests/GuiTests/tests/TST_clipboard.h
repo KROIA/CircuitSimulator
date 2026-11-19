@@ -244,7 +244,7 @@ private:
 		QClipboard& clipboard = *QGuiApplication::clipboard();
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ActionHub& hub = window.actionHub();
@@ -345,7 +345,7 @@ private:
 		clipboard.setMimeData(mime);
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		window.session().setThreaded(false);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
 		TEST_COMPARE(int(window.session().context().project.definitions().size()), 1);
@@ -369,9 +369,10 @@ private:
 	{
 		TEST_START;
 		using namespace ClipboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		TEST_ASSERT(!window.actionHub().action(QStringLiteral("edit.duplicate"))->isEnabled());
@@ -400,7 +401,7 @@ private:
 		QClipboard& clipboard = *QGuiApplication::clipboard();
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const ForeignClipboardWatch watch;

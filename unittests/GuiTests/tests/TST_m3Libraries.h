@@ -13,6 +13,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "tests/TST_m3Helpers.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -78,6 +79,7 @@ private:
 		using namespace M3TestHelpers;
 		using namespace M3LibrariesTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir folder;
 		TEST_ASSERT(folder.isValid());
@@ -186,6 +188,7 @@ private:
 		using namespace M3TestHelpers;
 		using namespace M3LibrariesTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir folder;
 		TEST_ASSERT(folder.isValid());
@@ -250,6 +253,7 @@ private:
 		using namespace M3TestHelpers;
 		using namespace M3LibrariesTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;

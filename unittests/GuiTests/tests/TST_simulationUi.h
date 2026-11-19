@@ -10,6 +10,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "KeyRouting.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
 #include <QKeyEvent>
@@ -71,7 +72,7 @@ namespace SimulationUiTestHelpers
 	inline bool openLatch(MainWindow& window)
 	{
 		window.session().setThreaded(false);
-		return UnitTest::Gui::showAndWait(&window) && window.openProject(QStringLiteral(":/examples/latch.csim"));
+		return ForeignInputGuardTestHelpers::showExposed(window) && window.openProject(QStringLiteral(":/examples/latch.csim"));
 	}
 
 	// Removes the self-hold (aux contact #10 with its wires 26 and 28): K1 is on only while S2 is closed.
@@ -137,6 +138,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -173,6 +175,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -202,6 +205,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -250,6 +254,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -273,6 +278,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -305,6 +311,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -335,6 +342,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -378,6 +386,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();

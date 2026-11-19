@@ -159,7 +159,7 @@ private:
 		using namespace ComponentBrowserTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		showBrowser(window);
 		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.library");
 		TEST_ASSERT(dock != nullptr && dock->widget() == &window.componentBrowser());
@@ -204,7 +204,7 @@ private:
 		using namespace ComponentBrowserTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		ComponentBrowser& browser = window.componentBrowser();
 		QLineEdit* filter = UnitTest::Gui::find<QLineEdit>("componentBrowser.filter");
 		QLabel* empty = UnitTest::Gui::find<QLabel>("componentBrowser.empty");
@@ -287,7 +287,7 @@ private:
 		{
 			MainWindow window;
 			window.restoreLayout();	// saves the layout on close
-			TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+			TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 			showBrowser(window);
 			ComponentBrowser& browser = window.componentBrowser();
 			QToolButton* header = UnitTest::Gui::find<QToolButton>("componentBrowser.group.electrical.header");
@@ -318,7 +318,7 @@ private:
 		{
 			MainWindow window;
 			window.restoreLayout();
-			TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+			TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 			showBrowser(window);
 			TEST_ASSERT(window.componentBrowser().collapsedSections() == QStringList{ loads });
 			TEST_ASSERT(!sectionOpen(window.componentBrowser(), loads));
@@ -337,7 +337,7 @@ private:
 
 		MainWindow window;
 		window.resize(1400, 900);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		showBrowser(window);
 		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.library");
 		ComponentBrowser& browser = window.componentBrowser();
@@ -370,7 +370,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		QLineEdit* filter = UnitTest::Gui::find<QLineEdit>("componentBrowser.filter");
 		TEST_ASSERT(filter != nullptr);
@@ -410,9 +410,10 @@ private:
 	{
 		TEST_START;
 		using namespace ComponentBrowserTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		TEST_ASSERT(window.componentBrowser().tile(kCoil) != nullptr);
 		// The tile's drag data (what a real drag carries).
@@ -454,9 +455,10 @@ private:
 	{
 		TEST_START;
 		using namespace ComponentBrowserTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		QToolButton* buttons[ComponentBrowser::kMaxRecent] = {};
 		for (int n = 0; n < ComponentBrowser::kMaxRecent; ++n)
@@ -508,9 +510,10 @@ private:
 	{
 		TEST_START;
 		using namespace ComponentBrowserTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		ComponentBrowser& browser = window.componentBrowser();
 		TEST_ASSERT(browser.tile(kLamp) != nullptr);
 		if (!browser.tile(kLamp))
@@ -533,7 +536,7 @@ private:
 		using namespace ComponentBrowserTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		std::set<QString> named;	// by name: the ribbon may hold a button more than once (its group's popup)
 		for (QToolButton* button : window.findChildren<QToolButton*>())
 			if (button->objectName().startsWith(QStringLiteral("ribbon.tool.place.")))

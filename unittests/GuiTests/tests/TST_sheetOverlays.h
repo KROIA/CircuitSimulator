@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QAbstractButton>
 #include <QApplication>
@@ -16,9 +17,12 @@ namespace SheetOverlaysTestHelpers
 {
 	using namespace CircuitSimulator;
 
-	// Pixels of `colour` inside the legend's rectangle of the view's image (device pixels).
+	// Pixels of `colour` inside the legend's rectangle of the view's image (device pixels). The view takes no focus,
+	// so no keyboard cursor is drawn (I-025).
 	inline int legendPixels(SheetView& view, const QColor& colour)
 	{
+		view.setFocusPolicy(Qt::NoFocus);
+		view.clearFocus();
 		const QImage image = view.grab().toImage();
 		const qreal ratio = image.devicePixelRatio();
 		const QRectF box = legendRect(QRectF(view.rect()));
@@ -50,6 +54,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace SheetOverlaysTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		session.setThreaded(false);
@@ -57,7 +62,7 @@ private:
 		view.resize(900, 600);
 		view.setSession(&session);
 		addSheetViewCommands(session.registry(), [&view]() { return &view; });
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&view));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", QStringLiteral(":/examples/latch.csim") } }).ok);
 		const QColor panel = Theme::get(Theme::Kind::Dark).panel;
 
@@ -94,6 +99,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace SheetOverlaysTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		SheetView view(8);
@@ -101,7 +107,7 @@ private:
 		TEST_ASSERT(view.flowVisible());	// on by default, as the web app
 
 		// The view itself does not take C: the window's view.toggleFlow action owns that key.
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&view));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_C));
 		TEST_ASSERT(view.flowVisible());
 
@@ -125,7 +131,7 @@ private:
 		using namespace CircuitSimulator;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		SheetView& view = window.sheetView();
 		QAction* flow = window.actionHub().action(QStringLiteral("view.toggleFlow"));
 		QAction* legend = window.actionHub().action(QStringLiteral("view.toggleLegend"));

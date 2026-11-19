@@ -11,6 +11,7 @@
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDockWidget>
 #include <QLineEdit>
@@ -166,6 +167,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BlockRibbonTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		NavigationTestHelpers::Fixture ids;
@@ -211,6 +213,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BlockRibbonTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		NavigationTestHelpers::Fixture ids;
@@ -238,6 +241,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BlockRibbonTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir folder;
 		TEST_ASSERT(folder.isValid());

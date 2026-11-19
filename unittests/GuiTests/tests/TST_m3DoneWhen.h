@@ -10,6 +10,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "tests/TST_m3Helpers.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDockWidget>
 
@@ -32,6 +33,7 @@ private:
 		using NavigationTestHelpers::at;
 		using NestedSliceUiTestHelpers::doubleClickOn;
 		using NestedSliceUiTestHelpers::viewFlag;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		// 1. Open the example through the GUI.
 		MainWindow window;

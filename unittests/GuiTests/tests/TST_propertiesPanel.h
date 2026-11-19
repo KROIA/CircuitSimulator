@@ -137,7 +137,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const Instance* lamp = instanceOf(window, QStringLiteral("H1"), false);
 		TEST_ASSERT(lamp != nullptr);
@@ -176,9 +176,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const Instance* contact = instanceOf(window, QStringLiteral("K1"), false);
 		TEST_ASSERT(contact != nullptr);
@@ -212,9 +213,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const Instance* coil = instanceOf(window, QStringLiteral("K1"), true);
 		TEST_ASSERT(coil != nullptr);
@@ -238,7 +240,7 @@ private:
 		using namespace PropertiesPanelTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const Instance* coil = instanceOf(window, QStringLiteral("K1"), true);
 		TEST_ASSERT(coil != nullptr);
@@ -264,9 +266,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const Instance* coil = instanceOf(window, QStringLiteral("K1"), true);
 		const Instance* contact = instanceOf(window, QStringLiteral("K1"), false);
@@ -299,9 +302,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		window.session().setSelection({});
 		QLineEdit* title = nullptr;
@@ -326,7 +330,7 @@ private:
 		using namespace PropertiesPanelTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const Instance* coil = instanceOf(window, QStringLiteral("K1"), true);
 		TEST_ASSERT(coil != nullptr);
@@ -365,9 +369,10 @@ private:
 	{
 		TEST_START;
 		using namespace PropertiesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		window.session().setThreaded(false);
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/latch.csim")));
 		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.properties");

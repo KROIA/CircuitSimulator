@@ -106,7 +106,7 @@ private:
 		using namespace CommandFrontEndTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		for (const char* tab : { "file", "home", "insert", "view", "simulation", "tools" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("ribbon.tab.") + tab) != nullptr, std::string("ribbon tab ") + tab);
 
@@ -163,7 +163,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(!buttonEnabled("edit.rotate"));	// nothing open, nothing selected
 		TEST_ASSERT(openLatchAndSelectK1(window));
 		const std::vector<Id> k1 = window.session().context().selection;
@@ -206,7 +206,7 @@ private:
 		using namespace CommandFrontEndTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatchAndSelectK1(window));
 		for (const char* tab : { "ribbon.tab.file", "ribbon.tab.home", "ribbon.tab.insert", "ribbon.tab.view", "ribbon.tab.simulation" })
 			TEST_ASSERT_M(tabVisible(tab), std::string(tab) + " visible while editing");
@@ -318,9 +318,10 @@ private:
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		QDockWidget* messages = UnitTest::Gui::find<QDockWidget>("dock.messages");
 		TEST_ASSERT(messages && messages->isHidden());
 		TEST_ASSERT(UnitTest::Gui::find<QDockWidget>("dock.library") && UnitTest::Gui::find<QDockWidget>("dock.properties"));

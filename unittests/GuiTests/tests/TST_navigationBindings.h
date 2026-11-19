@@ -15,6 +15,7 @@
 #include "TST_settings.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -26,6 +27,7 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QToolButton>
+#include <optional>
 
 namespace NavigationBindingsTestHelpers
 {
@@ -117,6 +119,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using KeyRoutingTestHelpers::realKeyClick;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -177,6 +180,8 @@ private:
 		using namespace NavigationTestHelpers;
 		using namespace NavigationBindingsTestHelpers;
 		using KeyRoutingTestHelpers::realKeyClick;
+		// The guard drops every Leave; it pauses for the test's own Leave below.
+		std::optional<ForeignInputGuardTestHelpers::ForeignInputGuard> guard(std::in_place);
 
 		MainWindow window;
 		Fixture ids;
@@ -197,7 +202,9 @@ private:
 		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageUp));
 		// The mouse left the view: back to the level last left (A2 now).
 		QEvent leave(QEvent::Leave);
+		guard.reset();
 		QApplication::sendEvent(view, &leave);
+		guard.emplace();
 		TEST_ASSERT(realKeyClick(window, *view, Qt::Key_PageDown));
 		TEST_ASSERT(at(*view, ids.light, { ids.a2 }));
 		// Over empty space (the hover is no block instance): the level last left.
@@ -216,6 +223,7 @@ private:
 		using namespace NavigationTestHelpers;
 		using namespace NavigationBindingsTestHelpers;
 		using KeyRoutingTestHelpers::realKeyClick;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 		AppSettingsStore& settings = AppSettingsStore::instance();
 		{
 			// Defaults in 0.3.0: nothing custom, the navigation defaults apply.
@@ -256,6 +264,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -308,6 +317,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -378,6 +388,7 @@ private:
 		using namespace NavigationTestHelpers;
 		using namespace NavigationBindingsTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -437,6 +448,7 @@ private:
 		using namespace NavigationBindingsTestHelpers;
 		using namespace SettingsTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;

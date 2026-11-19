@@ -11,6 +11,7 @@
 #include "tests/ParityHelpers.h"
 #include "tests/TST_propertiesPanel.h"
 #include "tests/TST_wireAndPlaceTools.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
 #include <QLabel>
@@ -91,6 +92,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParityEditTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, QStringLiteral(":/examples/latch.csim")));	// G1 S1 S2 K1 M1 T1 H1
@@ -141,6 +143,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParityEditTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, QStringLiteral(":/examples/latch.csim")));
@@ -176,6 +179,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParityEditTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, QStringLiteral(":/examples/latch.csim")));
@@ -215,6 +219,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParityEditTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, QStringLiteral(":/examples/latch.csim")));
@@ -266,6 +271,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParityEditTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());

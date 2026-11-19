@@ -10,6 +10,7 @@
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QDockWidget>
 #include <QTableWidget>
 
@@ -58,6 +59,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using namespace NestedMessagesTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;

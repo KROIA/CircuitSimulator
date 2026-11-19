@@ -9,6 +9,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAbstractButton>
 #include <QAction>
 #include <QCheckBox>
@@ -91,9 +92,10 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace ReplaceRenumberUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		ProjectSession& session = window.session();
 		const Id l1 = runForId(session, QStringLiteral("edit.placeLabel"), { { "name", "L+" }, { "x", 10 }, { "y", 10 } });
@@ -150,7 +152,7 @@ private:
 		using namespace ReplaceRenumberUiTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		ProjectSession& session = window.session();
 		const Id coil = place(session, QStringLiteral("Contactor / relay coil"), 20, 20);
@@ -175,9 +177,10 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace ReplaceRenumberUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		ProjectSession& session = window.session();
 		const Id right = place(session, QStringLiteral("Contactor / relay coil"), 60, 20);

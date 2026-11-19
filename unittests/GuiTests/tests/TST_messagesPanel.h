@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QDockWidget>
 #include <QFile>
@@ -75,7 +76,7 @@ private:
 		using namespace MessagesPanelTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		for (const char* name : { "statusBar.hint", "statusBar.position", "statusBar.zoom", "statusBar.mode", "statusBar.time", "statusBar.short" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QLabel>(name) != nullptr, std::string("status-bar field ") + name);
 		TEST_ASSERT(UnitTest::Gui::find<QToolButton>("statusBar.counts") != nullptr);
@@ -106,9 +107,10 @@ private:
 	{
 		TEST_START;
 		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const CommandResult placed = window.session().run(QStringLiteral("edit.place"), { { "definition", "Aux contact NO" }, { "x", 60 }, { "y", 30 } });
 		TEST_ASSERT(placed.ok);
@@ -142,9 +144,10 @@ private:
 	{
 		TEST_START;
 		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		window.session().setThreaded(false);
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/stardelta.csim")));
 		constexpr Id kNRail = 31;
@@ -172,7 +175,7 @@ private:
 		using namespace MessagesPanelTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		TEST_ASSERT(window.session().run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 2, 8 }, QVariantList{ 2, 12 } } } }).ok);
 		QLabel* indicator = UnitTest::Gui::find<QLabel>("statusBar.short");
@@ -195,9 +198,10 @@ private:
 	{
 		TEST_START;
 		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		QToolButton* counts = UnitTest::Gui::find<QToolButton>("statusBar.counts");
 		TEST_ASSERT(window.status().warnings() == 0 && window.status().errors() == 0);
@@ -232,9 +236,10 @@ private:
 	{
 		TEST_START;
 		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		TEST_ASSERT(window.session().run(QStringLiteral("edit.place"), { { "definition", "Aux contact NO" }, { "x", 60 }, { "y", 30 } }).ok);
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("erc.run"))));
@@ -284,7 +289,7 @@ private:
 
 		MainWindow window;
 		window.session().setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(path));
 		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.messages");
 		TEST_ASSERT(dock->isHidden());

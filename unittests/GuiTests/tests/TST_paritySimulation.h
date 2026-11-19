@@ -16,6 +16,7 @@
 #include "tests/ParityHelpers.h"
 #include "tests/TST_messagesPanel.h"
 #include "tests/TST_propertiesPanel.h"
+#include "ForeignInputGuard.h"
 #include <QAbstractButton>
 #include <QComboBox>
 #include <QApplication>
@@ -215,6 +216,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kStarDelta));
@@ -273,6 +275,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kLatch));
@@ -334,10 +337,11 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		window.session().setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(selectRibbonTab(QStringLiteral("ribbon.tab.file")));
 		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.file.example.stardelta")));
 		ProjectSession& session = window.session();
@@ -406,6 +410,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kStarDelta));
@@ -447,6 +452,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kLatch));
@@ -500,6 +506,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kStarDelta));
@@ -533,6 +540,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kStarDelta));
@@ -590,6 +598,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kStarDelta));
@@ -639,6 +648,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kStarDelta));
@@ -666,6 +676,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kStarDelta));
@@ -703,6 +714,7 @@ private:
 	{
 		TEST_START;
 		using namespace ParitySimulationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(open(window, kStarDelta));

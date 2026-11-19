@@ -8,6 +8,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "TST_selectTool.h"
+#include "ForeignInputGuard.h"
 #include <QDialog>
 #include <QDir>
 #include <QDialogButtonBox>
@@ -88,9 +89,10 @@ private:
 		TEST_START;
 		using namespace SelectToolTestHelpers;
 		using namespace SettingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		QAction* rotate = window.actionHub().action(QStringLiteral("edit.rotate"));
 		TEST_COMPARE(rotate->shortcut(), QKeySequence(Qt::Key_R));
@@ -131,9 +133,10 @@ private:
 	{
 		TEST_START;
 		using namespace SettingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		QAction* rotate = window.actionHub().action(QStringLiteral("edit.rotate"));
 
 		bool edited = false;
@@ -184,9 +187,10 @@ private:
 		TEST_START;
 		using namespace SelectToolTestHelpers;
 		using namespace SettingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		QAction* open = window.actionHub().action(QStringLiteral("dialog.projectSettings"));
 		TEST_ASSERT(open && !open->isEnabled());	// no project
 		TEST_ASSERT(openLatch(window));

@@ -6,6 +6,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -67,13 +68,14 @@ private:
 	{
 		TEST_START;
 		using namespace SheetViewTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		TEST_ASSERT(openLatch(session));
 		SheetView view(1);
 		view.resize(800, 600);
 		view.setSession(&session);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&view));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
 		TEST_ASSERT(UnitTest::Gui::find<SheetView>("sheetView.1") == &view);
 
 		view.setZoom(1, QPointF());
@@ -107,13 +109,14 @@ private:
 	{
 		TEST_START;
 		using namespace SheetViewTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		TEST_ASSERT(openLatch(session));
 		SheetView view(2);
 		view.resize(800, 600);
 		view.setSession(&session);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&view));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
 		TEST_ASSERT(UnitTest::Gui::find<SheetView>("sheetView.2") == &view);
 
 		const QPointF centre = QRectF(view.rect()).center();
@@ -147,13 +150,14 @@ private:
 	{
 		TEST_START;
 		using namespace SheetViewTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		TEST_ASSERT(openLatch(session));
 		SheetView view(3);
 		view.resize(800, 600);
 		view.setSession(&session);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&view));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
 		const double fitZoom = view.zoom();
 		const QPointF fitOrigin = view.origin();
 

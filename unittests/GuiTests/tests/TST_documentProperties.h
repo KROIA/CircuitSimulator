@@ -116,7 +116,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		TEST_ASSERT(currentSheet(window) && currentSheet(window)->format == QStringLiteral("A3-landscape"));
 		SheetView& view = window.sheetView();
@@ -152,7 +152,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		const CommandContext& context = window.session().context();
 		const SheetLayout layout = sheetLayout(context.project, context.block, context.sheet);
@@ -193,7 +193,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		const int steps = window.session().undoStack().count();
 		TEST_ASSERT(enter(waitFind<QLineEdit>(QStringLiteral("properties.sheet.name")), QStringLiteral("Power")));
@@ -237,7 +237,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		const CommandResult placed = window.session().run(QStringLiteral("edit.placeLabel"), { { "name", "L+" }, { "kind", "pageReference" }, { "x", 20 }, { "y", 20 } });
 		TEST_ASSERT(placed.ok);
@@ -276,9 +276,10 @@ private:
 	{
 		TEST_START;
 		using namespace DocumentPropertiesTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		QAction* open = window.actionHub().action(QStringLiteral("dialog.projectProperties"));
 		TEST_ASSERT(open && !open->isEnabled());	// no project
 		TEST_ASSERT(newProject(window));
@@ -325,9 +326,10 @@ private:
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		window.session().setThreaded(false);
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/stardelta.csim")));
 		QAction* check = window.actionHub().action(QStringLiteral("erc.run"));
@@ -432,7 +434,7 @@ private:
 		using namespace DocumentPropertiesTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		ProjectSession& session = window.session();
 		TEST_ASSERT(session.run(QStringLiteral("project.setSettings"), { { "defaultSheetFormat", "A4-portrait" } }).ok);

@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -29,6 +30,7 @@ private:
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());

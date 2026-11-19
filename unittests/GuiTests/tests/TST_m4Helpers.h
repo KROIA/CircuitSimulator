@@ -71,7 +71,7 @@ namespace M4TestHelpers
 	inline bool show(MainWindow& window)
 	{
 		window.session().setThreaded(false);
-		return UnitTest::Gui::showAndWait(&window, 15000);
+		return ForeignInputGuardTestHelpers::showExposed(window);
 	}
 
 	// File > New through its action, as the ribbon button does; true once the root has a sheet.

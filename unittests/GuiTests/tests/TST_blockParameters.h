@@ -11,6 +11,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -88,11 +89,12 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BlockParametersUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/nested.csim")));
 		TEST_ASSERT(session.run(QStringLiteral("view.panel.properties"), { { "visible", true } }).ok);
 		const Project& project = session.context().project;
@@ -251,11 +253,12 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BlockParametersUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/nested.csim")));
 		const Project& project = session.context().project;
 		const Definition* root = project.definition(project.root);

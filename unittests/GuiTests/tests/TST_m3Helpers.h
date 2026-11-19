@@ -19,6 +19,7 @@
 #include "tests/TST_navigation.h"
 #include "tests/TST_projectNavigator.h"
 #include "tests/TST_selectTool.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDockWidget>
 #include <QToolButton>
@@ -115,7 +116,7 @@ namespace M3TestHelpers
 	inline bool openNested(MainWindow& window, Nested& ids)
 	{
 		window.session().setThreaded(false);
-		if (!UnitTest::Gui::showAndWait(&window))
+		if (!ForeignInputGuardTestHelpers::showExposed(window))
 			return false;
 		if (!clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.example.nested")))
 			return false;

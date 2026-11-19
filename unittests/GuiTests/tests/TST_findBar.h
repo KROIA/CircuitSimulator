@@ -11,6 +11,7 @@
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QLineEdit>
 #include <QListWidget>
@@ -54,11 +55,12 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using namespace FindBarTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/nested.csim")));
 		const Project& project = session.context().project;
 		const QUuid root = project.root;
