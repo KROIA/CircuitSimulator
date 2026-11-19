@@ -906,11 +906,16 @@ private:
 		TEST_ASSERT(joined);
 	}
 
-	// T-114 (and T-122's key): Project Properties changes the title, and the title block on the sheet shows it at once.
+	// T-114 (and T-122's key): Project Properties changes the title, and the title block on the sheet shows it at once;
+	// undo brings the old title block back, pixel for pixel. The keyboard cursor is an overlay at the session cursor,
+	// which the fit, a Leave and the dialog's focus moves shift when the real mouse is over the view (it then landed in
+	// the title block after the undo only): the guard keeps the real mouse out and the view takes no focus, so the grabs
+	// show the document only.
 	TEST_FUNCTION(t114ProjectPropertiesInTitleBlock)
 	{
 		TEST_START;
 		using namespace M4AcceptanceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(openStarDeltaDoc(window));
@@ -922,8 +927,16 @@ private:
 		const SheetLayout layout = sheetLayout(context.project, context.project.root, view->sheet());
 		view->setTheme(Theme::Kind::Light);
 		view->fitRect(layout.titleBlock);
-		QApplication::processEvents();
-		const QImage before = pixelsIn(*view, layout.titleBlock);
+		view->setFocusPolicy(Qt::NoFocus);	// no keyboard cursor in the grabs
+		view->clearFocus();
+		// The title block as the idle view draws it: the same in two grabs in a row.
+		QImage before;
+		TEST_ASSERT(waitUntil([&]() {
+			const QImage now = pixelsIn(*view, layout.titleBlock);
+			const bool stable = !before.isNull() && now == before;
+			before = now;
+			return stable;
+		}));
 
 		TEST_ASSERT(M3TestHelpers::clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("dialog.projectProperties")));
 		ProjectPropertiesDialog* dialog = waitFind<ProjectPropertiesDialog>(QStringLiteral("dialog.projectProperties"));
@@ -936,8 +949,10 @@ private:
 		TEST_ASSERT(buttons && UnitTest::Gui::click(buttons->button(QDialogButtonBox::Ok)));
 		TEST_ASSERT(waitUntil([&]() { return context.project.properties.title == QStringLiteral("Conveyor drive 2"); }));
 		TEST_COMPARE(steps(window), steps0 + 1);
+		TEST_ASSERT(!view->hasFocus());
 		TEST_ASSERT(waitUntil([&]() { return pixelsIn(*view, layout.titleBlock) != before; }));
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(context.project.properties.title != QStringLiteral("Conveyor drive 2"));
 		TEST_ASSERT(waitUntil([&]() { return pixelsIn(*view, layout.titleBlock) == before; }));
 	}
 

@@ -4,7 +4,8 @@
 // click, turns its corners by the first mouse move and `/`; the select tool selects one segment with grips, drags a
 // grip (edit.moveWireVertex), drags the body keeping the connections and Alt-drags it detached, selects the
 // connection by double click, U and the wire menu in both stages, deletes one segment, drops merged-away ids from the
-// selection and breaks hover ties deterministically. MainWindow, unthreaded; synthetic input inside ForeignInputGuard.
+// selection and breaks hover ties deterministically. MainWindow, unthreaded; synthetic input inside ForeignInputGuard,
+// the window exposed before the first event (I-020).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -208,7 +209,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ProjectSession& session = window.session();
@@ -263,7 +264,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		view.setZoom(SheetView::kMinZoom, QPointF());
@@ -299,7 +300,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		TEST_ASSERT(window.session().run(QStringLiteral("edit.placeLabel"), { { "name", "NET1" }, { "x", 44 }, { "y", 0 } }).ok);
@@ -362,7 +363,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ProjectSession& session = window.session();
@@ -426,7 +427,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ProjectSession& session = window.session();
@@ -470,7 +471,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		SelectTool* tool = toolOf<SelectTool>(window);
@@ -514,7 +515,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ProjectSession& session = window.session();
@@ -583,7 +584,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		SelectTool* tool = toolOf<SelectTool>(window);
@@ -622,7 +623,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		SelectTool* tool = toolOf<SelectTool>(window);
@@ -661,7 +662,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		SelectTool* tool = toolOf<SelectTool>(window);
@@ -722,7 +723,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		SelectTool* tool = toolOf<SelectTool>(window);

@@ -2,6 +2,15 @@
 // @brief The clipboard (T-055, B8): Ctrl+C / Ctrl+V through QClipboard with the app's MIME type, a fragment from
 // another app instance, Ctrl+D, copy as image, and the Clipboard group of the Home tab. MainWindow with the latch
 // example, unthreaded; synthetic input, no sleeps.
+//
+// The system clipboard is shared with every other program (I-019): a clipboard history or sync tool, another app, or
+// the GuiTests of a parallel build can write to it or hold it open while a test uses it. The rule: an attempt in which
+// another program got in the way is repeated (up to 5 times, the next attempt starts once the clipboard is quiet;
+// each write of the test or the app also waits for a quiet clipboard, so it does not run into a reader holding it);
+// when every attempt was spoiled that way the test is skipped with the cause (the UnitTest library has no skip state:
+// a "SKIPPED:" line, no failure). Any other mismatch is a failure: interference is only "the clipboard changed and
+// another process owns it" or "another program held it open so the app could not write", never just "the app did
+// not write", so a broken copy or paste still fails.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -12,10 +21,15 @@
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QKeyEvent>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <string>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 
 namespace ClipboardTestHelpers
 {
@@ -56,6 +70,119 @@ namespace ClipboardTestHelpers
 		const QMimeData* mime = QGuiApplication::clipboard()->mimeData();
 		return mime && mime->hasFormat(QString::fromLatin1(kFragmentMimeType));
 	}
+
+	// Watches the system clipboard for another program from its construction on (I-019): interference() names what it
+	// did, empty while nothing foreign happened. Foreign is: the clipboard changed and its owner window belongs to
+	// another process (it wrote over ours), or the platform could not write ours because another program held the
+	// clipboard open (Qt warns "OleSetClipboard: Failed ..."). A write of the app that simply did not happen is not
+	// foreign.
+	class ForeignClipboardWatch
+	{
+	public:
+		ForeignClipboardWatch()
+		{
+			s_refused = false;
+			s_previous = qInstallMessageHandler(&ForeignClipboardWatch::handler);
+#ifdef Q_OS_WIN
+			m_sequence = GetClipboardSequenceNumber();
+#endif
+		}
+		~ForeignClipboardWatch()
+		{
+			qInstallMessageHandler(s_previous);
+		}
+		ForeignClipboardWatch(const ForeignClipboardWatch&) = delete;
+		ForeignClipboardWatch& operator=(const ForeignClipboardWatch&) = delete;
+
+		// Changes before now are not foreign (e.g. the clipboard as the test's own clear left it).
+		void restart()
+		{
+#ifdef Q_OS_WIN
+			m_sequence = GetClipboardSequenceNumber();
+#endif
+		}
+
+		std::string interference() const
+		{
+			if (s_refused)
+				return "another program held the clipboard open, the app could not write to it";
+#ifdef Q_OS_WIN
+			if (GetClipboardSequenceNumber() == m_sequence)
+				return {};
+			DWORD process = 0;
+			if (HWND owner = GetClipboardOwner())
+				GetWindowThreadProcessId(owner, &process);
+			if (process == GetCurrentProcessId())
+				return {};
+			return "another program (" + processName(process) + ") wrote to the clipboard";
+#else
+			return {};
+#endif
+		}
+
+	private:
+		static void handler(QtMsgType type, const QMessageLogContext& context, const QString& message)
+		{
+			if (message.startsWith(QStringLiteral("OleSetClipboard: Failed")))
+				s_refused = true;
+			if (s_previous)
+				s_previous(type, context, message);
+		}
+
+#ifdef Q_OS_WIN
+		// The executable of `process` for the message (it names the clipboard tool).
+		static std::string processName(DWORD process)
+		{
+			if (process == 0)
+				return "no owner window";
+			std::string name = "process " + std::to_string(process);
+			if (HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process))
+			{
+				wchar_t path[MAX_PATH];
+				DWORD size = MAX_PATH;
+				if (QueryFullProcessImageNameW(handle, 0, path, &size))
+					name += " " + QString::fromWCharArray(path, int(size)).section(QLatin1Char('\\'), -1).toStdString();
+				CloseHandle(handle);
+			}
+			return name;
+		}
+
+		DWORD m_sequence = 0;
+#endif
+		static inline QtMessageHandler s_previous = nullptr;
+		static inline bool s_refused = false;
+	};
+
+	// Waits until the clipboard is quiet: nobody holds it open and it has not changed for `quietMs` (a history or sync
+	// tool reacting to the last write, which reads it and so holds it open for a moment, is done). Used before each
+	// write of the app, so the write does not run into such a reader, and before a repeated attempt. Writes nothing
+	// itself (no entries in the user's clipboard history). Gives up after `timeoutMs`; the write then finds the
+	// interference by itself.
+	inline void waitForQuietClipboard(int quietMs = 150, int timeoutMs = 3000)
+	{
+#ifdef Q_OS_WIN
+		DWORD sequence = GetClipboardSequenceNumber();
+		QElapsedTimer quiet;
+		quiet.start();
+		UnitTest::Gui::waitFor([&]() {
+			QApplication::processEvents();	// the app's own change notices
+			const DWORD now = GetClipboardSequenceNumber();
+			if (now != sequence || GetOpenClipboardWindow() != nullptr)
+			{
+				sequence = now;
+				quiet.restart();
+				return false;
+			}
+			return quiet.elapsed() >= quietMs;
+		}, timeoutMs);
+#else
+		CS_UNUSED(quietMs);
+		UnitTest::Gui::waitFor([]() {
+			QApplication::processEvents();
+			return true;
+		}, timeoutMs);
+#endif
+	}
 }
 
 class TST_clipboard : public UnitTest::Test
@@ -72,29 +199,35 @@ public:
 	}
 
 private:
-	// The system clipboard is shared with every other program, also with the GuiTests of parallel builds, which put the
-	// same formats on it (T-098). An attempt in which the clipboard changed under the test is repeated: ours is the
-	// clipboard only while this process owns it (QClipboard::ownsClipboard), and a fragment after the clear came from
-	// elsewhere. The results of the last attempt count.
-	void withClipboardRetries(TestResults& results, void (TST_clipboard::*attemptOnce)(TestResults&, bool&))
+	// One attempt of a clipboard test: its results, and why it is void (another program got in the way; empty when it
+	// counts).
+	using Attempt = void (TST_clipboard::*)(TestResults&, std::string&);
+
+	// Runs `attemptOnce` until an attempt was not spoiled by another program (the rule at the top of the file); that
+	// attempt's results count, pass or fail. After kAttempts spoiled ones the test is skipped with the cause.
+	void withClipboardRetries(TestResults& results, Attempt attemptOnce)
 	{
 		constexpr int kAttempts = 5;
+		std::string foreign;
 		for (int attempt = 1; attempt <= kAttempts; ++attempt)
 		{
+			if (attempt > 1)
+				ClipboardTestHelpers::waitForQuietClipboard();
 			TestResults tried;
-			bool foreign = false;
+			foreign.clear();
 			(this->*attemptOnce)(tried, foreign);
-			if (!foreign || attempt == kAttempts)
+			if (foreign.empty())
 			{
 				for (const TestResult& result : tried.results)
 					results.results.push_back(result);
 				if (!tried.getSuccess())
 					results.setSuccess(false);
-				TEST_ASSERT_M(!foreign, "another program changed the clipboard in each of " + std::to_string(kAttempts) + " attempts");
 				return;
 			}
-			TEST_MESSAGE("attempt " + std::to_string(attempt) + ": another program changed the clipboard; repeated");
+			TEST_MESSAGE("attempt " + std::to_string(attempt) + " void: " + foreign);
 		}
+		TEST_MESSAGE("SKIPPED: " + foreign + ", in each of " + std::to_string(kAttempts) +
+					 " attempts (a clipboard history or sync tool?); the clipboard was not tested");
 	}
 
 	TEST_FUNCTION(copyPasteThroughClipboard)
@@ -103,8 +236,8 @@ private:
 		withClipboardRetries(results, &TST_clipboard::copyPasteAttempt);
 	}
 
-	// One attempt of copyPasteThroughClipboard; `foreign` when the clipboard changed under it (its results are void then).
-	void copyPasteAttempt(TestResults& results, bool& foreign)
+	// One attempt of copyPasteThroughClipboard; `foreign` says why it is void.
+	void copyPasteAttempt(TestResults& results, std::string& foreign)
 	{
 		using namespace ClipboardTestHelpers;
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// the real mouse and activation stay out
@@ -115,17 +248,22 @@ private:
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ActionHub& hub = window.actionHub();
+		ForeignClipboardWatch watch;
+		waitForQuietClipboard();	// each write of the test or the app waits for a quiet clipboard
 		clipboard.clear();
 		// Paste follows the clipboard's change notice, which the platform may deliver later.
 		UnitTest::Gui::waitFor([&]() {
 			QApplication::processEvents();
 			return !hub.action(QStringLiteral("edit.paste"))->isEnabled() || clipboardHasFragment();
 		});
-		if (clipboardHasFragment())
+		if (clipboardHasFragment())	// after our clear: another program put it there
 		{
-			foreign = true;
+			foreign = watch.interference();
+			if (foreign.empty())
+				foreign = "another program put a fragment on the cleared clipboard";
 			return;
 		}
+		watch.restart();	// the cleared clipboard may have no owner window
 		TEST_ASSERT(!hub.action(QStringLiteral("edit.paste"))->isEnabled());
 		TEST_ASSERT(!hub.action(QStringLiteral("edit.copy"))->isEnabled());	// nothing selected
 		for (const char* id : { "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete" })
@@ -134,16 +272,15 @@ private:
 		// Ctrl+C on the selected coil puts the fragment on the system clipboard; Paste becomes enabled.
 		TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.viewportPosition(QStringLiteral("K1")).value_or(QPointF()).toPoint()));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ kCoil });
+		waitForQuietClipboard();
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_C)));
 		Project fragment;
 		Diagnostic problem;
 		const QMimeData* copied = clipboard.mimeData();
 		const bool read = copied && readFragment(copied->data(QString::fromLatin1(kFragmentMimeType)), fragment, problem);
-		if (!clipboard.ownsClipboard())
-		{
-			foreign = true;
+		foreign = watch.interference();
+		if (!foreign.empty())
 			return;
-		}
 		TEST_ASSERT(clipboardHasFragment());
 		TEST_ASSERT(hub.action(QStringLiteral("edit.paste"))->isEnabled());
 		TEST_ASSERT(read);
@@ -154,11 +291,9 @@ private:
 		moveMouse(view, QPointF(40.2, 9.8));
 		TEST_COMPARE(window.session().context().cursor, QPoint(40, 10));
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_V)));
-		if (!clipboard.ownsClipboard())	// the paste may have taken another program's fragment
-		{
-			foreign = true;
+		foreign = watch.interference();	// the paste may have taken another program's fragment
+		if (!foreign.empty())
 			return;
-		}
 		const std::vector<Id> pasted = window.session().context().selection;
 		TEST_ASSERT(pasted.size() == 1 && pasted.front() != kCoil);
 		if (pasted.size() != 1)
@@ -168,14 +303,13 @@ private:
 		TEST_COMPARE(window.session().undoStack().count(), 1);
 
 		// Ctrl+X cuts it again: gone, on the clipboard, one more step.
+		waitForQuietClipboard();
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_X)));
 		TEST_ASSERT(root(window).instance(pasted.front()) == nullptr);
 		const bool cutOnClipboard = clipboardHasFragment();
-		if (!clipboard.ownsClipboard())
-		{
-			foreign = true;
+		foreign = watch.interference();
+		if (!foreign.empty())
 			return;
-		}
 		TEST_ASSERT(cutOnClipboard);
 		TEST_COMPARE(window.session().undoStack().count(), 2);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
@@ -189,12 +323,13 @@ private:
 		withClipboardRetries(results, &TST_clipboard::pasteFromAnotherInstanceAttempt);
 	}
 
-	// One attempt of pasteFromAnotherInstance; `foreign` when the clipboard changed under it (its results are void then).
-	void pasteFromAnotherInstanceAttempt(TestResults& results, bool& foreign)
+	// One attempt of pasteFromAnotherInstance; `foreign` says why it is void.
+	void pasteFromAnotherInstanceAttempt(TestResults& results, std::string& foreign)
 	{
 		using namespace ClipboardTestHelpers;
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// the real mouse and activation stay out
 		QClipboard& clipboard = *QGuiApplication::clipboard();
+		const ForeignClipboardWatch watch;
 
 		// The other instance: its own registry and project.
 		CommandRegistry registry;
@@ -206,6 +341,7 @@ private:
 		TEST_ASSERT(copied.ok);
 		QMimeData* mime = new QMimeData;
 		mime->setData(QString::fromLatin1(kFragmentMimeType), copied.data.toString().toUtf8());
+		waitForQuietClipboard();
 		clipboard.setMimeData(mime);
 
 		MainWindow window;
@@ -214,19 +350,15 @@ private:
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
 		TEST_COMPARE(int(window.session().context().project.definitions().size()), 1);
 		const bool pasteEnabled = window.actionHub().action(QStringLiteral("edit.paste"))->isEnabled();
-		if (!clipboard.ownsClipboard())
-		{
-			foreign = true;
+		foreign = watch.interference();
+		if (!foreign.empty())
 			return;
-		}
 		TEST_ASSERT(pasteEnabled);
 		moveMouse(window.sheetView(), QPointF(4, 4));
 		TEST_ASSERT(pressKey(window, window.sheetView(), QKeySequence(Qt::CTRL | Qt::Key_V)));
-		if (!clipboard.ownsClipboard())	// the paste may have taken another program's fragment
-		{
-			foreign = true;
+		foreign = watch.interference();	// the paste may have taken another program's fragment
+		if (!foreign.empty())
 			return;
-		}
 		TEST_COMPARE(int(window.session().context().selection.size()), 3);
 		TEST_COMPARE(int(window.session().context().project.definitions().size()), 3);	// root, coil, aux contact
 		TEST_COMPARE(int(root(window).devices().size()), 1);
@@ -260,8 +392,8 @@ private:
 		withClipboardRetries(results, &TST_clipboard::copyAsImageAttempt);
 	}
 
-	// One attempt of copyAsImage; `foreign` when the clipboard changed under it (its results are void then).
-	void copyAsImageAttempt(TestResults& results, bool& foreign)
+	// One attempt of copyAsImage; `foreign` says why it is void.
+	void copyAsImageAttempt(TestResults& results, std::string& foreign)
 	{
 		using namespace ClipboardTestHelpers;
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// the real mouse and activation stay out
@@ -271,6 +403,7 @@ private:
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
+		const ForeignClipboardWatch watch;
 		QAction* action = window.actionHub().action(QStringLiteral("edit.copyImage"));
 		TEST_ASSERT(action && action->isEnabled());
 		if (!action)
@@ -278,16 +411,15 @@ private:
 		TEST_COMPARE(action->shortcut(), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
 
 		// Nothing selected: the whole sheet, PNG-able image and SVG.
+		waitForQuietClipboard();
 		TEST_ASSERT(UnitTest::Gui::triggerAction(action));
 		const QMimeData* mime = clipboard.mimeData();
 		const bool both = mime && mime->hasImage() && mime->hasFormat(QStringLiteral("image/svg+xml"));
 		const QImage sheet = mime ? qvariant_cast<QImage>(mime->imageData()) : QImage();
 		const QByteArray svg = mime ? mime->data(QStringLiteral("image/svg+xml")) : QByteArray();
-		if (!clipboard.ownsClipboard())
-		{
-			foreign = true;
+		foreign = watch.interference();
+		if (!foreign.empty())
 			return;
-		}
 		TEST_ASSERT(both);
 		TEST_ASSERT(!sheet.isNull());
 		TEST_ASSERT(svg.contains("<svg"));
@@ -298,14 +430,13 @@ private:
 
 		// The selected coil only: a smaller image.
 		TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.viewportPosition(QStringLiteral("K1")).value_or(QPointF()).toPoint()));
+		waitForQuietClipboard();
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C)));
 		const QMimeData* selected = clipboard.mimeData();
 		const QImage coil = selected ? qvariant_cast<QImage>(selected->imageData()) : QImage();
-		if (!clipboard.ownsClipboard())
-		{
-			foreign = true;
+		foreign = watch.interference();
+		if (!foreign.empty())
 			return;
-		}
 		TEST_ASSERT(!coil.isNull() && coil.width() < sheet.width() && coil.height() < sheet.height());
 	}
 };

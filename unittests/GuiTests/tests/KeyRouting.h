@@ -7,6 +7,7 @@
 #include <QKeyEvent>
 #include <QKeySequence>
 #include <QWidget>
+#include "ForeignInputGuard.h"
 
 namespace KeyRoutingTestHelpers
 {
@@ -54,6 +55,7 @@ namespace KeyRoutingTestHelpers
 		focus.setFocus(Qt::OtherFocusReason);
 		QApplication::processEvents();
 		QWidget* target = QApplication::focusWidget() ? QApplication::focusWidget() : &focus;
+		const ForeignInputGuardTestHelpers::ForeignInputGuard::PassKeys pass;	// the platform's path sends it as spontaneous
 		const bool taken = qt_sendShortcutOverrideEvent(target, 0, key, modifiers);
 		if (!taken)
 		{
