@@ -365,6 +365,36 @@ namespace CircuitSimulator
 		return text;
 	}
 
+	std::optional<PinRule> PinRule::fromText(const QString& english)
+	{
+		const QString text = english.trimmed();
+		if (text == QLatin1String("none"))
+			return PinRule{};
+		const QLatin1String evenPrefix("even, at least ");
+		bool ok = false;
+		if (text.startsWith(evenPrefix))
+		{
+			const int from = text.mid(evenPrefix.size()).toInt(&ok);
+			return ok && from > 0 ? std::optional<PinRule>(PinRule{ {}, from }) : std::nullopt;
+		}
+		const QStringList lastSplit = text.split(QStringLiteral(" or "));	// "3, 4 or 7"
+		if (lastSplit.size() > 2)
+			return std::nullopt;
+		QStringList numbers = lastSplit.front().split(QStringLiteral(", "));
+		if (lastSplit.size() == 2)
+			numbers.append(lastSplit.back());
+		else if (numbers.size() != 1)
+			return std::nullopt;
+		PinRule rule;
+		for (const QString& number : numbers)
+		{
+			rule.counts.push_back(number.toInt(&ok));
+			if (!ok)
+				return std::nullopt;
+		}
+		return rule;
+	}
+
 	const std::vector<BehaviourInfo>& behaviourInfos()
 	{
 		static const std::vector<BehaviourInfo> infos = makeBehaviourInfos();
@@ -524,7 +554,7 @@ namespace CircuitSimulator
 		}
 		if (const std::optional<PinRule> rule = behaviourPinRule(*current); rule && !rule->allows(int(pins.size())))
 		{
-			transaction.refuse(QStringLiteral("edit.badPinCount"), { current->behaviour, QString::number(pins.size()), rule->text() });
+			transaction.refuse(QStringLiteral("edit.badPinCount"), { current->behaviour, QString::number(pins.size()), rule->text(false) });
 			return false;
 		}
 
@@ -694,7 +724,7 @@ namespace CircuitSimulator
 		const int count = int(pinsOf(transaction.project(), *current).size());
 		if (ruleAfter && !ruleAfter->allows(count) && !(ruleBefore && !ruleBefore->allows(count)))
 		{
-			transaction.refuse(QStringLiteral("edit.badPinCount"), { current->behaviour, QString::number(count), ruleAfter->text() });
+			transaction.refuse(QStringLiteral("edit.badPinCount"), { current->behaviour, QString::number(count), ruleAfter->text(false) });
 			return false;
 		}
 		transaction.edit(definition)->parameters = parameters;	// instance values stay, also orphans

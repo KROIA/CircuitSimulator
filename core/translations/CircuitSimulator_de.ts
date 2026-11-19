@@ -1397,8 +1397,8 @@
         <translation>Für die neuen Teile wurde kein freier Platz gefunden.</translation>
     </message>
     <message>
-        <source>Potential %1 would join the net label %1 in %3; the block was not dissolved.</source>
-        <translation>Das Potenzial %1 würde mit dem Netznamen %1 in %3 verbunden; der Block wurde nicht aufgelöst.</translation>
+        <source>Potential %1 would join the net label or page reference %1 in %3; the block was not dissolved.</source>
+        <translation>Das Potenzial %1 würde mit dem Netznamen oder Unterbrechungspunkt %1 in %3 verbunden; der Block wurde nicht aufgelöst.</translation>
     </message>
     <message>
         <source>The bus type %1 does not exist.</source>

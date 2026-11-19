@@ -1397,7 +1397,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Potential %1 would join the net label %1 in %3; the block was not dissolved.</source>
+        <source>Potential %1 would join the net label or page reference %1 in %3; the block was not dissolved.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

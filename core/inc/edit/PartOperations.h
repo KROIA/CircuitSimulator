@@ -25,6 +25,9 @@ namespace CircuitSimulator
 		// "2", "3, 4 or 7", "even, at least 2", "none"; in the UI language (context CircuitSimulator::PinRule, I-021),
 		// or in English with `translated` false (query and script output, I-023).
 		QString text(bool translated = true) const;
+		// The rule an English text(false) describes (the edit.badPinCount argument, shown translated in the UI, I-024);
+		// nullopt for any other text.
+		static std::optional<PinRule> fromText(const QString& english);
 	};
 
 	// What a behaviour declares (02 section 1): the parameters it reads and the actions it takes, each with the
@@ -79,7 +82,7 @@ namespace CircuitSimulator
 	// (normalizeWires, T-129). Refused:
 	//   edit.unknownElement (id): an id that is no pin of the part, or one listed twice;
 	//   edit.pinPositionTaken (x, y): two pins on one grid point;
-	//   edit.badPinCount (behaviour, count, rule text): the count does not fit behaviourPinRule();
+	//   edit.badPinCount (behaviour, count, rule text in English): the count does not fit behaviourPinRule();
 	//   edit.unknownBusType (id): a bus type the project does not have.
 	CIRCUIT_SIMULATOR_API bool setPins(Transaction& transaction, const QUuid& part, const std::vector<std::pair<Id, PinDecl>>& pins);
 

@@ -104,6 +104,7 @@ public:
 		ADD_TEST(TST_translations::commandTextsTranslated);
 		ADD_TEST(TST_translations::pinRuleTextTranslated);
 		ADD_TEST(TST_translations::behavioursQueryStaysEnglish);
+		ADD_TEST(TST_translations::badPinCountArgumentEnglish);
 	}
 
 private:
@@ -244,6 +245,43 @@ private:
 		TEST_COMPARE(pins.value("Motor3").toString(), QString("3, 4 or 7"));
 		TEST_COMPARE(pins.value("Contact").toString(), QString("even, at least 2"));
 		TEST_COMPARE(pins.value("Load").toString(), QString("2"));
+	}
+
+	// Diagnostic arguments are language-neutral (I-024): with the German translator installed, edit.badPinCount names
+	// the allowed pin counts in English; PinRule::fromText reads them back for the translated display.
+	TEST_FUNCTION(badPinCountArgumentEnglish)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		const QString contact = session.run(QStringLiteral("part.new"), { { "name", "Contact" }, { "behaviour", "Contact" } }).data.toString();
+		TEST_ASSERT(!contact.isEmpty());
+		QTranslator german;
+		TEST_ASSERT(german.load(QStringLiteral("CircuitSimulator_de"), QString::fromLatin1(kTranslationsPrefix)));
+		TEST_ASSERT(QCoreApplication::installTranslator(&german));
+		const PinRule even{ {}, 2 };
+		TEST_COMPARE(even.text(), QStringLiteral("gerade, mindestens 2"));	// the translator is active
+		const QVariantList three{ QVariantMap{ { "id", 1 } }, QVariantMap{ { "id", 2 } }, QVariantMap{ { "x", 2 }, { "y", 0 } } };
+		const CommandResult refused = session.run(QStringLiteral("part.setPins"), { { "definition", contact }, { "pins", three } });
+		QCoreApplication::removeTranslator(&german);
+		TEST_ASSERT(!refused.ok && !refused.diagnostics.empty());
+		if (refused.diagnostics.empty())
+			return;
+		TEST_COMPARE(refused.diagnostics.front().code, QString("edit.badPinCount"));
+		const QStringList expected{ "Contact", "3", "even, at least 2" };
+		TEST_COMPARE(refused.diagnostics.front().arguments, expected);
+
+		const std::vector<PinRule> rules{ PinRule{ { 2 }, 0 }, PinRule{ { 3, 4, 7 }, 0 }, PinRule{ { 1, 2 }, 0 }, even, PinRule{} };
+		for (const PinRule& rule : rules)
+		{
+			const std::optional<PinRule> read = PinRule::fromText(rule.text(false));
+			const bool same = read && read->counts == rule.counts && read->evenFrom == rule.evenFrom;
+			TEST_ASSERT_M(same, rule.text(false).toStdString());
+		}
+		TEST_ASSERT(!PinRule::fromText(QStringLiteral("gerade, mindestens 2")));
+		TEST_ASSERT(!PinRule::fromText(QStringLiteral("3 oder 4")));
 	}
 };
 

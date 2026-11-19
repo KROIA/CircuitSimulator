@@ -5,7 +5,8 @@
 // it into a block it contains is refused. I-014: labels and graphics (with their images) go into the new block and
 // come back on dissolve; a label whose name a staying label uses becomes a port. I-023: a potential that would join a
 // net label of the parent is refused on dissolve, a lone unselected same-name label stays outside, a selection of
-// graphics alone is placed at their corner.
+// graphics alone is placed at their corner. I-024: a potential whose parent net label joins it through the ports
+// anyway is dissolved.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -200,6 +201,7 @@ public:
 		ADD_TEST(TST_blockFromSelection::labelsAndGraphicsGoIntoBlock);
 		ADD_TEST(TST_blockFromSelection::dissolveCarriesLabelsAndGraphics);
 		ADD_TEST(TST_blockFromSelection::potentialMeetsNetLabelRefused);
+		ADD_TEST(TST_blockFromSelection::potentialMeetsJoinedNetLabel);
 		ADD_TEST(TST_blockFromSelection::loneLabelStaysOutside);
 		ADD_TEST(TST_blockFromSelection::graphicsOnlyPlacement);
 	}
@@ -689,6 +691,58 @@ private:
 			TEST_ASSERT(bytesOf(session) == opened);
 			TEST_COMPARE(session.undoStack().count(), steps);
 		}
+	}
+
+	// I-024: the block has a potential N on its rail net (at 30,4); the root uses N only as a net label, at 2,6 on the
+	// rail outside, so that net joins the potential through the port anyway. The dissolve goes through, both labels
+	// keep the name N and their kinds, the latch's netlist comes back; one undo restores the bytes before.
+	TEST_FUNCTION(potentialMeetsJoinedNetLabel)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockFromSelectionTestHelpers;
+		using namespace SheetContentTestHelpers;
+		using BlockCommandsTestHelpers::bytesOf;
+
+		ProjectSession first;
+		std::vector<Id> selection;
+		TEST_ASSERT(openLatch(first, selection));
+		const Netlist original = netlistOf(first.context().project, first.context().project.root);
+		Project latch = first.context().project;
+		Definition& latchRoot = *latch.definition(latch.root);
+		const Id main = latchRoot.sheets().front().id();
+		selection.push_back(latchRoot.addLabel(main, label(QStringLiteral("N"), QPoint(30, 4), Label::Kind::Potential)));
+		QTemporaryDir dir;
+		ProjectSession made;
+		TEST_ASSERT(openProject(made, latch, dir, QStringLiteral("potential.csim")));
+		const CommandResult created = made.run(QStringLiteral("block.fromSelection"), { { "elements", idList(selection) } });
+		TEST_ASSERT_M(created.ok, firstCode(created).toStdString());
+		if (!created.ok)
+			return;
+
+		Project changed = made.context().project;
+		changed.definition(changed.root)->addLabel(main, label(QStringLiteral("N"), QPoint(2, 6)));
+		ProjectSession session;
+		TEST_ASSERT(openProject(session, changed, dir, QStringLiteral("joined.csim")));
+		const QByteArray opened = bytesOf(session);
+		const CommandResult dissolved = session.run(QStringLiteral("block.dissolve"), { { "instance", "A1" } });
+		TEST_ASSERT_M(dissolved.ok, firstCode(dissolved).toStdString());
+		if (!dissolved.ok)
+			return;
+
+		const Project& project = session.context().project;
+		const Definition& root = *project.definition(project.root);
+		std::multiset<QString> kinds;
+		for (const Label& l : root.sheets().front().labels())
+			kinds.insert(l.name + (l.kind == Label::Kind::Potential ? QStringLiteral(":potential") : QStringLiteral(":net")));
+		TEST_ASSERT_M((kinds == std::multiset<QString>{ "N:net", "N:potential" }), joined(kinds));
+		TEST_ASSERT(netlistOf(project, project.root) == original);
+
+		const QByteArray result = bytesOf(session);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(bytesOf(session) == opened);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_ASSERT(bytesOf(session) == result);
 	}
 
 	// I-023: a label Y at 10,10 is selected, another Y far off on the same sheet is not. The lone Y stays outside (the

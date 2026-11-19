@@ -1,6 +1,7 @@
 // @file MessagesPanel.cpp
 // @brief MessagesPanel: diagnostics table, message texts, location texts, source filter and jump to the location.
 #include "ui/MessagesPanel.h"
+#include "edit/PartOperations.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QApplication>
@@ -101,7 +102,7 @@ namespace CircuitSimulator
 			{ "edit.portSelected", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The selection contains a port; a port cannot go into a new block.") },
 			{ "edit.noPortDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "No port part is available, neither in the project nor in a library.") },
 			{ "edit.noFreePlacement", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "No free place was found for the new parts.") },
-			{ "edit.labelKindClash", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Potential %1 would join the net label %1 in %3; the block was not dissolved.") },	// I-023
+			{ "edit.labelKindClash", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Potential %1 would join the net label or page reference %1 in %3; the block was not dissolved.") },	// I-023
 			{ "edit.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %1 does not exist.") },
 			{ "edit.busTypeNameTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type name %1 is already taken.") },
 			{ "edit.readOnlyDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 comes from the library %3 and is read-only; make a local copy to change it.") },
@@ -437,6 +438,15 @@ namespace CircuitSimulator
 		// The number of uses picks the plural form.
 		else if (diagnostic.code == QLatin1String("edit.busTypeInUse"))
 			text = tr("The bus type is still used in %n place(s).", nullptr, diagnostic.arguments.value(1).toInt());
+		// The allowed pin counts come in English (diagnostic arguments are language-neutral) and are shown in the UI
+		// language (I-024).
+		else if (diagnostic.code == QLatin1String("edit.badPinCount") && diagnostic.arguments.size() >= 3)
+		{
+			QStringList arguments = diagnostic.arguments;
+			if (const std::optional<PinRule> rule = PinRule::fromText(arguments[2]))
+				arguments[2] = rule->text();
+			text = filled(tr("A part with the behaviour %1 cannot have %2 pins (allowed: %3)."), arguments);
+		}
 		else if (diagnostic.code == QLatin1String("edit.definitionInUse"))
 			text = tr("The definition is still placed %n time(s).", nullptr, diagnostic.arguments.value(1).toInt());
 		else

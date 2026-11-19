@@ -102,6 +102,13 @@ private:
 
 		TEST_ASSERT(installTranslators(QStringLiteral("de")));
 		TEST_COMPARE(phaseText(1), QStringLiteral("Phasenausfall: nur 1 Wicklung steht unter Spannung."));
+		// The English pin rule of edit.badPinCount is shown in the UI language (I-024).
+		Diagnostic pins;
+		pins.source = Diagnostic::Source::Command;
+		pins.code = QStringLiteral("edit.badPinCount");
+		pins.arguments = QStringList{ QStringLiteral("Contact"), QStringLiteral("3"), QStringLiteral("even, at least 2") };
+		TEST_COMPARE(MessagesPanel::messageText(pins, false),
+					 QStringLiteral("Ein Bauteil mit dem Verhalten Contact kann nicht 3 Anschlüsse haben (erlaubt: gerade, mindestens 2)."));
 		TEST_COMPARE(phaseText(2), QStringLiteral("Phasenausfall: nur 2 Wicklungen stehen unter Spannung."));
 		TEST_COMPARE(MessagesPanel::messageText(unknown, false),
 					 QStringLiteral("Unbekannte Definitionsart \"script\": das Bauteil bleibt erhalten, kann in dieser Version aber nicht simuliert werden."));
