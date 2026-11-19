@@ -2,7 +2,8 @@
 // @brief Tests of create block from selection and dissolve instance (T-076): the latch made into a block keeps its
 // K1.on sequence, dissolving it gives back an equivalent netlist, one undo each restores the bytes before, a split
 // device is refused, dissolving renumbers a clashing tag, copying a block instance carries its definitions and pasting
-// it into a block it contains is refused.
+// it into a block it contains is refused. I-014: labels and graphics (with their images) go into the new block and
+// come back on dissolve; a label whose name a staying label uses becomes a port.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -10,7 +11,10 @@
 #include "tests/TST_blockCommands.h"
 #include "tests/TST_blockCompile.h"
 #include "tests/TST_portEdit.h"
+#include "tests/TST_sheetContent.h"
 #include "tests/TST_simulation.h"
+#include <QFile>
+#include <QTemporaryDir>
 #include <set>
 
 namespace BlockFromSelectionTestHelpers
@@ -95,6 +99,85 @@ namespace BlockFromSelectionTestHelpers
 	{
 		return int(std::count_if(result.diagnostics.begin(), result.diagnostics.end(), [code](const Diagnostic& d) { return d.code == QLatin1String(code); }));
 	}
+
+	// Writes `project` to `dir` and opens it in `session` (with the library).
+	inline bool openProject(ProjectSession& session, const Project& project, const QTemporaryDir& dir, const QString& name)
+	{
+		const QString path = dir.filePath(name);
+		QFile file(path);
+		if (!file.open(QIODevice::WriteOnly) || file.write(writeProject(project)) < 0)
+			return false;
+		file.close();
+		session.addLibrary(LibraryTestHelpers::loadOrEmpty(LibraryTestHelpers::kLibraryPath));
+		return session.run(QStringLiteral("file.open"), { { "path", path } }).ok;
+	}
+
+	// The labels of a sheet as "<name>@x,y".
+	inline std::multiset<QString> labelsOf(const Sheet& sheet)
+	{
+		std::multiset<QString> names;
+		for (const Label& label : sheet.labels())
+			names.insert(QStringLiteral("%1@%2,%3").arg(label.name).arg(label.position.x()).arg(label.position.y()));
+		return names;
+	}
+
+	inline std::string joined(const std::multiset<QString>& texts)
+	{
+		return QStringList(texts.begin(), texts.end()).join(' ').toStdString();
+	}
+
+	inline QString resourceData(const Definition& definition, const QString& id)
+	{
+		for (const Resource& resource : definition.resources)
+			if (resource.id == id)
+				return QString::fromLatin1(resource.data);
+		return QString();
+	}
+
+	// Every wire of every sheet is one straight segment with a length (T-129).
+	inline bool segmentForm(const Definition& definition)
+	{
+		for (const Sheet& sheet : definition.sheets())
+			for (const Wire& wire : sheet.wires())
+				if (wire.points.size() != 2 || wire.points[0] == wire.points[1])
+					return false;
+		return true;
+	}
+
+	// The latch plus labels and graphics (I-014). On the main sheet: net labels RAIL at 30,4 (top rail, selected) and
+	// at 2,6 (G1's lead, stays), X at 10,10 (an inner net, selected; its partner is alone on sheet 2), IN at 18,12 (an
+	// inner net, selected); a rect and images of the resources image1 ("AAA") and pic ("BBB"), selected; another image
+	// of pic that stays. `selection` gets everything but G1, its rails, the RAIL at 2,6 and the staying image.
+	struct LabelledLatch
+	{
+		Project project;
+		std::vector<Id> selection;
+		Id two = 0;	// sheet 2
+	};
+
+	inline bool labelledLatch(LabelledLatch& latch)
+	{
+		using namespace SheetContentTestHelpers;
+		ProjectSession opened;
+		if (!openLatch(opened, latch.selection))
+			return false;
+		latch.project = opened.context().project;
+		Definition& root = *latch.project.definition(latch.project.root);
+		const Id main = root.sheets().front().id();
+		latch.two = root.addSheet(QStringLiteral("Two"));
+		root.resources.push_back(png("AAA", QStringLiteral("image1")));
+		root.resources.push_back(png("BBB", QStringLiteral("pic")));
+		latch.selection.push_back(root.addLabel(main, label(QStringLiteral("RAIL"), QPoint(30, 4))));
+		root.addLabel(main, label(QStringLiteral("RAIL"), QPoint(2, 6)));
+		latch.selection.push_back(root.addLabel(main, label(QStringLiteral("X"), QPoint(10, 10))));
+		root.addLabel(latch.two, label(QStringLiteral("X"), QPoint(0, 0)));
+		latch.selection.push_back(root.addLabel(main, label(QStringLiteral("IN"), QPoint(18, 12))));
+		latch.selection.push_back(root.addGraphic(main, graphicOf(rect({ 40, 0 }, { 44, 2 }))));
+		latch.selection.push_back(root.addGraphic(main, graphicOf(image({ 40, 4 }, { 44, 8 }, QStringLiteral("image1")))));
+		latch.selection.push_back(root.addGraphic(main, graphicOf(image({ 40, 10 }, { 44, 14 }, QStringLiteral("pic")))));
+		root.addGraphic(main, graphicOf(image({ 40, 30 }, { 44, 34 }, QStringLiteral("pic"))));
+		return true;
+	}
 }
 
 class TST_blockFromSelection : public UnitTest::Test
@@ -112,6 +195,8 @@ public:
 		ADD_TEST(TST_blockFromSelection::dissolveRenumbersClashingTag);
 		ADD_TEST(TST_blockFromSelection::copyCarriesDefinitions);
 		ADD_TEST(TST_blockFromSelection::recursivePasteRefused);
+		ADD_TEST(TST_blockFromSelection::labelsAndGraphicsGoIntoBlock);
+		ADD_TEST(TST_blockFromSelection::dissolveCarriesLabelsAndGraphics);
 	}
 
 private:
@@ -361,6 +446,178 @@ private:
 		// Into the root it pastes.
 		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", session.context().project.root.toString(QUuid::WithoutBraces) } }).ok);
 		TEST_ASSERT(session.run(QStringLiteral("edit.paste"), { { "at", QVariantList{ 40, 40 } } }).ok);
+	}
+
+	// I-014: the selected labels and graphics go into the new block with the images they show; the image only they
+	// showed leaves the root, the shared one stays. RAIL, whose name the staying RAIL uses, names the port of the rail
+	// net (cut by wire too); X, whose partner is on sheet 2, cuts its net by name alone: a port X at its point, and a
+	// label X on the block pin outside, which joins sheet 2 again. IN stays inside. Same sequence, segment form, no
+	// loose wire end; one undo restores the bytes before.
+	TEST_FUNCTION(labelsAndGraphicsGoIntoBlock)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockFromSelectionTestHelpers;
+		using BlockCommandsTestHelpers::bytesOf;
+
+		LabelledLatch latch;
+		TEST_ASSERT(labelledLatch(latch));
+		QTemporaryDir dir;
+		ProjectSession session;
+		TEST_ASSERT(openProject(session, latch.project, dir, QStringLiteral("labelled.csim")));
+		const std::vector<int> before = latchSequence(session.context().project, QString());
+		const QByteArray opened = bytesOf(session);
+
+		const CommandResult result =
+			session.run(QStringLiteral("block.fromSelection"), { { "elements", idList(latch.selection) }, { "name", "Latch" } });
+		TEST_ASSERT_M(result.ok, firstCode(result).toStdString());
+		if (!result.ok)
+			return;
+		const Project& project = session.context().project;
+		const Definition* block = project.definition(QUuid::fromString(result.data.toMap().value("definition").toString()));
+		const Id instance = Id(result.data.toMap().value("instance").toULongLong());
+		const Definition& root = *project.definition(project.root);
+		TEST_ASSERT(block != nullptr);
+		if (!block)
+			return;
+
+		// Inside: the three labels where they were, the graphics in their order, both images.
+		const Sheet& inside = block->sheets().front();
+		TEST_ASSERT_M((labelsOf(inside) == std::multiset<QString>{ "RAIL@30,4", "X@10,10", "IN@18,12" }), joined(labelsOf(inside)));
+		TEST_COMPARE(inside.graphics().size(), std::size_t(3));
+		TEST_ASSERT(inside.graphics().size() == 3 && inside.graphics()[0].shape.type == SymbolShape::Type::Rect
+					&& inside.graphics()[1].shape.resource == "image1" && inside.graphics()[2].shape.resource == "pic");
+		TEST_COMPARE(block->resources.size(), std::size_t(2));
+		TEST_COMPARE(resourceData(*block, "image1"), QString("AAA"));
+		TEST_COMPARE(resourceData(*block, "pic"), QString("BBB"));
+
+		// Outside: image1 went, pic stays for the staying image.
+		TEST_COMPARE(root.resources.size(), std::size_t(1));
+		TEST_COMPARE(resourceData(root, "pic"), QString("BBB"));
+		TEST_COMPARE(root.sheets().front().graphics().size(), std::size_t(1));
+
+		// Ports RAIL (the rail net), X (by name only) and G1_M; labels RAIL and X on the block pins outside.
+		std::map<QString, QPoint> pinAt;
+		Id xPin = 0;
+		std::multiset<QString> pinNames;
+		for (const PinDecl& pin : pinsOf(project, *block))
+		{
+			pinAt[pin.name] = root.instance(instance)->pinPosition(pin);
+			pinNames.insert(pin.name);
+			if (pin.name == "X")
+				xPin = pin.id();
+		}
+		TEST_ASSERT_M((pinNames == std::multiset<QString>{ "RAIL", "X", "G1_M" }), joined(pinNames));
+		if (pinAt.size() != 3 || xPin == 0)
+			return;
+		const auto at = [](const QString& name, const QPoint& p) { return QStringLiteral("%1@%2,%3").arg(name).arg(p.x()).arg(p.y()); };
+		TEST_ASSERT_M((labelsOf(root.sheets().front()) == std::multiset<QString>{ "RAIL@2,6", at("RAIL", pinAt["RAIL"]), at("X", pinAt["X"]) }),
+					  joined(labelsOf(root.sheets().front())));
+		TEST_ASSERT((netlistOf(project, project.root) == Netlist{ { "G1:L+", "A1:RAIL" }, { "G1:M", "A1:G1_M" }, { "A1:X" } }));
+		bool joinsTwo = false;	// the block pin X is on the net of the X on sheet 2
+		for (const Net& net : root.nets(project))
+			if (std::count(net.pins.begin(), net.pins.end(), PinRef{ instance, xPin }))
+				for (Id id : net.labels)
+					joinsTwo = joinsTwo || root.sheetOf(id)->id() == latch.two;
+		TEST_ASSERT(joinsTwo);
+
+		TEST_ASSERT(segmentForm(root) && segmentForm(*block));
+		TEST_ASSERT(latchSequence(project, QStringLiteral("A1/")) == before);
+		TEST_COMPARE(countCode(session.run(QStringLiteral("erc.run")), "erc.danglingWireEnd"), 0);
+
+		const QByteArray created = bytesOf(session);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(bytesOf(session) == opened);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_ASSERT(bytesOf(session) == created);
+	}
+
+	// I-014: dissolving the block of labelsAndGraphicsGoIntoBlock brings its labels and graphics back, shifted like its wires.
+	// RAIL and X keep their names (their outer namesakes are on the nets they join through the ports anyway); IN is
+	// renamed IN1 because the root got an unrelated IN on sheet 2. The image of pic shows the root's pic (same bytes),
+	// the image of image1 a copy as image2 (the root's image1 is another picture by then). The latch's netlist and
+	// sequence come back, segment form; one undo restores the bytes before.
+	TEST_FUNCTION(dissolveCarriesLabelsAndGraphics)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockFromSelectionTestHelpers;
+		using namespace SheetContentTestHelpers;
+		using BlockCommandsTestHelpers::bytesOf;
+
+		LabelledLatch latch;
+		TEST_ASSERT(labelledLatch(latch));
+		QTemporaryDir dir;
+		ProjectSession first;
+		TEST_ASSERT(openProject(first, latch.project, dir, QStringLiteral("labelled.csim")));
+		const Netlist original = netlistOf(first.context().project, first.context().project.root);
+		const std::vector<int> before = latchSequence(first.context().project, QString());
+		const CommandResult created = first.run(QStringLiteral("block.fromSelection"), { { "elements", idList(latch.selection) } });
+		TEST_ASSERT_M(created.ok, firstCode(created).toStdString());
+		if (!created.ok)
+			return;
+
+		// The root gets another image1 and an unrelated IN.
+		Project changed = first.context().project;
+		Definition& outer = *changed.definition(changed.root);
+		outer.resources.push_back(png("CCC", QStringLiteral("image1")));
+		outer.addGraphic(outer.sheets().front().id(), graphicOf(image({ 50, 0 }, { 54, 4 }, QStringLiteral("image1"))));
+		outer.addLabel(latch.two, label(QStringLiteral("IN"), QPoint(0, 10)));
+		ProjectSession session;
+		TEST_ASSERT(openProject(session, changed, dir, QStringLiteral("changed.csim")));
+		const QByteArray opened = bytesOf(session);
+
+		const CommandResult dissolved = session.run(QStringLiteral("block.dissolve"), { { "instance", "A1" } });
+		TEST_ASSERT_M(dissolved.ok, firstCode(dissolved).toStdString());
+		if (!dissolved.ok)
+			return;
+		const Project& project = session.context().project;
+		const Definition& root = *project.definition(project.root);
+		const Sheet& sheet = root.sheets().front();
+		TEST_COMPARE(sheet.instances().size(), std::size_t(11));
+
+		// The labels shifted like the wires (by where the placement search put the block), with the RAIL and X that
+		// were on the block pins.
+		QPoint shift;
+		for (const Label& l : sheet.labels())
+			if (l.name == "IN1")
+				shift = l.position - QPoint(18, 12);
+		const auto at = [&shift](const char* name, int x, int y) {
+			return QStringLiteral("%1@%2,%3").arg(QLatin1String(name)).arg(x + shift.x()).arg(y + shift.y());
+		};
+		const std::multiset<QString> labels = labelsOf(sheet);
+		TEST_ASSERT_M(labels.size() == 6 && labels.count(at("RAIL", 30, 4)) == 1 && labels.count(at("X", 10, 10)) == 1
+						  && labels.count(at("IN1", 18, 12)) == 1 && labels.count("RAIL@2,6") == 1,
+					  joined(labels));
+
+		// Graphics: the root's two, then the block's three in their order.
+		TEST_COMPARE(sheet.graphics().size(), std::size_t(5));
+		if (sheet.graphics().size() == 5)
+		{
+			TEST_ASSERT(sheet.graphics()[2].shape.type == SymbolShape::Type::Rect);
+			TEST_COMPARE(sheet.graphics()[2].shape.points.front(), QPointF(40 + shift.x(), 0 + shift.y()));
+			TEST_COMPARE(sheet.graphics()[3].shape.resource, QString("image2"));
+			TEST_COMPARE(sheet.graphics()[4].shape.resource, QString("pic"));
+		}
+		TEST_COMPARE(root.resources.size(), std::size_t(3));
+		TEST_COMPARE(resourceData(root, "image1"), QString("CCC"));
+		TEST_COMPARE(resourceData(root, "image2"), QString("AAA"));
+		TEST_COMPARE(resourceData(root, "pic"), QString("BBB"));
+
+		// The returned ids end with the 3 labels and the 3 graphics.
+		const QVariantList ids = dissolved.data.toList();
+		TEST_ASSERT(ids.size() >= 6 && root.label(Id(ids[ids.size() - 6].toULongLong())) && root.label(Id(ids[ids.size() - 4].toULongLong()))
+					&& root.graphic(Id(ids[ids.size() - 3].toULongLong())) && root.graphic(Id(ids.back().toULongLong())));
+
+		TEST_ASSERT(netlistOf(project, project.root) == original);
+		TEST_ASSERT(segmentForm(root));
+		TEST_ASSERT(latchSequence(project, QString()) == before);
+
+		const QByteArray result = bytesOf(session);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(bytesOf(session) == opened);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_ASSERT(bytesOf(session) == result);
 	}
 };
 
