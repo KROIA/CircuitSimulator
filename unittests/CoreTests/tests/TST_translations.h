@@ -103,6 +103,7 @@ public:
 		ADD_TEST(TST_translations::embeddedFilesMatch);
 		ADD_TEST(TST_translations::commandTextsTranslated);
 		ADD_TEST(TST_translations::pinRuleTextTranslated);
+		ADD_TEST(TST_translations::behavioursQueryStaysEnglish);
 	}
 
 private:
@@ -218,6 +219,31 @@ private:
 		TEST_COMPARE(none.text(), QStringLiteral("keine"));
 		QCoreApplication::removeTranslator(&german);
 		TEST_COMPARE(list.text(), QStringLiteral("3, 4 or 7"));
+	}
+
+	// Query and script output stays English while the German translator is installed (I-023): query.behaviours reads
+	// PinRule::text(false), not the UI text.
+	TEST_FUNCTION(behavioursQueryStaysEnglish)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		QTranslator german;
+		TEST_ASSERT(german.load(QStringLiteral("CircuitSimulator_de"), QString::fromLatin1(kTranslationsPrefix)));
+		TEST_ASSERT(QCoreApplication::installTranslator(&german));
+		const PinRule list{ { 3, 4, 7 }, 0 };
+		TEST_COMPARE(list.text(), QStringLiteral("3, 4 oder 7"));	// the translator is active
+		TEST_COMPARE(list.text(false), QStringLiteral("3, 4 or 7"));
+		ProjectSession session;
+		const CommandResult listed = session.run(QStringLiteral("query.behaviours"));
+		QVariantMap pins;
+		for (const QVariant& entry : listed.data.toList())
+			pins.insert(entry.toMap().value(QStringLiteral("key")).toString(), entry.toMap().value(QStringLiteral("pins")));
+		QCoreApplication::removeTranslator(&german);
+		TEST_ASSERT(listed.ok);
+		TEST_COMPARE(pins.value("Motor3").toString(), QString("3, 4 or 7"));
+		TEST_COMPARE(pins.value("Contact").toString(), QString("even, at least 2"));
+		TEST_COMPARE(pins.value("Load").toString(), QString("2"));
 	}
 };
 

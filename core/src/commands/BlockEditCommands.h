@@ -15,7 +15,7 @@ namespace CircuitSimulator
 	//     Inlines a block instance (default: the only selected instance); the new elements become the selection.
 	// Refusals of the edits (source Edit): edit.noElements, edit.notMovable (id), edit.multipleSheets (definition id),
 	// edit.portSelected (id), edit.deviceSplit (tags), edit.noPortDefinition, edit.noFreePlacement (instance id or none),
-	// edit.unknownElement (id), edit.notBlock (definition id). An empty or multi-line name, an instance notation that
+	// edit.unknownElement (id), edit.notBlock (definition id), edit.labelKindClash (name, block id, block name). An empty or multi-line name, an instance notation that
 	// names nothing and a dissolve without instance and without exactly one selected element are command.badArgument.
 	void addBlockEditCommands(CommandRegistry& registry);
 }

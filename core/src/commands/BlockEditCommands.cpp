@@ -129,8 +129,8 @@ namespace CircuitSimulator
 	void addBlockEditCommands(CommandRegistry& registry)
 	{
 		registry.add({ QStringLiteral("block.fromSelection"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves the selected instances and wires into a new block and places it there; each cut net becomes a port.")),
-					   { { QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances and wires (ids or notation); default: the selection") },
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves the selected instances, wires, labels and graphics into a new block and places it there; each cut net becomes a port.")),
+					   { { QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances, wires, labels and graphics (ids or notation); default: the selection") },
 						 { QStringLiteral("name"), Type::Text, false, QStringLiteral("English name of the new block; default: Block <n>") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Create Block from Selection")), {}, {} },
 					 editingBlock, [](CommandContext& context, const Args& args) {

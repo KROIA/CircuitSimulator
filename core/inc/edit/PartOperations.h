@@ -22,8 +22,9 @@ namespace CircuitSimulator
 		int evenFrom = 0;
 
 		bool allows(int count) const;
-		// "2", "3, 4 or 7", "even, at least 2", "none"; in the UI language (context CircuitSimulator::PinRule, I-021).
-		QString text() const;
+		// "2", "3, 4 or 7", "even, at least 2", "none"; in the UI language (context CircuitSimulator::PinRule, I-021),
+		// or in English with `translated` false (query and script output, I-023).
+		QString text(bool translated = true) const;
 	};
 
 	// What a behaviour declares (02 section 1): the parameters it reads and the actions it takes, each with the

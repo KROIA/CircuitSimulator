@@ -541,7 +541,7 @@ namespace CircuitSimulator
 				probe.behaviour = info.key;
 				probe.parameters = info.parameters;
 				const std::optional<PinRule> rule = behaviourPinRule(probe);
-				QString pins = rule ? rule->text() : QStringLiteral("any");
+				QString pins = rule ? rule->text(false) : QStringLiteral("any");	// English like all query output (I-023)
 				if (info.key == Keys::kSource)
 					pins = QStringLiteral("dc 2, ac1 3, ac3 5");
 				QVariantList pinCounts;

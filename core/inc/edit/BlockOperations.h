@@ -15,9 +15,11 @@ namespace CircuitSimulator
 	// Moves the selected instances, wires, labels and graphics of one sheet of `block` into a new block definition named
 	// `name` (English name; tag letter A, one sheet "Main"; the elements keep their sheet coordinates and get new ids,
 	// their devices keep their tags, graphics their drawing order) and places an instance of it at the top-left corner
-	// of the selection (graphics do not count), bound to a new device A<n>. The image resources of the moved graphics
-	// are copied into the new block; one that nothing in `block` shows any more goes (dropUnusedResource).
-	// A wire or label of the sheet that joins only selected elements (no pin outside) moves along with them.
+	// of the selection (graphics count only when nothing else is selected, I-023), bound to a new device A<n>. The image
+	// resources of the moved graphics are copied into the new block; one that nothing in `block` shows any more goes
+	// (dropUnusedResource).
+	// A wire or label of the sheet that touches only selected elements (no pin outside) moves along with them; one that
+	// joins them by name only (a lone same-name label elsewhere on the sheet) stays and is cut by name (I-023).
 	// Each net the selection cuts (selected elements and an outer pin on it) gets one bidirectional Port inside, named
 	// after the net's first outer terminal (`<tag>_<pin>`, e.g. G1_L+, else the pin name; a used name falls back to the
 	// next terminal, then to IO<n>). Its pin sits on the side of the block that faces the cut, the sides' pins in the
@@ -40,9 +42,10 @@ namespace CircuitSimulator
 													  const QString& name, const std::vector<Project>& libraries = {});
 
 	// Inlines the block instance `instance` of `block`: the content of its definition's sheet (instances, wires, labels
-	// and graphics), without the ports, comes in with new ids and its top-left corner (graphics do not count) at the
-	// instance's position (unrotated); the instance goes, with its device when nothing else is bound to it. Each port
-	// joins the outer net at its block pin to the inner net at the port by a new wire (none when either side is open).
+	// and graphics), without the ports, comes in with new ids and its top-left corner (graphics count only for a
+	// content of graphics alone, I-023) at the instance's position (unrotated); the instance goes, with its device when
+	// nothing else is bound to it. Each port joins the outer net at its block pin to the inner net at the port by a new
+	// wire (none when either side is open).
 	// A device tag the block uses already gets the next free number of its letters (K1 -> the lowest free K<n>).
 	// A label name `block` uses already keeps itself only where that changes no net: for a potential (compile joins it
 	// across the tree anyway; its nets join the outer net of that name on the sheet), or when the outer label of that
@@ -55,6 +58,9 @@ namespace CircuitSimulator
 	//   edit.unknownElement (id) for an instance the block lacks; edit.unknownDefinition for a placeholder;
 	//   edit.notBlock (definition id): the instance places a part;
 	//   edit.multipleSheets (definition id): the block has content (labels and graphics count) on more than one sheet;
+	//   edit.labelKindClash (name, block id, block name): an inner potential's name is used in `block` only by net labels
+	//   or page references whose net does not join it through the ports already; that local net would become part of
+	//   the global potential (I-023);
 	//   edit.noFreePlacement (instance id): no position near the instance where the content and joining wires touch only
 	//   their own net.
 	CIRCUIT_SIMULATOR_API std::vector<Id> dissolveInstance(Transaction& transaction, const QUuid& block, Id instance);

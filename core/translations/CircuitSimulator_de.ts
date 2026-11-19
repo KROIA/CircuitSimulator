@@ -1397,6 +1397,10 @@
         <translation>Für die neuen Teile wurde kein freier Platz gefunden.</translation>
     </message>
     <message>
+        <source>Potential %1 would join the net label %1 in %3; the block was not dissolved.</source>
+        <translation>Das Potenzial %1 würde mit dem Netznamen %1 in %3 verbunden; der Block wurde nicht aufgelöst.</translation>
+    </message>
+    <message>
         <source>The bus type %1 does not exist.</source>
         <translation>Der Bustyp %1 existiert nicht.</translation>
     </message>
@@ -4600,8 +4604,8 @@
         <translation>Blockbild</translation>
     </message>
     <message>
-        <source>Moves the selected instances and wires into a new block and places it there; each cut net becomes a port.</source>
-        <translation>Verschiebt die gewählten Instanzen und Leitungen in einen neuen Block und platziert ihn an ihrer Stelle; jedes durchtrennte Netz wird ein Port.</translation>
+        <source>Moves the selected instances, wires, labels and graphics into a new block and places it there; each cut net becomes a port.</source>
+        <translation>Verschiebt die gewählten Instanzen, Leitungen, Netznamen und Grafiken in einen neuen Block und platziert ihn an ihrer Stelle; jedes durchtrennte Netz wird ein Port.</translation>
     </message>
     <message>
         <source>Create Block from Selection</source>

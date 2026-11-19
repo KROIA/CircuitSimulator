@@ -9,6 +9,7 @@
 #include "model/Keys.h"
 #include "model/Wires.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <map>
@@ -413,6 +414,33 @@ namespace CircuitSimulator
 			return extent;
 		}
 
+		// The grid points (rounded down) of a shape and its children: its points, a circle's or arc's box, a text's anchor.
+		void uniteShape(Extent& extent, const SymbolShape& shape)
+		{
+			const auto add = [&extent](const QPointF& p) { extent.unite(QPoint(int(std::floor(p.x())), int(std::floor(p.y())))); };
+			for (const QPointF& p : shape.points)
+				add(p);
+			if (shape.type == SymbolShape::Type::Circle || shape.type == SymbolShape::Type::Arc)
+			{
+				add(shape.position - QPointF(shape.radius, shape.radius));
+				add(shape.position + QPointF(shape.radius, shape.radius));
+			}
+			else if (shape.type == SymbolShape::Type::Text)
+				add(shape.position);
+			for (const SymbolShape& child : shape.shapes)
+				uniteShape(extent, child);
+		}
+
+		// The extent of the listed graphics of a sheet (all for an empty filter); used where nothing else counts (I-023).
+		Extent graphicsExtentOf(const Sheet& sheet, const std::set<Id>* graphics)
+		{
+			Extent extent;
+			for (const Graphic& graphic : sheet.graphics())
+				if (!graphics || graphics->count(graphic.id()))
+					uniteShape(extent, graphic.shape);
+			return extent;
+		}
+
 		// Shifts to try around a first choice: (0, 0), then outwards ring by ring.
 		std::vector<QPoint> shifts(int radius)
 		{
@@ -606,7 +634,21 @@ namespace CircuitSimulator
 				|| std::any_of(nets[n].wires.begin(), nets[n].wires.end(), [&](Id w) { return wires.count(w) != 0; })
 				|| std::any_of(nets[n].labels.begin(), nets[n].labels.end(), [&](Id l) { return labels.count(l) != 0; });
 
-		// The rest of the sheet: its pieces of a cut net that have no pin (wires and labels) move into the block too.
+		// The rest of the sheet: its pieces of a cut net that have no pin and touch the selection (wires and the labels
+		// on them) move into the block too. A pin-less piece that joins only by name (e.g. a lone label elsewhere on the
+		// sheet) stays outside, as the user did not select it (I-023); the name then cuts the net below.
+		const Sheet& content = *source->sheet(sheet);
+		std::map<PinRef, QPoint> pinPoint;
+		for (const auto& [pin, point] : sheetPins(project, content))
+			pinPoint[pin] = point;
+		std::vector<Item> selectedItems;
+		for (const auto& [pin, point] : pinPoint)
+			if (instances.count(pin.instance))
+				selectedItems.push_back(Item{ nullptr, point, 0 });
+		for (Id wire : wires)
+			selectedItems.push_back(Item{ &source->wire(wire)->points, QPoint(), wire });
+		for (Id label : labels)
+			selectedItems.push_back(Item{ nullptr, source->label(label)->position, 0 });
 		Definition rest = *source;
 		for (const std::set<Id>* moved : { &instances, &wires, &labels, &graphics })
 			for (Id id : *moved)
@@ -623,6 +665,16 @@ namespace CircuitSimulator
 				continue;
 			if (piece.pins.empty())
 			{
+				std::set<std::pair<int, int>> found;
+				for (Id wire : piece.wires)
+					for (const Item& item : selectedItems)
+						touches(item, Item{ &source->wire(wire)->points, QPoint(), wire }, found);
+				for (Id label : piece.labels)
+					for (const Item& item : selectedItems)
+						touches(item, Item{ nullptr, source->label(label)->position, 0 }, found);
+				if (found.empty())
+					continue;	// joined by name only
+
 				for (Id wire : piece.wires)
 				{
 					wires.insert(wire);
@@ -656,10 +708,6 @@ namespace CircuitSimulator
 		}
 
 		// Where the cut nets touch the selection; the wires outside that ran to it are trimmed later.
-		const Sheet& content = *source->sheet(sheet);
-		std::map<PinRef, QPoint> pinPoint;
-		for (const auto& [pin, point] : sheetPins(project, content))
-			pinPoint[pin] = point;
 		std::set<Id> touchedOutside;
 		for (auto& [n, cut] : cuts)
 		{
@@ -687,7 +735,10 @@ namespace CircuitSimulator
 				cut.points.push_back(QPoint(x, y));
 		}
 
-		const Extent box = extentOf(project, content, &instances, &wires, &labels);
+		// The selection's top-left corner; graphics count only when nothing else is selected (I-023).
+		Extent box = extentOf(project, content, &instances, &wires, &labels);
+		if (box.empty)
+			box = graphicsExtentOf(content, &graphics);
 		for (auto& [n, cut] : cuts)
 		{
 			if (cut.points.empty())	// cannot happen for a connected net; keep the side defined
@@ -1128,10 +1179,15 @@ namespace CircuitSimulator
 			Definition outside = *source;
 			outside.remove(instance);
 			std::set<QString> outerNames;
+			std::set<QString> outerPotentials;
 			for (const Sheet& s : outside.sheets())
 				for (const Label& l : s.labels())
 					if (connects(l))
+					{
 						outerNames.insert(l.name.trimmed());
+						if (l.kind == Label::Kind::Potential)
+							outerPotentials.insert(l.name.trimmed());
+					}
 			std::map<QString, int> outerNetOfName;	// on this sheet
 			for (std::size_t n = 0; n < outerNets.size(); ++n)
 				for (Id id : outerNets[n].labels)
@@ -1152,6 +1208,23 @@ namespace CircuitSimulator
 					if (l.kind == Label::Kind::Potential)
 						potentials.insert(l.name.trimmed());
 				}
+			}
+			// A potential whose name the outer block uses only for net labels or page references would make that local
+			// net part of the global potential (I-023): refused, unless that net joins the potential's net through the
+			// ports already. A rename is no way out, it would change the meaning of the potential.
+			for (const QString& name : potentials)
+			{
+				if (!outerNames.count(name) || outerPotentials.count(name))
+					continue;
+				const auto here = outerNetOfName.find(name);
+				const std::set<int>& nets = innerNetsOfName[name];
+				if (here != outerNetOfName.end()
+					&& std::any_of(nets.begin(), nets.end(), [&](int n) { return find(int(outerNets.size()) + n) == find(here->second); }))
+					continue;
+				const QString parentName = localized(source->name, QStringLiteral("en"));
+				transaction.refuse(QStringLiteral("edit.labelKindClash"),
+								   { name, block.toString(QUuid::WithoutBraces), parentName.isEmpty() ? block.toString(QUuid::WithoutBraces) : parentName });
+				return {};
 			}
 			for (const QString& name : potentials)
 				if (const auto here = outerNetOfName.find(name); here != outerNetOfName.end())
@@ -1197,7 +1270,9 @@ namespace CircuitSimulator
 			for (const Label& l : content->labels())
 				contentLabels.insert(l.id());
 		}
-		const Extent inside = content ? extentOf(project, *content, &contentInstances, &contentWires, &contentLabels) : Extent();
+		Extent inside = content ? extentOf(project, *content, &contentInstances, &contentWires, &contentLabels) : Extent();
+		if (inside.empty && content)
+			inside = graphicsExtentOf(*content, nullptr);	// graphics only: their corner, as block.fromSelection placed it (I-023)
 		const QPoint first = inside.empty ? QPoint() : outer.position - inside.topLeft();
 		Definition rest = *source;
 		rest.remove(instance);

@@ -101,6 +101,7 @@ namespace CircuitSimulator
 			{ "edit.portSelected", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The selection contains a port; a port cannot go into a new block.") },
 			{ "edit.noPortDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "No port part is available, neither in the project nor in a library.") },
 			{ "edit.noFreePlacement", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "No free place was found for the new parts.") },
+			{ "edit.labelKindClash", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Potential %1 would join the net label %1 in %3; the block was not dissolved.") },	// I-023
 			{ "edit.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %1 does not exist.") },
 			{ "edit.busTypeNameTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type name %1 is already taken.") },
 			{ "edit.readOnlyDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 comes from the library %3 and is read-only; make a local copy to change it.") },

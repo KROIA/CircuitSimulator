@@ -348,18 +348,20 @@ namespace CircuitSimulator
 		return std::find(counts.begin(), counts.end(), count) != counts.end();
 	}
 
-	QString PinRule::text() const
+	QString PinRule::text(bool translated) const
 	{
-		const auto translated = [](const char* source) { return QCoreApplication::translate("CircuitSimulator::PinRule", source); };
+		const auto local = [translated](const char* source) {
+			return translated ? QCoreApplication::translate("CircuitSimulator::PinRule", source) : QString::fromLatin1(source);
+		};
 		if (evenFrom > 0)
-			return translated(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "even, at least %1")).arg(evenFrom);
+			return local(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "even, at least %1")).arg(evenFrom);
 		if (counts.empty())
-			return translated(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "none"));
+			return local(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "none"));
 		QString text = QString::number(counts.front());
 		for (std::size_t k = 1; k + 1 < counts.size(); ++k)
 			text += QStringLiteral(", ") + QString::number(counts[k]);
 		if (counts.size() > 1)	// "3, 4 or 7"
-			text = translated(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "%1 or %2")).arg(text, QString::number(counts.back()));
+			text = local(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "%1 or %2")).arg(text, QString::number(counts.back()));
 		return text;
 	}
 

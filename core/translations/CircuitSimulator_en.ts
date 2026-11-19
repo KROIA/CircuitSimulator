@@ -1397,6 +1397,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Potential %1 would join the net label %1 in %3; the block was not dissolved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The bus type %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4600,7 +4604,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Moves the selected instances and wires into a new block and places it there; each cut net becomes a port.</source>
+        <source>Moves the selected instances, wires, labels and graphics into a new block and places it there; each cut net becomes a port.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

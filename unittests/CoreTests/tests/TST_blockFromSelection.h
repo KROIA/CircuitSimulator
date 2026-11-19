@@ -3,7 +3,9 @@
 // K1.on sequence, dissolving it gives back an equivalent netlist, one undo each restores the bytes before, a split
 // device is refused, dissolving renumbers a clashing tag, copying a block instance carries its definitions and pasting
 // it into a block it contains is refused. I-014: labels and graphics (with their images) go into the new block and
-// come back on dissolve; a label whose name a staying label uses becomes a port.
+// come back on dissolve; a label whose name a staying label uses becomes a port. I-023: a potential that would join a
+// net label of the parent is refused on dissolve, a lone unselected same-name label stays outside, a selection of
+// graphics alone is placed at their corner.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -197,6 +199,9 @@ public:
 		ADD_TEST(TST_blockFromSelection::recursivePasteRefused);
 		ADD_TEST(TST_blockFromSelection::labelsAndGraphicsGoIntoBlock);
 		ADD_TEST(TST_blockFromSelection::dissolveCarriesLabelsAndGraphics);
+		ADD_TEST(TST_blockFromSelection::potentialMeetsNetLabelRefused);
+		ADD_TEST(TST_blockFromSelection::loneLabelStaysOutside);
+		ADD_TEST(TST_blockFromSelection::graphicsOnlyPlacement);
 	}
 
 private:
@@ -618,6 +623,184 @@ private:
 		TEST_ASSERT(bytesOf(session) == opened);
 		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
 		TEST_ASSERT(bytesOf(session) == result);
+	}
+
+	// I-023: the block has a potential N; the root uses N only as a net label, on the same sheet (a lone label) or on
+	// another sheet. Dissolving would make that local net part of the global potential: refused with
+	// edit.labelKindClash (N, root id, root name), nothing changes. With a potential N in the root as well, the root's
+	// net label N is global already and the dissolve goes through.
+	TEST_FUNCTION(potentialMeetsNetLabelRefused)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockFromSelectionTestHelpers;
+		using namespace SheetContentTestHelpers;
+		using BlockCommandsTestHelpers::bytesOf;
+
+		ProjectSession first;
+		std::vector<Id> selection;
+		TEST_ASSERT(openLatch(first, selection));
+		Project latch = first.context().project;
+		Definition& latchRoot = *latch.definition(latch.root);
+		const Id main = latchRoot.sheets().front().id();
+		const Id two = latchRoot.addSheet(QStringLiteral("Two"));
+		selection.push_back(latchRoot.addLabel(main, label(QStringLiteral("N"), QPoint(10, 10), Label::Kind::Potential)));
+		QTemporaryDir dir;
+		ProjectSession made;
+		TEST_ASSERT(openProject(made, latch, dir, QStringLiteral("potential.csim")));
+		const CommandResult created = made.run(QStringLiteral("block.fromSelection"), { { "elements", idList(selection) } });
+		TEST_ASSERT_M(created.ok, firstCode(created).toStdString());
+		if (!created.ok)
+			return;
+		const Project withBlock = made.context().project;
+
+		struct Case
+		{
+			const char* file;
+			Id sheet;
+			QPoint at;
+			bool potentialToo;
+		};
+		for (const Case& c : { Case{ "same.csim", main, QPoint(60, 60), false }, Case{ "other.csim", two, QPoint(0, 0), false },
+							   Case{ "global.csim", two, QPoint(0, 0), true } })
+		{
+			Project changed = withBlock;
+			Definition& root = *changed.definition(changed.root);
+			root.addLabel(c.sheet, label(QStringLiteral("N"), c.at));
+			if (c.potentialToo)
+				root.addLabel(two, label(QStringLiteral("N"), QPoint(0, 10), Label::Kind::Potential));
+			ProjectSession session;
+			TEST_ASSERT(openProject(session, changed, dir, QString::fromLatin1(c.file)));
+			const QByteArray opened = bytesOf(session);
+			const int steps = session.undoStack().count();
+			const CommandResult dissolved = session.run(QStringLiteral("block.dissolve"), { { "instance", "A1" } });
+			if (c.potentialToo)
+			{
+				TEST_ASSERT_M(dissolved.ok, firstCode(dissolved).toStdString());
+				TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+				TEST_ASSERT(bytesOf(session) == opened);
+				continue;
+			}
+			TEST_COMPARE(firstCode(dissolved), QString("edit.labelKindClash"));
+			const QString rootId = changed.root.toString(QUuid::WithoutBraces);
+			const QString rootName = localized(root.name, QStringLiteral("en"));
+			TEST_ASSERT(!dissolved.diagnostics.empty()
+						&& dissolved.diagnostics.front().arguments == (QStringList{ "N", rootId, rootName.isEmpty() ? rootId : rootName }));
+			TEST_ASSERT(bytesOf(session) == opened);
+			TEST_COMPARE(session.undoStack().count(), steps);
+		}
+	}
+
+	// I-023: a label Y at 10,10 is selected, another Y far off on the same sheet is not. The lone Y stays outside (the
+	// user did not select it) and joins through a port Y by name: a label Y on the block pin. The netlist keeps its
+	// pins and the sequence stays; one undo restores the bytes before, and dissolving gives the latch's netlist back.
+	TEST_FUNCTION(loneLabelStaysOutside)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockFromSelectionTestHelpers;
+		using namespace SheetContentTestHelpers;
+		using BlockCommandsTestHelpers::bytesOf;
+
+		ProjectSession first;
+		std::vector<Id> selection;
+		TEST_ASSERT(openLatch(first, selection));
+		Project latch = first.context().project;
+		Definition& latchRoot = *latch.definition(latch.root);
+		const Id main = latchRoot.sheets().front().id();
+		selection.push_back(latchRoot.addLabel(main, label(QStringLiteral("Y"), QPoint(10, 10))));
+		latchRoot.addLabel(main, label(QStringLiteral("Y"), QPoint(60, 60)));
+		QTemporaryDir dir;
+		ProjectSession session;
+		TEST_ASSERT(openProject(session, latch, dir, QStringLiteral("lone.csim")));
+		const Netlist original = netlistOf(session.context().project, session.context().project.root);
+		const std::vector<int> before = latchSequence(session.context().project, QString());
+		const QByteArray opened = bytesOf(session);
+
+		const CommandResult result = session.run(QStringLiteral("block.fromSelection"), { { "elements", idList(selection) } });
+		TEST_ASSERT_M(result.ok, firstCode(result).toStdString());
+		if (!result.ok)
+			return;
+		const Project& project = session.context().project;
+		const Definition* block = project.definition(QUuid::fromString(result.data.toMap().value("definition").toString()));
+		const Id instance = Id(result.data.toMap().value("instance").toULongLong());
+		const Definition& root = *project.definition(project.root);
+		TEST_ASSERT(block != nullptr);
+		if (!block)
+			return;
+		TEST_ASSERT_M((labelsOf(block->sheets().front()) == std::multiset<QString>{ "Y@10,10" }), joined(labelsOf(block->sheets().front())));
+		std::map<QString, QPoint> pinAt;
+		for (const PinDecl& pin : pinsOf(project, *block))
+			pinAt[pin.name] = root.instance(instance)->pinPosition(pin);
+		TEST_ASSERT(pinAt.count("Y") == 1 && pinAt.size() == 3);
+		const QString onPin = QStringLiteral("Y@%1,%2").arg(pinAt["Y"].x()).arg(pinAt["Y"].y());
+		TEST_ASSERT_M((labelsOf(root.sheets().front()) == std::multiset<QString>{ "Y@60,60", onPin }), joined(labelsOf(root.sheets().front())));
+		TEST_ASSERT((netlistOf(project, project.root) == Netlist{ { "G1:L+", "A1:G1_L+" }, { "G1:M", "A1:G1_M" }, { "A1:Y" } }));
+		TEST_ASSERT(segmentForm(root) && segmentForm(*block));
+		TEST_ASSERT(latchSequence(project, QStringLiteral("A1/")) == before);
+
+		const QByteArray created = bytesOf(session);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(bytesOf(session) == opened);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_ASSERT(bytesOf(session) == created);
+
+		const CommandResult dissolved = session.run(QStringLiteral("block.dissolve"), { { "instance", "A1" } });
+		TEST_ASSERT_M(dissolved.ok, firstCode(dissolved).toStdString());
+		TEST_ASSERT(netlistOf(session.context().project, session.context().project.root) == original);
+	}
+
+	// I-023: a selection of graphics alone puts the block at the graphics' top-left corner (not near 0,0); dissolving
+	// it puts them back where they were. One undo each restores the bytes before.
+	TEST_FUNCTION(graphicsOnlyPlacement)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockFromSelectionTestHelpers;
+		using namespace SheetContentTestHelpers;
+		using BlockCommandsTestHelpers::bytesOf;
+
+		ProjectSession first;
+		std::vector<Id> unused;
+		TEST_ASSERT(openLatch(first, unused));
+		Project latch = first.context().project;
+		Definition& latchRoot = *latch.definition(latch.root);
+		const Id main = latchRoot.sheets().front().id();
+		SymbolShape circle;
+		circle.type = SymbolShape::Type::Circle;
+		circle.position = QPointF(52, 26);
+		circle.radius = 2;
+		const std::vector<Id> selection{ latchRoot.addGraphic(main, graphicOf(rect({ 41, 22 }, { 45, 24 }))), latchRoot.addGraphic(main, graphicOf(circle)) };
+		QTemporaryDir dir;
+		ProjectSession session;
+		TEST_ASSERT(openProject(session, latch, dir, QStringLiteral("graphics.csim")));
+		const Netlist original = netlistOf(session.context().project, session.context().project.root);
+		const QByteArray opened = bytesOf(session);
+
+		const CommandResult result = session.run(QStringLiteral("block.fromSelection"), { { "elements", idList(selection) } });
+		TEST_ASSERT_M(result.ok, firstCode(result).toStdString());
+		if (!result.ok)
+			return;
+		const Project& project = session.context().project;
+		const Id instance = Id(result.data.toMap().value("instance").toULongLong());
+		TEST_COMPARE(project.definition(project.root)->instance(instance)->position, QPoint(41, 22));
+		const QByteArray created = bytesOf(session);
+
+		const CommandResult dissolved = session.run(QStringLiteral("block.dissolve"), { { "instance", "A1" } });
+		TEST_ASSERT_M(dissolved.ok, firstCode(dissolved).toStdString());
+		const Sheet& sheet = project.definition(project.root)->sheets().front();
+		TEST_COMPARE(sheet.graphics().size(), std::size_t(2));
+		if (sheet.graphics().size() == 2)
+		{
+			TEST_COMPARE(sheet.graphics()[0].shape.points.front(), QPointF(41, 22));
+			TEST_COMPARE(sheet.graphics()[1].shape.position, QPointF(52, 26));
+		}
+		TEST_ASSERT(netlistOf(project, project.root) == original);
+
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(bytesOf(session) == created);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(bytesOf(session) == opened);
 	}
 };
 
