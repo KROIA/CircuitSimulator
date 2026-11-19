@@ -58,3 +58,5 @@
 #include "tests/TST_replaceRenumberUi.h"
 #include "tests/TST_symbolEditorPages.h"
 #include "tests/TST_sheetFormatBox.h"
+#include "tests/TST_m4Acceptance.h"
+#include "tests/TST_m4DoneWhen.h"
