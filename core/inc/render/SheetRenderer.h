@@ -122,6 +122,7 @@ namespace CircuitSimulator
 		friend class StaticLayerCache;	// reads what paintStatic() depends on for its key; bakes texts
 
 		struct LayerText;
+		struct BakeText;
 
 		// Layer 2 of a sheet with paper: frame, zone ticks and labels, title block.
 		void paintPage(QPainter& painter, const QRectF& visible, const SheetLayout& layout) const;
@@ -132,10 +133,18 @@ namespace CircuitSimulator
 		// What paintDynamic() draws before the layer-6 and the cross-reference texts, in sheet coordinates (I-018); it
 		// depends on the content, the selection, theme, symbol standard and language, not on the view.
 		std::shared_ptr<const Painting::Occupancy> occupancy() const;
-		// Draws over paintStatic() the layer-6 and cross-reference texts that may be drawn before the rest of
-		// paintDynamic() with the same pixels (I-018): their content does not depend on the frame, and nothing drawn
-		// before them (`occupied`, texts not baked) comes within a device pixel of their box. Their keys go to `baked`.
-		void bakeTexts(QPainter& painter, const QRectF& visible, const Painting::Occupancy& occupied, std::unordered_set<quint64>& baked) const;
+		// Every layer-6 and cross-reference text of the sheet in drawing order, with its box (I-024): what bakeable()
+		// chooses from. It depends on what occupancy() depends on, the text switch, the tag scheme and the bench symbols,
+		// not on the view. Empty outside a GUI application (the boxes need the fonts).
+		std::vector<BakeText> sheetTexts() const;
+		// The indices of the `texts` that may be drawn before the rest of paintDynamic() with the same pixels (I-018),
+		// in drawing order: their content does not depend on the frame, and nothing drawn before them (`occupied`, the
+		// texts not chosen) comes within `reach` (grid units, two device pixels of antialiasing) of their box. Chosen
+		// over the whole sheet (I-024), so the choice is the same for every scroll position.
+		static std::vector<std::size_t> bakeable(const std::vector<BakeText>& texts, const Painting::Occupancy& occupied, double reach);
+		// Draws over paintStatic() the `chosen` texts whose box, grown by `grow` (grid units), touches `area`.
+		void bakeTexts(QPainter& painter, const std::vector<BakeText>& texts, const std::vector<std::size_t>& chosen, const QRectF& area,
+					   double grow) const;
 
 		const Project& m_project;
 		const Definition& m_block;
@@ -166,20 +175,35 @@ namespace CircuitSimulator
 	// comes within a device pixel of their box: wires, junction dots, symbols by their outlines or, animated, by all
 	// their rules can reach, backdrops, labels and mirrors, texts not baked); paint() then leaves them out of the
 	// dynamic half. Their glyphs cost about 8 us each per frame, mostly the blending. What they must not touch
-	// (SheetRenderer::occupancy()) is kept until the content, selection, theme, standard or language changes, so a
-	// scroll or zoom only measures the texts again.
+	// (SheetRenderer::occupancy()) and the sheet's texts with their boxes (SheetRenderer::sheetTexts(), I-024) are kept
+	// until the content, selection, theme, standard or language changes; which texts are baked is chosen again only
+	// on a zoom, over the whole sheet, so it does not depend on the scroll position.
+	// Scroll (I-024): when only the translation changed, by whole device pixels and less than half the image, the image
+	// is shifted and only the strips it exposed are drawn, each with kScrollMargin device pixels more on its inner side
+	// (the old image's edge) in a small image of its own, so no pixel lies near an edge the whole image does not have.
+	// Qt's rasterizer is not exactly translation-invariant (a glyph's sub-pixel position, the pattern start of a thin
+	// dashed line where the device clips it), so a shifted image may differ from a whole redraw in a few pixels.
 	class CIRCUIT_SIMULATOR_API StaticLayerCache
 	{
 	public:
 		void paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible);
 		// Drops the image (a hidden view); the next paint() draws it again.
 		void clear();
-		// Test hook: how often the static layers were drawn into the image.
+		// Test hook: how often the static layers were drawn into the whole image.
 		std::size_t renders() const { return m_renders; }
+		// Test hook: how often the image was shifted and only its new strips drawn (I-024).
+		std::size_t scrolls() const { return m_scrolls; }
 		// Test hook: how many texts the image holds (I-018).
 		std::size_t bakedTexts() const { return m_baked.size(); }
 
+		// Device pixels a scroll draws again beside the strip it exposed (I-024).
+		static constexpr int kScrollMargin = 16;
+
 	private:
+		// A text is drawn into the image (and left out of the dynamic half) when its box, grown by this many bake
+		// reaches (two device pixels each), touches the image: room for glyphs reaching past their box (I-024).
+		static constexpr double kBakeGrow = 4;
+
 		struct Key
 		{
 			const Project* project = nullptr;
@@ -207,16 +231,31 @@ namespace CircuitSimulator
 			std::shared_ptr<const Painting::CrossReferenceLayout> references;
 
 			bool operator==(const Key& other) const;
+			// Equal but perhaps for the world transform.
+			bool sameButTransform(const Key& other) const;
 			// Equal in what SheetRenderer::occupancy() depends on.
 			bool sameContent(const Key& other) const;
+			// Equal in what SheetRenderer::sheetTexts() depends on.
+			bool sameTexts(const Key& other) const;
 		};
+
+		// Draws the static layers and the chosen texts into `image` (device pixels, cleared here), whose top-left is the
+		// device pixel `offset` of the view under `key`.
+		void drawStatic(const SheetRenderer& renderer, const Key& key, QImage& image, const QPoint& offset) const;
+		// Shifts the image by `shift` device pixels and draws the strips it exposed (I-024).
+		void scroll(const SheetRenderer& renderer, const Key& key, const QPoint& shift);
 
 		Key m_key;
 		QImage m_image;
 		std::unordered_set<quint64> m_baked;	// keys of the texts in m_image
 		std::shared_ptr<const Painting::Occupancy> m_occupied;	// for the key m_occupiedKey
 		Key m_occupiedKey;
+		std::shared_ptr<const std::vector<SheetRenderer::BakeText>> m_texts;	// for the key m_textsKey (I-024)
+		Key m_textsKey;
+		std::vector<std::size_t> m_chosen;	// the texts of m_texts baked at m_chosenReach
+		double m_chosenReach = -1;
 		std::size_t m_renders = 0;
+		std::size_t m_scrolls = 0;
 	};
 
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
@@ -264,6 +303,10 @@ namespace CircuitSimulator
 	// from small images drawn once per sub-pixel phase (an eighth of a device pixel in x and y) with the same pen,
 	// instead of stroked one by one. Test hook: off draws them stroked (on by default).
 	CIRCUIT_SIMULATOR_API void setFlowDotStampsEnabled(bool on);
+	// Junction dots on a raster device are copied from stamps the same way (I-024; one coverage mask set per radius and
+	// scale, coloured per net colour); print, PDF and SVG fill them as ellipses. Test hook: off fills them as ellipses
+	// (on by default).
+	CIRCUIT_SIMULATOR_API void setJunctionDotStampsEnabled(bool on);
 
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box, a

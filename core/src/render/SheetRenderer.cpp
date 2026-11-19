@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <mutex>
 #include <numeric>
@@ -296,80 +297,144 @@ namespace CircuitSimulator
 			return std::abs(current.dc) + std::abs(current.ac) > Overlay::kFlowMinCurrent;
 		}
 
-		// Flow dots as stamps (I-018). QPainter strokes each point of a wide pen through the stroker and the rasterizer,
-		// about 5 us a dot: 15 ms for the 2900 dots of a documented sheet at fit zoom. On a raster device under a plain,
-		// uniform scale and translation, the dot is drawn once per sub-pixel phase (kStampPhases per device pixel in x
-		// and y) into a small image, with the same pen and scale, and each dot copies the stamp of its phase 1:1 to its
-		// device pixel; it sits at most 1 / (2 kStampPhases) pixel off the stroked dot. Stamps are kept per colour, pen
-		// width and scale (a zoom step draws a new set, about 0.3 ms). False when the painter does not qualify (print,
-		// SVG, a turned view, a dot over kMaxStampDiameter pixels): the caller strokes the points.
+		// Dots as stamps (I-018 flow dots, I-024 junction dots). QPainter strokes each point of a wide pen through the
+		// stroker and the rasterizer, about 5 us a dot (15 ms for the 2900 flow dots of a documented sheet at fit zoom),
+		// and fills an antialiased ellipse not much faster. On a raster device under a plain, uniform scale and
+		// translation, the dot's coverage is drawn once per sub-pixel phase (kStampPhases per device pixel in x and y)
+		// into a small mask, in white with the same pen or brush and scale; a colour turns a mask into a stamp by
+		// multiplying the premultiplied colour with its coverage, as the raster engine blends a solid fill. Each dot
+		// copies the stamp of its phase 1:1 to its device pixel; it sits at most 1 / (2 kStampPhases) pixel off the drawn
+		// dot. Masks are kept per shape, size and scale (a zoom step draws a new set, about 0.3 ms), stamps per mask set
+		// and colour, coloured on first use of a phase. False when the painter does not qualify (print, PDF, SVG, a
+		// turned view, a dot over kMaxStampDiameter pixels): the caller draws the dots.
 		constexpr int kStampPhases = 8;
 		constexpr double kMaxStampDiameter = 48;	// device pixels
-		constexpr std::size_t kStampSets = 4;
+		constexpr std::size_t kMaskSets = 6;
+		constexpr std::size_t kColourSets = 32;
 		std::atomic<bool> flowDotStampsOn{ true };
+		std::atomic<bool> junctionDotStampsOn{ true };
 
-		bool drawFlowDotStamps(QPainter& painter, const QPen& pen, const std::vector<QPointF>& dots)
+		// A flow dot is a point of a round-capped pen, a junction dot a filled disc; `size` across (grid units).
+		enum class DotShape
 		{
-			if (!flowDotStampsOn.load(std::memory_order_relaxed))
-				return false;
+			Point,
+			Disc
+		};
+
+		struct StampedDot
+		{
+			QPointF at;		// sheet coordinates
+			QRgb colour;	// not premultiplied
+		};
+
+		// One channel of Qt's BYTE_MUL: `value` * `alpha` / 255, rounded as the raster engine does.
+		inline uint byteMul(uint value, uint alpha)
+		{
+			const uint t = value * alpha;
+			return (t + (t >> 8) + 0x80) >> 8;
+		}
+
+		bool drawDotStamps(QPainter& painter, DotShape shape, double size, const std::vector<StampedDot>& dots)
+		{
 			const QPaintEngine* engine = painter.paintEngine();
 			const QTransform device = painter.deviceTransform();
 			const double scale = device.m11();
 			if (!engine || engine->type() != QPaintEngine::Raster || device.type() > QTransform::TxScale || device.m22() != scale || scale <= 0
-				|| pen.widthF() * scale > kMaxStampDiameter)
+				|| size * scale > kMaxStampDiameter)
 				return false;
 			if (dots.empty())
 				return true;
-			const int half = int(std::ceil(pen.widthF() * scale / 2)) + 2;	// the stamp's centre pixel, with room for the antialiasing
-			const int side = 2 * half + 1;
 
-			struct StampSet
+			struct Masks
 			{
-				QRgb colour = 0;
-				double width = 0;
+				DotShape shape = DotShape::Point;
+				double size = 0;
 				double scale = 0;
-				std::vector<QImage> stamps;	// row-major by phase: y * kStampPhases + x
+				int half = 0;				// the centre pixel, with room for the antialiasing
+				std::vector<QImage> masks;	// row-major by phase: y * kStampPhases + x; white, alpha = coverage
+			};
+			struct Stamps
+			{
+				std::shared_ptr<const Masks> masks;
+				QRgb colour = 0;
+				std::vector<QImage> stamps;	// as `masks`; null until a dot needs the phase
 			};
 			static std::mutex mutex;
-			static std::vector<StampSet> cache;	// most recently used first
+			static std::vector<std::shared_ptr<const Masks>> maskCache;	// most recently used first
+			static std::vector<Stamps> stampCache;						// most recently used first
 			const std::lock_guard<std::mutex> lock(mutex);
-			const QRgb colour = pen.color().rgba();
-			auto found = std::find_if(cache.begin(), cache.end(), [&](const StampSet& set)
-									  { return set.colour == colour && set.width == pen.widthF() && set.scale == scale; });
-			if (found == cache.end())
+			auto masksFound = std::find_if(maskCache.begin(), maskCache.end(), [&](const std::shared_ptr<const Masks>& set)
+										   { return set->shape == shape && set->size == size && set->scale == scale; });
+			if (masksFound == maskCache.end())
 			{
-				CS_RENDER_PROFILING_BLOCK("flow dot stamps", CS_COLOR_STAGE_4);
-				StampSet set{ colour, pen.widthF(), scale, {} };
-				set.stamps.reserve(kStampPhases * kStampPhases);
+				CS_RENDER_PROFILING_BLOCK("dot stamp masks", CS_COLOR_STAGE_4);
+				auto set = std::make_shared<Masks>();
+				set->shape = shape;
+				set->size = size;
+				set->scale = scale;
+				set->half = int(std::ceil(size * scale / 2)) + 2;
+				const int side = 2 * set->half + 1;
+				set->masks.reserve(kStampPhases * kStampPhases);
 				for (int y = 0; y < kStampPhases; ++y)
 					for (int x = 0; x < kStampPhases; ++x)
 					{
-						QImage stamp(side, side, QImage::Format_ARGB32_Premultiplied);
-						stamp.fill(Qt::transparent);
-						QPainter drawn(&stamp);
+						QImage mask(side, side, QImage::Format_ARGB32_Premultiplied);
+						mask.fill(Qt::transparent);
+						QPainter drawn(&mask);
 						drawn.setRenderHint(QPainter::Antialiasing);
-						drawn.translate(half + double(x) / kStampPhases, half + double(y) / kStampPhases);
+						drawn.translate(set->half + double(x) / kStampPhases, set->half + double(y) / kStampPhases);
 						drawn.scale(scale, scale);
-						drawn.setPen(pen);
-						drawn.drawPoint(QPointF(0, 0));
+						if (shape == DotShape::Point)
+						{
+							QPen pen(Qt::white, size);
+							pen.setCapStyle(Qt::RoundCap);
+							drawn.setPen(pen);
+							drawn.drawPoint(QPointF(0, 0));
+						}
+						else
+						{
+							drawn.setPen(Qt::NoPen);
+							drawn.setBrush(Qt::white);
+							drawn.drawEllipse(QPointF(0, 0), size / 2, size / 2);
+						}
 						drawn.end();
-						set.stamps.push_back(std::move(stamp));
+						set->masks.push_back(std::move(mask));
 					}
-				cache.insert(cache.begin(), std::move(set));
-				if (cache.size() > kStampSets)
-					cache.pop_back();
-				found = cache.begin();
+				maskCache.insert(maskCache.begin(), std::move(set));
+				if (maskCache.size() > kMaskSets)
+					maskCache.pop_back();
 			}
 			else
-				std::rotate(cache.begin(), found, found + 1);
-			const std::vector<QImage>& stamps = cache.front().stamps;
+				std::rotate(maskCache.begin(), masksFound, masksFound + 1);
+			const std::shared_ptr<const Masks> masks = maskCache.front();
+			const int half = masks->half;
+
+			// The stamps of `colour`, most recently used first; `last` saves the search while the colour stays.
+			Stamps* last = nullptr;
+			const auto stampsOf = [&](QRgb colour) -> Stamps&
+			{
+				if (last && last->colour == colour)
+					return *last;
+				auto found = std::find_if(stampCache.begin(), stampCache.end(),
+										  [&](const Stamps& set) { return set.masks == masks && set.colour == colour; });
+				if (found == stampCache.end())
+				{
+					stampCache.insert(stampCache.begin(), Stamps{ masks, colour, std::vector<QImage>(kStampPhases * kStampPhases) });
+					if (stampCache.size() > kColourSets)
+						stampCache.pop_back();
+				}
+				else
+					std::rotate(stampCache.begin(), found, found + 1);
+				last = &stampCache.front();
+				return *last;
+			};
 
 			// Device pixels 1:1: undo the device pixel ratio the painter puts under its world transform.
 			painter.save();
 			painter.setWorldTransform((painter.worldTransform().inverted() * device).inverted());
-			for (const QPointF& dot : dots)
+			for (const StampedDot& dot : dots)
 			{
-				const QPointF at = device.map(dot);
+				const QPointF at = device.map(dot.at);
 				int x = int(std::floor(at.x()));
 				int y = int(std::floor(at.y()));
 				int phaseX = int(std::lround((at.x() - x) * kStampPhases));
@@ -384,7 +449,27 @@ namespace CircuitSimulator
 					phaseY = 0;
 					++y;
 				}
-				painter.drawImage(QPoint(x - half, y - half), stamps[std::size_t(phaseY * kStampPhases + phaseX)]);
+				const std::size_t phase = std::size_t(phaseY * kStampPhases + phaseX);
+				Stamps& stamps = stampsOf(dot.colour);
+				QImage& stamp = stamps.stamps[phase];
+				if (stamp.isNull())
+				{
+					const QImage& mask = masks->masks[phase];
+					stamp = QImage(mask.size(), QImage::Format_ARGB32_Premultiplied);
+					const QRgb colour = qPremultiply(dot.colour);
+					for (int row = 0; row < mask.height(); ++row)
+					{
+						const QRgb* from = reinterpret_cast<const QRgb*>(mask.constScanLine(row));
+						QRgb* to = reinterpret_cast<QRgb*>(stamp.scanLine(row));
+						for (int column = 0; column < mask.width(); ++column)
+						{
+							const uint coverage = qAlpha(from[column]);
+							to[column] = qRgba(int(byteMul(uint(qRed(colour)), coverage)), int(byteMul(uint(qGreen(colour)), coverage)),
+											   int(byteMul(uint(qBlue(colour)), coverage)), int(byteMul(uint(qAlpha(colour)), coverage)));
+						}
+					}
+				}
+				painter.drawImage(QPoint(x - half, y - half), stamp);
 			}
 			painter.restore();
 			return true;
@@ -824,6 +909,14 @@ namespace CircuitSimulator
 		bool live = false;
 	};
 
+	// A text the StaticLayerCache may bake (I-024): `stage` 0 for layer 6, 1 for a cross-reference text (Occupancy).
+	struct SheetRenderer::BakeText
+	{
+		LayerText text;
+		QRectF box;	// uprightTextBox()
+		int stage = 0;
+	};
+
 	namespace
 	{
 		// The symbol an instance is drawn with: its definition's, a block's appearance or a fan-out's (built once into
@@ -1074,48 +1167,66 @@ namespace CircuitSimulator
 		return occupied;
 	}
 
-	void SheetRenderer::bakeTexts(QPainter& painter, const QRectF& visible, const Occupancy& occupied, std::unordered_set<quint64>& baked) const
+	std::vector<SheetRenderer::BakeText> SheetRenderer::sheetTexts() const
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
-		baked.clear();
-		// Text boxes are measured with the fonts only in a GUI application; a plain, uniform scale is what the reach in
-		// device pixels assumes.
-		const QTransform device = painter.deviceTransform();
-		if (!m_block.sheet(m_sheet) || !qobject_cast<QGuiApplication*>(QCoreApplication::instance()) || device.type() > QTransform::TxScale
-			|| device.m11() != device.m22() || device.m11() <= 0)
-			return;
-		// Antialiasing: a device pixel around a text and around what it must not touch.
-		const double reach = 2.0 / device.m11();
-		const QRectF margin = visible.adjusted(-1, -1, 1, 1);
+		std::vector<BakeText> texts;
+		// Text boxes are measured with the fonts only in a GUI application.
+		if (!m_block.sheet(m_sheet) || !qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
+			return texts;
+		const std::shared_ptr<const CrossReferenceLayout> references =
+			m_textsVisible ? crossReferenceLayout(m_project, m_block, m_sheet, m_standard) : nullptr;
+		const QRectF everywhere(-1e9, -1e9, 2e9, 2e9);
+		for (LayerText& text : layerTexts(everywhere, references.get()))
+		{
+			const QRectF box = uprightTextBox(text.at, text.text, text.anchor, text.size, text.weight, text.angle);
+			texts.push_back({ std::move(text), box, 0 });
+		}
+		if (references)
+			for (std::size_t i = 0; i < references->texts.size(); ++i)
+			{
+				const CrossReferenceText& text = references->texts[i];
+				texts.push_back({ LayerText{ referenceTextKey(i), text.at, text.text, text.anchor, kCrossReferenceTextSize, QFont::Normal, m_theme.label },
+								  uprightTextBox(text.at, text.text, text.anchor, kCrossReferenceTextSize, QFont::Normal), 1 });
+			}
+		return texts;
+	}
 
+	std::vector<std::size_t> SheetRenderer::bakeable(const std::vector<BakeText>& texts, const Occupancy& occupied, double reach)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		std::vector<std::size_t> chosen;
+		// A text is baked when it is fixed and free; one that is not is drawn later, so it occupies its box for the texts
+		// after it.
+		Occupancy later;
+		for (std::size_t i = 0; i < texts.size(); ++i)
+		{
+			const BakeText& text = texts[i];
+			const QRectF test = text.box.adjusted(-reach, -reach, reach, reach);
+			if (text.text.live || occupied.hits(test, text.stage) || later.hits(test))
+				later.add(text.box);
+			else
+				chosen.push_back(i);
+		}
+		return chosen;
+	}
+
+	void SheetRenderer::bakeTexts(QPainter& painter, const std::vector<BakeText>& texts, const std::vector<std::size_t>& chosen, const QRectF& area,
+								  double grow) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 		painter.save();
 		painter.setRenderHint(QPainter::Antialiasing);
 		const QTransform base = painter.worldTransform();
 		Fonts fonts;
-		// A text is baked when it is fixed and free; one that is not is drawn later, so it occupies its box for the texts
-		// after it.
-		Occupancy later;
-		const auto bake = [&](quint64 key, const QPointF& at, const QString& text, TextAnchor anchor, double size, QFont::Weight weight,
-							  const QColor& colour, double angle, bool live, int stage)
+		for (const std::size_t index : chosen)
 		{
-			const QRectF box = uprightTextBox(at, text, anchor, size, weight, angle);
-			const QRectF test = box.adjusted(-reach, -reach, reach, reach);
-			if (live || occupied.hits(test, stage) || later.hits(test))
-			{
-				later.add(box);
-				return;
-			}
-			drawUprightText(painter, fonts, base, at, text, anchor, size, weight, colour, angle);
-			baked.insert(key);
-		};
-		const std::shared_ptr<const CrossReferenceLayout> references =
-			m_textsVisible ? crossReferenceLayout(m_project, m_block, m_sheet, m_standard) : nullptr;
-		for (const LayerText& text : layerTexts(margin, references.get()))
-			bake(text.key, text.at, text.text, text.anchor, text.size, text.weight, text.colour, text.angle, text.live, 0);
-		if (references)
-			for (std::size_t i = 0; i < references->texts.size(); ++i)
-				if (const CrossReferenceText& text = references->texts[i]; margin.intersects(text.box))
-					bake(referenceTextKey(i), text.at, text.text, text.anchor, kCrossReferenceTextSize, QFont::Normal, m_theme.label, 0.0, false, 1);
+			const BakeText& baked = texts[index];
+			if (!area.intersects(baked.box.adjusted(-grow, -grow, grow, grow)))
+				continue;
+			const LayerText& text = baked.text;
+			drawUprightText(painter, fonts, base, text.at, text.text, text.anchor, text.size, text.weight, text.colour, text.angle);
+		}
 		painter.restore();
 	}
 
@@ -1410,8 +1521,10 @@ namespace CircuitSimulator
 				}
 			return false;
 		};
+		// On a raster device they are copied from stamps (I-024, drawDotStamps()), the plain and the bus dots apart.
 		const double busRadius = std::max(kJunctionRadius, m_theme.busWidth);
-		painter.setPen(Qt::NoPen);
+		std::vector<StampedDot> plainDots;
+		std::vector<StampedDot> busDots;
 		const auto first = std::lower_bound(dots->begin(), dots->end(), margin.left(),
 											[](const QPoint& dot, double left) { return dot.x() < left; });
 		for (auto it = first; it != dots->end() && it->x() <= margin.right(); ++it)
@@ -1423,9 +1536,19 @@ namespace CircuitSimulator
 			QColor colour = style.colour;
 			if (style.alpha < 1.0)
 				colour.setAlphaF(float(colour.alphaF() * style.alpha));
-			painter.setBrush(colour);
-			const double radius = busWiresInView.empty() || !onBus(*it) ? kJunctionRadius : busRadius;
-			painter.drawEllipse(centre, radius, radius);
+			(busWiresInView.empty() || !onBus(*it) ? plainDots : busDots).push_back({ centre, colour.rgba() });
+		}
+		painter.setPen(Qt::NoPen);
+		for (const auto& [group, radius] : { std::pair<const std::vector<StampedDot>*, double>(&plainDots, kJunctionRadius),
+											 std::pair<const std::vector<StampedDot>*, double>(&busDots, busRadius) })
+		{
+			if (junctionDotStampsOn.load(std::memory_order_relaxed) && drawDotStamps(painter, DotShape::Disc, 2 * radius, *group))
+				continue;
+			for (const StampedDot& dot : *group)
+			{
+				painter.setBrush(QColor::fromRgba(dot.colour));
+				painter.drawEllipse(dot.at, radius, radius);
+			}
 		}
 		painter.setBrush(Qt::NoBrush);
 		CS_RENDER_PROFILING_END_BLOCK;
@@ -1731,7 +1854,15 @@ namespace CircuitSimulator
 				QPen pen(m_theme.flow, 2 * Overlay::kFlowRadius);
 				pen.setCapStyle(Qt::RoundCap);
 				CS_RENDER_PROFILING_BLOCK("flow dots draw", CS_COLOR_STAGE_3);
-				if (!drawFlowDotStamps(painter, pen, flowDots))
+				std::vector<StampedDot> stamped;
+				if (flowDotStampsOn.load(std::memory_order_relaxed))
+				{
+					stamped.reserve(flowDots.size());
+					const QRgb colour = m_theme.flow.rgba();
+					for (const QPointF& dot : flowDots)
+						stamped.push_back({ dot, colour });
+				}
+				if (!flowDotStampsOn.load(std::memory_order_relaxed) || !drawDotStamps(painter, DotShape::Point, pen.widthF(), stamped))
 				{
 					painter.setPen(pen);
 					painter.drawPoints(flowDots.data(), int(flowDots.size()));
@@ -1773,13 +1904,112 @@ namespace CircuitSimulator
 			&& references == other.references;
 	}
 
-	bool StaticLayerCache::Key::operator==(const Key& other) const
+	bool StaticLayerCache::Key::sameTexts(const Key& other) const
+	{
+		return sameContent(other) && texts == other.texts && tags == other.tags && benchSymbols == other.benchSymbols && unbound == other.unbound
+			&& blockName == other.blockName;
+	}
+
+	bool StaticLayerCache::Key::sameButTransform(const Key& other) const
 	{
 		return project == other.project && block == other.block && stamp == other.stamp && sheet == other.sheet && gridMm == other.gridMm
-			&& theme == other.theme && grid == other.grid && texts == other.texts && pageMode == other.pageMode && transform == other.transform
-			&& pixels == other.pixels && devicePixelRatio == other.devicePixelRatio && language == other.language && blockName == other.blockName
+			&& theme == other.theme && grid == other.grid && texts == other.texts && pageMode == other.pageMode && pixels == other.pixels
+			&& devicePixelRatio == other.devicePixelRatio && language == other.language && blockName == other.blockName
 			&& properties == other.properties && revisions == other.revisions && tags == other.tags && standard == other.standard
 			&& selection == other.selection && benchSymbols == other.benchSymbols && unbound == other.unbound && references == other.references;
+	}
+
+	bool StaticLayerCache::Key::operator==(const Key& other) const
+	{
+		return transform == other.transform && sameButTransform(other);
+	}
+
+	namespace
+	{
+		// The world transform of an image whose top-left is the device pixel `offset` of a view under `transform` at
+		// `ratio`: its device pixels are the view's, moved by `offset`.
+		QTransform offsetTransform(const QTransform& transform, const QPoint& offset, qreal ratio)
+		{
+			return offset.isNull() ? transform : transform * QTransform::fromTranslate(-offset.x() / ratio, -offset.y() / ratio);
+		}
+
+		// Two device pixels of antialiasing in grid units, the reach baked texts keep (I-018); 0 when the view is not a
+		// plain, uniform scale (nothing is baked then).
+		double bakeReach(const QTransform& transform, qreal ratio)
+		{
+			const QTransform device = transform * QTransform::fromScale(ratio, ratio);
+			if (device.type() > QTransform::TxScale || device.m11() != device.m22() || device.m11() <= 0)
+				return 0;
+			return 2.0 / device.m11();
+		}
+
+		// Copies the pixels `rect` of `from` (its top-left at the pixel `origin` of `to`) into `to`, both 32-bit.
+		void copyPixels(const QImage& from, const QPoint& origin, QImage& to, const QRect& rect)
+		{
+			const std::size_t bytes = std::size_t(rect.width()) * 4;
+			for (int y = rect.top(); y <= rect.bottom(); ++y)
+				std::memcpy(to.scanLine(y) + qsizetype(rect.left()) * 4, from.constScanLine(y - origin.y()) + qsizetype(rect.left() - origin.x()) * 4,
+							bytes);
+		}
+	}
+
+	void StaticLayerCache::drawStatic(const SheetRenderer& renderer, const Key& key, QImage& image, const QPoint& offset) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		const qreal ratio = key.devicePixelRatio;
+		const QTransform transform = offsetTransform(key.transform, offset, ratio);
+		const QSizeF logical = QSizeF(image.size()) / ratio;
+		image.setDevicePixelRatio(ratio);
+		image.fill(Qt::transparent);
+		QPainter painter(&image);
+		painter.setWorldTransform(transform);
+		// The whole image and a pixel more around it, so that the fills cover every pixel of it whatever rounding the
+		// inverted transform has: an opaque image blends like painting directly.
+		const QTransform inverted = transform.inverted();
+		renderer.paintStatic(painter, inverted.mapRect(QRectF(QPointF(-1, -1), logical + QSizeF(2, 2))));
+		if (!m_chosen.empty())
+			renderer.bakeTexts(painter, *m_texts, m_chosen, inverted.mapRect(QRectF(QPointF(0, 0), logical)), kBakeGrow * m_chosenReach);
+		painter.end();
+		image.setDevicePixelRatio(1);
+	}
+
+	void StaticLayerCache::scroll(const SheetRenderer& renderer, const Key& key, const QPoint& shift)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		// Move the pixels: the new pixel (x, y) is the old (x - shift.x, y - shift.y).
+		const int width = m_image.width();
+		const int height = m_image.height();
+		const std::size_t bytes = std::size_t(width - std::abs(shift.x())) * 4;
+		const qsizetype to = qsizetype(std::max(0, shift.x())) * 4;
+		const qsizetype from = qsizetype(std::max(0, -shift.x())) * 4;
+		const auto moveRow = [&](int y) { std::memmove(m_image.scanLine(y) + to, m_image.constScanLine(y - shift.y()) + from, bytes); };
+		if (shift.y() > 0)
+			for (int y = height - 1; y >= shift.y(); --y)
+				moveRow(y);
+		else
+			for (int y = 0; y < height + shift.y(); ++y)
+				moveRow(y);
+
+		// The exposed strips and kScrollMargin pixels beside them (drawn close to the old image's edge), each drawn into
+		// an image of its own with kScrollMargin pixels more on its inner side, so that none of the copied pixels lies
+		// near an edge the whole image does not have.
+		const QRect whole(0, 0, width, height);
+		std::vector<QRect> strips;
+		if (shift.x() > 0)
+			strips.emplace_back(0, 0, shift.x() + kScrollMargin, height);
+		else if (shift.x() < 0)
+			strips.emplace_back(width + shift.x() - kScrollMargin, 0, kScrollMargin - shift.x(), height);
+		if (shift.y() > 0)
+			strips.emplace_back(0, 0, width, shift.y() + kScrollMargin);
+		else if (shift.y() < 0)
+			strips.emplace_back(0, height + shift.y() - kScrollMargin, width, kScrollMargin - shift.y());
+		for (const QRect& strip : strips)
+		{
+			const QRect drawn = strip.adjusted(-kScrollMargin, -kScrollMargin, kScrollMargin, kScrollMargin) & whole;
+			QImage part(drawn.size(), QImage::Format_ARGB32_Premultiplied);
+			drawStatic(renderer, key, part, drawn.topLeft());
+			copyPixels(part, drawn.topLeft(), m_image, strip & whole);
+		}
 	}
 
 	void StaticLayerCache::paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible)
@@ -1826,25 +2056,61 @@ namespace CircuitSimulator
 		if (m_image.isNull() || !(key == m_key))
 		{
 			CS_RENDER_PROFILING_BLOCK("draw static layers", CS_COLOR_STAGE_2);
-			if (m_image.size() != key.pixels)
-				m_image = QImage(key.pixels, QImage::Format_ARGB32_Premultiplied);
-			m_image.setDevicePixelRatio(ratio);
-			m_image.fill(Qt::transparent);
-			QPainter cached(&m_image);
-			cached.setWorldTransform(transform);
-			// The whole device and a pixel more around it, so that the fills cover every pixel of the image whatever
-			// rounding the inverted transform has: an opaque image blends like painting directly.
-			renderer.paintStatic(cached, transform.inverted().mapRect(QRectF(QPointF(-1, -1), logical + QSizeF(2, 2))));
+			// The texts to bake: what they must not touch and the sheet's texts per content, the choice per zoom.
 			if (!m_occupied || !key.sameContent(m_occupiedKey))
 			{
 				m_occupied = renderer.occupancy();
 				m_occupiedKey = key;
+				m_chosenReach = -1;
 			}
-			renderer.bakeTexts(cached, transform.inverted().mapRect(QRectF(QPointF(0, 0), logical)), *m_occupied, m_baked);
-			cached.end();
-			m_image.setDevicePixelRatio(1);
+			if (!m_texts || !key.sameTexts(m_textsKey))
+			{
+				m_texts = std::make_shared<const std::vector<SheetRenderer::BakeText>>(renderer.sheetTexts());
+				m_textsKey = key;
+				m_chosenReach = -1;
+			}
+			const double reach = bakeReach(transform, ratio);
+			if (reach != m_chosenReach)
+			{
+				m_chosen = reach > 0 ? SheetRenderer::bakeable(*m_texts, *m_occupied, reach) : std::vector<std::size_t>();
+				m_chosenReach = reach;
+			}
+
+			// A scroll by whole device pixels shifts the image; anything else draws it whole.
+			QPoint shift;
+			bool scrolled = false;
+			if (!m_image.isNull() && m_image.size() == key.pixels && key.sameButTransform(m_key) && transform.type() <= QTransform::TxScale
+				&& m_key.transform.type() <= QTransform::TxScale && transform.m11() == m_key.transform.m11() && transform.m22() == m_key.transform.m22())
+			{
+				const double dx = (transform.dx() - m_key.transform.dx()) * ratio;
+				const double dy = (transform.dy() - m_key.transform.dy()) * ratio;
+				shift = QPoint(int(std::lround(dx)), int(std::lround(dy)));
+				scrolled = std::abs(dx - shift.x()) < 1e-6 && std::abs(dy - shift.y()) < 1e-6 && !shift.isNull()
+					&& 2 * std::abs(shift.x()) < key.pixels.width() && 2 * std::abs(shift.y()) < key.pixels.height();
+			}
+			if (scrolled)
+			{
+				scroll(renderer, key, shift);
+				++m_scrolls;
+			}
+			else
+			{
+				if (m_image.size() != key.pixels)
+					m_image = QImage(key.pixels, QImage::Format_ARGB32_Premultiplied);
+				drawStatic(renderer, key, m_image, QPoint());
+				++m_renders;
+			}
+			// The texts in the image: the chosen ones drawStatic() draws for the whole image.
+			m_baked.clear();
+			const QRectF area = transform.inverted().mapRect(QRectF(QPointF(0, 0), QSizeF(key.pixels) / ratio));
+			const double grow = kBakeGrow * m_chosenReach;
+			for (const std::size_t index : m_chosen)
+			{
+				const SheetRenderer::BakeText& text = (*m_texts)[index];
+				if (area.intersects(text.box.adjusted(-grow, -grow, grow, grow)))
+					m_baked.insert(text.text.key);
+			}
 			m_key = std::move(key);
-			++m_renders;
 		}
 		// Copied pixel for pixel: the image at ratio 1 under the inverse of the device's ratio is the unscaled blit (an
 		// image at a fractional ratio goes through the scaling path and may come out a hair off).
@@ -1862,11 +2128,20 @@ namespace CircuitSimulator
 		m_baked.clear();
 		m_occupied.reset();
 		m_occupiedKey = Key();
+		m_texts.reset();
+		m_textsKey = Key();
+		m_chosen.clear();
+		m_chosenReach = -1;
 	}
 
 	void setFlowDotStampsEnabled(bool on)
 	{
 		flowDotStampsOn = on;
+	}
+
+	void setJunctionDotStampsEnabled(bool on)
+	{
+		junctionDotStampsOn = on;
 	}
 
 	std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block, Id sheet)

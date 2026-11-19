@@ -6,7 +6,9 @@
 // image and touches only its part; and the image is drawn again exactly when its key changes (any edit of the block
 // through its content stamp, wire add, move and remove included; title-block properties, scroll, zoom, theme, grid
 // switch, selection), not for a new frame or animation; the texts baked into it (I-018) follow an edit, a theme, zoom
-// and language switch; flow dots from stamps look like stroked ones.
+// and language switch; flow dots from stamps look like stroked ones. A scroll by whole device pixels shifts the image
+// and draws only the exposed strips (I-024), close to the direct paint; junction dots from stamps look like filled
+// ellipses (I-024).
 #pragma once
 
 #include "../../../apps/CircuitSimCli/BenchGenerators.h"
@@ -17,6 +19,7 @@
 #include <QPainter>
 #include <QTranslator>
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 
@@ -62,6 +65,39 @@ namespace StaticLayerCacheTestHelpers
 			renderer.paint(painter, visible);
 	}
 
+	// How two images of one size differ: the pixels that do, the largest channel difference and where the first ones are.
+	struct Difference
+	{
+		int pixels = 0;
+		int large = 0;	// more than 2 levels off
+		int worst = 0;
+		QString where;
+
+		QString text() const { return QStringLiteral("%1 pixels, worst %2, at%3").arg(pixels).arg(worst).arg(where); }
+	};
+
+	inline Difference difference(const QImage& a, const QImage& b)
+	{
+		Difference result;
+		int& pixels = result.pixels;
+		int& worst = result.worst;
+		QString& where = result.where;
+		for (int y = 0; y < a.height(); ++y)
+			for (int x = 0; x < a.width(); ++x)
+			{
+				const QRgb p = a.pixel(x, y);
+				const QRgb q = b.pixel(x, y);
+				const int d = std::max({ std::abs(qRed(p) - qRed(q)), std::abs(qGreen(p) - qGreen(q)), std::abs(qBlue(p) - qBlue(q)),
+										 std::abs(qAlpha(p) - qAlpha(q)) });
+				if (d > 0 && pixels < 8)
+					where += QStringLiteral(" (%1, %2)").arg(x).arg(y);
+				pixels += d > 0 ? 1 : 0;
+				result.large += d > 2 ? 1 : 0;
+				worst = std::max(worst, d);
+			}
+		return result;
+	}
+
 	struct Running
 	{
 		std::unique_ptr<Simulation> simulation;
@@ -100,9 +136,11 @@ public:
 		: Test("TST_staticLayerCache")
 	{
 		ADD_TEST(TST_staticLayerCache::pixelIdentical);
+		ADD_TEST(TST_staticLayerCache::scrolledLikeDirectPaint);
 		ADD_TEST(TST_staticLayerCache::drawnAgainOnlyWhenKeyChanges);
 		ADD_TEST(TST_staticLayerCache::bakedTextsFollowChanges);
 		ADD_TEST(TST_staticLayerCache::flowDotStamps);
+		ADD_TEST(TST_staticLayerCache::junctionDotStamps);
 	}
 
 private:
@@ -188,6 +226,107 @@ private:
 		TEST_COMPARE(compared, 3 * 3 * 5 * 4);
 	}
 
+	// Scrolls (I-024): by whole device pixels the image is shifted and only the strips it exposed are drawn (7 or 3
+	// logical pixels at ratio 1.5 are not whole: drawn whole, then exactly the direct paint), holding the texts a whole
+	// redraw holds. Qt's rasterizer is not exactly translation-invariant: the float transform rounds to 1/64 pixel, a
+	// glyph to its sub-pixel position, and a thin dashed line starts its pattern where the device clips it (the direct
+	// paint's dashes move along when the view scrolls, the shifted image's stay on the sheet). So a shifted frame may be
+	// a few pixels off the direct paint at the new position: at exact binary device coordinates (8, 16, 32 px per grid)
+	// only the dashed outlines (at most one in a hundred pixels more than 2 levels off), elsewhere at most one in a
+	// thousand.
+	TEST_FUNCTION(scrolledLikeDirectPaint)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace StaticLayerCacheTestHelpers;
+
+		Project ladder;
+		Diagnostic error;
+		TEST_ASSERT(Bench::generateDocLadder(20, ladder, error));
+		Project starDelta;
+		TEST_ASSERT_M(loadProject(QStringLiteral(":/examples/stardelta-doc.csim"), starDelta, error), diagnosticLine(error).toStdString());
+		const Running ladderRun = run(ladder, QStringLiteral("S3.switchManual"));
+		TEST_ASSERT(ladderRun.frame != nullptr);
+
+		struct Case
+		{
+			const Project* project;
+			const Frame* frame;
+		};
+		const Case cases[] = { { &ladder, nullptr }, { &ladder, ladderRun.frame.get() }, { &starDelta, nullptr } };
+		struct Scrolled
+		{
+			View view;
+			bool exact;
+		};
+		const Scrolled views[] = { { { QPointF(-4.5, -4.25), 0.4 }, true },	 { { QPointF(10.25, 8.5), 0.8 }, true },
+								   { { QPointF(37.375, 21.75), 1.6 }, true }, { { QPointF(-4, -4), 0.18 }, false },
+								   { { QPointF(80, 85), 0.6 }, false },		 { { QPointF(37.3, 21.7), 2.3 }, false } };
+		const QPoint steps[] = { QPoint(8, 0), QPoint(-30, 14), QPoint(0, -6), QPoint(7, 3), QPoint(250, -120) };
+		int compared = 0;
+		int scrolls = 0;
+		int worstOff = 0;	// pixels more than 2 levels off, the most in one frame
+		for (const Case& test : cases)
+		{
+			const Definition& root = *test.project->definition(test.project->root);
+			const Id sheet = root.sheets().front().id();
+			for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Print })
+			{
+				SheetRenderer renderer(*test.project, root, sheet, Theme::get(kind));
+				renderer.setFrame(test.frame);
+				renderer.setFlowVisible(test.frame != nullptr);
+				if (!root.sheets().front().instances().empty())
+					renderer.setSelection({ root.sheets().front().instances().front().id() });
+				for (const Scrolled& start : views)
+				{
+					renderer.setGridVisible(start.view.zoom >= SheetView::kGridMinZoom);
+					renderer.setTextsVisible(start.view.zoom >= SheetView::kTextMinZoom);
+					for (const double ratio : { 1.0, 1.5 })
+					{
+						StaticLayerCache cache;
+						QImage first = device(ratio, QImage::Format_ARGB32_Premultiplied);
+						draw(first, renderer, start.view, &cache);
+						View view = start.view;
+						for (const QPoint& step : steps)
+						{
+							view.origin += QPointF(step) / (20 * view.zoom);
+							const std::size_t scrollsBefore = cache.scrolls();
+							QImage expected = device(ratio, QImage::Format_ARGB32_Premultiplied);
+							draw(expected, renderer, view, nullptr);
+							QImage shifted = device(ratio, QImage::Format_ARGB32_Premultiplied);
+							draw(shifted, renderer, view, &cache);
+							const bool whole = std::floor(ratio * step.x()) == ratio * step.x() && std::floor(ratio * step.y()) == ratio * step.y();
+							TEST_COMPARE(int(cache.scrolls() - scrollsBefore), whole ? 1 : 0);
+							scrolls += whole ? 1 : 0;
+							StaticLayerCache fresh;
+							QImage redrawn = device(ratio, QImage::Format_ARGB32_Premultiplied);
+							draw(redrawn, renderer, view, &fresh);
+							TEST_COMPARE(int(cache.bakedTexts()), int(fresh.bakedTexts()));
+							const Difference off = difference(shifted, expected);
+							const std::string what = QStringLiteral("theme %1, zoom %2, ratio %3, scrolled by %4, %5: %6")
+														 .arg(int(kind)).arg(view.zoom).arg(ratio).arg(step.x()).arg(step.y()).arg(off.text()).toStdString();
+							if (!whole)
+							{
+								TEST_ASSERT_M(off.pixels == 0, what);
+							}
+							else
+							{
+								if (off.pixels > 0)
+									TEST_MESSAGE(what);
+								TEST_ASSERT_M(off.large <= shifted.width() * shifted.height() / (start.exact ? 100 : 1000), what);
+								worstOff = std::max(worstOff, off.large);
+							}
+							++compared;
+						}
+					}
+				}
+			}
+		}
+		TEST_COMPARE(compared, 3 * 2 * 6 * 2 * 5);
+		TEST_COMPARE(scrolls, 3 * 2 * 6 * (5 + 4));
+		TEST_MESSAGE(QStringLiteral("scrolled frames: at most %1 pixels more than 2 levels off").arg(worstOff).toStdString());
+	}
+
 	// One cache, painted again after each change: renders() counts the images drawn.
 	TEST_FUNCTION(drawnAgainOnlyWhenKeyChanges)
 	{
@@ -266,6 +405,24 @@ private:
 		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 12);
 		cache.clear();
 		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 13);
+
+		// A scroll alone (I-024): by whole pixels the image is shifted, not drawn again; by a part of a pixel, by half
+		// the view or more, or with a zoom it is drawn again.
+		TEST_COMPARE(int(cache.scrolls()), 0);
+		view.origin += QPointF(0.4, -0.2);	// 10 and -5 pixels at 125 %
+		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 13);
+		TEST_COMPARE(int(cache.scrolls()), 1);
+		view.origin += QPointF(-0.4, 0);
+		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 13);
+		TEST_COMPARE(int(cache.scrolls()), 2);
+		view.origin += QPointF(0.01, 0);	// a quarter pixel
+		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 14);
+		view.origin += QPointF(13.6, 0);	// 340 pixels of 640
+		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 15);
+		view.origin += QPointF(0.4, 0);
+		view.zoom = 1.5;
+		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 16);
+		TEST_COMPARE(int(cache.scrolls()), 2);
 	}
 
 	// The texts baked into the image (I-018) follow every change their key covers: after an edit (a contact unbound
@@ -399,6 +556,60 @@ private:
 				TEST_ASSERT(view.zoom < 1 || worst <= 32);
 				TEST_ASSERT(view.zoom >= 1 || off <= stamped.width() * stamped.height() / 1000);
 			}
+	}
+
+	// Junction dots copied from stamps (I-024) look like the filled ellipses, in edit mode (ink) and on a running
+	// ladder (net colours), at fit and close zoom, with the same bounds as the flow dots; the frame drawn through the
+	// cache is still the direct paint.
+	TEST_FUNCTION(junctionDotStamps)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace StaticLayerCacheTestHelpers;
+
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT(Bench::generateDocLadder(20, project, error));
+		const Running running = run(project, QStringLiteral("S1.switchManual"));
+		TEST_ASSERT(running.frame != nullptr);
+		const Definition& root = *project.definition(project.root);
+		TEST_ASSERT(!junctionDots(project, root, root.sheets().front().id())->empty());
+		for (const Frame* frame : { static_cast<const Frame*>(nullptr), running.frame.get() })
+		{
+			SheetRenderer renderer(project, root, root.sheets().front().id(), Theme::get(Theme::Kind::Light));
+			renderer.setFrame(frame);
+			for (const View& view : { View{ QPointF(-4, -4), 0.18 }, View{ QPointF(37.3, 21.7), 2.3 } })
+				for (const double ratio : { 1.0, 1.5 })
+				{
+					QImage stamped = device(ratio, QImage::Format_ARGB32_Premultiplied);
+					draw(stamped, renderer, view, nullptr);
+					StaticLayerCache cache;
+					QImage cached = device(ratio, QImage::Format_ARGB32_Premultiplied);
+					draw(cached, renderer, view, &cache);
+					TEST_ASSERT(cached == stamped);
+					setJunctionDotStampsEnabled(false);
+					QImage filled = device(ratio, QImage::Format_ARGB32_Premultiplied);
+					draw(filled, renderer, view, nullptr);
+					setJunctionDotStampsEnabled(true);
+					TEST_ASSERT(filled != stamped || view.zoom < 1);	// the switch works
+					int worst = 0;
+					int off = 0;	// pixels with a channel more than 8 levels off
+					for (int y = 0; y < stamped.height(); ++y)
+						for (int x = 0; x < stamped.width(); ++x)
+						{
+							const QRgb a = stamped.pixel(x, y);
+							const QRgb b = filled.pixel(x, y);
+							const int difference = std::max({ std::abs(qRed(a) - qRed(b)), std::abs(qGreen(a) - qGreen(b)),
+															  std::abs(qBlue(a) - qBlue(b)), std::abs(qAlpha(a) - qAlpha(b)) });
+							worst = std::max(worst, difference);
+							off += difference > 8 ? 1 : 0;
+						}
+					TEST_MESSAGE(QStringLiteral("%1, zoom %2, ratio %3: worst %4, %5 pixels off")
+									 .arg(frame ? "simulating" : "edit mode").arg(view.zoom).arg(ratio).arg(worst).arg(off).toStdString());
+					TEST_ASSERT(view.zoom < 1 || worst <= 32);
+					TEST_ASSERT(view.zoom >= 1 || off <= stamped.width() * stamped.height() / 1000);
+				}
+		}
 	}
 };
 

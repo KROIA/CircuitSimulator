@@ -19,6 +19,7 @@
 #include <QTextStream>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -141,8 +142,9 @@ namespace
 	};
 
 	// Draws the root sheet into a 1920x1080 image as a sheet view would (T-030): fit view, a 100-frame pan,
-	// zoom 25/100/300 %, and animated frames from a running simulation (all start buttons pressed, one 1 ms step per
-	// frame, the step not timed; current-flow dots on, T-049). Configured as SheetView::paintEvent (T-059): the library's
+	// zoom 25/100/300 %, first frames after a scroll (8 px per frame at fit) and after a wheel zoom (I-024), and animated
+	// frames from a running simulation (all start buttons pressed, one 1 ms step per frame, the step not timed;
+	// current-flow dots on, T-049), still, scrolling and zooming. Configured as SheetView::paintEvent (T-059): the library's
 	// symbols, animation values kept in an AnimationState (updated per frame outside the timed paint, as
 	// SheetView::setFrame; its time is reported apart), grid and texts switched at the view's zoom thresholds (T-032).
 	// steady_clock ms per frame (painter begin to end) on stdout; the easy_profiler capture splits it per layer, under
@@ -263,11 +265,24 @@ namespace
 					 view.origin.setX(bounds.left() + 0.4 * k);	// 8 px per frame from the left edge
 					 return view;
 				 });
+		// First frames after a scroll or a zoom (I-024): each frame scrolls 8 px at fit zoom, or zooms a wheel notch from
+		// fit up to 7 notches in, then back to fit.
+		const auto panFit = [&](int k)
+		{
+			View view = centred(fitZoom);
+			view.origin.setX(view.origin.x() + 8.0 * k / (kPixelsPerGrid * fitZoom));
+			return view;
+		};
+		const auto zoomWheel = [&](int k) { return centred(fitZoom * std::pow(SheetView::kWheelFactor, k % 8)); };
+		scenario("pan fit", 100, false, panFit);
+		scenario("zoom wheel", frames, false, zoomWheel);
 		scenario("zoom 25%", frames, false, [&](int) { return centred(0.25); });
 		scenario("zoom 100%", frames, false, [&](int) { return centred(1); });
 		scenario("zoom 300%", frames, false, [&](int) { return centred(3); });
 		scenario("animated fit", frames, true, [&](int) { return centred(fitZoom); });
 		scenario("animated 100%", frames, true, [&](int) { return centred(1); });
+		scenario("animated pan", 100, true, panFit);
+		scenario("animated zoom", frames, true, zoomWheel);
 		if (!imagePath.isEmpty() && !image.save(imagePath))
 			out << "could not save " << imagePath << '\n';
 		return 0;
