@@ -17,6 +17,7 @@
 #include "ui/ProjectNavigator.h"
 #include "ui/MessagesPanel.h"
 #include "ui/MouseNavigation.h"
+#include "ui/OutputTools.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/RenumberDialog.h"
@@ -758,6 +759,11 @@ namespace CircuitSimulator
 		for (const QString id : { QStringLiteral("view.toggleFlow"), QStringLiteral("view.toggleLegend") })
 			m_hub->setHandler(id, [this, id](bool on) { m_hub->run(id, { { "on", on } }); });
 
+		// Output (T-120): file.print (Ctrl+P), dialog.export and dialog.exportReports; registered before the shortcuts.
+		new PrintTools(*m_hub, this);
+		ExportDialog::install(*m_hub, this);
+		ReportExportDialog::install(*m_hub, this);
+
 		// Shortcuts work while the ribbon tab of a button is hidden or another one is current.
 		addActions(m_hub->actions());
 		if (!m_session->context().libraries.empty())
@@ -806,8 +812,11 @@ namespace CircuitSimulator
 		recent->setObjectName(QStringLiteral("ribbon.") + m_files->recentAction()->objectName());
 		recent->setPopupMode(QToolButton::InstantPopup);
 		addButtons(project, { "file.save", "file.saveAs", "file.close" });
-		new ExportTools(*m_hub, this);	// T-110: the save prompt of the Export group
-		addButtons(new RibbonButtonGroup(tr("Export"), file), { "file.exportPdf", "file.exportSvg", "file.exportPng" });
+		// Output (06 section 2; T-110, T-120): Print, the Export and Export Reports dialogs, and the quick exports with
+		// only a save prompt.
+		new ExportTools(*m_hub, this);
+		addButtons(new RibbonButtonGroup(tr("Output"), file),
+				   { "file.print", "dialog.export", "dialog.exportReports", "file.exportPdf", "file.exportSvg", "file.exportPng" });
 		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
 		for (QAction* example : { m_latch, m_starDelta, m_starDeltaDoc, m_nested })
 			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());

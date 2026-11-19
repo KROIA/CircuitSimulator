@@ -564,6 +564,73 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ExportDialog</name>
+    <message>
+        <source>Export</source>
+        <translation>Exportieren</translation>
+    </message>
+    <message>
+        <source>PDF document</source>
+        <translation>PDF-Dokument</translation>
+    </message>
+    <message>
+        <source>SVG drawing</source>
+        <translation>SVG-Zeichnung</translation>
+    </message>
+    <message>
+        <source>PNG image</source>
+        <translation>PNG-Bild</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Format:</translation>
+    </message>
+    <message>
+        <source>All pages of the document</source>
+        <translation>Alle Seiten des Dokuments</translation>
+    </message>
+    <message>
+        <source>Shown sheet</source>
+        <translation>Angezeigtes Blatt</translation>
+    </message>
+    <message>
+        <source>Pages:</source>
+        <translation>Seiten:</translation>
+    </message>
+    <message>
+        <source>Include BOM and wire list</source>
+        <translation>Stückliste und Verbindungsliste anhängen</translation>
+    </message>
+    <message>
+        <source>The report pages follow the sheets and count in the page numbers.</source>
+        <translation>Die Berichtsseiten folgen auf die Blätter und zählen bei den Seitenzahlen mit.</translation>
+    </message>
+    <message>
+        <source> dpi</source>
+        <translation> dpi</translation>
+    </message>
+    <message>
+        <source>Resolution:</source>
+        <translation>Auflösung:</translation>
+    </message>
+    <message>
+        <source>Choose the file</source>
+        <translation>Datei wählen</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>Datei:</translation>
+    </message>
+    <message>
+        <source>Several pages are written as one file each, numbered: name-1, name-2, ...</source>
+        <translation>Mehrere Seiten werden als je eine Datei geschrieben, nummeriert: name-1, name-2, ...</translation>
+    </message>
+    <message>
+        <source>The export was refused.</source>
+        <translation>Der Export wurde abgelehnt.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ExportTools</name>
     <message>
         <source>Untitled</source>
@@ -948,10 +1015,6 @@
         <translation>Projekt</translation>
     </message>
     <message>
-        <source>Export</source>
-        <translation>Exportieren</translation>
-    </message>
-    <message>
         <source>Examples</source>
         <translation>Beispiele</translation>
     </message>
@@ -1083,6 +1146,10 @@
         <translation>Blatt</translation>
     </message>
     <message>
+        <source>Output</source>
+        <translation>Ausgabe</translation>
+    </message>
+    <message>
         <source>Sheet %1</source>
         <translation>Blatt %1</translation>
     </message>
@@ -1200,6 +1267,10 @@
     <message>
         <source>Could not create the backup %1; nothing was saved.</source>
         <translation>Die Sicherungskopie %1 konnte nicht erstellt werden; es wurde nichts gespeichert.</translation>
+    </message>
+    <message>
+        <source>Could not print on %1.</source>
+        <translation>Drucken auf %1 fehlgeschlagen.</translation>
     </message>
     <message>
         <source>%1 has the older file format %2; saving over it needs a confirmation, or save as a new file.</source>
@@ -1749,6 +1820,13 @@
     <message>
         <source>Place: %1</source>
         <translation>Platzieren: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PrintTools</name>
+    <message>
+        <source>Print</source>
+        <translation>Drucken</translation>
     </message>
 </context>
 <context>
@@ -2714,6 +2792,73 @@
     <message>
         <source>Devices</source>
         <translation>Betriebsmittel</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ReportExportDialog</name>
+    <message>
+        <source>Export Reports</source>
+        <translation>Berichte exportieren</translation>
+    </message>
+    <message>
+        <source>BOM and wire list</source>
+        <translation>Stückliste und Verbindungsliste</translation>
+    </message>
+    <message>
+        <source>BOM</source>
+        <translation>Stückliste</translation>
+    </message>
+    <message>
+        <source>Wire list</source>
+        <translation>Verbindungsliste</translation>
+    </message>
+    <message>
+        <source>Report:</source>
+        <translation>Bericht:</translation>
+    </message>
+    <message>
+        <source>Excel workbook (*.xlsx)</source>
+        <translation>Excel-Arbeitsmappe (*.xlsx)</translation>
+    </message>
+    <message>
+        <source>CSV file (*.csv)</source>
+        <translation>CSV-Datei (*.csv)</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Format:</translation>
+    </message>
+    <message>
+        <source>By article (manufacturer and order number)</source>
+        <translation>Nach Artikel (Hersteller und Bestellnummer)</translation>
+    </message>
+    <message>
+        <source>By part</source>
+        <translation>Nach Bauteil</translation>
+    </message>
+    <message>
+        <source>BOM grouping:</source>
+        <translation>Gruppierung der Stückliste:</translation>
+    </message>
+    <message>
+        <source>Choose the file</source>
+        <translation>Datei wählen</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>Datei:</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Exportieren</translation>
+    </message>
+    <message>
+        <source>A CSV file holds one report: choose the BOM or the wire list, or an Excel workbook for both.</source>
+        <translation>Eine CSV-Datei enthält einen Bericht: Stückliste oder Verbindungsliste wählen, oder eine Excel-Arbeitsmappe für beide.</translation>
+    </message>
+    <message>
+        <source>The export was refused.</source>
+        <translation>Der Export wurde abgelehnt.</translation>
     </message>
 </context>
 <context>
@@ -5046,6 +5191,30 @@
     <message>
         <source>Renumber</source>
         <translation>Neu nummerieren</translation>
+    </message>
+    <message>
+        <source>Opens the export dialog: PDF, SVG or PNG of all pages or the shown sheet, with or without the BOM and wire list, PNG resolution.</source>
+        <translation>Öffnet den Exportdialog: PDF, SVG oder PNG aller Seiten oder des angezeigten Blatts, mit oder ohne Stückliste und Verbindungsliste, PNG-Auflösung.</translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation>Exportieren...</translation>
+    </message>
+    <message>
+        <source>Opens the report export: the BOM and the wire list as an Excel workbook, or one of them as a CSV file.</source>
+        <translation>Öffnet den Berichtsexport: Stückliste und Verbindungsliste als Excel-Arbeitsmappe oder eine davon als CSV-Datei.</translation>
+    </message>
+    <message>
+        <source>Export Reports...</source>
+        <translation>Berichte exportieren...</translation>
+    </message>
+    <message>
+        <source>Prints the document through the print dialog: all pages, a page range or the shown sheet, at 1:1 on the paper of each page, with the BOM and wire list.</source>
+        <translation>Druckt das Dokument über den Druckdialog: alle Seiten, einen Seitenbereich oder das angezeigte Blatt, 1:1 auf dem Papier jeder Seite, mit Stückliste und Verbindungsliste.</translation>
+    </message>
+    <message>
+        <source>Print...</source>
+        <translation>Drucken...</translation>
     </message>
 </context>
 <context>

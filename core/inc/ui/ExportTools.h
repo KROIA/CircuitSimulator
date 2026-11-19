@@ -4,12 +4,19 @@
 
 #include "ui/ActionHub.h"
 #include <QObject>
+#include <QString>
 #include <functional>
 
 class QWidget;
 
 namespace CircuitSimulator
 {
+	struct CommandContext;
+
+	// The file an export prompt suggests: the project's file name with `suffix` (e.g. ".pdf", "-bom.csv"), in its
+	// folder; untitled: the project title (else "Untitled") in the Documents folder. Also used by the Output dialogs (T-120).
+	CIRCUIT_SIMULATOR_API QString suggestedExportFile(const CommandContext& context, const QString& suffix);
+
 	// Sets the hub's handlers of file.exportPdf, file.exportSvg and file.exportPng (commands/ExportCommands.h) for the
 	// ribbon: each asks for a file (save prompt; Cancel: nothing happens) and runs the command with it in the interface
 	// language (uiLanguage()): PDF with every page of the document, SVG and PNG with the shown sheet. A failure shows in

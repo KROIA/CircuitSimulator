@@ -53,6 +53,7 @@ set(QT_MODULES
   Gui
   Widgets
   Svg
+  PrintSupport
 )
 
 # Library file name settings

@@ -10,6 +10,18 @@
 
 namespace CircuitSimulator
 {
+	QString suggestedExportFile(const CommandContext& context, const QString& suffix)
+	{
+		if (!context.path.isEmpty())
+		{
+			const QFileInfo project(context.path);
+			return project.dir().filePath(project.completeBaseName() + suffix);
+		}
+		const QString title = context.project.properties.title.trimmed();
+		return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+			.filePath((title.isEmpty() ? ExportTools::tr("Untitled") : title) + suffix);
+	}
+
 	ExportTools::ExportTools(ActionHub& hub, QWidget* window)
 		: QObject(window)
 		, m_hub(hub)
@@ -23,20 +35,7 @@ namespace CircuitSimulator
 
 	void ExportTools::exportAs(const QString& command, const QString& extension)
 	{
-		const CommandContext& context = m_hub.session().context();
-		QString suggested;
-		if (!context.path.isEmpty())
-		{
-			const QFileInfo project(context.path);
-			suggested = project.dir().filePath(project.completeBaseName() + QLatin1Char('.') + extension);
-		}
-		else
-		{
-			const QString title = context.project.properties.title.trimmed();
-			suggested = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
-							.filePath((title.isEmpty() ? tr("Untitled") : title) + QLatin1Char('.') + extension);
-		}
-		const QString file = askFile(extension, suggested);
+		const QString file = askFile(extension, suggestedExportFile(m_hub.session().context(), QLatin1Char('.') + extension));
 		if (file.isEmpty())
 			return;	// cancelled
 		m_hub.run(command, { { QStringLiteral("file"), file }, { QStringLiteral("language"), uiLanguage() } });

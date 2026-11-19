@@ -63,6 +63,7 @@ namespace CircuitSimulator
 			{ "file.readFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Could not read %1: %2") },
 			{ "file.writeFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Could not write %1: %2") },
 			{ "file.backupFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Could not create the backup %1; nothing was saved.") },
+			{ "file.printFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Could not print on %1.") },
 			{ "file.olderFormatOverwrite",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has the older file format %2; saving over it needs a confirmation, or save as a new file.") },
 			{ "edit.unknownElement", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The element %1 does not exist.") },

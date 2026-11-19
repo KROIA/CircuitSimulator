@@ -564,6 +564,73 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ExportDialog</name>
+    <message>
+        <source>Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PDF document</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SVG drawing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All pages of the document</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shown sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Include BOM and wire list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The report pages follow the sheets and count in the page numbers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> dpi</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resolution:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Several pages are written as one file each, numbered: name-1, name-2, ...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The export was refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ExportTools</name>
     <message>
         <source>Untitled</source>
@@ -948,10 +1015,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Export</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Examples</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1083,6 +1146,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Sheet %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1199,6 +1266,10 @@
     </message>
     <message>
         <source>Could not create the backup %1; nothing was saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not print on %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1748,6 +1819,13 @@
     </message>
     <message>
         <source>Place: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PrintTools</name>
+    <message>
+        <source>Print</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2713,6 +2791,73 @@
     </message>
     <message>
         <source>Devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ReportExportDialog</name>
+    <message>
+        <source>Export Reports</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>BOM and wire list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>BOM</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Report:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Excel workbook (*.xlsx)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CSV file (*.csv)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>By article (manufacturer and order number)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>By part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>BOM grouping:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A CSV file holds one report: choose the BOM or the wire list, or an Excel workbook for both.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The export was refused.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5045,6 +5190,30 @@
     </message>
     <message>
         <source>Renumber</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the export dialog: PDF, SVG or PNG of all pages or the shown sheet, with or without the BOM and wire list, PNG resolution.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the report export: the BOM and the wire list as an Excel workbook, or one of them as a CSV file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Reports...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prints the document through the print dialog: all pages, a page range or the shown sheet, at 1:1 on the paper of each page, with the BOM and wire list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Print...</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -51,6 +51,7 @@
 #include "tests/TST_insertTools.h"
 #include "tests/TST_documentProperties.h"
 #include "tests/TST_exportUi.h"
+#include "tests/TST_outputUi.h"
 #include "tests/TST_docSliceUi.h"
 #include "tests/TST_devicesUi.h"
 #include "tests/TST_symbolEditor.h"

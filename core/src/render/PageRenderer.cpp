@@ -36,6 +36,7 @@ namespace CircuitSimulator
 		constexpr int kFooterUnitsPerMm = 10;		// the footer font is drawn in 0.1 mm units (its pixel size is an int)
 		constexpr double kSvgUnitsPerMm = 10.0;		// SVG view box units
 		constexpr int kPdfResolution = 1200;
+		constexpr double kMinFitScale = 0.98;		// a device page smaller than this share of the paper gets the page scaled to fit
 
 		QString languageOr(const QString& language)
 		{
@@ -187,20 +188,42 @@ namespace CircuitSimulator
 		painter.restore();
 	}
 
-	bool renderPages(QPagedPaintDevice& device, const Project& project, const std::vector<DocumentPage>& pages, const QString& language)
+	bool renderPages(QPagedPaintDevice& device, const Project& project, const std::vector<DocumentPage>& pages, const QString& language,
+					 int firstNumber, int pageCount)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		if (pages.empty())
 			return false;
 		QPainter painter;
 		const int count = int(pages.size());
+		const int total = pageCount < 0 ? count : pageCount;
 		for (int k = 0; k < count; ++k)
 		{
+			const DocumentPage& page = pages[std::size_t(k)];
 			// The layout applies to the page begun next (QPdfEngine reads it at begin and at newPage).
-			device.setPageLayout(pageLayoutOf(pages[std::size_t(k)]));
+			device.setPageLayout(pageLayoutOf(page));
 			if (k == 0 ? !painter.begin(&device) : !device.newPage())
 				return false;
-			paintPage(painter, project, pages[std::size_t(k)], device.logicalDpiX() / kMmPerInch, k + 1, count, language);
+			double pixelsPerMm = device.logicalDpiX() / kMmPerInch;
+			// A printer may keep another paper than asked for (T-120; a Windows printer takes no new layout once it
+			// prints): the page shrinks to fit, centred, turned by 90 degrees when that fits better. The PDF writer takes
+			// every size (it rounds to whole points), so its pages stay at 1:1.
+			const QSizeF wanted = page.paperMm * pixelsPerMm;
+			const double width = device.width();
+			const double height = device.height();
+			const double fit = wanted.isEmpty() ? 1.0 : std::min(width / wanted.width(), height / wanted.height());
+			painter.resetTransform();
+			if (fit < kMinFitScale)
+			{
+				const double turned = std::min(1.0, std::min(width / wanted.height(), height / wanted.width()));
+				const double scale = std::max(fit, turned);
+				painter.translate(width / 2, height / 2);
+				if (turned > fit)
+					painter.rotate(90);
+				painter.translate(-wanted.width() * scale / 2, -wanted.height() * scale / 2);
+				pixelsPerMm *= scale;
+			}
+			paintPage(painter, project, page, pixelsPerMm, total > 0 ? firstNumber + k : 0, total, language);
 		}
 		return painter.end();
 	}

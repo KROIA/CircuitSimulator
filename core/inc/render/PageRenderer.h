@@ -60,11 +60,15 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API void paintPage(QPainter& painter, const Project& project, const DocumentPage& page, double pixelsPerMm,
 										 int pageNumber = 0, int pageCount = 0, const QString& language = QString());
 
-	// Draws `pages` onto a paged device (QPdfWriter; QPrinter in T-120), one page each with footers "Page n of N": each
+	// Draws `pages` onto a paged device (QPdfWriter; QPrinter, T-120), one page each with footers "Page n of N": each
 	// page's layout (paper size and orientation, no margins) is set before it is begun, so pages of different sizes
 	// mix. Vector output: nothing is rasterized. False when there are no pages or the device cannot be painted on.
+	// The footers number the pages from `firstNumber` of `pageCount` (-1: the number of `pages`; 0: no footers), so a
+	// printed page range keeps its numbers in the document (T-120). A device whose page stays smaller than the paper
+	// asked for (a printer without that paper size, or one that keeps the first page's layout) gets the page scaled
+	// down to fit, centred, and turned by 90 degrees when that fits better.
 	CIRCUIT_SIMULATOR_API bool renderPages(QPagedPaintDevice& device, const Project& project, const std::vector<DocumentPage>& pages,
-										   const QString& language = QString());
+										   const QString& language = QString(), int firstNumber = 1, int pageCount = -1);
 
 	// The pages as PDF bytes (QPdfWriter at 1200 dpi): title = `title`, creator = the library's name. Empty when there
 	// are no pages. A3 landscape gives a MediaBox of 1190.55 x 841.89 pt.

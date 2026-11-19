@@ -5,6 +5,8 @@
         <file>icons/commands/bus.types.svg</file>
         <file>icons/commands/dialog.blockAppearance.svg</file>
         <file>icons/commands/dialog.blockParameters.svg</file>
+        <file>icons/commands/dialog.export.svg</file>
+        <file>icons/commands/dialog.exportReports.svg</file>
         <file>icons/commands/dialog.projectSettings.svg</file>
         <file>icons/commands/dialog.renumber.svg</file>
         <file>icons/commands/dialog.settings.svg</file>
@@ -30,6 +32,7 @@
         <file>icons/commands/file.new.svg</file>
         <file>icons/commands/file.open.svg</file>
         <file>icons/commands/file.openRecent.svg</file>
+        <file>icons/commands/file.print.svg</file>
         <file>icons/commands/file.save.svg</file>
         <file>icons/commands/file.saveAs.svg</file>
         <file>icons/commands/generic.svg</file>

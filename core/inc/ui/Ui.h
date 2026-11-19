@@ -26,6 +26,7 @@
 #include "ui/LibraryTools.h"
 #include "ui/MainWindow.h"
 #include "ui/NewPartDialog.h"
+#include "ui/OutputTools.h"
 #include "ui/MessagesPanel.h"
 #include "ui/MouseNavigation.h"
 #include "ui/OperateTool.h"
