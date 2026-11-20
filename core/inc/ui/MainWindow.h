@@ -177,7 +177,10 @@ namespace CircuitSimulator
 		// it once at start, after the window shows; tests call it directly.
 		bool offerRecovery();
 		// Restores the window layout (geometry, panels, ribbon) saved in the application settings, and saves it again
-		// when the window closes. The app calls it at start; tests don't, so their windows start with the defaults.
+		// when the window closes. Without a saved layout (or one that does not restore) it applies the default layout
+		// (T-140): the component browser shows, 3 readable tiles wide (ComponentBrowser::sizeHint); the Properties
+		// panel's width when it first shows comes from PropertiesPanel::sizeHint. The app calls it at start; tests
+		// don't, so their windows start with all panels hidden.
 		void restoreLayout();
 		// The pane with the focus frame (the pane of the window's focus widget); null when none.
 		QWidget* focusedPane() const;
@@ -197,6 +200,8 @@ namespace CircuitSimulator
 	private:
 		void addWindowCommands();
 		void addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area);
+		// The panels without a saved layout (restoreLayout).
+		void applyDefaultLayout();
 		// view.panel.<name> {visible?} for the dock m_panels[name].
 		void addPanelCommand(const char* name, const char* title, const char* description);
 		// Blocks (T-077): the name dialog's handlers, the Block tab's visibility, the editor tabs.

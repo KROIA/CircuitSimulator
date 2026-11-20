@@ -329,7 +329,7 @@ private:
 		TEST_ASSERT(AppSettingsStore::instance().componentBrowserCollapsed().isEmpty());
 	}
 
-	// The tile grids have 3 columns, 4 once the browser is wide enough; the tiles share the width.
+	// The tile grids have 3 columns, 4 once the viewport holds 4 readable tiles (T-140); the tiles share the width.
 	TEST_FUNCTION(columnsFollowWidth)
 	{
 		TEST_START;
@@ -347,7 +347,8 @@ private:
 		window.resizeDocks({ dock }, { 260 }, Qt::Horizontal);
 		QApplication::processEvents();
 		TEST_COMPARE(browser.columns(), 3);
-		window.resizeDocks({ dock }, { 4 * ComponentBrowser::kWideColumnPixels + 80 }, Qt::Horizontal);
+		// The dock's chrome around the viewport, plus the width of a fourth tile and some room.
+		window.resizeDocks({ dock }, { dock->sizeHint().width() + browser.viewportWidthFor(4) - browser.viewportWidthFor(3) + 20 }, Qt::Horizontal);
 		QApplication::processEvents();
 		TEST_COMPARE(browser.columns(), 4);
 		// Four tiles of a category with more parts side by side in one row: manual controls has 5 in two subcategories,

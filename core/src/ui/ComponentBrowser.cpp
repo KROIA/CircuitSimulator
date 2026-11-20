@@ -23,6 +23,7 @@
 #include <QMouseEvent>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -708,6 +709,7 @@ namespace CircuitSimulator
 		updateTooltips();
 		applyFilter();
 		m_scroll->verticalScrollBar()->setValue(scrolled);
+		updateGeometry();	// the size hint follows the names
 	}
 
 	void ComponentBrowser::reloadLibraries()
@@ -904,7 +906,7 @@ namespace CircuitSimulator
 	void ComponentBrowser::layoutTiles()
 	{
 		const int width = m_scroll->viewport()->width();
-		m_columns = width >= 4 * kWideColumnPixels ? 4 : 3;
+		m_columns = width >= viewportWidthFor(4) ? 4 : 3;
 		// The grids sit two indents in; the tiles share the rest.
 		const int available = width - 2 * kIndent;
 		const int tileWidth = std::max(32, (available - (m_columns - 1) * kSpacing) / m_columns);
@@ -924,6 +926,41 @@ namespace CircuitSimulator
 				++index;
 			}
 		}
+	}
+
+	int ComponentBrowser::readableTileWidth() const
+	{
+		// A tile shows its name in two lines of (tile width - 8), see PartTile::updateText. The narrowest lines of a
+		// name: the best split into a first and a second line.
+		const QFontMetrics metrics = fontMetrics();
+		const int maxLine = kMaxTileTextChars * metrics.averageCharWidth();
+		int widest = 0;
+		for (const Tile* tile : m_tiles)
+		{
+			const QStringList words = tile->button->property("name").toString().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+			int best = words.isEmpty() ? 0 : maxLine;
+			for (qsizetype split = 1; split <= words.size(); ++split)
+			{
+				const int first = metrics.horizontalAdvance(words.mid(0, split).join(QLatin1Char(' ')));
+				const int second = metrics.horizontalAdvance(words.mid(split).join(QLatin1Char(' ')));
+				best = std::min(best, std::max(first, second));
+			}
+			widest = std::max(widest, best);
+		}
+		return std::max(int(kMinTilePixels), widest + 8);
+	}
+
+	int ComponentBrowser::viewportWidthFor(int columns) const
+	{
+		// As layoutTiles: the grids sit two indents in, kSpacing between the tiles.
+		return columns * readableTileWidth() + (columns - 1) * kSpacing + 2 * kIndent;
+	}
+
+	QSize ComponentBrowser::sizeHint() const
+	{
+		const QMargins margins = layout()->contentsMargins();
+		const int scrollBar = style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, m_scroll->verticalScrollBar());
+		return QSize(viewportWidthFor(3) + scrollBar + 2 * m_scroll->frameWidth() + margins.left() + margins.right(), QWidget::sizeHint().height());
 	}
 
 	void ComponentBrowser::updateTooltips()

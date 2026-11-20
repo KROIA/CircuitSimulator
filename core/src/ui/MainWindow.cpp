@@ -972,10 +972,20 @@ namespace CircuitSimulator
 		const AppSettingsStore& settings = AppSettingsStore::instance();
 		if (!settings.windowGeometry().isEmpty())
 			restoreGeometry(settings.windowGeometry());
-		if (!settings.windowState().isEmpty())
-			restoreState(settings.windowState());
+		if (settings.windowState().isEmpty() || !restoreState(settings.windowState()))
+			applyDefaultLayout();
 		m_library->setCollapsedSections(settings.componentBrowserCollapsed());
 		m_saveLayout = true;
+	}
+
+	void MainWindow::applyDefaultLayout()
+	{
+		// The component browser shows, in front of the Project panel tabbed with it, 3 readable tiles wide. The
+		// Properties panel stays hidden; its size hint gives its width when it first shows.
+		QDockWidget* library = m_panels.at(QStringLiteral("library"));
+		library->show();
+		library->raise();
+		resizeDocks({ library }, { library->sizeHint().width() }, Qt::Horizontal);
 	}
 
 	void MainWindow::closeEvent(QCloseEvent* event)

@@ -30,7 +30,9 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSpinBox>
+#include <QStyle>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
@@ -39,6 +41,8 @@ namespace CircuitSimulator
 {
 	namespace
 	{
+		constexpr double kMaxWindowShare = 0.4;	// the size hint's width: at most this part of the window (T-140)
+
 		constexpr int kChipColumns = 4;
 		constexpr double kMaxTextOffset = 1000;	// grid units, as edit.setInstanceText
 		const char* const kOverStyle = "color: #c07000; font-weight: bold;";	// contacts over the article's count
@@ -365,6 +369,78 @@ namespace CircuitSimulator
 		scheduleRebuild();
 	}
 
+	QSize PropertiesPanel::sizeHint() const
+	{
+		const QSize hint = QWidget::sizeHint();
+		const QWidget* content = m_scroll->widget();
+		measurePartForms();
+		// The widest form on one line per row; at most kMaxWindowShare of the window, but never below the width at
+		// which the widest form fits with its long rows wrapped.
+		int form = std::max(m_partFormWidth, content ? content->sizeHint().width() : 0);
+		if (const QWidget* top = window(); top != this)
+			form = std::min(form, std::max({ m_partFormMinimum, content ? content->minimumSizeHint().width() : 0, int(top->width() * kMaxWindowShare) }));
+		const QMargins margins = layout()->contentsMargins();
+		const int scrollBar = style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, m_scroll->verticalScrollBar());
+		return QSize(std::max(hint.width(), form + scrollBar + 2 * m_scroll->frameWidth() + margins.left() + margins.right()), hint.height());
+	}
+
+	int PropertiesPanel::partFormWidth() const
+	{
+		measurePartForms();
+		return m_partFormWidth;
+	}
+
+	void PropertiesPanel::measurePartForms() const
+	{
+		if (m_partFormWidth >= 0)
+			return;
+		m_partFormWidth = 0;	// also while measuring: the scratch panel asks for its own size hint
+		m_partFormMinimum = 0;
+		const std::vector<Project>& libraries = m_session.context().libraries;
+		if (libraries.empty())
+			return;
+		// A scratch project with one instance of each part; the scratch panel builds the form of each, as shown here.
+		ProjectSession scratch;
+		scratch.addLibrary(libraries.front());
+		if (!scratch.run(QStringLiteral("file.new")).ok)
+			return;
+		PropertiesPanel panel(scratch);
+		panel.m_partFormWidth = 0;
+		panel.setFont(font());
+		int widest = 0;
+		int minimum = 0;
+		int x = 0;
+		for (const auto& [id, definition] : libraries.front().definitions())
+		{
+			if (definition.kind() != Definition::Kind::Part)
+				continue;
+			const CommandResult placed = scratch.run(QStringLiteral("edit.place"), { { QStringLiteral("definition"), id.toString(QUuid::WithoutBraces) },
+																					 { QStringLiteral("x"), x }, { QStringLiteral("y"), 0 } });
+			x += 40;
+			if (!placed.ok)
+				continue;
+			scratch.setSelection({ Id(placed.data.toULongLong()) });
+			panel.rebuild();
+			if (const QWidget* content = panel.m_scroll->widget())
+			{
+				widest = std::max(widest, content->sizeHint().width());
+				minimum = std::max(minimum, content->minimumSizeHint().width());
+			}
+		}
+		m_partFormWidth = widest;
+		m_partFormMinimum = minimum;
+	}
+
+	void PropertiesPanel::changeEvent(QEvent* event)
+	{
+		QWidget::changeEvent(event);
+		if (event->type() == QEvent::LanguageChange || event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+		{
+			m_partFormWidth = -1;
+			updateGeometry();
+		}
+	}
+
 	void PropertiesPanel::scheduleRebuild()
 	{
 		if (m_rebuildPending)
@@ -407,6 +483,7 @@ namespace CircuitSimulator
 		QWidget* content = new QWidget();
 		QFormLayout* form = new QFormLayout(content);
 		form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+		form->setRowWrapPolicy(QFormLayout::WrapLongRows);	// a narrow panel puts a long row's field under its label
 		build(form);
 		m_scroll->setWidget(content);
 

@@ -163,6 +163,19 @@ namespace CircuitSimulator
 		// Shortcut clashes are checked against the hub's actions (their current shortcuts; the form is rebuilt when a
 		// shortcut setting changes, AppSettingsStore::shortcutChanged); without a hub against the registry's default shortcuts.
 		void setActionHub(ActionHub* hub);
+		// Width (the dock's default, T-140): the widest of the shown form and partFormWidth(), plus the margins and a
+		// vertical scroll bar, so labels and fields show side by side without horizontal scrolling. In a window it is
+		// at most 40 % of the window's width, but never less than the widest of those forms needs with its long rows
+		// wrapped (the form wraps a row whose label and field do not fit beside each other: the field goes under the
+		// label), so nothing scrolls sideways either way.
+		QSize sizeHint() const override;
+		// The widest size hint of the forms of the standard library's parts (the session's first library), each placed
+		// alone in a scratch project and selected, in the UI language and this panel's font; 0 without a library.
+		// Measured once, again after a language, font or style change.
+		int partFormWidth() const;
+
+	protected:
+		void changeEvent(QEvent* event) override;
 
 	private:
 		struct Live;
@@ -215,6 +228,8 @@ namespace CircuitSimulator
 		void commitBinding(const std::vector<Id>& instances, const QString& key, const std::optional<ActionBinding>& binding);
 		// The editor list: disabled while simulating.
 		void addEditor(QWidget* editor);
+		// Measures m_partFormWidth and m_partFormMinimum when they are not yet (partFormWidth).
+		void measurePartForms() const;
 
 		// An added source not yet set (a key row waiting for its key), for the action `key` of the shown parts.
 		struct PendingSource
@@ -237,5 +252,7 @@ namespace CircuitSimulator
 		std::shared_ptr<const Frame> m_frame;	// latest frame while simulating
 		bool m_liveWaitsForFrame = false;	// simulating, a part shown, no frame yet
 		bool m_rebuildPending = false;
+		mutable int m_partFormWidth = -1;	// partFormWidth(); -1 until measured
+		mutable int m_partFormMinimum = 0;	// the widest minimum size hint of those forms (long rows wrapped)
 	};
 }

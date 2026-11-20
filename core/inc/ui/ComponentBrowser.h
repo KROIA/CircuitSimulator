@@ -45,8 +45,9 @@ namespace CircuitSimulator
 	// Categories, subcategories and tiles follow the Insert-tab order (PlaceTool::sortedParts), blocks by name last.
 	// A tile: the thumbnail (PlaceTool::partIcon in the current theme, drawn again by setTheme) above the short name
 	// (two lines, elided); its tooltip has the full name, the part shortcut (the part action's, else
-	// PlaceTool::defaultPartShortcuts), the description and the hint. The grid has 3 columns, 4 once the browser is
-	// wide enough (kWideColumnPixels per column); the tiles share the width.
+	// PlaceTool::defaultPartShortcuts), the description and the hint. The grid has 3 columns, 4 once the viewport is
+	// wide enough for 4 tiles of readableTileWidth(); the tiles share the width. The browser's size hint (the dock's
+	// default width, T-140) shows 3 tiles of readableTileWidth() beside each other with the vertical scroll bar.
 	// A click on a tile runs tool.place {definition} while tool.place is enabled; a drag carries dragData(); a double
 	// click on a part of the project opens the symbol editor when the context menu offers Edit Symbol.
 	// Beside the filter, "componentBrowser.newPart" runs dialog.newPart (T-119) when the window has that command.
@@ -82,7 +83,8 @@ namespace CircuitSimulator
 		static constexpr int kThumbnailPixels = 40;
 		static constexpr int kProjectSource = -1;
 		static constexpr int kAnySource = -2;	// tile(): any source
-		static constexpr int kWideColumnPixels = 84;	// 4 columns from 4 x this viewport width
+		static constexpr int kMinTilePixels = 84;		// readableTileWidth() is at least this
+		static constexpr int kMaxTileTextChars = 20;	// a tile name line wider than this many average characters may elide
 
 		explicit ComponentBrowser(ActionHub& hub, QWidget* parent = nullptr);
 		~ComponentBrowser() override;
@@ -116,6 +118,14 @@ namespace CircuitSimulator
 		QWidget* section(const QString& key) const;
 		// Columns of the tile grids (3 or 4).
 		int columns() const { return m_columns; }
+		// The tile width at which every tile's name (UI language, current font) shows in its two lines without eliding;
+		// a name needing lines wider than kMaxTileTextChars average characters is measured at that width (it elides).
+		// At least kMinTilePixels.
+		int readableTileWidth() const;
+		// The viewport width that holds `columns` tiles of readableTileWidth() (with the indents and the spacing).
+		int viewportWidthFor(int columns) const;
+		// Width: viewportWidthFor(3) plus the margins and a vertical scroll bar (T-140).
+		QSize sizeHint() const override;
 
 		// The collapsed sections by key; setting them opens all others.
 		QStringList collapsedSections() const;
