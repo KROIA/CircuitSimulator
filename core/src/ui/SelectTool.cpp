@@ -589,9 +589,10 @@ namespace CircuitSimulator
 		if (!sheet || hit == 0 || !block->instance(hit))
 			return false;	// empty space: a plain press
 		setState(view, State::Idle);	// the release that follows does nothing
-		// A block instance: push into it (T-075); edits there change the shared definition.
+		// A block instance: push into it (T-075), or show the tab that shows its block already (T-145); edits there
+		// change the shared definition.
 		const Definition* placed = view.project()->definition(block->instance(hit)->definition);
-		if (placed && placed->kind() == Definition::Kind::Block && view.openInstance(hit))
+		if (placed && placed->kind() == Definition::Kind::Block && view.enterInstance(hit))
 		{
 			event->accept();
 			return true;
@@ -834,6 +835,15 @@ namespace CircuitSimulator
 		const QStringList& ids = hit == 0 ? kEmptyMenu : block && block->wire(hit) ? kWireMenu : kPartMenu;
 		QMenu* menu = m_hub.createMenu(ids, &view);
 		menu->setObjectName(QString::fromLatin1(kMenuName));
+		// A block instance: Open in New Tab first (T-145).
+		if (view.instancePlace(hit))
+			if (QAction* newTab = m_hub.action(QString::fromLatin1(kOpenInNewTab)))
+			{
+				const QList<QAction*> actions = menu->actions();
+				menu->insertAction(actions.isEmpty() ? nullptr : actions.front(), newTab);
+				if (!actions.isEmpty())
+					menu->insertSeparator(actions.front());
+			}
 		addLockAction(*menu, block, hit);
 		return menu;
 	}

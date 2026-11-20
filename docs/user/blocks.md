@@ -141,12 +141,15 @@ The **Project** panel sits next to the Component Browser (**View → Panels → 
 - **Blocks**, each with the places where it is used;
 - **Parts in use**, **Devices** and **Bus types**.
 
-Double-click (or press Enter on) an entry to open it. A "where used" entry opens that instance. Right-click for **Open**, **New Sheet**, **New Block**, **Rename**, **Delete**, **Where Used**, **Lock** or **Unlock** and **Make Local Copy**. A block that is still placed somewhere cannot be deleted.
+Double-click (or press Enter on) an entry to open it. A "where used" entry opens that instance; if a tab already shows that block's sheet, that tab comes to the front and shows the instance. Right-click for **Open**, **New Sheet**, **New Block**, **Rename**, **Delete**, **Where Used**, **Lock** or **Unlock** and **Make Local Copy**. A block that is still placed somewhere cannot be deleted.
 
 ### Going into and out of a block
 
 - **Double-click** a block instance to go into it. This works in edit mode and while simulating.
 - In edit mode, changes inside an instance change the block itself, and so every instance of it.
+- In edit mode, if the block is already open in another tab, the double-click brings that tab to the front instead (it keeps the instance it shows). Down One Level into a block instance does the same.
+- **Open in New Tab** (right-click a block instance) opens the block in a tab of its own. If a tab already shows the block, that tab comes to the front. Only in edit mode.
+- While the simulation runs, each instance has its own state, so going into a block always happens in the view you are in, never in another tab. Open in New Tab is not available then; use **Split** to watch two instances side by side.
 - **Up One Level** (PageUp or Alt+Up) or **Esc** goes back out. Esc first cancels the current action and clears the selection; the next Esc goes up.
 - **Down One Level** (PageDown) goes into the selected block instance. With no block instance selected, it goes into the block instance under the mouse pointer (this also works while the simulation runs, where a click does not select). Otherwise it goes back into the block you last came up from, one level per key press.
 - **Back** (Alt+Left, or the mouse's Back button) and **Forward** (Alt+Right, or the mouse's Forward button) move through the places this view has shown. The mouse buttons work anywhere in the window, also while simulating.
@@ -154,7 +157,7 @@ Double-click (or press Enter on) an entry to open it. A "where used" entry opens
 
 ### Breadcrumb
 
-Inside a block, the top left of each view shows the **path** to where you are, for example `Root › A1 (Delayed light) › A1 (Timer stage)`. The level you are on is bold. The levels above it are links: click one to go straight to that level. Back returns to where you were.
+Inside a block, the top left of each view shows the **path** to where you are, for example `Root › A1 (Delayed light) › A1 (Timer stage)`. The level you are on is bold. The levels above it are links: click one to go straight to that level. Back returns to where you were. In edit mode, if another tab already shows that sheet (for example the main sheet), that tab comes to the front instead and this tab stays in the block. While the simulation runs, the click always moves this view.
 
 When you open a block without choosing an instance (for example from the Project panel), the breadcrumb shows an **instance chooser**: pick which instance the view shows. "No instance" means the block is not placed yet.
 

@@ -72,6 +72,15 @@ namespace CircuitSimulator
 	// view.forward) is per view: SheetView; a new project starts every view's history anew. Their mouse buttons work anywhere
 	// in the window (MouseNavigation, T-094). A Messages row jumps
 	// through showLocation to the tab and instance path of its location (MessagesPanel::setLocator).
+	// Tab reuse (T-145): in edit mode a double click on a block instance, view.down into one and a breadcrumb click
+	// (SheetView::enterInstance, enterLevel) raise another tab that shows that block already (any of its sheets for an
+	// instance, the same sheet for a breadcrumb level; viewShowing) instead of moving the view; editing is per
+	// definition, so any instance path will do. Without such a tab the view moves itself as before. While simulating
+	// the view always moves itself: each instance has its own state, and a tab of the block may show another one.
+	// view.openInNewTab {instance?} (edit mode; "Open in New Tab", first in the sheet view's context menu of a block
+	// instance) opens the instance's block (its first sheet, at the instance's path) in a new tab of the current
+	// group, or raises the tab that shows the block already (viewShowing, any sheet); refused with edit.notBlock for no
+	// block instance of the current sheet and edit.locked for a locked block no tab shows.
 	// Diagnostics go to the Messages panel: Simulation > Check (erc.run) and a failed start show it; failed commands
 	// (ActionHub::commandFailed) and failed file workflows (FileWorkflow::failed, which also shows a message box) add
 	// rows, through one path (showFailure). A click on the status-bar counts opens the panel.
@@ -158,6 +167,10 @@ namespace CircuitSimulator
 		SheetView* showLocation(const QUuid& block, Id sheet, const InstancePath& path = {});
 		// Raises the tab of `view`, makes it current and gives it the focus.
 		void activateView(SheetView& view);
+		// Tab reuse (T-145): the sheet view other than `except` that shows `block` with `sheet` (with `anySheet` any of
+		// the block's sheets), the same sheet at the same instance path first, then the same sheet at any path, then
+		// another sheet; the oldest view among equals. Null when none does.
+		SheetView* viewShowing(const SheetView* except, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet) const;
 		ActionHub& actionHub() { return *m_hub; }
 		PropertiesPanel& propertiesPanel() { return *m_properties; }
 		RibbonWidget::Ribbon& ribbon() { return *m_ribbon; }

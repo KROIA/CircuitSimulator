@@ -394,6 +394,40 @@ namespace CircuitSimulator
 						 closeView(m_view);
 						 return success();
 					 });
+		// Open in New Tab (T-145): edit mode only; while simulating a block is entered in the view itself.
+		registry.add({ QStringLiteral("view.openInNewTab"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.")),
+					   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("block instance id on the current sheet; default: the only selected instance") } },
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Open in New Tab")), {}, {} },
+					 [](const CommandContext& context) { return !context.project.root.isNull(); },
+					 [this](CommandContext& context, const QVariantMap& args) {
+						 Id instance = Id(args.value(QStringLiteral("instance")).toULongLong());
+						 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
+							 instance = context.selection.front();
+						 const std::optional<SheetView::Place> place = m_view->instancePlace(instance);
+						 CommandResult refused;
+						 refused.ok = false;
+						 if (!place)
+						 {
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notBlock"), { QStringLiteral("#%1").arg(instance) }, {}, Diagnostic::Source::Command });
+							 return refused;
+						 }
+						 if (SheetView* shown = viewShowing(m_view, place->block, place->sheet, place->path, true))
+						 {
+							 activateView(*shown);
+							 return success();
+						 }
+						 const Definition* target = context.project.definition(place->block);
+						 if (target && target->locked)
+						 {
+							 refused.diagnostics.push_back(SheetView::lockedRefusal(*target));
+							 return refused;
+						 }
+						 SheetView* view = addView(place->block, place->sheet, nullptr, place->path);
+						 updateTabs();
+						 activateView(*view);
+						 return success();
+					 });
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
 		addSheetViewCommands(registry, [this]() { return m_view; });
 		InsertTools::addCommands(registry, [this]() { return m_view; }, [this]() { return m_insertTools.get(); });	// T-113
@@ -723,6 +757,10 @@ namespace CircuitSimulator
 		m_hub->setHandler(QStringLiteral("tool.place"), [this](bool) {	// without a part: the last one again
 			if (!m_placeTool->definition().isNull())
 				m_hub->run(QStringLiteral("tool.place"), { { "definition", m_placeTool->definition().toString(QUuid::WithoutBraces) } });
+		});
+		m_hub->setEnabledCondition(QStringLiteral("view.openInNewTab"), [this]() {	// one block instance selected (T-145)
+			const CommandContext& context = m_session->context();
+			return m_view && context.selection.size() == 1 && m_view->instancePlace(context.selection.front()).has_value();
 		});
 		// Bind and unbind follow the selection: one coil or contact; a bound contact among it.
 		m_hub->setEnabledCondition(QStringLiteral("tool.bind"), [this]() {
@@ -1218,6 +1256,17 @@ namespace CircuitSimulator
 			updateBlockTab();
 		});
 		connect(view, &SheetView::openRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });	// T-085
+		// Tab reuse (T-145): in edit mode a double click, view.down or a breadcrumb click shows the tab that shows the
+		// place already instead of moving this view; while simulating each view moves itself (its instance's state).
+		view->setRedirect([this](SheetView& from, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet) {
+			if (m_session->context().simulating())
+				return false;
+			SheetView* shown = viewShowing(&from, block, sheet, path, anySheet);
+			if (!shown)
+				return false;
+			activateView(*shown);
+			return true;
+		});
 		connect(view, &SheetView::hoveredBlockChanged, this, [this, view]() {	// view.down follows the mouse (I-013)
 			if (view == m_view && m_hub)
 				m_hub->refresh();
@@ -1323,6 +1372,25 @@ namespace CircuitSimulator
 		updateTabs();
 		activateView(*view);
 		return view;
+	}
+
+	SheetView* MainWindow::viewShowing(const SheetView* except, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet) const
+	{
+		// The same sheet at the same path first, then the same sheet, then (anySheet) another sheet; the oldest view wins a tie.
+		SheetView* best = nullptr;
+		int bestScore = 0;
+		for (SheetView* view : m_views)
+		{
+			if (view == except || view->block() != block)
+				continue;
+			const int score = view->sheet() == sheet ? (view->instancePath() == path ? 3 : 2) : anySheet ? 1 : 0;
+			if (score > bestScore)
+			{
+				best = view;
+				bestScore = score;
+			}
+		}
+		return best;
 	}
 
 	void MainWindow::addCentreTab(QWidget* widget, const QString& title)

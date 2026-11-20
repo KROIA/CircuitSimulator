@@ -60,7 +60,8 @@ namespace CircuitSimulator
 	// tree shows no frame.
 	// Navigation (T-075, 06 section 1, B9): openInstance() pushes into a block instance of the shown sheet (a double
 	// click on it, with the select tool in edit mode, where the shared definition is edited, and with the operate tool
-	// while simulating); openParent() pops out one level (view.up, Alt+Up or PageUp, always; Esc as the last step of
+	// while simulating; both through enterInstance, so in edit mode a tab that shows the block already comes forward
+	// instead, T-145); openParent() pops out one level (view.up, Alt+Up or PageUp, always; Esc as the last step of
 	// the Esc chain, when the tool had nothing to cancel and the selection is empty); openChild() goes down one level
 	// (view.down, PageDown; T-094): into the selected block instance, else one level back towards the place the view
 	// last came up from (see openChild). Below the root a breadcrumb "sheetView.<n>.breadcrumb" in the top-left corner
@@ -68,7 +69,8 @@ namespace CircuitSimulator
 	// ("Main › A1 (Light) › A3 (Stage)"), on a panel in the view's theme. Each level is a button
 	// "sheetView.<n>.breadcrumb.<level>" (0 = the root). The levels above the shown one look like links (theme's
 	// selection colour, underlined under the mouse, pointing-hand cursor, tooltip "Go to ...") and pop to their level
-	// with one click (openLevel, one history step); the shown level is bold in the ink colour and does nothing. It
+	// with one click (enterLevel: in edit mode the tab that shows that block and sheet already comes forward instead,
+	// T-145; else openLevel, one history step); the shown level is bold in the ink colour and does nothing. It
 	// follows renames. After the levels, the label "sheetView.<n>.breadcrumb.readOnly" ("read-only") shows while the
 	// shown definition is read-only (embedded from a library, Definition::readOnly; T-083).
 	// Instance chooser (D-042): a block definition other than the root shown without a path (from a tab, the navigator
@@ -135,7 +137,7 @@ namespace CircuitSimulator
 		bool openParent();
 		bool canOpenParent() const;
 		// Goes down one level (view.down, T-094): into the selected block instance when the selection is exactly one
-		// block instance (openInstance); else into the block instance under the mouse (I-013; also while simulating,
+		// block instance (enterInstance); else into the block instance under the mouse (I-013; also while simulating,
 		// where a click does not select); otherwise, when the view came up out of a block (openLevel, the breadcrumb,
 		// view.up, Esc) and still shows a level above that place, one level down towards it (the last level is the
 		// sheet it left). False when there is nowhere to go. A locked block is refused as by openInstance.
@@ -145,6 +147,27 @@ namespace CircuitSimulator
 		// block that holds the next level's instance. False (nothing changes) at or below the shown level, and when that
 		// block is locked (T-085; then emits openRefused).
 		bool openLevel(std::size_t level);
+		// A place a view can show: a block definition, one of its sheets and an instance path.
+		struct Place
+		{
+			QUuid block;
+			Id sheet = 0;
+			InstancePath path;
+		};
+		// The place openInstance(instance) goes to (its definition's first sheet one level deeper); nullopt when
+		// `instance` is no block instance of the shown sheet. A locked block is not checked.
+		std::optional<Place> instancePlace(Id instance) const;
+		// Tab reuse (T-145): before a move the user asks for (enterInstance: a double click or view.down into a block
+		// instance; enterLevel: a breadcrumb click) the view offers it to the redirect. True means another view (a tab
+		// of the window) shows the place now and this view stays where it is. With `anySheet` any sheet of the block
+		// counts, else only `sheet`. MainWindow sets it; it takes nothing while simulating. Null: no redirect.
+		using Redirect = std::function<bool(SheetView& from, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet)>;
+		void setRedirect(Redirect redirect) { m_redirect = std::move(redirect); }
+		// openInstance, unless the redirect gives the move to another view (any sheet of the block; T-145). A locked
+		// block goes to openInstance (its refusal).
+		bool enterInstance(Id instance);
+		// openLevel, unless the redirect gives the move to another view (the same block and sheet; T-145).
+		bool enterLevel(std::size_t level);
 		// The refusal of opening the locked `block` (T-085): edit.locked, source Edit, arguments its id and English name.
 		static Diagnostic lockedRefusal(const Definition& block);
 		// History of the view's locations (see above); places in a locked block other than the shown one are skipped.
@@ -352,12 +375,9 @@ namespace CircuitSimulator
 		// `block` is locked and not the shown one (T-085): true, and emits openRefused when `report` is set.
 		bool lockedAway(const QUuid& block, bool report);
 		void updateBreadcrumb();
-		struct Place
-		{
-			QUuid block;
-			Id sheet = 0;
-			InstancePath path;
-		};
+		// The place openLevel(level) goes to (see there); nullopt when there is none. A locked block is not checked.
+		std::optional<Place> levelPlace(std::size_t level) const;
+		Redirect m_redirect;
 		bool stepHistory(std::vector<Place>& from, std::vector<Place>& to);
 		// The viewport of a place (T-139): the grid point in the middle of the view and the zoom.
 		struct Viewport

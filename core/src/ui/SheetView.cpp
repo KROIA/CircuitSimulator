@@ -310,22 +310,46 @@ namespace CircuitSimulator
 		return diagnostic;
 	}
 
-	bool SheetView::openInstance(Id instance)
+	std::optional<SheetView::Place> SheetView::instancePlace(Id instance) const
 	{
 		const Definition* definition = blockDefinition();
 		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
-		const Instance* placed = shown ? instanceOn(*shown, instance) : nullptr;
+		const Instance* placed = shown && instance != 0 ? instanceOn(*shown, instance) : nullptr;
 		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
 		if (!inner || inner->kind() != Definition::Kind::Block || inner->sheets().empty())
-			return false;
-		if (lockedAway(inner->id(), true))
-			return true;	// handled: the message instead of the move
+			return std::nullopt;
 		InstancePath path = instancePath();
 		path.push_back(instance);
 		if (blockAtPath(*m_project, m_project->root, path) != inner->id())
 			path.clear();	// a block without an instance: the inner block's first instance (instance chooser)
-		moveTo(inner->id(), inner->sheets().front().id(), path);
+		return Place{ inner->id(), inner->sheets().front().id(), path };
+	}
+
+	bool SheetView::openInstance(Id instance)
+	{
+		const std::optional<Place> place = instancePlace(instance);
+		if (!place)
+			return false;
+		if (lockedAway(place->block, true))
+			return true;	// handled: the message instead of the move
+		moveTo(place->block, place->sheet, place->path);
 		return true;
+	}
+
+	bool SheetView::enterInstance(Id instance)
+	{
+		const std::optional<Place> place = instancePlace(instance);
+		if (place && m_redirect && !lockedAway(place->block, false) && m_redirect(*this, place->block, place->sheet, place->path, true))
+			return true;
+		return openInstance(instance);
+	}
+
+	bool SheetView::enterLevel(std::size_t level)
+	{
+		const std::optional<Place> place = levelPlace(level);
+		if (place && m_redirect && !lockedAway(place->block, false) && m_redirect(*this, place->block, place->sheet, place->path, false))
+			return true;
+		return openLevel(level);
 	}
 
 	bool SheetView::openParent()
@@ -339,40 +363,43 @@ namespace CircuitSimulator
 		return m_project && !block().isNull() && (!instancePath().empty() || block() != m_project->root);
 	}
 
-	bool SheetView::openLevel(std::size_t level)
+	std::optional<SheetView::Place> SheetView::levelPlace(std::size_t level) const
 	{
 		if (!m_project || block().isNull())
-			return false;
+			return std::nullopt;
 		InstancePath path = instancePath();
-		// The place left, for openChild; a deeper one stays while the view goes up along its path.
-		const Place left{ block(), sheet(), path };
-		const auto rememberLeft = [this, &left]() {
-			const bool onItsPath = m_leftChild && m_leftChild->path.size() > left.path.size()
-								   && std::equal(left.path.begin(), left.path.end(), m_leftChild->path.begin());
-			if (!onItsPath)
-				m_leftChild = left;
-		};
 		if (level >= path.size())
 		{
 			// A definition without an instance: its only level above is the root.
 			const Definition* root = m_project->definition(m_project->root);
 			if (level != 0 || block() == m_project->root || !root || root->sheets().empty())
-				return false;
-			rememberLeft();
-			moveTo(root->id(), root->sheets().front().id(), {});
-			return true;
+				return std::nullopt;
+			return Place{ root->id(), root->sheets().front().id(), {} };
 		}
 		const Id instance = path[level];
 		path.resize(level);
 		const Definition* parent = m_project->definition(blockAtPath(*m_project, m_project->root, path));
-		if (!parent || parent->sheets().empty() || lockedAway(parent->id(), true))
-			return false;
+		if (!parent || parent->sheets().empty())
+			return std::nullopt;
 		Id holder = parent->sheets().front().id();	// the sheet that holds the instance
 		for (const Sheet& candidate : parent->sheets())
 			if (instanceOn(candidate, instance))
 				holder = candidate.id();
-		rememberLeft();
-		moveTo(parent->id(), holder, path);
+		return Place{ parent->id(), holder, path };
+	}
+
+	bool SheetView::openLevel(std::size_t level)
+	{
+		const std::optional<Place> place = levelPlace(level);
+		if (!place || lockedAway(place->block, true))
+			return false;
+		// The place left, for openChild; a deeper one stays while the view goes up along its path.
+		const Place left{ block(), sheet(), instancePath() };
+		const bool onItsPath = m_leftChild && m_leftChild->path.size() > left.path.size()
+							   && std::equal(left.path.begin(), left.path.end(), m_leftChild->path.begin());
+		if (!onItsPath)
+			m_leftChild = left;
+		moveTo(place->block, place->sheet, place->path);
 		return true;
 	}
 
@@ -440,9 +467,9 @@ namespace CircuitSimulator
 	{
 		// The selected block instance, else the one under the mouse (I-013), else back towards the level last left.
 		if (const Id instance = selectedBlockInstance())
-			return openInstance(instance);
+			return enterInstance(instance);
 		if (const Id instance = blockInstance(m_hoveredBlock))
-			return openInstance(instance);
+			return enterInstance(instance);
 		const std::optional<Place> target = placeTowardsLeftChild();
 		if (!target)
 			return false;
@@ -585,7 +612,7 @@ namespace CircuitSimulator
 			CrumbButton* crumb = new CrumbButton(m_breadcrumb);
 			crumb->setObjectName(objectName() + QStringLiteral(".breadcrumb.%1").arg(level));
 			crumb->setFocusPolicy(Qt::NoFocus);
-			connect(crumb, &QToolButton::clicked, this, [this, level]() { openLevel(level); });
+			connect(crumb, &QToolButton::clicked, this, [this, level]() { enterLevel(level); });
 			layout->insertWidget(layout->indexOf(m_readOnly), crumb);
 			m_crumbs.push_back(crumb);
 		}

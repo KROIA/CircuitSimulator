@@ -4388,6 +4388,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open in New Tab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Moves the focus to the previous pane.</source>
         <translation type="unfinished"></translation>
     </message>

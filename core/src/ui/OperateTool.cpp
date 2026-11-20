@@ -174,7 +174,7 @@ namespace CircuitSimulator
 			event->accept();
 			return true;
 		}
-		if (!view.openInstance(view.elementAt(event->position())))
+		if (!view.enterInstance(view.elementAt(event->position())))	// in place: no redirect while simulating (T-145)
 			return false;	// not a block instance: a plain press
 		releaseHeld();
 		m_panning = false;

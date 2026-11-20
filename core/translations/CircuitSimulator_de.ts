@@ -4388,6 +4388,14 @@
         <translation>Nächster Bereich</translation>
     </message>
     <message>
+        <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
+        <translation>Öffnet den Block einer Blockinstanz in einem eigenen Tab oder zeigt den Tab, der diesen Block bereits zeigt.</translation>
+    </message>
+    <message>
+        <source>Open in New Tab</source>
+        <translation>In einem neuen Tab öffnen</translation>
+    </message>
+    <message>
         <source>Moves the focus to the previous pane.</source>
         <translation>Setzt den Fokus in den vorherigen Bereich.</translation>
     </message>
