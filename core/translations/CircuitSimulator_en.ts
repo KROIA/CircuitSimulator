@@ -3183,6 +3183,10 @@
         <source>From the library %1: it cannot be changed here.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Highlight net: click a wire, pin or label. Esc cancels.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SimulationControls</name>
@@ -5293,6 +5297,14 @@
     </message>
     <message>
         <source>Move with Mouse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlights the whole net of the wire, pin or label under the mouse on this sheet: its wires, pins, labels and page references; without one, the next click picks it. Esc or the next click clears it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlight Net</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

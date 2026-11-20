@@ -2,7 +2,8 @@
 // @brief Tests of wires as 2-point segments (T-129): normalizeWires (split, drop zero length, break at ends, merge
 // collinear unless something sits at the shared point, crossings stay apart, deterministic ids), the loader
 // normalizing without marking the document modified, edit.addWire with a whole chain, delete, the KiCad drag of
-// edit.move and its detached form, moving a point, edit.selectConnection, and the examples keeping their nets.
+// edit.move and its detached form, moving a point, edit.selectConnection, sheetNet (T-132), and the examples keeping
+// their nets.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -144,6 +145,7 @@ public:
 		ADD_TEST(TST_wireSegments::labelsRideAndWiresFollow);
 		ADD_TEST(TST_wireSegments::pointMoveOffAPin);
 		ADD_TEST(TST_wireSegments::selectConnection);
+		ADD_TEST(TST_wireSegments::sheetNetOfWirePinAndLabel);
 		ADD_TEST(TST_wireSegments::examplesKeepTheirNets);
 	}
 
@@ -502,6 +504,71 @@ private:
 		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.selectConnection"), { { "wire", 9999 } })), QString("edit.unknownElement"));
 		const CommandInfo* info = session.registry().info(QStringLiteral("edit.selectConnection"));
 		TEST_ASSERT(info && info->defaultShortcut == QKeySequence(Qt::Key_U) && !(info->flags & CommandFlag::ChangesDocument));
+	}
+
+	// sheetNet (T-132, view.highlightNet): the part of a net on one sheet, the same from a wire, a pin or a label of it:
+	// its wires, the pins on it and the labels joined by name on that sheet; a same-name label on another sheet, and
+	// another net, stay out. sheetNetWires is its wires.
+	TEST_FUNCTION(sheetNetOfWirePinAndLabel)
+	{
+		TEST_START;
+		using namespace WireSegmentsTestHelpers;
+
+		Project project = LibraryTestHelpers::loadOrEmpty(LibraryTestHelpers::kLatchPath);
+		Definition& root = *project.definition(project.root);
+		TEST_ASSERT(!root.sheets().empty());
+		const Id sheet = root.sheets().front().id();
+		const Id rail = wireAt(root, sheet, { 8, 4 }, { 18, 4 });
+		TEST_ASSERT(rail != 0);
+
+		// Net label X on the rail, a far wire with X at its end, a wire with Y, and X on a second sheet.
+		const auto label = [&root](Id on, const QString& name, const QPoint& at, Label::Kind kind = Label::Kind::Net) {
+			Label l;
+			l.name = name;
+			l.kind = kind;
+			l.position = at;
+			return root.addLabel(on, l);
+		};
+		const Id onRail = label(sheet, QStringLiteral("X"), { 10, 4 });
+		const Id farWire = rawWire(root, sheet, { { 60, 40 }, { 64, 40 } });
+		const Id farLabel = label(sheet, QStringLiteral("X"), { 64, 40 }, Label::Kind::PageReference);
+		const Id other = rawWire(root, sheet, { { 60, 50 }, { 64, 50 } });
+		const Id otherLabel = label(sheet, QStringLiteral("Y"), { 64, 50 });
+		const Id second = root.addSheet(QStringLiteral("Two"));
+		const Id elsewhere = label(second, QStringLiteral("X"), { 4, 4 });
+		const Id elsewhereWire = rawWire(root, second, { { 0, 4 }, { 4, 4 } });
+
+		const SheetNet net = sheetNet(project, root, rail);
+		TEST_ASSERT(std::is_sorted(net.wires.begin(), net.wires.end()) && std::is_sorted(net.labels.begin(), net.labels.end()));
+		TEST_ASSERT(std::count(net.wires.begin(), net.wires.end(), rail) == 1);
+		TEST_ASSERT(std::count(net.wires.begin(), net.wires.end(), farWire) == 1);
+		TEST_ASSERT(std::count(net.wires.begin(), net.wires.end(), other) == 0);
+		TEST_ASSERT(std::count(net.wires.begin(), net.wires.end(), elsewhereWire) == 0);
+		TEST_ASSERT(net.labels == (std::vector<Id>{ std::min(onRail, farLabel), std::max(onRail, farLabel) }));
+		TEST_ASSERT(std::count(net.labels.begin(), net.labels.end(), elsewhere) == 0);
+		TEST_ASSERT(std::count(net.labels.begin(), net.labels.end(), otherLabel) == 0);
+		TEST_ASSERT(!net.pins.empty());
+		for (const PinRef& pin : net.pins)
+			TEST_ASSERT(root.sheetOf(pin.instance) && root.sheetOf(pin.instance)->id() == sheet);
+		TEST_ASSERT(sheetNetWires(project, root, rail) == net.wires);
+
+		// The same from a pin, the far label and the far wire.
+		const auto same = [&net](const SheetNet& got) { return got.wires == net.wires && got.pins == net.pins && got.labels == net.labels; };
+		TEST_ASSERT(same(sheetNet(project, root, net.pins.front())));
+		TEST_ASSERT(same(sheetNet(project, root, farLabel)));
+		TEST_ASSERT(same(sheetNet(project, root, farWire)));
+
+		// The other net; X on the second sheet: its own sheet's part.
+		const SheetNet y = sheetNet(project, root, otherLabel);
+		TEST_ASSERT(y.wires == std::vector<Id>{ other } && y.labels == std::vector<Id>{ otherLabel } && y.pins.empty());
+		const SheetNet two = sheetNet(project, root, elsewhere);
+		TEST_ASSERT(two.wires == std::vector<Id>{ elsewhereWire } && two.labels == std::vector<Id>{ elsewhere } && two.pins.empty());
+
+		// Not a wire or label, or unknown: empty.
+		TEST_ASSERT(sheetNet(project, root, Id(9999)).empty());
+		TEST_ASSERT(sheetNet(project, root, net.pins.front().instance).empty());
+		TEST_ASSERT(sheetNet(project, root, PinRef{ 9999, 1 }).empty());
+		TEST_ASSERT(sheetNetWires(project, root, onRail).empty());
 	}
 
 	// The examples as drawn (polylines, ends inside wires) and as loaded (segments) give the same compiled nets, pin

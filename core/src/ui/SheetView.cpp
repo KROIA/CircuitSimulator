@@ -187,6 +187,7 @@ namespace CircuitSimulator
 	void SheetView::setDocument(const Project* project, const QUuid& block, Id sheet)
 	{
 		attachSession(nullptr);
+		clearNetHighlight();
 		m_project = project;
 		m_block = block;
 		m_sheet = sheet;
@@ -203,6 +204,7 @@ namespace CircuitSimulator
 	void SheetView::setSession(ProjectSession* session, const QUuid& block, Id sheet)
 	{
 		attachSession(session);
+		clearNetHighlight();
 		m_project = session ? &session->context().project : nullptr;
 		m_block = block;
 		m_sheet = sheet;
@@ -253,6 +255,7 @@ namespace CircuitSimulator
 		{
 			m_framePending.clear();
 			closeTextEdit();
+			clearNetHighlight();
 			m_frame.reset();
 			m_animation.clear();
 			m_animatedBlock = QUuid();
@@ -698,6 +701,7 @@ namespace CircuitSimulator
 		m_connections.push_back(connect(session, &ProjectSession::documentChanged, this, [this]()
 										{
 											updateBreadcrumb();	// renamed blocks and tags
+											clearNetHighlight();	// the net may have changed (T-132)
 											update();
 										}));
 		m_connections.push_back(connect(session, &ProjectSession::selectionChanged, this, [this]()
@@ -712,6 +716,7 @@ namespace CircuitSimulator
 										[this](const std::shared_ptr<const Frame>& frame) { showFrame(frame); }));
 		m_connections.push_back(connect(session, &ProjectSession::modeChanged, this, [this](bool simulating)
 										{
+											clearNetHighlight();	// T-132
 											if (!simulating)
 												setFrame(nullptr, m_blockPath);
 										}));
@@ -1003,6 +1008,8 @@ namespace CircuitSimulator
 		const Qt::MouseButton button = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
 		const Qt::MouseButtons buttons = type == QEvent::MouseButtonPress || (type == QEvent::MouseMove && m_cursorKeyDown) ? Qt::LeftButton : Qt::NoButton;
 		QMouseEvent event(type, at, mapToGlobal(at), button, buttons, modifiers);
+		const bool wasCursorMouse = m_cursorMouse;
+		m_cursorMouse = true;	// not the mouse: pointer() stays
 		switch (type)
 		{
 		case QEvent::MouseButtonPress:
@@ -1015,6 +1022,7 @@ namespace CircuitSimulator
 			mouseMoveEvent(&event);
 			break;
 		}
+		m_cursorMouse = wasCursorMouse;
 	}
 
 	void SheetView::releaseCursorKey()
@@ -1278,6 +1286,12 @@ namespace CircuitSimulator
 	{
 		if (event->type() == QEvent::Hide)
 			m_staticLayers.clear();	// a view in a background tab keeps no image (T-122)
+		if (event->type() == QEvent::ShortcutOverride && (m_netPicking || netHighlight())
+			&& static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape && static_cast<QKeyEvent*>(event)->modifiers() == Qt::NoModifier)
+		{
+			event->accept();	// Esc clears the net highlight (T-132)
+			return true;
+		}
 		if (event->type() == QEvent::ShortcutOverride
 			&& (m_tool->shortcutOverride(*this, static_cast<QKeyEvent*>(event)) || isCursorKey(static_cast<QKeyEvent*>(event))))
 		{
@@ -1329,6 +1343,7 @@ namespace CircuitSimulator
 			painter.fillRect(visible, theme.bg);
 		CS_UI_PROFILING_BLOCK("view overlays", CS_COLOR_STAGE_2);	// attention, tool overlay, keyboard cursor, legend
 		paintAttention(painter, theme);
+		paintNetHighlight(painter, theme);
 		m_tool->paintOverlay(*this, painter);
 		if (hasFocus())
 		{
@@ -1381,12 +1396,27 @@ namespace CircuitSimulator
 			event->accept();
 			return;
 		}
+		if (!m_cursorMouse)
+			m_pointer = event->position();
+		// Net highlight (T-132): picking takes the click; a highlight goes with the next click, which then goes on.
+		if (m_netPicking)
+		{
+			endNetPicking();
+			if (event->button() == Qt::LeftButton)
+				highlightNetAt(event->position());
+			m_swallowRelease = true;
+			event->accept();
+			return;
+		}
+		clearNetHighlight();
 		if (!m_tool->mousePress(*this, event))
 			QWidget::mousePressEvent(event);
 	}
 
 	void SheetView::mouseMoveEvent(QMouseEvent* event)
 	{
+		if (!m_cursorMouse)
+			m_pointer = event->position();
 		setSessionCursor(event->position());	// edit.paste, edit.place and the keyboard cursor go to the mouse
 		setHoveredBlock(blockInstance(elementAt(event->position())));	// view.down's target without a selection
 		if (m_panning)
@@ -1409,18 +1439,27 @@ namespace CircuitSimulator
 			event->accept();
 			return;
 		}
+		if (m_swallowRelease && event->button() != Qt::MiddleButton)
+		{
+			m_swallowRelease = false;	// the press ended net picking
+			event->accept();
+			return;
+		}
 		if (!m_tool->mouseRelease(*this, event))
 			QWidget::mouseReleaseEvent(event);
 	}
 
 	void SheetView::mouseDoubleClickEvent(QMouseEvent* event)
 	{
+		if (event->button() != Qt::MiddleButton)
+			clearNetHighlight();
 		if (event->button() == Qt::MiddleButton || !m_tool->mouseDoubleClick(*this, event))
 			mousePressEvent(event);	// as QWidget does: a press
 	}
 
 	void SheetView::leaveEvent(QEvent* event)
 	{
+		m_pointer.reset();
 		setSessionCursor(QPointF(width(), height()) / 2);	// without the mouse, paste goes to the middle of the view
 		setHoveredBlock(0);
 		QWidget::leaveEvent(event);
@@ -1442,6 +1481,12 @@ namespace CircuitSimulator
 
 	void SheetView::keyPressEvent(QKeyEvent* event)
 	{
+		if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier && (m_netPicking || netHighlight()))
+		{
+			clearNetHighlight();	// T-132: before the tool and the rest of the Esc chain
+			event->accept();
+			return;
+		}
 		if (m_tool->keyPress(*this, event) || cursorKeyPress(event))
 			return;
 		// The rest of the Esc chain (the tool had nothing to cancel): the selection goes, then the view pops out of a
@@ -1556,6 +1601,7 @@ namespace CircuitSimulator
 				   QT_TRANSLATE_NOOP("Commands", "Up One Level"), QKeySequence(Qt::ALT | Qt::Key_Up), &SheetView::canOpenParent, &SheetView::openParent);
 		addViewDownCommand(registry, view);
 		addViewFitPageCommand(registry, view);
+		addViewHighlightNetCommand(registry, view);
 		navigation("view.back", QT_TRANSLATE_NOOP("Commands", "Goes back to the view's previous location."), QT_TRANSLATE_NOOP("Commands", "Back"),
 				   QKeySequence(Qt::ALT | Qt::Key_Left), &SheetView::canGoBack, &SheetView::back);
 		navigation("view.forward", QT_TRANSLATE_NOOP("Commands", "Goes forward to the location the view went back from."), QT_TRANSLATE_NOOP("Commands", "Forward"),

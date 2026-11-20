@@ -334,24 +334,82 @@ namespace CircuitSimulator
 		return std::vector<Id>(run.begin(), run.end());
 	}
 
+	namespace
+	{
+		// The items of `net` on `sheet`; `net` null: only the item itself (`element` or `pin`).
+		SheetNet cutToSheet(const Sheet& sheet, const Net* net, Id element, const PinRef* pin)
+		{
+			std::set<Id> wires;
+			std::set<Id> labels;
+			std::set<Id> instances;
+			for (const Wire& w : sheet.wires())
+				wires.insert(w.id());
+			for (const Label& l : sheet.labels())
+				labels.insert(l.id());
+			for (const Instance& i : sheet.instances())
+				instances.insert(i.id());
+			SheetNet result;
+			if (!net)
+			{
+				if (pin)
+					result.pins.push_back(*pin);
+				else if (wires.count(element))
+					result.wires.push_back(element);
+				else
+					result.labels.push_back(element);
+				return result;
+			}
+			for (Id id : net->wires)
+				if (wires.count(id))
+					result.wires.push_back(id);
+			for (const PinRef& ref : net->pins)
+				if (instances.count(ref.instance))
+					result.pins.push_back(ref);
+			for (Id id : net->labels)
+				if (labels.count(id))
+					result.labels.push_back(id);
+			std::sort(result.wires.begin(), result.wires.end());
+			std::sort(result.pins.begin(), result.pins.end());
+			std::sort(result.labels.begin(), result.labels.end());
+			return result;
+		}
+
+		template<typename Holds>
+		const Net* findNet(const std::vector<Net>& nets, Holds holds)
+		{
+			const auto found = std::find_if(nets.begin(), nets.end(), holds);
+			return found == nets.end() ? nullptr : &*found;
+		}
+	}
+
+	SheetNet sheetNet(const Project& project, const Definition& definition, Id element)
+	{
+		const Sheet* sheet = definition.sheetOf(element);
+		const bool wire = definition.wire(element) != nullptr;
+		if (!sheet || (!wire && !definition.label(element)))
+			return {};
+		const std::vector<Net> nets = definition.nets(project);
+		const Net* net = findNet(nets, [element, wire](const Net& candidate) {
+			const std::vector<Id>& ids = wire ? candidate.wires : candidate.labels;
+			return std::find(ids.begin(), ids.end(), element) != ids.end();
+		});
+		return cutToSheet(*sheet, net, element, nullptr);
+	}
+
+	SheetNet sheetNet(const Project& project, const Definition& definition, const PinRef& pin)
+	{
+		const Sheet* sheet = definition.sheetOf(pin.instance);
+		if (!sheet || !definition.instance(pin.instance))
+			return {};
+		const std::vector<Net> nets = definition.nets(project);
+		const Net* net = findNet(nets, [&pin](const Net& candidate) { return std::find(candidate.pins.begin(), candidate.pins.end(), pin) != candidate.pins.end(); });
+		return cutToSheet(*sheet, net, 0, &pin);
+	}
+
 	std::vector<Id> sheetNetWires(const Project& project, const Definition& definition, Id wire)
 	{
-		const Sheet* sheet = definition.sheetOf(wire);
-		if (!sheet || !definition.wire(wire))
+		if (!definition.wire(wire))
 			return {};
-		std::set<Id> onSheet;
-		for (const Wire& w : sheet->wires())
-			onSheet.insert(w.id());
-		for (const Net& net : definition.nets(project))
-		{
-			if (std::find(net.wires.begin(), net.wires.end(), wire) == net.wires.end())
-				continue;
-			std::set<Id> result;
-			for (Id id : net.wires)
-				if (onSheet.count(id))
-					result.insert(id);
-			return std::vector<Id>(result.begin(), result.end());
-		}
-		return { wire };
+		return sheetNet(project, definition, wire).wires;
 	}
 }

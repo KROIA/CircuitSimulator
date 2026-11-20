@@ -707,7 +707,7 @@ private:
 		clickGrid(view, QPointF(5, 16));
 		std::unique_ptr<QMenu> menu(tool->contextMenu(view, view.toViewport(QPointF(2, 16))));
 		TEST_ASSERT(selection(window) == std::vector<Id>{ wire });
-		TEST_COMPARE(menuItems(*menu), (QStringList{ "edit.selectConnection", "-", "edit.delete" }));
+		TEST_COMPARE(menuItems(*menu), (QStringList{ "edit.selectConnection", "view.highlightNet", "-", "edit.delete" }));
 		TEST_ASSERT(action->isEnabled());
 		action->trigger();
 		TEST_ASSERT(sorted(selection(window)) == connection);

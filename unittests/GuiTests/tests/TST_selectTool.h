@@ -371,12 +371,12 @@ private:
 		TEST_ASSERT(!hub.action(QStringLiteral("block.dissolve"))->isEnabled());	// K1 is a part (T-076)
 		TEST_COMPARE(part->objectName(), QString::fromLatin1(SelectTool::kMenuName));
 
-		// On a wire: select the connection (T-129) and delete.
+		// On a wire: select the connection (T-129), highlight the net (T-132) and delete.
 		const std::optional<QPointF> wire = view.viewportPosition(Id(21));
 		TEST_ASSERT(wire.has_value());
 		std::unique_ptr<QMenu> wireMenu(tool->contextMenu(view, *wire));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ 21 });
-		TEST_COMPARE(menuItems(*wireMenu), (QStringList{ "edit.selectConnection", "-", "edit.delete" }));
+		TEST_COMPARE(menuItems(*wireMenu), (QStringList{ "edit.selectConnection", "view.highlightNet", "-", "edit.delete" }));
 
 		// On empty space: the selection is cleared, the cursor is the grid point; paste (T-055, disabled without a
 		// fragment on the clipboard), draw wire (T-042) and fit.

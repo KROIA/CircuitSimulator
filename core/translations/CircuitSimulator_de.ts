@@ -3183,6 +3183,10 @@
         <source>From the library %1: it cannot be changed here.</source>
         <translation>Aus der Bibliothek %1: hier nicht änderbar.</translation>
     </message>
+    <message>
+        <source>Highlight net: click a wire, pin or label. Esc cancels.</source>
+        <translation>Netz hervorheben: auf eine Leitung, einen Anschluss oder einen Netznamen klicken. Esc bricht ab.</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SimulationControls</name>
@@ -3320,7 +3324,7 @@
     </message>
     <message>
         <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</source>
-        <translation>Standardbelegung: Quellen durch Kommas getrennt, z. B. "mouse", "mouse toggle", "key F5", "device".</translation>
+        <translation>Standardbelegung: Quellen durch Kommas getrennt, z. B. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</translation>
     </message>
     <message>
         <source>Add Action</source>
@@ -5294,6 +5298,14 @@
     <message>
         <source>Move with Mouse</source>
         <translation>Mit der Maus verschieben</translation>
+    </message>
+    <message>
+        <source>Highlights the whole net of the wire, pin or label under the mouse on this sheet: its wires, pins, labels and page references; without one, the next click picks it. Esc or the next click clears it.</source>
+        <translation>Hebt das ganze Netz der Leitung, des Anschlusses oder des Netznamens unter der Maus auf diesem Blatt hervor: seine Leitungen, Anschlüsse, Netznamen und Unterbrechungspunkte; ohne eines davon wählt der nächste Klick es aus. Esc oder der nächste Klick hebt die Hervorhebung auf.</translation>
+    </message>
+    <message>
+        <source>Highlight Net</source>
+        <translation>Netz hervorheben</translation>
     </message>
 </context>
 <context>

@@ -37,4 +37,23 @@ namespace CircuitSimulator
 	// The wires of the net of `wire` that lie on its sheet (second stage): the net of Definition::nets(), so labels of
 	// the same name join, cut down to that sheet. Ids in ascending order; empty when there is no such wire.
 	CIRCUIT_SIMULATOR_API std::vector<Id> sheetNetWires(const Project& project, const Definition& definition, Id wire);
+
+	// The part of one net that lies on one sheet (T-132, view.highlightNet): its wire segments, the pins of the sheet's
+	// instances on it and its labels on the sheet (net labels, page references and potentials of the same name join
+	// the net, Definition::nets()). Each list in ascending order.
+	struct SheetNet
+	{
+		std::vector<Id> wires;
+		std::vector<PinRef> pins;
+		std::vector<Id> labels;
+
+		bool empty() const { return wires.empty() && pins.empty() && labels.empty(); }
+	};
+	// The net of the wire or label `element`, cut down to the sheet that holds it. An element no net holds (a label of
+	// an unknown kind) comes back alone; empty when `element` is no wire or label of `definition`. sheetNetWires is
+	// its `wires`.
+	CIRCUIT_SIMULATOR_API SheetNet sheetNet(const Project& project, const Definition& definition, Id element);
+	// The same for the pin `pin` of an instance of `definition`, cut down to the instance's sheet; a pin on no net comes
+	// back alone; empty when `definition` has no such instance.
+	CIRCUIT_SIMULATOR_API SheetNet sheetNet(const Project& project, const Definition& definition, const PinRef& pin);
 }

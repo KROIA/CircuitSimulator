@@ -68,3 +68,4 @@
 #include "tests/TST_viewportPerLevel.h"
 #include "tests/TST_bringIntoView.h"
 #include "tests/TST_pageFrameGui.h"
+#include "tests/TST_netHighlight.h"

@@ -85,7 +85,7 @@ namespace CircuitSimulator
 												QStringLiteral("edit.moveSelection"), QStringLiteral("edit.rotate"), QStringLiteral("edit.mirror"), QStringLiteral("edit.duplicate"),
 												QStringLiteral("edit.copy"), QStringLiteral("-"), QStringLiteral("block.fromSelection"),
 												QStringLiteral("block.dissolve"), QStringLiteral("-"), QStringLiteral("edit.delete") };
-	const QStringList SelectTool::kWireMenu = { QStringLiteral("edit.selectConnection"), QStringLiteral("-"), QStringLiteral("edit.delete") };
+	const QStringList SelectTool::kWireMenu = { QStringLiteral("edit.selectConnection"), QStringLiteral("view.highlightNet"), QStringLiteral("-"), QStringLiteral("edit.delete") };
 	const QStringList SelectTool::kEmptyMenu = { QStringLiteral("edit.paste"), QStringLiteral("tool.wire"), QStringLiteral("view.fit") };
 
 	SelectTool::SelectTool(ActionHub& hub)

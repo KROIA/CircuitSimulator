@@ -6,6 +6,7 @@
 #include "commands/ProjectSession.h"
 #include "commands/CommandRegistry.h"
 #include "commands/InstancePaths.h"	// instancePathsOf, instancePathText
+#include "model/Wires.h"
 #include "render/AnimationState.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
@@ -82,6 +83,15 @@ namespace CircuitSimulator
 	// view and the zoom), and the navigation moves (openInstance, openParent, openLevel, openChild, back, forward,
 	// chooseInstance) show a place visited before with its remembered viewport instead of fitting it, so the middle
 	// stays when the view was resized meanwhile. Kept per view, in memory, until setDocument/setSession.
+	// Net highlight (T-132, view.highlightNet, key H): the part of one net on the shown sheet (sheetNet: its wire
+	// segments, the pins on it, its net labels, potentials and page references) is drawn in the theme's highlight
+	// colour in the view's overlay, over the sheet; the selection stays as it is. The command highlights the net of
+	// the wire, pin or label under the mouse; with the mouse elsewhere the net of the first selected wire or label;
+	// otherwise it arms picking (netHighlightArmed): the next left click on a wire, pin or label highlights its net, any
+	// click ends picking and goes no further, and the command again cancels it. While a net is highlighted the next
+	// click (any button but the middle one) clears it and then does what it always does; Esc clears it (and picking)
+	// before anything else. Another sheet or location, a document change and a mode change (simulation start or stop)
+	// clear it too; it works in edit and simulation mode.
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -239,6 +249,22 @@ namespace CircuitSimulator
 		Id attention() const { return m_attention; }
 		double attentionIntensity() const;
 
+		// Net highlight (see above). highlightNet: the net of the wire or label `element`, or of `pin`, on the shown
+		// sheet; false (nothing changes) when it is not there. highlightNetAt: of the label, else the pin, else the wire
+		// at a viewport point.
+		bool highlightNet(Id element);
+		bool highlightNet(const PinRef& pin);
+		bool highlightNetAt(const QPointF& viewport);
+		void armNetHighlight();
+		bool netHighlightArmed() const { return m_netPicking; }
+		// Ends the highlight and picking.
+		void clearNetHighlight();
+		// Test hook: what is highlighted on the shown sheet; nullptr when nothing is.
+		const SheetNet* netHighlight() const;
+		// The mouse position over the view (the last move or press of the mouse, not of the keyboard cursor); nullopt
+		// while the mouse is not over it.
+		std::optional<QPointF> pointer() const { return m_pointer; }
+
 		QPointF toGrid(const QPointF& viewport) const;
 		QPointF toViewport(const QPointF& grid) const;
 
@@ -316,6 +342,9 @@ namespace CircuitSimulator
 		// Puts the in-place editor at its grid point after a pan or zoom.
 		void placeTextEdit();
 		void paintAttention(QPainter& painter, const Theme& theme) const;
+		void paintNetHighlight(QPainter& painter, const Theme& theme) const;
+		// Ends picking only: the cursor and status hint of the tool come back.
+		void endNetPicking();
 		// The frame at the view's live path, or none (livePath).
 		void showFrame(std::shared_ptr<const Frame> frame);
 		// Moves to (block, sheet, path); as the current view also the session's location, with an empty selection.
@@ -393,6 +422,17 @@ namespace CircuitSimulator
 		QLineEdit* m_textEdit = nullptr;	// editText
 		QPointF m_textAt;
 		std::function<void(const QString&)> m_textDone;
+		struct NetHighlight
+		{
+			QUuid block;
+			Id sheet = 0;
+			SheetNet net;
+		};
+		std::optional<NetHighlight> m_netHighlight;
+		bool m_netPicking = false;
+		bool m_swallowRelease = false;	// the press ended picking: its release goes nowhere
+		std::optional<QPointF> m_pointer;
+		bool m_cursorMouse = false;	// sendCursorMouse runs: the event is the keyboard cursor's, not the mouse's
 	};
 
 	// Adds the commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation mode). They
@@ -406,9 +446,14 @@ namespace CircuitSimulator
 	//   view.forward                      the next one, Alt+Right (and mouse Forward)
 	// The keys and mouse buttons of the four are settings (AppSettingsStore group navigation; MouseNavigation).
 	//   view.fitPage                      zooms to the paper (fitRect), enabled on a sheet with a format (T-104)
+	//   view.highlightNet {element?}      the net highlight (T-132, H; addViewHighlightNetCommand)
 	CIRCUIT_SIMULATOR_API void addSheetViewCommands(CommandRegistry& registry, std::function<SheetView*()> view);
 	// Adds view.down (ViewDownCommand.cpp); addSheetViewCommands calls it.
 	void addViewDownCommand(CommandRegistry& registry, std::function<SheetView*()> view);
 	// Adds view.fitPage (ViewFitPageCommand.cpp, T-104): zooms to the paper of a sheet with a format; addSheetViewCommands calls it.
 	void addViewFitPageCommand(CommandRegistry& registry, std::function<SheetView*()> view);
+	// Adds view.highlightNet {element?} (NetHighlight.cpp, T-132; key H, edit and simulation mode): with `element` (a
+	// wire or label of the shown sheet) the view highlights its net, without it as described at SheetView; data
+	// {armed, wires, labels, pins: [[instance, pin], ...]}. addSheetViewCommands calls it.
+	void addViewHighlightNetCommand(CommandRegistry& registry, std::function<SheetView*()> view);
 }
