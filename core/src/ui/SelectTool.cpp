@@ -8,10 +8,12 @@
 #include "edit/Transaction.h"
 #include "file/ProjectFile.h"
 #include "render/HitTest.h"
+#include "render/SheetRenderer.h"
 #include "render/Theme.h"
 #include "ui/CrossReferenceNavigation.h"
 #include "ui/LabelTool.h"
 #include "ui/SheetView.h"
+#include "ui/Translations.h"
 #include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
@@ -32,6 +34,7 @@ namespace CircuitSimulator
 		constexpr double kOverlayPenPixels = 1.5;	// preview and rubber band outline
 		constexpr double kVertexHitPixels = 6;		// a wire vertex is hit this near (at least 0.3 grid)
 		constexpr double kVertexMarkPixels = 7;		// side of the square marking a wire vertex
+		constexpr double kGhostOpacity = 0.6;		// move mode's ghost, as the place and shape tools' ghosts
 
 		bool contains(const std::vector<Id>& ids, Id id)
 		{
@@ -63,9 +66,9 @@ namespace CircuitSimulator
 	// Ids not registered are left out by ActionHub::createMenu. Duplicate, copy and paste are the clipboard's (T-055);
 	// paste is enabled with a fragment on the clipboard. tool.bind is enabled for a coil or contact, edit.unbind for a
 	// bound contact (MainWindow). block.fromSelection is enabled with a selection, block.dissolve for one selected block
-	// instance (T-076).
+	// instance (T-076). edit.moveSelection (T-137) starts move mode.
 	const QStringList SelectTool::kPartMenu = { QStringLiteral("tool.bind"), QStringLiteral("edit.unbind"), QStringLiteral("-"),
-												QStringLiteral("edit.rotate"), QStringLiteral("edit.mirror"), QStringLiteral("edit.duplicate"),
+												QStringLiteral("edit.moveSelection"), QStringLiteral("edit.rotate"), QStringLiteral("edit.mirror"), QStringLiteral("edit.duplicate"),
 												QStringLiteral("edit.copy"), QStringLiteral("-"), QStringLiteral("block.fromSelection"),
 												QStringLiteral("block.dissolve"), QStringLiteral("-"), QStringLiteral("edit.delete") };
 	const QStringList SelectTool::kWireMenu = { QStringLiteral("edit.selectConnection"), QStringLiteral("-"), QStringLiteral("edit.delete") };
@@ -83,7 +86,12 @@ namespace CircuitSimulator
 			return placed && placed->kind() == Definition::Kind::Block;
 		});
 		// A wire edit may merge a selected segment away (normalizeWires, T-129).
-		m_documentChanged = QObject::connect(&hub.session(), &ProjectSession::documentChanged, &hub, [this]() { pruneSelection(); });
+		// A change from elsewhere (undo, another command) ends move mode: its preview no longer fits.
+		m_documentChanged = QObject::connect(&hub.session(), &ProjectSession::documentChanged, &hub, [this]() {
+			if (m_float && !m_committing)
+				cancelFloat();
+			pruneSelection();
+		});
 	}
 
 	SelectTool::~SelectTool()
@@ -128,10 +136,69 @@ namespace CircuitSimulator
 	void SelectTool::deactivate(SheetView& view)
 	{
 		CS_UNUSED(view);
+		m_float.reset();
+		m_floatView = nullptr;
 		m_state = State::Idle;
 		m_hover.reset();
 		m_vertex.reset();
 		dropPreview();
+	}
+
+	bool SelectTool::startMove(SheetView& view)
+	{
+		if (m_hub.session().context().simulating() || m_state != State::Idle || !view.project())
+			return false;
+		return beginFloat(view, MoveMode::forElements(*view.project(), view.block(), view.sheet(), selection()));
+	}
+
+	bool SelectTool::startPaste(SheetView& view, const QByteArray& fragment, const QPoint& at, const QString& label)
+	{
+		if (m_hub.session().context().simulating() || m_state != State::Idle || !view.project())
+			return false;
+		return beginFloat(view, MoveMode::forFragment(*view.project(), view.block(), view.sheet(), fragment, at, label));
+	}
+
+	bool SelectTool::beginFloat(SheetView& view, std::unique_ptr<MoveMode> mode)
+	{
+		if (!mode)
+			return false;
+		dropPreview();
+		m_hover.reset();
+		m_vertex.reset();
+		m_float = std::move(mode);
+		m_floatView = &view;
+		m_floatStart = QPointF(view.cursorGrid());
+		view.setFocus(Qt::OtherFocusReason);	// R and Esc reach the view, not the ribbon
+		setState(view, State::Float);
+		return true;
+	}
+
+	void SelectTool::cancelFloat()
+	{
+		SheetView* view = m_floatView;
+		m_float.reset();
+		m_floatView = nullptr;
+		if (m_state == State::Float && view)
+			setState(*view, State::Idle);
+		else if (m_state == State::Float)
+			m_state = State::Idle;
+	}
+
+	bool SelectTool::isCommandKey(const QKeyEvent* event, const char* id) const
+	{
+		Qt::KeyboardModifiers modifiers = event->modifiers();
+		modifiers.setFlag(Qt::KeypadModifier, false);
+		const QKeySequence pressed(QKeyCombination(modifiers, Qt::Key(event->key())));
+		const QAction* action = m_hub.action(QString::fromLatin1(id));
+		return action && !action->shortcut().isEmpty() && action->shortcut() == pressed;
+	}
+
+	bool SelectTool::shortcutOverride(SheetView& view, QKeyEvent* event)
+	{
+		CS_UNUSED(view);
+		// In move mode Esc, R and Shift+M act on the floating elements, not through the window's shortcuts.
+		return floating()
+			&& ((event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) || isCommandKey(event, "edit.rotate") || isCommandKey(event, "edit.mirror"));
 	}
 
 	std::optional<WireVertexHit> SelectTool::selectedVertex() const
@@ -224,6 +291,23 @@ namespace CircuitSimulator
 
 	bool SelectTool::mousePress(SheetView& view, QMouseEvent* event)
 	{
+		if (floating())
+		{
+			if (event->button() == Qt::LeftButton && &view == m_floatView)
+				m_float->setOffset(rounded(view.toGrid(event->position()) - m_floatStart));	// where the click is
+			if (event->button() == Qt::LeftButton && m_float->valid())
+			{
+				// Place: one undo step. The rest of the press (its release) is ignored.
+				const std::unique_ptr<MoveMode> mode = std::move(m_float);
+				m_floatView = nullptr;
+				setState(view, State::Cancelled);
+				m_committing = true;
+				mode->commit(m_hub.session(), [this](const QString& id, const QVariantMap& args) { return m_hub.run(id, args).ok; });
+				m_committing = false;
+			}
+			event->accept();	// a right click cancels on its release
+			return true;
+		}
 		if (m_hub.session().context().simulating() || m_state != State::Idle)
 			return false;
 		if (event->button() == Qt::RightButton)
@@ -288,6 +372,23 @@ namespace CircuitSimulator
 
 	bool SelectTool::mouseMove(SheetView& view, QMouseEvent* event)
 	{
+		if (floating())
+		{
+			if (&view != m_floatView || view.block() != m_float->block() || view.sheet() != m_float->sheet())
+			{
+				cancelFloat();	// the view shows another sheet now
+				return false;
+			}
+			const QPoint offset = rounded(view.toGrid(event->position()) - m_floatStart);
+			if (offset != m_float->offset())
+			{
+				m_float->setOffset(offset);
+				view.toolStateChanged();	// the hint shows the offset
+				view.update();
+			}
+			event->accept();
+			return true;
+		}
 		if (m_state == State::Idle)
 		{
 			// The vertex under the mouse gets a mark; the event goes on to the view.
@@ -342,6 +443,13 @@ namespace CircuitSimulator
 
 	bool SelectTool::mouseRelease(SheetView& view, QMouseEvent* event)
 	{
+		if (floating())
+		{
+			if (event->button() == Qt::RightButton)
+				cancelFloat();
+			event->accept();
+			return true;
+		}
 		if (event->button() == Qt::RightButton)
 		{
 			if (m_state != State::Idle || m_hub.session().context().simulating())
@@ -476,6 +584,21 @@ namespace CircuitSimulator
 
 	bool SelectTool::keyPress(SheetView& view, QKeyEvent* event)
 	{
+		if (floating())
+		{
+			if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier)
+				cancelFloat();
+			else if (isCommandKey(event, "edit.rotate"))
+				m_float->rotate();
+			else if (isCommandKey(event, "edit.mirror"))
+				m_float->mirror();
+			else
+				return false;
+			view.toolStateChanged();
+			view.update();
+			event->accept();
+			return true;
+		}
 		if (m_hub.session().context().simulating())
 			return false;
 		if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier)
@@ -510,25 +633,43 @@ namespace CircuitSimulator
 			event->accept();
 			return true;
 		}
-		Qt::KeyboardModifiers modifiers = event->modifiers();
-		modifiers.setFlag(Qt::KeypadModifier, false);
-		const QKeySequence pressed(QKeyCombination(modifiers, Qt::Key(event->key())));
-		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete", "edit.selectConnection" })
-		{
-			QAction* action = m_hub.action(QString::fromLatin1(id));
-			if (action && !action->shortcut().isEmpty() && action->shortcut() == pressed)
+		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete", "edit.selectConnection", "edit.moveSelection" })
+			if (isCommandKey(event, id))
 			{
+				QAction* action = m_hub.action(QString::fromLatin1(id));
 				if (action->isEnabled())
 					action->trigger();
 				event->accept();
 				return true;
 			}
-		}
 		return false;
 	}
 
 	void SelectTool::paintOverlay(const SheetView& view, QPainter& painter) const
 	{
+		if (floating())
+		{
+			// The ghost: what the commit changes, in the selection colour, over the sheet (not in its static layers).
+			const Project* ghost = m_float->ghost();
+			const Definition* block = m_float->ghostBlock();
+			if (&view != m_floatView || !ghost || !block || view.block() != m_float->block() || view.sheet() != m_float->sheet())
+				return;
+			Theme theme = Theme::get(view.theme());
+			theme.bg = Qt::transparent;
+			theme.showGrid = false;
+			theme.ink = theme.sel;
+			theme.label = theme.sel;
+			painter.save();
+			painter.setOpacity(kGhostOpacity);
+			SheetRenderer renderer(*ghost, *block, m_float->sheet(), theme);
+			renderer.setGridVisible(false);
+			renderer.setPageMode(false);
+			renderer.setTextsVisible(view.zoom() >= SheetView::kTextMinZoom);
+			renderer.setLanguage(uiLanguage());
+			renderer.paint(painter, QRectF(view.toGrid(QPointF(0, 0)), view.toGrid(QPointF(view.width(), view.height()))).normalized());
+			painter.restore();
+			return;
+		}
 		const Theme& theme = Theme::get(view.theme());
 		// Wire vertices: the hovered one hollow, the selected one filled (at its dragged place while dragging).
 		const Definition* block = nullptr;
@@ -607,6 +748,7 @@ namespace CircuitSimulator
 		{
 		case State::Drag:
 		case State::VertexDrag:
+		case State::Float:
 			return QCursor(Qt::SizeAllCursor);
 		case State::Pan:
 			return QCursor(Qt::ClosedHandCursor);
@@ -621,6 +763,21 @@ namespace CircuitSimulator
 	{
 		switch (m_state)
 		{
+		case State::Float:
+			if (!m_float)
+				break;
+			if (!m_float->valid())
+				return QCoreApplication::translate("CircuitSimulator::SelectTool", "Cannot place here; move on, or Esc cancels");
+			{
+				const auto key = [this](const char* id) {
+					const QAction* action = m_hub.action(QString::fromLatin1(id));
+					return action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
+				};
+				const QString text = m_float->pasting()
+					? QCoreApplication::translate("CircuitSimulator::SelectTool", "Placing the copy, moved by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels")
+					: QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels");
+				return text.arg(m_float->offset().x()).arg(m_float->offset().y()).arg(key("edit.rotate"), key("edit.mirror"));
+			}
 		case State::Drag:
 			if (m_detach)
 				return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());

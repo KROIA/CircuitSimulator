@@ -480,6 +480,7 @@ namespace CircuitSimulator
 		{
 			m->settings.load();
 			migrateNavigation();
+			resetClashingPartKeys();
 		}
 		emitAll();
 	}
@@ -502,6 +503,22 @@ namespace CircuitSimulator
 			const QKeySequence key = QKeySequence::fromString(old.value(id).toString(), QKeySequence::PortableText);
 			if (key != entry.key)
 				found->second.setting->setValue(QVariant::fromValue(key));	// the second key keeps its default
+		}
+	}
+
+	void AppSettingsStore::resetClashingPartKeys()
+	{
+		for (auto& entry : m->partShortcuts)
+		{
+			Impl::Shortcut& part = entry.second;
+			const QKeySequence key = part.setting->getValue().value<QKeySequence>();
+			if (key.isEmpty() || part.setting->isDefault())
+				continue;
+			const bool clash = std::any_of(m->commands.begin(), m->commands.end(), [&key, &part](const std::map<QString, Impl::Shortcut>::value_type& command) {
+				return (command.second.modes & part.modes) != 0 && command.second.setting->getValue().value<QKeySequence>() == key;
+			});
+			if (clash)
+				part.setting->resetToDefault();	// announced by its watch
 		}
 	}
 
@@ -597,7 +614,10 @@ namespace CircuitSimulator
 			added = true;
 		}
 		if (added && QFileInfo::exists(m->settings.getFilePath()))
+		{
 			m->settings.load();	// the saved values of the new ones; the others equal the file
+			resetClashingPartKeys();
+		}
 	}
 
 	bool AppSettingsStore::hasCommand(const QString& id) const
@@ -673,7 +693,10 @@ namespace CircuitSimulator
 			added = true;
 		}
 		if (added && QFileInfo::exists(m->settings.getFilePath()))
+		{
 			m->settings.load();
+			resetClashingPartKeys();
+		}
 	}
 
 	QKeySequence AppSettingsStore::partShortcut(const QUuid& id) const

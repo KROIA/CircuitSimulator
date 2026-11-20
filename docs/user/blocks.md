@@ -292,6 +292,19 @@ With the **Select** tool (V):
 - When you move a part, the wires on its pins come along and get new corners where needed. Labels on a dragged wire move with it. Hold **Alt** while dragging to move the part without its wires.
 - Esc during a drag cancels it.
 
+### Moving with the mouse, pasting and duplicating
+
+Select one or more elements and press **M** (**Move with Mouse**, also in the right-click menu). The selection now follows the mouse, on the grid, as a light preview. It keeps its distance to the mouse pointer from the moment you pressed M.
+
+- **Click** to place it. This is **one undo step**, the same as dragging it there: the wires on its pins come along.
+- **R** turns it and **Shift+M** mirrors it while it follows the mouse; it is still one undo step.
+- **Esc** or a **right-click** cancels. Everything stays as it was, and nothing is added to the undo history.
+- Without a selection, and while the simulation runs, M does nothing.
+
+**Paste** (Ctrl+V) and **Duplicate** (Ctrl+D) work the same way: the copy follows the mouse until you click, and paste plus placing is one undo step. Esc leaves nothing behind. A pasted copy starts at the mouse pointer; a duplicate starts at the mouse pointer when it is over the sheet, else 2 grid steps right and down of the original.
+
+The part key of the **motor** is **A** ("Antrieb"), since M moves the selection. Settings saved by an older version that still give the motor M get A instead. You can choose other keys in **File → Settings → Settings**, groups **Shortcuts** and **Part shortcuts**.
+
 ### Wires in the simulation
 
 Wires are **ideal**: they have no resistance, and the same goes for closed contacts. The simulation result therefore never depends on how a wire is drawn or split into segments. When several wires carry current in parallel, the flow display shares the current evenly among them.
@@ -312,6 +325,9 @@ A short circuit, for example a wire straight across a source, draws its current 
 | / | while drawing a wire: switch the corner |
 | U | Select Connection (again: the whole net on the sheet) |
 | Alt+drag | move without the attached wires |
+| M | Move with Mouse: the selection follows the mouse, a click places it (R turns, Shift+M mirrors, Esc or right-click cancels) |
+| Ctrl+V / Ctrl+D | Paste / Duplicate: the copy follows the mouse, a click places it |
+| A | place a motor |
 | Delete | delete the selection (for a wire: the selected segment) |
 | V | Select tool |
 | F | Fit the sheet in the view |

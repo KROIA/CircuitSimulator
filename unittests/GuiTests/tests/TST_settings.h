@@ -170,7 +170,7 @@ private:
 		QString clash;
 		TEST_ASSERT(!settings.setShortcut(QStringLiteral("edit.rotate"), QKeySequence(Qt::Key_W), &clash));	// tool.wire
 		TEST_ASSERT(clash.contains(QStringLiteral("tool.wire")));
-		TEST_ASSERT(!settings.setShortcut(QStringLiteral("edit.rotate"), QKeySequence(Qt::Key_M)));	// the motor part
+		TEST_ASSERT(!settings.setShortcut(QStringLiteral("edit.rotate"), QKeySequence(Qt::Key_M)));	// edit.moveSelection (T-137)
 		TEST_COMPARE(rotate->shortcut(), QKeySequence(Qt::Key_R));
 		// Another mode: sim.stop may share a key with an edit command.
 		TEST_ASSERT(settings.setShortcut(QStringLiteral("sim.stop"), QKeySequence(Qt::Key_R)));

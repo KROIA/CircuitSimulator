@@ -8,11 +8,13 @@
 
 #include "render/HitTest.h"
 #include "ui/ActionHub.h"
+#include "ui/MoveMode.h"
 #include "ui/SheetTool.h"
 #include <QMetaObject>
 #include <QPoint>
 #include <QPointF>
 #include <QStringList>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -61,10 +63,20 @@ namespace CircuitSimulator
 	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096).
 	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a
 	// block instance, SheetView). The keys of edit.rotate (R), edit.mirror (Shift+M), edit.delete (Del) and
-	// edit.selectConnection (U) trigger these actions when the window's shortcuts did not take the key first.
+	// edit.selectConnection (U) and edit.moveSelection (M) trigger these actions when the window's shortcuts did not take
+	// the key first.
 	// After every document change, ids the current block no longer has (a wire merged away by normalizeWires) leave
 	// the selection (pruneSelection).
 	// F2 edits the only selected label or text graphic in place (editText).
+	// Move mode (T-137, T-138; MoveMode): startMove (edit.moveSelection, M) lets the selection float, startPaste (the
+	// interactive edit.paste and edit.duplicate) a fragment. The floating elements follow the mouse by whole grid steps,
+	// relative to the view's cursor point at the start (SheetView::cursorGrid: the mouse, or the keyboard cursor, so
+	// the arrows and Enter work too). They are drawn as a ghost in the tool overlay (the sheet's static layers stay as
+	// they are): what the commit would change, in `sel` at reduced opacity. The keys of edit.rotate (R) and edit.mirror
+	// (Shift+M) turn and mirror them; a left click places them as one undo step (MoveMode::commit); Esc or a right click
+	// cancels and leaves the document and the undo stack as they were. A move the edit would refuse shows no ghost and
+	// a click does not place it. A document change from elsewhere (undo, another command), another sheet in the view,
+	// leaving the tool or simulation mode cancel it too.
 	// A move the edit refuses shows dashed outlines at the new place instead of the preview: the boxes of the selected
 	// instances, labels and graphics and the lines of the selected wires.
 	// Commands go through the action hub, so failures reach ActionHub::commandFailed.
@@ -87,6 +99,7 @@ namespace CircuitSimulator
 		bool mouseRelease(SheetView& view, QMouseEvent* event) override;
 		bool mouseDoubleClick(SheetView& view, QMouseEvent* event) override;
 		bool keyPress(SheetView& view, QKeyEvent* event) override;
+		bool shortcutOverride(SheetView& view, QKeyEvent* event) override;
 		void paintOverlay(const SheetView& view, QPainter& painter) const override;
 		const Definition* previewBlock() const override { return m_preview; }
 		QCursor cursor() const override;
@@ -101,6 +114,16 @@ namespace CircuitSimulator
 		// offering LabelTool::nameSuggestions) or a text graphic's text (edit.setGraphic); an unchanged or empty text
 		// changes nothing. False when `element` is neither.
 		bool editText(SheetView& view, Id element);
+
+		// Move mode: the selected elements of the view's sheet float (false in simulation mode, while a drag or
+		// another float runs, or with nothing selected on the sheet).
+		bool startMove(SheetView& view);
+		// Move mode for a fragment (JSON text) whose top-left corner starts at `at`; the commit is one edit.paste, as one
+		// undo step labelled `label`. False when it cannot be read or pasted there, and as startMove.
+		bool startPaste(SheetView& view, const QByteArray& fragment, const QPoint& at, const QString& label);
+		// Move mode is on; its state (offset, turns) for tests and the status hint. nullptr while off.
+		bool floating() const { return m_state == State::Float && m_float; }
+		const MoveMode* moveMode() const { return floating() ? m_float.get() : nullptr; }
 
 		// A move is being dragged (past the drag distance and not cancelled) and its grid offset.
 		bool dragging() const { return m_state == State::Drag; }
@@ -131,7 +154,8 @@ namespace CircuitSimulator
 			Pan,
 			VertexPressed,	// on a wire vertex; becomes VertexDrag past the drag distance
 			VertexDrag,
-			Cancelled	// Esc during a drag or rubber band: the rest of the press is ignored
+			Cancelled,	// Esc during a drag or rubber band: the rest of the press is ignored
+			Float		// move mode (m_float)
 		};
 
 		std::vector<Id> selection() const;
@@ -146,6 +170,11 @@ namespace CircuitSimulator
 		// step of a drag and dropped with the drag.
 		void updatePreview(const SheetView& view);
 		void dropPreview();
+		bool beginFloat(SheetView& view, std::unique_ptr<MoveMode> mode);
+		// Ends move mode without a change (the view, when given, redraws).
+		void cancelFloat();
+		// The key of a command's action (edit.rotate, ...) was pressed.
+		bool isCommandKey(const QKeyEvent* event, const char* id) const;
 
 		ActionHub& m_hub;
 		State m_state = State::Idle;
@@ -166,5 +195,19 @@ namespace CircuitSimulator
 		std::unique_ptr<Transaction> m_scratchEdit;	// on m_scratch, rolled back before each step
 		const Definition* m_preview = nullptr;
 		QMetaObject::Connection m_documentChanged;
+		std::unique_ptr<MoveMode> m_float;	// move mode
+		SheetView* m_floatView = nullptr;	// the view it runs in (deactivate ends it before a view goes)
+		QPointF m_floatStart;				// grid point the offset counts from
+		bool m_committing = false;			// the float's own commit changes the document
 	};
+
+	// Adds edit.moveSelection (M; MoveModeCommands.cpp, T-137) to the hub's session registry: enabled in edit mode with
+	// a selection, it makes `tool` the tool of the focused view (`view`) and starts its move mode. Sets the hub's
+	// handlers of edit.paste and edit.duplicate (T-138; call it after setUpClipboard): the keys, ribbon and menu paste
+	// the system clipboard's fragment, or duplicate the selection, into move mode, so the copy follows the mouse until
+	// a click places it (one undo step labelled edit.paste or edit.duplicate). Paste starts at the session's cursor (the
+	// mouse, else the middle of the view), duplicate at the mouse over the view, else 2 grid right and down. When move
+	// mode cannot start, the command runs as before and reports why. The commands themselves (scripts, the CLI) are
+	// unchanged and place at once.
+	CIRCUIT_SIMULATOR_API void addMoveModeCommands(ActionHub& hub, SelectTool& tool, std::function<SheetView*()> view);
 }

@@ -2942,6 +2942,18 @@
 <context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
+        <source>Cannot place here; move on, or Esc cancels</source>
+        <translation>Hier nicht platzierbar; weiter bewegen, oder Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Placing the copy, moved by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels</source>
+        <translation>Kopie platzieren, verschoben um %1, %2 Raster: Klick platziert, %3 dreht, %4 spiegelt, Esc oder Rechtsklick bricht ab</translation>
+    </message>
+    <message>
+        <source>Moving by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels</source>
+        <translation>Verschieben um %1, %2 Raster: Klick platziert, %3 dreht, %4 spiegelt, Esc oder Rechtsklick bricht ab</translation>
+    </message>
+    <message>
         <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
         <translation>Gelöst verschieben um %1, %2 Raster (die Leitungen bleiben liegen); Loslassen platziert, Esc bricht ab</translation>
     </message>
@@ -5262,6 +5274,14 @@
     <message>
         <source>Print...</source>
         <translation>Drucken...</translation>
+    </message>
+    <message>
+        <source>Moves the selection with the mouse until a click places it (one undo step); R rotates and Shift+M mirrors it meanwhile, Esc or a right click cancels.</source>
+        <translation>Verschiebt die Auswahl mit der Maus, bis ein Klick sie platziert (ein Rückgängig-Schritt); R dreht und Umschalt+M spiegelt sie dabei, Esc oder ein Rechtsklick bricht ab.</translation>
+    </message>
+    <message>
+        <source>Move with Mouse</source>
+        <translation>Mit der Maus verschieben</translation>
     </message>
 </context>
 <context>

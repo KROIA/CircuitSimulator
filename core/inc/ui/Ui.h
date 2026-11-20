@@ -29,6 +29,7 @@
 #include "ui/OutputTools.h"
 #include "ui/MessagesPanel.h"
 #include "ui/MouseNavigation.h"
+#include "ui/MoveMode.h"
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
 #include "ui/ProjectNavigator.h"

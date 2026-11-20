@@ -181,6 +181,10 @@ namespace CircuitSimulator
 		// A settings file of 0.3.0 (I-013) has no group "navigation" and keeps the keys of view.up, view.back and
 		// view.forward in "shortcuts": custom ones go to the navigation keys. The file gets the group with the next save.
 		void migrateNavigation();
+		// A saved part key that a command's key equals in edit mode can only come from a changed default (setShortcut and
+		// the dialog refuse a clash), e.g. M of the motor before it became edit.moveSelection (T-137): the part gets its
+		// default back, unless that clashes too. The file follows with the next save.
+		void resetClashingPartKeys();
 		void emitAll();
 		// Calls `changed` when the setting's value changes, except while loading, saving or switching.
 		void watch(QObject* setting, std::function<void()> changed);

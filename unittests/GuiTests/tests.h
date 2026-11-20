@@ -62,3 +62,4 @@
 #include "tests/TST_m4DoneWhen.h"
 #include "tests/TST_dockDefaults.h"
 #include "tests/TST_symbolEditorClose.h"
+#include "tests/TST_moveModeGui.h"

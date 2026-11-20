@@ -1,6 +1,6 @@
 // @file TST_clipboard.h
 // @brief The clipboard (T-055, B8): Ctrl+C / Ctrl+V through QClipboard with the app's MIME type, a fragment from
-// another app instance, Ctrl+D, copy as image, and the Clipboard group of the Home tab. MainWindow with the latch
+// another app instance, Ctrl+D (paste and duplicate follow the mouse until a click places them, T-138), copy as image, and the Clipboard group of the Home tab. MainWindow with the latch
 // example, unthreaded; synthetic input, no sleeps.
 //
 // The system clipboard is shared with every other program (I-019): a clipboard history or sync tool, another app, or
@@ -63,6 +63,24 @@ namespace ClipboardTestHelpers
 		const QPointF position = view.toViewport(grid);
 		QMouseEvent event(QEvent::MouseMove, position, view.mapToGlobal(position), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
 		QApplication::sendEvent(&view, &event);
+	}
+
+	// A left click at `grid` (the mouse moves there first), as the user places a floating paste.
+	inline void clickGridAt(SheetView& view, const QPointF& grid)
+	{
+		moveMouse(view, grid);
+		const QPointF position = view.toViewport(grid);
+		QMouseEvent press(QEvent::MouseButtonPress, position, view.mapToGlobal(position), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+		QApplication::sendEvent(&view, &press);
+		QMouseEvent release(QEvent::MouseButtonRelease, position, view.mapToGlobal(position), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+		QApplication::sendEvent(&view, &release);
+		QApplication::processEvents();
+	}
+
+	inline bool floating(MainWindow& window)
+	{
+		const SelectTool* tool = dynamic_cast<const SelectTool*>(&window.sheetView().tool());
+		return tool && tool->floating();
 	}
 
 	inline bool clipboardHasFragment()
@@ -287,20 +305,38 @@ private:
 		TEST_COMPARE(int(fragmentSheet(fragment)->instances().size()), 1);
 		TEST_COMPARE(window.session().undoStack().count(), 0);
 
-		// Ctrl+V pastes at the mouse (grid-snapped): K2, selected, one undo step.
+		// Ctrl+V floats the copy at the mouse (grid-snapped); nothing is added until a click. Esc leaves nothing.
+		const QByteArray before = writeProject(window.session().context().project);
 		moveMouse(view, QPointF(40.2, 9.8));
 		TEST_COMPARE(window.session().context().cursor, QPoint(40, 10));
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_V)));
 		foreign = watch.interference();	// the paste may have taken another program's fragment
 		if (!foreign.empty())
 			return;
+		TEST_ASSERT(floating(window));
+		TEST_ASSERT(writeProject(window.session().context().project) == before);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+		TEST_ASSERT(!pressKey(window, view, QKeySequence(Qt::Key_Escape)));
+		TEST_ASSERT(!floating(window));
+		TEST_ASSERT(writeProject(window.session().context().project) == before);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+
+		// Ctrl+V again, the mouse moves 2 grid right and down, a click places it: K2, selected, one undo step.
+		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_V)));
+		foreign = watch.interference();
+		if (!foreign.empty())
+			return;
+		TEST_ASSERT(floating(window));
+		clickGridAt(view, QPointF(42.1, 12.2));
+		TEST_ASSERT(!floating(window));
 		const std::vector<Id> pasted = window.session().context().selection;
 		TEST_ASSERT(pasted.size() == 1 && pasted.front() != kCoil);
 		if (pasted.size() != 1)
 			return;
-		TEST_COMPARE(root(window).instance(pasted.front())->position, QPoint(40, 10));
+		TEST_COMPARE(root(window).instance(pasted.front())->position, QPoint(42, 12));
 		TEST_COMPARE(tagOf(window, pasted.front()), QString("K2"));
 		TEST_COMPARE(window.session().undoStack().count(), 1);
+		TEST_COMPARE(window.session().undoStack().text(0), QString("edit.paste"));
 
 		// Ctrl+X cuts it again: gone, on the clipboard, one more step.
 		waitForQuietClipboard();
@@ -359,6 +395,8 @@ private:
 		foreign = watch.interference();	// the paste may have taken another program's fragment
 		if (!foreign.empty())
 			return;
+		clickGridAt(window.sheetView(), QPointF(4, 4));	// places the floating copy
+		TEST_COMPARE(window.session().undoStack().count(), 1);
 		TEST_COMPARE(int(window.session().context().selection.size()), 3);
 		TEST_COMPARE(int(window.session().context().project.definitions().size()), 3);	// root, coil, aux contact
 		TEST_COMPARE(int(root(window).devices().size()), 1);
@@ -377,7 +415,13 @@ private:
 		SheetView& view = window.sheetView();
 		TEST_ASSERT(!window.actionHub().action(QStringLiteral("edit.duplicate"))->isEnabled());
 		TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.viewportPosition(QStringLiteral("K1")).value_or(QPointF()).toPoint()));
+		// Ctrl+D floats the copy 2 grid right and down (the mouse is not over the view); a click where the view's
+		// cursor is places it there, one undo step.
 		TEST_ASSERT(pressKey(window, view, QKeySequence(Qt::CTRL | Qt::Key_D)));
+		TEST_ASSERT(floating(window));
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+		clickGridAt(view, QPointF(view.cursorGrid()));
+		TEST_ASSERT(!floating(window));
 		const std::vector<Id> copy = window.session().context().selection;
 		TEST_ASSERT(copy.size() == 1 && copy.front() != kCoil);
 		if (copy.size() != 1)

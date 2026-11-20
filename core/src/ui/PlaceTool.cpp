@@ -65,7 +65,7 @@ namespace CircuitSimulator
 			{ "f415e688-4179-578d-88d0-9e22a1376eae", "9" },	// Timer on-delay
 			{ "7e1600ed-9992-55f5-90c0-1c4b8afb030c", "0" },	// Timer off-delay
 			{ "76be6b17-8096-53d4-bd53-6a2a5777b27a", "L" },	// Lamp
-			{ "bec06456-8384-5d27-a455-ed51c254350a", "M" },	// Motor DC / 1~
+			{ "bec06456-8384-5d27-a455-ed51c254350a", "A" },	// Motor DC / 1~ (A for "Antrieb": M moves the selection, T-137)
 			{ "e5cfa0ec-cd41-5d40-a2e9-9b1d889a97eb", "" },		// Motor 3~ (U V W)
 			{ "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e", "D" },	// Motor 3~ Y/Delta (6 terminals)
 		};

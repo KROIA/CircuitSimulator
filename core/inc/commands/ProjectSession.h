@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QUndoStack>
 #include <QUuid>
+#include <memory>
 
 namespace CircuitSimulator
 {
@@ -71,6 +72,14 @@ namespace CircuitSimulator
 		// set while it has steps applies when it is next cleared (file.open).
 		void setUndoLimit(int limit);
 		int undoLimit() const { return m_undoLimit; }
+		// One undo step for several commands (T-137, T-138: an interactive move with turns, a paste placed with the mouse):
+		// the edits committed between beginUndoGroup and endUndoGroup become one step with the text `label`; undo takes
+		// them back in reverse order. Groups do not nest (a second begin is ignored). A group without a committed edit adds
+		// no step. Each command still emits documentChanged.
+		void beginUndoGroup(const QString& label);
+		void endUndoGroup();
+		bool inUndoGroup() const { return m_group != nullptr; }
+
 		// Read-only: count, index, clean index, step texts (the command ids).
 		const QUndoStack& undoStack() const { return m_undoStack; }
 		bool isClean() const { return m_undoStack.isClean(); }
@@ -114,6 +123,7 @@ namespace CircuitSimulator
 		QUndoStack m_undoStack;
 		int m_undoLimit = defaultUndoLimit;
 		bool m_threaded = false;
+		std::unique_ptr<QUndoCommand> m_group;	// open undo group (beginUndoGroup)
 		std::shared_ptr<FrameRelay> m_relay;	// of the current runner; null while editing
 	};
 

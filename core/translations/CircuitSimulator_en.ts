@@ -2942,6 +2942,18 @@
 <context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
+        <source>Cannot place here; move on, or Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Placing the copy, moved by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moving by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5261,6 +5273,14 @@
     </message>
     <message>
         <source>Print...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the selection with the mouse until a click places it (one undo step); R rotates and Shift+M mirrors it meanwhile, Esc or a right click cancels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move with Mouse</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

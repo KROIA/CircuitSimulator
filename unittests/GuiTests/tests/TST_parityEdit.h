@@ -106,7 +106,7 @@ private:
 			const char* tag;
 		} parts[] = {
 			{ Qt::Key_L, { 40, 6 }, "P1" },	 { Qt::Key_L, { 44, 6 }, "P2" }, { Qt::Key_6, { 48, 6 }, "Q1" }, { Qt::Key_9, { 52, 6 }, "K2" },
-			{ Qt::Key_1, { 40, 16 }, "G2" }, { Qt::Key_3, { 44, 16 }, "S3" }, { Qt::Key_M, { 48, 16 }, "M2" },
+			{ Qt::Key_1, { 40, 16 }, "G2" }, { Qt::Key_3, { 44, 16 }, "S3" }, { Qt::Key_A, { 48, 16 }, "M2" },
 		};
 		for (const auto& part : parts)
 		{
@@ -121,16 +121,18 @@ private:
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_ASSERT(dynamic_cast<SelectTool*>(&view.tool()) != nullptr);
 
-		// Duplicate (Ctrl+D) of a bound contact keeps its coil; of a lamp, the next free tag.
+		// Duplicate (Ctrl+D, then a click) of a bound contact keeps its coil; of a lamp, the next free tag.
 		const Id k1Contact = 10;	// K1's self-hold contact
 		TEST_ASSERT(clickInstance(view, k1Contact));
 		TEST_ASSERT(key(window, QKeySequence(Qt::CTRL | Qt::Key_D)));
+		clickGrid(view, QPointF(view.cursorGrid()));	// the copy follows the mouse until a click places it (T-138)
 		std::vector<Id> copy = window.session().context().selection;
 		TEST_ASSERT(copy.size() == 1 && copy.front() != k1Contact);
 		if (copy.size() == 1)
 			TEST_COMPARE(partOf(window, copy.front())->device(), partOf(window, k1Contact)->device());
 		TEST_ASSERT(clickInstance(view, instanceAt(window, { 40, 6 })));
 		TEST_ASSERT(key(window, QKeySequence(Qt::CTRL | Qt::Key_D)));
+		clickGrid(view, QPointF(view.cursorGrid()));	// the copy follows the mouse until a click places it (T-138)
 		copy = window.session().context().selection;
 		TEST_ASSERT(copy.size() == 1);
 		if (copy.size() == 1)
@@ -291,7 +293,7 @@ private:
 			QPoint at;
 		} parts[] = {
 			{ Qt::Key_1, { 2, 10 } },  { Qt::Key_3, { 8, 7 } },	 { Qt::Key_2, { 8, 12 } }, { Qt::Key_6, { 8, 17 } },
-			{ Qt::Key_7, { 12, 12 } }, { Qt::Key_7, { 18, 8 } }, { Qt::Key_M, { 18, 15 } }, { Qt::Key_7, { 24, 8 } },
+			{ Qt::Key_7, { 12, 12 } }, { Qt::Key_7, { 18, 8 } }, { Qt::Key_A, { 18, 15 } }, { Qt::Key_7, { 24, 8 } },
 			{ Qt::Key_9, { 24, 15 } }, { Qt::Key_7, { 30, 8 } }, { Qt::Key_L, { 30, 15 } },
 		};
 		for (const auto& part : parts)

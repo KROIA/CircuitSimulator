@@ -713,6 +713,7 @@ namespace CircuitSimulator
 		const auto hasSelection = [this]() { return !m_session->context().selection.empty(); };
 		const auto runner = [this]() { return m_session->context().runner.get(); };
 		setUpClipboard(*m_hub);	// edit.copyImage, and copy, cut and paste on the system clipboard
+		addMoveModeCommands(*m_hub, *m_selectTool, [this]() { return m_view; });	// M; paste and duplicate follow the mouse (T-137, T-138)
 
 		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
 			m_hub->setEnabledCondition(QString::fromLatin1(id), hasSelection);
