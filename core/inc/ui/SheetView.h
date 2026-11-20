@@ -207,8 +207,9 @@ namespace CircuitSimulator
 		void setZoom(double zoom, const QPointF& anchor);
 		void setOrigin(const QPointF& origin);
 		// Fits the sheet's content into the view (zoom 100 % on an empty sheet). Without the mouse over the view, the
-		// session's cursor goes to the middle of the view.
-		void fit();
+		// session's cursor goes to the middle of the view. F, the pending fit after setDocument/setSession/setLocation
+		// and the first resize call it; the symbol editor's canvas fits the symbol instead (T-142).
+		virtual void fit();
 		// The same for `bounds` (grid units) instead of the content, e.g. the paper (view.fitPage, T-104).
 		void fitRect(const QRectF& bounds);
 		// Pans (zoom unchanged) so that `element` (as viewportPosition finds it) is in the centre of the view; false

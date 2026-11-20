@@ -106,7 +106,8 @@ namespace CircuitSimulator
 	// Edits the symbol of one part or block (standard IEC or ANSI, setStandard) through the action hub (refusals go to the
 	// Messages panel), one undo step per gesture. Object names, <name> = "symbolTab.<definition id without braces>" (the
 	// editor itself, the centre page):
-	//   <name>.canvas        the drawing (a SheetView on the SymbolScene; pan, zoom and F as on a sheet). Its tool is the
+	//   <name>.canvas        the drawing (a SheetView on the SymbolScene; pan, zoom and F as on a sheet; F and the start
+	//                        view fit the symbol: its bounds centred, at most at the views' zoom limit, T-142). Its tool is the
 	//                        editor's tool (setTool): Select, the ShapeTools (line, polyline, rectangle, circle, arc,
 	//                        text) on a SymbolShapeTarget, TextField or Pin. Points snap to kSnap (Alt: free), pins to
 	//                        whole grid points. The selection is outlined in every tool. The canvas keeps the keys the

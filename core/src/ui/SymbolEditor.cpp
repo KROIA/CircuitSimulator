@@ -105,6 +105,12 @@ namespace CircuitSimulator
 
 		// The canvas: a sheet view on the scene that outlines the selection in every tool and keeps the keys of the
 		// window's sheet commands (isSheetCommandKey).
+		// Fit (T-142; F and the start view): the symbol's bounds in the middle of the view, the whole drawing (shapes,
+		// texts, pins and their names) inside it with the sheet's fit margin, at most at the views' zoom limit
+		// (SheetView::kMaxZoom); a symbol with nothing drawn has its origin in the middle at 100 %. The fit needs the
+		// laid-out size, so a hidden canvas fits when it is first shown, and again on each resize until the user
+		// clicks, scrolls or types in it or the view no longer shows the fit (pan or zoom). Showing the tab again does
+		// not fit.
 		class SymbolCanvas : public SheetView
 		{
 		public:
@@ -113,15 +119,70 @@ namespace CircuitSimulator
 				, m_editor(editor)
 			{}
 
+			void fit() override
+			{
+				if (!isVisible() || size().isEmpty())
+				{
+					m_fitOnShow = true;
+					return;
+				}
+				m_fitOnShow = false;
+				const SymbolScene& scene = m_editor.scene();
+				const Definition* block = scene.project().definition(scene.block());
+				const QRectF content = block ? contentBounds(scene.project(), *block, scene.sheet()) : QRectF();
+				const QRectF bounds = m_editor.draft().symbol.bounds.normalized();
+				if (content.isNull() && bounds.isNull())
+				{
+					fitRect(QRectF());	// 100 %
+					setOrigin(-QPointF(width(), height()) / (2 * pixelsPerGrid()));
+				}
+				else
+				{
+					// The box centred on the bounds that holds the drawing.
+					const QRectF box = bounds.isNull() ? content : content.isNull() ? bounds : content | bounds;
+					const QPointF centre = bounds.isNull() ? box.center() : bounds.center();
+					const double halfWidth = std::max(centre.x() - box.left(), box.right() - centre.x());
+					const double halfHeight = std::max(centre.y() - box.top(), box.bottom() - centre.y());
+					fitRect(QRectF(centre.x() - halfWidth, centre.y() - halfHeight, 2 * halfWidth, 2 * halfHeight));
+				}
+				m_fitted = true;
+				m_fitZoom = zoom();
+				m_fitOrigin = origin();
+			}
+
 		protected:
 			bool event(QEvent* event) override
 			{
+				switch (event->type())
+				{
+				case QEvent::MouseButtonPress:
+				case QEvent::Wheel:
+				case QEvent::KeyPress:
+					m_autoFit = false;	// the user works in the view now
+					break;
+				default:
+					break;
+				}
 				if (event->type() == QEvent::ShortcutOverride && isSheetCommandKey(static_cast<QKeyEvent*>(event)))
 				{
 					event->accept();
 					return true;
 				}
 				return SheetView::event(event);
+			}
+
+			void showEvent(QShowEvent* event) override
+			{
+				SheetView::showEvent(event);
+				if (m_fitOnShow)
+					fit();
+			}
+
+			void resizeEvent(QResizeEvent* event) override
+			{
+				SheetView::resizeEvent(event);
+				if (isVisible() && (m_fitOnShow || (m_autoFit && showsFit())))
+					fit();
 			}
 
 			void paintEvent(QPaintEvent* event) override
@@ -147,7 +208,15 @@ namespace CircuitSimulator
 			}
 
 		private:
+			// The view still shows the last fit.
+			bool showsFit() const { return m_fitted && zoom() == m_fitZoom && origin() == m_fitOrigin; }
+
 			SymbolEditor& m_editor;
+			bool m_fitOnShow = false;
+			bool m_autoFit = true;
+			bool m_fitted = false;
+			double m_fitZoom = 0;
+			QPointF m_fitOrigin;
 		};
 	}
 
