@@ -142,6 +142,8 @@ Select a part that belongs to a device. The **Device** section of the Properties
 - **Contacts offered**: how many NO, NC and main contacts the article has ("-" = not stated);
 - **Contacts used**: how many are drawn, for example "2 NO of 3". When more are drawn than the article offers, the count turns to the warning colour and the circuit check reports it.
 
+**Contacts offered** and **Contacts used** show only for a device that has contacts: a contactor or relay coil, a timer, a pushbutton, a switch or a main switch, and the contacts bound to it. A supply, transformer, lamp or motor has no contacts, so these rows are not shown there. The same goes for **Linked**, the list of the contacts bound to a coil or a pushbutton. A port has no terminal designations.
+
 ### Renumbering
 
 **Tools → Devices → Renumber** opens **Renumber Devices**:

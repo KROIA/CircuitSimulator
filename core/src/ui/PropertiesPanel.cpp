@@ -172,6 +172,24 @@ namespace CircuitSimulator
 			return used;
 		}
 
+		// Whether a device has contacts (T-141): one of its parts drives it (a coil, a timer, a pushbutton, a switch) or
+		// follows it (an aux or main contact). A device of a source, lamp, motor or transformer alone has none.
+		bool takesContacts(const Project& project, const Definition& block, Id device)
+		{
+			const std::vector<const Instance*> bound = instancesOf(block, device);
+			return std::any_of(bound.begin(), bound.end(), [&project](const Instance* instance) {
+				const Definition* part = project.definition(instance->definition);
+				return part && (isDriver(*part) || isFollower(*part));
+			});
+		}
+
+		// Whether a part's pins are physical terminals (T-141): not those of a block port or a bus fan-out, which are
+		// connection points named by the port or the bus member (the wire list shows that name, not a terminal).
+		bool hasTerminals(const Definition& definition)
+		{
+			return definition.kind() != Definition::Kind::Part || (definition.behaviour != Keys::kPort && definition.behaviour != Keys::kFanOut);
+		}
+
 		// The sheet of `block` that holds `instance`; 0 when none.
 		Id sheetOf(const Definition& block, Id instance)
 		{
@@ -968,7 +986,8 @@ namespace CircuitSimulator
 		addOrphanRows(form, *definition, instance);
 		addActionRows(form, block, { &instance }, lang);
 
-		if (const std::vector<PinDecl> pins = pinsOf(project, *definition); !pins.empty())
+		// Terminals of a port or fan-out only when one is set by hand, so it can be cleared.
+		if (const std::vector<PinDecl> pins = pinsOf(project, *definition); !pins.empty() && (hasTerminals(*definition) || !instance.terminalOverrides().empty()))
 		{
 			form->addRow(sectionLabel(tr("Terminals"), parent));
 			for (const PinDecl& pin : pins)
@@ -991,10 +1010,11 @@ namespace CircuitSimulator
 			}
 		}
 
-		if (!follower && device)
+		std::vector<const Instance*> linked = device ? instancesOf(block, device->id()) : std::vector<const Instance*>();
+		linked.erase(std::remove(linked.begin(), linked.end(), &instance), linked.end());
+		// Linked parts of a driver (its contacts); of another part only when something shares its device (T-141).
+		if (!follower && device && (isDriver(*definition) || !linked.empty()))
 		{
-			std::vector<const Instance*> linked = instancesOf(block, device->id());
-			linked.erase(std::remove(linked.begin(), linked.end(), &instance), linked.end());
 			QWidget* chips = new QWidget(parent);
 			QGridLayout* grid = new QGridLayout(chips);
 			grid->setContentsMargins(0, 0, 0, 0);
@@ -1086,6 +1106,9 @@ namespace CircuitSimulator
 		}
 
 		// Contacts: those the article offers (0 = not stated) and those placed, per kind as erc.tooManyContacts counts.
+		// Only for a device with contacts (T-141); a stored count of another device stays, unshown.
+		if (!takesContacts(project, block, deviceId))
+			return;
 		const ContactUse used = contactsUsed(project, block, deviceId);
 		struct ContactKind
 		{

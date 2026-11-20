@@ -60,6 +60,19 @@ namespace CircuitSimulator
 	// kind as erc.tooManyContacts counts them (a contact part with more than 2 pins: one main contact per pole, else NO
 	// or NC by normallyOpen): "2 NO of 3", "1 NC" (not stated). A kind with more placed than offered is drawn in the
 	// warning colour, its tooltip the erc.tooManyContacts message.
+	// Groups per part (T-141), derived from the part's data, so an authored part gets them by the same rules:
+	//   Tag            a part with a device that follows nothing (it has a tag letter or drives)
+	//   Bound to       a follower (isFollower)
+	//   Device         a part bound to a device
+	//   Contacts offered / used  only when the device has contacts: one of its parts is a driver (isDriver: coil,
+	//                  timer, pushbutton, switch) or a follower (aux or main contact). Not for a source, lamp, motor
+	//                  or transformer; a count stored on such a device stays in the file, unshown.
+	//   Contact mirror / Cross-reference  only where the text is drawn (a driver with contacts, a follower with a driver)
+	//   Parameters     the definition's parameters that are not hidden
+	//   Actions        the definition's editable actions
+	//   Terminals      the pins, except those of a block port or bus fan-out (connection points, named by the port or
+	//                  bus member); shown there only when a designation is set by hand, so it can be cleared
+	//   Linked         a driver (its contacts), or another part with a device that something else shares
 	// Formulas (T-078; number and integer parameters): an entry starting with '=' is a formula. It is syntax-checked
 	// while typing (FormulaExpression::parse), the error shown under the field; a formula that does not parse is
 	// refused here (no command; the reason in `properties.message`, the entry stays). With one part selected, a formula

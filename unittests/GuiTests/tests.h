@@ -63,3 +63,4 @@
 #include "tests/TST_dockDefaults.h"
 #include "tests/TST_symbolEditorClose.h"
 #include "tests/TST_moveModeGui.h"
+#include "tests/TST_propertiesPerPart.h"

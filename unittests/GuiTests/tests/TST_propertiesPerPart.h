@@ -1,0 +1,307 @@
+// @file TST_propertiesPerPart.h
+// @brief Properties per part type (T-141): every part of the standard library, placed alone and selected, shows only
+// the groups its behaviour and data call for (tag or bound-to, device, contacts offered and used, linked, terminals,
+// parameters, actions); a DC supply has no contact group, a contactor coil has one; a bound aux contact shows its
+// device's contacts; authored parts of every behaviour follow the same rules; a contact count stored on a device that
+// has no contacts stays untouched while other fields are edited. The form is built in a scratch panel that is not
+// shown (no input events). Unthreaded; no sleeps.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include <QCoreApplication>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSpinBox>
+
+namespace PropertiesPerPartTestHelpers
+{
+	using namespace CircuitSimulator;
+
+	inline const QString kLibrary = QStringLiteral(":/library/electrical-basics.csim");
+
+	// The groups a form shows, found by their object names.
+	struct Groups
+	{
+		bool tag = false;		// properties.tag
+		bool boundTo = false;	// properties.boundTo
+		bool device = false;	// properties.device.designation
+		bool contacts = false;	// properties.device.offered.no ("Contacts offered", "Contacts used")
+		bool linked = false;	// a "Linked" row (its chips or "none yet")
+		bool terminals = false;	// properties.terminal.<pin>
+
+		bool operator==(const Groups& other) const
+		{
+			return tag == other.tag && boundTo == other.boundTo && device == other.device && contacts == other.contacts && linked == other.linked
+				&& terminals == other.terminals;
+		}
+	};
+
+	inline std::string describe(const Groups& groups)
+	{
+		return std::string("tag ") + (groups.tag ? "1" : "0") + " boundTo " + (groups.boundTo ? "1" : "0") + " device " + (groups.device ? "1" : "0")
+			+ " contacts " + (groups.contacts ? "1" : "0") + " linked " + (groups.linked ? "1" : "0") + " terminals " + (groups.terminals ? "1" : "0");
+	}
+
+	// The current form (a rebuild replaces it; the old one is deleted later, so it is not searched).
+	inline QWidget& form(PropertiesPanel& panel)
+	{
+		QScrollArea* scroll = panel.findChild<QScrollArea*>();
+		return scroll && scroll->widget() ? *scroll->widget() : static_cast<QWidget&>(panel);
+	}
+
+	inline Groups shownGroups(PropertiesPanel& panel)
+	{
+		Groups groups;
+		groups.tag = form(panel).findChild<QLineEdit*>(QStringLiteral("properties.tag")) != nullptr;
+		groups.boundTo = form(panel).findChild<QWidget*>(QStringLiteral("properties.boundTo")) != nullptr;
+		groups.device = form(panel).findChild<QLabel*>(QStringLiteral("properties.device.designation")) != nullptr;
+		groups.contacts = form(panel).findChild<QSpinBox*>(QStringLiteral("properties.device.offered.no")) != nullptr;
+		const QString linked = QCoreApplication::translate("CircuitSimulator::PropertiesPanel", "Linked (%1)").section(QLatin1Char('('), 0, 0);
+		for (const QLabel* label : form(panel).findChildren<QLabel*>())
+			groups.linked = groups.linked || (!linked.isEmpty() && label->text().startsWith(linked));
+		for (const QWidget* widget : form(panel).findChildren<QWidget*>())
+			groups.terminals = groups.terminals || widget->objectName().startsWith(QLatin1String("properties.terminal."));
+		return groups;
+	}
+
+	// The groups a part alone (its own device, nothing bound to it) is to show, by behaviour (the T-141 table): a
+	// driver (coil, timer, pushbutton, switch, main switch) has contacts and linked parts; a source, transformer, lamp
+	// or motor has a device without contacts; an aux or main contact starts unbound (bound-to only); earth has no
+	// device; a port has neither device nor terminals.
+	inline Groups expectedAlone(const Definition& part)
+	{
+		Groups groups;
+		const bool port = part.behaviour == QLatin1String("Port");
+		const bool driver = !part.drives.isEmpty();
+		const bool follower = part.tagLetter.isEmpty() && !driver && part.behaviour == QLatin1String("Contact");
+		const bool device = !part.tagLetter.isEmpty();
+		groups.tag = device;
+		groups.boundTo = follower;
+		groups.device = device;
+		groups.contacts = device && driver;
+		groups.linked = device && driver;
+		groups.terminals = !port;
+		return groups;
+	}
+
+	inline const Definition* currentBlock(ProjectSession& session)
+	{
+		return session.context().project.definition(session.context().block);
+	}
+
+	// Places `definition` at (x, 0), selects it and builds the form; the instance id, 0 when refused.
+	inline Id placeAndShow(ProjectSession& session, PropertiesPanel& panel, const QUuid& definition, int x)
+	{
+		const CommandResult placed = session.run(QStringLiteral("edit.place"),
+												 { { "definition", definition.toString(QUuid::WithoutBraces) }, { "x", x }, { "y", 0 } });
+		if (!placed.ok)
+			return 0;
+		const Id id = Id(placed.data.toULongLong());
+		session.setSelection({ id });
+		panel.rebuild();
+		return id;
+	}
+
+	inline void show(ProjectSession& session, PropertiesPanel& panel, Id instance)
+	{
+		session.setSelection({ instance });
+		panel.rebuild();
+	}
+
+	// The parameter and action rows follow the definition: each parameter not hidden and each editable action shows,
+	// nothing else.
+	inline bool parametersAndActionsMatch(PropertiesPanel& panel, const Definition& part)
+	{
+		for (const ParameterDecl& parameter : part.parameters)
+			if ((form(panel).findChild<QWidget*>(QStringLiteral("properties.parameter.") + parameter.key) != nullptr) != (parameter.exposure != Exposure::Hidden))
+				return false;
+		for (const ActionDecl& action : part.actions)
+			if ((form(panel).findChild<QWidget*>(QStringLiteral("properties.action.") + action.key) != nullptr) != (action.exposure == Exposure::Editable))
+				return false;
+		return true;
+	}
+
+	// The library part named `english`; nullptr when missing.
+	inline const Definition* partNamed(const Project& library, const QString& english)
+	{
+		for (const auto& [id, definition] : library.definitions())
+			if (definition.kind() == Definition::Kind::Part && localized(definition.name, QStringLiteral("en")) == english)
+				return &definition;
+		return nullptr;
+	}
+}
+
+class TST_propertiesPerPart : public UnitTest::Test
+{
+	TEST_CLASS(TST_propertiesPerPart)
+public:
+	TST_propertiesPerPart()
+		: Test("TST_propertiesPerPart")
+	{
+		ADD_TEST(TST_propertiesPerPart::everyStandardPart);
+		ADD_TEST(TST_propertiesPerPart::boundContactAndCoil);
+		ADD_TEST(TST_propertiesPerPart::authoredParts);
+		ADD_TEST(TST_propertiesPerPart::hiddenCountsStay);
+	}
+
+private:
+	// Every part of the standard library, placed alone: the groups of its behaviour, its parameters and editable
+	// actions; explicitly no contact group for the DC supply, one for the contactor coil.
+	TEST_FUNCTION(everyStandardPart)
+	{
+		TEST_START;
+		using namespace PropertiesPerPartTestHelpers;
+		Project library;
+		Diagnostic error;
+		TEST_ASSERT(loadLibrary(kLibrary, library, error));
+		ProjectSession session;
+		session.addLibrary(library);
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		PropertiesPanel panel(session);
+
+		int parts = 0;
+		int x = 0;
+		for (const auto& [id, definition] : library.definitions())
+		{
+			if (definition.kind() != Definition::Kind::Part)
+				continue;
+			const std::string name = localized(definition.name, QStringLiteral("en")).toStdString();
+			const Id instance = placeAndShow(session, panel, id, x);
+			x += 40;
+			TEST_ASSERT_M(instance != 0, name);
+			if (instance == 0)
+				continue;
+			++parts;
+			const Groups shown = shownGroups(panel);
+			const Groups expected = expectedAlone(definition);
+			TEST_ASSERT_M(shown == expected, name + ": shown " + describe(shown) + ", expected " + describe(expected));
+			TEST_ASSERT_M(parametersAndActionsMatch(panel, definition), name);
+		}
+		TEST_COMPARE(parts, 24);
+
+		const Definition* supply = partNamed(library, QStringLiteral("DC supply"));
+		const Definition* coil = partNamed(library, QStringLiteral("Contactor / relay coil"));
+		TEST_ASSERT(supply && coil);
+		if (!supply || !coil)
+			return;
+		TEST_ASSERT(placeAndShow(session, panel, supply->id(), x) != 0);
+		TEST_ASSERT(form(panel).findChild<QLabel*>(QStringLiteral("properties.device.designation")) != nullptr);
+		TEST_ASSERT(form(panel).findChild<QSpinBox*>(QStringLiteral("properties.device.offered.no")) == nullptr);
+		TEST_ASSERT(form(panel).findChild<QSpinBox*>(QStringLiteral("properties.device.offered.main")) == nullptr);
+		TEST_ASSERT(!shownGroups(panel).contacts && !shownGroups(panel).linked);
+		TEST_ASSERT(placeAndShow(session, panel, coil->id(), x + 40) != 0);
+		TEST_ASSERT(form(panel).findChild<QSpinBox*>(QStringLiteral("properties.device.offered.no")) != nullptr);
+		TEST_ASSERT(form(panel).findChild<QSpinBox*>(QStringLiteral("properties.device.offered.nc")) != nullptr);
+		TEST_ASSERT(form(panel).findChild<QSpinBox*>(QStringLiteral("properties.device.offered.main")) != nullptr);
+		TEST_ASSERT(shownGroups(panel).contacts && shownGroups(panel).linked);
+	}
+
+	// An aux contact bound to a coil's device shows that device with its contacts (and bound-to, no tag); the coil
+	// then links to it.
+	TEST_FUNCTION(boundContactAndCoil)
+	{
+		TEST_START;
+		using namespace PropertiesPerPartTestHelpers;
+		Project library;
+		Diagnostic error;
+		TEST_ASSERT(loadLibrary(kLibrary, library, error));
+		const Definition* coil = partNamed(library, QStringLiteral("Contactor / relay coil"));
+		const Definition* aux = partNamed(library, QStringLiteral("Aux contact NO"));
+		TEST_ASSERT(coil && aux);
+		if (!coil || !aux)
+			return;
+		ProjectSession session;
+		session.addLibrary(library);
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		PropertiesPanel panel(session);
+
+		const Id coilId = placeAndShow(session, panel, coil->id(), 0);
+		const Id contactId = placeAndShow(session, panel, aux->id(), 20);
+		TEST_ASSERT(coilId != 0 && contactId != 0);
+		const Id device = currentBlock(session)->instance(coilId)->device();
+		TEST_ASSERT(session.run(QStringLiteral("edit.bindDevice"), { { "instance", qulonglong(contactId) }, { "device", qulonglong(device) } }).ok);
+
+		show(session, panel, contactId);
+		Groups shown = shownGroups(panel);
+		TEST_ASSERT_M(shown.boundTo && !shown.tag && shown.device && shown.contacts && !shown.linked && shown.terminals, describe(shown));
+		show(session, panel, coilId);
+		shown = shownGroups(panel);
+		TEST_ASSERT_M(shown.tag && shown.device && shown.contacts && shown.linked, describe(shown));
+		TEST_ASSERT(form(panel).findChild<QPushButton*>(QStringLiteral("properties.linked.%1").arg(contactId)) != nullptr);
+	}
+
+	// A part authored on each behaviour gets the groups by the same rules: contacts and linked for one that drives its
+	// device, a device without contacts for one with a tag letter only, bound-to for a follower.
+	TEST_FUNCTION(authoredParts)
+	{
+		TEST_START;
+		using namespace PropertiesPerPartTestHelpers;
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		PropertiesPanel panel(session);
+		int x = 0;
+		int authored = 0;
+		for (const BehaviourInfo& info : behaviourInfos())
+		{
+			if (!info.authorable)
+				continue;
+			const std::string name = info.key.toStdString();
+			const QString id = session.run(QStringLiteral("part.new"), { { "name", QStringLiteral("My ") + info.key }, { "behaviour", info.key } }).data.toString();
+			TEST_ASSERT_M(!id.isEmpty(), name);
+			const Definition* part = session.context().project.definition(QUuid(id));
+			if (!part)
+				continue;
+			const Id instance = placeAndShow(session, panel, part->id(), x);
+			x += 40;
+			TEST_ASSERT_M(instance != 0, name);
+			++authored;
+			const Groups shown = shownGroups(panel);
+			const Groups expected = expectedAlone(*part);
+			TEST_ASSERT_M(shown == expected, name + ": shown " + describe(shown) + ", expected " + describe(expected));
+			TEST_ASSERT_M(parametersAndActionsMatch(panel, *part), name);
+		}
+		TEST_ASSERT(authored >= 7);
+	}
+
+	// Contact counts stored on a DC supply's device (e.g. from an older file) are not shown and stay as they are when
+	// the article's other fields are edited in the panel.
+	TEST_FUNCTION(hiddenCountsStay)
+	{
+		TEST_START;
+		using namespace PropertiesPerPartTestHelpers;
+		Project library;
+		Diagnostic error;
+		TEST_ASSERT(loadLibrary(kLibrary, library, error));
+		const Definition* supply = partNamed(library, QStringLiteral("DC supply"));
+		TEST_ASSERT(supply != nullptr);
+		if (!supply)
+			return;
+		ProjectSession session;
+		session.addLibrary(library);
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		PropertiesPanel panel(session);
+		const Id instance = placeAndShow(session, panel, supply->id(), 0);
+		TEST_ASSERT(instance != 0);
+		const Id device = currentBlock(session)->instance(instance)->device();
+		TEST_ASSERT(session.run(QStringLiteral("device.setArticle"), { { "device", qulonglong(device) }, { "contactsNo", 2 }, { "contactsMain", 3 } }).ok);
+
+		show(session, panel, instance);
+		TEST_ASSERT(form(panel).findChild<QSpinBox*>(QStringLiteral("properties.device.offered.no")) == nullptr);
+		QLineEdit* maker = form(panel).findChild<QLineEdit*>(QStringLiteral("properties.device.manufacturer"));
+		TEST_ASSERT(maker != nullptr);
+		if (!maker)
+			return;
+		maker->setText(QStringLiteral("ACME"));
+		emit maker->editingFinished();
+		const DeviceArticle& article = currentBlock(session)->device(device)->article;
+		TEST_COMPARE(article.manufacturer, QStringLiteral("ACME"));
+		TEST_COMPARE(article.contacts.no, 2);
+		TEST_COMPARE(article.contacts.nc, 0);
+		TEST_COMPARE(article.contacts.main, 3);
+	}
+};
+
+TEST_INSTANTIATE(TST_propertiesPerPart);
