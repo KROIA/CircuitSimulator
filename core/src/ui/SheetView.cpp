@@ -634,7 +634,7 @@ namespace CircuitSimulator
 				continue;
 			const QString text = levels[qsizetype(level)];
 			const bool link = level + 1 < std::size_t(levels.size());	// the shown level is no link
-			crumb->setText(text);
+			crumb->setText(mnemonicSafe(text));	// a block name may hold '&' (I-026)
 			crumb->setLink(link);
 			const QString style = crumbStyle(theme, link);
 			if (crumb->styleSheet() != style)
@@ -679,7 +679,7 @@ namespace CircuitSimulator
 		if (m_breadcrumb && !m_breadcrumb->isHidden())
 			for (const QToolButton* crumb : m_crumbs)
 				if (!crumb->isHidden())
-					levels.append(crumb->text());
+					levels.append(plainText(crumb->text()));
 		return levels.join(kCrumbSeparator);
 	}
 
@@ -969,7 +969,12 @@ namespace CircuitSimulator
 		update();
 		emit zoomChanged(m_zoom);
 		if (!underMouse())
+		{
 			setSessionCursor(QPointF(width(), height()) / 2);
+			// A hover mark from before (the keyboard cursor's move when the tool was set, at the zoom of a view not yet
+			// laid out) would stay at a vertex the mouse is not at (I-029).
+			m_tool->mouseLeave(*this);
+		}
 	}
 
 	void SheetView::applyViewport(const Viewport& viewport)
@@ -987,7 +992,10 @@ namespace CircuitSimulator
 		update();
 		emit zoomChanged(m_zoom);
 		if (!underMouse())
+		{
 			setSessionCursor(QPointF(width(), height()) / 2);
+			m_tool->mouseLeave(*this);	// no stale hover mark (I-029), as fitRect()
+		}
 	}
 
 	void SheetView::setSessionCursor(const QPointF& viewport)
@@ -1489,6 +1497,7 @@ namespace CircuitSimulator
 		m_pointer.reset();
 		setSessionCursor(QPointF(width(), height()) / 2);	// without the mouse, paste goes to the middle of the view
 		setHoveredBlock(0);
+		m_tool->mouseLeave(*this);	// no hover mark where the mouse was (I-029)
 		QWidget::leaveEvent(event);
 	}
 

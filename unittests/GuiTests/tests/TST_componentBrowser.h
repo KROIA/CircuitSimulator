@@ -14,10 +14,12 @@
 #include <QApplication>
 #include <QDockWidget>
 #include <QDropEvent>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QTabWidget>
 #include <QToolButton>
 #include <memory>
 #include <set>
@@ -147,6 +149,7 @@ public:
 		ADD_TEST(TST_componentBrowser::recentlyUsedUpdates);
 		ADD_TEST(TST_componentBrowser::thumbnailsFollowTheme);
 		ADD_TEST(TST_componentBrowser::ribbonHasNoParts);
+		ADD_TEST(TST_componentBrowser::ampersandShownLiterally);
 	}
 
 private:
@@ -552,6 +555,52 @@ private:
 		TEST_ASSERT(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.tool.place.") + kLamp) == nullptr);
 		QAction* lamp = window.findChild<QAction*>(QStringLiteral("tool.place.") + kLamp);
 		TEST_ASSERT(lamp != nullptr && lamp->shortcut() == QKeySequence(Qt::Key_L));
+	}
+
+	// I-026: a '&' in a library or user text shows as it is, not as a mnemonic: the header of the category
+	// "Contactors & timers" (escaped "&&", no mnemonic key), and a sheet named "Power & Control" in its tab title.
+	TEST_FUNCTION(ampersandShownLiterally)
+	{
+		TEST_START;
+		using namespace ComponentBrowserTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		showBrowser(window);
+		const Definition* coil = window.session().context().libraries.front().definition(QUuid::fromString(kCoil));
+		TEST_ASSERT(coil != nullptr);
+		if (!coil)
+			return;
+		const QString category = localized(coil->categoryName, uiLanguage());	// "Contactors & timers" (DE "Schütze & Zeitrelais")
+		TEST_ASSERT_M(category.contains(QLatin1Char('&')), category.toStdString());
+		QToolButton* header = UnitTest::Gui::find<QToolButton>("componentBrowser.group.electrical.contactorsTimers.header");
+		TEST_ASSERT(header != nullptr);
+		if (!header)
+			return;
+		TEST_COMPARE(header->text(), mnemonicSafe(category));
+		TEST_COMPARE(plainText(header->text()), category);
+		TEST_ASSERT(QKeySequence::mnemonic(header->text()).isEmpty());	// no Alt+T: the '&' is shown
+
+		// A tab title: the sheet's name with its '&'.
+		window.session().setThreaded(false);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		QApplication::processEvents();
+		const Project& project = window.session().context().project;
+		const Definition* root = project.definition(project.root);
+		TEST_ASSERT(root != nullptr && !root->sheets().empty());
+		if (!root || root->sheets().empty())
+			return;
+		const QString name = QStringLiteral("Power & Control");
+		TEST_ASSERT(window.session().run(QStringLiteral("sheet.rename"), { { "sheet", qulonglong(root->sheets().front().id()) }, { "name", name } }).ok);
+		QApplication::processEvents();
+		QTabWidget* tabs = window.centreArea().groupOf(&window.sheetView());
+		TEST_ASSERT(tabs != nullptr);
+		if (!tabs)
+			return;
+		const int index = tabs->indexOf(&window.sheetView());
+		TEST_COMPARE(tabs->tabText(index), mnemonicSafe(name));
+		TEST_ASSERT(QKeySequence::mnemonic(tabs->tabText(index)).isEmpty());
+		TEST_COMPARE(tabs->tabToolTip(index), name);
 	}
 };
 

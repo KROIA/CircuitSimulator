@@ -147,11 +147,12 @@ namespace DocScreenshotTestHelpers
 		}
 		for (QStatusBar* bar : window.findChildren<QStatusBar*>())
 			bar->clearMessage();
-		// No hover marker where the real mouse pointer happens to be (a Leave as if it went elsewhere).
+		// No hover mark of an earlier mouse move (a Leave as if the mouse went elsewhere; I-029). Through sendCrossing:
+		// the guard drops every other Leave.
 		for (SheetView* view : window.findChildren<SheetView*>())
 		{
 			QEvent leave(QEvent::Leave);
-			QApplication::sendEvent(view, &leave);
+			ForeignInputGuardTestHelpers::ForeignInputGuard::sendCrossing(*view, leave);
 		}
 		settle();
 	}
@@ -188,6 +189,44 @@ namespace DocScreenshotTestHelpers
 		settle();
 		return window.size() == size;
 	}
+
+	// The built-in examples (:/examples/*.csim, the files of core/resources/examples) copied into the data folder's
+	// Examples folder (AppFolders::examplesDirectory(), in the temporary data folder of GuiTests/main.cpp) while it
+	// lives, so File > Open Example lists them by their root block names, as an installed or portable app does. The
+	// copies, and the folder when it made it, are removed again; files that were there before are left alone.
+	class InstalledExamples
+	{
+	public:
+		InstalledExamples()
+		{
+			const QDir folder(AppFolders::examplesDirectory());
+			m_madeFolder = !folder.exists();
+			if (!QDir().mkpath(folder.path()))
+				return;
+			for (const QString& name : QDir(QStringLiteral(":/examples")).entryList({ QStringLiteral("*.csim") }, QDir::Files))
+			{
+				const QString target = folder.filePath(name);
+				if (QFile::exists(target) || !QFile::copy(QStringLiteral(":/examples/") + name, target))
+					continue;
+				QFile::setPermissions(target, QFile::ReadOwner | QFile::WriteOwner);	// a resource copy is read-only
+				m_copied.append(target);
+			}
+		}
+		~InstalledExamples()
+		{
+			for (const QString& file : m_copied)
+				QFile::remove(file);
+			if (m_madeFolder)
+				QDir().rmdir(AppFolders::examplesDirectory());
+		}
+		InstalledExamples(const InstalledExamples&) = delete;
+		InstalledExamples& operator=(const InstalledExamples&) = delete;
+		int count() const { return int(m_copied.size()); }
+
+	private:
+		QStringList m_copied;
+		bool m_madeFolder = false;
+	};
 
 	inline QDockWidget* dock(MainWindow& window, const QString& name)
 	{
@@ -586,10 +625,14 @@ private:
 		TEST_ASSERT(saveWidget(dock(window, QStringLiteral("properties")), QStringLiteral("properties-panel")));
 	}
 
-	// file-open-example.png: the File tab with the Open Example menu dropped down over an empty new project.
+	// file-open-example.png: the File tab with the Open Example menu dropped down over an empty new project. The
+	// examples are installed into the data folder first, so the menu shows their root block names ("24 V DC
+	// self-holding circuit", ...) as the installed app does, not the built-in fallback names.
 	TEST_FUNCTION(fileOpenExample)
 	{
 		DOC_SHOT_START;
+		const InstalledExamples installed;
+		TEST_COMPARE(installed.count(), 4);
 		MainWindow window;
 		TEST_ASSERT(showWindow(window));
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
@@ -601,6 +644,11 @@ private:
 		TEST_ASSERT(button && menu && menu->actions().size() == 4);
 		if (!button || !menu)
 			return;
+		QStringList names;
+		for (QAction* action : menu->actions())
+			names.append(plainText(action->text()));
+		TEST_MESSAGE("examples: " + names.join(QStringLiteral(" | ")).toStdString());
+		TEST_ASSERT_M(names.contains(QStringLiteral("24 V DC self-holding circuit")), names.join(QStringLiteral(" | ")).toStdString());
 		const QImage image = withMenu(window, *menu, button->mapToGlobal(QPoint(0, button->height())), QStringLiteral("ribbon.tab.file"));
 		TEST_ASSERT(!menu->isVisible());
 		TEST_ASSERT(save(image, QStringLiteral("file-open-example")));

@@ -426,6 +426,15 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	void SelectTool::mouseLeave(SheetView& view)
+	{
+		if (!m_hover)
+			return;
+		m_hover.reset();
+		view.toolStateChanged();	// the cursor
+		view.update();
+	}
+
 	bool SelectTool::mouseMove(SheetView& view, QMouseEvent* event)
 	{
 		if (floating())

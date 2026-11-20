@@ -1,6 +1,7 @@
 // @file CentreArea.cpp
 // @brief CentreArea: tab groups (QTabWidget, document mode) in nested QSplitters, their tab menu and collapse.
 #include "ui/CentreArea.h"
+#include "ui/Translations.h"
 #include <QAction>
 #include <QMenu>
 #include <QSplitter>
@@ -99,7 +100,7 @@ namespace CircuitSimulator
 			m_root->addWidget(group);
 		}
 		++m_busy;
-		group->addTab(page, title);
+		group->addTab(page, mnemonicSafe(title));
 		--m_busy;
 		if (!m_current)
 			m_current = group;
@@ -147,7 +148,7 @@ namespace CircuitSimulator
 			inner->setSizes({ std::max(1, length / 2), std::max(1, length - length / 2) });
 		}
 		++m_busy;
-		added->addTab(page, title);
+		added->addTab(page, mnemonicSafe(title));
 		--m_busy;
 		m_current = added;
 		applyClosable(page);
@@ -266,7 +267,7 @@ namespace CircuitSimulator
 		if (QTabWidget* group = groupOf(page))
 		{
 			const int index = group->indexOf(page);
-			group->setTabText(index, title);
+			group->setTabText(index, mnemonicSafe(title));
 			group->setTabToolTip(index, title);
 		}
 	}

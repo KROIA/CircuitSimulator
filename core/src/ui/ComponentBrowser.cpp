@@ -38,7 +38,9 @@ namespace CircuitSimulator
 		constexpr int kSpacing = 2;		// between tiles
 		constexpr int kMargin = 4;		// around the content
 
-		const QString kBlockCategory = QStringLiteral("@blocks");
+		// Blocks share the category of the Port parts (the standard library's "blocks", named Blocks), so a library or
+		// project with both shows one Blocks header with the subcategories Ports and Blocks (I-029), not two.
+		const QString kBlockCategory = QStringLiteral("blocks");
 		const QString kOtherCategory = QStringLiteral("@other");
 
 		QString idText(const QUuid& id)
@@ -523,7 +525,7 @@ namespace CircuitSimulator
 		layout->setSpacing(0);
 		section->header = new QToolButton(section->widget);
 		section->header->setObjectName(name + QStringLiteral(".header"));
-		section->header->setText(title);
+		section->header->setText(mnemonicSafe(title));	// a category or library name may hold '&' (I-026)
 		section->header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 		section->header->setAutoRaise(true);
 		section->header->setCheckable(true);
@@ -1074,9 +1076,9 @@ namespace CircuitSimulator
 			action->setData(part ? idText(part->id()) : QString());
 			if (!part)
 				continue;
-			action->setText(localized(part->name, shown));
+			action->setText(mnemonicSafe(localized(part->name, shown)));
 			action->setIcon(PlaceTool::partIcon(*part, m_theme, PlaceTool::kThumbnailPixels, part->kind() == Definition::Kind::Block ? &context.project : nullptr));
-			action->setToolTip(tr("Place: %1").arg(action->text()));
+			action->setToolTip(tr("Place: %1").arg(localized(part->name, shown)));
 			action->setStatusTip(action->toolTip());
 		}
 	}

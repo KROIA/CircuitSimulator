@@ -267,7 +267,7 @@ namespace CircuitSimulator
 		return pages;
 	}
 
-	void paintReportPage(QPainter& painter, const Project& project, const DocumentPage& page, const QString& language)
+	void paintReportPage(QPainter& painter, const Project& project, const DocumentPage& page, const QString& language, int pageNumber, int pageCount)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
 		if (!page.report)
@@ -276,20 +276,24 @@ namespace CircuitSimulator
 		const Theme& theme = Theme::get(Theme::Kind::Print);
 		painter.save();
 
-		// Frame and title block: drawn by SheetRenderer for a stand-in block with one empty sheet per report page, named
-		// after the report, so the title block shows the project's fields, the report's name and "n / m" of its pages.
+		// Frame and title block: drawn by SheetRenderer for a stand-in block with one empty sheet per page, named after
+		// the report, so the title block shows the project's fields, the report's name and "n / m": the page in the
+		// document when its number is known (as the footer, I-028), else the page of the report.
 		{
+			const bool inDocument = pageCount > 0 && pageNumber >= 1 && pageNumber <= pageCount;
+			const int sheets = inDocument ? pageCount : layout.pageCount();
+			const int shownIndex = inDocument ? pageNumber - 1 : page.reportPage;
 			Project paper;
 			paper.properties = project.properties;
 			paper.settings = project.settings;
 			// A fixed id per report, so SheetRenderer's title block cache finds it again on the next page.
 			Definition block(Definition::Kind::Block, QUuid::createUuidV5(QUuid(), QStringLiteral("report:") + layout.name));
 			Id shown = 0;
-			for (int k = 0; k < layout.pageCount(); ++k)
+			for (int k = 0; k < sheets; ++k)
 			{
 				const Id sheet = block.addSheet(layout.name);
 				block.sheet(sheet)->format = layout.format;
-				if (k == page.reportPage)
+				if (k == shownIndex)
 					shown = sheet;
 			}
 			paper.root = block.id();

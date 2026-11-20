@@ -14,7 +14,8 @@ namespace CircuitSimulator
 	class SheetView;
 
 	// Fields from left to right, by object name:
-	//   statusBar.hint      the active tool's hint (SheetView::statusHintChanged); temporary messages cover it
+	//   statusBar.hint      the active tool's hint (SheetView::statusHintChanged); hidden while a temporary message
+	//                       (showMessage, a hovered button's status tip) shows, also one shown before the window (I-027)
 	//   statusBar.position  the cursor in grid units, "x, y" (SheetView::cursorGridPositionChanged)
 	//   statusBar.zoom      "150 %" (SheetView::zoomChanged)
 	//   statusBar.mode      Edit / Simulation / Simulation (paused)

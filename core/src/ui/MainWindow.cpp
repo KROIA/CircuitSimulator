@@ -1457,7 +1457,7 @@ namespace CircuitSimulator
 		}
 		// Another page (an editor) has one view: it moves into the new group.
 		QTabWidget* group = m_centre->groupOf(page);
-		const QString title = group ? group->tabText(group->indexOf(page)) : QString();
+		const QString title = group ? plainText(group->tabText(group->indexOf(page))) : QString();
 		m_centre->splitPage(page, title, group, orientation);
 		m_centre->showPage(page);
 		updateTabs();

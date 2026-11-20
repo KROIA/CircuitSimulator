@@ -8,6 +8,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "tests/ExampleHelpers.h"
 #include <QAction>
 #include <QApplication>
 #include <QImage>
@@ -119,6 +120,7 @@ public:
 		ADD_TEST(TST_selectTool::contextMenuItems);
 		ADD_TEST(TST_selectTool::dragPreviewShowsTheResult);
 		ADD_TEST(TST_selectTool::dragWireCorner);
+		ADD_TEST(TST_selectTool::noHoverMarkAfterOpening);
 	}
 
 private:
@@ -511,6 +513,19 @@ private:
 		const std::optional<WireVertexHit> hovered = tool->hoveredVertex();
 		TEST_ASSERT(isCorner(hovered, QPoint(38, 2), *root(window)));
 		TEST_ASSERT(view.grab().toImage() != plain);
+		// I-029: the mark goes when the mouse leaves the view (no stale hover square at a junction); it comes back on
+		// the next move over the corner.
+		QEvent leave(QEvent::Leave);
+		ForeignInputGuardTestHelpers::ForeignInputGuard::sendCrossing(view, leave);
+		TEST_ASSERT(!tool->hoveredVertex().has_value());
+		mouse(view, QEvent::MouseMove, corner + QPointF(2, -1), Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(isCorner(tool->hoveredVertex(), QPoint(38, 2), *root(window)));
+		// A fit without the mouse over the view drops it too (the same zoom again, so `corner` stays).
+		view.fit();
+		TEST_ASSERT(!tool->hoveredVertex().has_value());
+		TEST_ASSERT(view.toViewport(QPointF(38, 2)) == corner);
+		mouse(view, QEvent::MouseMove, corner + QPointF(2, -1), Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(isCorner(tool->hoveredVertex(), QPoint(38, 2), *root(window)));
 
 		// Drag the corner to (40, 4): both segments keep their direction, their far ends get a bend.
 		const std::vector<std::vector<QPoint>> expected{ { { 34, 2 }, { 34, 4 } }, { { 34, 4 }, { 40, 4 } }, { { 40, 4 }, { 40, 6 } }, { { 40, 6 }, { 38, 6 } } };
@@ -552,6 +567,44 @@ private:
 		{
 			mouse(view, QEvent::MouseMove, *pinEnd, Qt::NoButton, Qt::NoButton);
 			TEST_ASSERT(!tool->hoveredVertex().has_value());
+		}
+	}
+
+	// I-029: an opened project shows no hover mark on any sheet. The select tool, set on a view not laid out yet, takes
+	// the keyboard cursor's move at a tiny zoom, where a vertex is in reach; the fit at the view's size drops that mark.
+	TEST_FUNCTION(noHoverMarkAfterOpening)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		window.session().setThreaded(false);
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta-doc")));
+		const Project& project = window.session().context().project;
+		const Definition* root = project.definition(project.root);
+		TEST_ASSERT(root != nullptr && root->sheets().size() == 3);
+		if (!root)
+			return;
+		std::vector<Id> sheets;
+		for (const Sheet& sheet : root->sheets())
+			sheets.push_back(sheet.id());
+		for (Id sheet : sheets)
+		{
+			SheetView* view = window.showLocation(project.root, sheet);
+			TEST_ASSERT(view != nullptr);
+			if (!view)
+				continue;
+			TEST_ASSERT(UnitTest::Gui::waitFor([&window, view, sheet]() {
+				QApplication::processEvents();
+				return &window.sheetView() == view && view->sheet() == sheet && view->width() > 100;
+			}, 5000));
+			view->fit();
+			QApplication::processEvents();
+			const SelectTool* tool = dynamic_cast<const SelectTool*>(&view->tool());
+			TEST_ASSERT(tool != nullptr);
+			TEST_ASSERT_M(tool && !tool->hoveredVertex().has_value(), QStringLiteral("hover mark on sheet %1").arg(sheet).toStdString());
 		}
 	}
 };

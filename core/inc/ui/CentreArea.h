@@ -30,6 +30,8 @@ namespace CircuitSimulator
 		explicit CentreArea(QWidget* parent = nullptr);
 		~CentreArea() override;
 
+		// Titles are plain texts: a tab shows a '&' of a block or sheet name as it is (escaped, I-026), so tabText() holds
+		// "&&" for it (plainText() gives the title back).
 		// Adds `page` as the last tab of `group` (null: the current group). It becomes the group's current tab only when
 		// the group was empty.
 		void addPage(QWidget* page, const QString& title, QTabWidget* group = nullptr);

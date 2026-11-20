@@ -109,6 +109,8 @@ namespace CircuitSimulator
 		bool mouseMove(SheetView& view, QMouseEvent* event) override;
 		bool mouseRelease(SheetView& view, QMouseEvent* event) override;
 		bool mouseDoubleClick(SheetView& view, QMouseEvent* event) override;
+		// The hovered vertex's mark goes when the mouse leaves the view or the view is fitted without it (I-029).
+		void mouseLeave(SheetView& view) override;
 		bool keyPress(SheetView& view, QKeyEvent* event) override;
 		bool shortcutOverride(SheetView& view, QKeyEvent* event) override;
 		void paintOverlay(const SheetView& view, QPainter& painter) const override;

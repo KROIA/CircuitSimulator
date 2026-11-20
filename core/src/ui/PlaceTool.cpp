@@ -355,14 +355,14 @@ namespace CircuitSimulator
 		for (const Definition* part : parts)
 		{
 			const QString id = part->id().toString(QUuid::WithoutBraces);
-			QAction* action = new QAction(partIcon(*part, theme), localized(part->name, shown), parent);
+			QAction* action = new QAction(partIcon(*part, theme), mnemonicSafe(localized(part->name, shown)), parent);
 			action->setObjectName(QStringLiteral("tool.place.") + id);
 			action->setShortcut(settings.partShortcut(part->id()));
 			QObject::connect(&settings, &AppSettingsStore::partShortcutChanged, action, [action, partId = part->id()](const QUuid& changed, const QKeySequence& sequence) {
 				if (changed == partId)
 					action->setShortcut(sequence);
 			});
-			action->setToolTip(QCoreApplication::translate("CircuitSimulator::PlaceTool", "Place: %1").arg(action->text()));
+			action->setToolTip(QCoreApplication::translate("CircuitSimulator::PlaceTool", "Place: %1").arg(localized(part->name, shown)));
 			action->setStatusTip(action->toolTip());
 			QObject::connect(action, &QAction::triggered, &hub, [&hub, id]() { hub.run(QStringLiteral("tool.place"), { { "definition", id } }); });
 			if (place)

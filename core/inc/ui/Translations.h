@@ -28,4 +28,16 @@ namespace CircuitSimulator
 	// language of the default locale (QLocale()) when it is German, else "en". Library texts are shown in it, with
 	// "en" as the fallback (localized()).
 	CIRCUIT_SIMULATOR_API QString uiLanguage();
+
+	// `text` with every '&' doubled (I-026): for a user's or a library's text (a name, a category) in a widget that
+	// takes '&' as a mnemonic (buttons, tool buttons, menu and action texts, tab titles, group boxes, a QLabel with a
+	// buddy, as QFormLayout::addRow(text, field) makes), so "Contactors & timers" shows its '&'. plainText() undoes it.
+	inline QString mnemonicSafe(QString text)
+	{
+		return text.replace(QLatin1Char('&'), QStringLiteral("&&"));
+	}
+	inline QString plainText(QString mnemonicText)
+	{
+		return mnemonicText.replace(QStringLiteral("&&"), QStringLiteral("&"));
+	}
 }

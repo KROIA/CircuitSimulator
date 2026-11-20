@@ -49,7 +49,7 @@ namespace TranslationsGuiTestHelpers
 	inline bool treeHas(MainWindow& window, const QString& text)
 	{
 		for (QToolButton* header : window.componentBrowser().findChildren<QToolButton*>())
-			if (header->objectName().endsWith(QLatin1String(".header")) && header->text() == text)
+			if (header->objectName().endsWith(QLatin1String(".header")) && header->text() == mnemonicSafe(text))	// '&' shown as it is (I-026)
 				return true;
 		return false;
 	}

@@ -157,7 +157,7 @@ namespace CircuitSimulator
 		painter.fillRect(paper, theme.bg);
 		const Definition* block = blockOf(project, page.block);
 		if (page.report)
-			paintReportPage(painter, project, page, language);
+			paintReportPage(painter, project, page, language, pageNumber, pageCount);
 		else if (block && page.sheet != 0 && !page.area.isEmpty())
 		{
 			painter.save();

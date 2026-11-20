@@ -717,7 +717,7 @@ namespace CircuitSimulator
 			});
 			layout->addWidget(field, 1);
 			layout->addWidget(remove);
-			form->addRow(key, row);
+			form->addRow(mnemonicSafe(key), row);
 			addEditor(field);
 			addEditor(remove);
 		}
@@ -1007,7 +1007,7 @@ namespace CircuitSimulator
 						edit(QStringLiteral("edit.setTerminal"),
 											  { { "instance", qulonglong(ref.instance) }, { "pin", qulonglong(ref.pin) }, { "designation", text } });
 				});
-				form->addRow(pin.name, terminal);
+				form->addRow(mnemonicSafe(pin.name), terminal);
 				addEditor(terminal);
 			}
 		}
@@ -1028,7 +1028,7 @@ namespace CircuitSimulator
 					for (const PinDecl& pin : pinsOf(project, *part))
 						if (const QString text = block.terminal(project, { other->id(), pin.id() }); !text.isEmpty())
 							terminals.append(text);
-				QPushButton* chip = new QPushButton(terminals.isEmpty() ? QStringLiteral("#%1").arg(other->id()) : terminals.join(QLatin1Char('-')), chips);
+				QPushButton* chip = new QPushButton(mnemonicSafe(terminals.isEmpty() ? QStringLiteral("#%1").arg(other->id()) : terminals.join(QLatin1Char('-'))), chips);
 				chip->setObjectName(QStringLiteral("properties.linked.%1").arg(other->id()));
 				if (const Definition* part = project.definition(other->definition))
 					chip->setToolTip(localized(part->name, lang));
@@ -1417,7 +1417,7 @@ namespace CircuitSimulator
 		const QString label = localized(parameter.label, lang);
 		if (!problem)
 		{
-			form->addRow(label.isEmpty() ? parameter.key : label, editor);
+			form->addRow(mnemonicSafe(label.isEmpty() ? parameter.key : label), editor);
 			return;
 		}
 		QWidget* field = new QWidget(parent);
@@ -1430,7 +1430,7 @@ namespace CircuitSimulator
 			top->addWidget(resolved);
 		rows->addLayout(top);
 		rows->addWidget(problem);
-		form->addRow(label.isEmpty() ? parameter.key : label, field);
+		form->addRow(mnemonicSafe(label.isEmpty() ? parameter.key : label), field);
 	}
 
 	void PropertiesPanel::addOrphanRows(QFormLayout* form, const Definition& definition, const Instance& instance)
@@ -1459,7 +1459,7 @@ namespace CircuitSimulator
 			});
 			layout->addWidget(shown, 1);
 			layout->addWidget(remove);
-			form->addRow(key, row);
+			form->addRow(mnemonicSafe(key), row);
 			addEditor(remove);
 		}
 	}
@@ -1502,7 +1502,7 @@ namespace CircuitSimulator
 				form->addRow(sectionLabel(tr("Actions"), parent));
 			header = true;
 			const QString label = localized(action.label, lang);
-			form->addRow(label.isEmpty() ? action.key : label, actionEditor(parent, block, ids, action.key, mixed ? ActionBinding() : *binding, mixed, overridden));
+			form->addRow(mnemonicSafe(label.isEmpty() ? action.key : label), actionEditor(parent, block, ids, action.key, mixed ? ActionBinding() : *binding, mixed, overridden));
 		}
 	}
 
@@ -1769,7 +1769,7 @@ namespace CircuitSimulator
 		const auto addEntry = [&](SignalRef ref, const QString& name, const QString& label, bool potential) {
 			QLabel* value = new QLabel(parent);
 			value->setObjectName(name);
-			form->addRow(label, value);
+			form->addRow(mnemonicSafe(label), value);	// a signal or pin name (I-026)
 			ref.path = m_live->path;
 			m_live->entries.push_back({ ref, value, potential });
 		};

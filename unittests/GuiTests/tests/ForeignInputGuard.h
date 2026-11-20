@@ -16,8 +16,8 @@ namespace ForeignInputGuardTestHelpers
 	// While it lives, the application drops the input that does not come from the test:
 	// - mouse, wheel and hover events from the window system (spontaneous): the real mouse over a test window moves the
 	//   keyboard cursor, the session's cursor and hover marks;
-	// - Enter and Leave (the test sends none): a window shown on top or the real mouse crossing the view moves the
-	//   session's cursor to the middle of the view;
+	// - Enter and Leave (except one the test sends through sendCrossing): a window shown on top or the real mouse
+	//   crossing the view moves the session's cursor to the middle of the view;
 	// - focus changes because the window lost or got the activation (another program's window, a click elsewhere): a
 	//   line edit that loses the focus commits what is typed so far;
 	// - key and input-method events from the window system (I-020): a test window shown while the user types in another
@@ -56,6 +56,14 @@ namespace ForeignInputGuardTestHelpers
 		ForeignInputGuard(const ForeignInputGuard&) = delete;
 		ForeignInputGuard& operator=(const ForeignInputGuard&) = delete;
 
+		// Sends an Enter or Leave of the test to `receiver`; the guard drops all others (I-029).
+		static void sendCrossing(QObject& receiver, QEvent& event)
+		{
+			++s_passCrossing;
+			QApplication::sendEvent(&receiver, &event);
+			--s_passCrossing;
+		}
+
 		bool eventFilter(QObject* watched, QEvent* event) override
 		{
 			switch (event->type())
@@ -74,7 +82,9 @@ namespace ForeignInputGuardTestHelpers
 				break;
 			case QEvent::Enter:
 			case QEvent::Leave:
-				return true;
+				if (s_passCrossing == 0)
+					return true;
+				break;
 			case QEvent::KeyPress:
 			case QEvent::KeyRelease:
 			case QEvent::ShortcutOverride:
@@ -95,6 +105,7 @@ namespace ForeignInputGuardTestHelpers
 
 	private:
 		static inline int s_passKeys = 0;
+		static inline int s_passCrossing = 0;
 	};
 
 	// Shows `window` and waits until the platform has exposed it (I-020): UnitTest::Gui::showAndWait returns once the

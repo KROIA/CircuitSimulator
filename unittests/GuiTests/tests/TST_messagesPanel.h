@@ -12,7 +12,10 @@
 #include <QDockWidget>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QApplication>
 #include <QLabel>
+#include <QStatusBar>
+#include <QStatusTipEvent>
 #include <QTableWidget>
 #include <QToolButton>
 #include <filesystem>
@@ -60,6 +63,7 @@ public:
 		: Test("TST_messagesPanel")
 	{
 		ADD_TEST(TST_messagesPanel::statusBarFields);
+		ADD_TEST(TST_messagesPanel::temporaryMessageHidesHint);
 		ADD_TEST(TST_messagesPanel::unboundContactJumps);
 		ADD_TEST(TST_messagesPanel::danglingWireNamesNetAndPulses);
 		ADD_TEST(TST_messagesPanel::shortCircuitShowsErrorState);
@@ -100,6 +104,44 @@ private:
 		QLabel* hint = UnitTest::Gui::find<QLabel>("statusBar.hint");
 		window.status().setToolHint(QStringLiteral("hint text"));
 		TEST_COMPARE(hint->text(), QStringLiteral("hint text"));
+	}
+
+	// I-027: a temporary message and the tool hint never show together: the hint hides while a message shows (also
+	// one shown before the window, as the start message is, and a hovered button's status tip) and comes back when the
+	// message is cleared.
+	TEST_FUNCTION(temporaryMessageHidesHint)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+
+		MainWindow window;
+		QStatusBar* bar = window.statusBar();
+		bar->showMessage(QStringLiteral("before the window shows"));	// the window is not visible yet
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		QLabel* hint = UnitTest::Gui::find<QLabel>("statusBar.hint");
+		TEST_ASSERT(hint != nullptr);
+		if (!hint)
+			return;
+		window.status().setToolHint(QStringLiteral("hint text"));
+		TEST_ASSERT(!bar->currentMessage().isEmpty());
+		TEST_ASSERT(!hint->isVisible());
+		bar->clearMessage();
+		TEST_ASSERT(hint->isVisible());
+		TEST_COMPARE(hint->text(), QStringLiteral("hint text"));
+
+		// While shown: showMessage hides it, and so does a status tip (QMainWindow shows it as a temporary message).
+		bar->showMessage(QStringLiteral("message"));
+		TEST_ASSERT(!hint->isVisible());
+		bar->clearMessage();
+		TEST_ASSERT(hint->isVisible());
+		QStatusTipEvent tip(QStringLiteral("status tip of a button"));
+		QApplication::sendEvent(&window, &tip);
+		TEST_COMPARE(bar->currentMessage(), QStringLiteral("status tip of a button"));
+		TEST_ASSERT(!hint->isVisible());
+		QStatusTipEvent leave{ QString() };
+		QApplication::sendEvent(&window, &leave);
+		TEST_ASSERT(bar->currentMessage().isEmpty());
+		TEST_ASSERT(hint->isVisible());
 	}
 
 	// An unbound contact gives an ERC row; activating it selects the contact and brings it into view (T-135).
