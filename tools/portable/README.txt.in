@@ -43,3 +43,7 @@ recentFiles.json), the autosaves (autosave\), the logs (logs\) and crash
 reports (crashes\). Without the file "portable" the program uses the user
 folders (%LOCALAPPDATA% and %APPDATA%) instead. The program sends nothing
 over the network (no telemetry).
+
+The folder Data\ is the data folder: the Open and Save dialogs start there,
+and File > Open Example lists the projects in Data\Examples\. Settings,
+group General, can choose another data folder.

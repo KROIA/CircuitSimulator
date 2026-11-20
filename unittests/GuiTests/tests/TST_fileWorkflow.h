@@ -8,6 +8,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "tests/ExampleHelpers.h"
 #include <QAction>
 #include <QDir>
 #include <QFile>
@@ -295,8 +296,7 @@ private:
 		TEST_ASSERT(dir.isValid());
 		MainWindow window;
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
-		TEST_ASSERT(selectFileTab());
-		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.file.example.latch")));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));	// File > Open Example (T-146)
 		TEST_ASSERT(!window.session().context().project.root.isNull());
 		TEST_ASSERT(window.session().context().path.isEmpty());
 		TEST_ASSERT(window.files().lockedFile().isEmpty());

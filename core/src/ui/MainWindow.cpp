@@ -294,7 +294,7 @@ namespace CircuitSimulator
 				showMessages();	// compile errors keep the project in edit mode (D1)
 		});
 		updateMode();
-		statusBar()->showMessage(tr("Open a project, or an example from the File tab."), kMessageTimeout);
+		statusBar()->showMessage(tr("Open a project, or an example through File > Open Example."), kMessageTimeout);
 
 		// Keyboard-only operation: Tab leaves the panels' item views (F6 and Tab move between panes).
 		for (const auto& [name, dock] : m_panels)
@@ -824,25 +824,6 @@ namespace CircuitSimulator
 		for (const PlaceTool::PartAction& part : m_partActions)
 			addAction(part.action);
 		m_library->setPartActions(m_partActions);
-
-		// The examples are not commands; they open as untitled copies (FileWorkflow).
-		const QIcon example = ActionHub::iconFor(iconPath("file.example"));
-		m_latch = new QAction(example, tr("Latch"), this);
-		m_latch->setObjectName("file.example.latch");
-		m_latch->setToolTip(tr("Open the example: self-holding circuit with a delayed lamp"));
-		connect(m_latch, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/latch.csim")); });
-		m_starDelta = new QAction(example, tr("Star-delta"), this);
-		m_starDelta->setObjectName("file.example.stardelta");
-		m_starDelta->setToolTip(tr("Open the example: star-delta starter"));
-		connect(m_starDelta, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/stardelta.csim")); });
-		m_starDeltaDoc = new QAction(example, tr("Star-delta (documentation)"), this);
-		m_starDeltaDoc->setObjectName("file.example.stardeltaDoc");
-		m_starDeltaDoc->setToolTip(tr("Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM"));
-		connect(m_starDeltaDoc, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/stardelta-doc.csim")); });
-		m_nested = new QAction(example, tr("Nested blocks"), this);
-		m_nested->setObjectName("file.example.nested");
-		m_nested->setToolTip(tr("Open the example: two delayed lights from one nested block with different delays"));
-		connect(m_nested, &QAction::triggered, this, [this]() { openProject(QStringLiteral(":/examples/nested.csim")); });
 	}
 
 	void MainWindow::createRibbon()
@@ -864,15 +845,16 @@ namespace CircuitSimulator
 		RibbonButton* recent = new RibbonButton(m_files->recentAction(), project);
 		recent->setObjectName(QStringLiteral("ribbon.") + m_files->recentAction()->objectName());
 		recent->setPopupMode(QToolButton::InstantPopup);
+		// Open Example (T-146): the examples of the data folder, else the built-in ones (FileWorkflow).
+		RibbonButton* example = new RibbonButton(m_files->exampleAction(), project);
+		example->setObjectName(QStringLiteral("ribbon.") + m_files->exampleAction()->objectName());
+		example->setPopupMode(QToolButton::InstantPopup);
 		addButtons(project, { "file.save", "file.saveAs", "file.close" });
 		// Output (06 section 2; T-110, T-120): Print, the Export and Export Reports dialogs, and the quick exports with
 		// only a save prompt.
 		new ExportTools(*m_hub, this);
 		addButtons(new RibbonButtonGroup(tr("Output"), file),
 				   { "file.print", "dialog.export", "dialog.exportReports", "file.exportPdf", "file.exportSvg", "file.exportPng" });
-		RibbonButtonGroup* examples = new RibbonButtonGroup(tr("Examples"), file);
-		for (QAction* example : { m_latch, m_starDelta, m_starDeltaDoc, m_nested })
-			(new RibbonButton(example, examples))->setObjectName(QStringLiteral("ribbon.") + example->objectName());
 		addButtons(new RibbonButtonGroup(tr("Settings"), file), { "dialog.projectProperties", "dialog.projectSettings", "dialog.settings" });
 		addButtons(new RibbonButtonGroup(tr("Help"), file), { "help.about" });
 
@@ -1190,11 +1172,7 @@ namespace CircuitSimulator
 				view->setTool(m_operateTool.get());
 			else if (&view->tool() == m_operateTool.get())
 				view->setTool(m_selectTool.get());
-		const bool canOpen = m_session->isEnabled(QStringLiteral("file.open"));
-		m_latch->setEnabled(canOpen);
-		m_starDelta->setEnabled(canOpen);
-		m_starDeltaDoc->setEnabled(canOpen);
-		m_nested->setEnabled(canOpen);
+		m_files->exampleAction()->setEnabled(m_session->isEnabled(QStringLiteral("file.open")));
 		m_ribbon->setTabVisible(m_homeTab, !simulating);
 		m_ribbon->setTabVisible(m_insertTab, !simulating);
 		if (simulating)

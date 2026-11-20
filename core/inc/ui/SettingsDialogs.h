@@ -34,6 +34,8 @@ namespace CircuitSimulator
 	// field "settings.mouseButton.<command id>": click into it and press a mouse button other than the left, right and
 	// middle one; it shows the button's readable name ("Back button"). Its clear button or Delete / Backspace empties
 	// it; other keys and pasting do nothing.
+	// Group General (T-147): the data folder field "settings.dataFolder" (empty = the default, shown as its placeholder;
+	// AppFolders::userDataDirectory) with a Browse button "settings.dataFolder.browse".
 	class CIRCUIT_SIMULATOR_API SettingsDialog : public QDialog
 	{
 		Q_OBJECT
@@ -51,6 +53,9 @@ namespace CircuitSimulator
 		// reset replaces it.
 		void watchRow(QObject* row);
 		void makeCaptureField(QObject* field, const QString& command);
+		// The data folder row (T-147): a Browse button; the field's placeholder is the default folder.
+		void makeDataFolderRow(QWidget* row);
+		void makeDataFolderField(QObject* field);
 		bool captureEvent(QObject* field, QEvent* event);
 
 		AppSettings::UI::UI_AppSettingsEditor* m_editor = nullptr;

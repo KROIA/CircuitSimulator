@@ -4,7 +4,7 @@ A **block** is a piece of circuit with its own sheets, packed into one symbol. Y
 
 Example: a "Delayed light" block holds a timer relay, a contact and a lamp. You place it twice, as A1 and A2, and give each instance its own delay.
 
-To see blocks in action, open **File → Examples → Nested blocks**: two delayed lights, each a block with a nested timer stage.
+To see blocks in action, open **File → Open Example → Nested blocks**: two delayed lights, each a block with a nested timer stage.
 
 The top level of a project is the **root**. It is listed as "Root" when it has no name of its own.
 

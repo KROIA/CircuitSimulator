@@ -8,6 +8,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "tests/ExampleHelpers.h"
 #include <QApplication>
 #include <QLabel>
 #include <QMouseEvent>
@@ -81,16 +82,15 @@ private:
 
 		MainWindow window;
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
-		for (const char* name : { "ribbon.file.open", "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.file.example.nested", "ribbon.sim.start", "ribbon.sim.stop", "ribbon.sim.pause" })
+		for (const char* name : { "ribbon.file.open", "ribbon.file.openExample", "ribbon.sim.start", "ribbon.sim.stop", "ribbon.sim.pause" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(name) != nullptr, std::string("ribbon button ") + name);
 		QToolButton* start = UnitTest::Gui::find<QToolButton>("ribbon.sim.start");
 		TEST_ASSERT(!start->isEnabled());	// nothing open yet
 		QLabel* mode = UnitTest::Gui::find<QLabel>("statusBar.mode");
 		TEST_ASSERT(mode && !mode->text().isEmpty());
 
-		// The example button opens the example; the title shows the project's name.
-		TEST_ASSERT(selectRibbonTab("ribbon.tab.file"));
-		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.file.example.stardelta")));
+		// File > Open Example opens the example; the title shows the project's name.
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta")));
 		const Definition* root = window.session().context().project.definition(window.session().context().project.root);
 		TEST_ASSERT(root);
 		const QString title = window.windowTitle();

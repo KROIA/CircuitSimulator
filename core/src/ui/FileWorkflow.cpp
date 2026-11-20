@@ -2,6 +2,7 @@
 // @brief FileWorkflow: save prompt, lock file, untitled examples, recent files, the window title, autosave,
 // recovery and the older-format questions (T-101).
 #include "ui/FileWorkflow.h"
+#include "file/AppFolders.h"
 #include "file/Autosave.h"
 #include "file/ProjectFile.h"
 #include "file/ProjectLock.h"
@@ -14,13 +15,13 @@
 #include <QFileDialog>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QStandardPaths>
 #include <QStatusBar>
 #include <QTimer>
 #include <algorithm>
@@ -31,6 +32,7 @@ namespace CircuitSimulator
 	{
 		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
 		constexpr int kMsPerMinute = 60 * 1000;
+		constexpr qint64 kMaxExampleNameRead = 16 * 1024 * 1024;	// larger example files are listed by their file name
 
 		bool isResource(const QString& path)
 		{
@@ -45,6 +47,45 @@ namespace CircuitSimulator
 		bool sameFile(const QString& a, const QString& b)
 		{
 			return absolute(a).compare(absolute(b), Qt::CaseInsensitive) == 0;
+		}
+
+		// The text of a localized name (an object language -> text, or a plain string) in the interface language, else
+		// English, else any.
+		QString localizedName(const QJsonValue& name)
+		{
+			if (name.isString())
+				return name.toString().trimmed();
+			const QJsonObject texts = name.toObject();
+			for (const QString& language : { uiLanguage(), QStringLiteral("en") })
+				if (!texts.value(language).toString().trimmed().isEmpty())
+					return texts.value(language).toString().trimmed();
+			for (const QJsonValue& text : texts)
+				if (!text.toString().trimmed().isEmpty())
+					return text.toString().trimmed();
+			return QString();
+		}
+
+		// The menu text of an example file (T-146): its root block's name, else the project's title, else the base name.
+		QString exampleName(const QFileInfo& file)
+		{
+			QFile in(file.absoluteFilePath());
+			if (file.size() <= kMaxExampleNameRead && in.open(QIODevice::ReadOnly))
+			{
+				const QJsonObject project = QJsonDocument::fromJson(in.readAll()).object();
+				const QString root = project.value(QStringLiteral("root")).toString();
+				for (const QJsonValue& definition : project.value(QStringLiteral("definitions")).toArray())
+					if (!root.isEmpty() && definition.toObject().value(QStringLiteral("id")).toString() == root)
+					{
+						const QString name = localizedName(definition.toObject().value(QStringLiteral("name")));
+						if (!name.isEmpty())
+							return name;
+						break;
+					}
+				const QString title = project.value(QStringLiteral("properties")).toObject().value(QStringLiteral("title")).toString().trimmed();
+				if (!title.isEmpty())
+					return title;
+			}
+			return file.completeBaseName();
 		}
 
 		// To the log file of the app (Logger; its file receiver is set up by the app).
@@ -88,11 +129,23 @@ namespace CircuitSimulator
 		m_recentAction->setMenu(m_recentMenu);
 		fillRecentMenu();
 
+		// Open Example (T-146) is not a command either: the menu lists the examples each time it is about to show.
+		m_exampleMenu = new QMenu(&m_window);
+		m_exampleMenu->setObjectName("menu.file.openExample");
+		m_exampleMenu->setToolTipsVisible(true);
+		connect(m_exampleMenu, &QMenu::aboutToShow, this, &FileWorkflow::fillExampleMenu);
+		m_exampleAction = new QAction(ActionHub::iconFor(QStringLiteral(":/icons/commands/file.example.svg")), tr("Open Example"), this);
+		m_exampleAction->setObjectName("file.openExample");
+		m_exampleAction->setToolTip(tr("Open an example project as an untitled copy"));
+		m_exampleAction->setMenu(m_exampleMenu);
+		fillExampleMenu();
+
 		connect(&m_session, &ProjectSession::cleanChanged, this, &FileWorkflow::updateTitle);
 		connect(&m_session, &ProjectSession::documentChanged, this, &FileWorkflow::updateTitle);
 		connect(&m_session, &ProjectSession::commandFinished, this, [this]() {
 			updateTitle();
 			m_recentAction->setEnabled(m_session.isEnabled(QStringLiteral("file.open")));
+			m_exampleAction->setEnabled(m_session.isEnabled(QStringLiteral("file.open")));
 		});
 		m_window.installEventFilter(this);
 		updateTitle();
@@ -336,6 +389,33 @@ namespace CircuitSimulator
 										  : QFileDialog::getOpenFileName(&m_window, tr("Open Project"), startDirectory(),
 																		 tr("Circuit projects (*.csim);;All files (*)"));
 		return !path.isEmpty() && open(path);
+	}
+
+	bool FileWorkflow::openExample(const QString& path)
+	{
+		if (path.isEmpty() || !maySave())
+			return false;
+		return replace(QStringLiteral("file.open"), { { "path", isResource(path) ? path : absolute(path) }, { "untitled", true } }, nullptr, false);
+	}
+
+	std::vector<FileWorkflow::Example> FileWorkflow::builtInExamples()
+	{
+		return {
+			{ QStringLiteral(":/examples/latch.csim"), tr("Latch"), tr("Open the example: self-holding circuit with a delayed lamp") },
+			{ QStringLiteral(":/examples/stardelta.csim"), tr("Star-delta"), tr("Open the example: star-delta starter") },
+			{ QStringLiteral(":/examples/stardelta-doc.csim"), tr("Star-delta (documentation)"),
+			  tr("Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM") },
+			{ QStringLiteral(":/examples/nested.csim"), tr("Nested blocks"), tr("Open the example: two delayed lights from one nested block with different delays") },
+		};
+	}
+
+	std::vector<FileWorkflow::Example> FileWorkflow::examples(const QString& folder)
+	{
+		std::vector<Example> found;
+		if (!folder.isEmpty())
+			for (const QFileInfo& file : QDir(folder).entryInfoList({ QStringLiteral("*.csim") }, QDir::Files | QDir::Readable, QDir::Name | QDir::IgnoreCase))
+				found.push_back({ file.absoluteFilePath(), exampleName(file), QDir::toNativeSeparators(file.absoluteFilePath()) });
+		return found.empty() ? builtInExamples() : found;
 	}
 
 	bool FileWorkflow::save()
@@ -597,6 +677,27 @@ namespace CircuitSimulator
 			m_recentMenu->addAction(tr("No recent files"))->setEnabled(false);
 	}
 
+	void FileWorkflow::fillExampleMenu()
+	{
+		// Not clear(): like the recent files, an entry being triggered must not delete itself during its signal.
+		for (QAction* old : m_exampleMenu->actions())
+		{
+			m_exampleMenu->removeAction(old);
+			old->deleteLater();
+		}
+		const std::vector<Example> list = examples(AppFolders::examplesDirectory());
+		for (std::size_t i = 0; i < list.size(); ++i)
+		{
+			const Example& example = list[i];
+			QAction* action = m_exampleMenu->addAction(QString(example.text).replace(QLatin1Char('&'), QStringLiteral("&&")));
+			action->setObjectName(QStringLiteral("file.openExample.%1").arg(i));
+			action->setData(example.path);
+			action->setToolTip(example.toolTip);
+			const QString path = example.path;
+			connect(action, &QAction::triggered, this, [this, path]() { openExample(path); });
+		}
+	}
+
 	QString FileWorkflow::startDirectory() const
 	{
 		const QString path = m_session.context().path;
@@ -605,7 +706,7 @@ namespace CircuitSimulator
 		const QStringList files = AppSettingsStore::instance().recentFiles();
 		if (!files.isEmpty())
 			return QFileInfo(files.front()).absolutePath();
-		return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+		return AppFolders::userDataDirectory();
 	}
 
 	void FileWorkflow::updateTitle()

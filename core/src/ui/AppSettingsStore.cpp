@@ -243,6 +243,7 @@ namespace CircuitSimulator
 			}
 			general.add(undoLimit);
 			general.add(autosave);
+			general.add(dataFolder);
 			appearance.add(theme);
 			appearance.add(uiScale);
 			language.add(languageChoice);
@@ -262,6 +263,7 @@ namespace CircuitSimulator
 			name(libraryFolders, QStringLiteral("libraryFolders"));
 			name(undoLimit, QStringLiteral("undoLimit"));
 			name(autosave, QStringLiteral("autosaveMinutes"));
+			name(dataFolder, QStringLiteral("dataFolder"));
 			name(theme, QStringLiteral("theme"));
 			name(uiScale, QStringLiteral("uiScale"));
 			name(languageChoice, QStringLiteral("language"));
@@ -318,6 +320,7 @@ namespace CircuitSimulator
 
 		AS::Setting undoLimit{ AppSettingsStore::tr("Undo steps (0 = unlimited)"), AppSettingsStore::kDefaultUndoLimit };
 		AS::Setting autosave{ AppSettingsStore::tr("Autosave interval in minutes (0 = off)"), AppSettingsStore::kDefaultAutosaveMinutes };
+		AS::Setting dataFolder{ AppSettingsStore::tr("Data folder (projects and examples; empty = default)"), QString() };	// T-147
 		AS::Setting theme{ AppSettingsStore::tr("Theme"), selection(themeLabels(), 0) };
 		AS::Setting uiScale{ AppSettingsStore::tr("Interface scale (next start)"), selection(scaleLabels(), 0) };
 		AS::Setting languageChoice{ AppSettingsStore::tr("Language (next start)"),
@@ -406,6 +409,9 @@ namespace CircuitSimulator
 				return tr("The number of undo steps must be between 0 and %1.").arg(kMaxUndoLimit);
 			if (autosave < 0 || autosave > kMaxAutosaveMinutes)
 				return tr("The autosave interval must be between 0 and %1 minutes.").arg(kMaxAutosaveMinutes);
+			const QString folder = m->dataFolder.getValue().toString().trimmed();
+			if (!folder.isEmpty() && QDir::isRelativePath(QDir::fromNativeSeparators(folder)))
+				return tr("The data folder must be a full path, such as %1.").arg(QDir::toNativeSeparators(AppFolders::defaultUserDataDirectory()));
 			return QString();
 		});
 		m->shortcuts.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
@@ -416,6 +422,10 @@ namespace CircuitSimulator
 		watch(&m->autosave, [this]() { emit autosaveMinutesChanged(autosaveMinutes()); });
 		watch(&m->theme, [this]() { emit themeChanged(theme()); });
 		watch(&m->libraryFolders, [this]() { emit libraryFoldersChanged(libraryFolders()); });
+		watch(&m->dataFolder, [this]() {
+			AppFolders::setUserDataChoice(dataFolder());
+			emit dataFolderChanged(dataFolder());
+		});
 		load();
 	}
 
@@ -532,6 +542,8 @@ namespace CircuitSimulator
 		emit autosaveMinutesChanged(autosaveMinutes());
 		emit themeChanged(theme());
 		emit libraryFoldersChanged(libraryFolders());
+		AppFolders::setUserDataChoice(dataFolder());
+		emit dataFolderChanged(dataFolder());
 	}
 
 	bool AppSettingsStore::save()
@@ -547,6 +559,24 @@ namespace CircuitSimulator
 	int AppSettingsStore::autosaveMinutes() const
 	{
 		return qBound(0, m->autosave.getValue().toInt(), kMaxAutosaveMinutes);
+	}
+
+	QString AppSettingsStore::dataFolder() const
+	{
+		return m->dataFolder.getValue().toString().trimmed();
+	}
+
+	void AppSettingsStore::setDataFolder(const QString& folder)
+	{
+		if (folder.trimmed() == dataFolder())
+			return;
+		m->dataFolder.setValue(folder.trimmed());	// emits dataFolderChanged
+		save();
+	}
+
+	bool AppSettingsStore::isDataFolderSetting(const QObject* setting) const
+	{
+		return setting == &m->dataFolder;
 	}
 
 	QString AppSettingsStore::theme() const

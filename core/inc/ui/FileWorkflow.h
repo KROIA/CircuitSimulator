@@ -10,6 +10,7 @@
 #include <QUuid>
 #include <functional>
 #include <memory>
+#include <vector>
 
 class QAction;
 class QMainWindow;
@@ -29,6 +30,12 @@ namespace CircuitSimulator
 	//   project is not clean (message box "fileWorkflow.savePrompt"). Before that, the editor prompt (setEditorPrompt,
 	//   T-144: the symbol editors' unsaved changes) runs; when it returns false, the step is cancelled.
 	// - A resource path (":/examples/...") opens as an untitled copy: Save asks for a file.
+	// - Open Example (T-146): the action "file.openExample" carries the menu "menu.file.openExample", rebuilt each time
+	//   it is about to show from examples(): one entry "file.openExample.<n>" per example (its data is the path, its
+	//   tool tip the native path or the built-in example's description). An entry opens its file as an untitled copy
+	//   (openExample): no lock, no recent entry, and Save asks for a file, so the shipped file is never overwritten.
+	// - The open and save dialogs start in startDirectory(): the open project's folder; untitled or no project: the
+	//   folder of the most recent file; no recent file: the user data folder (AppFolders::userDataDirectory, T-147).
 	// - Opening a file locks it (`<file>.lock`, ProjectLock). A lock of another live process offers the file
 	//   read-only (message box "fileWorkflow.readOnlyPrompt"); a read-only project's Save asks for another file.
 	//   A stale lock is taken over. New, Close and closing the window remove the lock.
@@ -68,6 +75,13 @@ namespace CircuitSimulator
 			SaveAs,		// dialog.olderFormatSave: Save as...
 			Cancel
 		};
+		// An entry of the Open Example menu (T-146).
+		struct Example
+		{
+			QString path;		// a file, or a resource ":/examples/<name>.csim"
+			QString text;		// the menu text
+			QString toolTip;
+		};
 		// Returns the chosen file, or an empty string for cancel. `save`: a save dialog, else an open dialog.
 		using PathPrompt = std::function<QString(bool save, const QString& directory)>;
 
@@ -78,6 +92,8 @@ namespace CircuitSimulator
 		bool newProject();
 		bool open(const QString& path);
 		bool openWithDialog();
+		// Opens `path` (a file or a resource) as an untitled copy, after the save prompt.
+		bool openExample(const QString& path);
 		bool save();
 		bool saveAs();
 		bool saveAs(const QString& path);
@@ -99,6 +115,17 @@ namespace CircuitSimulator
 		QStringList recentFiles() const;
 		QAction* recentAction() const { return m_recentAction; }
 		QMenu* recentMenu() const { return m_recentMenu; }
+		QAction* exampleAction() const { return m_exampleAction; }
+		QMenu* exampleMenu() const { return m_exampleMenu; }
+		// The examples of `folder`: its *.csim files sorted by file name (case-insensitive). The text is the root block's
+		// name in the interface language, else the project's title, else the file's base name; the tool tip is the native
+		// path. When `folder` has none (or is missing), the built-in examples (:/examples/*.csim) with their names and
+		// descriptions.
+		static std::vector<Example> examples(const QString& folder);
+		// The built-in examples (resources), in menu order.
+		static std::vector<Example> builtInExamples();
+		// The folder the open and save dialogs start in (see above).
+		QString startDirectory() const;
 		// The file's name; untitled: the root block's name or "Untitled"; empty without a project.
 		QString documentName() const;
 		QString title() const;
@@ -145,7 +172,7 @@ namespace CircuitSimulator
 		void showError(const QString& what, const QString& command, const CommandResult& result);
 		void addRecent(const QString& path);
 		void fillRecentMenu();
-		QString startDirectory() const;
+		void fillExampleMenu();
 		void updateTitle();
 		void status(const QString& message);
 
@@ -156,6 +183,8 @@ namespace CircuitSimulator
 		bool m_readOnly = false;
 		QAction* m_recentAction = nullptr;
 		QMenu* m_recentMenu = nullptr;
+		QAction* m_exampleAction = nullptr;
+		QMenu* m_exampleMenu = nullptr;
 		PathPrompt m_pathPrompt;
 		std::function<bool()> m_editorPrompt;
 		QTimer* m_autosaveTimer = nullptr;

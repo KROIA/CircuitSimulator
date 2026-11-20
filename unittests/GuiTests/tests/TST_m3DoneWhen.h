@@ -1,6 +1,6 @@
 // @file TST_m3DoneWhen.h
 // @brief The M3 done-when scenario through the GUI (T-090; roadmap M3: "a nested example with two differently
-// parameterized instances runs with per-instance views"): File > Examples opens the nested example, Simulation >
+// parameterized instances runs with per-instance views"): File > Open Example opens the nested example, Simulation >
 // Start runs it, View > Split twice gives the root and the two instances A1 and A2 of "Delayed light" side by side,
 // a click on S1 in the root view drives the input, and each view shows its own instance's live state: A1's lamp lit
 // (frame, hover text and the lamp colour on screen), A2's dark, until S2 lights it 5 s later. Unthreaded, no sleeps.

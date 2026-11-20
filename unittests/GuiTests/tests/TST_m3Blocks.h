@@ -406,7 +406,7 @@ private:
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
-		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.example.latch")));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));	// File > Open Example
 		const Project& project = session.context().project;
 		SheetView& view = window.sheetView();
 		view.fit();

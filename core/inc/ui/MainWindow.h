@@ -50,8 +50,7 @@ namespace CircuitSimulator
 
 	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
-	// (the examples: "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.file.example.nested"; the recent files menu button
-	// "ribbon.file.openRecent", see FileWorkflow); the QAction behind a button is named like the command; the panels
+	// (the menu buttons "ribbon.file.openRecent" and "ribbon.file.openExample", T-146, see FileWorkflow); the QAction behind a button is named like the command; the panels
 	// "dock.library" (the component browser, T-127), "dock.properties" (with the PropertiesPanel, or a symbol editor's pages: setActivePage), "dock.messages" (with the MessagesPanel), "dock.project"; the sheet
 	// views "sheetView.<n>" (the first "sheetView.1"); the status bar "statusBar" and its fields (StatusBar).
 	// Sheet tabs and split view (T-065, T-126; 06 section 1, 07 section 2): the centre is a CentreArea "centreArea"
@@ -184,7 +183,7 @@ namespace CircuitSimulator
 		SheetFormatBox& sheetFormatBox() { return *m_sheetFormat; }
 
 		// Opens through the file workflow (save prompt, lock; a failure in a message box and the Messages panel); a
-		// resource path opens as an untitled copy. Used by the examples and the command line.
+		// resource path opens as an untitled copy. Used by the command line (the examples: FileWorkflow::openExample).
 		bool openProject(const QString& path);
 		// Recovery (T-054): when the autosave folder has leftovers of a crash (Autosave::leftovers), shows the
 		// RecoveryDialog; Restore goes through FileWorkflow::restore. True when a project was restored. The app calls
@@ -298,10 +297,6 @@ namespace CircuitSimulator
 		FindBar* m_findBar = nullptr;
 		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
-		QAction* m_latch = nullptr;
-		QAction* m_starDelta = nullptr;
-		QAction* m_starDeltaDoc = nullptr;
-		QAction* m_nested = nullptr;
 		MessagesPanel* m_messages = nullptr;
 		StatusBar* m_status = nullptr;
 		AppTheme* m_theme = nullptr;

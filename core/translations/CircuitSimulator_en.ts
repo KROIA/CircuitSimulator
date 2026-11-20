@@ -98,6 +98,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Data folder (projects and examples; empty = default)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Theme</source>
         <translation type="unfinished"></translation>
     </message>
@@ -119,6 +123,10 @@
     </message>
     <message>
         <source>The autosave interval must be between 0 and %1 minutes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The data folder must be a full path, such as %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -700,6 +708,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Open Example</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open an example project as an untitled copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 is open, but it could not be saved in the new file format.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -741,6 +757,38 @@
     </message>
     <message>
         <source>Save As...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Latch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: self-holding circuit with a delayed lamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Star-delta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Star-delta (documentation)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nested blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: two delayed lights from one nested block with different delays</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -955,10 +1003,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open a project, or an example from the File tab.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>This panel is not available yet.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -971,38 +1015,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Latch</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open the example: self-holding circuit with a delayed lamp</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Star-delta</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open the example: star-delta starter</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Star-delta (documentation)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Nested blocks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open the example: two delayed lights from one nested block with different delays</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Ribbon</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1012,10 +1024,6 @@
     </message>
     <message>
         <source>Project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Examples</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1143,6 +1151,10 @@
     </message>
     <message>
         <source>Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a project, or an example through File &gt; Open Example.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3010,6 +3022,22 @@
     <name>CircuitSimulator::SettingsDialog</name>
     <message>
         <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the data folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Data Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The folder of your projects: the Open and Save dialogs start there while no project file is open, and File &gt; Open Example lists the projects in its Examples subfolder. Empty: the default shown in grey. Changing it does not move any file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -1,7 +1,7 @@
 // @file TST_m4DoneWhen.h
 // @brief The M4 done-when through the GUI (T-124; M4 plan: "a multi-sheet star-delta project prints to PDF with
 // cross-references and a BOM, and a new part drawn in the symbol editor is placed and simulated").
-// (a) File > Examples opens the star-delta documentation example; File > Print (test hook: a PDF-format QPrinter, no
+// (a) File > Open Example opens the star-delta documentation example; File > Print (test hook: a PDF-format QPrinter, no
 // print dialog, no printer) and the Export dialog write a 6-page PDF (Power, Control, Lamps, BOM, wire list); the same
 // pages exported as SVG through the Export dialog carry every contact mirror row, every "/sheet.column" beside a
 // contact and a page reference, the BOM's order numbers and the wire list's connections.

@@ -1,11 +1,11 @@
 // @file ExportTools.cpp
 // @brief ExportTools: the ribbon's PDF, SVG and PNG export through a save prompt (T-110).
 #include "ui/ExportTools.h"
+#include "file/AppFolders.h"
 #include "ui/Translations.h"
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QStandardPaths>
 #include <QWidget>
 
 namespace CircuitSimulator
@@ -18,7 +18,7 @@ namespace CircuitSimulator
 			return project.dir().filePath(project.completeBaseName() + suffix);
 		}
 		const QString title = context.project.properties.title.trimmed();
-		return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+		return QDir(AppFolders::userDataDirectory())
 			.filePath((title.isEmpty() ? ExportTools::tr("Untitled") : title) + suffix);
 	}
 

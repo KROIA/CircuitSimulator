@@ -2,7 +2,7 @@
 
 CircuitSim draws your circuit as a real schematic document: sheets on paper with a frame and a title block, device tags after IEC 81346, net labels and page references between sheets, contact mirrors under the coils, and a bill of materials and a wire list. You can print the document or export it as PDF, SVG or PNG.
 
-To see a finished example, open **File → Examples → Star-delta (documentation)** (see [The documentation example](#the-documentation-example)).
+To see a finished example, open **File → Open Example → Star-delta (documentation)** (see [The documentation example](#the-documentation-example)).
 
 ## Sheets and pages
 
@@ -253,7 +253,7 @@ See [Reports as Excel or CSV files](#reports-as-excel-or-csv-files).
 
 ## The documentation example
 
-**File → Examples → Star-delta (documentation)** is a complete documented project: a star-delta starter for an 11 kW motor.
+**File → Open Example → Star-delta (documentation)** is a complete documented project: a star-delta starter for an 11 kW motor.
 
 - Three A3 landscape sheets: **Power**, **Control** and **Lamps**, all with the function `SD1` and the mounting location `CAB1`.
 - A filled title block: title, drawing number, revision, company, customer, plant and checked by.
@@ -268,3 +268,20 @@ Things to try:
 - **File → Output → Export...** as PDF: you get six pages, the three sheets, the BOM and the wire list.
 
 The other examples (**Latch**, **Star-delta** and **Nested blocks**) are smaller circuits for the simulation.
+
+## Your data folder and the examples
+
+The **data folder** is where your projects live. **File → Open**, **Save As** and the export dialogs start there while no project file is open; once you have opened or saved a project, they start in the folder of your most recent project instead.
+
+Which folder it is:
+
+1. the folder you chose in **File → Settings → Settings**, group **General**, **Data folder** (type a full path or use **Browse...**; leave it empty for the default, which the field shows in grey);
+2. in the portable version, the folder **Data** next to CircuitSim.exe;
+3. the folder the installer set up;
+4. otherwise **CircuitSimulator** in your Documents folder.
+
+The folder is created when it is missing. Choosing another folder does not move any files: copy your projects yourself if you want them in the new place.
+
+**File → Open Example** lists the projects in the subfolder **Examples** of the data folder, sorted by file name, each with its project name (hover over an entry to see the file). Put your own `.csim` files there to have them in the list too; the list is read again each time you open it. When the folder has no projects, the menu offers the four examples built into the program. The portable version ships them in **Data\\Examples**.
+
+An example always opens as an untitled copy: **Save** asks for a new file name (starting in the data folder), so the example file itself is never changed.

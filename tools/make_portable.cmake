@@ -3,8 +3,8 @@
 #   build/portable/<preset>/CircuitSim-<version>/   and   build/portable/<preset>/CircuitSim-<version>.zip
 # Content: CircuitSim.exe, CircuitSimCli.exe, the non-Qt DLLs they load from the build folder, the Qt runtime
 # (windeployqt: qwindows, the modern Windows style, the SVG image format and icon engine, Qt translations de/en),
-# the MSVC runtime (app-local), the `portable` marker and `licenses/` with README.txt (every component with its
-# version or commit and licence) and the licence texts.
+# the MSVC runtime (app-local), the `portable` marker, `Data/Examples/` with the example projects (T-146) and
+# `licenses/` with README.txt (every component with its version or commit and licence) and the licence texts.
 #
 # Run through tools/make_portable.bat (it sets up the Visual Studio environment and builds the apps first):
 #   cmake -DPRESET=x64-Release -P tools/make_portable.cmake
@@ -159,6 +159,18 @@ endif()
 file(COPY ${_crt} DESTINATION "${OUT}")
 
 file(TOUCH "${OUT}/portable")
+
+# ---------------------------------------------------------------- example projects
+# The user data folder of a portable folder is its `Data` (AppFolders::userDataDirectory, T-147); File > Open Example
+# lists the projects in its `Examples`. One source of truth: core/resources/examples, whose files are also built in
+# as resources (the menu's fallback). The installer (T-148) takes them from `Data/Examples` of this folder.
+file(GLOB EXAMPLE_PROJECTS "${SOURCE_DIR}/core/resources/examples/*.csim")
+if(NOT EXAMPLE_PROJECTS)
+    message(FATAL_ERROR "No example projects (*.csim) in ${SOURCE_DIR}/core/resources/examples")
+endif()
+file(COPY ${EXAMPLE_PROJECTS} DESTINATION "${OUT}/Data/Examples")
+list(LENGTH EXAMPLE_PROJECTS _example_count)
+message(STATUS "Example projects: ${_example_count} in Data/Examples")
 
 # ---------------------------------------------------------------- licences
 function(git_commit dir out)

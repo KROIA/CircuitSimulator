@@ -2,15 +2,19 @@
 // @brief SettingsDialog (the AppSettings editor in a dialog) and ProjectSettingsDialog.
 #include "ui/SettingsDialogs.h"
 #include "ui/AppSettingsStore.h"
+#include "file/AppFolders.h"
 #include "AppSettings.h"
 #include "ui/DynamicInputWidget.h"
 #include "ui/SettingsWidget.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QDoubleSpinBox>
 #include <QEvent>
+#include <QFileDialog>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
@@ -19,6 +23,7 @@
 #include <QScrollArea>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <set>
 
@@ -28,6 +33,8 @@ namespace CircuitSimulator
 	{
 		// On a mouse-button row's input widget and its capture field: the navigation command (T-094).
 		const char* const kMouseCommandProperty = "mouseButtonCommand";
+		// On the data folder row's input widget (T-147).
+		const char* const kDataFolderProperty = "dataFolderInput";
 
 		// The severity text of settings.erc and project.setSettings.
 		QString ercSeverityName(ErcSeverity severity)
@@ -73,6 +80,8 @@ namespace CircuitSimulator
 			done(QDialog::Accepted);	// the editor applied (Save) or discarded (Cancel) the values itself
 		if (watched == m_rows && event->type() == QEvent::ChildAdded)
 			watchRow(static_cast<QChildEvent*>(event)->child());
+		if (watched->property(kDataFolderProperty).isValid() && event->type() == QEvent::ChildPolished)
+			makeDataFolderField(static_cast<QChildEvent*>(event)->child());	// a reset replaced the field
 		if (watched->property(kMouseCommandProperty).isValid())
 		{
 			if (event->type() == QEvent::ChildPolished)	// the field of a row reset (a new line edit)
@@ -86,6 +95,11 @@ namespace CircuitSimulator
 	void SettingsDialog::watchRow(QObject* row)
 	{
 		AppSettings::UI::SettingsWidget* setting = qobject_cast<AppSettings::UI::SettingsWidget*>(row);
+		if (setting && AppSettingsStore::instance().isDataFolderSetting(setting->getSetting()))
+		{
+			makeDataFolderRow(setting);
+			return;
+		}
 		const QString command = setting ? AppSettingsStore::instance().mouseButtonCommand(setting->getSetting()) : QString();
 		AppSettings::UI::DynamicInputWidget* input = command.isEmpty() ? nullptr : setting->findChild<AppSettings::UI::DynamicInputWidget*>();
 		if (!input)
@@ -93,6 +107,44 @@ namespace CircuitSimulator
 		input->setProperty(kMouseCommandProperty, command);
 		input->installEventFilter(this);
 		makeCaptureField(input->findChild<QLineEdit*>(), command);
+	}
+
+	void SettingsDialog::makeDataFolderRow(QWidget* row)
+	{
+		AppSettings::UI::DynamicInputWidget* input = row->findChild<AppSettings::UI::DynamicInputWidget*>();
+		QHBoxLayout* layout = qobject_cast<QHBoxLayout*>(row->layout());
+		if (!input || !layout || input->property(kDataFolderProperty).isValid())
+			return;
+		input->setProperty(kDataFolderProperty, true);
+		input->installEventFilter(this);
+		makeDataFolderField(input->findChild<QLineEdit*>());
+		QToolButton* browse = new QToolButton(row);
+		browse->setObjectName("settings.dataFolder.browse");
+		browse->setText(tr("Browse..."));
+		browse->setToolTip(tr("Choose the data folder"));
+		layout->insertWidget(layout->indexOf(input) + 1, browse);
+		connect(browse, &QToolButton::clicked, this, [this, input]() {
+			QLineEdit* field = input->findChild<QLineEdit*>();
+			if (!field)
+				return;
+			const QString start = field->text().trimmed().isEmpty() ? AppFolders::userDataDirectory() : field->text().trimmed();
+			const QString folder = QFileDialog::getExistingDirectory(this, tr("Data Folder"), start);
+			if (!folder.isEmpty())
+				field->setText(QDir::toNativeSeparators(folder));
+		});
+	}
+
+	void SettingsDialog::makeDataFolderField(QObject* object)
+	{
+		QLineEdit* field = qobject_cast<QLineEdit*>(object);
+		if (!field)
+			return;
+		field->setObjectName("settings.dataFolder");
+		field->setPlaceholderText(QDir::toNativeSeparators(AppFolders::defaultUserDataDirectory()));
+		field->setToolTip(tr("The folder of your projects: the Open and Save dialogs start there while no project file is open, "
+							 "and File > Open Example lists the projects in its Examples subfolder. Empty: the default shown in grey. "
+							 "Changing it does not move any file."));
+		field->setClearButtonEnabled(true);
 	}
 
 	void SettingsDialog::makeCaptureField(QObject* object, const QString& command)

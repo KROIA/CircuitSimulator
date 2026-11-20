@@ -318,7 +318,7 @@ private:
 		MainWindow window;
 		std::set<std::string> notCodes = {
 			"edit.copyImage",									// the clipboard image's id (Clipboard.cpp)
-			"file.example", "file.openRecent",					// ribbon entries
+			"file.openExample", "file.openRecent",				// ribbon entries
 			"library.menu",										// the component browser's context menu
 		};
 		for (const CommandInfo& info : window.session().registry().all())

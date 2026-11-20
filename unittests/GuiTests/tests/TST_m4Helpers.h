@@ -91,11 +91,11 @@ namespace M4TestHelpers
 		return window.session().run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(window.session().context().sheet) }, { "format", "none" } }).ok;
 	}
 
-	// File > Examples > <example> through the ribbon button "ribbon.file.example.<example>"; true once the root has
-	// `sheets` sheets.
+	// File > Open Example > <example> (the resource name, e.g. "stardelta-doc"; ExampleTestHelpers); true once the root
+	// has `sheets` sheets.
 	inline bool openExample(MainWindow& window, const QString& example, std::size_t sheets)
 	{
-		if (!show(window) || !M3TestHelpers::clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.example.") + example))
+		if (!show(window) || !ExampleTestHelpers::openExample(window, example))
 			return false;
 		return waitUntil([&window, sheets]() {
 			const Definition* root = rootBlock(window);
@@ -106,7 +106,7 @@ namespace M4TestHelpers
 	// The star-delta documentation example (T-121): Power, Control and Lamps.
 	inline bool openStarDeltaDoc(MainWindow& window)
 	{
-		return openExample(window, QStringLiteral("stardeltaDoc"), 3);
+		return openExample(window, QStringLiteral("stardelta-doc"), 3);
 	}
 
 	inline Id sheetNamed(const Definition& block, const QString& name)

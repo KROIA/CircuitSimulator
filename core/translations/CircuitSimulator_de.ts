@@ -98,6 +98,10 @@
         <translation>Intervall der automatischen Speicherung in Minuten (0 = aus)</translation>
     </message>
     <message>
+        <source>Data folder (projects and examples; empty = default)</source>
+        <translation>Datenordner (Projekte und Beispiele; leer = Standard)</translation>
+    </message>
+    <message>
         <source>Theme</source>
         <translation>Farbschema</translation>
     </message>
@@ -120,6 +124,10 @@
     <message>
         <source>The autosave interval must be between 0 and %1 minutes.</source>
         <translation>Das Intervall der automatischen Speicherung muss zwischen 0 und %1 Minuten liegen.</translation>
+    </message>
+    <message>
+        <source>The data folder must be a full path, such as %1.</source>
+        <translation>Der Datenordner muss ein vollständiger Pfad sein, zum Beispiel %1.</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
@@ -700,6 +708,14 @@
         <translation>Circuit Simulator</translation>
     </message>
     <message>
+        <source>Open Example</source>
+        <translation>Beispiel öffnen</translation>
+    </message>
+    <message>
+        <source>Open an example project as an untitled copy</source>
+        <translation>Ein Beispielprojekt als unbenannte Kopie öffnen</translation>
+    </message>
+    <message>
         <source>%1 is open, but it could not be saved in the new file format.</source>
         <translation>%1 ist geöffnet, konnte aber nicht im neuen Dateiformat gespeichert werden.</translation>
     </message>
@@ -742,6 +758,38 @@
     <message>
         <source>Save As...</source>
         <translation>Speichern unter...</translation>
+    </message>
+    <message>
+        <source>Latch</source>
+        <translation>Selbsthaltung</translation>
+    </message>
+    <message>
+        <source>Open the example: self-holding circuit with a delayed lamp</source>
+        <translation>Beispiel öffnen: Selbsthalteschaltung mit verzögerter Meldeleuchte</translation>
+    </message>
+    <message>
+        <source>Star-delta</source>
+        <translation>Stern-Dreieck</translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter</source>
+        <translation>Beispiel öffnen: Stern-Dreieck-Anlauf</translation>
+    </message>
+    <message>
+        <source>Star-delta (documentation)</source>
+        <translation>Stern-Dreieck (Dokumentation)</translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM</source>
+        <translation>Beispiel öffnen: Stern-Dreieck-Anlauf als Dokumentationsprojekt mit Leistungs-, Steuer- und Meldeleuchtenblatt, Querverweisen und Stückliste</translation>
+    </message>
+    <message>
+        <source>Nested blocks</source>
+        <translation>Verschachtelte Blöcke</translation>
+    </message>
+    <message>
+        <source>Open the example: two delayed lights from one nested block with different delays</source>
+        <translation>Beispiel öffnen: zwei verzögerte Lichter aus einem verschachtelten Block mit unterschiedlicher Verzögerung</translation>
     </message>
     <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
@@ -955,10 +1003,6 @@
         <translation>%1 fehlgeschlagen</translation>
     </message>
     <message>
-        <source>Open a project, or an example from the File tab.</source>
-        <translation>Öffnen Sie ein Projekt oder ein Beispiel aus der Registerkarte Datei.</translation>
-    </message>
-    <message>
         <source>This panel is not available yet.</source>
         <translation>Dieser Bereich ist noch nicht verfügbar.</translation>
     </message>
@@ -971,38 +1015,6 @@
         <translation>Neuer Block</translation>
     </message>
     <message>
-        <source>Latch</source>
-        <translation>Selbsthaltung</translation>
-    </message>
-    <message>
-        <source>Open the example: self-holding circuit with a delayed lamp</source>
-        <translation>Beispiel öffnen: Selbsthalteschaltung mit verzögerter Meldeleuchte</translation>
-    </message>
-    <message>
-        <source>Star-delta</source>
-        <translation>Stern-Dreieck</translation>
-    </message>
-    <message>
-        <source>Open the example: star-delta starter</source>
-        <translation>Beispiel öffnen: Stern-Dreieck-Anlauf</translation>
-    </message>
-    <message>
-        <source>Star-delta (documentation)</source>
-        <translation>Stern-Dreieck (Dokumentation)</translation>
-    </message>
-    <message>
-        <source>Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM</source>
-        <translation>Beispiel öffnen: Stern-Dreieck-Anlauf als Dokumentationsprojekt mit Leistungs-, Steuer- und Meldeleuchtenblatt, Querverweisen und Stückliste</translation>
-    </message>
-    <message>
-        <source>Nested blocks</source>
-        <translation>Verschachtelte Blöcke</translation>
-    </message>
-    <message>
-        <source>Open the example: two delayed lights from one nested block with different delays</source>
-        <translation>Beispiel öffnen: zwei verzögerte Lichter aus einem verschachtelten Block mit unterschiedlicher Verzögerung</translation>
-    </message>
-    <message>
         <source>Ribbon</source>
         <translation>Menüband</translation>
     </message>
@@ -1013,10 +1025,6 @@
     <message>
         <source>Project</source>
         <translation>Projekt</translation>
-    </message>
-    <message>
-        <source>Examples</source>
-        <translation>Beispiele</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -1144,6 +1152,10 @@
     <message>
         <source>Sheet</source>
         <translation>Blatt</translation>
+    </message>
+    <message>
+        <source>Open a project, or an example through File &gt; Open Example.</source>
+        <translation>Öffnen Sie ein Projekt oder ein Beispiel über Datei &gt; Beispiel öffnen.</translation>
     </message>
     <message>
         <source>Output</source>
@@ -3011,6 +3023,22 @@
     <message>
         <source>Settings</source>
         <translation>Einstellungen</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Durchsuchen...</translation>
+    </message>
+    <message>
+        <source>Choose the data folder</source>
+        <translation>Datenordner wählen</translation>
+    </message>
+    <message>
+        <source>Data Folder</source>
+        <translation>Datenordner</translation>
+    </message>
+    <message>
+        <source>The folder of your projects: the Open and Save dialogs start there while no project file is open, and File &gt; Open Example lists the projects in its Examples subfolder. Empty: the default shown in grey. Changing it does not move any file.</source>
+        <translation>Der Ordner Ihrer Projekte: Die Dialoge Öffnen und Speichern beginnen dort, solange keine Projektdatei geöffnet ist, und Datei &gt; Beispiel öffnen listet die Projekte in seinem Unterordner Examples. Leer: der grau angezeigte Standard. Eine Änderung verschiebt keine Dateien.</translation>
     </message>
     <message>
         <source>Click here, then press a mouse button</source>

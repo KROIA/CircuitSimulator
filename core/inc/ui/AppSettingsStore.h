@@ -23,7 +23,9 @@ namespace CircuitSimulator
 	//   there; otherwise the user config folder (QStandardPaths::AppConfigLocation). setDirectory() overrides it (tests
 	//   use a temporary one).
 	// - `settings.json`, groups in the order the settings dialog shows them:
-	//   general       undoLimit (steps, 0 = unlimited), autosaveMinutes (0 = off; FileWorkflow's autosave timer)
+	//   general       undoLimit (steps, 0 = unlimited), autosaveMinutes (0 = off; FileWorkflow's autosave timer),
+	//                 dataFolder (the user's choice of the user data folder, T-147: empty = the default; passed to
+	//                 AppFolders::setUserDataChoice, where it comes before the portable `Data` folder and the registry)
 	//   appearance    theme (system | light | dark), uiScale (percent; QT_SCALE_FACTOR at the next start)
 	//   language      language (de | en; at the next start)
 	//   navigation    the block navigation commands (T-094) view.up, view.down, view.back, view.forward: per command its
@@ -89,6 +91,11 @@ namespace CircuitSimulator
 
 		int undoLimit() const;
 		int autosaveMinutes() const;
+		// The user's data folder choice (T-147); empty = the default (AppFolders). setDataFolder saves at once.
+		QString dataFolder() const;
+		void setDataFolder(const QString& folder);
+		// True when `setting` is the data folder setting (the settings dialog adds its Browse button).
+		bool isDataFolderSetting(const QObject* setting) const;
 		// system | light | dark
 		QString theme() const;
 		void setTheme(const QString& theme);
@@ -170,6 +177,7 @@ namespace CircuitSimulator
 		// system | light | dark; AppTheme applies it.
 		void themeChanged(const QString& theme);
 		void libraryFoldersChanged(const QStringList& folders);
+		void dataFolderChanged(const QString& folder);
 
 	private slots:
 		void onSettingChanged();

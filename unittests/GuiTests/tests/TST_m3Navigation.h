@@ -1,5 +1,5 @@
 // @file TST_m3Navigation.h
-// @brief GUI M3 acceptance (T-090), navigation features on the nested example opened through File > Examples: tabs
+// @brief GUI M3 acceptance (T-090), navigation features on the nested example opened through File > Open Example: tabs
 // and split view (T-065), the Project panel (T-074), the breadcrumb and back / forward history with live values
 // (T-075), Find (T-087, a device listed once per instance path: I-012) and the nested Messages jump (T-086). Each test
 // drives the MainWindow through its ribbon, panels, keys and mouse as a user does. Unthreaded (sim.advance drives the

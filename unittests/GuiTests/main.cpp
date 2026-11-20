@@ -16,6 +16,8 @@ int main(int argc, char* argv[])
 	QTemporaryDir settings;
 	CircuitSimulator::FileWorkflow::setSettingsDirectory(settings.path());
 	CircuitSimulator::Autosave::setDirectory(QDir(settings.path()).filePath(QStringLiteral("autosave")));
+	// The user data folder (T-147; dialogs' start folder, Open Example) too: never the real Documents folder.
+	CircuitSimulator::AppFolders::setUserDataOverride(QDir(settings.path()).filePath(QStringLiteral("data")));
 
 	return TestRunner::run(app.arguments().mid(1));	// optional: test classes to run, e.g. TST_keyboard
 }

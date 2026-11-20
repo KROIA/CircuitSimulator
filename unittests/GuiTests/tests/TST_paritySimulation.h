@@ -13,6 +13,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "tests/ExampleHelpers.h"
 #include "tests/ParityHelpers.h"
 #include "tests/TST_messagesPanel.h"
 #include "tests/TST_propertiesPanel.h"
@@ -342,8 +343,7 @@ private:
 		MainWindow window;
 		window.session().setThreaded(false);
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
-		TEST_ASSERT(selectRibbonTab(QStringLiteral("ribbon.tab.file")));
-		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.file.example.stardelta")));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta")));	// File > Open Example
 		ProjectSession& session = window.session();
 		TEST_ASSERT(rootBlock(window) && rootBlock(window)->instance(kMotor));
 		TEST_ASSERT(showProperties(window));

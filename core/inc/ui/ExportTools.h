@@ -14,7 +14,7 @@ namespace CircuitSimulator
 	struct CommandContext;
 
 	// The file an export prompt suggests: the project's file name with `suffix` (e.g. ".pdf", "-bom.csv"), in its
-	// folder; untitled: the project title (else "Untitled") in the Documents folder. Also used by the Output dialogs (T-120).
+	// folder; untitled: the project title (else "Untitled") in the user data folder (AppFolders::userDataDirectory, T-147). Also used by the Output dialogs (T-120).
 	CIRCUIT_SIMULATOR_API QString suggestedExportFile(const CommandContext& context, const QString& suffix);
 
 	// Sets the hub's handlers of file.exportPdf, file.exportSvg and file.exportPng (commands/ExportCommands.h) for the
