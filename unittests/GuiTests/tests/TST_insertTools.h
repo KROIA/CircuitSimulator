@@ -78,7 +78,8 @@ namespace InsertToolsTestHelpers
 	inline bool newProject(MainWindow& window)
 	{
 		window.session().setThreaded(false);
-		return window.actionHub().run(QStringLiteral("file.new")).ok;
+		return window.actionHub().run(QStringLiteral("file.new")).ok
+			&& window.actionHub().run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(window.session().context().sheet) }, { "format", "none" } }).ok;	// no frame (T-136)
 	}
 
 	inline QVariantList points(std::initializer_list<QPoint> list)

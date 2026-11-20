@@ -116,6 +116,7 @@ namespace CircuitSimulator
 			{ "edit.lastSheet", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The last sheet of a block cannot be deleted.") },
 			{ "edit.notEditable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 cannot be changed on the instance.") },
 			{ "edit.notMovable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The element %1 cannot be moved.") },
+			{ "edit.outsideFrame", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Nothing can be placed outside the frame of sheet %1 (at %2, %3).") },
 			{ "edit.pinPositionTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Another pin is already at %1 %2.") },
 			{ "edit.recursiveDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A block may not contain itself.") },
 			{ "edit.refused", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 was refused.") },

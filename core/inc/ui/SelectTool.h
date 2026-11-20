@@ -182,7 +182,8 @@ namespace CircuitSimulator
 		QPointF m_pressGrid;
 		QPointF m_currentGrid;
 		QPointF m_panFrom;
-		QPoint m_offset;
+		QPoint m_offset;			// of the drag, kept inside the frame in page mode (T-136)
+		bool m_clamped = false;		// m_offset is less than the mouse moved: the frame stopped it
 		Id m_hit = 0;
 		bool m_moved = false;		// past the drag distance since the press
 		bool m_collapse = false;	// a click without moving makes m_hit the only selection

@@ -71,9 +71,10 @@ namespace PartAuthoringTestHelpers
 	inline bool buildCircuit(ProjectSession& session, Circuit& circuit)
 	{
 		session.addLibrary(standardLibrary());
-		if (!session.run(QStringLiteral("file.new")).ok)
+		if (!session.run(QStringLiteral("file.new")).ok
+			|| !session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "none" } }).ok)	// no frame (T-136)
 			return false;
-		circuit.part = session.run(QStringLiteral("part.new"), { { "name", "Signal lamp" }, { "behaviour", "Load" } }).data.toString();
+		circuit.part =session.run(QStringLiteral("part.new"), { { "name", "Signal lamp" }, { "behaviour", "Load" } }).data.toString();
 		const auto place = [&session](const QString& definition, int x, int y) {
 			return Id(session.run(QStringLiteral("edit.place"), { { "definition", definition }, { "x", x }, { "y", y } }).data.toULongLong());
 		};
@@ -270,7 +271,7 @@ private:
 		session.addLibrary(standardLibrary());
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
 		const QString lamp = libraryPart("lamp");
-		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lamp }, { "x", 4 }, { "y", 4 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lamp }, { "x", 14 }, { "y", 14 } }).ok);
 		const QByteArray placed = bytesOf(session);
 		TEST_COMPARE(firstCode(session.run(QStringLiteral("definition.setInfo"), { { "definition", lamp }, { "tagLetter", "H" } })), QString("edit.readOnlyDefinition"));
 		TEST_COMPARE(firstCode(session.run(QStringLiteral("part.setPins"), { { "definition", lamp }, { "pins", QVariantList{ QVariantMap{ { "id", 1 } }, QVariantMap{ { "id", 2 } } } } })),
@@ -294,7 +295,7 @@ private:
 		TEST_COMPARE(made->category, QString("custom"));
 		TEST_COMPARE(localized(made->name, QStringLiteral("en")), QString("My lamp"));
 		TEST_ASSERT(session.run(QStringLiteral("definition.setInfo"), { { "definition", copy }, { "tagLetter", "H" } }).ok);
-		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", copy }, { "x", 10 }, { "y", 4 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", copy }, { "x", 10 }, { "y", 14 } }).ok);
 
 		// From a library part that is not in the project: the library is searched too.
 		const QString coil = session.run(QStringLiteral("part.new"), { { "name", "My coil" }, { "from", "Contactor / relay coil" } }).data.toString();

@@ -375,7 +375,7 @@ private:
 		const QString path = dir.filePath(QStringLiteral("labels.csim"));
 		{
 			MainWindow window;
-			TEST_ASSERT(newProject(window));
+			TEST_ASSERT(newProject(window) && withoutFrame(window));
 			ProjectSession& session = window.session();
 			TEST_ASSERT(addWire(session, { QPoint(4, 5), QPoint(10, 5) }));
 			SheetView& view = window.sheetView();
@@ -725,7 +725,7 @@ private:
 
 		{
 			MainWindow window;
-			TEST_ASSERT(newProject(window));
+			TEST_ASSERT(newProject(window) && withoutFrame(window));
 			TEST_ASSERT(addWire(window.session(), { QPoint(4, 10), QPoint(12, 10) }));
 			TEST_ASSERT(placeLabel(window.session(), QStringLiteral("X9"), QStringLiteral("pageReference"), QPoint(12, 10)));
 			TEST_ASSERT(M3TestHelpers::clickRibbon(QStringLiteral("ribbon.tab.simulation"), QStringLiteral("erc.run")));
@@ -749,23 +749,23 @@ private:
 		MainWindow window;
 		TEST_ASSERT(newProject(window));
 		ProjectSession& session = window.session();
-		TEST_ASSERT(addWire(session, { QPoint(4, 5), QPoint(10, 5) }));
+		TEST_ASSERT(addWire(session, { QPoint(14, 10), QPoint(20, 10) }));
 		SheetView& view = window.sheetView();
 		view.setTheme(Theme::Kind::Light);
 		view.setZoom(1, QPointF());
 		view.setOrigin(QPointF(-2, -2));
 		QApplication::processEvents();
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("tool.netLabel"))));
-		InsertToolsTestHelpers::clickGrid(view, QPointF(10, 5));
+		InsertToolsTestHelpers::clickGrid(view, QPointF(20, 10));
 		TEST_ASSERT(view.textEdit() != nullptr);
 		if (!view.textEdit())
 			return;
 		TEST_ASSERT(UnitTest::Gui::clearAndType(view.textEdit(), QStringLiteral("N7")) && UnitTest::Gui::keyClick(view.textEdit(), Qt::Key_Return));
 		const auto dots = junctionDots(session.context().project, *rootBlock(window), session.context().sheet);
-		TEST_ASSERT(dots && std::find(dots->begin(), dots->end(), QPoint(10, 5)) != dots->end());
+		TEST_ASSERT(dots && std::find(dots->begin(), dots->end(), QPoint(20, 10)) != dots->end());
 
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("tool.text"))));
-		InsertToolsTestHelpers::clickGrid(view, QPointF(6, 14));
+		InsertToolsTestHelpers::clickGrid(view, QPointF(16, 19));
 		TEST_ASSERT(view.textEdit() != nullptr);
 		if (!view.textEdit())
 			return;
@@ -780,6 +780,7 @@ private:
 		InsertToolsTestHelpers::clickGrid(view, graphicBounds(text).center());
 		TEST_ASSERT(waitUntil([&]() { return session.context().selection == std::vector<Id>{ text.id() }; }));
 		session.setSelection({});
+		view.setZoom(SheetView::kMaxZoom, view.toViewport(graphicBounds(text).center()));	// the small text large enough for solid ink pixels
 		QApplication::processEvents();
 		TEST_ASSERT(inkIn(view, graphicBounds(text), Theme::get(Theme::Kind::Light).ink) > 20);
 	}
@@ -879,7 +880,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(newProject(window));
+		TEST_ASSERT(newProject(window) && withoutFrame(window));
 		ProjectSession& session = window.session();
 		SheetView& view = window.sheetView();
 		view.setZoom(1, QPointF());

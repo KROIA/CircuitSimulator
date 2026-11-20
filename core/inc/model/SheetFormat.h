@@ -6,6 +6,7 @@
 #include "CircuitSimulator_base.h"
 #include "model/Project.h"
 #include <QChar>
+#include <QPoint>
 #include <QPointF>
 #include <QRectF>
 #include <QSizeF>
@@ -13,6 +14,7 @@
 #include <QUuid>
 #include <map>
 #include <optional>
+#include <vector>
 
 namespace CircuitSimulator
 {
@@ -70,6 +72,33 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API Zone zoneOf(const SheetLayout& layout, const QPointF& point);
 	// The rectangle of zone (column, row) in grid units: a frame zone, or a kNoneZoneSize square for `none`.
 	CIRCUIT_SIMULATOR_API QRectF zoneRect(const SheetLayout& layout, int column, int row);
+
+	// The drawing area (T-136): the inside of the frame, the frame line included (as zoneOf's `inside`). Edits may not
+	// put an element outside it (Transaction::outsideFrame) and interactive tools keep inside it. A `none` layout has
+	// none (nullopt).
+	CIRCUIT_SIMULATOR_API std::optional<QRectF> drawingArea(const SheetLayout& layout);
+	// The same for sheet `sheet` of `block` with the project's gridMm (nullopt for a `none` sheet or no such sheet).
+	CIRCUIT_SIMULATOR_API std::optional<QRectF> drawingArea(const Project& project, const QUuid& block, Id sheet);
+	// The grid point of `area` nearest to `point` (a point inside stays). Points are whole grid units, so the result is
+	// rounded inwards at a frame edge that is not on the grid.
+	CIRCUIT_SIMULATOR_API QPoint clampToArea(const QRectF& area, const QPoint& point);
+
+	// The points of an element of `sheet` that must lie inside the frame (erc.outsideFrame, T-108; edits, T-136): an
+	// instance's origin and pins (pinsOf with the definitions of `project`), a wire's points, a label's point, a
+	// graphic's points (a circle's, arc's or text's position; a group's shapes). Empty for an id the sheet lacks.
+	CIRCUIT_SIMULATOR_API std::vector<QPointF> framePoints(const Project& project, const Sheet& sheet, Id element);
+	// How far `points` reach outside `area`: the largest distance of one of them beyond an edge (per axis, the larger
+	// one); 0 when all lie inside.
+	CIRCUIT_SIMULATOR_API double overshoot(const QRectF& area, const std::vector<QPointF>& points);
+	// The bounding rectangle of framePoints of `elements` of `sheet` (ids the sheet lacks are skipped); nullopt when there
+	// are none.
+	CIRCUIT_SIMULATOR_API std::optional<QRectF> framePointBounds(const Project& project, const Sheet& sheet, const std::vector<Id>& elements);
+	// The offset nearest to `offset` that keeps `bounds` (grid units) inside `area` (T-136, interactive moves): per
+	// axis it is limited so that no edge of `bounds` crosses the edge of `area` it is inside of. Offset 0 is always
+	// allowed, so bounds already beyond an edge (an older file) may stay or move inwards, never further out. With
+	// `pushInside` such bounds are pushed inside instead (a turn at the edge of elements that were inside); bounds
+	// larger than the area keep their top-left inside.
+	CIRCUIT_SIMULATOR_API QPoint clampOffset(const QRectF& area, const QRectF& bounds, const QPoint& offset, bool pushInside = false);
 
 	// The location text of a zone on sheet number `sheetNumber` (1-based, sheetNumberOf), EPLAN style without the row
 	// letter (D-045 Q2): "2.4". Cross-reference texts put a `/` in front.

@@ -417,10 +417,12 @@ namespace CircuitSimulator
 		const std::vector<Project>& libraries = m_session.context().libraries;
 		if (libraries.empty())
 			return;
-		// A scratch project with one instance of each part; the scratch panel builds the form of each, as shown here.
+		// A scratch project with one instance of each part in a row (on a sheet without a frame, which would refuse most
+		// of them, T-136); the scratch panel builds the form of each, as shown here.
 		ProjectSession scratch;
 		scratch.addLibrary(libraries.front());
-		if (!scratch.run(QStringLiteral("file.new")).ok)
+		if (!scratch.run(QStringLiteral("file.new")).ok
+			|| !scratch.run(QStringLiteral("sheet.setFormat"), { { QStringLiteral("sheet"), qulonglong(scratch.context().sheet) }, { QStringLiteral("format"), QStringLiteral("none") } }).ok)
 			return;
 		PropertiesPanel panel(scratch);
 		panel.m_partFormWidth = 0;

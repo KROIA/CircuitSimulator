@@ -50,7 +50,7 @@ namespace LibraryUpdateTestHelpers
 		setup.second = Id(session.run(QStringLiteral("edit.place"), { { "definition", setup.block }, { "x", 30 }, { "y", 10 } }).data.toULongLong());
 		return setup.first != 0 && setup.second != 0
 			&& session.run(QStringLiteral("edit.setParameter"), { { "instance", qulonglong(setup.first) }, { "key", "delay" }, { "value", 5.0 } }).ok
-			&& session.run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 0, 0 }, QVariantList{ 0, 6 } } } }).ok;
+			&& session.run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 60, 40 }, QVariantList{ 60, 46 } } } }).ok;
 	}
 
 	// Revision 2 of the block in the library file: delay removed, a supply part placed (added to the library with its

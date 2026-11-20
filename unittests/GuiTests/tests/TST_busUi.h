@@ -124,6 +124,7 @@ private:
 		window.session().setThreaded(false);
 		ProjectSession& session = window.session();
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "none" } }).ok);	// no frame (T-136)
 		const CommandResult defined = session.run(QStringLiteral("bus.define"), { { "name", "3P" }, { "members", members({ "L1", "L2", "L3" }) } });
 		TEST_ASSERT(defined.ok);
 		const QString fanOut = defined.data.toMap().value(QStringLiteral("fanOut")).toString();

@@ -43,6 +43,9 @@ namespace CircuitSimulator
 		// Grid point of the ghost; shown once the mouse moved over the view (or was there on activation).
 		QPoint ghostPosition() const { return m_position; }
 		bool ghostVisible() const { return m_visible; }
+		// The ghost reaches outside the frame's drawing area (page mode, T-136): the status hint says that a click
+		// there is refused (edit.place refuses with edit.outsideFrame, reported in the status bar).
+		bool ghostOutside() const { return m_outside; }
 
 		void activate(SheetView& view) override;
 		void deactivate(SheetView& view) override;
@@ -89,6 +92,8 @@ namespace CircuitSimulator
 		void buildGhost(const Definition& definition);
 		bool active() const;
 		void leave();
+		// Sets m_position and m_outside for the ghost at `position` on the sheet of `view`; true when either changed.
+		bool moveGhost(const SheetView& view, const QPoint& position);
 
 		ActionHub& m_hub;
 		QUuid m_definition;
@@ -96,6 +101,7 @@ namespace CircuitSimulator
 		int m_rotation = 0;
 		QPoint m_position;
 		bool m_visible = false;
+		bool m_outside = false;
 		Project m_ghost;	// the definition and a block with one instance of it at the origin
 		QUuid m_ghostBlock;
 		Id m_ghostSheet = 0;

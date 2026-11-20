@@ -50,7 +50,8 @@ namespace CircuitSimulator
 		// The grid point a click at `viewport` uses: a pin of the shown sheet within kPinSnapPixels, else the nearest
 		// grid point. With `connections` (the wire tool) a label point, else the nearest point on a wire within the same
 		// distance comes before the grid point (T-129), so a click near a wire lands on it at any zoom. The label tool
-		// snaps to pins only.
+		// snaps to pins only. In page mode the grid point is clamped into the frame's drawing area (T-136), so wire
+		// corners and labels are drawn inside it.
 		static QPoint snap(const SheetView& view, const QPointF& viewport, bool connections = false);
 		// The points of the run from `from` to `to`: horizontal first (vertical first with `verticalFirst`); the corner
 		// is left out when the two lie on one line.

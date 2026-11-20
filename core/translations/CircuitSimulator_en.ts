@@ -1453,6 +1453,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Nothing can be placed outside the frame of sheet %1 (at %2, %3).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Another pin is already at %1 %2.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1832,6 +1836,10 @@
 </context>
 <context>
     <name>CircuitSimulator::PlaceTool</name>
+    <message>
+        <source>Outside the frame: %1 cannot be placed here. Move into the drawing area; R rotates, Esc stops</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop</source>
         <translation type="unfinished"></translation>
@@ -2941,6 +2949,10 @@
 </context>
 <context>
     <name>CircuitSimulator::SelectTool</name>
+    <message>
+        <source>Stopped at the frame: nothing goes outside it. %1</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Cannot place here; move on, or Esc cancels</source>
         <translation type="unfinished"></translation>

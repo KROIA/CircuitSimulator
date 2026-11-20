@@ -90,6 +90,17 @@ namespace CircuitSimulator
 		CommitResult commit();
 		void rollBack();
 
+		// The page-mode rule (T-136), also a hard invariant of commit: on a schematic sheet with paper, no element the
+		// transaction added or changed may have a framePoint (model/SheetFormat.h: an instance's origin and pins, wire
+		// points, a label point, graphic points) outside the drawing area. An element that reached outside before (an
+		// older file) may stay, move along the edge or move inwards: its overshoot may not grow. A wire point outside
+		// that lies on a wire the sheet had before is no change (wires split and merge). `none` sheets, added
+		// definitions and a definition replaced as a whole under another origin (update from library) are not
+		// checked; a sheet the transaction added counts as empty before. Returns edit.outsideFrame (sheet name, x, y of
+		// the first point outside), located at the block, the sheet and the element; nullopt when the rule holds.
+		// Interactive tools call it on their preview edits.
+		std::optional<Diagnostic> outsideFrame() const;
+
 		// Why an operation refused: it records the reason (an Edit error, e.g. edit.wireTooShort) and returns 0 / false.
 		// Kept until the next refusal; nullopt when no operation gave a reason.
 		void refuse(const QString& code, const QStringList& arguments = {});

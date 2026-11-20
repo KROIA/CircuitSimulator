@@ -3,6 +3,7 @@
 // Insert tab.
 #include "ui/PlaceTool.h"
 #include "ui/AppSettingsStore.h"
+#include "model/SheetFormat.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
@@ -145,7 +146,26 @@ namespace CircuitSimulator
 		const QPoint mouse = view.mapFromGlobal(QCursor::pos());
 		m_visible = view.rect().contains(mouse);
 		if (m_visible)
-			m_position = rounded(view.toGrid(mouse));
+			moveGhost(view, rounded(view.toGrid(mouse)));
+	}
+
+	bool PlaceTool::moveGhost(const SheetView& view, const QPoint& position)
+	{
+		bool outside = false;
+		const Definition* block = m_ghost.definition(m_ghostBlock);
+		const Sheet* sheet = block ? block->sheet(m_ghostSheet) : nullptr;
+		if (sheet && view.project())
+			if (const std::optional<QRectF> area = drawingArea(*view.project(), view.block(), view.sheet()))
+			{
+				std::vector<QPointF> points = framePoints(m_ghost, *sheet, m_ghostInstance);
+				for (QPointF& point : points)
+					point += QPointF(position);
+				outside = overshoot(*area, points) > 0;
+			}
+		const bool changed = position != m_position || outside != m_outside;
+		m_position = position;
+		m_outside = outside;
+		return changed;
 	}
 
 	void PlaceTool::deactivate(SheetView& view)
@@ -174,7 +194,7 @@ namespace CircuitSimulator
 		if (event->button() != Qt::LeftButton)
 			return false;
 		event->accept();
-		m_position = rounded(view.toGrid(event->position()));
+		moveGhost(view, rounded(view.toGrid(event->position())));
 		m_visible = true;
 		const CommandResult result = m_hub.run(QStringLiteral("edit.place"), { { "definition", m_definition.toString(QUuid::WithoutBraces) },
 																			   { "x", m_position.x() },
@@ -190,11 +210,12 @@ namespace CircuitSimulator
 	{
 		if (!active())
 			return false;
-		const QPoint position = rounded(view.toGrid(event->position()));
-		if (position != m_position || !m_visible)
+		const bool wasOutside = m_outside;
+		if (moveGhost(view, rounded(view.toGrid(event->position()))) || !m_visible)
 		{
-			m_position = position;
 			m_visible = true;
+			if (m_outside != wasOutside)
+				view.toolStateChanged();	// the hint tells that a click here is refused
 			view.update();
 		}
 		event->accept();
@@ -236,6 +257,7 @@ namespace CircuitSimulator
 		m_rotation = (m_rotation + 90) % 360;
 		if (const Definition* definition = m_ghost.definition(m_definition))
 			buildGhost(Definition(*definition));
+		moveGhost(view, m_position);	// the turned ghost may reach outside the frame
 		view.toolStateChanged();
 		view.update();
 		return true;
@@ -270,6 +292,8 @@ namespace CircuitSimulator
 
 	QString PlaceTool::statusHint() const
 	{
+		if (m_visible && m_outside)
+			return QCoreApplication::translate("CircuitSimulator::PlaceTool", "Outside the frame: %1 cannot be placed here. Move into the drawing area; R rotates, Esc stops").arg(m_name);
 		return QCoreApplication::translate("CircuitSimulator::PlaceTool", "Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop").arg(m_name).arg(m_rotation);
 	}
 

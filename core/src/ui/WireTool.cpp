@@ -2,6 +2,7 @@
 // @brief WireTool: click-by-click orthogonal wire chains kept in the tool and committed as one edit.addWire (T-129),
 // snapping to pins, labels and wires, the connect ring, the posture and its `/` switch, finish and discard.
 #include "ui/WireTool.h"
+#include "model/SheetFormat.h"
 #include "render/HitTest.h"
 #include "render/Theme.h"
 #include "ui/SheetView.h"
@@ -93,7 +94,12 @@ namespace CircuitSimulator
 					return wire->position;
 			}
 		}
-		return QPoint(int(std::lround(grid.x())), int(std::lround(grid.y())));
+		const QPoint free(int(std::lround(grid.x())), int(std::lround(grid.y())));
+		// Page mode (T-136): a free point stays inside the frame's drawing area.
+		if (view.project())
+			if (const std::optional<QRectF> area = drawingArea(*view.project(), view.block(), view.sheet()))
+				return clampToArea(*area, free);
+		return free;
 	}
 
 	bool WireTool::connectsAt(const SheetView& view, const QPoint& grid)

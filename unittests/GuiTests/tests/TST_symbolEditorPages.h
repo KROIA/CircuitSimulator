@@ -169,6 +169,7 @@ private:
 		MainWindow window;
 		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
 		TEST_ASSERT(SymbolEditorTestHelpers::newProject(window));
+		TEST_ASSERT(window.session().run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(window.session().context().sheet) }, { "format", "none" } }).ok);	// no frame (T-136)
 		SheetView* rootView = &window.sheetView();
 		const int start = steps(window);
 

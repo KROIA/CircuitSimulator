@@ -5,6 +5,7 @@
 #include "commands/ProjectSession.h"
 #include "edit/Operations.h"
 #include "file/Fragment.h"
+#include "model/SheetFormat.h"
 
 namespace CircuitSimulator
 {
@@ -76,6 +77,10 @@ namespace CircuitSimulator
 		mode->m_block = block;
 		mode->m_sheet = sheet;
 		mode->m_label = QStringLiteral("edit.move");
+		// Elements inside the frame stay inside even when a turn would push them out; older ones outside may stay.
+		const std::optional<QRectF> area = drawingArea(project, block, sheet);
+		const std::optional<QRectF> bounds = framePointBounds(project, *definition->sheet(sheet), mode->m_elements);
+		mode->m_pushInside = area && bounds && area->contains(bounds->topLeft()) && area->contains(bounds->bottomRight());
 		mode->m_original = *definition;
 		mode->m_scratch = std::make_unique<Project>(project);
 		mode->m_ghost = std::make_unique<Project>(project);
@@ -99,6 +104,7 @@ namespace CircuitSimulator
 		mode->m_block = block;
 		mode->m_sheet = sheet;
 		mode->m_pasting = true;
+		mode->m_pushInside = true;	// pasted elements are new: they land inside
 		mode->m_label = label;
 		mode->m_fragment = fragment;
 		mode->m_shift = at - *anchor;
@@ -117,9 +123,9 @@ namespace CircuitSimulator
 
 	void MoveMode::setOffset(const QPoint& offset)
 	{
-		if (offset == m_offset)
+		if (offset == m_wanted)
 			return;
-		m_offset = offset;
+		m_wanted = offset;
 		update();
 	}
 
@@ -170,21 +176,53 @@ namespace CircuitSimulator
 	void MoveMode::update()
 	{
 		m_edit->rollBack();
+		// Page mode (T-136): the offset keeps the floating elements' points inside the drawing area.
+		const std::optional<QRectF> area = drawingArea(*m_scratch, m_block, m_sheet);
+		const auto keep = [&](const std::optional<QRectF>& bounds) {
+			return area && bounds ? clampOffset(*area, *bounds, m_wanted, m_pushInside) : m_wanted;
+		};
 		if (m_pasting)
 		{
 			QPoint anchor;
 			const QByteArray json = turnFragment(m_fragment, m_turns, m_mirrored, &anchor);
 			Project fragment;
 			Diagnostic problem;
-			m_valid = !json.isEmpty() && readFragment(json, fragment, problem)
-				&& !pasteFragment(*m_edit, m_block, m_sheet, fragment, m_shift + m_offset).empty();
+			m_valid = !json.isEmpty() && readFragment(json, fragment, problem);
+			m_offset = m_wanted;
+			if (m_valid)
+			{
+				const Sheet* pasted = fragmentSheet(fragment);
+				const std::optional<QRectF> bounds = pasted ? framePointBounds(fragment, *pasted, contentOf(*pasted)) : std::nullopt;
+				m_offset = keep(bounds ? std::optional<QRectF>(bounds->translated(QPointF(m_shift))) : std::nullopt);
+				m_valid = !pasteFragment(*m_edit, m_block, m_sheet, fragment, m_shift + m_offset).empty();
+			}
 		}
 		else
 		{
+			// The offset is clamped for the elements as turned.
+			m_moveFirst = false;
 			m_valid = turn(*m_edit, m_block, m_elements, m_turns, m_mirrored);
-			if (m_valid && !m_offset.isNull())
+			const Definition* turned = m_scratch->definition(m_block);
+			const Sheet* sheet = turned ? turned->sheet(m_sheet) : nullptr;
+			m_offset = keep(sheet ? framePointBounds(*m_scratch, *sheet, existing(*m_scratch)) : std::nullopt);
+			if (m_valid && area && (m_turns != 0 || m_mirrored))
+			{
+				// The commit runs one command per step and each must keep the frame rule (T-136): turn, then move;
+				// when a turn step alone would leave the frame, move first (the pivot moves along: the same result).
+				m_edit->rollBack();
+				m_valid = turnInside(m_elements) && (m_offset.isNull() || moveElements(*m_edit, m_block, existing(*m_scratch), m_offset));
+				if (!m_valid && !m_offset.isNull())
+				{
+					m_edit->rollBack();
+					m_moveFirst = true;
+					m_valid = moveElements(*m_edit, m_block, existing(*m_scratch), m_offset) && !m_edit->outsideFrame()
+						&& turnInside(existing(*m_scratch));
+				}
+			}
+			else if (m_valid && !m_offset.isNull())
 				m_valid = moveElements(*m_edit, m_block, existing(*m_scratch), m_offset);
 		}
+		m_valid = m_valid && !m_edit->outsideFrame();
 		if (!m_valid)
 			return;
 		// The ghost: the block as edited, without the elements that stay as they were; definitions a paste embeds too.
@@ -194,6 +232,13 @@ namespace CircuitSimulator
 		Definition* ghost = m_ghost->definition(m_block);
 		*ghost = *m_scratch->definition(m_block);
 		keepChanged(*ghost, m_original, m_sheet);
+	}
+
+	bool MoveMode::turnInside(const std::vector<Id>& elements)
+	{
+		if (m_mirrored && (!mirrorElements(*m_edit, m_block, elements) || m_edit->outsideFrame()))
+			return false;
+		return m_turns == 0 || (rotateElements(*m_edit, m_block, elements, m_turns) && !m_edit->outsideFrame());
 	}
 
 	bool MoveMode::commit(ProjectSession& session, const std::function<bool(const QString&, const QVariantMap&)>& run) const
@@ -217,13 +262,20 @@ namespace CircuitSimulator
 					elements.append(qulonglong(id));
 				return elements;
 			};
-			if (m_mirrored)
-				ok = run(QStringLiteral("edit.mirror"), { { QStringLiteral("elements"), list(m_elements) } });
+			const auto move = [&]() {
+				return run(QStringLiteral("edit.move"), { { QStringLiteral("elements"), list(existing(session.context().project)) },
+														  { QStringLiteral("dx"), m_offset.x() },
+														  { QStringLiteral("dy"), m_offset.y() } });
+			};
+			if (m_moveFirst)
+				ok = move();
+			const std::vector<Id> turned = m_moveFirst ? existing(session.context().project) : m_elements;
+			if (ok && m_mirrored)
+				ok = run(QStringLiteral("edit.mirror"), { { QStringLiteral("elements"), list(turned) } });
 			if (ok && m_turns != 0)
-				ok = run(QStringLiteral("edit.rotate"), { { QStringLiteral("elements"), list(m_elements) }, { QStringLiteral("steps"), m_turns } });
-			if (ok && !m_offset.isNull())
-				ok = run(QStringLiteral("edit.move"),
-						 { { QStringLiteral("elements"), list(existing(session.context().project)) }, { QStringLiteral("dx"), m_offset.x() }, { QStringLiteral("dy"), m_offset.y() } });
+				ok = run(QStringLiteral("edit.rotate"), { { QStringLiteral("elements"), list(turned) }, { QStringLiteral("steps"), m_turns } });
+			if (ok && !m_moveFirst && !m_offset.isNull())
+				ok = move();
 		}
 		session.endUndoGroup();
 		return ok;

@@ -367,7 +367,7 @@ private:
 		// A port inside a block is not moved into another one.
 		PortEditTestHelpers::Session s;
 		TEST_ASSERT(PortEditTestHelpers::open(s));
-		const Id port = PortEditTestHelpers::placePort(s, "port_in", 2, 2);
+		const Id port = PortEditTestHelpers::placePort(s, "port_in", 12, 12);
 		TEST_ASSERT(port != 0);
 		TEST_COMPARE(firstCode(s.session.run(QStringLiteral("block.fromSelection"), { { "elements", QVariantList{ qulonglong(port) } } })),
 					 QString("edit.portSelected"));

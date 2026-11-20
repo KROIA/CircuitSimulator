@@ -28,6 +28,13 @@ namespace M3BlocksTestHelpers
 {
 	using namespace CircuitSimulator;
 
+	// The new project's sheet and the sheets of new blocks without paper and frame, so content may go anywhere (T-136).
+	inline bool withoutFrame(ProjectSession& session)
+	{
+		return session.run(QStringLiteral("project.setSettings"), { { "defaultSheetFormat", "none" } }).ok
+			&& session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "none" } }).ok;
+	}
+
 	const QString kPortIn = QStringLiteral("9770506c-9e87-5429-8b56-89c1cbd148c5");
 	const QString kPortOut = QStringLiteral("7995e1c7-2d99-5b38-be6a-a63079fbd221");
 
@@ -114,6 +121,7 @@ private:
 		session.setThreaded(false);
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.new")));
+		TEST_ASSERT(withoutFrame(session));
 		const Project& project = session.context().project;
 		const QUuid root = project.root;
 
@@ -482,6 +490,7 @@ private:
 		session.setThreaded(false);
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.new")));
+		TEST_ASSERT(M3BlocksTestHelpers::withoutFrame(session));
 		const Project& project = session.context().project;
 		SheetView& view = window.sheetView();
 

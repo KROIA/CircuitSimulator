@@ -240,10 +240,10 @@ private:
 		const Id other = runForId(session, QStringLiteral("sheet.add"), {});
 		TEST_ASSERT(other != 0);
 		const Id w1 = runForId(session, QStringLiteral("edit.addWire"), { { "points", pointList({ { 80, 0 }, { 84, 0 } }) }, { "sheet", qulonglong(sheet) } });
-		const Id w2 = runForId(session, QStringLiteral("edit.addWire"), { { "points", pointList({ { 0, 0 }, { 4, 0 } }) }, { "sheet", qulonglong(other) } });
+		const Id w2 = runForId(session, QStringLiteral("edit.addWire"), { { "points", pointList({ { 10, 10 }, { 14, 10 } }) }, { "sheet", qulonglong(other) } });
 		const Id l1 = runForId(session, QStringLiteral("edit.placeLabel"), { { "name", "X1" }, { "x", 84 }, { "y", 0 }, { "sheet", qulonglong(sheet) } });
 		const Id l2 = runForId(session, QStringLiteral("edit.placeLabel"),
-							   { { "name", "X1" }, { "kind", "pageReference" }, { "x", 4 }, { "y", 0 }, { "rotation", 180 }, { "sheet", qulonglong(other) } });
+							   { { "name", "X1" }, { "kind", "pageReference" }, { "x", 14 }, { "y", 10 }, { "rotation", 180 }, { "sheet", qulonglong(other) } });
 		TEST_ASSERT(w1 && w2 && l1 && l2);
 		const Project& project = session.context().project;
 		TEST_COMPARE(netOfWire(project, currentBlock(session), w1), netOfWire(project, currentBlock(session), w2));

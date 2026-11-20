@@ -80,3 +80,4 @@
 #include "tests/TST_wireSegments.h"
 #include "tests/TST_wireOverlap.h"
 #include "tests/TST_moveMode.h"
+#include "tests/TST_pageFrame.h"

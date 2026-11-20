@@ -1453,6 +1453,10 @@
         <translation>Das Element %1 kann nicht verschoben werden.</translation>
     </message>
     <message>
+        <source>Nothing can be placed outside the frame of sheet %1 (at %2, %3).</source>
+        <translation>Außerhalb des Rahmens von Blatt %1 kann nichts platziert werden (bei %2, %3).</translation>
+    </message>
+    <message>
         <source>Another pin is already at %1 %2.</source>
         <translation>Bei %1 %2 liegt bereits ein anderer Anschluss.</translation>
     </message>
@@ -1832,6 +1836,10 @@
 </context>
 <context>
     <name>CircuitSimulator::PlaceTool</name>
+    <message>
+        <source>Outside the frame: %1 cannot be placed here. Move into the drawing area; R rotates, Esc stops</source>
+        <translation>Außerhalb des Rahmens: %1 kann hier nicht platziert werden. In den Zeichenbereich bewegen; R dreht, Esc beendet</translation>
+    </message>
     <message>
         <source>Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop</source>
         <translation>%1 platzieren (um %2 Grad gedreht): Klick platziert, R dreht, Esc beendet</translation>
@@ -2941,6 +2949,10 @@
 </context>
 <context>
     <name>CircuitSimulator::SelectTool</name>
+    <message>
+        <source>Stopped at the frame: nothing goes outside it. %1</source>
+        <translation>Am Rahmen angehalten: nichts geht darüber hinaus. %1</translation>
+    </message>
     <message>
         <source>Cannot place here; move on, or Esc cancels</source>
         <translation>Hier nicht platzierbar; weiter bewegen, oder Esc bricht ab</translation>

@@ -63,6 +63,115 @@ namespace CircuitSimulator
 		return zone;
 	}
 
+	std::optional<QRectF> drawingArea(const SheetLayout& layout)
+	{
+		if (!layout.hasPaper())
+			return std::nullopt;
+		return layout.frame;
+	}
+
+	std::optional<QRectF> drawingArea(const Project& project, const QUuid& block, Id sheet)
+	{
+		const Definition* definition = project.definition(block);
+		const Sheet* found = definition ? definition->sheet(sheet) : nullptr;
+		if (!found || found->kind != Sheet::Kind::Schematic)
+			return std::nullopt;
+		return drawingArea(sheetLayout(found->format, project.settings.gridMm));
+	}
+
+	QPoint clampToArea(const QRectF& area, const QPoint& point)
+	{
+		const int left = int(std::ceil(area.left()));
+		const int top = int(std::ceil(area.top()));
+		const int right = std::max(left, int(std::floor(area.right())));
+		const int bottom = std::max(top, int(std::floor(area.bottom())));
+		return QPoint(std::clamp(point.x(), left, right), std::clamp(point.y(), top, bottom));
+	}
+
+	namespace
+	{
+		void addShapePoints(const SymbolShape& shape, std::vector<QPointF>& points)
+		{
+			points.insert(points.end(), shape.points.begin(), shape.points.end());
+			if (shape.type == SymbolShape::Type::Circle || shape.type == SymbolShape::Type::Arc || shape.type == SymbolShape::Type::Text)
+				points.push_back(shape.position);
+			for (const SymbolShape& child : shape.shapes)
+				addShapePoints(child, points);
+		}
+	}
+
+	std::vector<QPointF> framePoints(const Project& project, const Sheet& sheet, Id element)
+	{
+		std::vector<QPointF> points;
+		for (const Instance& instance : sheet.instances())
+			if (instance.id() == element)
+			{
+				points.push_back(QPointF(instance.position));
+				if (const Definition* part = project.definition(instance.definition))
+					for (const PinDecl& pin : pinsOf(project, *part))
+						points.push_back(QPointF(instance.pinPosition(pin)));
+				return points;
+			}
+		for (const Wire& wire : sheet.wires())
+			if (wire.id() == element)
+				return std::vector<QPointF>(wire.points.begin(), wire.points.end());
+		for (const Label& label : sheet.labels())
+			if (label.id() == element)
+				return { QPointF(label.position) };
+		for (const Graphic& graphic : sheet.graphics())
+			if (graphic.id() == element)
+			{
+				addShapePoints(graphic.shape, points);
+				return points;
+			}
+		return points;
+	}
+
+	double overshoot(const QRectF& area, const std::vector<QPointF>& points)
+	{
+		double beyond = 0;
+		for (const QPointF& point : points)
+			beyond = std::max({ beyond, area.left() - point.x(), point.x() - area.right(), area.top() - point.y(), point.y() - area.bottom() });
+		return beyond;
+	}
+
+	std::optional<QRectF> framePointBounds(const Project& project, const Sheet& sheet, const std::vector<Id>& elements)
+	{
+		std::optional<QRectF> bounds;
+		for (const Id element : elements)
+			for (const QPointF& point : framePoints(project, sheet, element))
+			{
+				if (!bounds)
+					bounds = QRectF(point, point);
+				else
+				{
+					bounds->setLeft(std::min(bounds->left(), point.x()));
+					bounds->setTop(std::min(bounds->top(), point.y()));
+					bounds->setRight(std::max(bounds->right(), point.x()));
+					bounds->setBottom(std::max(bounds->bottom(), point.y()));
+				}
+			}
+		return bounds;
+	}
+
+	QPoint clampOffset(const QRectF& area, const QRectF& bounds, const QPoint& offset, bool pushInside)
+	{
+		// Per axis: offsets in [least, most] keep both ends of `bounds` inside `area`; without pushInside 0 is always
+		// allowed. Bounds wider than the area keep their low end inside.
+		const auto axis = [pushInside](double areaLow, double areaHigh, double low, double high, int wanted) {
+			int least = int(std::ceil(areaLow - low));
+			int most = int(std::floor(areaHigh - high));
+			if (!pushInside)
+			{
+				least = std::min(0, least);
+				most = std::max(0, most);
+			}
+			return std::clamp(wanted, least, std::max(least, most));
+		};
+		return QPoint(axis(area.left(), area.right(), bounds.left(), bounds.right(), offset.x()),
+					  axis(area.top(), area.bottom(), bounds.top(), bounds.bottom(), offset.y()));
+	}
+
 	QRectF zoneRect(const SheetLayout& layout, int column, int row)
 	{
 		if (!layout.hasPaper())

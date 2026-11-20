@@ -22,7 +22,8 @@ namespace CircuitSimulator
 	// What floats:
 	//   - elements of a sheet (M, edit.moveSelection): they stay where they are until the commit; the commit runs, as one
 	//     undo step "edit.move", edit.mirror (when mirrored), edit.rotate {steps} (when turned) and edit.move {dx, dy}
-	//     (when moved): the commands of the keys and of a drag-move, so wires stay attached exactly as there;
+	//     (when moved): the commands of the keys and of a drag-move, so wires stay attached exactly as there (in page mode,
+	//     when a turn step alone would leave the frame, edit.move runs first; T-136);
 	//   - a fragment (interactive paste or duplicate): nothing is pasted until the commit, which runs one edit.paste
 	//     {fragment, at, sheet} with the fragment turned and mirrored beforehand (turnFragment), as one undo step with
 	//     the label given (edit.paste, edit.duplicate). Its top-left corner starts at `at`.
@@ -45,14 +46,19 @@ namespace CircuitSimulator
 		const QUuid& block() const { return m_block; }
 		Id sheet() const { return m_sheet; }
 		bool pasting() const { return m_pasting; }
+		// The offset in effect: the one asked for, kept inside the frame (below).
 		QPoint offset() const { return m_offset; }
 		int turns() const { return m_turns; }	// quarter turns clockwise, 0 to 3
 		bool mirrored() const { return m_mirrored; }
 
-		// Each change runs the preview again.
+		// Each change runs the preview again. On a sheet with paper (T-136) the offset is clamped so that the floating
+		// elements' framePoints stay inside the drawing area (clampOffset; elements already outside may stay or move
+		// inwards); clamped() tells that it was. A preview the frame rule still refuses (Transaction::outsideFrame, e.g.
+		// a turn at the edge) is not valid.
 		void setOffset(const QPoint& offset);
 		void rotate();	// a quarter turn clockwise
 		void mirror();
+		bool clamped() const { return m_offset != m_wanted; }
 		// The preview edit succeeded: a commit places the elements (a refused one would not).
 		bool valid() const { return m_valid; }
 		// What the preview changed, to draw (nullptr while not valid): the copy of the project and its block.
@@ -70,6 +76,8 @@ namespace CircuitSimulator
 	private:
 		MoveMode() = default;
 		void update();
+		// Mirror and turn `elements` on the preview copy, each step within the frame rule (Transaction::outsideFrame).
+		bool turnInside(const std::vector<Id>& elements);
 		// The ids of m_elements the block in `project` still has (an edit before may have merged a wire away).
 		std::vector<Id> existing(const Project& project) const;
 
@@ -84,9 +92,12 @@ namespace CircuitSimulator
 		std::unique_ptr<Project> m_scratch;
 		std::unique_ptr<Transaction> m_edit;	// on m_scratch
 		std::unique_ptr<Project> m_ghost;
-		QPoint m_offset;
+		QPoint m_offset;	// in effect
+		QPoint m_wanted;	// as asked for
 		int m_turns = 0;
 		bool m_mirrored = false;
 		bool m_valid = false;
+		bool m_pushInside = false;	// clampOffset pushes the elements inside (they were inside, or are pasted)
+		bool m_moveFirst = false;	// the commit moves before it turns (a turn alone would leave the frame, T-136)
 	};
 }

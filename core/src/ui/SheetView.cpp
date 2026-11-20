@@ -4,6 +4,7 @@
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "render/SheetRenderer.h"
+#include "model/SheetFormat.h"
 #include "ui/Translations.h"
 #include <QComboBox>
 #include <QCompleter>
@@ -875,7 +876,7 @@ namespace CircuitSimulator
 	{
 		const QPointF fixed = toGrid(anchor);
 		m_zoom = std::clamp(zoom, std::min(kMinZoom, m_zoom), kMaxZoom);	// below 20 % only after a fit
-		m_origin = fixed - anchor / pixelsPerGrid();
+		m_origin = clampedOrigin(fixed - anchor / pixelsPerGrid());
 		placeTextEdit();
 		update();
 		emit zoomChanged(m_zoom);
@@ -883,9 +884,22 @@ namespace CircuitSimulator
 
 	void SheetView::setOrigin(const QPointF& origin)
 	{
-		m_origin = origin;
+		m_origin = clampedOrigin(origin);
 		placeTextEdit();
 		update();
+	}
+
+	QPointF SheetView::clampedOrigin(const QPointF& origin) const
+	{
+		if (!m_project || size().isEmpty())
+			return origin;
+		const SheetLayout layout = sheetLayout(*m_project, block(), sheet());
+		if (!layout.hasPaper())
+			return origin;
+		const QPointF half = QPointF(width(), height()) / (2 * pixelsPerGrid());
+		const QPointF centre = origin + half;
+		const QPointF kept(std::clamp(centre.x(), layout.paper.left(), layout.paper.right()), std::clamp(centre.y(), layout.paper.top(), layout.paper.bottom()));
+		return kept - half;
 	}
 
 	void SheetView::requestFit()
@@ -911,13 +925,13 @@ namespace CircuitSimulator
 		if (bounds.isNull() || size().isEmpty())
 		{
 			m_zoom = 1;
-			m_origin = bounds.isNull() ? QPointF() : bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid());
+			m_origin = clampedOrigin(bounds.isNull() ? QPointF() : bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid()));
 		}
 		else
 		{
 			bounds.adjust(-kFitMargin, -kFitMargin, kFitMargin, kFitMargin);
 			m_zoom = std::clamp(std::min(width() / bounds.width(), height() / bounds.height()) / kPixelsPerGrid, kMinFitZoom, kMaxZoom);
-			m_origin = bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid());
+			m_origin = clampedOrigin(bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid()));
 		}
 		placeTextEdit();
 		update();
@@ -936,7 +950,7 @@ namespace CircuitSimulator
 		}
 		m_viewportPending.reset();
 		m_zoom = std::clamp(viewport.zoom, kMinFitZoom, kMaxZoom);
-		m_origin = viewport.centre - QPointF(width(), height()) / (2 * pixelsPerGrid());
+		m_origin = clampedOrigin(viewport.centre - QPointF(width(), height()) / (2 * pixelsPerGrid()));
 		placeTextEdit();
 		update();
 		emit zoomChanged(m_zoom);
@@ -1348,6 +1362,8 @@ namespace CircuitSimulator
 		}
 		else if (m_fitPending && !size().isEmpty())
 			fit();
+		else
+			m_origin = clampedOrigin(m_origin);	// the centre moved with the size (T-136)
 		if (!m_framePending.empty() && !size().isEmpty())
 		{
 			const std::vector<Id> pending = m_framePending;	// bringIntoView clears it

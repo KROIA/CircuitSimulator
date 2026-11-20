@@ -31,7 +31,15 @@ A sheet with a format is drawn on its paper. The area around the paper is the de
   - middle: the title, the block, the sheet name and the sheet's function and mounting location;
   - right: drawing number, revision, date, author, checked by, and the sheet number as "n / m".
 
-Anything you draw outside the frame is reported in the Messages panel as "Lies outside the frame of sheet ...".
+**Everything stays inside the frame.** On a sheet with a format, parts, wires, labels and graphics can only be placed or moved inside the frame:
+
+- Moving with the mouse (dragging, **M**, pasting and duplicating with Ctrl+V and Ctrl+D) stops at the frame. The status bar then says "Stopped at the frame".
+- Wire corners, labels and shapes snap to the nearest point inside the frame.
+- A part does not go down outside the frame. The status bar says so while the part hangs over the edge, and a click there is refused.
+- Rotating, mirroring, pasting or duplicating that would push something out of the frame is refused, with a message in the status bar. The same applies to script commands.
+- Panning stops when the middle of the view reaches the edge of the paper.
+
+Older projects can have elements outside the frame. They load unchanged and are reported in the Messages panel as "Lies outside the frame of sheet ...". You can move them inwards or delete them, but not further out. Sheets without a format (**None**) have no such limits.
 
 **View → Zoom → Fit Page** (Shift+F) zooms to the whole paper. **Fit** (F) zooms to the drawn content.
 

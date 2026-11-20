@@ -206,7 +206,9 @@ namespace CircuitSimulator
 		// The open in-place editor; nullptr when there is none.
 		QLineEdit* textEdit() const { return m_textEdit; }
 
-		// Pan and zoom: `origin` is the grid point at the top-left corner of the viewport.
+		// Pan and zoom: `origin` is the grid point at the top-left corner of the viewport. In page mode (a sheet with a
+		// format, T-136) every origin the view takes (pan, zoom about a point, fit, a restored viewport, bringIntoView,
+		// a resize) is clamped so that the centre of the view stays on the paper.
 		double zoom() const { return m_zoom; }
 		QPointF origin() const { return m_origin; }
 		double pixelsPerGrid() const { return kPixelsPerGrid * m_zoom; }
@@ -295,6 +297,8 @@ namespace CircuitSimulator
 
 	private:
 		const Definition* blockDefinition() const;
+		// `origin` moved so that the view's centre lies on the paper of the shown sheet (T-136); unchanged without one.
+		QPointF clampedOrigin(const QPointF& origin) const;
 		void attachSession(ProjectSession* session);
 		// Current and the session is at this view's location: the session's selection is the view's.
 		bool sharesSelection() const;

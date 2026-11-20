@@ -3,6 +3,7 @@
 // the renderer-drawn preview shared with the label tool.
 #include "ui/ShapeTools.h"
 #include "file/ProjectFile.h"
+#include "model/SheetFormat.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
@@ -52,7 +53,12 @@ namespace CircuitSimulator
 	QPointF SheetShapeTarget::snap(const QPointF& grid, Qt::KeyboardModifiers modifiers) const
 	{
 		CS_UNUSED(modifiers);
-		return QPointF(std::round(grid.x()), std::round(grid.y()));
+		const QPoint point(int(std::lround(grid.x())), int(std::lround(grid.y())));
+		// Page mode (T-136): shapes are drawn inside the frame's drawing area.
+		const CommandContext& context = m_hub.session().context();
+		if (const std::optional<QRectF> area = drawingArea(context.project, context.block, context.sheet))
+			return QPointF(clampToArea(*area, point));
+		return QPointF(point);
 	}
 
 	bool SheetShapeTarget::addShape(const SymbolShape& shape, const QString& imageFile)

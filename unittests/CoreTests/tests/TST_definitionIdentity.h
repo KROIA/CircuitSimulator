@@ -437,7 +437,7 @@ private:
 		std::string problem;
 		session.addLibrary(library);
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
-		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lamp.toString(QUuid::WithoutBraces) }, { "x", 4 }, { "y", 4 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lamp.toString(QUuid::WithoutBraces) }, { "x", 14 }, { "y", 14 } }).ok);
 		const Definition* embedded = session.context().project.definition(lamp);
 		TEST_ASSERT(embedded != nullptr);
 		TEST_ASSERT(embedded && embedded->origin == (DefinitionOrigin{ kLibraryId, QStringLiteral("Electrical basics"), 5, {} }));
@@ -470,7 +470,7 @@ private:
 		TEST_ASSERT(readFragment(session.context().clipboard, clipboard, error));
 		clipboard.definition(lamp)->origin = {};
 		const QString fragment = QString::fromUtf8(writeProject(clipboard));
-		TEST_ASSERT(session.run(QStringLiteral("edit.paste"), { { "fragment", fragment } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.paste"), { { "fragment", fragment }, { "at", QVariantList{ 14, 14 } } }).ok);
 		TEST_ASSERT(session.context().project.definition(lamp) && session.context().project.definition(lamp)->origin.empty());
 	}
 };

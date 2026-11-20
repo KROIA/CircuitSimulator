@@ -45,7 +45,7 @@ namespace LibraryCommandsTestHelpers
 		const QString root = session.context().project.root.toString(QUuid::WithoutBraces);
 		const QString block = session.run(QStringLiteral("block.new"), { { "name", "Lamp Unit" } }).data.toString();
 		if (block.isEmpty() || !session.run(QStringLiteral("view.open"), { { "definition", block } }).ok
-			|| !session.run(QStringLiteral("edit.place"), { { "definition", lampId() }, { "x", 4 }, { "y", 4 } }).ok
+			|| !session.run(QStringLiteral("edit.place"), { { "definition", lampId() }, { "x", 14 }, { "y", 14 } }).ok
 			|| !session.run(QStringLiteral("view.open"), { { "definition", root } }).ok
 			|| !session.run(QStringLiteral("edit.place"), { { "definition", block }, { "x", 10 }, { "y", 10 } }).ok)
 			return {};
@@ -161,7 +161,7 @@ private:
 
 		// A change inside the block: replaced with revision 2; exported again it stays at 2 with the same bytes.
 		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", block } }).ok);
-		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lampId() }, { "x", 8 }, { "y", 4 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lampId() }, { "x", 18 }, { "y", 14 } }).ok);
 		const CommandResult changed = session.run(QStringLiteral("library.export"), { { "definition", block }, { "file", file } });
 		TEST_ASSERT(changed.ok);
 		TEST_COMPARE(changed.data.toMap().value("replaced").toStringList().join(' '), block);
@@ -215,7 +215,7 @@ private:
 		const QByteArray before = writeProject(session.context().project);
 		const int steps = session.undoStack().count();
 		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", block } }).ok);
-		const CommandResult placed = session.run(QStringLiteral("edit.place"), { { "definition", lampId() }, { "x", 8 }, { "y", 4 } });
+		const CommandResult placed = session.run(QStringLiteral("edit.place"), { { "definition", lampId() }, { "x", 18 }, { "y", 14 } });
 		TEST_ASSERT(!placed.ok);
 		TEST_COMPARE(firstCode(placed), QString("edit.readOnlyDefinition"));
 		TEST_ASSERT(!placed.diagnostics.empty() && placed.diagnostics.front().arguments.value(0) == block
@@ -263,7 +263,7 @@ private:
 		TEST_ASSERT(project.definition(LibraryTestHelpers::stableId("lamp")) && project.definition(LibraryTestHelpers::stableId("lamp"))->readOnly());
 
 		// The copy is editable.
-		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lampId() }, { "x", 8 }, { "y", 4 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", lampId() }, { "x", 18 }, { "y", 14 } }).ok);
 		TEST_ASSERT(session.run(QStringLiteral("block.rename"), { { "definition", copy.toString(QUuid::WithoutBraces) }, { "name", "My Lamp Unit" } }).ok);
 
 		// Undo three times: back to the bytes before the local copy, the library block current again.

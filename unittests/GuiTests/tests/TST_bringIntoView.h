@@ -73,6 +73,9 @@ namespace BringIntoViewTestHelpers
 		f.sheet1 = session.context().sheet;
 		const CommandResult added = session.run(QStringLiteral("sheet.add"));
 		f.sheet2 = added.ok ? Id(added.data.toULongLong()) : 0;
+		for (const Id sheet : { f.sheet1, f.sheet2 })	// no frame: far contacts and free panning (T-136)
+			if (!session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(sheet) }, { "format", "none" } }).ok)
+				return false;
 		f.nearby = placeContact(session, 20, 20, f.sheet1);
 		f.distant = placeContact(session, 400, 300, f.sheet1);
 		f.other = placeContact(session, 200, 150, f.sheet2);

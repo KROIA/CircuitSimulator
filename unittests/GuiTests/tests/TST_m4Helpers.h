@@ -85,6 +85,12 @@ namespace M4TestHelpers
 		});
 	}
 
+	// The current sheet without paper and frame, so content may go anywhere (T-136).
+	inline bool withoutFrame(MainWindow& window)
+	{
+		return window.session().run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(window.session().context().sheet) }, { "format", "none" } }).ok;
+	}
+
 	// File > Examples > <example> through the ribbon button "ribbon.file.example.<example>"; true once the root has
 	// `sheets` sheets.
 	inline bool openExample(MainWindow& window, const QString& example, std::size_t sheets)

@@ -7,6 +7,7 @@
 #include "edit/Operations.h"
 #include "edit/Transaction.h"
 #include "file/ProjectFile.h"
+#include "model/SheetFormat.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
@@ -60,6 +61,19 @@ namespace CircuitSimulator
 			if (block)
 				*block = definition;
 			return definition ? definition->sheet(view.sheet()) : nullptr;
+		}
+
+		// `offset` for moving `elements` (or the single point `vertex`) of the shown sheet, clamped so that they stay
+		// inside the frame's drawing area in page mode (T-136); unchanged on a `none` sheet.
+		QPoint keptInFrame(const SheetView& view, const std::vector<Id>& elements, const std::optional<QPoint>& vertex, const QPoint& offset)
+		{
+			const Sheet* sheet = shownSheet(view);
+			const std::optional<QRectF> area = sheet ? drawingArea(*view.project(), view.block(), view.sheet()) : std::nullopt;
+			if (!area)
+				return offset;
+			const std::optional<QRectF> bounds = vertex ? std::optional<QRectF>(QRectF(QPointF(*vertex), QPointF(*vertex)))
+														: framePointBounds(*view.project(), *sheet, elements);
+			return bounds ? clampOffset(*area, *bounds, offset) : offset;
 		}
 	}
 
@@ -276,9 +290,10 @@ namespace CircuitSimulator
 			m_scratchEdit = std::make_unique<Transaction>(*m_scratch, QStringLiteral("preview"));
 		}
 		m_scratchEdit->rollBack();
-		const bool previewed = m_state == State::VertexDrag && m_vertex
+		const bool edited = m_state == State::VertexDrag && m_vertex
 			? moveWireVertex(*m_scratchEdit, view.block(), m_vertex->wire, m_vertex->index, m_vertex->position + m_offset)
 			: moveElements(*m_scratchEdit, view.block(), selection(), m_offset, m_detach);
+		const bool previewed = edited && !m_scratchEdit->outsideFrame();	// as the commit will check it (T-136)
 		m_preview = previewed ? m_scratch->definition(view.block()) : nullptr;
 	}
 
@@ -322,6 +337,7 @@ namespace CircuitSimulator
 		m_pressGrid = view.toGrid(event->position());
 		m_currentGrid = m_pressGrid;
 		m_offset = QPoint();
+		m_clamped = false;
 		m_moved = false;
 		m_collapse = false;
 		m_additive = event->modifiers().testFlag(Qt::ControlModifier);
@@ -420,10 +436,13 @@ namespace CircuitSimulator
 		case State::VertexDrag:
 			if (m_state == State::Drag || m_state == State::VertexDrag)
 			{
-				const QPoint offset = rounded(m_currentGrid - m_pressGrid);
-				if (offset != m_offset)
+				const QPoint wanted = rounded(m_currentGrid - m_pressGrid);
+				const std::optional<QPoint> vertex = m_state == State::VertexDrag && m_vertex ? std::optional<QPoint>(m_vertex->position) : std::nullopt;
+				const QPoint offset = keptInFrame(view, selection(), vertex, wanted);
+				if (offset != m_offset || (offset != wanted) != m_clamped)
 				{
 					m_offset = offset;
+					m_clamped = offset != wanted;
 					updatePreview(view);
 					view.toolStateChanged();	// the hint shows the offset
 					view.update();
@@ -524,6 +543,7 @@ namespace CircuitSimulator
 			break;
 		}
 		m_offset = QPoint();
+		m_clamped = false;
 		setState(view, State::Idle);
 		event->accept();
 		return true;
@@ -761,6 +781,10 @@ namespace CircuitSimulator
 
 	QString SelectTool::statusHint() const
 	{
+		// A move the frame stopped says so first (T-136).
+		const auto atFrame = [](bool clamped, const QString& text) {
+			return clamped ? QCoreApplication::translate("CircuitSimulator::SelectTool", "Stopped at the frame: nothing goes outside it. %1").arg(text) : text;
+		};
 		switch (m_state)
 		{
 		case State::Float:
@@ -776,14 +800,14 @@ namespace CircuitSimulator
 				const QString text = m_float->pasting()
 					? QCoreApplication::translate("CircuitSimulator::SelectTool", "Placing the copy, moved by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels")
 					: QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels");
-				return text.arg(m_float->offset().x()).arg(m_float->offset().y()).arg(key("edit.rotate"), key("edit.mirror"));
+				return atFrame(m_float->clamped(), text.arg(m_float->offset().x()).arg(m_float->offset().y()).arg(key("edit.rotate"), key("edit.mirror")));
 			}
 		case State::Drag:
 			if (m_detach)
-				return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
-			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
+				return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y()));
+			return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y()));
 		case State::VertexDrag:
-			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving the wire corner by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y());
+			return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving the wire corner by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y()));
 		case State::Band:
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Release to select what lies inside the frame; Esc cancels");
 		default:

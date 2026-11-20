@@ -160,6 +160,7 @@ private:
 		ProjectSession session;
 		session.addLibrary(library);
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "none" } }).ok);	// no frame: parts side by side (T-136)
 		PropertiesPanel panel(session);
 
 		int parts = 0;
@@ -216,6 +217,7 @@ private:
 		ProjectSession session;
 		session.addLibrary(library);
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "none" } }).ok);	// no frame: parts side by side (T-136)
 		PropertiesPanel panel(session);
 
 		const Id coilId = placeAndShow(session, panel, coil->id(), 0);
@@ -241,6 +243,7 @@ private:
 		using namespace PropertiesPerPartTestHelpers;
 		ProjectSession session;
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "none" } }).ok);	// no frame: parts side by side (T-136)
 		PropertiesPanel panel(session);
 		int x = 0;
 		int authored = 0;
@@ -282,6 +285,7 @@ private:
 		ProjectSession session;
 		session.addLibrary(library);
 		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "none" } }).ok);	// no frame: parts side by side (T-136)
 		PropertiesPanel panel(session);
 		const Id instance = placeAndShow(session, panel, supply->id(), 0);
 		TEST_ASSERT(instance != 0);
