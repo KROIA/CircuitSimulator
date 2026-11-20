@@ -40,6 +40,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTabWidget>
@@ -200,6 +201,7 @@ namespace CircuitSimulator
 		centreLayout->addWidget(m_centre, 1);
 		setCentralWidget(centre);
 		connect(m_centre, &CentreArea::pageActivated, this, [this](QWidget* page) {
+			setActivePage(page);	// the Properties dock follows (T-143)
 			if (SheetView* view = qobject_cast<SheetView*>(page))
 				setCurrentView(view);
 			else if (SymbolEditor* editor = qobject_cast<SymbolEditor*>(page))
@@ -214,8 +216,12 @@ namespace CircuitSimulator
 		addPanel(QStringLiteral("messages"), tr("Messages"), Qt::BottomDockWidgetArea);
 		QDockWidget* properties = m_panels.at(QStringLiteral("properties"));
 		delete properties->widget();
-		m_properties = new PropertiesPanel(*m_session, properties);
-		properties->setWidget(m_properties);
+		// T-143: a stack, so the dock can show a symbol editor's pages instead (setActivePage).
+		m_propertiesStack = new QStackedWidget(properties);
+		m_propertiesStack->setObjectName(QStringLiteral("properties.stack"));
+		m_properties = new PropertiesPanel(*m_session, m_propertiesStack);
+		m_propertiesStack->addWidget(m_properties);
+		properties->setWidget(m_propertiesStack);
 		QDockWidget* messagesDock = m_panels.at(QStringLiteral("messages"));
 		delete messagesDock->widget();
 		m_messages = new MessagesPanel(*m_session, messagesDock);
@@ -298,6 +304,12 @@ namespace CircuitSimulator
 			for (SheetView* view : m_views)	// the focused view becomes current
 				if (now && (view == now || view->isAncestorOf(now)))
 					setCurrentView(view);
+			for (QWidget* widget = now; widget; widget = widget->parentWidget())	// a centre page is active (T-143)
+				if (m_centre->groupOf(widget))
+				{
+					setActivePage(widget);
+					break;
+				}
 			if (QWidget* pane = paneOf(now))
 				m_lastFocus[pane] = now;
 			m_symbolEditors->focusChanged(now);	// the Symbol ribbon tab (T-118)
@@ -1215,6 +1227,36 @@ namespace CircuitSimulator
 		m_properties->focusTag();
 	}
 
+	void MainWindow::setActivePage(QWidget* page)
+	{
+		m_activePage = page;
+		if (!m_propertiesStack || !m_symbolEditors)
+			return;	// still building the window
+		// A symbol editor shows its pages while it is open; any other page (and a closing editor) the PropertiesPanel.
+		SymbolEditor* editor = qobject_cast<SymbolEditor*>(page);
+		QWidget* panel = editor && m_symbolEditors->editor(editor->definition()) == editor ? editor->panel() : nullptr;
+		if (!panel)
+		{
+			m_propertiesStack->setCurrentWidget(m_properties);
+			return;
+		}
+		if (m_propertiesStack->indexOf(panel) < 0)
+			m_propertiesStack->addWidget(panel);
+		m_propertiesStack->setCurrentWidget(panel);
+		QDockWidget* dock = m_panels.at(QStringLiteral("properties"));
+		if (!m_symbolPagesShown && dock->isHidden())
+		{
+			dock->show();	// once, so the pages are found; after that the user decides
+			dock->raise();
+		}
+		m_symbolPagesShown = true;
+	}
+
+	QWidget* MainWindow::propertiesContent() const
+	{
+		return m_propertiesStack ? m_propertiesStack->currentWidget() : nullptr;
+	}
+
 	void MainWindow::showMessages()
 	{
 		QDockWidget* dock = m_panels.at(QStringLiteral("messages"));
@@ -1322,6 +1364,7 @@ namespace CircuitSimulator
 		}
 		if (m_messages)
 			m_messages->setView(view);
+		setActivePage(view);
 		if (m_hub)
 			m_hub->refresh();
 		if (m_sheetFormat)
@@ -1334,6 +1377,7 @@ namespace CircuitSimulator
 	{
 		m_centre->showPage(&view);
 		setCurrentView(&view);
+		setActivePage(&view);
 		view.setFocus(Qt::OtherFocusReason);
 	}
 

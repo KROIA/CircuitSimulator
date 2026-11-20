@@ -204,7 +204,7 @@ private:
 		if (circle < 0)
 			return;
 		TEST_COMPARE(steps(window), start + 2);
-		SymbolRulesPage* rules = editor->findChild<SymbolRulesPage*>();
+		SymbolRulesPage* rules = editor->panel()->findChild<SymbolRulesPage*>();
 		TEST_ASSERT(showEditorPage(*editor, QStringLiteral(".page.rules")));
 		TEST_ASSERT(rules != nullptr);
 		if (!rules)
@@ -321,7 +321,7 @@ private:
 		TEST_ASSERT(editor != nullptr);
 		if (!editor)
 			return;
-		SymbolRulesPage* rules = editor->findChild<SymbolRulesPage*>();
+		SymbolRulesPage* rules = editor->panel()->findChild<SymbolRulesPage*>();
 		TEST_ASSERT(showEditorPage(*editor, QStringLiteral(".page.rules")));
 		TEST_ASSERT(rules != nullptr);
 		const int circle = drawCircle(window, *editor, QPointF(0, 0));
@@ -416,7 +416,7 @@ private:
 		TEST_ASSERT(editor != nullptr);
 		if (!editor)
 			return;
-		SymbolRulesPage* rules = editor->findChild<SymbolRulesPage*>();
+		SymbolRulesPage* rules = editor->panel()->findChild<SymbolRulesPage*>();
 		TEST_ASSERT(showEditorPage(*editor, QStringLiteral(".page.rules")));
 		const int first = drawCircle(window, *editor, QPointF(-1, 0));
 		const int second = drawCircle(window, *editor, QPointF(1, 0));
@@ -495,7 +495,7 @@ private:
 		const auto stored = [&]() { return window.session().context().project.definition(part); };
 
 		// Parameters: the dialog's OK runs definition.setParameters once.
-		SymbolParametersPage* parameters = editor->findChild<SymbolParametersPage*>();
+		SymbolParametersPage* parameters = editor->panel()->findChild<SymbolParametersPage*>();
 		TEST_ASSERT(parameters != nullptr);
 		if (parameters && stored() && !stored()->parameters.empty())
 		{
@@ -518,7 +518,7 @@ private:
 		}
 
 		// Actions: the binding text and the exposure, one step each.
-		SymbolActionsPage* actions = editor->findChild<SymbolActionsPage*>();
+		SymbolActionsPage* actions = editor->panel()->findChild<SymbolActionsPage*>();
 		TEST_ASSERT(actions != nullptr);
 		if (actions && stored())
 		{
@@ -587,7 +587,7 @@ private:
 		}
 
 		// Export through library.export to the file the prompt gives.
-		SymbolInfoPage* info = editor->findChild<SymbolInfoPage*>();
+		SymbolInfoPage* info = editor->panel()->findChild<SymbolInfoPage*>();
 		QTemporaryDir directory;
 		TEST_ASSERT(info && directory.isValid());
 		if (info && directory.isValid())

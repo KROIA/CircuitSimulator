@@ -10,6 +10,7 @@
 #include "render/Theme.h"
 #include "ui/SheetTool.h"
 #include <QImage>
+#include <QPointer>
 #include <QUuid>
 #include <QWidget>
 #include <functional>
@@ -112,7 +113,11 @@ namespace CircuitSimulator
 	//                        text) on a SymbolShapeTarget, TextField or Pin. Points snap to kSnap (Alt: free), pins to
 	//                        whole grid points. The selection is outlined in every tool. The canvas keeps the keys the
 	//                        window's sheet commands would take (isSheetCommandKey), so they never act on a sheet.
-	//   <name>.pages         the side panel's tabs; the first page "<name>.page.symbol"; SymbolEditors::open adds the
+	//   <name>.hint          the active tool's status hint, below the canvas
+	//   <name>.panel         the editor's pages (panel()). Not part of the tab (T-143): the window shows it in the
+	//                        Properties dock while this editor is the active centre tab (MainWindow::setActivePage); the
+	//                        editor deletes it. Its pages keep their state (current page, scroll) while other tabs show.
+	//   <name>.pages         the panel's tabs; the first page "<name>.page.symbol"; SymbolEditors::open adds the
 	//                        rules, parameters, actions and info pages (addSymbolPages, T-119):
 	//     <name>.standard        IEC or ANSI (an ANSI symbol is authored and stored; sheets draw IEC until the project
 	//                            setting picks ANSI); <name>.copyIec copies the IEC symbol into a missing ANSI one
@@ -122,7 +127,6 @@ namespace CircuitSimulator
 	//     <name>.readOnly        shown while the part cannot be edited (a library part: copy it with part.new {from})
 	//     <name>.appearance, <name>.useAppearance   a block only (T-119): whether it has its own symbol; Use Appearance
 	//                            removes it (useAppearance())
-	//   <name>.hint          the active tool's status hint
 	// The editor follows the session (documentChanged: undo and redo included). It edits only a part or block of the project
 	// that is not read-only, in edit mode; otherwise the tools take no input and the fields are disabled. When the
 	// definition is gone it emits definitionGone.
@@ -229,8 +233,10 @@ namespace CircuitSimulator
 		// The preview's block (SheetTool::previewBlock); null without a preview.
 		const Definition* previewBlock() const { return m_preview ? &*m_preview : nullptr; }
 
-		// Adds a page to the side panel after the pages there (T-119: rules, parameters, actions, info).
+		// Adds a page to the panel after the pages there (T-119: rules, parameters, actions, info).
 		void addPage(QWidget* page, const QString& title);
+		// The panel holding the pages ("<name>.panel", T-143); null once deleted with the window's Properties dock.
+		QWidget* panel() const { return m_panel; }
 		// The preview of the committed symbol in `theme` (the <name>.preview.* images).
 		QImage previewImage(Theme::Kind theme) const;
 		// Reads the definition again (normally on documentChanged).
@@ -295,6 +301,7 @@ namespace CircuitSimulator
 		std::unique_ptr<SymbolTextFieldTool> m_textFieldTool;
 		std::unique_ptr<SymbolPinTool> m_pinTool;
 
+		QPointer<QWidget> m_panel;	// T-143: shown in the Properties dock
 		QTabWidget* m_pages = nullptr;
 		QComboBox* m_standardBox = nullptr;
 		QPushButton* m_copyIec = nullptr;

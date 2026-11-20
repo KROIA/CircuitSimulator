@@ -448,6 +448,7 @@ namespace CircuitSimulator
 			updateTitles();
 		}
 		m_window.centreArea().showPage(opened);
+		m_window.setActivePage(opened);	// its pages in the Properties dock (T-143)
 		opened->canvas().setFocus(Qt::OtherFocusReason);
 		focusChanged(&opened->canvas());	// active at once, also while the window is not the active one
 		return opened;
@@ -468,6 +469,8 @@ namespace CircuitSimulator
 			if (entry->second == page)
 			{
 				m_editors.erase(entry);
+				if (m_window.activePage() == page)	// T-143: the dock shows the current sheet's properties again
+					m_window.setActivePage(&m_window.sheetView());
 				if (m_active == page)
 				{
 					m_active = nullptr;
@@ -571,8 +574,14 @@ namespace CircuitSimulator
 		SymbolEditor* focused = nullptr;
 		for (QWidget* widget = now; widget && !focused; widget = widget->parentWidget())
 			focused = qobject_cast<SymbolEditor*>(widget);
+		for (const auto& [definition, editor] : m_editors)	// T-143: its pages in the Properties dock count as the editor
+			if (!focused && editor && editor->panel() && (editor->panel() == now || editor->panel()->isAncestorOf(now)))
+				focused = editor;
 		if (focused)
+		{
 			m_active = focused;
+			m_window.setActivePage(focused);
+		}
 		else if (!(m_ribbonArea && (m_ribbonArea == now || m_ribbonArea->isAncestorOf(now))))
 			m_active = nullptr;
 		updateTab();

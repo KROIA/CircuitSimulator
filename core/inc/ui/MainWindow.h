@@ -20,6 +20,7 @@
 class QAction;
 class QCloseEvent;
 class QDockWidget;
+class QStackedWidget;
 class QToolBar;
 
 namespace RibbonWidget
@@ -51,7 +52,7 @@ namespace CircuitSimulator
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
 	// (the examples: "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.file.example.nested"; the recent files menu button
 	// "ribbon.file.openRecent", see FileWorkflow); the QAction behind a button is named like the command; the panels
-	// "dock.library" (the component browser, T-127), "dock.properties" (with the PropertiesPanel), "dock.messages" (with the MessagesPanel), "dock.project"; the sheet
+	// "dock.library" (the component browser, T-127), "dock.properties" (with the PropertiesPanel, or a symbol editor's pages: setActivePage), "dock.messages" (with the MessagesPanel), "dock.project"; the sheet
 	// views "sheetView.<n>" (the first "sheetView.1"); the status bar "statusBar" and its fields (StatusBar).
 	// Sheet tabs and split view (T-065, T-126; 06 section 1, 07 section 2): the centre is a CentreArea "centreArea"
 	// (below the find bar) of plain document tabs, no dock widgets: tab groups "tabGroup.<n>" in nested splitters, each
@@ -205,6 +206,16 @@ namespace CircuitSimulator
 		FindBar& findBar() { return *m_findBar; }
 		// The symbol editor tabs (T-118).
 		SymbolEditors& symbolEditors() { return *m_symbolEditors; }
+		// The Properties dock follows the active centre tab (T-143). The active tab is the page made current by a tab
+		// click, by the focus moving into it, by setCurrentView or by opening a symbol editor; the focus moving into a
+		// dock leaves it. The dock holds the stack "properties.stack": the PropertiesPanel for a sheet view (and any other
+		// page), the panel of a symbol editor (SymbolEditor::panel, "<editor>.panel") while that editor is active, each
+		// editor's panel kept with its state. The first time in a window that a symbol editor becomes active while the
+		// dock is hidden, the dock shows (so its pages are found); after that its visibility stays the user's.
+		void setActivePage(QWidget* page);
+		QWidget* activePage() const { return m_activePage; }
+		// What the Properties dock shows now: the PropertiesPanel or a symbol editor's panel.
+		QWidget* propertiesContent() const;
 
 	protected:
 		void closeEvent(QCloseEvent* event) override;
@@ -267,6 +278,9 @@ namespace CircuitSimulator
 		int m_nextViewNumber = 1;
 		QUuid m_tabsProject;	// the project the open tabs belong to (saveTabs)
 		PropertiesPanel* m_properties = nullptr;
+		QStackedWidget* m_propertiesStack = nullptr;	// T-143: the PropertiesPanel and the symbol editors' panels
+		QPointer<QWidget> m_activePage;
+		bool m_symbolPagesShown = false;	// T-143: the dock was shown for a symbol editor once
 		std::unique_ptr<OperateTool> m_operateTool;
 		std::unique_ptr<SelectTool> m_selectTool;
 		std::unique_ptr<WireTool> m_wireTool;

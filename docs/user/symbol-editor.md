@@ -10,7 +10,7 @@ This page shows the whole path: create the part, draw it, give it pins, place it
 2. Name: `Buzzer`. Based on: **Load**. Click OK.
 3. The symbol editor opens as a tab, "Symbol: Buzzer". The part already has two pins, X1 and X2, and a plain symbol.
 4. On the **Symbol** ribbon tab, choose **Circle** and draw the body of the buzzer between the pins. Add lines with **Line**.
-5. Select the circle. On the **Rules** page, click **Add Rule**. The circle now fills while the buzzer is on. Tick the signal `on` in the **Preview** box below to see it.
+5. Select the circle. On the **Rules** page of the Properties panel, click **Add Rule**. The circle now fills while the buzzer is on. Tick the signal `on` in the **Preview** box below to see it.
 6. Save the project (Ctrl+S).
 7. In the **Component Browser**, open the group **This project** and click **Buzzer**. Click on the sheet to place it.
 8. Wire it to a 24 V source through a pushbutton, and start the simulation (Space). Press the pushbutton: the buzzer turns on.
@@ -55,7 +55,9 @@ The new part starts with the pins, parameters, actions and tag letter of its beh
 
 ## The symbol editor
 
-The symbol editor opens as a tab next to the sheets. On the left is the drawing area with a fine grid (a quarter of the sheet grid). On the right are the pages **Symbol**, **Rules**, **Parameters**, **Actions** and **Info**.
+The symbol editor opens as a tab next to the sheets. The whole tab is the drawing area with a fine grid (a quarter of the sheet grid); the hint of the active tool is shown below it.
+
+The pages **Symbol**, **Rules**, **Parameters**, **Actions** and **Info** are in the **Properties** panel. The panel always belongs to the tab in front: for a sheet it shows the selected part, wire or label as usual, and for a symbol editor it shows that editor's pages. Switch tabs and the panel switches with them. With several symbol editors open, each has its own pages and keeps the page you had open. The first time a symbol editor opens while the Properties panel is hidden, the panel is shown; if you hide it later, it stays hidden. Show it again with **View → Panels → Properties**.
 
 Every change is one undo step and is saved with the project. There is no separate save for the symbol.
 

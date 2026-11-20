@@ -252,7 +252,7 @@ private:
 		TEST_ASSERT(circle >= 0);
 		if (circle < 0)
 			return;
-		SymbolRulesPage* rules = editor->findChild<SymbolRulesPage*>();
+		SymbolRulesPage* rules = editor->panel()->findChild<SymbolRulesPage*>();
 		TEST_ASSERT(rules != nullptr && showEditorPage(*editor, QStringLiteral(".page.rules")));
 		if (!rules)
 			return;
@@ -293,6 +293,8 @@ private:
 		if (!rootPage)
 			return;
 		window.centreArea().showPage(rootPage);
+		// The editor showed the Properties dock for its pages (T-143); hidden again, the sheet has room for the three parts.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.properties"), { { "visible", false } }).ok);
 		TEST_ASSERT(waitUntil([&]() { return &window.sheetView() == rootView && rootView->isVisible(); }));
 		rootView->setZoom(1, QPointF());
 		rootView->setOrigin(QPointF(-2, -2));

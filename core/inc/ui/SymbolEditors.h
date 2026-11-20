@@ -49,7 +49,10 @@ namespace CircuitSimulator
 	// commands also need a fitting selection). The active editor is the one holding the focus; it stays active while
 	// the focus is in the ribbon or outside the window, and none is active once the focus is anywhere else. The Symbol
 	// ribbon tab is shown exactly while there is an active editor (and the project is not simulating), and becomes the
-	// current tab when it appears. An editor whose part is gone (deleted, undone, another project) closes.
+	// current tab when it appears. The focus in an editor's pages (its panel, shown in the Properties dock, T-143) counts
+	// as the focus in the editor. Opening or focusing an editor makes it the window's active page
+	// (MainWindow::setActivePage), so the dock shows its pages; closing it gives the dock back to the current sheet.
+	// An editor whose part is gone (deleted, undone, another project) closes.
 	// Unsaved changes (T-144): closing a modified editor's tab asks Save / Discard / Cancel (message box
 	// "symbolEditor.savePrompt", confirmClose); so does replacing the project or closing the window, before the
 	// project's own save prompt (confirmCloseAll, FileWorkflow::setEditorPrompt). Save keeps the changes in the project

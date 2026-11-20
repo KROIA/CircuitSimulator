@@ -38,7 +38,6 @@ namespace CircuitSimulator
 		constexpr double kBoundsWidth = 0.03;
 		constexpr double kOutlinePixels = 1.2;
 		constexpr double kOutlineMarginPixels = 3;
-		constexpr int kPanelWidth = 300;
 		constexpr double kMaxWidth = 2;			// line width field, grid units
 		constexpr double kMaxSize = 5;			// text size field
 		constexpr double kMaxBounds = 1000;
@@ -398,6 +397,7 @@ namespace CircuitSimulator
 	SymbolEditor::~SymbolEditor()
 	{
 		m_canvas->setTool(nullptr);	// the tools go before the canvas
+		delete m_panel;	// T-143: it may sit in the Properties dock; its pages refer to this editor
 	}
 
 	const Definition* SymbolEditor::part() const
@@ -965,6 +965,8 @@ namespace CircuitSimulator
 
 	void SymbolEditor::updatePreviews()
 	{
+		if (!m_panel)
+			return;	// deleted with the window's Properties dock
 		const Definition* definition = target();
 		for (const auto& [kind, label] : m_previews)
 		{
@@ -979,7 +981,13 @@ namespace CircuitSimulator
 	void SymbolEditor::buildPanel()
 	{
 		const QString name = objectName();
-		m_pages = new QTabWidget(this);
+		// T-143: the pages sit in a panel the window shows in the Properties dock while this editor is the active tab.
+		m_panel = new QWidget(this);
+		m_panel->setObjectName(name + QStringLiteral(".panel"));
+		m_panel->setVisible(false);
+		// The Properties dock keeps the width the part forms ask for (T-140); the pages take what it has.
+		m_panel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+		m_pages = new QTabWidget(m_panel);
 		m_pages->setObjectName(name + QStringLiteral(".pages"));
 		QWidget* page = new QWidget(m_pages);
 		page->setObjectName(name + QStringLiteral(".page.symbol"));
@@ -1147,23 +1155,21 @@ namespace CircuitSimulator
 		m_hint->setWordWrap(true);
 		m_hint->setEnabled(false);
 
-		QVBoxLayout* side = new QVBoxLayout;
+		QVBoxLayout* side = new QVBoxLayout(m_panel);
+		side->setContentsMargins(0, 0, 0, 0);
 		side->addWidget(m_pages, 1);
-		side->addWidget(m_hint);
-		QWidget* panel = new QWidget(this);
-		panel->setLayout(side);
-		panel->setFixedWidth(kPanelWidth);
 
-		QHBoxLayout* layout = new QHBoxLayout(this);
+		// The canvas takes the tab's full width; the tool hint goes below it.
+		QVBoxLayout* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(0, 0, 0, 0);
 		layout->addWidget(m_canvas, 1);
-		layout->addWidget(panel);
+		layout->addWidget(m_hint);
 	}
 
 	void SymbolEditor::updatePanel()
 	{
-		if (!m_pages)
-			return;
+		if (!m_panel)
+			return;	// not built yet, or deleted with the window's Properties dock
 		m_updating = true;
 		const bool editing = editable();
 		const Definition* definition = target();
