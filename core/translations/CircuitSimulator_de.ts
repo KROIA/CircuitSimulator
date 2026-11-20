@@ -3469,6 +3469,26 @@
         <translation>Neues Bauteil...</translation>
     </message>
     <message>
+        <source>Circuit Simulator</source>
+        <translation>Circuit Simulator</translation>
+    </message>
+    <message>
+        <source>Save the new part %1?</source>
+        <translation>Neues Bauteil %1 speichern?</translation>
+    </message>
+    <message>
+        <source>Save the changes to %1?</source>
+        <translation>Änderungen an %1 speichern?</translation>
+    </message>
+    <message>
+        <source>Save keeps the part in the project. Discard removes it.</source>
+        <translation>Speichern behält das Bauteil im Projekt. Verwerfen entfernt es.</translation>
+    </message>
+    <message>
+        <source>Save keeps the changes in the project. Discard puts it back as it was when the editor opened or the project was last saved.</source>
+        <translation>Speichern behält die Änderungen im Projekt. Verwerfen stellt den Stand beim Öffnen des Editors oder beim letzten Speichern des Projekts wieder her.</translation>
+    </message>
+    <message>
         <source>Symbol: %1</source>
         <translation>Symbol: %1</translation>
     </message>
@@ -5190,6 +5210,14 @@
     <message>
         <source>Opens the symbol editor of a part or block of the project as a tab: shapes, text fields, pins, rules and metadata.</source>
         <translation>Öffnet den Symboleditor eines Bauteils oder Blocks des Projekts als Registerkarte: Formen, Textfelder, Anschlüsse, Regeln und Metadaten.</translation>
+    </message>
+    <message>
+        <source>Drops the unsaved changes of an open symbol editor: puts the part or block back as it was when the editor opened or the project was last saved; a new part placed nowhere is removed.</source>
+        <translation>Verwirft die nicht gespeicherten Änderungen eines geöffneten Symboleditors: stellt das Bauteil oder den Block so wieder her, wie er beim Öffnen des Editors oder beim letzten Speichern des Projekts war; ein neues, nirgends platziertes Bauteil wird entfernt.</translation>
+    </message>
+    <message>
+        <source>Discard Symbol Changes</source>
+        <translation>Symboländerungen verwerfen</translation>
     </message>
     <message>
         <source>Asks for the name, behaviour, category and standard of a new part; OK creates it and opens it in the symbol editor.</source>

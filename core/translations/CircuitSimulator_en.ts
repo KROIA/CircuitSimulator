@@ -3469,6 +3469,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Circuit Simulator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the new part %1?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the changes to %1?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save keeps the part in the project. Discard removes it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save keeps the changes in the project. Discard puts it back as it was when the editor opened or the project was last saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Symbol: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5189,6 +5209,14 @@
     </message>
     <message>
         <source>Opens the symbol editor of a part or block of the project as a tab: shapes, text fields, pins, rules and metadata.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drops the unsaved changes of an open symbol editor: puts the part or block back as it was when the editor opened or the project was last saved; a new part placed nowhere is removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Discard Symbol Changes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

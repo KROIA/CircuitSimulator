@@ -1029,7 +1029,7 @@ namespace CircuitSimulator
 		connect(editCopy, &QAction::triggered, this, [this, id, name, symbolEditor]() {
 			const CommandResult made = m_hub.run(QStringLiteral("part.new"), { { QStringLiteral("name"), name }, { QStringLiteral("from"), id } });
 			if (made.ok)
-				m_hub.run(symbolEditor, { { QStringLiteral("definition"), made.data.toString() } });
+				m_hub.run(symbolEditor, { { QStringLiteral("definition"), made.data.toString() }, { QStringLiteral("created"), true } });	// T-144
 		});
 
 		// New Part... (dialog.newPart, T-119), when the window has the command.

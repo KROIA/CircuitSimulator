@@ -2,6 +2,7 @@
 // @brief The symbol editor tabs of the window, their commands and the Symbol ribbon tab.
 #include "ui/SymbolEditors.h"
 #include "edit/PartOperations.h"
+#include "edit/Transaction.h"
 #include "ui/ActionHub.h"
 #include "ui/CentreArea.h"
 #include "ui/MainWindow.h"
@@ -14,6 +15,8 @@
 #include <QComboBox>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMessageBox>
+#include <algorithm>
 #include <set>
 
 namespace CircuitSimulator
@@ -106,6 +109,17 @@ namespace CircuitSimulator
 			return !context.project.root.isNull();
 		}
 
+		// How often `definition` is placed on a sheet of the project.
+		int placementsOf(const Project& project, const QUuid& definition)
+		{
+			int count = 0;
+			for (const auto& [id, block] : project.definitions())
+				for (const Sheet& sheet : block.sheets())
+					count += int(std::count_if(sheet.instances().begin(), sheet.instances().end(),
+											   [&definition](const Instance& instance) { return instance.definition == definition; }));
+			return count;
+		}
+
 		// A part of the project by id (with or without braces) or English name.
 		const Definition* findPart(const Project& project, const QString& text)
 		{
@@ -193,6 +207,13 @@ namespace CircuitSimulator
 		ProjectSession& session = hub.session();
 		connect(&session, &ProjectSession::modeChanged, this, [this]() { updateTab(); });
 		connect(&session, &ProjectSession::documentChanged, this, [this]() { updateTitles(); });
+		connect(&session, &ProjectSession::cleanChanged, this, [this](bool clean) {	// T-144: saved, so the new baseline
+			if (!clean)
+				return;
+			for (SymbolEditor* editor : editors())
+				editor->markSaved();
+			updateTitles();
+		});
 	}
 
 	SymbolEditors::~SymbolEditors() = default;
@@ -203,7 +224,9 @@ namespace CircuitSimulator
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the symbol editor of a part or block of the project as a tab: shapes, text fields, pins, rules and metadata.")),
 					   { { QStringLiteral("definition"), Type::Text, true,
 						   QStringLiteral("part or block id or English name, in the project (copy a library part with part.new {from}); not the root") },
-						 { QStringLiteral("standard"), Type::Text, false, QStringLiteral("IEC (default) or ANSI") } },
+						 { QStringLiteral("standard"), Type::Text, false, QStringLiteral("IEC (default) or ANSI") },
+						 { QStringLiteral("created"), Type::Bool, false,
+						   QStringLiteral("the part was just made for this editor (New Part, Edit Copy): Discard on closing removes it") } },
 					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Edit Symbol")), {}, iconPath("generic") },
 					 projectOpen, [editors](CommandContext& context, const QVariantMap& args) {
 						 const QString id = QStringLiteral("view.symbolEditor");
@@ -219,7 +242,7 @@ namespace CircuitSimulator
 						 const QString standard = args.value(QStringLiteral("standard"), QStringLiteral("IEC")).toString();
 						 if (standard != QLatin1String("IEC") && standard != QLatin1String("ANSI"))
 							 return refused(QStringLiteral("command.badArgument"), { id, QStringLiteral("standard") }, Diagnostic::Source::Command);
-						 SymbolEditor* editor = editors()->open(part->id());
+						 SymbolEditor* editor = editors()->open(part->id(), args.value(QStringLiteral("created")).toBool());
 						 if (!editor)
 							 return refused(QStringLiteral("edit.notPart"), { shown }, Diagnostic::Source::Edit);
 						 editor->setStandard(standard);
@@ -268,6 +291,38 @@ namespace CircuitSimulator
 							 return CommandResult();
 						 });
 		}
+
+		// T-144: drop the unsaved changes of an open editor.
+		registry.add({ QStringLiteral("symbol.discard"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands",
+														"Drops the unsaved changes of an open symbol editor: puts the part or block back as it was when the editor opened or the project was last saved; a new part placed nowhere is removed.")),
+					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("part or block id with an open symbol editor") } },
+					   CommandFlag::EditMode | CommandFlag::ChangesDocument, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Discard Symbol Changes")), {},
+					   iconPath("generic") },
+					 projectOpen, [editors](CommandContext& context, const QVariantMap& args) {
+						 const QString id = QStringLiteral("symbol.discard");
+						 SymbolEditors* all = editors();
+						 const QUuid definition = QUuid::fromString(args.value(QStringLiteral("definition")).toString());
+						 SymbolEditor* editor = all ? all->editor(definition) : nullptr;
+						 if (!editor || !context.project.definition(definition))
+							 return refused(QStringLiteral("command.badArgument"), { id, QStringLiteral("definition") }, Diagnostic::Source::Command);
+						 Transaction transaction(context.project, id);
+						 if (editor->isCreated() && placementsOf(context.project, definition) == 0)
+							 transaction.removeDefinition(definition);
+						 else if (editor->baseline())
+							 SymbolEditor::restoreEditedContent(*transaction.edit(definition), *editor->baseline());
+						 CommitResult commit = transaction.commit();
+						 CommandResult result;
+						 if (!commit.errors.empty())
+						 {
+							 result.ok = false;
+							 result.diagnostics = std::move(commit.errors);
+							 return result;
+						 }
+						 result.changes = std::move(commit.changes);
+						 result.project = std::move(commit.project);
+						 return result;
+					 });
 
 		// T-119: the New Part dialog.
 		registry.add({ QStringLiteral("dialog.newPart"),
@@ -337,7 +392,8 @@ namespace CircuitSimulator
 																			   { QStringLiteral("behaviour"), behaviour },
 																			   { QStringLiteral("category"), category } });
 			if (made.ok)
-				hub->run(QStringLiteral("view.symbolEditor"), { { QStringLiteral("definition"), made.data.toString() }, { QStringLiteral("standard"), standard } });
+				hub->run(QStringLiteral("view.symbolEditor"),
+						 { { QStringLiteral("definition"), made.data.toString() }, { QStringLiteral("standard"), standard }, { QStringLiteral("created"), true } });
 			return made;
 		}, &m_window);
 		if (arguments.contains(QStringLiteral("name")))
@@ -369,7 +425,7 @@ namespace CircuitSimulator
 		return found != m_editors.end() ? found->second.data() : nullptr;
 	}
 
-	SymbolEditor* SymbolEditors::open(const QUuid& definition)
+	SymbolEditor* SymbolEditors::open(const QUuid& definition, bool created)
 	{
 		const Project& project = m_hub.session().context().project;
 		const Definition* part = project.definition(definition);
@@ -379,6 +435,7 @@ namespace CircuitSimulator
 		if (!opened)
 		{
 			opened = new SymbolEditor(m_hub, definition, &m_window.centreArea());
+			opened->setCreated(created);
 			opened->setTheme(m_theme);
 			addSymbolPages(*opened);	// T-119: rules, parameters, actions, info
 			m_editors[definition] = opened;
@@ -436,6 +493,57 @@ namespace CircuitSimulator
 		m_editors.clear();
 	}
 
+	bool SymbolEditors::confirmClose(SymbolEditor* editor)
+	{
+		if (!editor || !editor->isModified())
+			return true;
+		const Project& project = m_hub.session().context().project;
+		const Definition* definition = project.definition(editor->definition());
+		const QString name = definition ? localized(definition->name, uiLanguage()) : QString();
+		const bool removes = editor->isCreated() && placementsOf(project, editor->definition()) == 0;
+		m_window.centreArea().showPage(editor);
+		QMessageBox box(QMessageBox::Warning, tr("Circuit Simulator"), removes ? tr("Save the new part %1?").arg(name) : tr("Save the changes to %1?").arg(name),
+						QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, &m_window);
+		box.setObjectName(QStringLiteral("symbolEditor.savePrompt"));
+		box.setInformativeText(removes ? tr("Save keeps the part in the project. Discard removes it.")
+									   : tr("Save keeps the changes in the project. Discard puts it back as it was when the editor opened or the project was last saved."));
+		box.setDefaultButton(QMessageBox::Save);
+		switch (box.exec())
+		{
+		case QMessageBox::Save:
+			return true;	// the changes are in the project already
+		case QMessageBox::Discard:
+			return discard(editor);
+		default:
+			return false;
+		}
+	}
+
+	bool SymbolEditors::confirmCloseAll()
+	{
+		for (SymbolEditor* editor : editors())
+		{
+			QPointer<SymbolEditor> alive(editor);
+			if (alive && !confirmClose(alive))
+				return false;
+		}
+		return true;
+	}
+
+	bool SymbolEditors::discard(SymbolEditor* editor)
+	{
+		if (!editor)
+			return false;
+		if (m_hub.session().context().simulating())
+			m_hub.run(QStringLiteral("sim.stop"));
+		QPointer<SymbolEditor> alive(editor);
+		const bool ok = m_hub.run(QStringLiteral("symbol.discard"), { { QStringLiteral("definition"), editor->definition().toString(QUuid::WithoutBraces) } }).ok;
+		if (ok && alive)
+			alive->setCreated(false);	// put back as it was made, or removed (the editor then closes)
+		updateTitles();
+		return ok;
+	}
+
 	void SymbolEditors::setTheme(Theme::Kind theme)
 	{
 		m_theme = theme;
@@ -448,7 +556,12 @@ namespace CircuitSimulator
 		const Project& project = m_hub.session().context().project;
 		for (SymbolEditor* editor : editors())
 			if (const Definition* part = project.definition(editor->definition()))
-				m_window.centreArea().setTitle(editor, tr("Symbol: %1").arg(localized(part->name, uiLanguage())));
+			{
+				QString title = tr("Symbol: %1").arg(localized(part->name, uiLanguage()));
+				if (editor->isModified())	// T-144, like the window title
+					title += QLatin1Char('*');
+				m_window.centreArea().setTitle(editor, title);
+			}
 	}
 
 	void SymbolEditors::focusChanged(QWidget* now)

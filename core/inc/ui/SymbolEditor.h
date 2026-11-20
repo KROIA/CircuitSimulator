@@ -235,6 +235,26 @@ namespace CircuitSimulator
 		// Reads the definition again (normally on documentChanged).
 		void refresh();
 
+		// Unsaved changes (T-144). The baseline is the edited definition as it was when the editor opened or when the
+		// project was last saved (markSaved), whichever came later. The editor is modified while the editor's content of
+		// the definition (sameEditedContent) differs from the baseline, or while it edits a part made for it (New Part,
+		// Edit Copy: setCreated) that was not saved since. A read-only or gone definition is never modified.
+		bool isModified() const;
+		bool isCreated() const { return m_created; }
+		void setCreated(bool created) { m_created = created; }
+		// The baseline (see above); null when the definition was gone when the editor opened.
+		const Definition* baseline() const { return m_baseline ? &*m_baseline : nullptr; }
+		// The project was saved (or is clean again): the definition as it is now becomes the baseline, and a created part
+		// counts as saved.
+		void markSaved();
+		// What the editor changes of a definition: names, description, category, tag letter, drives and symbols; of a
+		// part also its pins, parameters, actions and resources. A block's sheets, ports, appearance and parameters are
+		// edited elsewhere and are left out.
+		static bool sameEditedContent(const Definition& a, const Definition& b);
+		// Puts the editor's content of `baseline` (sameEditedContent) back into `definition` (the same id). A part keeps
+		// its revision, change notes and pin counter (numbers are never reused); a block keeps every resource it has.
+		static void restoreEditedContent(Definition& definition, const Definition& baseline);
+
 	signals:
 		void definitionGone();
 		// The tool, the selection or the editable state changed (the Symbol ribbon tab follows).
@@ -262,6 +282,8 @@ namespace CircuitSimulator
 		std::vector<SymbolItem> m_selection;
 		Tool m_tool = Tool::Select;
 		bool m_gone = false;
+		std::optional<Definition> m_baseline;	// T-144
+		bool m_created = false;					// T-144: a part made for this editor, not saved since
 		bool m_updating = false;	// the panel is being filled: its signals commit nothing
 		std::map<Theme::Kind, QImage> m_previewImages;
 

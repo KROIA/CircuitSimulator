@@ -27,10 +27,16 @@ namespace CircuitSimulator
 	class NewPartDialog;
 
 	// Commands (absent in the CLI):
-	//   view.symbolEditor {definition, standard?} -> definition id   opens (or shows) the symbol editor of a part or of a
-	//       block below the root (T-119: its own static symbol) of the project as the centre tab "symbolTab.<id>" titled
-	//       "Symbol: <name>", with the pages of addSymbolPages(); refusals edit.unknownDefinition, edit.rootDefinition,
-	//       edit.notPart (no part or block), command.badArgument (standard not IEC or ANSI). A read-only one opens read-only.
+	//   view.symbolEditor {definition, standard?, created?} -> definition id   opens (or shows) the symbol editor of a part
+	//       or of a block below the root (T-119: its own static symbol) of the project as the centre tab
+	//       "symbolTab.<id>" titled "Symbol: <name>" ("*" after it while the editor is modified, T-144), with the pages
+	//       of addSymbolPages(); refusals edit.unknownDefinition, edit.rootDefinition, edit.notPart (no part or block),
+	//       command.badArgument (standard not IEC or ANSI). A read-only one opens read-only. `created` (New Part, Edit
+	//       Copy): the part was just made for this editor (SymbolEditor::setCreated), so Discard removes it.
+	//   symbol.discard {definition}   (T-144) drops the unsaved changes of the open symbol editor of `definition` (one
+	//       undo step): a part made for the editor and placed nowhere is removed; otherwise the editor's content of the
+	//       definition goes back to its baseline (SymbolEditor::restoreEditedContent). Refusal command.badArgument when
+	//       no editor of it is open.
 	//   dialog.newPart {name?, behaviour?, category?, standard?}   opens the New Part dialog over the window (filled in
 	//       from the arguments); OK runs part.new {name, behaviour, category} (one undo step), then view.symbolEditor
 	//       {definition, standard}. Refusals edit.unknownBehaviour (not authorable), command.badArgument (standard).
@@ -44,6 +50,11 @@ namespace CircuitSimulator
 	// the focus is in the ribbon or outside the window, and none is active once the focus is anywhere else. The Symbol
 	// ribbon tab is shown exactly while there is an active editor (and the project is not simulating), and becomes the
 	// current tab when it appears. An editor whose part is gone (deleted, undone, another project) closes.
+	// Unsaved changes (T-144): closing a modified editor's tab asks Save / Discard / Cancel (message box
+	// "symbolEditor.savePrompt", confirmClose); so does replacing the project or closing the window, before the
+	// project's own save prompt (confirmCloseAll, FileWorkflow::setEditorPrompt). Save keeps the changes in the project
+	// (they are committed as they are made; saving the file is the project's save prompt), Discard runs symbol.discard,
+	// Cancel keeps the tab. A save of the project makes every editor's definition its new baseline.
 	class CIRCUIT_SIMULATOR_API SymbolEditors : public QObject
 	{
 		Q_OBJECT
@@ -71,7 +82,8 @@ namespace CircuitSimulator
 		// The open editor of `definition`; null when there is none.
 		SymbolEditor* editor(const QUuid& definition) const;
 		// Opens the editor of a part or of a block below the root (or shows the open one); null for anything else.
-		SymbolEditor* open(const QUuid& definition);
+		// `created`: the part was just made for it (an editor opened before keeps its state).
+		SymbolEditor* open(const QUuid& definition, bool created = false);
 		std::vector<SymbolEditor*> editors() const;
 		SymbolEditor* active() const { return m_active; }
 
@@ -79,6 +91,14 @@ namespace CircuitSimulator
 		bool forget(QWidget* page);
 		// Closes every editor (another project).
 		void closeAll();
+		// T-144: whether the tab of `editor` may close. A modified one shows its tab and asks Save / Discard / Cancel
+		// ("symbolEditor.savePrompt"); true when it is not modified, on Save, and on Discard when symbol.discard
+		// succeeded.
+		bool confirmClose(SymbolEditor* editor);
+		// The same question for every modified editor, one after the other; false at the first Cancel (or failed Discard).
+		bool confirmCloseAll();
+		// Runs symbol.discard on `editor` (the simulation is stopped first: edits need edit mode); false when refused.
+		bool discard(SymbolEditor* editor);
 		void setTheme(Theme::Kind theme);
 		// The tab titles follow the part names.
 		void updateTitles();

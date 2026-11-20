@@ -61,3 +61,4 @@
 #include "tests/TST_m4Acceptance.h"
 #include "tests/TST_m4DoneWhen.h"
 #include "tests/TST_dockDefaults.h"
+#include "tests/TST_symbolEditorClose.h"

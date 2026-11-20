@@ -238,6 +238,7 @@ namespace CircuitSimulator
 		m_bindTool = std::make_unique<BindTool>(*m_hub);
 		m_insertTools = std::make_unique<InsertTools>(*m_hub);
 		m_symbolEditors = new SymbolEditors(*this, *m_hub);	// T-118
+		m_files->setEditorPrompt([this]() { return m_symbolEditors->confirmCloseAll(); });	// T-144
 		QDockWidget* libraryDock = m_panels.at(QStringLiteral("library"));
 		delete libraryDock->widget();
 		m_library = new ComponentBrowser(*m_hub, libraryDock);
@@ -310,6 +311,7 @@ namespace CircuitSimulator
 		// A panel field losing the focus while its dock is deleted may still commit an edit (documentChanged); the
 		// window's views and tabs may be gone by then, so the window stops following the session here.
 		disconnect(m_session, nullptr, this, nullptr);
+		disconnect(m_session, nullptr, m_symbolEditors, nullptr);	// T-144: the session's undo stack still reports clean when it goes
 		delete m_focusFrame;
 		m_focusFrame = nullptr;
 		for (SheetView* view : m_views)
@@ -1341,6 +1343,12 @@ namespace CircuitSimulator
 				m_appearanceTabs.erase(entry);
 				break;
 			}
+		if (SymbolEditor* editor = qobject_cast<SymbolEditor*>(page))
+		{
+			QPointer<QWidget> alive(page);
+			if (!m_symbolEditors->confirmClose(editor) || !alive)	// T-144: Save / Discard / Cancel
+				return;
+		}
 		m_symbolEditors->forget(page);
 		m_centre->removePage(page);
 		page->deleteLater();

@@ -26,7 +26,8 @@ namespace CircuitSimulator
 	// Drives file.new, file.open, file.save, file.saveAs and file.close for one window (their ribbon actions get
 	// handlers here) and adds the "Recent" action with its menu.
 	// - A document-replacing step (new, open, close, closing the window) asks Save / Discard / Cancel while the
-	//   project is not clean (message box "fileWorkflow.savePrompt").
+	//   project is not clean (message box "fileWorkflow.savePrompt"). Before that, the editor prompt (setEditorPrompt,
+	//   T-144: the symbol editors' unsaved changes) runs; when it returns false, the step is cancelled.
 	// - A resource path (":/examples/...") opens as an untitled copy: Save asks for a file.
 	// - Opening a file locks it (`<file>.lock`, ProjectLock). A lock of another live process offers the file
 	//   read-only (message box "fileWorkflow.readOnlyPrompt"); a read-only project's Save asks for another file.
@@ -103,6 +104,8 @@ namespace CircuitSimulator
 		QString title() const;
 
 		void setPathPrompt(PathPrompt prompt) { m_pathPrompt = std::move(prompt); }
+		// Runs first in maySave(); false cancels (T-144).
+		void setEditorPrompt(std::function<bool()> prompt) { m_editorPrompt = std::move(prompt); }
 
 		// The folder of the application settings (AppSettingsStore::directory / setDirectory). Tests set a temporary one.
 		static void setSettingsDirectory(const QString& directory);
@@ -154,6 +157,7 @@ namespace CircuitSimulator
 		QAction* m_recentAction = nullptr;
 		QMenu* m_recentMenu = nullptr;
 		PathPrompt m_pathPrompt;
+		std::function<bool()> m_editorPrompt;
 		QTimer* m_autosaveTimer = nullptr;
 		QUuid m_autosaved;	// the project whose autosave this window wrote; null while none
 	};

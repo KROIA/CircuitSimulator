@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <tuple>
 
 namespace CircuitSimulator
 {
@@ -312,6 +313,9 @@ namespace CircuitSimulator
 		m_pinTool = std::make_unique<SymbolPinTool>(*this);
 
 		buildPanel();
+
+		if (const Definition* edited = target())	// T-144: the baseline of the unsaved changes
+			m_baseline = *edited;
 
 		ProjectSession& session = hub.session();
 		connect(&session, &ProjectSession::documentChanged, this, &SymbolEditor::refresh);
@@ -798,6 +802,58 @@ namespace CircuitSimulator
 	{
 		const auto found = m_previewImages.find(theme);
 		return found == m_previewImages.end() ? QImage() : found->second;
+	}
+
+	bool SymbolEditor::isModified() const
+	{
+		const Definition* definition = target();
+		if (!definition || definition->readOnly())
+			return false;
+		return m_created || !m_baseline || !sameEditedContent(*definition, *m_baseline);
+	}
+
+	void SymbolEditor::markSaved()
+	{
+		const Definition* definition = target();
+		if (!definition)
+			return;
+		m_baseline = *definition;
+		m_created = false;
+	}
+
+	bool SymbolEditor::sameEditedContent(const Definition& a, const Definition& b)
+	{
+		if (std::tie(a.name, a.description, a.category, a.categoryName, a.tagLetter, a.drives, a.symbols)
+			!= std::tie(b.name, b.description, b.category, b.categoryName, b.tagLetter, b.drives, b.symbols))
+			return false;
+		if (a.kind() != Definition::Kind::Part || b.kind() != Definition::Kind::Part)
+			return a.kind() == b.kind();
+		static const Project kNoProject;	// a part's pinsOf() are its declared pins, whatever the project
+		return pinsOf(kNoProject, a) == pinsOf(kNoProject, b) && std::tie(a.parameters, a.actions, a.resources) == std::tie(b.parameters, b.actions, b.resources);
+	}
+
+	void SymbolEditor::restoreEditedContent(Definition& definition, const Definition& baseline)
+	{
+		if (definition.kind() == Definition::Kind::Part && baseline.kind() == Definition::Kind::Part)
+		{
+			// A part has nothing the editor does not edit but its bookkeeping: the baseline with the current one of that.
+			Definition restored = baseline;
+			restored.revision = definition.revision;
+			restored.changeNotes = definition.changeNotes;
+			restored.setNextId(definition.nextId());
+			definition = restored;
+			return;
+		}
+		definition.name = baseline.name;
+		definition.description = baseline.description;
+		definition.category = baseline.category;
+		definition.categoryName = baseline.categoryName;
+		definition.tagLetter = baseline.tagLetter;
+		definition.drives = baseline.drives;
+		definition.symbols = baseline.symbols;
+		for (const Resource& resource : baseline.resources)	// an image shape put back finds its image
+			if (std::none_of(definition.resources.begin(), definition.resources.end(), [&resource](const Resource& r) { return r.id == resource.id; }))
+				definition.resources.push_back(resource);
 	}
 
 	void SymbolEditor::refresh()

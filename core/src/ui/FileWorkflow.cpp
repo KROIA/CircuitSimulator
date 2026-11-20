@@ -437,7 +437,11 @@ namespace CircuitSimulator
 
 	bool FileWorkflow::maySave()
 	{
-		if (m_session.context().project.root.isNull() || m_session.isClean())
+		if (m_session.context().project.root.isNull())
+			return true;
+		if (m_editorPrompt && !m_editorPrompt())	// T-144: the open editors' unsaved changes first
+			return false;
+		if (m_session.isClean())
 			return true;
 		QMessageBox box(QMessageBox::Warning, tr("Circuit Simulator"), tr("Save the changes to %1?").arg(documentName()),
 						QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, &m_window);
