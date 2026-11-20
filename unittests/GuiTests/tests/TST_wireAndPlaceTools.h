@@ -232,7 +232,7 @@ private:
 			QPoint at;
 		} parts[] = {
 			{ kSupply, "1", { 2, 10 } },	   { kPushbuttonNc, "3", { 8, 7 } }, { kPushbuttonNo, "2", { 8, 12 } }, { kCoil, "6", { 8, 17 } },
-			{ kContactNo, "7", { 12, 12 } }, { kContactNo, "7", { 18, 8 } },	{ kMotor, "M", { 18, 15 } },	   { kContactNo, "7", { 24, 8 } },
+			{ kContactNo, "7", { 12, 12 } }, { kContactNo, "7", { 18, 8 } },	{ kMotor, "A", { 18, 15 } },	   { kContactNo, "7", { 24, 8 } },
 			{ kTimerOn, "9", { 24, 15 } },   { kContactNo, "7", { 30, 8 } },	{ kLamp, "L", { 30, 15 } },
 		};
 		int steps = 0;
@@ -545,7 +545,7 @@ private:
 			keys.insert(key.toString());
 			TEST_COMPARE(partAction(window, id.toString(QUuid::WithoutBraces))->shortcut(), key);
 		}
-		TEST_COMPARE(keys, (std::set<QString>{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "G", "E", "T", "Q", "K", "L", "M", "D" }));
+		TEST_COMPARE(keys, (std::set<QString>{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "G", "E", "T", "Q", "K", "L", "A", "D" }));
 		for (QAction* action : window.actionHub().actions())
 			TEST_ASSERT_M(action->shortcut().isEmpty() || !keys.count(action->shortcut().toString()), "shortcut clash: " + action->objectName().toStdString());
 
