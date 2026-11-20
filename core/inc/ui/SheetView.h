@@ -16,7 +16,9 @@
 #include <QPointer>
 #include <QWidget>
 #include <functional>
+#include <map>
 #include <optional>
+#include <tuple>
 
 class QComboBox;
 class QLabel;
@@ -76,6 +78,10 @@ namespace CircuitSimulator
 	// History: every move of the location (block, sheet or path) puts the place before it on the view's back list and
 	// empties the forward list; back() and forward() (view.back, Alt+Left; view.forward, Alt+Right) walk it, skipping
 	// places that no longer exist.
+	// Viewport per level (T-139): a move away from a place remembers its viewport (the grid point in the middle of the
+	// view and the zoom), and the navigation moves (openInstance, openParent, openLevel, openChild, back, forward,
+	// chooseInstance) show a place visited before with its remembered viewport instead of fitting it, so the middle
+	// stays when the view was resized meanwhile. Kept per view, in memory, until setDocument/setSession.
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -311,6 +317,16 @@ namespace CircuitSimulator
 			InstancePath path;
 		};
 		bool stepHistory(std::vector<Place>& from, std::vector<Place>& to);
+		// The viewport of a place (T-139): the grid point in the middle of the view and the zoom.
+		struct Viewport
+		{
+			QPointF centre;
+			double zoom = 1;
+		};
+		// Shows `viewport` instead of the pending fit; waits for the first resize while the view has no size.
+		void applyViewport(const Viewport& viewport);
+		std::map<std::tuple<QUuid, Id, InstancePath>, Viewport> m_viewports;	// per place left
+		std::optional<Viewport> m_viewportPending;
 		// The selected block instance openChild() enters (0 = none) and the place one level down towards m_leftChild.
 		Id selectedBlockInstance() const;
 		// The block instance of the shown sheet `instance` is, 0 when it is none (or a block without sheets).

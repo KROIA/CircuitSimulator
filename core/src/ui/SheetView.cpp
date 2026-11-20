@@ -235,6 +235,8 @@ namespace CircuitSimulator
 			}
 		}
 		const bool moved = block != m_block || sheet != m_sheet || at != m_instancePath;
+		if (moved && !this->block().isNull() && !m_fitPending && !m_viewportPending && !size().isEmpty())
+			m_viewports[{ this->block(), this->sheet(), instancePath() }] = { toGrid(QPointF(width(), height()) / 2), m_zoom };	// T-139
 		if (moved && !m_navigating && !m_block.isNull())
 		{
 			m_back.push_back({ m_block, m_sheet, m_instancePath });
@@ -270,7 +272,13 @@ namespace CircuitSimulator
 
 	void SheetView::moveTo(const QUuid& block, Id sheet, const InstancePath& path)
 	{
+		const std::tuple<QUuid, Id, InstancePath> before{ this->block(), this->sheet(), instancePath() };
 		setLocation(block, sheet, true, path);
+		// A place visited before shows its remembered viewport instead of the fit (T-139).
+		const std::tuple<QUuid, Id, InstancePath> after{ this->block(), this->sheet(), instancePath() };
+		const auto stored = after != before ? m_viewports.find(after) : m_viewports.end();
+		if (stored != m_viewports.end())
+			applyViewport(stored->second);
 		if (m_current && m_session)
 		{
 			m_session->setLocation(m_block, m_sheet, m_instancePath);
@@ -489,6 +497,8 @@ namespace CircuitSimulator
 		m_back.clear();
 		m_forward.clear();
 		m_leftChild.reset();
+		m_viewports.clear();
+		m_viewportPending.reset();
 	}
 
 	bool SheetView::chooseInstance(int index)
@@ -879,6 +889,7 @@ namespace CircuitSimulator
 
 	void SheetView::requestFit()
 	{
+		m_viewportPending.reset();
 		m_fitPending = true;
 		if (!size().isEmpty())
 			fit();
@@ -894,6 +905,7 @@ namespace CircuitSimulator
 	void SheetView::fitRect(const QRectF& content)
 	{
 		m_fitPending = false;
+		m_viewportPending.reset();
 		QRectF bounds = content;
 		if (bounds.isNull() || size().isEmpty())
 		{
@@ -906,6 +918,24 @@ namespace CircuitSimulator
 			m_zoom = std::clamp(std::min(width() / bounds.width(), height() / bounds.height()) / kPixelsPerGrid, kMinFitZoom, kMaxZoom);
 			m_origin = bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid());
 		}
+		placeTextEdit();
+		update();
+		emit zoomChanged(m_zoom);
+		if (!underMouse())
+			setSessionCursor(QPointF(width(), height()) / 2);
+	}
+
+	void SheetView::applyViewport(const Viewport& viewport)
+	{
+		m_fitPending = false;
+		if (size().isEmpty())
+		{
+			m_viewportPending = viewport;
+			return;
+		}
+		m_viewportPending.reset();
+		m_zoom = std::clamp(viewport.zoom, kMinFitZoom, kMaxZoom);
+		m_origin = viewport.centre - QPointF(width(), height()) / (2 * pixelsPerGrid());
 		placeTextEdit();
 		update();
 		emit zoomChanged(m_zoom);
@@ -1252,7 +1282,12 @@ namespace CircuitSimulator
 	void SheetView::resizeEvent(QResizeEvent* event)
 	{
 		QWidget::resizeEvent(event);
-		if (m_fitPending && !size().isEmpty())
+		if (m_viewportPending && !size().isEmpty())
+		{
+			const Viewport pending = *m_viewportPending;	// applyViewport resets it
+			applyViewport(pending);
+		}
+		else if (m_fitPending && !size().isEmpty())
 			fit();
 	}
 

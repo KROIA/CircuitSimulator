@@ -150,6 +150,7 @@ Double-click (or press Enter on) an entry to open it. A "where used" entry opens
 - **Up One Level** (PageUp or Alt+Up) or **Esc** goes back out. Esc first cancels the current action and clears the selection; the next Esc goes up.
 - **Down One Level** (PageDown) goes into the selected block instance. With no block instance selected, it goes into the block instance under the mouse pointer (this also works while the simulation runs, where a click does not select). Otherwise it goes back into the block you last came up from, one level per key press.
 - **Back** (Alt+Left, or the mouse's Back button) and **Forward** (Alt+Right, or the mouse's Forward button) move through the places this view has shown. The mouse buttons work anywhere in the window, also while simulating.
+- When you go back to a level you have already seen in this view (with Up One Level, Down One Level, the breadcrumb, Back or Forward), it shows the zoom and position you left it with. A level you open for the first time is fitted into the view.
 
 ### Breadcrumb
 
