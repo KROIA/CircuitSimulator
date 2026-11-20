@@ -127,6 +127,21 @@ Select a coil or a contact. The Properties panel has a section **Contact mirror*
 - **Hidden** hides the mirror or the text.
 - **Offset (grid)** moves it away from the symbol.
 
+You can also drag the mirror or the text, see **Moving the texts of a part** below.
+
+When you select a coil, its contact mirror gets a highlight and a dashed line to the coil. A selected contact shows the same for its `/1.3` text. This also happens when you click the mirror or the text.
+
+### Moving the texts of a part
+
+The tag (for example `-Q1`), the other texts of a part (a voltage, a delay), the contact mirror and the `/1.3` text of a contact sit close to the symbol. You can move each of them for one part:
+- **Drag a text** with the select tool. Only the text moves, in quarter-grid steps; the part stays where it is. Each drag is one undo step. Esc during the drag cancels it.
+- **Click a text** to select its part. With Ctrl or Shift held, a text acts like its part (Ctrl+click adds the part to the selection, a drag moves the part).
+- **Right-click a text** for the part's menu. **Reset Label Position** puts the text back at its default place.
+
+A moved text stays with its part: it moves, rotates and mirrors with it and stays upright. Copy, paste and duplicate keep the moved texts. While a moved part is selected, a dashed line joins it to each moved text.
+
+Texts cannot be moved while the simulation runs, and only when the view is zoomed in far enough to show them. Texts inside the symbol (for example the voltage inside a coil) are not dragged; a drag there moves the part. Moved texts are printed and exported where you put them. A moved text may reach past the sheet frame; the frame only limits the parts and wires.
+
 ## Device tags
 
 Every device has a **tag** (BMK), for example `Q1`. A coil and its contacts share one tag, wherever they are drawn.

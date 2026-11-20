@@ -6,8 +6,10 @@
 
 #include "model/Project.h"
 #include <QPointF>
+#include <QLineF>
 #include <QRectF>
 #include <optional>
+#include <vector>
 
 namespace CircuitSimulator
 {
@@ -52,6 +54,64 @@ namespace CircuitSimulator
 	// (for a block: its appearance body).
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
 												const QString& standard = QStringLiteral("IEC"));
+
+	// The box of what `symbol` draws (T-134), in symbol coordinates: the outlines of its shapes grown by half their line
+	// width, text shapes by their box, groups by their shapes, all as drawn without animation. Null without shapes.
+	// Unlike `bounds` (hit testing), it is the drawing's own extent: tags and cross-reference texts keep their gap to it.
+	CIRCUIT_SIMULATOR_API QRectF symbolDrawingBounds(const Symbol& symbol);
+	// The same for an instance on the sheet (turned and mirrored with it); instanceBounds() for a part without a symbol
+	// in `standard` (and IEC) or one that draws nothing, and for a block (its body).
+	CIRCUIT_SIMULATOR_API QRectF drawingBounds(const Project& project, const Instance& instance,
+											   const QString& standard = QStringLiteral("IEC"));
+
+	// A movable text of a placed part (T-134, T-133, D-055) as drawn on the sheet. Each has a key in Instance::texts:
+	// a symbol text field its own key ("tag", "volt", ...), the tag of a symbol without a "{tag}" field "tag", a driver's
+	// contact mirror or a follower's "/1.3" text "xref". Its offset (InstanceText::offset) is in the part's own frame
+	// (grid units, before the part's mirror and rotation): it turns and mirrors with the part, the text stays upright.
+	struct InstanceLabel
+	{
+		enum class Kind
+		{
+			Field,			// a symbol text field without "{tag}" (a voltage, a delay, a port's name)
+			Tag,			// the device designation: a "{tag}" field, or the tag of a symbol without one
+			ContactMirror,	// a driver's contact mirror (the whole table)
+			CrossReference	// a follower's "/1.3"
+		};
+
+		Kind kind = Kind::Field;
+		Id instance = 0;
+		QString key;		// in Instance::texts
+		QRectF box;			// on the sheet, as drawn (uprightTextBox(); the mirror's table)
+		QPointF offset;		// the instance's offset for `key` (part frame); null at the default place
+	};
+
+	// The movable texts of the instances of `sheet` (only of `instance` when not 0) in drawing order: per instance its
+	// fields and tag, then the cross-reference texts. Hidden texts, empty texts and stand-in boxes (no symbol) are left
+	// out. Texts are filled without a frame (edit mode). Empty below the text zoom is the caller's business.
+	CIRCUIT_SIMULATOR_API std::vector<InstanceLabel> instanceLabels(const Project& project, const Definition& block, Id sheet,
+																	const QString& standard = QStringLiteral("IEC"), Id instance = 0);
+	// The movable text at `point`, the last drawn first; nullopt when there is none. A field or tag whose box centre lies
+	// inside its own part's drawing (drawingBounds(); the coil's voltage in its rectangle) is not taken, so a press there
+	// still takes the part.
+	CIRCUIT_SIMULATOR_API std::optional<InstanceLabel> instanceLabelAt(const Project& project, const Definition& block, Id sheet,
+																	   const QPointF& point, const QString& standard = QStringLiteral("IEC"));
+	// A label offset (part frame) as a vector on the sheet, and a vector on the sheet (a drag) in the part frame.
+	CIRCUIT_SIMULATOR_API QPointF labelOffsetToSheet(const Instance& instance, const QPointF& offset);
+	CIRCUIT_SIMULATOR_API QPointF labelOffsetFromSheet(const Instance& instance, const QPointF& sheetVector);
+
+	// The link the sheet draws from a selected part to one of its texts (T-133): a backdrop in `hl` around `box` and a
+	// dashed `hl` line from the part's origin to the nearest point of the box.
+	struct LabelLink
+	{
+		Id instance = 0;
+		QString key;
+		QRectF box;
+		QLineF line;
+	};
+	// The links drawn for `selection` on `sheet`: only when it is one instance of the sheet; its contact mirror or
+	// "/1.3" text always, its other texts when moved (offset not null). Empty otherwise.
+	CIRCUIT_SIMULATOR_API std::vector<LabelLink> labelLinks(const Project& project, const Definition& block, Id sheet,
+															const std::vector<Id>& selection, const QString& standard = QStringLiteral("IEC"));
 
 	// A cross-reference text hit (T-111) and the place it refers to.
 	struct CrossReferenceHit

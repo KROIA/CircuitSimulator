@@ -43,7 +43,6 @@ namespace CircuitSimulator
 		constexpr double kJunctionRadius = 4 * kPixel;
 		constexpr double kGridDot = 1.6 * kPixel;
 		constexpr double kGridDotMajor = 3 * kPixel;
-		constexpr double kTagGap = 6 * kPixel;
 		constexpr double kTerminalAlong = 11 * kPixel;	// terminal designation: along the lead from the pin
 		constexpr double kTerminalAside = 6 * kPixel;	// and beside it
 		constexpr double kSelectedWire = 4 * kPixel;	// selected wire width
@@ -53,12 +52,6 @@ namespace CircuitSimulator
 		constexpr double kWarningInset = 4 * kPixel;		// the warning sign: its centre from the top-right corner of the part
 		constexpr double kWarningSize = 14 * kPixel;		// its side
 		constexpr double kLinkWidth = 1.5 * kPixel;			// dashed link line from a selected coil to its contacts
-
-		// The label of a contact without a device (web app drawComp()).
-		QString unboundText()
-		{
-			return QCoreApplication::translate("CircuitSimulator::SheetRenderer", "unbound");
-		}
 
 		// The head of a contact mirror column (T-111) in `box`, with the painter's pen: a make contact (NO), a break
 		// contact with its seat (NC), a main contact as a make contact with the arc of a main pole.
@@ -917,12 +910,15 @@ namespace CircuitSimulator
 		int stage = 0;
 	};
 
-	namespace
+	namespace Painting
 	{
-		// The symbol an instance is drawn with: its definition's, a block's appearance or a fan-out's (built once into
-		// `generated`); nullptr for a stand-in box.
-		const Symbol* drawnSymbol(const Project& project, const Definition* definition, const QString& standard,
-								  const QString& language, const Theme& theme, std::map<QUuid, Symbol>& generated)
+		QString unboundText()
+		{
+			return QCoreApplication::translate("CircuitSimulator::SheetRenderer", "unbound");
+		}
+
+		const Symbol* drawnSymbol(const Project& project, const Definition* definition, const QString& standard, const QString& language,
+								  double busWidth, std::map<QUuid, Symbol>& generated)
 		{
 			if (!definition)
 				return nullptr;
@@ -937,7 +933,7 @@ namespace CircuitSimulator
 				found = generated
 							.emplace(definition->id(), definition->kind() == Definition::Kind::Block
 														   ? blockSymbol(*definition, pins, blockSize(project, *definition), language)
-														   : fanOutSymbol(pins, theme.busWidth))
+														   : fanOutSymbol(pins, busWidth))
 							.first;
 			}
 			return &found->second;
@@ -980,7 +976,7 @@ namespace CircuitSimulator
 			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
 				continue;
 			const Definition* definition = m_project.definition(instance.definition);
-			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme, generated))
+			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated))
 			{
 				placed.push_back({ &instance, definition, symbol });
 				continue;
@@ -1022,17 +1018,13 @@ namespace CircuitSimulator
 				const SymbolText& field = part.symbol->texts[k];
 				const bool tagField = field.text.contains(QLatin1String("{tag}"));
 				tagShown = tagShown || tagField;
-				QPointF offset;
-				const auto placement = instance.texts.find(field.key);
-				if (placement != instance.texts.end())
-				{
-					if (placement->second.hidden)
-						continue;
-					offset = placement->second.offset;
-				}
+				if (labelHidden(instance, field.key))
+					continue;
+				// The offset is in the part's frame (D-055): it turns and mirrors with the part.
+				const QPointF offset = labelOffset(instance, field.key);
 				const bool markUnbound = unboundContact && tagField;
 				LayerText text{ textKey(instance.id(), kFieldText + k),
-								Geometry::toSheet(instance, field.position) + offset,
+								Geometry::toSheet(instance, field.position + offset),
 								markUnbound ? unboundText()
 											: instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath, &designation).trimmed(),
 								orientAnchor(field.anchor, turns, instance.mirrored),
@@ -1042,8 +1034,9 @@ namespace CircuitSimulator
 				text.live = !markUnbound && liveTemplate(m_project, m_block, instance, part.definition, field.text);
 				out.push_back(std::move(text));
 			}
-			if (!tagShown && (!designation.isEmpty() || unboundContact))
-				out.push_back({ textKey(instance.id(), kSymbolTagText), Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0)),
+			if (!tagShown && (!designation.isEmpty() || unboundContact) && !labelHidden(instance, QStringLiteral("tag")))
+				out.push_back({ textKey(instance.id(), kSymbolTagText),
+								Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0) + labelOffset(instance, QStringLiteral("tag"))),
 								unboundContact ? unboundText() : designation, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
 								QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label });
 
@@ -1109,6 +1102,12 @@ namespace CircuitSimulator
 							occupied->add(backdropOf(instanceBounds(m_project, linked, m_standard)));
 							occupied->add(grown(QRectF(QPointF(source->position), QPointF(linked.position)).normalized(), kLinkWidth / 2));
 						}
+		if (m_textsVisible)
+			for (const LabelLink& link : labelLinks(m_project, m_block, m_sheet, m_selection, m_standard))
+			{
+				occupied->add(backdropOf(link.box));
+				occupied->add(grown(QRectF(link.line.p1(), link.line.p2()).normalized(), kLinkWidth / 2));
+			}
 		const std::shared_ptr<const BusNets> buses = busNets(m_project, m_block);
 		for (const Wire& wire : sheet->wires())
 		{
@@ -1126,7 +1125,7 @@ namespace CircuitSimulator
 		{
 			const Definition* definition = m_project.definition(instance.definition);
 			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
-			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme, generated))
+			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated))
 			{
 				for (const SymbolShape& shape : symbol->shapes)
 					if (!addShapeReach(*occupied, shape, instance, m_theme))
@@ -1477,6 +1476,24 @@ namespace CircuitSimulator
 					painter.drawLine(QPointF(source->position), QPointF(linked->position));
 				}
 			}
+		// The selected part's contact mirror or "/1.3" text and its moved texts (T-133, T-134): the same backdrop and dashed
+		// line, so it is clear which part a text belongs to. Texts are drawn only above the text zoom, their links too.
+		if (m_textsVisible && m_selection.size() == 1)
+		{
+			QColor backdrop = m_theme.hl;
+			backdrop.setAlpha(kBackdropAlpha);
+			QPen dashed(m_theme.hl, kLinkWidth);
+			dashed.setDashPattern({ 6 * kPixel / kLinkWidth, 5 * kPixel / kLinkWidth });
+			for (const LabelLink& link : labelLinks(m_project, m_block, m_sheet, m_selection, m_standard))
+			{
+				painter.setPen(Qt::NoPen);
+				painter.setBrush(backdrop);
+				painter.drawRoundedRect(backdropOf(link.box), 8 * kPixel, 8 * kPixel);
+				painter.setBrush(Qt::NoBrush);
+				painter.setPen(dashed);
+				painter.drawLine(link.line);
+			}
+		}
 
 		// Layer 4: wires, coloured by the potential of their first point, a bus net's thick (T-081), and junction dots.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("wires", CS_COLOR_STAGE_2);

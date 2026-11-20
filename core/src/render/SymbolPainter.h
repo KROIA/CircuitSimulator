@@ -25,6 +25,19 @@ namespace CircuitSimulator
 		constexpr double kShapeTextSize = 10 * kPixel;	// text shapes with size 0
 		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0, tags
 		constexpr double kTerminalSize = 9 * kPixel;	// terminal designations
+		constexpr double kTagGap = 6 * kPixel;			// a stand-in's tag, or a symbol's without a {tag} field, from the box
+
+		// The label of a contact without a device (web app drawComp()), drawn where the tag goes.
+		QString unboundText();
+		// The offset of the instance text `key` (Instance::texts; T-134, D-055) in the part's own frame; null when the
+		// instance has none.
+		QPointF labelOffset(const Instance& instance, const QString& key);
+		// The instance text `key` is hidden.
+		bool labelHidden(const Instance& instance, const QString& key);
+		// The symbol an instance is drawn with: its definition's, a block's appearance or a fan-out's (built once into
+		// `generated`); nullptr for a stand-in box. `busWidth` is the fan-out bar's width.
+		const Symbol* drawnSymbol(const Project& project, const Definition* definition, const QString& standard, const QString& language,
+								  double busWidth, std::map<QUuid, Symbol>& generated);
 
 		// How a line is stroked: a colour with an opacity (an AC phase's brightness), and PE's yellow dashes on top.
 		struct Stroke

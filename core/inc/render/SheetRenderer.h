@@ -57,10 +57,15 @@ namespace CircuitSimulator
 	// their texts are in `label` (DemiBold, tag size) and follow setTextsVisible().
 	// Cross-references (T-111, D-045 Q2), from the T-107 engine (crossReferences()) and laid out once per content: under
 	// each driver (a coil) its contact mirror, one column per contact kind present (main, NO, NC) headed by a contact
-	// glyph, one row per pole "1.5 13-14"; "/1.3" (the first driver's place) left of each follower; the partners "/2.1"
-	// beyond each page reference's flag. The instance text `xref` (Instance::texts) moves a driver's mirror or a
+	// glyph, one row per pole "1.5 13-14", 0.4 grid below the drawing (symbolDrawingBounds(); below the tag when they
+	// would overlap, T-134); "/1.3" (the first driver's place) 0.4 grid left of each follower's drawing; the partners
+	// "/2.1" beyond each page reference's flag. The instance text `xref` (Instance::texts) moves a driver's mirror or a
 	// follower's text by its offset or hides it. Tags are drawn as designations (deviceDesignation(): "-Q1",
 	// "=A1+S2-Q1"). All in `label` at the terminal size, and only above the text zoom (setTextsVisible()).
+	// Movable texts (T-134, D-055): a symbol text field and the tag move by the instance text of their key, the offset in
+	// the part's own frame (it turns and mirrors with the part; the text stays upright). With one instance selected,
+	// labelLinks() are drawn over the selection: an `hl` backdrop around each linked text and a dashed `hl` line to it
+	// from the part (T-133).
 	class CIRCUIT_SIMULATOR_API SheetRenderer
 	{
 	public:

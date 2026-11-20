@@ -82,8 +82,8 @@ namespace CircuitSimulator
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves or hides a text of a placed part, e.g. its cross-reference text (key xref); arguments not given stay.")),
 					   { { QStringLiteral("instance"), Type::Id, true, QStringLiteral("instance id in the current block") },
 						 { QStringLiteral("key"), Type::Text, true, QStringLiteral("symbol text field key, or xref for the cross-reference text") },
-						 { QStringLiteral("x"), Type::Number, false, QStringLiteral("offset in grid units") },
-						 { QStringLiteral("y"), Type::Number, false, QStringLiteral("offset in grid units") },
+						 { QStringLiteral("x"), Type::Number, false, QStringLiteral("offset in grid units, in the part's frame") },
+						 { QStringLiteral("y"), Type::Number, false, QStringLiteral("offset in grid units, in the part's frame") },
 						 { QStringLiteral("hidden"), Type::Bool, false, QStringLiteral("hides the text") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Text Placement")), {}, {} },
 					 {}, setInstanceText);

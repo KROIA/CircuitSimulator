@@ -98,6 +98,21 @@ namespace CircuitSimulator
 			return QPointF(instance.position) + p;
 		}
 
+		QPointF toSheetVector(const Instance& instance, const QPointF& local)
+		{
+			return toSheet(instance, local) - QPointF(instance.position);
+		}
+
+		QPointF toPartVector(const Instance& instance, const QPointF& sheet)
+		{
+			QPointF p = sheet;
+			for (int turns = ((instance.rotation / 90) % 4 + 4) % 4; turns > 0; --turns)
+				p = QPointF(p.y(), -p.x());	// a quarter turn back (counter-clockwise)
+			if (instance.mirrored)
+				p.setX(-p.x());
+			return p;
+		}
+
 		QPointF closestOnSegment(const QPointF& point, const QPointF& a, const QPointF& b)
 		{
 			const QPointF d = b - a;
@@ -191,6 +206,28 @@ namespace CircuitSimulator
 			return standInBox(project, instance);
 		return QRectF(Geometry::toSheet(instance, symbol->bounds.topLeft()), Geometry::toSheet(instance, symbol->bounds.bottomRight()))
 			.normalized();
+	}
+
+	QRectF symbolDrawingBounds(const Symbol& symbol)
+	{
+		QRectF bounds;
+		for (const SymbolShape& shape : symbol.shapes)
+		{
+			const QRectF box = shapeBounds(shape);
+			if (!box.isNull())
+				bounds |= box;
+		}
+		return bounds;
+	}
+
+	QRectF drawingBounds(const Project& project, const Instance& instance, const QString& standard)
+	{
+		const Definition* definition = project.definition(instance.definition);
+		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+		const QRectF local = symbol ? symbolDrawingBounds(*symbol) : QRectF();
+		if (local.isNull())
+			return instanceBounds(project, instance, standard);
+		return QRectF(Geometry::toSheet(instance, local.topLeft()), Geometry::toSheet(instance, local.bottomRight())).normalized();
 	}
 
 	std::optional<CrossReferenceHit> crossReferenceAt(const Project& project, const Definition& block, Id sheet, const QPointF& point,

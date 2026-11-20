@@ -2978,6 +2978,10 @@
         <translation>Verschieben der Leitungsecke um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
     </message>
     <message>
+        <source>Moving the text by %1, %2 grid; release to place, Esc cancels</source>
+        <translation>Text verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
+    </message>
+    <message>
         <source>Release to select what lies inside the frame; Esc cancels</source>
         <translation>Loslassen wählt aus, was im Rahmen liegt; Esc bricht ab</translation>
     </message>
@@ -2988,6 +2992,10 @@
     <message>
         <source>Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu</source>
         <translation>Klick: auswählen, Strg+Klick: hinzufügen oder entfernen, Umschalt+Ziehen: Bereich auswählen, leere Fläche ziehen: verschieben, Rechtsklick: Menü</translation>
+    </message>
+    <message>
+        <source>Reset Label Position</source>
+        <translation>Beschriftungsposition zurücksetzen</translation>
     </message>
     <message>
         <source>Unlock</source>

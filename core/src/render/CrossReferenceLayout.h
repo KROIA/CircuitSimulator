@@ -66,7 +66,8 @@ namespace CircuitSimulator
 		// Size of the cross-reference texts (the terminal designations' size).
 		constexpr double kCrossReferenceTextSize = 9.0 / 20.0;
 
-		// The layout of `sheet` of `block`. Instance boxes come from instanceBounds() in `standard`.
+		// The layout of `sheet` of `block`. Mirrors and "/1.3" texts are placed from drawingBounds() in `standard`, moved
+		// by the instance text `xref` (its offset in the part's frame, T-134).
 		std::shared_ptr<const CrossReferenceLayout> crossReferenceLayout(const Project& project, const Definition& block, Id sheet,
 																		 const QString& standard);
 	}

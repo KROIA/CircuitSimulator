@@ -177,10 +177,10 @@ namespace CircuitSimulator
 	// Standard ("IEC", "ANSI") -> symbol. A missing standard falls back to IEC.
 	using Symbols = std::map<QString, Symbol>;
 
-	// Per-instance placement of a symbol text field (B4).
+	// Per-instance placement of a symbol text field, the tag or the cross-reference text "xref" (B4; T-134, D-055).
 	struct InstanceText
 	{
-		QPointF offset;	// grid units on the sheet, added to the field's position
+		QPointF offset;	// grid units in the part's own frame (before its mirror and rotation), added to the default place
 		bool hidden = false;
 		QJsonObject extra;	// unknown keys (T-022)
 	};

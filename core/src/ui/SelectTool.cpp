@@ -36,6 +36,7 @@ namespace CircuitSimulator
 		constexpr double kVertexHitPixels = 6;		// a wire vertex is hit this near (at least 0.3 grid)
 		constexpr double kVertexMarkPixels = 7;		// side of the square marking a wire vertex
 		constexpr double kGhostOpacity = 0.6;		// move mode's ghost, as the place and shape tools' ghosts
+		constexpr double kLabelStep = 0.25;			// a dragged part text moves in steps of this many grid (T-134)
 
 		bool contains(const std::vector<Id>& ids, Id id)
 		{
@@ -155,7 +156,18 @@ namespace CircuitSimulator
 		m_state = State::Idle;
 		m_hover.reset();
 		m_vertex.reset();
+		m_label.reset();
 		dropPreview();
+	}
+
+	std::optional<InstanceLabel> SelectTool::labelAt(const SheetView& view, const QPointF& viewport) const
+	{
+		const Definition* block = nullptr;
+		if (!shownSheet(view, &block) || m_hub.session().context().simulating() || view.zoom() < SheetView::kTextMinZoom)
+			return std::nullopt;	// the texts are not drawn, or not movable
+		if (const Id hit = view.elementAt(viewport); hit != 0 && block->label(hit))
+			return std::nullopt;	// a net label drawn over it
+		return instanceLabelAt(*view.project(), *block, view.sheet(), view.toGrid(viewport));
 	}
 
 	bool SelectTool::startMove(SheetView& view)
@@ -277,7 +289,8 @@ namespace CircuitSimulator
 
 	void SelectTool::updatePreview(const SheetView& view)
 	{
-		if (!view.project() || m_offset.isNull())
+		const bool label = m_state == State::LabelDrag && m_label;
+		if (!view.project() || (label ? m_labelOffset == m_label->offset : m_offset.isNull()))
 		{
 			if (m_scratchEdit)
 				m_scratchEdit->rollBack();
@@ -290,6 +303,16 @@ namespace CircuitSimulator
 			m_scratchEdit = std::make_unique<Transaction>(*m_scratch, QStringLiteral("preview"));
 		}
 		m_scratchEdit->rollBack();
+		if (label)
+		{
+			// The text at its new place, as edit.setInstanceText will put it (T-134).
+			Definition* block = m_scratchEdit->edit(view.block());
+			Instance* instance = block ? block->instance(m_label->instance) : nullptr;
+			if (instance)
+				instance->texts[m_label->key].offset = m_labelOffset;
+			m_preview = instance ? m_scratch->definition(view.block()) : nullptr;
+			return;
+		}
 		const bool edited = m_state == State::VertexDrag && m_vertex
 			? moveWireVertex(*m_scratchEdit, view.block(), m_vertex->wire, m_vertex->index, m_vertex->position + m_offset)
 			: moveElements(*m_scratchEdit, view.block(), selection(), m_offset, m_detach);
@@ -344,6 +367,23 @@ namespace CircuitSimulator
 		m_detach = event->modifiers().testFlag(Qt::AltModifier);
 		m_beforePress = selection();
 		m_hit = view.elementAt(event->position());
+
+		// A part's text (T-134): the press selects the part; without modifiers a drag moves only the text.
+		m_label.reset();
+		if (const std::optional<InstanceLabel> label = labelAt(view, event->position()))
+		{
+			m_hit = label->instance;
+			if (event->modifiers() == Qt::NoModifier)
+			{
+				m_label = label;
+				m_labelOffset = label->offset;
+				m_vertex.reset();
+				select({ label->instance });
+				setState(view, State::LabelPressed);
+				event->accept();
+				return true;
+			}
+		}
 
 		// A wire corner or end: select the wire and the vertex; a drag moves the vertex (T-093).
 		if (event->modifiers() == Qt::NoModifier)
@@ -427,6 +467,27 @@ namespace CircuitSimulator
 			view.setOrigin(view.origin() - (event->position() - m_panFrom) / view.pixelsPerGrid());
 			m_panFrom = event->position();
 			break;
+		case State::LabelPressed:
+			if (m_moved)
+				setState(view, State::LabelDrag);
+			[[fallthrough]];
+		case State::LabelDrag:
+			if (m_state == State::LabelDrag && m_label)
+				if (const Definition* block = view.project()->definition(view.block()))
+					if (const Instance* instance = block->instance(m_label->instance))
+					{
+						const QPointF moved = m_currentGrid - m_pressGrid;
+						const QPointF step(std::round(moved.x() / kLabelStep) * kLabelStep, std::round(moved.y() / kLabelStep) * kLabelStep);
+						const QPointF offset = m_label->offset + labelOffsetFromSheet(*instance, step);
+						if (offset != m_labelOffset)
+						{
+							m_labelOffset = offset;
+							updatePreview(view);
+							view.toolStateChanged();	// the hint shows the offset
+							view.update();
+						}
+					}
+			break;
 		case State::Pressed:
 		case State::VertexPressed:
 			if (m_moved)
@@ -485,6 +546,17 @@ namespace CircuitSimulator
 		dropPreview();
 		switch (state)
 		{
+		case State::LabelDrag:
+			if (m_label && m_labelOffset != m_label->offset)
+				m_hub.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(m_label->instance) },
+																	{ "key", m_label->key },
+																	{ "x", m_labelOffset.x() },
+																	{ "y", m_labelOffset.y() } });
+			m_label.reset();
+			break;
+		case State::LabelPressed:
+			m_label.reset();	// a click: the part is selected
+			break;
 		case State::VertexDrag:
 			if (!m_offset.isNull() && m_vertex)
 			{
@@ -563,7 +635,9 @@ namespace CircuitSimulator
 		}
 		const Definition* block = nullptr;
 		const Sheet* sheet = shownSheet(view, &block);
-		const Id hit = view.elementAt(event->position());
+		Id hit = view.elementAt(event->position());
+		if (const std::optional<InstanceLabel> label = labelAt(view, event->position()))
+			hit = label->instance;	// a part's text (T-134) counts as its part
 		if (sheet && hit != 0 && editText(view, hit))
 		{
 			setState(view, State::Idle);	// the release that follows does nothing
@@ -625,9 +699,10 @@ namespace CircuitSimulator
 		if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier)
 		{
 			if (m_state == State::Pressed || m_state == State::Drag || m_state == State::Band || m_state == State::VertexPressed
-				|| m_state == State::VertexDrag)
+				|| m_state == State::VertexDrag || m_state == State::LabelPressed || m_state == State::LabelDrag)
 			{
 				dropPreview();
+				m_label.reset();
 				setState(view, State::Cancelled);
 			}
 			else if (m_state == State::Idle && !selection().empty())
@@ -769,6 +844,7 @@ namespace CircuitSimulator
 		{
 		case State::Drag:
 		case State::VertexDrag:
+		case State::LabelDrag:
 		case State::Float:
 			return QCursor(Qt::SizeAllCursor);
 		case State::Pan:
@@ -809,6 +885,12 @@ namespace CircuitSimulator
 			return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y()));
 		case State::VertexDrag:
 			return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving the wire corner by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y()));
+		case State::LabelDrag:
+			if (m_label)
+				return QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving the text by %1, %2 grid; release to place, Esc cancels")
+					.arg(m_currentGrid.x() - m_pressGrid.x(), 0, 'f', 2)
+					.arg(m_currentGrid.y() - m_pressGrid.y(), 0, 'f', 2);
+			break;
 		case State::Band:
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Release to select what lies inside the frame; Esc cancels");
 		default:
@@ -823,7 +905,9 @@ namespace CircuitSimulator
 
 	QMenu* SelectTool::contextMenu(SheetView& view, const QPointF& viewport)
 	{
-		const Id hit = view.elementAt(viewport);
+		// A part's text (T-134) counts as its part, and offers to go back to its default place.
+		const std::optional<InstanceLabel> label = labelAt(view, viewport);
+		const Id hit = label ? label->instance : view.elementAt(viewport);
 		m_hub.session().setCursor(rounded(view.toGrid(viewport)));
 		if (hit == 0)
 			select({});
@@ -845,6 +929,21 @@ namespace CircuitSimulator
 					menu->insertSeparator(actions.front());
 			}
 		addLockAction(*menu, block, hit);
+		if (label)
+		{
+			QAction* reset = new QAction(QCoreApplication::translate("CircuitSimulator::SelectTool", "Reset Label Position"), menu);
+			reset->setObjectName(QStringLiteral("sheet.menu.resetLabel"));
+			reset->setEnabled(!label->offset.isNull() && m_hub.session().isEnabled(QStringLiteral("edit.setInstanceText")));
+			const qulonglong instance = qulonglong(label->instance);
+			const QString key = label->key;
+			QObject::connect(reset, &QAction::triggered, menu, [this, instance, key]() {
+				m_hub.run(QStringLiteral("edit.setInstanceText"), { { "instance", instance }, { "key", key }, { "x", 0.0 }, { "y", 0.0 } });
+			});
+			const QList<QAction*> actions = menu->actions();
+			menu->insertAction(actions.isEmpty() ? nullptr : actions.front(), reset);
+			if (!actions.isEmpty())
+				menu->insertSeparator(actions.front());
+		}
 		return menu;
 	}
 

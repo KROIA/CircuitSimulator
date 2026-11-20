@@ -45,6 +45,12 @@ namespace CircuitSimulator
 	//   mouse from it (only one pointing within 90 degrees of it counts), else the lowest id.
 	//   Each selected wire shows grips at its ends (grips(): hollow squares in `sel`); the hovered vertex is marked
 	//   hollow, the selected vertex filled. A refused move shows no preview and the release reports the refusal.
+	// - press on a part's text (T-134, T-133; instanceLabelAt(): its tag, a text field outside its drawing, its contact
+	//   mirror or "/1.3" text), not on a net label over it: the part becomes the only selection, as a click on it. Without
+	//   modifiers a drag moves only that text, by 0.25 grid steps on the sheet, previewed like a move; the release runs one
+	//   edit.setInstanceText {instance, key, x, y} with the new offset in the part's frame (one undo step; none when it
+	//   ends where it started). With Ctrl or Shift the text counts as its part (toggle, rubber band). Below the text zoom
+	//   texts are not hit.
 	// - press on empty space: a drag pans the sheet (the web app's behaviour); a click without moving clears the
 	//   selection (with Ctrl it keeps it).
 	// - Shift+press anywhere: rubber band; the release selects what lies wholly inside (HitTest elementsIn).
@@ -59,7 +65,9 @@ namespace CircuitSimulator
 	//   puts the connection back first, so the command sees it unchanged).
 	// - double click on a cross-reference text (T-116; before the above): a contact mirror row, a follower's "/1.3" or
 	//   a page reference's partner text shows the place it names and selects the target (followCrossReference).
-	// Right button: the context menu (contextMenu). The Menu key opens it at the mouse. On a block instance it also
+	// Right button: the context menu (contextMenu). On a part's text it is the part's menu with "Reset Label Position"
+	// (sheet.menu.resetLabel) first, enabled when the text was moved: edit.setInstanceText {x: 0, y: 0}. The Menu key
+	// opens it at the mouse. On a block instance it also
 	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096), and
 	// first Open in New Tab (the action of view.openInNewTab, T-145), when that command is registered.
 	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a
@@ -133,6 +141,9 @@ namespace CircuitSimulator
 		QPoint dragOffset() const { return m_offset; }
 		// A rubber band is being drawn.
 		bool banding() const { return m_state == State::Band && m_moved; }
+		// A part's text is being dragged (T-134), and the offset (part frame) the release will set.
+		bool draggingLabel() const { return m_state == State::LabelDrag; }
+		QPointF labelOffset() const { return m_labelOffset; }
 		// A wire vertex is being dragged (dragOffset() is its offset).
 		bool draggingVertex() const { return m_state == State::VertexDrag; }
 		// The drag moves detached (Alt held at the press).
@@ -157,6 +168,8 @@ namespace CircuitSimulator
 			Pan,
 			VertexPressed,	// on a wire vertex; becomes VertexDrag past the drag distance
 			VertexDrag,
+			LabelPressed,	// on a part's text; becomes LabelDrag past the drag distance
+			LabelDrag,
 			Cancelled,	// Esc during a drag or rubber band: the rest of the press is ignored
 			Float		// move mode (m_float)
 		};
@@ -164,6 +177,8 @@ namespace CircuitSimulator
 		std::vector<Id> selection() const;
 		void select(std::vector<Id> ids);
 		void openMenu(SheetView& view, const QPointF& viewport);
+		// The part's text at a viewport point (instanceLabelAt), unless a net label is there or texts are not drawn.
+		std::optional<InstanceLabel> labelAt(const SheetView& view, const QPointF& viewport) const;
 		// Adds Lock or Unlock (sheet.menu.lock / sheet.menu.unlock) when `hit` is an instance of a block in `block`.
 		void addLockAction(QMenu& menu, const Definition* block, Id hit);
 		void setState(SheetView& view, State state);
@@ -195,6 +210,8 @@ namespace CircuitSimulator
 		std::vector<Id> m_beforePress;	// the selection before the last press (the second double click of a connection)
 		std::optional<WireVertexHit> m_hover;
 		std::optional<WireVertexHit> m_vertex;	// the selected vertex
+		std::optional<InstanceLabel> m_label;	// the text pressed on (T-134)
+		QPointF m_labelOffset;					// its offset while dragged (part frame)
 		std::unique_ptr<Project> m_scratch;
 		std::unique_ptr<Transaction> m_scratchEdit;	// on m_scratch, rolled back before each step
 		const Definition* m_preview = nullptr;
