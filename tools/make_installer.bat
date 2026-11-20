@@ -1,0 +1,74 @@
+@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+
+REM ----------------------------------------------------------------
+REM make_installer.bat [<preset>]      (default preset: x64-Release)
+REM
+REM Builds the Windows installer (T-148, D-057):  build\installer\CircuitSim-Setup-<version>.exe
+REM 1. tools\make_portable.bat <preset> builds the apps and the portable folder build\portable\<preset>\CircuitSim-<version>\
+REM 2. the version is LIBRARY_VERSION of CMakeLists.txt
+REM 3. Inno Setup 6 (ISCC.exe) compiles tools\installer\CircuitSimulator.iss from the portable folder.
+REM ISCC is taken from the environment variable ISCC (full path), else PATH, else the per-user install
+REM (%LOCALAPPDATA%\Programs\Inno Setup 6), else Program Files (x86) / Program Files.
+REM Install Inno Setup 6:  winget install --id JRSoftware.InnoSetup -e --scope user
+REM Works from any folder.
+REM ----------------------------------------------------------------
+
+set "preset=%~1"
+if "%preset%"=="" set "preset=x64-Release"
+set "toolsPath=%~dp0"
+pushd "%~dp0.."
+set "projectRootPath=%CD%"
+popd
+
+REM ---- version: set(LIBRARY_VERSION "x.y.z") ----
+set "version="
+for /f usebackq^ tokens^=2^ delims^=^" %%v in (`findstr /b /c:"set(LIBRARY_VERSION " "%projectRootPath%\CMakeLists.txt"`) do set "version=%%v"
+if not defined version (
+    echo ERROR: LIBRARY_VERSION not found in "%projectRootPath%\CMakeLists.txt".
+    goto :fail
+)
+echo Circuit Simulator %version%, preset %preset%
+
+REM ---- Inno Setup compiler ----
+if defined ISCC if not exist "%ISCC%" (
+    echo ERROR: ISCC is set to "%ISCC%", which does not exist.
+    goto :fail
+)
+if not defined ISCC (
+    for /f "delims=" %%i in ('where ISCC.exe 2^>nul') do if not defined ISCC set "ISCC=%%i"
+)
+if not defined ISCC if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
+if not defined ISCC if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
+if not defined ISCC if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Setup 6\ISCC.exe"
+if not defined ISCC (
+    echo ERROR: Inno Setup 6 ^(ISCC.exe^) not found. Install it:  winget install --id JRSoftware.InnoSetup -e --scope user
+    goto :fail
+)
+echo ISCC: %ISCC%
+
+REM ---- portable folder ----
+call "%toolsPath%make_portable.bat" %preset%
+if errorlevel 1 goto :fail
+set "portableDir=%projectRootPath%\build\portable\%preset%\CircuitSim-%version%"
+if not exist "%portableDir%\CircuitSim.exe" (
+    echo ERROR: "%portableDir%\CircuitSim.exe" is missing.
+    goto :fail
+)
+
+REM ---- installer ----
+set "outputDir=%projectRootPath%\build\installer"
+if not exist "%outputDir%" mkdir "%outputDir%"
+echo === installer ===
+"%ISCC%" /Q "/DAppVersion=%version%" "/DSourceDir=%portableDir%" "/DOutputDir=%outputDir%" "%toolsPath%installer\CircuitSimulator.iss"
+if errorlevel 1 goto :fail
+if not exist "%outputDir%\CircuitSim-Setup-%version%.exe" (
+    echo ERROR: "%outputDir%\CircuitSim-Setup-%version%.exe" was not written.
+    goto :fail
+)
+echo Done: %outputDir%\CircuitSim-Setup-%version%.exe
+exit /b 0
+
+:fail
+echo Installer FAILED.
+exit /b 1
