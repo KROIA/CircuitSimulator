@@ -371,7 +371,7 @@ namespace CircuitSimulator
 				return false;
 		}
 		m_session.setSelection({ jump->element });
-		view->centreOn(jump->element);
+		view->bringIntoView(jump->elements);
 		view->attend(jump->element);
 		view->setFocus();
 		return true;
@@ -382,7 +382,10 @@ namespace CircuitSimulator
 		if (row < 0 || std::size_t(row) >= m_shown.size() || !m_view)
 			return false;
 		const std::optional<Jump> jump = jumpOf(*m_shown[std::size_t(row)]);
-		return jump && shows(m_view, *jump) && m_view->attend(jump->element);
+		if (!jump || !shows(m_view, *jump))
+			return false;
+		m_view->bringIntoView(jump->elements);	// T-135
+		return m_view->attend(jump->element);
 	}
 
 	MessagesPanel::Category MessagesPanel::categoryOf(Diagnostic::Source source)
@@ -546,6 +549,7 @@ namespace CircuitSimulator
 		const Id shownSheet = m_view ? m_view->sheet() : context.sheet;
 		const InstancePath shownPath = m_view ? m_view->instancePath() : context.instancePath;
 		std::optional<Jump> best;
+		InstancePath bestInner;
 		for (const Diagnostic::Location& location : diagnostic.locations)
 		{
 			const Definition* block = project.definition(location.definition);
@@ -600,8 +604,19 @@ namespace CircuitSimulator
 				if (!jump.exact && block->id() == shownBlock)
 					jump.path = shownPath;
 				best = jump;
+				bestInner = inner;
 				break;
 			}
+		}
+		if (best)
+		{
+			// The area to bring into view (T-135): the element and the message's other elements of that block at the
+			// same path (bringIntoView skips those not on the jump's sheet).
+			best->elements.push_back(best->element);
+			for (const Diagnostic::Location& location : diagnostic.locations)
+				if (location.definition == best->block && location.element != 0 && location.element != best->element
+					&& blockPathOf(diagnostic, location) == bestInner)
+					best->elements.push_back(location.element);
 		}
 		return best;
 	}

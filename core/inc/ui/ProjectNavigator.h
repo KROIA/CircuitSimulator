@@ -37,7 +37,7 @@ namespace CircuitSimulator
 	//                number in brackets when set; the tooltip lists designation, aspects and article (T-116). Each has
 	//                one row per bound part (Kind DevicePart; kIdRole the instance id): the part's name, column 1 its
 	//                location "sheet.column" (D-045 Q2), in sheet order, then x, then y. A double click on a device
-	//                shows the sheet of its first part, on a part row that part's: the part is centred, pulsed and,
+	//                shows the sheet of its first part, on a part row that part's: the part is brought into view (T-135), pulsed and,
 	//                in edit mode, selected.
 	//   Bus types:   the project's bus types by name (T-081); column 1 their uses (busTypeUses), the tooltip the
 	//                members. Always shown (New Bus Type works on the section). A double click edits it (the dialog).

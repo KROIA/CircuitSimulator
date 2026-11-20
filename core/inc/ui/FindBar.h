@@ -26,7 +26,7 @@ namespace CircuitSimulator
 	// hit is "A1: Sheet 1 (Light)". The rows follow edits while the bar is open.
 	// Enter (in the text field: the current row, else the first) or a double click jumps (activate): the location
 	// through the locator (MainWindow::showLocation: the tab that shows it, else a new one), then the hit's elements
-	// are selected (a device: its parts on that sheet) and the first is centred and pulsed (SheetView::attend). A row in a locked block (T-085) carries the lock icon and
+	// are selected (a device: its parts on that sheet) and brought into view (SheetView::bringIntoView, T-135), the first is pulsed (SheetView::attend). A row in a locked block (T-085) carries the lock icon and
 	// kLockedRole; it does not open: lockRefused with edit.locked naming the block (as view.open, only the shown block's
 	// lock counts).
 	// Replace row (T-117): the new text "findBar.replaceText" and the scopes "findBar.scope.tags", ".labels", ".texts"

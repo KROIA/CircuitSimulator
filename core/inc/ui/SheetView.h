@@ -90,6 +90,7 @@ namespace CircuitSimulator
 		static constexpr double kMinZoom = 0.2;
 		static constexpr double kMaxZoom = 3;
 		static constexpr double kMinFitZoom = 0.01;
+		static constexpr double kFrameMargin = 3;	// grid units around the area bringIntoView frames (T-135)
 		static constexpr double kGridMinZoom = 0.4;
 		static constexpr double kTextMinZoom = 0.05;
 		static constexpr double kWheelFactor = 1.2;	// zoom step per wheel notch
@@ -221,6 +222,14 @@ namespace CircuitSimulator
 		// Pans (zoom unchanged) so that `element` (as viewportPosition finds it) is in the centre of the view; false
 		// when it is not on the shown sheet.
 		bool centreOn(Id element);
+		// Brings `elements` (instances, wires, labels or devices of the shown sheet; others are skipped) into view (T-135): when
+		// their area (the boxes attend() draws) lies fully inside the viewport nothing moves; else the view centres on
+		// it, keeping the zoom when the area plus kFrameMargin grid units on each side fits and zooming out just enough
+		// when it does not (never in; not below kMinFitZoom). While the view has no size it waits for the first resize
+		// (after a pending fit or viewport). False when none of them is on the shown sheet.
+		bool bringIntoView(const std::vector<Id>& elements);
+		// The grid area of `elements` on the shown sheet bringIntoView frames (null when none is on it); a test hook.
+		QRectF elementArea(const std::vector<Id>& elements) const;
 		// Pulses `element` (an instance or a wire of the shown sheet) in the highlight colour; false when it is not on
 		// the shown sheet.
 		bool attend(Id element);
@@ -369,6 +378,7 @@ namespace CircuitSimulator
 		double m_zoom = 1;
 		QPointF m_origin;
 		bool m_fitPending = false;
+		std::vector<Id> m_framePending;	// bringIntoView before the first resize
 		bool m_panning = false;
 		QPointF m_panFrom;
 		QPoint m_cursorGrid;

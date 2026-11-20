@@ -66,3 +66,4 @@
 #include "tests/TST_moveModeGui.h"
 #include "tests/TST_propertiesPerPart.h"
 #include "tests/TST_viewportPerLevel.h"
+#include "tests/TST_bringIntoView.h"

@@ -102,7 +102,7 @@ private:
 		TEST_COMPARE(hint->text(), QStringLiteral("hint text"));
 	}
 
-	// An unbound contact gives an ERC row; activating it selects the contact and centres the view on it.
+	// An unbound contact gives an ERC row; activating it selects the contact and brings it into view (T-135).
 	TEST_FUNCTION(unboundContactJumps)
 	{
 		TEST_START;
@@ -131,11 +131,11 @@ private:
 		window.session().setSelection({});
 		TEST_ASSERT(UnitTest::Gui::doubleClickCell(table(), row, 1));
 		TEST_ASSERT(UnitTest::Gui::waitFor([&window, contact]() { return window.session().context().selection == std::vector<Id>{ contact }; }));
-		const std::optional<QPointF> at = window.sheetView().viewportPosition(contact);
-		const QPointF centre = QPointF(window.sheetView().width(), window.sheetView().height()) / 2;
-		TEST_ASSERT(at.has_value());
-		if (at)
-			TEST_ASSERT_M((*at - centre).manhattanLength() < 1.0, "the view is centred on the contact");
+		// T-135: the contact is inside the view (it moves only when the contact was not fully visible).
+		const SheetView& view = window.sheetView();
+		const QRectF shown(view.origin(), QSizeF(view.width(), view.height()) / view.pixelsPerGrid());
+		const QRectF area = view.elementArea({ contact });
+		TEST_ASSERT_M(!area.isNull() && shown.adjusted(-1e-6, -1e-6, 1e-6, 1e-6).contains(area), "the contact is inside the view");
 	}
 
 	// I-009: the star-delta example's N rail ends unconnected (as in the web app). The message names its net, not the

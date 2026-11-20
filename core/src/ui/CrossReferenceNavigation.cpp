@@ -29,7 +29,9 @@ namespace CircuitSimulator
 			if (current)
 				session->setLocation(view.block(), view.sheet(), view.instancePath());
 		}
-		view.setOrigin(hit.point - QPointF(view.width(), view.height()) / 2 / view.pixelsPerGrid());
+		// The target comes into view as a message's element does (T-135); else its point is centred.
+		if (!view.bringIntoView({ hit.target }))
+			view.setOrigin(hit.point - QPointF(view.width(), view.height()) / 2 / view.pixelsPerGrid());
 		if (current)
 			session->setSelection(session->context().simulating() ? std::vector<Id>{} : std::vector<Id>{ hit.target });
 		view.attend(hit.target);

@@ -18,7 +18,7 @@ namespace CircuitSimulator
 
 	// Shows the place `hit` names in `view`: another sheet of the shown block becomes the view's location at the same
 	// instance path (one step of the view's history, so view.back returns; the session follows when the view is the
-	// current one), then the target point is centred (zoom unchanged) and the target pulses (SheetView::attend; parts
+	// current one), then the target is brought into view (SheetView::bringIntoView, T-135) and the target pulses (SheetView::attend; parts
 	// only). In edit mode, with `session` and the view current, the target (the contact, the driver or the partner
 	// label) becomes the selection. False (nothing changes) when the hit's sheet is not a schematic sheet of the shown
 	// block.

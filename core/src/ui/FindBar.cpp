@@ -300,7 +300,7 @@ namespace CircuitSimulator
 		if (jump.element != 0)
 		{
 			m_session.setSelection(jump.elements);
-			view->centreOn(jump.element);
+			view->bringIntoView(jump.elements);
 			view->attend(jump.element);
 		}
 		view->setFocus();

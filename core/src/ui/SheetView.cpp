@@ -250,6 +250,7 @@ namespace CircuitSimulator
 		m_chooser = chooser;
 		if (moved)
 		{
+			m_framePending.clear();
 			closeTextEdit();
 			m_frame.reset();
 			m_animation.clear();
@@ -1124,6 +1125,64 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	QRectF SheetView::elementArea(const std::vector<Id>& elements) const
+	{
+		const Definition* definition = blockDefinition();
+		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
+		QRectF area;
+		if (!shown)
+			return area;
+		const auto add = [&area](const QRectF& box) { area = area.isNull() ? box : area.united(box); };
+		const auto addInstance = [this, &add](const Instance& instance) {
+			add(instanceBounds(*m_project, instance).adjusted(-kAttentionMargin, -kAttentionMargin, kAttentionMargin, kAttentionMargin));
+		};
+		for (const Id element : elements)
+		{
+			if (element == 0)
+				continue;
+			if (const Wire* wire = wireOn(*shown, element))
+			{
+				for (const QPoint& point : wire->points)
+					add(QRectF(QPointF(point) - QPointF(kAttentionMargin, kAttentionMargin), QSizeF(2 * kAttentionMargin, 2 * kAttentionMargin)));
+			}
+			else if (const Instance* instance = instanceOn(*shown, element))
+				addInstance(*instance);
+			else if (const auto label = std::find_if(shown->labels().begin(), shown->labels().end(), [element](const Label& candidate) { return candidate.id() == element; });
+					 label != shown->labels().end())
+				add(labelBounds(*label));
+			else
+				for (const Instance& part : shown->instances())
+					if (part.device() == element)
+						addInstance(part);
+		}
+		return area;
+	}
+
+	bool SheetView::bringIntoView(const std::vector<Id>& elements)
+	{
+		const QRectF area = elementArea(elements);
+		if (area.isNull())
+			return false;
+		if (size().isEmpty())
+		{
+			m_framePending = elements;	// resizeEvent, after the pending fit or viewport
+			return true;
+		}
+		m_framePending.clear();
+		const QSizeF view(width(), height());
+		if (QRectF(m_origin, view / pixelsPerGrid()).contains(area))
+			return true;	// fully visible: the view stays
+		const QRectF framed = area.adjusted(-kFrameMargin, -kFrameMargin, kFrameMargin, kFrameMargin);
+		const double fits = std::min(view.width() / framed.width(), view.height() / framed.height()) / kPixelsPerGrid;
+		const double zoom = std::clamp(std::min(m_zoom, fits), kMinFitZoom, kMaxZoom);
+		const bool zoomed = zoom != m_zoom;
+		m_zoom = zoom;
+		setOrigin(area.center() - QPointF(view.width(), view.height()) / (2 * pixelsPerGrid()));
+		if (zoomed)
+			emit zoomChanged(m_zoom);
+		return true;
+	}
+
 	QPointF SheetView::toGrid(const QPointF& viewport) const
 	{
 		return m_origin + viewport / pixelsPerGrid();
@@ -1289,6 +1348,11 @@ namespace CircuitSimulator
 		}
 		else if (m_fitPending && !size().isEmpty())
 			fit();
+		if (!m_framePending.empty() && !size().isEmpty())
+		{
+			const std::vector<Id> pending = m_framePending;	// bringIntoView clears it
+			bringIntoView(pending);
+		}
 	}
 
 	void SheetView::mousePressEvent(QMouseEvent* event)

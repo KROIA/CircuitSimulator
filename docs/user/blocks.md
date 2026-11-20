@@ -247,7 +247,7 @@ A **locked** block can be placed, simulated and exported, but nobody can look in
 
 ## Messages from inside blocks
 
-The Messages panel shows where inside the hierarchy a problem is: the instance path, then the element, then the block name, for example `A2/K1 (Timer stage)`. Double-click the message to jump there: the right tab and instance open and the element is briefly highlighted.
+The Messages panel shows where inside the hierarchy a problem is: the instance path, then the element, then the block name, for example `A2/K1 (Timer stage)`. Double-click the message to jump there: the right tab and instance open and the element is briefly highlighted. If the highlighted elements are not fully visible, the view scrolls to them, and zooms out only as far as needed to show them with some space around; if they are already visible, the view stays where it is (the same applies to Find results, cross-reference jumps and the Project panel's device rows).
 
 ## Editing improvements
 

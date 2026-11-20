@@ -77,10 +77,11 @@ namespace CircuitSimulator
 			return referenceText(sheetNumberOf(block, sheet.id()), zoneOf(sheetLayout(project, block.id(), sheet.id()), point));
 		}
 
-		// Selects `element` of the view's sheet in edit mode, centres and pulses it (a device or part row, T-116).
+		// Selects `element` of the view's sheet in edit mode, brings it into view (T-135) and pulses it (a device or part
+		// row, T-116).
 		void showElement(SheetView& view, ProjectSession& session, Id element)
 		{
-			view.centreOn(element);
+			view.bringIntoView({ element });
 			view.attend(element);
 			if (!session.context().simulating() && view.isCurrent())
 				session.setSelection({ element });
