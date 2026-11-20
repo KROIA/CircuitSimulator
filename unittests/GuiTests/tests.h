@@ -73,3 +73,4 @@
 #include "tests/TST_symbolEditorDock.h"
 #include "tests/TST_labelDrag.h"
 #include "tests/TST_openExample.h"
+#include "tests/TST_docScreenshots.h"

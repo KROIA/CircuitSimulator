@@ -1,0 +1,1316 @@
+// @file TST_docScreenshots.h
+// @brief The screenshots of the documentation site (T-150; the docs repo's SHOTLIST.md is the spec). Opt-in: only
+// when the environment variable CS_DOC_SCREENSHOTS names an output folder; otherwise every test passes at once and
+// nothing is shown, so the normal run is unaffected. Each test builds one scene in a fresh MainWindow (English UI,
+// light theme, the temporary settings folder of GuiTests/main.cpp, a fixed client size, 1280 x 800 unless the shot
+// list says otherwise), drives it through commands, actions and object names (synthetic input only inside a
+// ForeignInputGuard), grabs the window, a dock, the ribbon or a dialog with QWidget::grab() and writes
+// <folder>/<name>.png. The device pixel ratio is taken out: a grab at a ratio other than 1 is scaled (smooth) to its
+// logical size, so the files have the listed size on every screen. Popups (menus, the probe tool tip) are not part of
+// a window grab: they are shown, grabbed on their own and painted onto the window image at their place, then closed.
+// Dialogs are open()ed (non-blocking) or answered with onNextWindow, grabbed and closed; nothing is left open.
+#pragma once
+
+#include "CircuitSimulator.h"
+#include "UnitTest.h"
+#include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
+// The helpers of the other suites (tests.h includes this file last): ExampleHelpers, M3/M4 helpers, latch slice,
+// label drag, devices UI, output UI, settings, symbol editor (pages), library (update) UI, component browser.
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QDockWidget>
+#include <QFile>
+#include <QHelpEvent>
+#include <QImage>
+#include <QLineEdit>
+#include <QMenu>
+#include <QPainter>
+#include <QPixmap>
+#include <QPointer>
+#include <QRegularExpression>
+#include <QScreen>
+#include <QSpinBox>
+#include <QStatusBar>
+#include <QTemporaryDir>
+#include <QToolBar>
+#include <QToolButton>
+#include <QToolTip>
+#include <QTreeWidget>
+#include <functional>
+#include <memory>
+
+namespace DocScreenshotTestHelpers
+{
+	using namespace CircuitSimulator;
+
+	const QSize kWindowSize(1280, 800);
+	const QSize kWideWindowSize(1600, 900);
+
+	// The output folder; empty when the suite is off.
+	inline QString outputFolder()
+	{
+		return qEnvironmentVariable("CS_DOC_SCREENSHOTS");
+	}
+
+	// The scene of every shot: English UI (library texts too), light theme; both put back afterwards (the theme in
+	// the temporary settings store, the translators to none, as GuiTests/main.cpp starts).
+	class Scene
+	{
+	public:
+		Scene()
+		{
+			installTranslators(QStringLiteral("en"));
+			m_theme = AppSettingsStore::instance().theme();
+			AppSettingsStore::instance().setTheme(QStringLiteral("light"));
+		}
+		~Scene()
+		{
+			AppSettingsStore::instance().setTheme(m_theme);
+			removeTranslators();
+		}
+		Scene(const Scene&) = delete;
+		Scene& operator=(const Scene&) = delete;
+
+	private:
+		QString m_theme;
+	};
+
+	inline void settle(int rounds = 5)
+	{
+		for (int k = 0; k < rounds; ++k)
+		{
+			QApplication::processEvents();
+			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+		}
+	}
+
+	// A grab without its device pixel ratio: scaled to the logical size when the ratio is not 1; RGB, no alpha.
+	inline QImage logicalImage(const QPixmap& pixmap)
+	{
+		QImage image = pixmap.toImage().convertToFormat(QImage::Format_RGB32);
+		const qreal ratio = pixmap.devicePixelRatio();
+		if (!qFuzzyCompare(ratio, qreal(1)))
+		{
+			const QSize logical = (QSizeF(image.size()) / ratio).toSize();
+			image = image.scaled(logical, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+		}
+		image.setDevicePixelRatio(1);
+		return image;
+	}
+
+	inline bool save(const QImage& image, const QString& name)
+	{
+		const QDir folder(outputFolder());
+		if (!QDir().mkpath(folder.path()) || image.isNull())
+			return false;
+		return image.save(folder.filePath(name + QStringLiteral(".png")), "PNG");
+	}
+
+	inline bool saveWidget(QWidget* widget, const QString& name)
+	{
+		settle();
+		return widget && save(logicalImage(widget->grab()), name);
+	}
+
+	// Before a window grab: no temporary status message (a status tip of the hovered ribbon button), no keyboard
+	// cursor (the cross a focused sheet view draws), the ribbon on the tab of the mode (Simulation while simulating,
+	// Home in edit mode; a symbol editor keeps its Symbol tab).
+	inline void tidyWindow(MainWindow& window)
+	{
+		settle();
+		bool editor = false;	// a symbol editor shows its Symbol tab only while it has the focus: left as it is
+		for (SymbolEditor* shown : window.findChildren<SymbolEditor*>())
+			editor = editor || shown->isVisible();
+		if (window.session().context().simulating())
+			ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.simulation"));
+		else if (!editor)
+			ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.home"));
+		if (!editor)
+		{
+			// The focus on an invisible widget of the window: a focused sheet view draws its keyboard cursor (cross
+			// and square).
+			QWidget* sink = window.findChild<QWidget*>(QStringLiteral("docShots.focusSink"));
+			if (!sink)
+			{
+				sink = new QWidget(&window);
+				sink->setObjectName(QStringLiteral("docShots.focusSink"));
+				sink->setFocusPolicy(Qt::StrongFocus);
+				sink->setGeometry(0, 0, 0, 0);
+				sink->show();
+			}
+			sink->setFocus(Qt::OtherFocusReason);
+		}
+		for (QStatusBar* bar : window.findChildren<QStatusBar*>())
+			bar->clearMessage();
+		// No hover marker where the real mouse pointer happens to be (a Leave as if it went elsewhere).
+		for (SheetView* view : window.findChildren<SheetView*>())
+		{
+			QEvent leave(QEvent::Leave);
+			QApplication::sendEvent(view, &leave);
+		}
+		settle();
+	}
+
+	inline bool saveWindow(MainWindow& window, const QString& name)
+	{
+		tidyWindow(window);
+		return saveWidget(&window, name);
+	}
+
+	// `base` grabbed with the popups painted on it at their places (they are top-level windows of their own).
+	inline QImage composed(QWidget& base, const std::vector<QWidget*>& popups)
+	{
+		settle();
+		QPixmap pixmap = base.grab();
+		{
+			QPainter painter(&pixmap);
+			for (QWidget* popup : popups)
+				if (popup && popup->isVisible())
+					painter.drawPixmap(base.mapFromGlobal(popup->mapToGlobal(QPoint(0, 0))), popup->grab());
+		}
+		return logicalImage(pixmap);
+	}
+
+	// Shows the window unthreaded at the client size `size`, light theme; false when it did not show at that size.
+	inline bool showWindow(MainWindow& window, const QSize& size = kWindowSize)
+	{
+		window.session().setThreaded(false);
+		window.resize(size);
+		if (!ForeignInputGuardTestHelpers::showExposed(window))
+			return false;
+		window.actionHub().run(QStringLiteral("view.theme"), { { "mode", "light" } });
+		window.resize(size);
+		settle();
+		return window.size() == size;
+	}
+
+	inline QDockWidget* dock(MainWindow& window, const QString& name)
+	{
+		return window.findChild<QDockWidget*>(QStringLiteral("dock.") + name);
+	}
+
+	// Shows the panels `names` ("library", "project", "properties", "messages"), hides the others; the component
+	// browser in front of the Project panel unless `projectInFront`. Widths: the browser 300, the Properties panel 420;
+	// the Messages panel 150 high.
+	inline bool showPanels(MainWindow& window, const QStringList& names, bool projectInFront = false)
+	{
+		bool ok = true;
+		for (const QString& name : { QStringLiteral("library"), QStringLiteral("project"), QStringLiteral("properties"), QStringLiteral("messages") })
+			ok = window.actionHub().run(QStringLiteral("view.panel.") + name, { { "visible", names.contains(name) } }).ok && ok;
+		settle();
+		if (QDockWidget* front = dock(window, projectInFront ? QStringLiteral("project") : QStringLiteral("library")); front && front->isVisible())
+			front->raise();
+		QList<QDockWidget*> docks;
+		QList<int> widths;
+		for (const QString& name : { QStringLiteral("library"), QStringLiteral("properties") })
+			if (QDockWidget* shown = dock(window, name); shown && shown->isVisible())
+			{
+				docks.append(shown);
+				widths.append(name == QStringLiteral("library") ? 300 : 420);
+			}
+		if (!docks.isEmpty())
+			window.resizeDocks(docks, widths, Qt::Horizontal);
+		if (QDockWidget* messages = dock(window, QStringLiteral("messages")); messages && messages->isVisible())
+			window.resizeDocks({ messages }, { 150 }, Qt::Vertical);
+		settle();
+		return ok;
+	}
+
+	inline const Definition* rootBlock(MainWindow& window)
+	{
+		const Project& project = window.session().context().project;
+		return project.definition(project.root);
+	}
+
+	// The instance on the root (on `sheet` if given) whose device has `tag`: the driver (a coil) with `driver`, else
+	// the first one that drives nothing.
+	inline Id tagged(MainWindow& window, const QString& tag, bool driver = false, Id sheet = 0)
+	{
+		const Project& project = window.session().context().project;
+		const Definition* block = rootBlock(window);
+		if (!block)
+			return 0;
+		for (const Sheet& s : block->sheets())
+		{
+			if (sheet && s.id() != sheet)
+				continue;
+			for (const Instance& instance : s.instances())
+			{
+				const Device* device = block->device(instance.device());
+				const Definition* part = project.definition(instance.definition);
+				if (device && device->tag == tag && part && part->drives.isEmpty() != driver)
+					return instance.id();
+			}
+		}
+		return 0;
+	}
+
+	// Any instance on the root with device `tag`.
+	inline Id anyTagged(MainWindow& window, const QString& tag)
+	{
+		const Id driver = tagged(window, tag, true);
+		return driver ? driver : tagged(window, tag, false);
+	}
+
+	inline QRectF boundsOf(MainWindow& window, const Definition& block, const std::vector<Id>& instances)
+	{
+		QRectF area;
+		for (Id id : instances)
+			if (const Instance* instance = block.instance(id))
+				area = area.united(instanceBounds(window.session().context().project, *instance));
+		return area;
+	}
+
+	// Fit (F) once the layout has settled (docks shown or resized just before change the view's size late).
+	inline void fitView(SheetView& view)
+	{
+		settle(10);
+		view.fit();
+		settle();
+	}
+
+	// The view zoomed so that `area` (grid units) fills it.
+	inline void showArea(SheetView& view, const QRectF& area)
+	{
+		settle(10);
+		view.fitRect(area);
+		settle();
+	}
+
+	inline bool advance(MainWindow& window, double seconds)
+	{
+		const bool ok = window.session().run(QStringLiteral("sim.advance"), { { "seconds", seconds } }).ok;
+		settle();
+		return ok;
+	}
+
+	inline bool flag(MainWindow& window, const QString& signal)
+	{
+		return LatchSliceTestHelpers::flag(window.session(), signal);
+	}
+
+	// Starts the simulation through its ribbon button (the Simulation tab becomes current).
+	inline bool startSimulation(MainWindow& window)
+	{
+		if (!M3TestHelpers::clickRibbon(QStringLiteral("ribbon.tab.simulation"), QStringLiteral("sim.start")))
+			return false;
+		return M4TestHelpers::waitUntil([&window]() { return window.session().context().simulating(); });
+	}
+
+	// Holds the mouse button on `instance` in `view` for `seconds` of simulation time, then releases it.
+	inline bool tap(MainWindow& window, SheetView& view, Id instance, double seconds = 0.2)
+	{
+		const std::optional<QPointF> at = view.viewportPosition(instance);
+		if (!at)
+			return false;
+		LatchSliceTestHelpers::press(view, *at);
+		const bool held = advance(window, seconds);
+		LatchSliceTestHelpers::release(view, *at);
+		return held && advance(window, 0.02);
+	}
+
+	// A click on `instance` in `view` (a switch toggles).
+	inline bool clickOn(SheetView& view, Id instance)
+	{
+		const std::optional<QPointF> at = view.viewportPosition(instance);
+		if (!at)
+			return false;
+		LatchSliceTestHelpers::press(view, *at);
+		LatchSliceTestHelpers::release(view, *at);
+		settle();
+		return true;
+	}
+
+	// The pin of `instance` named `name` (grid); (-1000, -1000) when none.
+	inline QPoint pin(MainWindow& window, Id instance, const QString& name)
+	{
+		const Definition* block = rootBlock(window);
+		return block ? M3TestHelpers::pinAt(window.session().context().project, *block, instance, name) : QPoint(-1000, -1000);
+	}
+
+	// The first circuit of the tutorial (G1, S1, S2, Q1, the two aux contacts, P1) placed on the new project's sheet
+	// at fixed places inside the A3 frame; wired and bound on request.
+	struct FirstCircuit
+	{
+		Id g1 = 0;
+		Id s1 = 0;
+		Id s2 = 0;
+		Id q1 = 0;
+		Id holding = 0;
+		Id lampContact = 0;
+		Id p1 = 0;
+	};
+
+	inline bool placeFirstCircuit(MainWindow& window, FirstCircuit& c)
+	{
+		ProjectSession& session = window.session();
+		c.g1 = M4TestHelpers::place(session, QStringLiteral("DC supply"), 20, 24);
+		c.s1 = M4TestHelpers::place(session, QStringLiteral("Pushbutton NC"), 30, 19);
+		c.s2 = M4TestHelpers::place(session, QStringLiteral("Pushbutton NO"), 30, 26);
+		c.q1 = M4TestHelpers::place(session, QStringLiteral("Contactor / relay coil"), 30, 33);
+		c.holding = M4TestHelpers::place(session, QStringLiteral("Aux contact NO"), 37, 26);
+		c.lampContact = M4TestHelpers::place(session, QStringLiteral("Aux contact NO"), 46, 19);
+		c.p1 = M4TestHelpers::place(session, QStringLiteral("Lamp"), 46, 28);
+		return c.g1 && c.s1 && c.s2 && c.q1 && c.holding && c.lampContact && c.p1;
+	}
+
+	inline bool wireFirstCircuit(MainWindow& window, const FirstCircuit& c)
+	{
+		ProjectSession& session = window.session();
+		const QPoint lPlus = pin(window, c.g1, QStringLiteral("L+"));	// (20, 22)
+		const QPoint m = pin(window, c.g1, QStringLiteral("M"));		// (20, 26)
+		const QPoint s1a = pin(window, c.s1, QStringLiteral("1"));		// (30, 17)
+		const QPoint s1b = pin(window, c.s1, QStringLiteral("2"));		// (30, 21)
+		const QPoint s2a = pin(window, c.s2, QStringLiteral("1"));		// (30, 24)
+		const QPoint s2b = pin(window, c.s2, QStringLiteral("2"));		// (30, 28)
+		const QPoint a1 = pin(window, c.q1, QStringLiteral("A1"));		// (30, 31)
+		const QPoint a2 = pin(window, c.q1, QStringLiteral("A2"));		// (30, 35)
+		const QPoint ha = pin(window, c.holding, QStringLiteral("1"));	// (37, 24)
+		const QPoint hb = pin(window, c.holding, QStringLiteral("2"));	// (37, 28)
+		const QPoint la = pin(window, c.lampContact, QStringLiteral("1"));	// (46, 17)
+		const QPoint lb = pin(window, c.lampContact, QStringLiteral("2"));	// (46, 21)
+		const QPoint x1 = pin(window, c.p1, QStringLiteral("X1"));		// (46, 26)
+		const QPoint x2 = pin(window, c.p1, QStringLiteral("X2"));		// (46, 30)
+		const int top = s1a.y() - 3;
+		const int bottom = a2.y() + 3;
+		return M4TestHelpers::addWire(session, { lPlus, QPoint(lPlus.x(), top), QPoint(s1a.x(), top), s1a })
+			   && M4TestHelpers::addWire(session, { s1b, s2a })
+			   && M4TestHelpers::addWire(session, { s2b, a1 })
+			   && M4TestHelpers::addWire(session, { a2, QPoint(a2.x(), bottom), QPoint(m.x(), bottom), m })
+			   && M4TestHelpers::addWire(session, { QPoint(s1b.x(), s1b.y() + 1), QPoint(ha.x(), s1b.y() + 1), ha })
+			   && M4TestHelpers::addWire(session, { hb, QPoint(hb.x(), s2b.y() + 1), QPoint(s2b.x(), s2b.y() + 1) })
+			   && M4TestHelpers::addWire(session, { QPoint(s1a.x(), top), QPoint(la.x(), top), la })
+			   && M4TestHelpers::addWire(session, { lb, x1 })
+			   && M4TestHelpers::addWire(session, { x2, QPoint(x2.x(), bottom), QPoint(a2.x(), bottom) });
+	}
+
+	inline bool bindContact(MainWindow& window, Id contact, const QString& tag)
+	{
+		return window.session().run(QStringLiteral("edit.bindDevice"), { { "instance", qulonglong(contact) }, { "device", tag } }).ok;
+	}
+
+	// A new project (A3 sheet) with the first circuit: placed, then wired and bound when asked.
+	inline bool firstCircuit(MainWindow& window, FirstCircuit& c, bool wired, bool bound)
+	{
+		if (!window.actionHub().run(QStringLiteral("file.new")).ok || !placeFirstCircuit(window, c))
+			return false;
+		if (wired && !wireFirstCircuit(window, c))
+			return false;
+		if (bound && !(bindContact(window, c.holding, QStringLiteral("Q1")) && bindContact(window, c.lampContact, QStringLiteral("Q1"))))
+			return false;
+		window.session().setSelection({});
+		settle();
+		return true;
+	}
+
+	// The visible tool tip label (QToolTip's top-level QTipLabel); null when none shows.
+	inline QWidget* shownToolTip()
+	{
+		for (QWidget* widget : QApplication::topLevelWidgets())
+			if (widget->inherits("QTipLabel") && widget->isVisible())
+				return widget;
+		return nullptr;
+	}
+
+	// Shows `menu` at the global point `at`, grabs `window` with it on top, closes it. The menu is never left open.
+	inline QImage withMenu(MainWindow& window, QMenu& menu, const QPoint& at, const QString& tab = {})
+	{
+		tidyWindow(window);
+		if (!tab.isEmpty())
+			ParityTestHelpers::selectRibbonTab(tab);
+		// Kept inside the window: a menu at the right or bottom edge opens to the left or upwards, as Qt does at the
+		// screen edge.
+		const QSize size = menu.sizeHint();
+		const QRect frame(window.mapToGlobal(QPoint(0, 0)), window.size());
+		QPoint place = at;
+		if (place.x() + size.width() > frame.right())
+			place.rx() = at.x() - size.width();
+		if (place.y() + size.height() > frame.bottom())
+			place.ry() = std::max(frame.top(), frame.bottom() - size.height());
+		menu.popup(place);
+		settle(10);
+		const QImage image = composed(window, { &menu });
+		menu.close();
+		settle();
+		return image;
+	}
+
+	// Writes revision `revision` of `definition` into the library file `file` with a change note.
+	inline bool bumpRevision(const QString& file, const QUuid& definition, int revision, const QString& note)
+	{
+		Project library;
+		Diagnostic problem;
+		if (!loadLibrary(file, library, problem))
+			return false;
+		Definition* block = library.definition(definition);
+		if (!block)
+			return false;
+		block->revision = revision;
+		block->changeNotes.push_back(ChangeNote{ revision, { { QStringLiteral("en"), note } }, {} });
+		return saveProject(file, library, problem, false);
+	}
+
+	// Rejects a dialog that is still open.
+	inline void closeDialog(QDialog* dialog)
+	{
+		if (dialog && dialog->isVisible())
+			dialog->reject();
+		settle();
+	}
+}
+
+class TST_docScreenshots : public UnitTest::Test
+{
+	TEST_CLASS(TST_docScreenshots)
+public:
+	TST_docScreenshots()
+		: Test("TST_docScreenshots")
+	{
+		ADD_TEST(TST_docScreenshots::mainWindow);
+		ADD_TEST(TST_docScreenshots::ribbonHome);
+		ADD_TEST(TST_docScreenshots::componentBrowser);
+		ADD_TEST(TST_docScreenshots::propertiesPanel);
+		ADD_TEST(TST_docScreenshots::fileOpenExample);
+		ADD_TEST(TST_docScreenshots::firstCircuitPlaced);
+		ADD_TEST(TST_docScreenshots::firstCircuitWired);
+		ADD_TEST(TST_docScreenshots::bindTool);
+		ADD_TEST(TST_docScreenshots::firstCircuitRunning);
+		ADD_TEST(TST_docScreenshots::simulationRibbon);
+		ADD_TEST(TST_docScreenshots::simulationFlow);
+		ADD_TEST(TST_docScreenshots::simulationProbe);
+		ADD_TEST(TST_docScreenshots::starDelta);
+		ADD_TEST(TST_docScreenshots::docSheetFrame);
+		ADD_TEST(TST_docScreenshots::docContactMirror);
+		ADD_TEST(TST_docScreenshots::docSheetProperties);
+		ADD_TEST(TST_docScreenshots::docDeviceProperties);
+		ADD_TEST(TST_docScreenshots::docRenumber);
+		ADD_TEST(TST_docScreenshots::docLabels);
+		ADD_TEST(TST_docScreenshots::docMoveLabel);
+		ADD_TEST(TST_docScreenshots::docNetHighlight);
+		ADD_TEST(TST_docScreenshots::exportDialogs);
+		ADD_TEST(TST_docScreenshots::pdfBomPage);
+		ADD_TEST(TST_docScreenshots::blocksNestedExample);
+		ADD_TEST(TST_docScreenshots::blocksBreadcrumb);
+		ADD_TEST(TST_docScreenshots::blocksCreateFromSelection);
+		ADD_TEST(TST_docScreenshots::blocksParameters);
+		ADD_TEST(TST_docScreenshots::blocksSplitView);
+		ADD_TEST(TST_docScreenshots::symbolEditor);
+		ADD_TEST(TST_docScreenshots::libraries);
+		ADD_TEST(TST_docScreenshots::keyboardSettings);
+	}
+
+private:
+// Every test starts with this: without the output folder it passes at once (the suite is opt-in).
+#define DOC_SHOT_START                                                         \
+	TEST_START;                                                                \
+	if (DocScreenshotTestHelpers::outputFolder().isEmpty())                    \
+	{                                                                          \
+		TEST_MESSAGE("CS_DOC_SCREENSHOTS not set: no screenshot");             \
+		TEST_ASSERT(true);                                                     \
+		return;                                                                \
+	}                                                                          \
+	using namespace DocScreenshotTestHelpers;                                  \
+	ForeignInputGuardTestHelpers::ForeignInputGuard guard;                     \
+	Scene scene
+
+	// main-window.png: the latch running after S2, K1 selected before the start, every panel shown.
+	TEST_FUNCTION(mainWindow)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
+		TEST_ASSERT(showPanels(window, { "library", "project", "properties", "messages" }));
+		SheetView& view = window.sheetView();
+		fitView(view);
+		const Id k1 = tagged(window, QStringLiteral("K1"), true);
+		const Id s2 = anyTagged(window, QStringLiteral("S2"));
+		TEST_ASSERT(k1 && s2);
+		window.session().setSelection({ k1 });
+		settle();
+		TEST_ASSERT(startSimulation(window));
+		view.setFlowVisible(true);
+		view.setLegendEnabled(true);
+		TEST_ASSERT(tap(window, view, s2));
+		TEST_ASSERT(advance(window, 1.0));
+		TEST_ASSERT(flag(window, QStringLiteral("K1.on")));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("main-window")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// ribbon-home.png: the ribbon, Home tab, edit mode, the latch open.
+	TEST_FUNCTION(ribbonHome)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
+		TEST_ASSERT(ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.home")));
+		TEST_ASSERT(saveWidget(window.findChild<QToolBar*>(QStringLiteral("ribbon")), QStringLiteral("ribbon-home")));
+	}
+
+	// component-browser.png: the browser with the filter "push".
+	TEST_FUNCTION(componentBrowser)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		QLineEdit* filter = UnitTest::Gui::find<QLineEdit>(QStringLiteral("componentBrowser.filter"));
+		TEST_ASSERT(filter != nullptr);
+		if (!filter)
+			return;
+		ComponentBrowserTestHelpers::setSearch(*filter, QStringLiteral("push"));
+		TEST_ASSERT(window.componentBrowser().tile(ComponentBrowserTestHelpers::kPushbuttonNo) != nullptr);
+		TEST_ASSERT(saveWidget(dock(window, QStringLiteral("library")), QStringLiteral("component-browser")));
+	}
+
+	// properties-panel.png: the Properties panel with the latch's coil K1 selected (edit mode).
+	TEST_FUNCTION(propertiesPanel)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
+		TEST_ASSERT(showPanels(window, { "library", "properties" }));
+		const Id k1 = tagged(window, QStringLiteral("K1"), true);
+		TEST_ASSERT(k1 != 0);
+		window.session().setSelection({ k1 });
+		TEST_ASSERT(DevicesUiTestHelpers::waitFind<QLineEdit>(QStringLiteral("properties.tag")) != nullptr);
+		TEST_ASSERT(saveWidget(dock(window, QStringLiteral("properties")), QStringLiteral("properties-panel")));
+	}
+
+	// file-open-example.png: the File tab with the Open Example menu dropped down over an empty new project.
+	TEST_FUNCTION(fileOpenExample)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		TEST_ASSERT(ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.file")));
+		QToolButton* button = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.file.openExample"));
+		QMenu* menu = ExampleTestHelpers::filledExampleMenu(window);
+		TEST_ASSERT(button && menu && menu->actions().size() == 4);
+		if (!button || !menu)
+			return;
+		const QImage image = withMenu(window, *menu, button->mapToGlobal(QPoint(0, button->height())), QStringLiteral("ribbon.tab.file"));
+		TEST_ASSERT(!menu->isVisible());
+		TEST_ASSERT(save(image, QStringLiteral("file-open-example")));
+	}
+
+	// first-circuit-placed.png: the parts of the first circuit placed, not wired; fitted to the parts.
+	TEST_FUNCTION(firstCircuitPlaced)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		FirstCircuit c;
+		TEST_ASSERT(firstCircuit(window, c, false, false));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		// Zoomed to the parts (with room for their texts); Fit would include the whole drawing area.
+		if (const Definition* root = rootBlock(window))
+			showArea(window.sheetView(), boundsOf(window, *root, { c.g1, c.s1, c.s2, c.q1, c.holding, c.lampContact, c.p1 }).adjusted(-3, -2, 6, 2));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("first-circuit-placed")));
+	}
+
+	// first-circuit-wired.png: wired and bound, edit mode, nothing selected.
+	TEST_FUNCTION(firstCircuitWired)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		FirstCircuit c;
+		TEST_ASSERT(firstCircuit(window, c, true, true));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		fitView(window.sheetView());
+		TEST_ASSERT(window.session().context().selection.empty());
+		TEST_ASSERT(saveWindow(window, QStringLiteral("first-circuit-wired")));
+	}
+
+	// bind-tool.png: Q1 selected, the bind tool armed; the holding contact bound, the lamp contact still unbound.
+	TEST_FUNCTION(bindTool)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		FirstCircuit c;
+		TEST_ASSERT(firstCircuit(window, c, true, false));
+		TEST_ASSERT(bindContact(window, c.holding, QStringLiteral("Q1")));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		fitView(window.sheetView());
+		window.session().setSelection({ c.q1 });
+		QAction* bind = window.actionHub().action(QStringLiteral("tool.bind"));
+		TEST_ASSERT(bind && bind->isEnabled() && UnitTest::Gui::triggerAction(bind));
+		TEST_ASSERT(dynamic_cast<BindTool*>(&window.sheetView().tool()) != nullptr);
+		// The mouse over the unbound lamp contact: the tool's link line ends there.
+		if (const std::optional<QPointF> over = window.sheetView().viewportPosition(c.lampContact))
+			ParityTestHelpers::mouse(window.sheetView(), QEvent::MouseMove, *over, Qt::NoButton, Qt::NoButton);
+		settle();
+		TEST_ASSERT(saveWindow(window, QStringLiteral("bind-tool")));
+		window.actionHub().run(QStringLiteral("tool.select"));
+	}
+
+	// first-circuit-running.png: simulating after S2 was released: Q1 holds, P1 lit, flow dots on.
+	TEST_FUNCTION(firstCircuitRunning)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		FirstCircuit c;
+		TEST_ASSERT(firstCircuit(window, c, true, true));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView& view = window.sheetView();
+		fitView(view);
+		TEST_ASSERT(startSimulation(window));
+		view.setFlowVisible(true);
+		TEST_ASSERT(tap(window, view, c.s2, 0.3));
+		TEST_ASSERT(advance(window, 0.5));
+		TEST_ASSERT_M(flag(window, QStringLiteral("Q1.on")), "Q1 holds after S2 was released");
+		TEST_ASSERT_M(flag(window, QStringLiteral("P1.on")), "P1 lit");
+		TEST_ASSERT(saveWindow(window, QStringLiteral("first-circuit-running")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// simulation-ribbon.png: the ribbon in simulation mode, Simulation tab.
+	TEST_FUNCTION(simulationRibbon)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
+		TEST_ASSERT(startSimulation(window));
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(saveWidget(window.findChild<QToolBar*>(QStringLiteral("ribbon")), QStringLiteral("simulation-ribbon")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// simulation-flow.png: the latch running with flow dots and the legend, zoomed in on the circuit.
+	TEST_FUNCTION(simulationFlow)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
+		TEST_ASSERT(showPanels(window, {}));
+		SheetView& view = window.sheetView();
+		fitView(view);
+		TEST_ASSERT(startSimulation(window));
+		view.setFlowVisible(true);
+		view.setLegendEnabled(true);
+		TEST_ASSERT(tap(window, view, anyTagged(window, QStringLiteral("S2"))));
+		TEST_ASSERT(advance(window, 4.0));
+		TEST_ASSERT(view.legendVisible());
+		TEST_ASSERT(saveWindow(window, QStringLiteral("simulation-flow")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// simulation-probe.png: the latch running, the probe tool tip of a pin (QToolTip, painted onto the window grab).
+	TEST_FUNCTION(simulationProbe)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView& view = window.sheetView();
+		fitView(view);
+		TEST_ASSERT(startSimulation(window));
+		TEST_ASSERT(tap(window, view, anyTagged(window, QStringLiteral("S2"))));
+		TEST_ASSERT(advance(window, 1.0));
+		const Id k1 = tagged(window, QStringLiteral("K1"), true);
+		const std::optional<QPointF> at = view.viewportPosition(k1, QStringLiteral("A1"));
+		TEST_ASSERT(at.has_value());
+		if (!at)
+			return;
+		const QPoint local = at->toPoint();
+		ParityTestHelpers::mouse(view, QEvent::MouseMove, QPointF(local), Qt::NoButton, Qt::NoButton);
+		QHelpEvent help(QEvent::ToolTip, local, view.mapToGlobal(local));
+		QApplication::sendEvent(&view, &help);
+		settle(10);
+		QWidget* tip = shownToolTip();
+		TEST_ASSERT_M(tip != nullptr, "the probe tool tip shows");
+		TEST_ASSERT(save(composed(window, { tip }), QStringLiteral("simulation-probe")));
+		QToolTip::hideText();
+		settle();
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// stardelta-star.png and stardelta-delta.png: the star-delta example after S1, in star with T1 about half way, then
+	// in delta.
+	TEST_FUNCTION(starDelta)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta")));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView& view = window.sheetView();
+		fitView(view);
+		TEST_ASSERT(startSimulation(window));
+		view.setFlowVisible(true);
+		TEST_ASSERT(tap(window, view, anyTagged(window, QStringLiteral("S1"))));
+		TEST_ASSERT(advance(window, 1.3));
+		TEST_ASSERT(flag(window, QStringLiteral("K2.on")));
+		fitView(view);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("stardelta-star")));
+		TEST_ASSERT(advance(window, 3.0));
+		TEST_ASSERT(flag(window, QStringLiteral("K3.on")) && !flag(window, QStringLiteral("K2.on")));
+		fitView(view);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("stardelta-delta")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// doc-sheet-frame.png: the documentation example's Power sheet, Fit Page.
+	TEST_FUNCTION(docSheetFrame)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		// All three sheets opened once, so that their tabs show; the Power sheet in front.
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Control")) != nullptr);
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Lamps")) != nullptr);
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		settle(10);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("doc-sheet-frame")));
+	}
+
+	// doc-contact-mirror.png: the Control sheet zoomed to the coils and their mirrors; Q1 selected (mirror linked).
+	TEST_FUNCTION(docContactMirror)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView* view = M4TestHelpers::showSheet(window, QStringLiteral("Control"));
+		TEST_ASSERT(view != nullptr);
+		const Definition* root = rootBlock(window);
+		if (!view || !root)
+			return;
+		const Id sheet = view->sheet();
+		std::vector<Id> coils;
+		for (const QString tag : { QStringLiteral("Q1"), QStringLiteral("K1") })
+			if (const Id coil = tagged(window, tag, true, sheet))
+				coils.push_back(coil);
+		TEST_COMPARE(coils.size(), std::size_t(2));
+		if (coils.empty())
+			return;
+		QRectF area = boundsOf(window, *root, coils);
+		for (Id coil : coils)
+			if (const std::optional<InstanceLabel> mirror = LabelDragTestHelpers::labelOf(window, coil, QStringLiteral("xref")))
+				area = area.united(mirror->box);
+		showArea(*view, area.adjusted(-4, -3, 4, 2));
+		window.session().setSelection({ coils.front() });
+		TEST_ASSERT(saveWindow(window, QStringLiteral("doc-contact-mirror")));
+	}
+
+	// doc-sheet-properties.png: the Power sheet with nothing selected; the Properties panel shows the sheet and project.
+	TEST_FUNCTION(docSheetProperties)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library", "properties" }));
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		window.session().setSelection({});
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("doc-sheet-properties")));
+	}
+
+	// doc-device-properties.png: the Properties panel with the documentation example's main contactor coil Q1.
+	TEST_FUNCTION(docDeviceProperties)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library", "properties" }));
+		SheetView* view = M4TestHelpers::showSheet(window, QStringLiteral("Control"));
+		TEST_ASSERT(view != nullptr);
+		const Id q1 = tagged(window, QStringLiteral("Q1"), true);
+		TEST_ASSERT(q1 != 0);
+		window.session().setSelection({ q1 });
+		TEST_ASSERT(DevicesUiTestHelpers::waitFind<QLineEdit>(QStringLiteral("properties.tag")) != nullptr);
+		TEST_ASSERT(saveWidget(dock(window, QStringLiteral("properties")), QStringLiteral("doc-device-properties")));
+	}
+
+	// doc-renumber.png: Tools > Devices > Renumber over the documentation example, whole block, "Q, K". Two tags are
+	// changed first (Q2 -> Q5, Q3 -> Q2) so that the preview has something to show.
+	TEST_FUNCTION(docRenumber)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(root != nullptr);
+		if (!root)
+			return;
+		const auto deviceId = [&](const QString& tag) -> qulonglong {
+			for (const Device& device : rootBlock(window)->devices())
+				if (device.tag == tag)
+					return qulonglong(device.id());
+			return 0;
+		};
+		TEST_ASSERT(window.session().run(QStringLiteral("edit.setTag"), { { "device", deviceId(QStringLiteral("Q2")) }, { "tag", "Q5" } }).ok);
+		TEST_ASSERT(window.session().run(QStringLiteral("edit.setTag"), { { "device", deviceId(QStringLiteral("Q3")) }, { "tag", "Q2" } }).ok);
+		RenumberDialog* dialog = OutputUiTestHelpers::openDialog<RenumberDialog>(window, QStringLiteral("dialog.renumber"));
+		TEST_ASSERT(dialog != nullptr);
+		if (!dialog)
+			return;
+		TEST_ASSERT(OutputUiTestHelpers::choose(*dialog, QStringLiteral("dialog.renumber.scope"), QStringLiteral("block")));
+		QLineEdit* letters = dialog->findChild<QLineEdit*>(QStringLiteral("dialog.renumber.letters"));
+		TEST_ASSERT(letters != nullptr);
+		if (letters)
+		{
+			letters->setText(QStringLiteral("Q, K"));
+			emit letters->textEdited(letters->text());
+			emit letters->editingFinished();
+		}
+		settle();
+		TEST_ASSERT(saveWidget(dialog, QStringLiteral("doc-renumber")));
+		closeDialog(dialog);
+	}
+
+	// doc-labels.png: the Power sheet zoomed to the potentials and the page references L+ / M- with their partners.
+	TEST_FUNCTION(docLabels)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView* view = M4TestHelpers::showSheet(window, QStringLiteral("Power"));
+		const Definition* root = rootBlock(window);
+		const Sheet* sheet = view && root ? root->sheet(view->sheet()) : nullptr;
+		TEST_ASSERT(sheet != nullptr);
+		if (!sheet)
+			return;
+		QRectF area;
+		for (const Label& label : sheet->labels())
+			if (label.position.x() >= 90 && label.position.y() < 60)	// the potentials top right and the page references below them
+				area = area.united(QRectF(QPointF(label.position), QSizeF(0.01, 0.01)));
+		TEST_ASSERT(!area.isEmpty());
+		showArea(*view, area.adjusted(-6, -3, 12, 4));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("doc-labels")));
+	}
+
+	// doc-move-label.png: S1's tag dragged away on the Control sheet, S1 selected (dashed link), and the right-click
+	// menu on the moved tag with Reset Label Position.
+	TEST_FUNCTION(docMoveLabel)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView* view = M4TestHelpers::showSheet(window, QStringLiteral("Control"));
+		TEST_ASSERT(view != nullptr);
+		const Id s1 = anyTagged(window, QStringLiteral("S1"));
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(s1 != 0 && root != nullptr);
+		if (!view || !s1 || !root)
+			return;
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(s1) }, { "key", "tag" }, { "x", -5 }, { "y", -2 } }).ok);
+		showArea(*view, boundsOf(window, *root, { s1 }).adjusted(-14, -8, 14, 8));
+		window.session().setSelection({ s1 });
+		settle();
+		const std::optional<InstanceLabel> tag = LabelDragTestHelpers::labelOf(window, s1, QStringLiteral("tag"));
+		SelectTool* tool = dynamic_cast<SelectTool*>(&view->tool());
+		TEST_ASSERT(tag.has_value() && tool != nullptr);
+		if (!tag || !tool)
+			return;
+		const QPointF at = view->toViewport(tag->box.center());
+		std::unique_ptr<QMenu> menu(tool->contextMenu(*view, at));
+		TEST_ASSERT(menu && !menu->actions().isEmpty() && menu->actions().front()->objectName() == QStringLiteral("sheet.menu.resetLabel"));
+		if (!menu)
+			return;
+		settle();
+		// The menu left of the moved tag, so that the part and the dashed link stay visible.
+		const QPoint corner = view->toViewport(tag->box.topLeft()).toPoint();
+		const QImage image = withMenu(window, *menu, view->mapToGlobal(corner - QPoint(menu->sizeHint().width() + 6, 0)));
+		TEST_ASSERT(save(image, QStringLiteral("doc-move-label")));
+	}
+
+	// doc-net-highlight.png: the Control sheet with the L+ net highlighted.
+	TEST_FUNCTION(docNetHighlight)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView* view = M4TestHelpers::showSheet(window, QStringLiteral("Control"));
+		const Definition* root = rootBlock(window);
+		const Sheet* sheet = view && root ? root->sheet(view->sheet()) : nullptr;
+		TEST_ASSERT(sheet != nullptr);
+		if (!sheet)
+			return;
+		// The net feeding K1's coil (after S1 and the holding contact): the wire ending on its pin A1.
+		const Id k1 = tagged(window, QStringLiteral("K1"), true, sheet->id());
+		const QPoint a1 = pin(window, k1, QStringLiteral("A1"));
+		Id wire = 0;
+		for (const Wire& candidate : sheet->wires())
+			if (!candidate.points.empty() && (candidate.points.front() == a1 || candidate.points.back() == a1))
+				wire = candidate.id();
+		TEST_ASSERT(wire != 0);
+		TEST_ASSERT(view->highlightNet(wire));
+		const SheetNet* net = view->netHighlight();
+		TEST_ASSERT(net != nullptr);
+		if (!net)
+			return;
+		QRectF area;
+		for (Id id : net->wires)
+			for (const Wire& candidate : sheet->wires())
+				if (candidate.id() == id)
+					for (const QPoint& point : candidate.points)
+						area = area.united(QRectF(QPointF(point), QSizeF(0.01, 0.01)));
+		showArea(*view, area.adjusted(-8, -6, 8, 6));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("doc-net-highlight")));
+		view->clearNetHighlight();
+	}
+
+	// export-dialog.png and export-reports-dialog.png: the two export dialogs over the documentation example.
+	TEST_FUNCTION(exportDialogs)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		ExportDialog* dialog = OutputUiTestHelpers::openDialog<ExportDialog>(window, QStringLiteral("dialog.export"));
+		TEST_ASSERT(dialog != nullptr);
+		if (dialog)
+		{
+			TEST_ASSERT(OutputUiTestHelpers::choose(*dialog, QStringLiteral("dialog.export.format"), QStringLiteral("pdf")));
+			TEST_ASSERT(OutputUiTestHelpers::choose(*dialog, QStringLiteral("dialog.export.scope"), QStringLiteral("all")));
+			QCheckBox* reports = dialog->findChild<QCheckBox*>(QStringLiteral("dialog.export.reports"));
+			TEST_ASSERT(reports != nullptr);
+			if (reports)
+				reports->setChecked(true);
+			if (QLineEdit* file = dialog->findChild<QLineEdit*>(QStringLiteral("dialog.export.file")))
+				file->setText(QStringLiteral("C:\\Projects\\Star-delta starter.pdf"));
+			TEST_ASSERT(saveWidget(dialog, QStringLiteral("export-dialog")));
+			closeDialog(dialog);
+		}
+		ReportExportDialog* reports = OutputUiTestHelpers::openDialog<ReportExportDialog>(window, QStringLiteral("dialog.exportReports"));
+		TEST_ASSERT(reports != nullptr);
+		if (reports)
+		{
+			TEST_ASSERT(OutputUiTestHelpers::choose(*reports, QStringLiteral("dialog.exportReports.kind"), QStringLiteral("all")));
+			TEST_ASSERT(OutputUiTestHelpers::choose(*reports, QStringLiteral("dialog.exportReports.format"), QStringLiteral("xlsx")));
+			TEST_ASSERT(OutputUiTestHelpers::choose(*reports, QStringLiteral("dialog.exportReports.grouping"), QStringLiteral("article")));
+			if (QLineEdit* file = reports->findChild<QLineEdit*>(QStringLiteral("dialog.exportReports.file")))
+				file->setText(QStringLiteral("C:\\Projects\\Star-delta starter.xlsx"));
+			TEST_ASSERT(saveWidget(reports, QStringLiteral("export-reports-dialog")));
+			closeDialog(reports);
+		}
+	}
+
+	// pdf-bom-page.png: page 4 (the BOM) of the documentation example as file.exportPng writes it, about 1600 px wide
+	// (97 dpi on A3 landscape).
+	TEST_FUNCTION(pdfBomPage)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		QTemporaryDir dir;
+		TEST_ASSERT(dir.isValid());
+		const QString file = dir.filePath(QStringLiteral("doc.png"));
+		TEST_ASSERT(window.session().run(QStringLiteral("file.exportPng"), { { "file", file }, { "scope", "all" }, { "reports", true }, { "dpi", 97 }, { "language", "en" } }).ok);
+		QImage page(dir.filePath(QStringLiteral("doc-4.png")));
+		TEST_ASSERT(!page.isNull());
+		TEST_MESSAGE(QStringLiteral("BOM page %1 x %2").arg(page.width()).arg(page.height()).toStdString());
+		page.setDevicePixelRatio(1);
+		TEST_ASSERT(save(page.convertToFormat(QImage::Format_RGB32), QStringLiteral("pdf-bom-page")));
+	}
+
+	// blocks-nested-example.png: the nested example's root in edit mode, fitted, the Project panel in front.
+	TEST_FUNCTION(blocksNestedExample)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("nested")));
+		TEST_ASSERT(showPanels(window, { "library", "project" }, true));
+		fitView(window.sheetView());
+		TEST_ASSERT(saveWindow(window, QStringLiteral("blocks-nested-example")));
+	}
+
+	// blocks-breadcrumb.png: inside A1 and then its Timer stage A3; the breadcrumb at the top left.
+	TEST_FUNCTION(blocksBreadcrumb)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		M3TestHelpers::Nested ids;
+		TEST_ASSERT(M3TestHelpers::openNested(window, ids));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView& view = window.sheetView();
+		TEST_ASSERT(view.enterInstance(ids.a1));
+		settle();
+		TEST_ASSERT(window.sheetView().enterInstance(ids.a3));
+		settle();
+		fitView(window.sheetView());
+		TEST_MESSAGE("breadcrumb: " + window.sheetView().breadcrumbText().toStdString());
+		TEST_ASSERT(saveWindow(window, QStringLiteral("blocks-breadcrumb")));
+	}
+
+	// blocks-create-from-selection.png: the latch with the lamp branch (T1's contact, H1 and their wires) selected
+	// and the context menu with Create Block from Selection.
+	TEST_FUNCTION(blocksCreateFromSelection)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView& view = window.sheetView();
+		fitView(view);
+		const Definition* root = rootBlock(window);
+		const Id contact = tagged(window, QStringLiteral("T1"));
+		const Id lamp = tagged(window, QStringLiteral("H1"));
+		TEST_ASSERT(root && contact && lamp);
+		if (!root || !contact || !lamp)
+			return;
+		// The branch: the two parts and the wires between them (both ends on their pins or between them).
+		const QRectF branch = boundsOf(window, *root, { contact, lamp });
+		std::vector<Id> selection{ contact, lamp };
+		for (const Sheet& sheet : root->sheets())
+			for (const Wire& wire : sheet.wires())
+			{
+				bool inside = !wire.points.empty();
+				for (const QPoint& point : wire.points)
+					inside = inside && branch.adjusted(-0.5, -0.5, 0.5, 0.5).contains(QPointF(point));
+				if (inside)
+					selection.push_back(wire.id());
+			}
+		window.session().setSelection(selection);
+		settle();
+		SelectTool* tool = dynamic_cast<SelectTool*>(&view.tool());
+		const std::optional<QPointF> at = view.viewportPosition(lamp);
+		TEST_ASSERT(tool && at);
+		if (!tool || !at)
+			return;
+		std::unique_ptr<QMenu> menu(tool->contextMenu(view, *at));
+		bool offered = false;
+		for (QAction* action : menu ? menu->actions() : QList<QAction*>())
+			offered = offered || action->objectName() == QStringLiteral("block.fromSelection");
+		TEST_ASSERT_M(offered, "the menu offers Create Block from Selection");
+		if (!menu)
+			return;
+		TEST_ASSERT(save(withMenu(window, *menu, view.mapToGlobal(at->toPoint() + QPoint(4, 4))), QStringLiteral("blocks-create-from-selection")));
+	}
+
+	// blocks-parameters.png: Block > Parameters of Delayed light (inside A1).
+	TEST_FUNCTION(blocksParameters)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		M3TestHelpers::Nested ids;
+		TEST_ASSERT(M3TestHelpers::openNested(window, ids));
+		TEST_ASSERT(window.sheetView().enterInstance(ids.a1));
+		settle();
+		BlockParametersDialog* dialog = OutputUiTestHelpers::openDialog<BlockParametersDialog>(window, QStringLiteral("dialog.blockParameters"));
+		TEST_ASSERT(dialog != nullptr);
+		if (!dialog)
+			return;
+		TEST_ASSERT(saveWidget(dialog, QStringLiteral("blocks-parameters")));
+		closeDialog(dialog);
+	}
+
+	// blocks-split-view.png (1600 x 900): the nested example simulating, both switches on, split: A1 left, A2 right.
+	TEST_FUNCTION(blocksSplitView)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window, kWideWindowSize));
+		M3TestHelpers::Nested ids;
+		TEST_ASSERT(M3TestHelpers::openNested(window, ids));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView* left = &window.sheetView();
+		left->fit();
+		TEST_ASSERT(startSimulation(window));
+		TEST_ASSERT(clickOn(*left, ids.s1));
+		TEST_ASSERT(clickOn(*left, ids.s2));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.split")).ok);
+		settle();
+		SheetView* right = &window.sheetView();
+		TEST_ASSERT(right != left);
+		TEST_ASSERT(left->enterInstance(ids.a1));
+		TEST_ASSERT(right->enterInstance(ids.a2));
+		settle();
+		left->fit();
+		right->fit();
+		TEST_ASSERT(advance(window, 3.0));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("blocks-split-view")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// symbol-editor-new-part.png, symbol-editor.png and symbol-editor-rules.png: the New Part dialog filled in (then
+	// cancelled), the Buzzer drawn (circle body, sound lines) in its editor, then the circle's fill rule with "on"
+	// ticked in the preview.
+	TEST_FUNCTION(symbolEditor)
+	{
+		DOC_SHOT_START;
+		using namespace SymbolEditorPagesTestHelpers;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+
+		// The dialog, filled in, grabbed and cancelled.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("dialog.newPart"), { { "behaviour", "Load" }, { "standard", "IEC" } }).ok);
+		NewPartDialog* dialog = UnitTest::Gui::find<NewPartDialog>(QStringLiteral("dialog.newPart"));
+		TEST_ASSERT(dialog != nullptr);
+		if (!dialog)
+			return;
+		TEST_ASSERT(UnitTest::Gui::clearAndType(&dialog->nameField(), QStringLiteral("Buzzer")));
+		TEST_COMPARE(dialog->categoryBox().currentText(), QStringLiteral("custom"));
+		TEST_ASSERT(saveWidget(dialog, QStringLiteral("symbol-editor-new-part")));
+		closeDialog(dialog);
+
+		// The part and its editor; the plain body replaced by a circle, three sound lines right of it.
+		const QUuid part = newPart(window, QStringLiteral("Buzzer"), QStringLiteral("Load"));
+		TEST_ASSERT(!part.isNull());
+		SymbolEditor* editor = openEditor(window, part);
+		TEST_ASSERT(editor != nullptr);
+		if (!editor)
+			return;
+		settle();
+		SheetView& canvas = editor->canvas();
+		M4TestHelpers::showPoint(canvas, QPointF(0, 0));
+		selectShape(*editor, 0);	// the rectangle body of the plain symbol
+		TEST_ASSERT(editor->deleteSelection());
+		const int circle = drawCircle(window, *editor, QPointF(0, 0));
+		TEST_ASSERT(circle >= 0);
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("symbol.line"))));
+		SymbolEditorTestHelpers::dragGrid(canvas, QPointF(1.4, -0.6), QPointF(2.0, -1.2));
+		SymbolEditorTestHelpers::dragGrid(canvas, QPointF(1.5, 0), QPointF(2.3, 0));
+		SymbolEditorTestHelpers::dragGrid(canvas, QPointF(1.4, 0.6), QPointF(2.0, 1.2));
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("symbol.select"))));
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("symbol.fitBounds"))));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.properties"), { { "visible", true } }).ok);
+		showPanels(window, { "library", "properties" });
+		window.setActivePage(editor);
+		canvas.setFocus(Qt::OtherFocusReason);
+		M4TestHelpers::showPoint(canvas, QPointF(0.5, 0));
+		canvas.setZoom(3, QPointF(canvas.width(), canvas.height()) / 2);
+		canvas.setOrigin(QPointF(0.5, 0) - QPointF(canvas.width(), canvas.height()) / 2 / canvas.pixelsPerGrid());
+		TEST_ASSERT(showEditorPage(*editor, QStringLiteral(".page.symbol")));
+		editor->setSelection({});
+		window.resize(kWindowSize);	// the Properties dock with the editor's pages may need more height (reported)
+		settle();
+		TEST_MESSAGE(QStringLiteral("symbol editor window %1 x %2").arg(window.width()).arg(window.height()).toStdString());
+		TEST_ASSERT(saveWindow(window, QStringLiteral("symbol-editor")));
+
+		// Rules: the circle selected, Add Rule (fill while "on"), "on" ticked in the preview.
+		if (circle < 0)
+			return;
+		selectShape(*editor, std::size_t(circle));
+		TEST_ASSERT(showEditorPage(*editor, QStringLiteral(".page.rules")));
+		QPushButton* add = UnitTest::Gui::find<QPushButton>(editor->objectName() + QStringLiteral(".rules.add"));
+		TEST_ASSERT(add && UnitTest::Gui::click(add));
+		settle();
+		QComboBox* signal = DevicesUiTestHelpers::waitFind<QComboBox>(editor->objectName() + QStringLiteral(".rules.state.0.signal"));
+		if (signal && signal->currentText() != QStringLiteral("on"))
+			TEST_ASSERT(pick(signal, signal->findText(QStringLiteral("on"))));
+		QCheckBox* on = DevicesUiTestHelpers::waitFind<QCheckBox>(editor->objectName() + QStringLiteral(".rules.signal.on"));
+		TEST_ASSERT_M(on != nullptr, "the preview's check box of the signal on");
+		if (on)
+			UnitTest::Gui::setChecked(on, true);
+		window.resize(kWindowSize);
+		settle(20);
+		TEST_MESSAGE(QStringLiteral("rules window %1 x %2").arg(window.width()).arg(window.height()).toStdString());
+		TEST_ASSERT(saveWindow(window, QStringLiteral("symbol-editor-rules")));
+	}
+
+	// libraries-component-browser.png and libraries-update.png: "Delayed light" of the nested example exported to
+	// <temp>/my-blocks.csim, that folder a library folder; the browser shows the library group (the standard library
+	// collapsed). Then a new project places the block (revision 2 by then), the library gets revision 3 with a change
+	// note, and Tools > Library > Update from Library lists it.
+	TEST_FUNCTION(libraries)
+	{
+		DOC_SHOT_START;
+		QTemporaryDir folder;
+		TEST_ASSERT(folder.isValid());
+		QFile::remove(QDir(AppSettingsStore::directory()).filePath(QStringLiteral("libraryStay.json")));
+		LibraryUiTestHelpers::LibraryFolders folders(QStringList{});
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		M3TestHelpers::Nested ids;
+		TEST_ASSERT(M3TestHelpers::openNested(window, ids));
+		const QString file = QDir(folder.path()).filePath(QStringLiteral("my-blocks.csim"));
+		TEST_ASSERT(window.session().run(QStringLiteral("library.export"), { { "definition", M3TestHelpers::idText(ids.light) }, { "file", file } }).ok);
+		TEST_ASSERT(bumpRevision(file, ids.light, 2, QStringLiteral("The lamp is an LED lamp now.")));
+		AppSettingsStore::instance().setLibraryFolders({ folder.path() });
+		TEST_ASSERT(showPanels(window, { "library" }));
+		settle();
+		window.componentBrowser().setSectionOpen(QStringLiteral("domain:electrical"), false);
+		settle();
+		QToolButton* tile = LibraryUiTestHelpers::libraryItem(window, ids.light);
+		TEST_ASSERT(tile != nullptr);
+		// The library holds the block and the parts it uses; only the block's category stays open.
+		const QRegularExpression category(QStringLiteral("^componentBrowser\\.group\\.library\\.1\\.[^.]+$"));
+		for (QWidget* section : window.componentBrowser().findChildren<QWidget*>(category))
+			if (!tile || !section->isAncestorOf(tile))
+				if (QToolButton* header = section->findChild<QToolButton*>(section->objectName() + QStringLiteral(".header")); header && header->isChecked())
+					header->click();
+		settle();
+		TEST_ASSERT(saveWidget(dock(window, QStringLiteral("library")), QStringLiteral("libraries-component-browser")));
+
+		// A project using revision 2, saved; the library at revision 3; opening the project offers the update.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.place"), { { "definition", M3TestHelpers::idText(ids.light) }, { "x", 40 }, { "y", 30 } }).ok);
+		const QString project = QDir(folder.path()).filePath(QStringLiteral("consumer.csim"));
+		TEST_ASSERT(window.session().run(QStringLiteral("file.save"), { { "path", project } }).ok);
+		TEST_ASSERT(bumpRevision(file, ids.light, 3, QStringLiteral("Delay up to 10 s; a second lamp output.")));
+		TEST_ASSERT(window.session().run(QStringLiteral("file.open"), { { "path", project } }).ok);
+		settle(10);
+		UpdateFromLibraryDialog* dialog = LibraryUpdateUiTestHelpers::shownDialog(window);
+		TEST_ASSERT(dialog != nullptr);
+		if (!dialog)
+			return;
+		dialog->list().expandAll();
+		TEST_ASSERT(saveWidget(dialog, QStringLiteral("libraries-update")));
+		closeDialog(dialog);
+	}
+
+	// keyboard-settings-shortcuts.png: File > Settings > Settings, group Shortcuts (answered with onNextWindow: the
+	// dialog runs exec()).
+	TEST_FUNCTION(keyboardSettings)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		bool shown = false;
+		bool saved = false;
+		UnitTest::Gui::onNextWindow("settingsDialog", [&](QWidget* dialog) {
+			shown = SettingsTestHelpers::showGroup(dialog, QStringLiteral("Shortcuts"));
+			settle();
+			saved = saveWidget(dialog, QStringLiteral("keyboard-settings-shortcuts"));
+			SettingsTestHelpers::closeIfOpen(dialog);
+		});
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("dialog.settings"))));
+		TEST_ASSERT_M(shown, "the Shortcuts group");
+		TEST_ASSERT(saved);
+	}
+#undef DOC_SHOT_START
+};
+
+TEST_INSTANTIATE(TST_docScreenshots);
