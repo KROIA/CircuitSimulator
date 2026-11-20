@@ -274,6 +274,7 @@ Choose the **Wire** tool (W, or **Home → Tools → Wire**).
 - **Snapping:** the point jumps to the nearest pin, label or wire nearby, otherwise to the grid. This also works when you are zoomed out.
 - A **ring** around the point shows that the wire will connect there.
 - Starting or ending a wire on the middle of another wire connects the two: the other wire is split there and a junction dot is drawn. Wires that only cross each other are not connected.
+- A wire drawn along an existing wire is never stored twice: only the part that goes beyond the existing wire is added and joins it, and a wire drawn entirely over existing wire changes nothing.
 
 ### Editing wires
 

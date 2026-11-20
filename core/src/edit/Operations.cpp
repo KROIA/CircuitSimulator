@@ -270,6 +270,28 @@ namespace CircuitSimulator
 			return (value > 0) - (value < 0);
 		}
 
+		// Whether every grid step of the orthogonal chain lies on one segment of a wire of `sheet` (T-131): drawn
+		// there, the chain would add no wire and no connection.
+		bool liesOnWires(const Sheet& sheet, const std::vector<QPoint>& chain)
+		{
+			for (std::size_t k = 1; k < chain.size(); ++k)
+			{
+				const QPoint step(sign(chain[k].x() - chain[k - 1].x()), sign(chain[k].y() - chain[k - 1].y()));
+				for (QPoint p = chain[k - 1]; p != chain[k]; p += step)
+				{
+					const bool covered = std::any_of(sheet.wires().begin(), sheet.wires().end(), [&](const Wire& w) {
+						for (std::size_t s = 1; s < w.points.size(); ++s)
+							if (onSegment(p, w.points[s - 1], w.points[s]) && onSegment(p + step, w.points[s - 1], w.points[s]))
+								return true;
+						return false;
+					});
+					if (!covered)
+						return false;
+				}
+			}
+			return true;
+		}
+
 		// Moves the first point of a wire to `to`, keeping it orthogonal (D-037). `leg` is the direction the first
 		// segment had, after the transform. A wire that leaves that way gets one bend; one that would run back over
 		// the part leaves one grid step that way first and goes around.
@@ -1039,6 +1061,12 @@ namespace CircuitSimulator
 		const QPoint start = *first;
 		const QPoint next = *(first + 1);
 		const QPoint step(sign(next.x() - start.x()), sign(next.y() - start.y()));
+		// Drawn fully over existing wire (T-131): the sheet stays as it is, so the edit leaves no undo step; the
+		// result is the wire under the start.
+		if (const Sheet& drawn = *std::as_const(*target).sheet(sheet); liesOnWires(drawn, wire.points))
+			for (const Wire& w : drawn.wires())
+				if (onWire(start, w.points) && onWire(start + step, w.points))
+					return w.id();
 		if (target->addWire(sheet, wire) == 0)
 			return 0;
 		normalizeWires(transaction.project(), *target, sheet);

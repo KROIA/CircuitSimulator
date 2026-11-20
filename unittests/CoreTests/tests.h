@@ -78,4 +78,5 @@
 #include "tests/TST_starDeltaDoc.h"
 #include "tests/TST_staticLayerCache.h"
 #include "tests/TST_wireSegments.h"
+#include "tests/TST_wireOverlap.h"
 #include "tests/TST_moveMode.h"

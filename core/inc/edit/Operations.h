@@ -85,7 +85,9 @@ namespace CircuitSimulator
 	// Adds a wire chain (one undo step, T-129) and brings the sheet into segment form (normalizeWires): the chain
 	// becomes 2-point segments, an end of it that lies inside an existing wire breaks that wire there (a junction), and
 	// collinear pieces merge. Returns the id of the segment that holds the start of the chain's first segment with a
-	// length (it may be an existing wire the chain merged into). Refused for fewer than two points
+	// length (it may be an existing wire the chain merged into). Where the chain overlaps an existing collinear wire,
+	// the overlap is kept once (T-131); a chain that lies fully on existing wires changes nothing (no undo step) and
+	// returns the wire under its start. Refused for fewer than two points
 	// (edit.wireTooShort, the point count), for a chain without length (edit.wireTooShort, 1) and for a segment that
 	// is neither horizontal nor vertical (edit.wireNotOrthogonal, its x1, y1, x2, y2) (D-037).
 	CIRCUIT_SIMULATOR_API Id addWire(Transaction& transaction, const QUuid& block, Id sheet, const Wire& wire);
