@@ -3060,8 +3060,8 @@
         <translation>Unterbrechungspunkt %1: Strg+Klick springt zur Gegenseite, Zurück kehrt zurück</translation>
     </message>
     <message>
-        <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection</source>
-        <translation>Leitung: ein Ende ziehen verschiebt es, die Leitung ziehen verschiebt sie mit ihren Verbindungen, Alt+Ziehen verschiebt sie allein; Doppelklick oder U wählt die Verbindung aus</translation>
+        <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net</source>
+        <translation>Leitung: ein Ende ziehen verschiebt es, die Leitung ziehen verschiebt sie mit ihren Verbindungen, Alt+Ziehen verschiebt sie allein; Doppelklick wählt die Verbindung aus, U das ganze Netz</translation>
     </message>
     <message>
         <source>Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu</source>
@@ -4946,12 +4946,12 @@
         <translation>Leitungsecke verschieben</translation>
     </message>
     <message>
-        <source>Selects the wire segments connected to a wire up to junctions, pins and labels; again: the whole net on the sheet.</source>
-        <translation>Wählt die Leitungsabschnitte aus, die mit einer Leitung bis zu Abzweigen, Anschlüssen und Netznamen verbunden sind; erneut: das ganze Netz auf dem Blatt.</translation>
+        <source>Selects the whole net of a wire on its sheet: every wire segment of it.</source>
+        <translation>Wählt das ganze Netz einer Leitung auf ihrem Blatt aus: alle seine Leitungsabschnitte.</translation>
     </message>
     <message>
-        <source>Select Connection</source>
-        <translation>Verbindung auswählen</translation>
+        <source>Select Net</source>
+        <translation>Netz auswählen</translation>
     </message>
     <message>
         <source>Finds text in tags, notations, definition names, sheet names, labels and text graphics of all blocks, ignoring case.</source>

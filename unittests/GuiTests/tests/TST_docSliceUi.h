@@ -2,8 +2,9 @@
 // @brief The M4 documentation vertical slice (T-115) in the main window: the fixture unittests/fixtures/docSlice.csim
 // opens with its two A3-landscape sheets Power and Control; each sheet's tab draws the frame (its left line at x = 8
 // in the theme's ink, paper inside); the File tab's SVG export (file.exportSvg through ExportTools, prompt injected)
-// writes the shown sheet with the contact mirror; Ctrl+click on a page reference goes to its partner (T-156). No dialogs,
-// no sleeps; synthetic input only to the test's own window, inside ForeignInputGuard.
+// writes the shown sheet with the contact mirror; Ctrl+click on a page reference goes to its partner (T-156), also
+// while the simulation runs (T-158). No dialogs, no sleeps; synthetic input only to the test's own window, inside
+// ForeignInputGuard.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -46,6 +47,7 @@ public:
 		ADD_TEST(TST_docSliceUi::framesOnBothTabs);
 		ADD_TEST(TST_docSliceUi::svgExport);
 		ADD_TEST(TST_docSliceUi::ctrlClickPageReference);
+		ADD_TEST(TST_docSliceUi::ctrlClickPageReferenceSimulating);
 	}
 
 private:
@@ -219,6 +221,97 @@ private:
 		TEST_COMPARE(view->sheet(), power);
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ fromId });
 		TEST_COMPARE(window.session().undoStack().count(), 0);
+	}
+
+	// T-158: the same during the simulation (operate tool): over L+ on Power the status hint names it; Ctrl+click
+	// shows the partner L+ on Control in the same view, in view and pulsing (simulation mode selects parts only, so
+	// nothing is selected), operating nothing; Back returns, and Ctrl+click on the partner goes back to the first L+.
+	TEST_FUNCTION(ctrlClickPageReferenceSimulating)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		window.session().setThreaded(false);
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(window.session().run(QStringLiteral("file.open"), { { "path", DocSliceUiTestHelpers::fixturePath() } }).ok);
+		const Project& project = window.session().context().project;
+		const Definition* rootBlock = project.definition(project.root);
+		TEST_ASSERT(rootBlock && rootBlock->sheets().size() == 2);
+		if (!rootBlock || rootBlock->sheets().size() != 2)
+			return;
+		const Id power = rootBlock->sheets()[0].id();
+		const Id control = rootBlock->sheets()[1].id();
+		const auto pageReference = [&](Id sheet) -> const Label* {
+			for (const Label& label : rootBlock->sheet(sheet)->labels())
+				if (label.kind == Label::Kind::PageReference && label.name == QStringLiteral("L+"))
+					return &label;
+			return nullptr;
+		};
+		const Label* from = pageReference(power);
+		const Label* to = pageReference(control);
+		TEST_ASSERT(from && to);
+		if (!from || !to)
+			return;
+		const Id fromId = from->id();
+		const Id toId = to->id();
+		const QRectF fromBox = labelBounds(*from);
+		const QRectF toBox = labelBounds(*to);
+
+		SheetView* view = window.showLocation(project.root, power);
+		QApplication::processEvents();
+		TEST_ASSERT(view && view->sheet() == power);
+		if (!view)
+			return;
+		view->fit();
+		QApplication::processEvents();
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.start")).ok);
+		QApplication::processEvents();
+		OperateTool* tool = dynamic_cast<OperateTool*>(&view->tool());
+		TEST_ASSERT(tool != nullptr);
+		if (!tool)
+			return;
+
+		// Over it: the hint names it; with Ctrl the pointing hand.
+		const QPointF at = view->toViewport(fromBox.center());
+		mouse(*view, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton);
+		TEST_COMPARE(tool->hoveredPageReference(), fromId);
+		TEST_ASSERT(tool->statusHint().contains(QStringLiteral("L+")));
+		mouse(*view, QEvent::MouseMove, at + QPointF(1, 0), Qt::NoButton, Qt::NoButton, Qt::ControlModifier);
+		TEST_ASSERT(view->cursor().shape() == Qt::PointingHandCursor);
+
+		// Ctrl+click: Control, the partner in view and pulsing, nothing selected or operated.
+		mouse(*view, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, Qt::ControlModifier);
+		mouse(*view, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, Qt::ControlModifier);
+		QApplication::processEvents();
+		TEST_ASSERT(&window.sheetView() == view);
+		TEST_COMPARE(view->sheet(), control);
+		TEST_COMPARE(window.session().context().sheet, control);
+		TEST_ASSERT(window.session().context().selection.empty());
+		TEST_COMPARE(view->attention(), toId);
+		const QRectF shown(view->toGrid(QPointF(0, 0)), view->toGrid(QPointF(view->width(), view->height())));
+		TEST_ASSERT(shown.contains(toBox));
+		TEST_ASSERT(tool->locked().isEmpty());
+		TEST_ASSERT(window.session().context().simulating());
+		TEST_ASSERT(dynamic_cast<OperateTool*>(&view->tool()) == tool);
+
+		// Back returns to Power; from the partner the jump goes back to the first L+.
+		TEST_ASSERT(view->back());
+		QApplication::processEvents();
+		TEST_COMPARE(view->sheet(), power);
+		TEST_ASSERT(view->forward());
+		QApplication::processEvents();
+		TEST_COMPARE(view->sheet(), control);
+		const QPointF partner = view->toViewport(toBox.center());
+		mouse(*view, QEvent::MouseButtonPress, partner, Qt::LeftButton, Qt::LeftButton, Qt::ControlModifier);
+		mouse(*view, QEvent::MouseButtonRelease, partner, Qt::LeftButton, Qt::NoButton, Qt::ControlModifier);
+		QApplication::processEvents();
+		TEST_COMPARE(view->sheet(), power);
+		TEST_COMPARE(view->attention(), fromId);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("sim.stop")).ok);
 	}
 };
 

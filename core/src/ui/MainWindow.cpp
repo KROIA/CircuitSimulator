@@ -261,15 +261,16 @@ namespace CircuitSimulator
 		};
 		reportUnreadable(m_library->unreadable());	// the load while the browser was made
 		connect(m_library, &ComponentBrowser::librariesUnreadable, this, reportUnreadable);
-		// Pages (T-157): the document's pages, docked below the component browser. Split before the Project panel
-		// joins the browser as a tab: a split of a tabbed dock would add the Pages panel as a further tab.
+		// Pages (T-157): the document's pages, a tab of the component browser's dock area (T-159), before the Project
+		// panel joins it: Component Browser, Pages, Project. Every dock area shows its tabs above the docks.
+		setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
 		QDockWidget* pagesDock = new QDockWidget(tr("Pages"), this);
 		pagesDock->setObjectName(QStringLiteral("dock.pages"));
 		m_pages = new PagesPanel(*m_hub, pagesDock);
 		m_pages->setOpener([this](int index) { return showDocumentPage(index); });
 		pagesDock->setWidget(m_pages);
 		addDockWidget(Qt::LeftDockWidgetArea, pagesDock);
-		splitDockWidget(libraryDock, pagesDock, Qt::Vertical);
+		tabifyDockWidget(libraryDock, pagesDock);
 		pagesDock->hide();	// like the other panels at start; the default layout shows it
 		m_panels.emplace(QStringLiteral("pages"), pagesDock);
 		addPanelCommand("pages", QT_TRANSLATE_NOOP("Commands", "Pages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Pages panel, the list of the document's pages; without `visible` it toggles."));
@@ -1033,8 +1034,9 @@ namespace CircuitSimulator
 		const AppSettingsStore& settings = AppSettingsStore::instance();
 		if (!settings.windowGeometry().isEmpty())
 			restoreGeometry(settings.windowGeometry());
-		m_panels.at(QStringLiteral("pages"))->show();	// T-157: a layout saved before the panel existed keeps it shown
-		if (settings.windowState().isEmpty() || !restoreState(settings.windowState()))
+		// A layout of an older version (before T-159 the Pages panel was split below the browser) does not restore;
+		// the default layout applies once and is saved with this version on close.
+		if (settings.windowState().isEmpty() || !restoreState(settings.windowState(), kLayoutVersion))
 			applyDefaultLayout();
 		m_library->setCollapsedSections(settings.componentBrowserCollapsed());
 		m_saveLayout = true;
@@ -1042,14 +1044,14 @@ namespace CircuitSimulator
 
 	void MainWindow::applyDefaultLayout()
 	{
-		// The component browser shows, in front of the Project panel tabbed with it, 3 readable tiles wide. The
-		// Properties panel stays hidden; its size hint gives its width when it first shows.
-		// The Pages panel (T-157) below it, about a quarter of the height.
+		// The component browser shows, in front of the Pages panel (T-157, T-159) and the Project panel tabbed with
+		// it, 3 readable tiles wide. The Properties panel stays hidden; its size hint gives its width when it first
+		// shows.
 		QDockWidget* library = m_panels.at(QStringLiteral("library"));
+		m_panels.at(QStringLiteral("pages"))->show();
 		library->show();
 		library->raise();
-		m_panels.at(QStringLiteral("pages"))->show();
-		// Sized before the window shows, the split column of the two docks collapses; so the sizes follow the show.
+		// Sized before the window shows, the dock column collapses; so the sizes follow the show.
 		m_defaultSizesPending = !isVisible();
 		if (!m_defaultSizesPending)
 			applyDefaultSizes();
@@ -1058,8 +1060,10 @@ namespace CircuitSimulator
 	void MainWindow::applyDefaultSizes()
 	{
 		QDockWidget* library = m_panels.at(QStringLiteral("library"));
-		QDockWidget* pages = m_panels.at(QStringLiteral("pages"));
-		resizeDocks({ pages }, { std::max(height() / 4, pages->minimumSizeHint().height()) }, Qt::Vertical);
+		// In front of the Pages panel. Only now does the dock tab bar exist; and QWidget::raise() of the widget that
+		// is the last child already does nothing, so the Pages panel is raised first.
+		m_panels.at(QStringLiteral("pages"))->raise();
+		library->raise();
 		resizeDocks({ library }, { library->sizeHint().width() }, Qt::Horizontal);
 	}
 
@@ -1078,7 +1082,7 @@ namespace CircuitSimulator
 		QMainWindow::closeEvent(event);
 		if (event->isAccepted() && m_saveLayout)
 		{
-			AppSettingsStore::instance().setWindowLayout(saveGeometry(), saveState());
+			AppSettingsStore::instance().setWindowLayout(saveGeometry(), saveState(kLayoutVersion));
 			AppSettingsStore::instance().setComponentBrowserCollapsed(m_library->collapsedSections());
 			saveTabs();
 		}

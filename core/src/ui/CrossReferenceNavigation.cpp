@@ -1,7 +1,10 @@
 // @file CrossReferenceNavigation.cpp
-// @brief crossReferenceUnder and followCrossReference (T-116): the cross-reference jump of the select and operate tools.
+// @brief crossReferenceUnder and followCrossReference (T-116): the cross-reference jump of the select and operate tools;
+// the Ctrl+click along page references (T-156, T-158).
 #include "ui/CrossReferenceNavigation.h"
+#include "model/CrossReferences.h"
 #include "ui/SheetView.h"
+#include <QCoreApplication>
 
 namespace CircuitSimulator
 {
@@ -35,6 +38,52 @@ namespace CircuitSimulator
 		if (current)
 			session->setSelection(session->context().simulating() ? std::vector<Id>{} : std::vector<Id>{ hit.target });
 		view.attend(hit.target);
+		return true;
+	}
+
+	Id pageReferenceUnder(const SheetView& view, const QPointF& viewport)
+	{
+		const Project* project = view.project();
+		const Definition* block = project ? project->definition(view.block()) : nullptr;
+		if (!block || !block->sheet(view.sheet()))
+			return 0;
+		const Id hit = view.elementAt(viewport);
+		const Label* label = hit != 0 ? block->label(hit) : nullptr;
+		if (!label || label->kind != Label::Kind::PageReference)
+			return 0;
+		const PageReferenceCrossReference* reference = crossReferences(*project, *block)->pageReference(hit);
+		return reference && !reference->partners.empty() ? hit : 0;
+	}
+
+	QString pageReferenceHint(const Definition* block, Id label)
+	{
+		const Label* found = block && label != 0 ? block->label(label) : nullptr;
+		if (!found)
+			return QString();
+		return QCoreApplication::translate("CircuitSimulator::SelectTool", "Page reference %1: Ctrl+click goes to its counterpart, Back returns").arg(found->name);
+	}
+
+	bool PageReferenceJumps::follow(SheetView& view, Id label, ProjectSession* session)
+	{
+		const Project* project = view.project();
+		const Definition* block = project ? project->definition(view.block()) : nullptr;
+		if (!block || !block->sheet(view.sheet()))
+			return false;
+		const std::shared_ptr<const CrossReferences> references = crossReferences(*project, *block);
+		const PageReferenceCrossReference* target = references->nextPageReference(label, label == m_from ? m_to : Id(0));
+		if (!target)
+			return false;
+		CrossReferenceHit hit;
+		hit.kind = CrossReferenceHit::Kind::PageReference;
+		hit.source = label;
+		hit.target = target->label;
+		hit.sheet = target->place.sheet;
+		hit.point = target->place.point;
+		hit.location = target->place.location;
+		if (!followCrossReference(view, hit, session))
+			return false;
+		m_from = label;
+		m_to = target->label;
 		return true;
 	}
 }

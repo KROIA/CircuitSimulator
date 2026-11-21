@@ -204,8 +204,11 @@ namespace CircuitSimulator
 		// when the window closes. Without a saved layout (or one that does not restore) it applies the default layout
 		// (T-140): the component browser shows, 3 readable tiles wide (ComponentBrowser::sizeHint); the Properties
 		// panel's width when it first shows comes from PropertiesPanel::sizeHint. The app calls it at start; tests
-		// don't, so their windows start with all panels hidden.
+		// don't, so their windows start with all panels hidden. The Pages panel is a tab behind the browser (T-159);
+		// dock tabs are above the docks. The window state is saved with kLayoutVersion: a state of another version
+		// (before T-159, with the Pages panel split below the browser) does not restore, so the default applies once.
 		void restoreLayout();
+		static constexpr int kLayoutVersion = 1;	// QMainWindow::saveState version; 0 before T-159
 		// The pane with the focus frame (the pane of the window's focus widget); null when none.
 		QWidget* focusedPane() const;
 		// The open appearance editor of `definition`; null when none is open.

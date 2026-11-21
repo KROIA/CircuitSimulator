@@ -141,6 +141,14 @@ namespace CircuitSimulator
 			return nullptr;
 		}
 
+		const Label* labelOn(const Sheet& sheet, Id id)
+		{
+			for (const Label& label : sheet.labels())
+				if (label.id() == id)
+					return &label;
+			return nullptr;
+		}
+
 		// The grid point of the pin of `instance` whose terminal designation or name is `pin` (case-insensitive).
 		std::optional<QPointF> pinOf(const Project& project, const Definition& block, const Instance& instance, const QString& pin)
 		{
@@ -1115,7 +1123,7 @@ namespace CircuitSimulator
 	{
 		const Definition* definition = blockDefinition();
 		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
-		if (!shown || (!instanceOn(*shown, element) && !wireOn(*shown, element)))
+		if (!shown || (!instanceOn(*shown, element) && !wireOn(*shown, element) && !labelOn(*shown, element)))
 			return false;
 		if (!m_attentionTimer)
 		{
@@ -1174,6 +1182,15 @@ namespace CircuitSimulator
 			const QRectF box = instanceBounds(*m_project, *instance).adjusted(-kAttentionMargin, -kAttentionMargin, kAttentionMargin, kAttentionMargin);
 			painter.drawRect(box);
 		}
+		else if (const Label* label = labelOn(*shown, m_attention))
+		{
+			// A page reference reached in simulation mode, where it is not selected (T-158).
+			painter.setPen(QPen(colour, kAttentionBoxPixels * pixel));
+			QColor fill = colour;
+			fill.setAlphaF(colour.alphaF() * 0.25f);
+			painter.setBrush(fill);
+			painter.drawRect(labelBounds(*label).adjusted(-kAttentionMargin, -kAttentionMargin, kAttentionMargin, kAttentionMargin));
+		}
 		painter.restore();
 	}
 
@@ -1208,8 +1225,7 @@ namespace CircuitSimulator
 			}
 			else if (const Instance* instance = instanceOn(*shown, element))
 				addInstance(*instance);
-			else if (const auto label = std::find_if(shown->labels().begin(), shown->labels().end(), [element](const Label& candidate) { return candidate.id() == element; });
-					 label != shown->labels().end())
+			else if (const Label* label = labelOn(*shown, element))
 				add(labelBounds(*label));
 			else
 				for (const Instance& part : shown->instances())

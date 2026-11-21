@@ -457,35 +457,54 @@ private:
 			TEST_ASSERT(w.points.size() == 2 && !(w.points[0].x() == 8 && w.points[1].x() == 8 && std::min(w.points[0].y(), w.points[1].y()) < 5 && std::max(w.points[0].y(), w.points[1].y()) > 5));
 	}
 
-	// The first call selects the segments up to junctions, pins and labels; a second one while that selection stands
-	// selects the whole net on the sheet, and so does a first call on a selection that already is the connection
-	// (I-034). No undo step; without a wire it is refused.
+	// I-037: one call selects the whole net on the sheet, from every segment of the examples (a segment of a run with
+	// corners between a pin and a junction, one between two junctions, ...), with that segment selected (a click) or
+	// named while nothing is selected. With connection: true (the double click) the first call selects the segments up
+	// to junctions, pins and labels and a second one while that selection stands the whole net. No undo step; without
+	// a wire it is refused.
 	TEST_FUNCTION(selectConnection)
 	{
 		TEST_START;
 		using namespace WireSegmentsTestHelpers;
 		using namespace WireVertexTestHelpers;
 
+		for (const QString& path : { kLatchPath, kStarDeltaPath })
+		{
+			ProjectSession session;
+			TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", path } }).ok);
+			const Definition& root = *session.context().project.definition(session.context().block);
+			const int steps = session.undoStack().count();
+			int runs = 0;	// segments whose connection is more than the segment and less than the net
+			int alone = 0;	// segments that are their own connection, in a larger net
+			for (const Sheet& sheet : root.sheets())
+				for (const Wire& w : sheet.wires())
+				{
+					const std::vector<Id> net = sheetNetWires(session.context().project, root, w.id());
+					const std::vector<Id> connection = connectedSegments(session.context().project, root, w.id());
+					TEST_ASSERT(!net.empty());
+					runs += connection.size() > 1 && connection.size() < net.size() ? 1 : 0;
+					alone += connection.size() == 1 && net.size() > 1 ? 1 : 0;
+					const std::string where = (path + QStringLiteral(": wire %1").arg(w.id())).toStdString();
+
+					session.setSelection({ w.id() });
+					const CommandResult clicked = session.run(QStringLiteral("edit.selectConnection"));
+					TEST_ASSERT_M(clicked.ok && clicked.data.toList() == idList(net), where);
+					TEST_ASSERT_M(session.context().selection == net, where);
+
+					session.setSelection({});
+					const CommandResult named = session.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(w.id()) } });
+					TEST_ASSERT_M(named.ok && named.data.toList() == idList(net), where);
+				}
+			TEST_ASSERT_M(runs > 0 && alone > 0, path.toStdString());
+			TEST_COMPARE(session.undoStack().count(), steps);
+		}
+
 		ProjectSession session;
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
 		const Id sheet = session.context().sheet;
-		const Id first = addWire(session, { { 40, 2 }, { 44, 2 }, { 44, 6 } });
-		const Id second = wireAt(*session.context().project.definition(session.context().block), sheet, { 44, 2 }, { 44, 6 });
-		const int steps = session.undoStack().count();
-
-		const CommandResult chain = session.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(first) } });
-		TEST_ASSERT(chain.ok);
-		TEST_ASSERT(chain.data.toList() == idList({ std::min(first, second), std::max(first, second) }));
-		TEST_ASSERT(session.context().selection == (std::vector<Id>{ std::min(first, second), std::max(first, second) }));
-
-		// The rail segment between two junctions is its own connection: named while something else is selected, alone.
 		const Definition& root = *session.context().project.definition(session.context().block);
+		// The rail segment between two junctions: U takes the whole top rail net at once.
 		const Id rail = wireAt(root, sheet, { 8, 4 }, { 18, 4 });
-		session.setSelection({});
-		const CommandResult alone = session.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(rail) } });
-		TEST_ASSERT(alone.ok && alone.data.toList() == idList({ rail }));
-		// I-034: with the segment selected (a click), the connection would change nothing; the first call takes the whole
-		// top rail net at once.
 		session.setSelection({ rail });
 		const CommandResult net = session.run(QStringLiteral("edit.selectConnection"));
 		std::set<Id> onSheet;
@@ -500,8 +519,25 @@ private:
 		std::sort(expected.begin(), expected.end());
 		TEST_ASSERT(expected.size() > 3);
 		TEST_ASSERT(net.ok && net.data.toList() == idList(expected));
-		TEST_ASSERT(session.context().selection == expected);
-		TEST_COMPARE(session.undoStack().count(), steps);
+
+		// connection: true (the double click): the segments of the run first, again the whole net.
+		const Id wire = wireAt(root, sheet, { 2, 12 }, { 2, 20 });
+		const std::vector<Id> connection = connectedSegments(session.context().project, root, wire);
+		const std::vector<Id> wholeNet = sheetNetWires(session.context().project, root, wire);
+		TEST_ASSERT(connection.size() >= 2 && wholeNet.size() > connection.size());
+		session.setSelection({ wire });
+		const CommandResult first = session.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(wire) }, { "connection", true } });
+		TEST_ASSERT(first.ok && first.data.toList() == idList(connection));
+		const CommandResult second = session.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(wire) }, { "connection", true } });
+		TEST_ASSERT(second.ok && second.data.toList() == idList(wholeNet));
+		// The rail is its own connection: with it selected the first stage would change nothing, so the net (I-034).
+		session.setSelection({ rail });
+		const CommandResult railNet = session.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(rail) }, { "connection", true } });
+		TEST_ASSERT(railNet.ok && railNet.data.toList() == idList(expected));
+		session.setSelection({});
+		const CommandResult railAlone = session.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(rail) }, { "connection", true } });
+		TEST_ASSERT(railAlone.ok && railAlone.data.toList() == idList({ rail }));
+		TEST_COMPARE(session.undoStack().count(), 0);
 
 		session.setSelection({});
 		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.selectConnection"))), QString("edit.noElements"));

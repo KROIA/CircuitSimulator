@@ -290,7 +290,8 @@ With the **Select** tool (V):
 | Drag a grip | moves that point; the wire stays straight, and wires joined at the point follow |
 | Drag the wire | moves the segment; the wires joined to it stretch, so its connections stay |
 | Alt+drag the wire | moves the segment alone; it comes loose from the other wires |
-| Double-click a wire, press **U**, or right-click → **Select Connection** | selects the connected run of wire up to the next junction, pin or label; do it again to select the whole net on this sheet |
+| Press **U**, or right-click → **Select Net** | selects the whole net of the wire on this sheet at once |
+| Double-click a wire | selects the connected run of wire up to the next junction, pin or label; double-click again to select the whole net on this sheet |
 | Delete | removes the selected segment |
 | Point at a wire, pin or label and press **H**, or right-click a wire → **Highlight Net** | highlights the whole net on this sheet in orange: every wire segment, every pin on it, and the net labels, potentials and page references of the same name; the selection stays as it is |
 
@@ -330,7 +331,7 @@ A short circuit, for example a wire straight across a source, draws its current 
 | Ctrl+F4 | Close tab |
 | W | Wire tool |
 | / | while drawing a wire: switch the corner |
-| U | Select Connection (again: the whole net on the sheet) |
+| U | Select Net (the whole net of the selected wire on the sheet) |
 | H | Highlight Net: the net under the mouse (else click one); Esc or the next click clears it |
 | Alt+drag | move without the attached wires |
 | M | Move with Mouse: the selection follows the mouse, a click places it (R turns, Shift+M mirrors, Esc or right-click cancels) |

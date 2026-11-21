@@ -653,8 +653,9 @@ private:
 	}
 
 	// edit.selectConnection from the select tool: a double click on the wire (2, 12)-(2, 20) selects its connection
-	// (up to the junction at (8, 20)), a second one the whole net on the sheet; the same with U (the window's shortcut,
-	// and the view's key when the shortcut did not take it) and from the wire's context menu. No undo step.
+	// (up to the junction at (8, 20)), a second one the whole net on the sheet. U (the window's shortcut, and the view's
+	// key when the shortcut did not take it) and the wire's context menu select the whole net at once (I-037). No undo
+	// step.
 	TEST_FUNCTION(selectConnectionBothStages)
 	{
 		TEST_START;
@@ -699,8 +700,13 @@ private:
 		clickGrid(view, QPointF(2, 16));
 		TEST_ASSERT(selection(window) == std::vector<Id>{ wire });
 		TEST_ASSERT(KeyRoutingTestHelpers::pressKey(window, view, QKeySequence(Qt::Key_U)));
-		TEST_ASSERT(sorted(selection(window)) == connection);
+		TEST_ASSERT(sorted(selection(window)) == net);
+		clickGrid(view, QPointF(5, 16));
+		clickGrid(view, QPointF(2, 16));
+		TEST_ASSERT(selection(window) == std::vector<Id>{ wire });
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_U));
+		TEST_ASSERT(sorted(selection(window)) == net);
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_U));	// again: still the net
 		TEST_ASSERT(sorted(selection(window)) == net);
 
 		// The wire's context menu.
@@ -710,7 +716,7 @@ private:
 		TEST_COMPARE(menuItems(*menu), (QStringList{ "edit.selectConnection", "view.highlightNet", "-", "edit.delete" }));
 		TEST_ASSERT(action->isEnabled());
 		action->trigger();
-		TEST_ASSERT(sorted(selection(window)) == connection);
+		TEST_ASSERT(sorted(selection(window)) == net);
 		TEST_COMPARE(window.session().undoStack().count(), 0);
 	}
 

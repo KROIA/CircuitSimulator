@@ -460,37 +460,13 @@ namespace CircuitSimulator
 
 	Id SelectTool::pageReferenceAt(const SheetView& view, const QPointF& viewport) const
 	{
-		const Definition* block = nullptr;
-		if (!shownSheet(view, &block) || m_hub.session().context().simulating())
-			return 0;
-		const Id hit = view.elementAt(viewport);
-		const Label* label = hit != 0 ? block->label(hit) : nullptr;
-		if (!label || label->kind != Label::Kind::PageReference)
-			return 0;
-		const PageReferenceCrossReference* reference = crossReferences(*view.project(), *block)->pageReference(hit);
-		return reference && !reference->partners.empty() ? hit : 0;
+		return m_hub.session().context().simulating() ? 0 : pageReferenceUnder(view, viewport);
 	}
 
 	bool SelectTool::followPageReference(SheetView& view, Id label)
 	{
-		const Definition* block = nullptr;
-		if (!shownSheet(view, &block))
+		if (!m_jumps.follow(view, label, &m_hub.session()))
 			return false;
-		const std::shared_ptr<const CrossReferences> references = crossReferences(*view.project(), *block);
-		const PageReferenceCrossReference* target = references->nextPageReference(label, label == m_jumpFrom ? m_jumpTo : Id(0));
-		if (!target)
-			return false;
-		CrossReferenceHit hit;
-		hit.kind = CrossReferenceHit::Kind::PageReference;
-		hit.source = label;
-		hit.target = target->label;
-		hit.sheet = target->place.sheet;
-		hit.point = target->place.point;
-		hit.location = target->place.location;
-		if (!followCrossReference(view, hit, &m_hub.session()))
-			return false;
-		m_jumpFrom = label;
-		m_jumpTo = target->label;
 		m_pageReference = 0;	// the mouse is somewhere else on the sheet now; the next move finds what is there
 		m_hoverLabel.reset();
 		m_hover.reset();
@@ -755,7 +731,8 @@ namespace CircuitSimulator
 			event->accept();
 			return true;
 		}
-		// A wire (T-129): its connection; on the connection the last call selected, the whole net on the sheet.
+		// A wire (T-129): its connection; on the connection the last call selected, the whole net on the sheet. U takes
+		// the whole net at once (I-037).
 		const std::optional<WireVertexHit> vertex = sheet ? vertexAt(view, event->position()) : std::nullopt;
 		const Id wire = vertex ? vertex->wire : sheet && hit != 0 && block->wire(hit) ? hit : 0;
 		if (wire != 0)
@@ -767,7 +744,7 @@ namespace CircuitSimulator
 			if (context.connectionRun.block == context.block && context.connectionRun.wires == before && contains(before, wire))
 				select(m_beforePress);	// the first click of this double click shrank it to one segment
 			m_vertex.reset();
-			m_hub.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(wire) } });
+			m_hub.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(wire) }, { "connection", true } });
 			event->accept();
 			return true;
 		}
@@ -1081,10 +1058,10 @@ namespace CircuitSimulator
 		}
 		const CommandContext& context = m_hub.session().context();
 		const Definition* block = context.project.definition(context.block);
-		if (m_state == State::Idle && m_pageReference != 0 && block && block->label(m_pageReference))
-			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Page reference %1: Ctrl+click goes to its counterpart, Back returns").arg(block->label(m_pageReference)->name);
+		if (const QString hint = m_state == State::Idle ? pageReferenceHint(block, m_pageReference) : QString(); !hint.isEmpty())
+			return hint;
 		if (block && std::any_of(context.selection.begin(), context.selection.end(), [block](Id id) { return block->wire(id) != nullptr; }))
-			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection");
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net");
 		return QCoreApplication::translate("CircuitSimulator::SelectTool", "Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu");
 	}
 

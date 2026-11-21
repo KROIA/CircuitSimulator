@@ -93,8 +93,8 @@ namespace CircuitSimulator
 		// `element`) act on the selection; edit.place without x, y places at the cursor. file.open clears the selection.
 		std::vector<Id> selection;	// instances and wires of the current block
 		QPoint cursor;				// grid point
-		// The selection the last edit.selectConnection made (T-129): a call while the selection is still exactly these
-		// wires of this block selects the whole net on the sheet.
+		// The selection the last edit.selectConnection made (T-129): a call with connection: true (the double click)
+		// while the selection is still exactly these wires of this block selects the whole net on the sheet.
 		struct ConnectionRun
 		{
 			QUuid block;

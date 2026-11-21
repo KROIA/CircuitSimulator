@@ -612,8 +612,10 @@ private:
 		}
 	}
 
-	// I-034: a click on the rail segment between two junctions (its own connection), then U pressed once through Qt's
-	// shortcut map: the whole net on the sheet is selected at once. Before, the first U selected the segment again.
+	// I-037 (I-034): a click on a wire segment, then U pressed once through Qt's shortcut map: the whole net on the
+	// sheet is selected at once, from every segment of the latch the click hits alone; among them the rail segment
+	// between two junctions (its own connection) and segments of runs with corners between a pin and a junction (before
+	// I-037 the first U selected that run only, the second the net).
 	TEST_FUNCTION(uOnceAfterClickingAWire)
 	{
 		TEST_START;
@@ -625,22 +627,29 @@ private:
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const Definition* block = root(window);
-		Id rail = 0;
+		const Project& project = window.session().context().project;
+		int tested = 0;
+		int runs = 0;		// segments of a run with corners, shorter than the net
+		bool rail = false;	// the rail segment (8, 4)-(18, 4) between two junctions
 		for (const Wire& wire : block->sheet(view.sheet())->wires())
-			if (wire.points.size() == 2 && std::min(wire.points[0].x(), wire.points[1].x()) == 8 && std::max(wire.points[0].x(), wire.points[1].x()) == 18
-				&& wire.points[0].y() == 4 && wire.points[1].y() == 4)
-				rail = wire.id();
-		TEST_ASSERT(rail != 0);
-		if (rail == 0)
-			return;
-		TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.toViewport(QPointF(13, 4)).toPoint()));
-		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ rail });
-
-		KeyRoutingTestHelpers::realKeyClick(window, view, Qt::Key_U);
-		std::vector<Id> net = sheetNetWires(window.session().context().project, *root(window), rail);
-		std::sort(net.begin(), net.end());
-		TEST_ASSERT(net.size() > 3);
-		TEST_ASSERT(window.session().context().selection == net);
+		{
+			if (wire.points.size() != 2)
+				continue;
+			UnitTest::Gui::keyClick(&view, Qt::Key_Escape);	// nothing selected
+			const QPointF middle = QPointF(wire.points[0] + wire.points[1]) / 2.0;
+			TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.toViewport(middle).toPoint()));
+			if (window.session().context().selection != std::vector<Id>{ wire.id() })
+				continue;	// a part or a text lies there
+			std::vector<Id> net = sheetNetWires(project, *block, wire.id());
+			const std::vector<Id> connection = connectedSegments(project, *block, wire.id());
+			KeyRoutingTestHelpers::realKeyClick(window, view, Qt::Key_U);
+			TEST_ASSERT_M(window.session().context().selection == net, QStringLiteral("wire %1").arg(wire.id()).toStdString());
+			++tested;
+			runs += connection.size() > 1 && connection.size() < net.size() ? 1 : 0;
+			rail = rail || (std::min(wire.points[0].x(), wire.points[1].x()) == 8 && std::max(wire.points[0].x(), wire.points[1].x()) == 18
+							&& wire.points[0].y() == 4 && wire.points[1].y() == 4 && net.size() > 3);
+		}
+		TEST_ASSERT(tested > 5 && runs > 0 && rail);
 		TEST_COMPARE(window.session().undoStack().count(), 0);
 	}
 

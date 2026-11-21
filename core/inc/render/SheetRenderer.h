@@ -99,8 +99,9 @@ namespace CircuitSimulator
 		// the sheet view does so at very low zoom (T-032).
 		void setTextsVisible(bool visible) { m_textsVisible = visible; }
 		// Selected instances and wires (T-041): instances get a backdrop in `sel` behind them (the web app's
-		// backdrop), wires are drawn over in `sel` at double width; selected labels and graphics get the backdrop
-		// around labelBounds() / graphicBounds() (T-109). A single selected coil or contact (T-043): its
+		// backdrop, reaching 8 px left and right of the box and 4 px above and below, T-160), wires are drawn over in
+		// `sel` at double width; selected labels and graphics get the backdrop around labelBounds() / graphicBounds()
+		// (4 and 2 px, T-109). A single selected coil or contact (T-043): its
 		// linked parts on the sheet (linkedInstances()) get a backdrop in `hl` and a dashed `hl` line from its origin.
 		void setSelection(std::vector<Id> selection) { m_selection = std::move(selection); }
 		// Page mode (layer 2, T-104), on by default: a sheet with a format (not `none`) is drawn on its paper

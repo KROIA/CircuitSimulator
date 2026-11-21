@@ -82,9 +82,11 @@ namespace CircuitSimulator
 					 });
 
 		registry.add({ QStringLiteral("edit.selectConnection"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Selects the wire segments connected to a wire up to junctions, pins and labels; again: the whole net on the sheet.")),
-					   { { QStringLiteral("wire"), Type::Id, false, QStringLiteral("wire id in the current block; default: the first wire of the selection") } },
-					   CommandFlag::EditMode | CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Select Connection")),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Selects the whole net of a wire on its sheet: every wire segment of it.")),
+					   { { QStringLiteral("wire"), Type::Id, false, QStringLiteral("wire id in the current block; default: the first wire of the selection") },
+						 { QStringLiteral("connection"), Type::Bool, false,
+						   QStringLiteral("true (the double click): the segments up to junctions, pins and labels first, again the whole net; default false") } },
+					   CommandFlag::EditMode | CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Select Net")),
 					   QKeySequence(Qt::Key_U), {} },
 					 [](const CommandContext& context) { return !context.project.root.isNull(); },
 					 [](CommandContext& context, const QVariantMap& args) {
@@ -102,13 +104,15 @@ namespace CircuitSimulator
 						 if (!block || wire == 0 || !block->wire(wire))
 							 return refused(QStringLiteral("edit.unknownElement"), { QString::number(wire) });
 
-						 // Again while the selection is still what the last call selected: the whole net. So is a selection
-						 // that already is the connection (I-034: a segment between a pin and a junction is its own
-						 // connection, so the first call would change nothing).
+						 // U (I-037): the whole net at once. The double click (connection: true) takes the connection
+						 // first; again while the selection is still what the last call selected: the whole net. So is a
+						 // selection that already is the connection (I-034: a segment between a pin and a junction is its
+						 // own connection, so the first call would change nothing).
 						 std::vector<Id> selected = context.selection;
 						 std::sort(selected.begin(), selected.end());
 						 const bool selectedHere = std::binary_search(selected.begin(), selected.end(), wire);
-						 bool again = context.connectionRun.block == context.block && context.connectionRun.wires == selected && selectedHere;
+						 bool again = !args.value(QStringLiteral("connection")).toBool()
+									  || (context.connectionRun.block == context.block && context.connectionRun.wires == selected && selectedHere);
 						 std::vector<Id> ids;
 						 if (!again)
 						 {

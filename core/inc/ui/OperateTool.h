@@ -5,6 +5,7 @@
 
 #include "commands/ProjectSession.h"
 #include "render/Probe.h"
+#include "ui/CrossReferenceNavigation.h"
 #include "ui/SheetTool.h"
 #include <QCoreApplication>
 #include <QPointF>
@@ -33,6 +34,10 @@ namespace CircuitSimulator
 	// Double click (T-070) on a block instance pushes the view into it (SheetView::openInstance); hover and operating
 	// use the view's instance path (livePath), so a view of A1/A3 operates and probes the parts of that instance.
 	// A double click on a cross-reference text (T-116) shows the place it names (followCrossReference).
+	// Ctrl+press (Ctrl alone) on a page reference with a partner (T-158) jumps to the partner as the select tool does
+	// (PageReferenceJumps: another sheet is one history step, the partner comes into view and pulses; the selection is
+	// cleared, simulation mode selects parts only). It operates nothing and releases no locked action. The status
+	// hint names the page reference under the mouse; the cursor is the pointing hand anyway.
 	// In edit mode, and on a view that shows no instance of the simulated tree (livePath is nullopt), it takes nothing.
 	class CIRCUIT_SIMULATOR_API OperateTool : public SheetTool
 	{
@@ -47,6 +52,7 @@ namespace CircuitSimulator
 		bool mouseDoubleClick(SheetView& view, QMouseEvent* event) override;
 		bool keyPress(SheetView& view, QKeyEvent* event) override;
 		bool keyRelease(SheetView& view, QKeyEvent* event) override;
+		void mouseLeave(SheetView& view) override;
 		bool shortcutOverride(SheetView& view, QKeyEvent* event) override;
 		QCursor cursor() const override;
 		QString statusHint() const override;
@@ -54,6 +60,8 @@ namespace CircuitSimulator
 
 		// The actions held by a Shift+press (sim.input targets).
 		const QStringList& locked() const { return m_locked; }
+		// The page reference label with a partner under the mouse (T-158); 0 when none.
+		Id hoveredPageReference() const { return m_pageReference; }
 		// The tooltip text of a probe result in `project` (root block); empty for kind None.
 		static QString probeText(const ProbeResult& probe, const Project& project, const Definition& block);
 
@@ -77,5 +85,7 @@ namespace CircuitSimulator
 		std::map<int, QStringList> m_keysHeld;	// Qt key -> hold targets it set true
 		bool m_panning = false;
 		QPointF m_panFrom;
+		Id m_pageReference = 0;		// the page reference with a partner under the mouse (T-158)
+		PageReferenceJumps m_jumps;	// the Ctrl+click jumps
 	};
 }

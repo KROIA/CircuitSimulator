@@ -47,6 +47,7 @@ namespace CircuitSimulator
 		constexpr double kTerminalAside = 6 * kPixel;	// and beside it
 		constexpr double kSelectedWire = 4 * kPixel;	// selected wire width
 		constexpr int kBackdropAlpha = 0x2a;			// selection backdrop, as the web app's colour + '2a'
+		constexpr QPointF kPartBackdrop(8 * kPixel, 4 * kPixel);	// a selected part's backdrop beyond its box (T-160)
 		constexpr double kOverCurrentWidth = 6 * kPixel;	// the mark over an over-current segment
 		constexpr double kOverCurrentAlpha = 0.6;
 		constexpr double kWarningInset = 4 * kPixel;		// the warning sign: its centre from the top-right corner of the part
@@ -81,6 +82,13 @@ namespace CircuitSimulator
 		QRectF backdropOf(const QRectF& box)
 		{
 			return box.adjusted(-4 * kPixel, -2 * kPixel, 4 * kPixel, 2 * kPixel);
+		}
+
+		// A selected part's backdrop (T-160): twice the margin of a label's, so the band around a block's filled body
+		// (and around any part) reads clearly at normal zoom.
+		QRectF partBackdropOf(const QRectF& box)
+		{
+			return box.adjusted(-kPartBackdrop.x(), -kPartBackdrop.y(), kPartBackdrop.x(), kPartBackdrop.y());
 		}
 
 		using GridKey = std::pair<int, int>;
@@ -1086,7 +1094,7 @@ namespace CircuitSimulator
 		const auto selected = [this](Id id) { return std::find(m_selection.begin(), m_selection.end(), id) != m_selection.end(); };
 		for (const Instance& instance : sheet->instances())
 			if (selected(instance.id()))
-				occupied->add(backdropOf(instanceBounds(m_project, instance, m_standard)));
+				occupied->add(partBackdropOf(instanceBounds(m_project, instance, m_standard)));
 		for (const Label& label : sheet->labels())
 			if (selected(label.id()))
 				occupied->add(backdropOf(labelBounds(label)));
@@ -1432,8 +1440,8 @@ namespace CircuitSimulator
 		const QTransform base = painter.worldTransform();
 		Fonts fonts;
 
-		// Selection backdrops behind wires and symbols: the box grown by 4 px across and 2 px along, rounded; labels and
-		// graphics get theirs around their boxes (T-109).
+		// Selection backdrops behind symbols: the box grown by 8 px left and right and 4 px above and below (T-160),
+		// rounded; labels and graphics get theirs around their boxes, grown by 4 and 2 px (T-109).
 		const auto selected = [this](Id id) { return std::find(m_selection.begin(), m_selection.end(), id) != m_selection.end(); };
 		if (!m_selection.empty())
 		{
@@ -1443,7 +1451,7 @@ namespace CircuitSimulator
 			painter.setBrush(backdrop);
 			for (const Instance& instance : sheet->instances())
 				if (selected(instance.id()))
-					painter.drawRoundedRect(backdropOf(instanceBounds(m_project, instance, m_standard)), 8 * kPixel, 8 * kPixel);
+					painter.drawRoundedRect(partBackdropOf(instanceBounds(m_project, instance, m_standard)), 8 * kPixel, 8 * kPixel);
 			for (const Label& label : sheet->labels())
 				if (selected(label.id()))
 					painter.drawRoundedRect(backdropOf(labelBounds(label)), 8 * kPixel, 8 * kPixel);

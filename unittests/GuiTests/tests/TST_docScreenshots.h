@@ -234,8 +234,8 @@ namespace DocScreenshotTestHelpers
 	}
 
 	// Shows the panels `names` ("library", "project", "pages", "properties", "messages"), hides the others; the
-	// component browser in front of the Project panel unless `projectInFront`. Widths: the browser 300, the Properties
-	// panel 420; the Pages panel 180 high (below the browser, T-157), the Messages panel 150 high.
+	// component browser in front of the Pages and Project panels tabbed with it (T-159) unless `projectInFront`.
+	// Widths: the browser 300, the Properties panel 420; the Messages panel 150 high.
 	inline bool showPanels(MainWindow& window, const QStringList& names, bool projectInFront = false)
 	{
 		bool ok = true;
@@ -255,8 +255,6 @@ namespace DocScreenshotTestHelpers
 			}
 		if (!docks.isEmpty())
 			window.resizeDocks(docks, widths, Qt::Horizontal);
-		if (QDockWidget* pages = dock(window, QStringLiteral("pages")); pages && pages->isVisible())
-			window.resizeDocks({ pages }, { 180 }, Qt::Vertical);
 		if (QDockWidget* messages = dock(window, QStringLiteral("messages")); messages && messages->isVisible())
 			window.resizeDocks({ messages }, { 150 }, Qt::Vertical);
 		settle();

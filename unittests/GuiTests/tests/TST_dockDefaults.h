@@ -1,8 +1,9 @@
 // @file TST_dockDefaults.h
 // @brief Dock defaults (T-140): without a saved layout the component browser shows, wide enough for 3 readable tile
 // columns; the Properties panel shows the form of a contactor coil and of a DC supply without horizontal scrolling,
-// every field inside the viewport; in English and German. A saved layout is restored unchanged. The test keeps the
-// layout saved in the settings and puts it back at the end. Unthreaded; no sleeps.
+// every field inside the viewport; in English and German. The Pages panel is a tab behind the browser, the dock tabs
+// above the docks (T-159). A saved layout is restored unchanged; one of the version before T-159 gives way to the
+// default once. The test keeps the layout saved in the settings and puts it back at the end. Unthreaded; no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -20,6 +21,7 @@
 #include <QLineEdit>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QTabBar>
 #include <QToolButton>
 
 namespace DockDefaultsTestHelpers
@@ -104,6 +106,30 @@ namespace DockDefaultsTestHelpers
 	}
 }
 
+namespace DockDefaultsTestHelpers
+{
+	// The texts of the window's dock tab bar that has a tab "Component Browser" (in the UI language: the browser dock's
+	// title), in tab order, and its current tab; empty when there is none. `north`: the bar is above the docks.
+	inline QStringList browserTabs(MainWindow& window, QString* current = nullptr, bool* north = nullptr)
+	{
+		const QDockWidget* library = UnitTest::Gui::find<QDockWidget>("dock.library");
+		for (QTabBar* bar : window.findChildren<QTabBar*>(Qt::FindDirectChildrenOnly))
+		{
+			QStringList texts;
+			for (int i = 0; i < bar->count(); ++i)
+				texts.append(bar->tabText(i));
+			if (!bar->isVisible() || !library || !texts.contains(library->windowTitle()))
+				continue;
+			if (current)
+				*current = bar->tabText(bar->currentIndex());
+			if (north)
+				*north = bar->shape() == QTabBar::RoundedNorth && bar->geometry().bottom() <= library->geometry().top() + 1;
+			return texts;
+		}
+		return {};
+	}
+}
+
 class TST_dockDefaults : public UnitTest::Test
 {
 	TEST_CLASS(TST_dockDefaults)
@@ -114,11 +140,13 @@ public:
 		ADD_TEST(TST_dockDefaults::freshLayoutShowsBrowser);
 		ADD_TEST(TST_dockDefaults::freshLayoutPropertiesFit);
 		ADD_TEST(TST_dockDefaults::savedLayoutRestored);
+		ADD_TEST(TST_dockDefaults::layoutBeforeTabbedPagesReplaced);
 	}
 
 private:
-	// Without a saved layout the component browser shows in front of the Project panel, its viewport 3 readable
-	// tiles wide; in German too (longer names).
+	// Without a saved layout the component browser shows in front of the Pages panel and the Project panel (one tab
+	// group, tabs on top: Component Browser, Pages, Project), its viewport 3 readable tiles wide; in German too
+	// (longer names).
 	TEST_FUNCTION(freshLayoutShowsBrowser)
 	{
 		TEST_START;
@@ -138,9 +166,24 @@ private:
 			TEST_ASSERT(library && library->isVisible());
 			TEST_ASSERT(UnitTest::Gui::find<QDockWidget>("dock.project")->isHidden());
 			TEST_ASSERT(UnitTest::Gui::find<QDockWidget>("dock.properties")->isHidden());
-			QDockWidget* pages = UnitTest::Gui::find<QDockWidget>("dock.pages");	// T-157: below the browser, no tab
-			TEST_ASSERT(pages && pages->isVisible() && window.tabifiedDockWidgets(pages).isEmpty());
-			TEST_ASSERT(pages && library && pages->geometry().top() > library->geometry().bottom());
+			QDockWidget* pages = UnitTest::Gui::find<QDockWidget>("dock.pages");	// T-159: a tab behind the browser
+			TEST_ASSERT(pages && !pages->isHidden() && library && window.tabifiedDockWidgets(library).contains(pages));
+			TEST_COMPARE(window.tabPosition(Qt::LeftDockWidgetArea), QTabWidget::North);
+			TEST_COMPARE(window.tabPosition(Qt::RightDockWidgetArea), QTabWidget::North);
+			TEST_COMPARE(window.tabPosition(Qt::BottomDockWidgetArea), QTabWidget::North);
+			QString current;
+			bool north = false;
+			const QStringList tabs = browserTabs(window, &current, &north);
+			TEST_ASSERT_M(library && pages && tabs == (QStringList{ library->windowTitle(), pages->windowTitle() }), tabs.join(QLatin1Char('|')).toStdString());
+			TEST_ASSERT(library && current == library->windowTitle());
+			TEST_ASSERT(north);
+			TEST_ASSERT(window.session().run(QStringLiteral("view.panel.project"), { { "visible", true } }).ok);
+			QApplication::processEvents();
+			QDockWidget* project = UnitTest::Gui::find<QDockWidget>("dock.project");
+			const QStringList three = browserTabs(window);
+			TEST_ASSERT_M(library && pages && project && three == (QStringList{ library->windowTitle(), pages->windowTitle(), project->windowTitle() }),
+						  three.join(QLatin1Char('|')).toStdString());
+			TEST_ASSERT(window.session().run(QStringLiteral("view.panel.project"), { { "visible", false } }).ok);
 			TEST_ASSERT(window.componentBrowser().columns() >= 3);
 			TEST_ASSERT_M(threeReadableColumns(window.componentBrowser()), language.toStdString());
 			AppSettingsStore::instance().setWindowLayout({}, {});	// as if the window had not saved one
@@ -209,6 +252,48 @@ private:
 			TEST_ASSERT(properties && properties->isVisible());
 			if (properties)
 				TEST_COMPARE(properties->width(), width);
+		}
+	}
+
+	// T-159: a layout saved before the Pages panel became a tab (state version 0, the panel split below the browser)
+	// does not restore: the default layout applies, the Pages panel a tab behind the browser; the next save has the
+	// new version and restores.
+	TEST_FUNCTION(layoutBeforeTabbedPagesReplaced)
+	{
+		TEST_START;
+		using namespace DockDefaultsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+		const FreshLayout fresh;
+
+		{
+			MainWindow window;
+			TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+			QDockWidget* library = UnitTest::Gui::find<QDockWidget>("dock.library");
+			QDockWidget* pages = UnitTest::Gui::find<QDockWidget>("dock.pages");
+			TEST_ASSERT(library && pages);
+			if (!library || !pages)
+				return;
+			library->show();
+			window.removeDockWidget(pages);	// the layout of T-157: the Pages panel below the browser
+			window.addDockWidget(Qt::LeftDockWidgetArea, pages, Qt::Vertical);
+			pages->show();
+			QApplication::processEvents();
+			TEST_ASSERT(window.tabifiedDockWidgets(pages).isEmpty());
+			AppSettingsStore::instance().setWindowLayout(window.saveGeometry(), window.saveState());	// version 0
+		}
+		{
+			MainWindow window;
+			window.restoreLayout();
+			TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+			QApplication::processEvents();
+			QDockWidget* library = UnitTest::Gui::find<QDockWidget>("dock.library");
+			QDockWidget* pages = UnitTest::Gui::find<QDockWidget>("dock.pages");
+			TEST_ASSERT(library && pages && library->isVisible() && !pages->isHidden() && window.tabifiedDockWidgets(library).contains(pages));
+			TEST_ASSERT(window.close());	// saves version 1
+		}
+		{
+			MainWindow window;
+			TEST_ASSERT(window.restoreState(AppSettingsStore::instance().windowState(), MainWindow::kLayoutVersion));
 		}
 	}
 };

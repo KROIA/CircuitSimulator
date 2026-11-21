@@ -30,11 +30,11 @@ namespace CircuitSimulator
 	// normalizeWires for every schematic sheet of `definition`, in sheet order.
 	CIRCUIT_SIMULATOR_API bool normalizeWires(const Project& project, Definition& definition);
 
-	// The segments of the connection that holds `wire` (edit.selectConnection, first stage): from that wire across
+	// The segments of the connection that holds `wire` (edit.selectConnection's double-click stage): from that wire across
 	// every end where exactly two wire ends meet with no pin and no label there, up to junctions, pins, labels and free
 	// ends. Ids in ascending order; empty when `definition` has no such wire.
 	CIRCUIT_SIMULATOR_API std::vector<Id> connectedSegments(const Project& project, const Definition& definition, Id wire);
-	// The wires of the net of `wire` that lie on its sheet (second stage): the net of Definition::nets(), so labels of
+	// The wires of the net of `wire` that lie on its sheet (edit.selectConnection, U): the net of Definition::nets(), so labels of
 	// the same name join, cut down to that sheet. Ids in ascending order; empty when there is no such wire.
 	CIRCUIT_SIMULATOR_API std::vector<Id> sheetNetWires(const Project& project, const Definition& definition, Id wire);
 

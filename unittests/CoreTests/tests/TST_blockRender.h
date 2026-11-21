@@ -1,7 +1,7 @@
 // @file TST_blockRender.h
 // @brief Tests of the block symbol drawn from its appearance (T-067): hit testing and nearest pin on a rotated block,
 // smoke renders in every theme (body fill, leads, image), a simulating frame with flow dots, thumbnails with pins,
-// deterministic output, and port parts showing their pin name.
+// deterministic output, port parts showing their pin name, and the wider selection backdrop of a block (T-160).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -17,8 +17,8 @@ namespace BlockRenderTestHelpers
 {
 	using namespace CircuitSimulator;
 
-	// The root sheet's grid rect (0, 0)-(30, 25) at 20 px per grid.
-	inline QImage renderRoot(const Project& project, const Theme& theme, const Frame* frame = nullptr)
+	// The root sheet's grid rect (0, 0)-(30, 25) at 20 px per grid, `selection` selected.
+	inline QImage renderRoot(const Project& project, const Theme& theme, const Frame* frame = nullptr, const std::vector<Id>& selection = {})
 	{
 		const Definition& root = *project.definition(project.root);
 		QImage image(30 * RenderTestHelpers::kPixelsPerGrid, 25 * RenderTestHelpers::kPixelsPerGrid, QImage::Format_ARGB32_Premultiplied);
@@ -26,6 +26,7 @@ namespace BlockRenderTestHelpers
 		SheetRenderer renderer(project, root, root.sheets().front().id(), theme);
 		renderer.setFrame(frame);
 		renderer.setFlowVisible(frame != nullptr);
+		renderer.setSelection(selection);
 		QPainter painter(&image);
 		painter.scale(RenderTestHelpers::kPixelsPerGrid, RenderTestHelpers::kPixelsPerGrid);
 		renderer.paint(painter, QRectF(0, 0, 30, 25));
@@ -99,6 +100,7 @@ public:
 		ADD_TEST(TST_blockRender::thumbnailShowsPins);
 		ADD_TEST(TST_blockRender::deterministic);
 		ADD_TEST(TST_blockRender::portShowsPinName);
+		ADD_TEST(TST_blockRender::selectionBackdrop);
 	}
 
 private:
@@ -265,6 +267,38 @@ private:
 		TEST_ASSERT(renderRoot(f.project, theme) == renderRoot(f.project, theme));
 		const Definition& block = *f.project.definition(f.block);
 		TEST_ASSERT(renderThumbnail(block, QSize(48, 48), theme, "IEC", &f.project) == renderThumbnail(block, QSize(48, 48), theme, "IEC", &f.project));
+	}
+
+	// T-160: a selected block gets its backdrop 8 px (at 20 px per grid) left and right of its box, twice a label's
+	// margin, so the band round the filled body reads clearly; past that, and without the selection, paper.
+	TEST_FUNCTION(selectionBackdrop)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockInterfaceTestHelpers;
+		using namespace BlockRenderTestHelpers;
+
+		const BlockFixture f = blockFixture();
+		const Theme& theme = Theme::get(Theme::Kind::Light);
+		const Instance* placed = f.project.definition(f.project.root)->instance(f.placed);
+		TEST_ASSERT(placed != nullptr);
+		if (!placed)
+			return;
+		const QRectF box = instanceBounds(f.project, *placed);
+		const QImage plain = renderRoot(f.project, theme);
+		const QImage selected = renderRoot(f.project, theme, nullptr, { f.placed });
+		const double pixel = 1.0 / RenderTestHelpers::kPixelsPerGrid;
+		for (const double y : { box.top() + box.height() / 4, box.bottom() - box.height() / 4 })
+		{
+			// 6 px out: beyond the old 4 px margin, inside the new band.
+			for (const QPointF& at : { QPointF(box.right() + 6 * pixel, y), QPointF(box.left() - 6.5 * pixel, y) })
+			{
+				TEST_ASSERT(RenderTestHelpers::pixelAt(plain, at) == theme.bg);
+				TEST_ASSERT(RenderTestHelpers::pixelAt(selected, at) != theme.bg);
+			}
+			TEST_ASSERT(RenderTestHelpers::pixelAt(selected, box.right() + 10 * pixel, y) == theme.bg);
+			TEST_ASSERT(RenderTestHelpers::pixelAt(selected, box.left() - 10.5 * pixel, y) == theme.bg);
+		}
 	}
 
 	// A port's "{name}" text is the name of the block pin it makes: its own name, else the default IN1 / IO1.

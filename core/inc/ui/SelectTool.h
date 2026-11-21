@@ -9,6 +9,7 @@
 
 #include "render/HitTest.h"
 #include "ui/ActionHub.h"
+#include "ui/CrossReferenceNavigation.h"
 #include "ui/MoveMode.h"
 #include "ui/SheetTool.h"
 #include <QMetaObject>
@@ -62,9 +63,10 @@ namespace CircuitSimulator
 	//   block instance the view pushes into it instead (SheetView::openInstance, T-075): the block's definition,
 	//   shared by all its instances, is edited there.
 	// - double click on a label or a text graphic (T-113): the in-place editor opens over it (editText).
-	// - double click on a wire (T-129): edit.selectConnection on it; again on the selection that made: the whole net on
-	//   the sheet (the first click of the second double click shrinks the selection to one segment; the double click
-	//   puts the connection back first, so the command sees it unchanged).
+	// - double click on a wire (T-129): edit.selectConnection {connection: true} on it, the run up to junctions, pins
+	//   and labels; again on the selection that made: the whole net on the sheet (the first click of the second double
+	//   click shrinks the selection to one segment; the double click puts the connection back first, so the command
+	//   sees it unchanged). U selects the whole net at once (I-037).
 	// - double click on a cross-reference text (T-116; before the above): a contact mirror row, a follower's "/1.3" or
 	//   a page reference's partner text shows the place it names and selects the target (followCrossReference).
 	// - Ctrl+press (Ctrl alone) on a page reference label with a partner (T-156): the view goes to the next same-name
@@ -178,10 +180,11 @@ namespace CircuitSimulator
 		std::vector<QRectF> labelFrames(const SheetView& view) const;
 		// The page reference label with a partner under the mouse (T-156); 0 when none.
 		Id hoveredPageReference() const { return m_pageReference; }
-		// The page reference label with a partner at a viewport point of the shown sheet; 0 when none or simulating.
+		// The page reference label with a partner at a viewport point of the shown sheet (pageReferenceUnder); 0 when
+		// none or simulating.
 		Id pageReferenceAt(const SheetView& view, const QPointF& viewport) const;
-		// The jump of a Ctrl+click on the page reference `label` of the shown sheet (see the class comment). False when
-		// it has no partner.
+		// The jump of a Ctrl+click on the page reference `label` of the shown sheet (PageReferenceJumps, see the class
+		// comment). False when it has no partner.
 		bool followPageReference(SheetView& view, Id label);
 
 	private:
@@ -241,8 +244,7 @@ namespace CircuitSimulator
 		bool m_rightPress = false;	// the press was the right button: a rubber band or the menu (T-154)
 		bool m_ctrl = false;		// Ctrl held: the page reference cursor (T-156)
 		Id m_pageReference = 0;		// the page reference with a partner under the mouse
-		Id m_jumpFrom = 0;			// the page reference the last Ctrl+click jumped from, and the one it reached
-		Id m_jumpTo = 0;
+		PageReferenceJumps m_jumps;	// the Ctrl+click jumps (shared with the operate tool, T-158)
 		std::optional<InstanceLabel> m_hoverLabel;	// the movable text under the mouse (T-155)
 		std::vector<Id> m_beforePress;	// the selection before the last press (the second double click of a connection)
 		std::optional<WireVertexHit> m_hover;

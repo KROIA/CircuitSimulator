@@ -3060,7 +3060,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection</source>
+        <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4946,11 +4946,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Selects the wire segments connected to a wire up to junctions, pins and labels; again: the whole net on the sheet.</source>
+        <source>Selects the whole net of a wire on its sheet: every wire segment of it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Select Connection</source>
+        <source>Select Net</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
