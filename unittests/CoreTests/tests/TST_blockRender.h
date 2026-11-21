@@ -161,8 +161,9 @@ private:
 			// The leads from the pins (9, 12) and (17, 12) to the body.
 			TEST_ASSERT(pixelsOtherThan(image, QRectF(9.1, 11.8, 0.8, 0.4), theme.bg) > 10);
 			TEST_ASSERT(pixelsOtherThan(image, QRectF(16.1, 11.8, 0.8, 0.4), theme.bg) > 10);
-			// The title "Light" in the middle and the names START and LAMP inside the edges.
-			TEST_ASSERT(pixelsOtherThan(image, QRectF(12, 11.6, 2, 0.8), theme.fill) > 10);
+			// The title "Light" above the middle row, clear of the names START and LAMP inside the edges there (I-030).
+			TEST_ASSERT(pixelsOtherThan(image, QRectF(12, 11.1, 2, 0.5), theme.fill) > 10);
+			TEST_ASSERT(pixelsOtherThan(image, QRectF(12, 11.85, 2, 0.4), theme.fill) == 0);
 			TEST_ASSERT(pixelsOtherThan(image, QRectF(10.2, 11.7, 1.2, 0.6), theme.fill) > 5);
 			TEST_ASSERT(pixelsOtherThan(image, QRectF(14.6, 11.7, 1.2, 0.6), theme.fill) > 5);
 		}

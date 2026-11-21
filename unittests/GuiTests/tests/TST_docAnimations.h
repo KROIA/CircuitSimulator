@@ -379,6 +379,16 @@ namespace DocAnimationTestHelpers
 	{
 		tidyWindow(window);
 	}
+
+	// The largest y of a wire point on the first sheet of `block` (the bottom rail of a ladder).
+	inline double lowestWire(const Definition& block)
+	{
+		double lowest = -1e9;
+		for (const Wire& wire : block.sheets().front().wires())
+			for (const QPoint& point : wire.points)
+				lowest = std::max(lowest, double(point.y()));
+		return lowest;
+	}
 }
 
 class TST_docAnimations : public UnitTest::Test
@@ -554,7 +564,7 @@ private:
 	}
 
 	// bind: Q1 clicked, B, Shift+click on the holding contact, a click on the lamp contact; the mirror below Q1 lists
-	// both.
+	// both and is dragged down below the bottom rail, linked to the coil by a dashed line (T-152).
 	TEST_FUNCTION(bind)
 	{
 		DOC_ANIM_START;
@@ -568,7 +578,9 @@ private:
 		TEST_ASSERT(root != nullptr);
 		if (!root)
 			return;
-		const QRectF area = boundsOf(window, *root, { c.g1, c.s1, c.s2, c.q1, c.holding, c.lampContact, c.p1 }).adjusted(-2, -4, 3, 7);
+		// Room below the bottom rail for the moved mirror.
+		QRectF area = boundsOf(window, *root, { c.g1, c.s1, c.s2, c.q1, c.holding, c.lampContact, c.p1 }).adjusted(-2, -4, 3, 7);
+		area.setBottom(std::max(area.bottom(), lowestWire(*root) + 4.5));
 		showArea(view, area);
 		prepare(window);
 		Recorder recorder(window, QStringLiteral("bind"), gridCrop(window, view, area));
@@ -597,11 +609,36 @@ private:
 		TEST_ASSERT(dynamic_cast<SelectTool*>(&view.tool()) != nullptr);
 		TEST_ASSERT_M(BindToolTestHelpers::deviceOf(window, c.holding) == BindToolTestHelpers::deviceOf(window, c.q1), "the holding contact is bound");
 		TEST_ASSERT_M(BindToolTestHelpers::deviceOf(window, c.lampContact) == BindToolTestHelpers::deviceOf(window, c.q1), "the lamp contact is bound");
-		// The mirror below Q1, then nothing selected.
+		// The mirror below Q1 lists both; it sits on the coil's lead to the bottom rail.
 		recorder.moveTo(gridIn(window, view, QPointF(40, 36)), 8, movesOn(window, view));
-		recorder.frames(6);
+		recorder.frames(8);
+
+		// T-152: the mirror dragged down below the bottom rail (the lowest wire): a press on it selects Q1, the drag moves
+		// only the mirror, a dashed line links it to the coil.
+		const std::optional<InstanceLabel> mirror = LabelDragTestHelpers::labelOf(window, c.q1, QStringLiteral("xref"));
+		TEST_ASSERT(mirror && mirror->kind == InstanceLabel::Kind::ContactMirror);
+		if (!mirror)
+			return;
+		const Definition* bound = rootBlock(window);
+		TEST_ASSERT(bound != nullptr);
+		if (!bound)
+			return;
+		const double rail = lowestWire(*bound);
+		const double down = std::ceil((rail + 0.75 - mirror->box.top()) * 4) / 4;	// the label snaps in 0.25 grid steps
+		recorder.moveTo(gridIn(window, view, mirror->box.center()), 10, movesOn(window, view));
+		recorder.caption(QStringLiteral("Drag"), 22);
+		recorder.frames(3);
+		dragTo(recorder, window, view, gridIn(window, view, mirror->box.center() + QPointF(0, down)), 14);
+		recorder.frames(4);
+		const std::optional<InstanceLabel> moved = LabelDragTestHelpers::labelOf(window, c.q1, QStringLiteral("xref"));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ c.q1 });
+		TEST_ASSERT_M(moved && moved->box.top() > rail, "the mirror ends below the bottom rail");
+		if (moved)
+			TEST_MESSAGE(QStringLiteral("mirror top %1, rail %2").arg(moved->box.top()).arg(rail).toStdString());
+		recorder.moveTo(recorder.pointer() + QPoint(70, -10), 8, movesOn(window, view));
+		recorder.frames(18);
 		window.session().setSelection({});
-		recorder.frames(16);
+		recorder.frames(14);
 		DOC_ANIM_END(recorder);
 	}
 
@@ -714,9 +751,10 @@ private:
 	}
 
 	// blocks: the latch's pushbuttons S1 and S2 selected with a rubber band (a selection that splits no device: the
-	// lamp branch would split T1, which the command refuses; and none whose box holds parts left outside, which the new
-	// block would cover), Create Block from Selection from the context menu, a double click into the new block
-	// (breadcrumb), back through the breadcrumb, then Open in New Tab.
+	// lamp branch would split T1, which the command refuses with edit.deviceSplit), Create Block from Selection from the
+	// context menu (the block lands on a free place, clear of wires and parts, I-031), a double click into the new block
+	// (breadcrumb): the whole sheet first, its content centred above the title block (I-033), then zoomed to it; back
+	// through the breadcrumb, then Open in New Tab.
 	TEST_FUNCTION(blocks)
 	{
 		DOC_ANIM_START;
@@ -781,6 +819,8 @@ private:
 		const Id block = Id(created.data.toMap().value(QStringLiteral("instance")).toULongLong());
 		TEST_ASSERT(block != 0);
 		recorder.frames(8);
+		fitView(view);	// the block and its new wires all in view
+		recorder.frames(14);
 
 		// A double click into it: the breadcrumb.
 		const std::optional<QPointF> onBlock = view.viewportPosition(block);
@@ -800,7 +840,11 @@ private:
 		SheetView& inside = window.sheetView();
 		TEST_MESSAGE("breadcrumb: " + inside.breadcrumbText().toStdString());
 		TEST_ASSERT(!inside.breadcrumbText().isEmpty());
-		fitView(inside);
+		const SheetLayout page = sheetLayout(*inside.project(), inside.block(), inside.sheet());
+		TEST_ASSERT(page.hasPaper());
+		showArea(inside, page.paper);
+		recorder.frames(18);
+		fitView(inside);	// the content with the port names beside the ports (I-030)
 		recorder.frames(15);
 
 		// Back through the breadcrumb's first level.

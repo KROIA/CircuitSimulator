@@ -6,7 +6,9 @@
 // come back on dissolve; a label whose name a staying label uses becomes a port. I-023: a potential that would join a
 // net label of the parent is refused on dissolve, a lone unselected same-name label stays outside, a selection of
 // graphics alone is placed at their corner. I-024: a potential whose parent net label joins it through the ports
-// anyway is dissolved.
+// anyway is dissolved. I-033: the content sits in the middle of the new block's sheet, created in one undo step. I-031,
+// I-030: S1 and S2 of the latch become a block that covers no part and no wire, with its ports on the sides the wires
+// leave by, its title clear of the port names and each port's name clear of the port symbols inside.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -204,6 +206,8 @@ public:
 		ADD_TEST(TST_blockFromSelection::potentialMeetsJoinedNetLabel);
 		ADD_TEST(TST_blockFromSelection::loneLabelStaysOutside);
 		ADD_TEST(TST_blockFromSelection::graphicsOnlyPlacement);
+		ADD_TEST(TST_blockFromSelection::contentCentredOneStep);
+		ADD_TEST(TST_blockFromSelection::blockClearOfTheRest);
 	}
 
 private:
@@ -488,9 +492,18 @@ private:
 		if (!block)
 			return;
 
-		// Inside: the three labels where they were, the graphics in their order, both images.
+		// Inside: the three labels where they were relative to each other (the content is centred on the sheet, I-033),
+		// the graphics in their order, both images.
 		const Sheet& inside = block->sheets().front();
-		TEST_ASSERT_M((labelsOf(inside) == std::multiset<QString>{ "RAIL@30,4", "X@10,10", "IN@18,12" }), joined(labelsOf(inside)));
+		QPoint centring;
+		for (const Label& l : inside.labels())
+			if (l.name == "IN")
+				centring = l.position - QPoint(18, 12);
+		const auto shifted = [&centring](const char* name, int x, int y) {
+			return QStringLiteral("%1@%2,%3").arg(QLatin1String(name)).arg(x + centring.x()).arg(y + centring.y());
+		};
+		TEST_ASSERT_M((labelsOf(inside) == std::multiset<QString>{ shifted("RAIL", 30, 4), shifted("X", 10, 10), shifted("IN", 18, 12) }),
+					  joined(labelsOf(inside)));
 		TEST_COMPARE(inside.graphics().size(), std::size_t(3));
 		TEST_ASSERT(inside.graphics().size() == 3 && inside.graphics()[0].shape.type == SymbolShape::Type::Rect
 					&& inside.graphics()[1].shape.resource == "image1" && inside.graphics()[2].shape.resource == "pic");
@@ -782,7 +795,20 @@ private:
 		TEST_ASSERT(block != nullptr);
 		if (!block)
 			return;
-		TEST_ASSERT_M((labelsOf(block->sheets().front()) == std::multiset<QString>{ "Y@10,10" }), joined(labelsOf(block->sheets().front())));
+		// The label Y inside, shifted like the parts (the content is centred on the sheet, I-033).
+		const Sheet& inside = block->sheets().front();
+		TEST_ASSERT_M(inside.labels().size() == 1 && inside.labels().front().name == "Y", joined(labelsOf(inside)));
+		if (inside.labels().size() != 1)
+			return;
+		const QPoint centring = inside.labels().front().position - QPoint(10, 10);
+		std::set<QPoint, bool (*)(const QPoint&, const QPoint&)> placed([](const QPoint& a, const QPoint& b) {
+			return std::make_pair(a.x(), a.y()) < std::make_pair(b.x(), b.y());
+		});
+		for (const Instance& part : inside.instances())
+			placed.insert(part.position);
+		for (Id id : selection)
+			if (const Instance* part = latchRoot.instance(id))
+				TEST_ASSERT(placed.count(part->position + centring) == 1);
 		std::map<QString, QPoint> pinAt;
 		for (const PinDecl& pin : pinsOf(project, *block))
 			pinAt[pin.name] = root.instance(instance)->pinPosition(pin);
@@ -855,6 +881,155 @@ private:
 		TEST_ASSERT(bytesOf(session) == created);
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
 		TEST_ASSERT(bytesOf(session) == opened);
+	}
+
+	// I-033: the latch without its supply: the centre of the new block's content (its frame points) lies within one
+	// grid step of the centre of the A3 sheet's drawing area above the title block, on the grid, all of it inside. One
+	// undo step gives the bytes before back, redo the same bytes as the creation.
+	TEST_FUNCTION(contentCentredOneStep)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockFromSelectionTestHelpers;
+		using BlockCommandsTestHelpers::bytesOf;
+
+		ProjectSession session;
+		std::vector<Id> selection;
+		TEST_ASSERT(openLatch(session, selection));
+		const QByteArray opened = bytesOf(session);
+		const int steps = session.undoStack().count();
+		const CommandResult result = session.run(QStringLiteral("block.fromSelection"), { { "elements", idList(selection) }, { "name", "Latch" } });
+		TEST_ASSERT_M(result.ok, firstCode(result).toStdString());
+		if (!result.ok)
+			return;
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		const QByteArray created = bytesOf(session);
+		const Project& project = session.context().project;
+		const Definition* inner = project.definition(QUuid::fromString(result.data.toMap().value("definition").toString()));
+		TEST_ASSERT(inner && inner->sheets().size() == 1);
+		if (!inner || inner->sheets().empty())
+			return;
+		const Sheet& sheet = inner->sheets().front();
+		std::vector<Id> elements;
+		for (const Instance& instance : sheet.instances())
+			elements.push_back(instance.id());
+		for (const Wire& wire : sheet.wires())
+			elements.push_back(wire.id());
+		const std::optional<QRectF> box = framePointBounds(project, sheet, elements);
+		const SheetLayout layout = sheetLayout(sheet.format, project.settings.gridMm);
+		const std::optional<QRectF> area = areaAboveTitleBlock(layout);
+		TEST_ASSERT(box && area && layout.hasPaper());
+		if (!box || !area)
+			return;
+		TEST_MESSAGE(QStringLiteral("content centre %1,%2, area centre %3,%4")
+						 .arg(box->center().x()).arg(box->center().y()).arg(area->center().x()).arg(area->center().y()).toStdString());
+		TEST_ASSERT(std::abs(box->center().x() - area->center().x()) <= 1.0);
+		TEST_ASSERT(std::abs(box->center().y() - area->center().y()) <= 1.0);
+		TEST_ASSERT(area->contains(*box));
+		TEST_ASSERT(segmentForm(*inner));
+
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(bytesOf(session) == opened);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_ASSERT(bytesOf(session) == created);
+	}
+
+	// I-031, I-030: S1 and S2 of the latch (a selection one part wide; the holding contact sits beside S2) become block
+	// "Start/stop": its body overlaps no part that stays and none of their texts, no wire meets the body, the ports sit top (the
+	// rail), right (towards the holding contact) and bottom (the coil), no wire end is loose, and dissolving it gives
+	// the netlist back. The title of its symbol clears the port names; inside, each port's name clears every port.
+	TEST_FUNCTION(blockClearOfTheRest)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BlockFromSelectionTestHelpers;
+
+		ProjectSession session;
+		std::vector<Id> unused;
+		TEST_ASSERT(openLatch(session, unused));
+		const Netlist original = netlistOf(session.context().project, session.context().project.root);
+		const std::vector<Id> selection{ 4, 6, 25 };	// S1, S2 and the wire between them
+		const CommandResult result = session.run(QStringLiteral("block.fromSelection"), { { "elements", idList(selection) }, { "name", "Start/stop" } });
+		TEST_ASSERT_M(result.ok, firstCode(result).toStdString());
+		if (!result.ok)
+			return;
+		const Project& project = session.context().project;
+		const Definition& root = *project.definition(project.root);
+		const Id block = Id(result.data.toMap().value("instance").toULongLong());
+		const Instance* placed = root.instance(block);
+		const Definition* inner = project.definition(QUuid::fromString(result.data.toMap().value("definition").toString()));
+		TEST_ASSERT(placed && inner);
+		if (!placed || !inner)
+			return;
+		const QRectF body(QPointF(placed->position), QSizeF(blockSize(project, *inner)));
+		TEST_MESSAGE(QStringLiteral("block at %1,%2 size %3 x %4").arg(placed->position.x()).arg(placed->position.y()).arg(body.width()).arg(body.height()).toStdString());
+		for (const Instance& instance : root.sheets().front().instances())
+			if (instance.id() != block)
+				TEST_ASSERT_M(!instanceBounds(project, instance).intersects(body), std::to_string(instance.id()));
+		for (const InstanceLabel& text : instanceLabels(project, root, root.sheets().front().id()))
+			if (text.instance != block)
+				TEST_ASSERT_M(!text.box.intersects(body), std::to_string(text.instance) + " " + text.key.toStdString());
+		for (const Wire& wire : root.sheets().front().wires())
+			for (std::size_t k = 1; k < wire.points.size(); ++k)
+			{
+				const QRectF segment = QRectF(QPointF(wire.points[k - 1]), QPointF(wire.points[k])).normalized();
+				const bool meets = segment.right() >= body.left() && segment.left() <= body.right() && segment.bottom() >= body.top()
+					&& segment.top() <= body.bottom();
+				TEST_ASSERT_M(!meets, std::to_string(wire.id()));
+			}
+
+		// The ports' sides.
+		std::map<QString, PinSide> sides;
+		const std::map<Id, PinPlacement> placements = pinPlacements(project, *inner);
+		for (const PinDecl& pin : pinsOf(project, *inner))
+			sides[pin.name] = placements.at(pin.id()).side;
+		TEST_COMPARE(sides.size(), std::size_t(3));
+		int top = 0;
+		int right = 0;
+		int bottom = 0;
+		for (const auto& [name, side] : sides)
+		{
+			TEST_MESSAGE(name.toStdString() + " side " + std::to_string(int(side)));
+			top += side == PinSide::Top ? 1 : 0;
+			right += side == PinSide::Right ? 1 : 0;
+			bottom += side == PinSide::Bottom ? 1 : 0;
+		}
+		TEST_ASSERT(top == 1 && right == 1 && bottom == 1);
+
+		const CommandResult erc = session.run(QStringLiteral("erc.run"));
+		TEST_ASSERT(countCode(erc, "erc.danglingWireEnd") == 0);
+
+		// The symbol's title clears the port names.
+		const std::vector<std::pair<QString, QRectF>> texts = blockSymbolTexts(project, *inner);
+		TEST_COMPARE(texts.size(), std::size_t(4));
+		for (const auto& [text, box] : texts)
+			if (text == QLatin1String("Start/stop"))
+				for (const auto& [other, otherBox] : texts)
+					if (other != text)
+						TEST_ASSERT_M(!box.intersects(otherBox), other.toStdString());
+
+		// Inside: each port's name (the movable text "name") clears every port's drawing.
+		const Sheet& content = inner->sheets().front();
+		int names = 0;
+		for (const Instance& port : content.instances())
+		{
+			const Definition* definition = project.definition(port.definition);
+			if (!definition || definition->behaviour != Keys::kPort)
+				continue;
+			for (const InstanceLabel& label : instanceLabels(project, *inner, content.id(), QStringLiteral("IEC"), port.id()))
+			{
+				if (label.key != QLatin1String("name"))
+					continue;
+				++names;
+				for (const Instance& other : content.instances())
+					if (const Definition* d = project.definition(other.definition); d && d->behaviour == Keys::kPort)
+						TEST_ASSERT_M(!label.box.intersects(drawingBounds(project, other)), std::to_string(port.id()) + " / " + std::to_string(other.id()));
+			}
+		}
+		TEST_COMPARE(names, 3);
+
+		TEST_ASSERT(session.run(QStringLiteral("block.dissolve"), { { "instance", "A1" } }).ok);
+		TEST_ASSERT(netlistOf(session.context().project, session.context().project.root) == original);
 	}
 };
 

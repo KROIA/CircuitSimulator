@@ -9,6 +9,7 @@
 #include <QLineF>
 #include <QRectF>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace CircuitSimulator
@@ -37,9 +38,10 @@ namespace CircuitSimulator
 	// of its appearance instead: (0, 0) to blockSize() from its origin, rotated and mirrored with the instance (T-067).
 	CIRCUIT_SIMULATOR_API QRectF standInBox(const Project& project, const Instance& instance);
 
-	// The box around the content of a sheet: the stand-in boxes of its instances, the points of its wires, and the
-	// boxes of its labels and graphics (T-109); with `elements` not empty only those of them. Null when there is
-	// nothing (sheet view fit, copy as image, CLI bench).
+	// The box around the content of a sheet: the stand-in boxes of its instances and their texts as drawn
+	// (instanceLabels() in the project's symbol standard: a port's name beside its symbol, I-030), the points of its
+	// wires, and the boxes of its labels and graphics (T-109); with `elements` not empty only those of them. Null when
+	// there is nothing (sheet view fit, copy as image, CLI bench).
 	CIRCUIT_SIMULATOR_API QRectF contentBounds(const Project& project, const Definition& block, Id sheet, const std::vector<Id>& elements = {});
 
 	// The box of a label as drawn (T-109): its point, its line, flag or bar, and its text (measured in the schematic
@@ -63,6 +65,11 @@ namespace CircuitSimulator
 	// in `standard` (and IEC) or one that draws nothing, and for a block (its body).
 	CIRCUIT_SIMULATOR_API QRectF drawingBounds(const Project& project, const Instance& instance,
 											   const QString& standard = QStringLiteral("IEC"));
+	// The texts of the symbol a block without one of its own is drawn with (its appearance, T-067): the port names and
+	// the title in `language`, each with its box in symbol coordinates (origin = the body's top-left corner; I-030).
+	// Empty for a part.
+	CIRCUIT_SIMULATOR_API std::vector<std::pair<QString, QRectF>> blockSymbolTexts(const Project& project, const Definition& block,
+																				  const QString& language = QStringLiteral("en"));
 
 	// A movable text of a placed part (T-134, T-133, D-055) as drawn on the sheet. Each has a key in Instance::texts:
 	// a symbol text field its own key ("tag", "volt", ...), the tag of a symbol without a "{tag}" field "tag", a driver's

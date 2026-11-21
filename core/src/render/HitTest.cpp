@@ -176,6 +176,9 @@ namespace CircuitSimulator
 		for (const Instance& instance : shown->instances())
 			if (wanted(instance.id()))
 				bounds |= standInBox(project, instance);
+		for (const InstanceLabel& text : instanceLabels(project, block, sheet, project.settings.symbolStandard))
+			if (wanted(text.instance) && !text.box.isEmpty())
+				bounds |= text.box;
 		for (const Wire& wire : shown->wires())
 			if (wanted(wire.id()))
 				for (const QPoint& p : wire.points)
@@ -228,6 +231,18 @@ namespace CircuitSimulator
 		if (local.isNull())
 			return instanceBounds(project, instance, standard);
 		return QRectF(Geometry::toSheet(instance, local.topLeft()), Geometry::toSheet(instance, local.bottomRight())).normalized();
+	}
+
+	std::vector<std::pair<QString, QRectF>> blockSymbolTexts(const Project& project, const Definition& block, const QString& language)
+	{
+		std::vector<std::pair<QString, QRectF>> texts;
+		if (block.kind() != Definition::Kind::Block)
+			return texts;
+		const Symbol symbol = Painting::blockSymbol(block, pinsOf(project, block), blockSize(project, block), language);
+		for (const SymbolShape& shape : symbol.shapes)
+			if (shape.type == SymbolShape::Type::Text)
+				texts.push_back({ shape.text, shapeBounds(shape) });
+		return texts;
 	}
 
 	std::optional<CrossReferenceHit> crossReferenceAt(const Project& project, const Definition& block, Id sheet, const QPointF& point,

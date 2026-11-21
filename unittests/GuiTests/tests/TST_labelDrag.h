@@ -51,6 +51,7 @@ public:
 		ADD_TEST(TST_labelDrag::clickSelectsPartAndMoveKeepsOffset);
 		ADD_TEST(TST_labelDrag::resetFromContextMenu);
 		ADD_TEST(TST_labelDrag::selectedRelayLinksItsMirror);
+		ADD_TEST(TST_labelDrag::dragMirrorAndReset);
 	}
 
 private:
@@ -209,6 +210,54 @@ private:
 		const std::vector<LabelLink> links = labelLinks(*view.project(), *block, view.sheet(), view.selection());
 		TEST_COMPARE(links.size(), std::size_t(1));
 		TEST_ASSERT(!links.empty() && links.front().key == QStringLiteral("xref") && links.front().box == mirror->box);
+	}
+
+	// T-152: K1's contact mirror dragged 3 grid down (below the bottom rail): one edit.setInstanceText on "xref", K1
+	// stays and is selected, the link follows the moved mirror; Reset Label Position on it puts it back.
+	TEST_FUNCTION(dragMirrorAndReset)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		using namespace LabelDragTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		SelectTool* tool = selectTool(window);
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		TEST_ASSERT(tool && k1 != 0);
+		const std::optional<InstanceLabel> mirror = labelOf(window, k1, QStringLiteral("xref"));
+		TEST_ASSERT(mirror && mirror->kind == InstanceLabel::Kind::ContactMirror);
+		if (!tool || !mirror)
+			return;
+		const QPoint position = instancePosition(window, k1);
+		const QPointF from = view.toViewport(mirror->box.center());
+		dragWith(view, from, from + QPointF(0, 3) * view.pixelsPerGrid(), Qt::NoModifier);
+		TEST_COMPARE(window.session().undoStack().count(), 1);
+		TEST_COMPARE(window.session().undoStack().text(0), QString("edit.setInstanceText"));
+		TEST_ASSERT(offsetOf(window, k1, QStringLiteral("xref")) == QPointF(0, 3));
+		TEST_COMPARE(instancePosition(window, k1), position);
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+		const std::optional<InstanceLabel> moved = labelOf(window, k1, QStringLiteral("xref"));
+		TEST_ASSERT(moved && moved->box == mirror->box.translated(0, 3));
+		const Definition* block = root(window);
+		TEST_ASSERT(block != nullptr);
+		if (!moved || !block)
+			return;
+		const std::vector<LabelLink> links = labelLinks(*view.project(), *block, view.sheet(), view.selection());
+		TEST_ASSERT(links.size() == 1 && links.front().key == QStringLiteral("xref") && links.front().box == moved->box);
+
+		{
+			std::unique_ptr<QMenu> menu(tool->contextMenu(view, view.toViewport(moved->box.center())));
+			QAction* reset = menu->actions().isEmpty() ? nullptr : menu->actions().front();
+			TEST_ASSERT(reset && reset->objectName() == QStringLiteral("sheet.menu.resetLabel") && reset->isEnabled());
+			if (reset)
+				reset->trigger();
+		}
+		TEST_ASSERT(offsetOf(window, k1, QStringLiteral("xref")).isNull());
+		TEST_COMPARE(window.session().undoStack().count(), 2);
 	}
 };
 

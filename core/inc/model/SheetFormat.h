@@ -79,6 +79,9 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API std::optional<QRectF> drawingArea(const SheetLayout& layout);
 	// The same for sheet `sheet` of `block` with the project's gridMm (nullopt for a `none` sheet or no such sheet).
 	CIRCUIT_SIMULATOR_API std::optional<QRectF> drawingArea(const Project& project, const QUuid& block, Id sheet);
+	// The part of the drawing area above the title block (I-033): the frame's full width from its top down to the title
+	// block's top. nullopt for a `none` layout.
+	CIRCUIT_SIMULATOR_API std::optional<QRectF> areaAboveTitleBlock(const SheetLayout& layout);
 	// The grid point of `area` nearest to `point` (a point inside stays). Points are whole grid units, so the result is
 	// rounded inwards at a frame edge that is not on the grid.
 	CIRCUIT_SIMULATOR_API QPoint clampToArea(const QRectF& area, const QPoint& point);

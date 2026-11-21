@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cmath>
 #include <mutex>
+#include <optional>
 
 namespace CircuitSimulator
 {
@@ -701,6 +702,55 @@ namespace CircuitSimulator
 			}
 		}
 
+		namespace
+		{
+			// The height of a block title's centre (I-030): the middle of the body when the title clears the names of
+			// the pins there, else the height nearest to the middle where it clears the names of the left and right pins
+			// and stays between the names along the top and bottom edges; the middle when there is none.
+			double titleCentre(const std::vector<PinDecl>& pins, double w, double h, const QString& title)
+			{
+				constexpr double kGap = 0.05;	// the title clear of the names, not touching them
+				const double half = uprightTextBox(QPointF(), title, TextAnchor::Center, kLabelSize, QFont::Bold).height() / 2 + kGap;
+				std::vector<std::pair<double, double>> blocked;	// open ranges of centres where the title meets a side name
+				double top = 0;
+				double bottom = 0;
+				for (const PinDecl& pin : pins)
+				{
+					if (pin.name.isEmpty())
+						continue;
+					const double name = uprightTextBox(QPointF(), pin.name, TextAnchor::Center, kTerminalSize, QFont::Normal).height();
+					const double y = pin.position.y();
+					if (pin.position.x() < 0 || pin.position.x() > w)
+						blocked.push_back({ y - name / 2 - half, y + name / 2 + half });
+					else if (pin.position.y() < 0)
+						top = std::max(top, kNameInset + name);
+					else
+						bottom = std::max(bottom, kNameInset + name);
+				}
+				const double low = top + half;
+				const double high = h - bottom - half;
+				std::vector<double> candidates{ h / 2 };
+				for (const auto& [from, to] : blocked)
+				{
+					candidates.push_back(from);
+					candidates.push_back(to);
+				}
+				candidates.push_back(low);
+				candidates.push_back(high);
+				std::optional<double> best;
+				for (const double y : candidates)
+				{
+					if (y < low - 1e-9 || y > high + 1e-9)
+						continue;
+					if (std::any_of(blocked.begin(), blocked.end(), [y](const auto& range) { return y > range.first + 1e-9 && y < range.second - 1e-9; }))
+						continue;
+					if (!best || std::abs(y - h / 2) < std::abs(*best - h / 2) - 1e-9)
+						best = y;
+				}
+				return best.value_or(h / 2);
+			}
+		}
+
 		Symbol blockSymbol(const Definition& block, const std::vector<PinDecl>& pins, const QSize& size, const QString& language)
 		{
 			const double w = size.width();
@@ -757,7 +807,7 @@ namespace CircuitSimulator
 			if (title.isEmpty())
 				title = localized(block.name, language);
 			if (block.appearance.image.isEmpty())
-				symbol.shapes.push_back(textShape(title, QPointF(w / 2, h / 2), TextAnchor::Center, kLabelSize, true));
+				symbol.shapes.push_back(textShape(title, QPointF(w / 2, titleCentre(pins, w, h, title)), TextAnchor::Center, kLabelSize, true));
 			else
 				symbol.shapes.push_back(textShape(title, QPointF(w / 2, titleTop(topPins)), TextAnchor::Top, kLabelSize, true));
 

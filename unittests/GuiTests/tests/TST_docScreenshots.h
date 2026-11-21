@@ -1118,8 +1118,8 @@ private:
 		TEST_ASSERT(saveWindow(window, QStringLiteral("blocks-breadcrumb")));
 	}
 
-	// blocks-create-from-selection.png: the latch with the lamp branch (T1's contact, H1 and their wires) selected
-	// and the context menu with Create Block from Selection.
+	// blocks-create-from-selection.png: the latch with the start and stop buttons (S1, S2 and the wire between them)
+	// selected, as in the tutorial and the blocks video, and the context menu with Create Block from Selection on S2.
 	TEST_FUNCTION(blocksCreateFromSelection)
 	{
 		DOC_SHOT_START;
@@ -1130,14 +1130,14 @@ private:
 		SheetView& view = window.sheetView();
 		fitView(view);
 		const Definition* root = rootBlock(window);
-		const Id contact = tagged(window, QStringLiteral("T1"));
-		const Id lamp = tagged(window, QStringLiteral("H1"));
-		TEST_ASSERT(root && contact && lamp);
-		if (!root || !contact || !lamp)
+		const Id start = anyTagged(window, QStringLiteral("S1"));
+		const Id stop = anyTagged(window, QStringLiteral("S2"));
+		TEST_ASSERT(root && start && stop);
+		if (!root || !start || !stop)
 			return;
-		// The branch: the two parts and the wires between them (both ends on their pins or between them).
-		const QRectF branch = boundsOf(window, *root, { contact, lamp });
-		std::vector<Id> selection{ contact, lamp };
+		// The two buttons and the wires between them (both ends on their pins or between them).
+		const QRectF branch = boundsOf(window, *root, { start, stop });
+		std::vector<Id> selection{ start, stop };
 		for (const Sheet& sheet : root->sheets())
 			for (const Wire& wire : sheet.wires())
 			{
@@ -1150,7 +1150,7 @@ private:
 		window.session().setSelection(selection);
 		settle();
 		SelectTool* tool = dynamic_cast<SelectTool*>(&view.tool());
-		const std::optional<QPointF> at = view.viewportPosition(lamp);
+		const std::optional<QPointF> at = view.viewportPosition(stop);
 		TEST_ASSERT(tool && at);
 		if (!tool || !at)
 			return;

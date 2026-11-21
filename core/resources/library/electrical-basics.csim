@@ -671,6 +671,15 @@
                 "de": "Blöcke",
                 "en": "Blocks"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
+                        "en": "Port name beside the symbol instead of inside it, no longer covered."
+                    }
+                }
+            ],
             "description": {
                 "de": "Bidirektionaler Anschluss eines Blocks: wird ein Anschluss unten am Blocksymbol.",
                 "en": "Bidirectional connection of a block: becomes a pin at the bottom of the block symbol."
@@ -805,6 +814,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -827,7 +837,8 @@
                     ],
                     "texts": [
                         {
-                            "at": "0.5,0",
+                            "anchor": "left",
+                            "at": "2.25,0",
                             "key": "name",
                             "text": "{name}"
                         }
@@ -1708,6 +1719,15 @@
                 "de": "Blöcke",
                 "en": "Blocks"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
+                        "en": "Port name beside the symbol instead of inside it, no longer covered."
+                    }
+                }
+            ],
             "description": {
                 "de": "Ausgang eines Blocks: wird ein Anschluss rechts am Blocksymbol.",
                 "en": "Output of a block: becomes a pin on the right of the block symbol."
@@ -1842,6 +1862,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1864,7 +1885,8 @@
                     ],
                     "texts": [
                         {
-                            "at": "0.2,0",
+                            "anchor": "left",
+                            "at": "2.25,0",
                             "key": "name",
                             "text": "{name}"
                         }
@@ -2676,6 +2698,15 @@
                 "de": "Blöcke",
                 "en": "Blocks"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
+                        "en": "Port name beside the symbol instead of inside it, no longer covered."
+                    }
+                }
+            ],
             "description": {
                 "de": "Eingang eines Blocks: wird ein Anschluss links am Blocksymbol.",
                 "en": "Input of a block: becomes a pin on the left of the block symbol."
@@ -2810,6 +2841,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2832,7 +2864,8 @@
                     ],
                     "texts": [
                         {
-                            "at": "-0.6,0",
+                            "anchor": "right",
+                            "at": "-2.25,0",
                             "key": "name",
                             "text": "{name}"
                         }

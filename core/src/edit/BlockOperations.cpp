@@ -7,10 +7,12 @@
 #include "edit/BlockOperations.h"
 #include "edit/Operations.h"
 #include "model/Keys.h"
+#include "model/SheetFormat.h"
 #include "model/Wires.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -25,7 +27,15 @@ namespace CircuitSimulator
 	{
 		using Points = std::vector<QPoint>;
 
-		constexpr int kSearchRadius = 4;	// grid steps the search for a free position moves away from the first choice
+		constexpr int kSearchRadius = 4;	// grid steps the search for a position moves away from the first choice
+		constexpr int kFreeRadius = 12;		// the same for a free position (I-031)
+		constexpr int kFreeTries = 48;		// free positions tried at most before the plain search
+		constexpr double kClearance = 0.05;	// a route keeps out of a part's box shrunk by this
+		constexpr int kBodyMinSide = 4;		// a generated block's body: the smallest side (as the automatic layout)
+		constexpr int kBodyPitch = 2;		// grid steps between its pins
+		constexpr double kTitleGlyph = 0.35;	// grid steps per character of its bold title, an estimate
+		constexpr double kTitleMargin = 0.25;	// grid steps between the title and the body edge
+		constexpr double kBodyGap = 0.25;	// grid steps a free body keeps from parts and their texts
 
 		// p lies on the segment a-b (end points included), as in the model's connectivity (rule 1).
 		bool onSegment(const QPoint& p, const QPoint& a, const QPoint& b)
@@ -272,15 +282,17 @@ namespace CircuitSimulator
 			return points;
 		}
 
-		// Adds the first route from `from` to a point of `targets` that keeps the groups; the new wire gets `group`.
-		// Returns its id, 0 when none does.
+		// Adds the first route from `from` to a point of `targets` that keeps the groups and that `allowed` takes (when
+		// given); the new wire gets `group`. Returns its id, 0 when none does.
 		Id addRoute(const Project& project, Definition& block, Id sheet, Groups& groups, int group, const QPoint& from, const Points& targets,
-					const QPoint& leave)
+					const QPoint& leave, const std::function<bool(const Points&)>& allowed = {})
 		{
 			for (const QPoint& to : targets)
 			{
 				for (const Points& route : routes(from, to, leave))
 				{
+					if (allowed && !allowed(route))
+						continue;
 					Wire wire;
 					wire.points = route;
 					const Id id = block.addWire(sheet, wire);
@@ -530,11 +542,145 @@ namespace CircuitSimulator
 			std::vector<std::size_t> pieces;		// outer pieces (nets of the rest of the sheet) on it
 			Points points;							// where inner and outer items touch, sorted
 			PinSide side = PinSide::Left;
+			QPointF away;							// where the outer wires at the cut run to (sum of unit vectors)
 			double along = 0;						// centre of the cut along the side
 			QString name;
 			Id port = 0;							// port instance id in the new block
 			std::vector<Id> labels;					// labels going into the block whose name labels outside still use
 		};
+
+		// A point of a part's own frame on the sheet, as Instance::pinPosition turns and mirrors it.
+		QPointF toSheet(const Instance& instance, QPointF p)
+		{
+			if (instance.mirrored)
+				p.setX(-p.x());
+			for (int turns = ((instance.rotation / 90) % 4 + 4) % 4; turns > 0; --turns)
+				p = QPointF(-p.y(), p.x());
+			return p + QPointF(instance.position);
+		}
+
+		// The box of a part or block on the sheet (I-031): the bounds of its symbol in `standard` (else IEC), else a
+		// block's body, turned and mirrored with it, with its origin and pin points.
+		QRectF partBox(const Project& project, const Instance& instance, const QString& standard)
+		{
+			double left = instance.position.x();
+			double right = left;
+			double top = instance.position.y();
+			double bottom = top;
+			const auto unite = [&](const QPointF& p) {
+				left = std::min(left, p.x());
+				right = std::max(right, p.x());
+				top = std::min(top, p.y());
+				bottom = std::max(bottom, p.y());
+			};
+			if (const Definition* definition = project.definition(instance.definition))
+			{
+				QRectF local;
+				auto symbol = definition->symbols.find(standard);
+				if (symbol == definition->symbols.end())
+					symbol = definition->symbols.find(QStringLiteral("IEC"));
+				if (symbol != definition->symbols.end())
+					local = symbol->second.bounds;
+				else if (definition->kind() == Definition::Kind::Block)
+					local = QRectF(QPointF(0, 0), QSizeF(blockSize(project, *definition)));
+				if (!local.isNull())
+					for (const QPointF& corner : { local.topLeft(), local.topRight(), local.bottomLeft(), local.bottomRight() })
+						unite(toSheet(instance, corner));
+				for (const PinDecl& pin : pinsOf(project, *definition))
+					unite(QPointF(instance.pinPosition(pin)));
+			}
+			return QRectF(QPointF(left, top), QPointF(right, bottom));
+		}
+
+		// The segment a-b (by its box: wires are orthogonal) meets the closed rectangle `r`.
+		bool segmentMeets(const QPoint& a, const QPoint& b, const QRectF& r)
+		{
+			return std::max(a.x(), b.x()) >= r.left() && std::min(a.x(), b.x()) <= r.right() && std::max(a.y(), b.y()) >= r.top()
+				&& std::min(a.y(), b.y()) <= r.bottom();
+		}
+
+		bool wireMeets(const Points& points, const QRectF& r)
+		{
+			if (points.size() == 1)
+				return segmentMeets(points.front(), points.front(), r);
+			for (std::size_t k = 1; k < points.size(); ++k)
+				if (segmentMeets(points[k - 1], points[k], r))
+					return true;
+			return false;
+		}
+
+		// The segments of a wire's points (one point: a segment of length 0).
+		std::vector<std::pair<QPoint, QPoint>> segmentsOf(const Points& points)
+		{
+			std::vector<std::pair<QPoint, QPoint>> segments;
+			if (points.size() == 1)
+				segments.push_back({ points.front(), points.front() });
+			for (std::size_t k = 1; k < points.size(); ++k)
+				segments.push_back({ points[k - 1], points[k] });
+			return segments;
+		}
+
+		// The route meets the wire anywhere but at the route's end (where it joins its net): it would cross or run along
+		// it (I-031). Wires are orthogonal, so the common part of two segments' boxes is their common points.
+		bool routeCrosses(const Points& route, const Points& wire)
+		{
+			if (route.empty())
+				return false;
+			for (const auto& [a, b] : segmentsOf(route))
+				for (const auto& [c, d] : segmentsOf(wire))
+				{
+					const int left = std::max(std::min(a.x(), b.x()), std::min(c.x(), d.x()));
+					const int right = std::min(std::max(a.x(), b.x()), std::max(c.x(), d.x()));
+					const int top = std::max(std::min(a.y(), b.y()), std::min(c.y(), d.y()));
+					const int bottom = std::min(std::max(a.y(), b.y()), std::max(c.y(), d.y()));
+					if (left > right || top > bottom)
+						continue;
+					if (left == right && top == bottom && QPoint(left, top) == route.back())
+						continue;
+					return true;
+				}
+			return false;
+		}
+
+		// Moves the content of a new block's sheet so that the centre of its frame points (framePoints) sits at the
+		// centre of the drawing area above the title block, or of the whole drawing area when it does not fit there, on
+		// the grid (I-033). A sheet without paper stays as it is.
+		void centreOnSheet(const Project& project, Definition& block, Id sheet)
+		{
+			const Sheet& content = *std::as_const(block).sheet(sheet);
+			const SheetLayout layout = sheetLayout(content.format, project.settings.gridMm);
+			std::optional<QRectF> area = areaAboveTitleBlock(layout);
+			std::vector<Id> elements;
+			for (const Instance& instance : content.instances())
+				elements.push_back(instance.id());
+			for (const Wire& wire : content.wires())
+				elements.push_back(wire.id());
+			for (const Label& label : content.labels())
+				elements.push_back(label.id());
+			for (const Graphic& graphic : content.graphics())
+				elements.push_back(graphic.id());
+			const std::optional<QRectF> box = framePointBounds(project, content, elements);
+			if (!area || !box)
+				return;
+			if (box->height() > area->height())
+				area = drawingArea(layout);
+			const QPointF by = area->center() - box->center();
+			const QPoint offset(int(std::lround(by.x())), int(std::lround(by.y())));
+			if (offset.isNull())
+				return;
+			for (Id id : elements)
+			{
+				if (Instance* instance = block.instance(id))
+					instance->position += offset;
+				else if (Wire* wire = block.wire(id))
+					for (QPoint& point : wire->points)
+						point += offset;
+				else if (Label* label = block.label(id))
+					label->position += offset;
+				else if (Graphic* graphic = block.graphic(id))
+					shiftShape(graphic->shape, offset);
+			}
+		}
 
 		QString portNameOf(const QString& tag, const QString& pin)
 		{
@@ -546,7 +692,7 @@ namespace CircuitSimulator
 	}
 
 	Id createBlockFromSelection(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QString& name,
-								const std::vector<Project>& libraries)
+								const std::vector<Project>& libraries, const std::vector<QRectF>& keepClear)
 	{
 		const Project& project = transaction.project();
 		const Definition* source = project.definition(block);
@@ -728,7 +874,21 @@ namespace CircuitSimulator
 				for (const Item& item : insideItems)
 					touches(item, outside, mine);
 				if (!mine.empty() && outside.wire)
+				{
 					touchedOutside.insert(outside.wireId);
+					// The way the wire leaves the selection: towards its point farthest from where it touches.
+					for (const auto& [x, y] : mine)
+					{
+						const QPoint at(x, y);
+						const QPoint tip = *std::max_element(outside.wire->begin(), outside.wire->end(), [&at](const QPoint& a, const QPoint& b) {
+							return (a - at).manhattanLength() < (b - at).manhattanLength();
+						});
+						const QPointF d(tip - at);
+						const double length = std::hypot(d.x(), d.y());
+						if (length > 0)
+							cut.away += d / length;
+					}
+				}
 				found.insert(mine.begin(), mine.end());
 			}
 			for (const auto& [x, y] : found)
@@ -754,9 +914,27 @@ namespace CircuitSimulator
 			y /= double(cut.points.size());
 			const std::pair<double, PinSide> distances[] = { { y - box.top, PinSide::Top }, { box.bottom - y, PinSide::Bottom },
 															 { x - box.left, PinSide::Left }, { box.right - x, PinSide::Right } };
-			const auto nearest = std::min_element(std::begin(distances), std::end(distances),
-												  [](const auto& a, const auto& b) { return a.first < b.first; });
-			cut.side = nearest->second;
+			// The nearest side (top, bottom, left, right first); among equally near ones (a corner, a selection one part
+			// wide) the first the outer wires at the cut do not run back from, else the one they leave by most (I-031).
+			const double least = std::min_element(std::begin(distances), std::end(distances), [](const auto& a, const auto& b) { return a.first < b.first; })->first;
+			double best = -std::numeric_limits<double>::infinity();
+			for (const auto& [distance, side] : distances)
+			{
+				if (distance > least + 1e-9)
+					continue;
+				const QPoint out = outward(side);
+				const double score = out.x() * cut.away.x() + out.y() * cut.away.y();
+				if (score >= -1e-9)
+				{
+					cut.side = side;
+					break;
+				}
+				if (score > best + 1e-9)
+				{
+					best = score;
+					cut.side = side;
+				}
+			}
 			cut.along = cut.side == PinSide::Left || cut.side == PinSide::Right ? y : x;
 		}
 
@@ -940,6 +1118,17 @@ namespace CircuitSimulator
 				placement.offset = perSide[cut->side];
 				created.appearance.pins[cut->port] = placement;
 			}
+			// The body (I-030): one pitch taller than the automatic layout when a left or right pin would sit on its
+			// middle row, where the title goes, and wider when the title needs it (an estimate of its bold glyphs).
+			const int across = std::max(perSide[PinSide::Left], perSide[PinSide::Right]) / 2;
+			const int along = std::max(perSide[PinSide::Top], perSide[PinSide::Bottom]) / 2;
+			const int automaticHeight = std::max(kBodyMinSide, kBodyPitch * across + kBodyPitch);
+			const int automaticWidth = std::max(kBodyMinSide, kBodyPitch * along + kBodyPitch);
+			const bool pinOnMiddle = across > 0 && (automaticHeight / 2) % kBodyPitch == 0 && automaticHeight / 2 <= kBodyPitch * across;
+			const int titleWidth = int(std::ceil(kTitleGlyph * name.size() + 2 * kTitleMargin));
+			const QSize size(titleWidth > automaticWidth ? titleWidth + titleWidth % 2 : 0, pinOnMiddle ? automaticHeight + kBodyPitch : 0);
+			if (!size.isNull())
+				created.appearance.size = size;
 		}
 		trimLooseEnds(project, created, inside, copied);
 		if (!keepsGroups(project, created, inside, innerGroups, true))
@@ -958,6 +1147,7 @@ namespace CircuitSimulator
 			if (!keepsGroups(project, created, inside, innerGroups, true))
 				return giveUp({});
 		}
+		centreOnSheet(project, created, inside);	// I-033
 		normalizeWires(project, created, inside);	// segment form (T-129)
 		if (!transaction.addDefinition(created))
 			return giveUp({});
@@ -988,12 +1178,88 @@ namespace CircuitSimulator
 			if (!labels.count(label))
 				outerGroups.labels[label] = n;
 
-		for (const QPoint& shift : shifts(kSearchRadius))
+		// Where the block goes (I-031). First a free place: the body with its pins clear of the parts, their texts and
+		// the labels that stay, the body clear of every wire of the result, the routes to its pins clear of the body and of other parts
+		// (a route may end at a part's pin), all inside the drawing area; tried from the selection's top-left corner
+		// (so block.dissolve puts the content back where it was) outwards ring by ring, at most kFreeTries of them.
+		// Else, as before, any place near that corner where the pins and joining wires touch only their own net.
+		const QSize body = blockSize(project, placedBlock);
+		const Sheet& outer = *std::as_const(base).sheet(sheet);
+		std::vector<QRectF> partBoxes;
+		for (const Instance& instance : outer.instances())
+			partBoxes.push_back(partBox(project, instance, project.settings.symbolStandard));
+		const std::vector<QRectF>& textBoxes = keepClear;	// their tags, fields and cross-reference texts, as drawn
+		std::vector<const Points*> fixedWires;	// those that stay as they are
+		for (const Wire& wire : outer.wires())
+			if (!touchedOutside.count(wire.id()))
+				fixedWires.push_back(&wire.points);
+		const std::optional<QRectF> area = drawingArea(project, block, sheet);
+		const auto bodyAt = [&body](const QPoint& origin) { return QRectF(QPointF(origin), QSizeF(body)); };
+		// The interiors overlap; unlike QRectF::intersects, a box of no width (a pin's lead) counts. Touching does not.
+		const auto overlaps = [](const QRectF& a, const QRectF& b) {
+			return a.left() < b.right() && b.left() < a.right() && a.top() < b.bottom() && b.top() < a.bottom();
+		};
+		// The body with a gap around it, and the lead of each pin from the pin to the body edge.
+		const auto shapesAt = [&](const QPoint& origin) {
+			const QRectF bodyRect = bodyAt(origin);
+			std::vector<QRectF> shapes{ bodyRect.adjusted(-kBodyGap, -kBodyGap, kBodyGap, kBodyGap) };
+			Instance probe;
+			probe.definition = created.id();
+			probe.position = origin;
+			for (const PinDecl& pin : blockPins)
+			{
+				const QPointF at(probe.pinPosition(pin));
+				const QPointF edge(std::clamp(at.x(), bodyRect.left(), bodyRect.right()), std::clamp(at.y(), bodyRect.top(), bodyRect.bottom()));
+				shapes.push_back(QRectF(at, edge).normalized());
+			}
+			return shapes;
+		};
+		const auto isFree = [&](const QPoint& origin) {
+			const QRectF bodyRect = bodyAt(origin);
+			const std::vector<QRectF> shapes = shapesAt(origin);
+			const auto meets = [&](const QRectF& b) {
+				return std::any_of(shapes.begin(), shapes.end(), [&](const QRectF& s) { return overlaps(s, b); });
+			};
+			if (area && std::any_of(shapes.begin(), shapes.end(), [&](const QRectF& s) { return !area->contains(s.topLeft()) || !area->contains(s.bottomRight()); }))
+				return false;
+			if (std::any_of(partBoxes.begin(), partBoxes.end(), meets) || std::any_of(textBoxes.begin(), textBoxes.end(), meets))
+				return false;
+			if (std::any_of(outer.labels().begin(), outer.labels().end(), [&](const Label& l) { return meets(QRectF(QPointF(l.position), QSizeF())); }))
+				return false;
+			return std::none_of(fixedWires.begin(), fixedWires.end(), [&bodyRect](const Points* w) { return wireMeets(*w, bodyRect); });
+		};
+		std::vector<std::pair<QPoint, bool>> candidates;	// origin, free
+		for (const QPoint& shift : shifts(kFreeRadius))
 		{
+			if (int(candidates.size()) == kFreeTries)
+				break;
+			if (isFree(box.topLeft() + shift))
+				candidates.push_back({ box.topLeft() + shift, true });
+		}
+		for (const QPoint& shift : shifts(kSearchRadius))
+			candidates.push_back({ box.topLeft() + shift, false });
+
+		for (const auto& [origin, clear] : candidates)
+		{
+			const QRectF bodyRect = bodyAt(origin);
+			const auto allowed = [&, clear = clear](const Points& route) {
+				if (!clear)
+					return true;
+				if (area && std::any_of(route.begin(), route.end(), [&](const QPoint& p) { return !area->contains(QPointF(p)); }))
+					return false;
+				if (wireMeets(route, bodyRect))
+					return false;
+				if (std::any_of(fixedWires.begin(), fixedWires.end(), [&route](const Points* w) { return routeCrosses(route, *w); }))
+					return false;
+				for (const QRectF& b : partBoxes)
+					if (!b.contains(QPointF(route.back())) && wireMeets(route, b.adjusted(kClearance, kClearance, -kClearance, -kClearance)))
+						return false;
+				return true;
+			};
 			Definition scratch = base;
 			Instance placed;
 			placed.definition = created.id();
-			placed.position = box.topLeft() + shift;
+			placed.position = origin;
 			const Id x = scratch.addInstance(sheet, placed);
 			scratch.setDevice(x, scratch.addDevice(tag));
 			Groups groups = outerGroups;
@@ -1027,7 +1293,7 @@ namespace CircuitSimulator
 					Points targets = touchedLines.empty() ? Points() : targetsNear(from, {}, touchedLines);
 					const Points all = targetsNear(from, points, lines);
 					targets.insert(targets.end(), all.begin(), all.end());
-					if (addRoute(project, scratch, sheet, groups, cut->net, from, targets, outward(cut->side)) == 0)
+					if (addRoute(project, scratch, sheet, groups, cut->net, from, targets, outward(cut->side), allowed) == 0)
 					{
 						fits = false;
 						break;
@@ -1055,6 +1321,12 @@ namespace CircuitSimulator
 			trimLooseEnds(project, scratch, sheet, touchedOutside);
 			if (!keepsGroups(project, scratch, sheet, groups, true))
 				continue;
+			if (clear)
+			{
+				const std::vector<Wire>& result = std::as_const(scratch).sheet(sheet)->wires();
+				if (std::any_of(result.begin(), result.end(), [&bodyRect](const Wire& w) { return wireMeets(w.points, bodyRect); }))
+					continue;
+			}
 			normalizeWires(project, scratch, sheet);	// segment form (T-129)
 			*transaction.edit(block) = scratch;
 			return x;

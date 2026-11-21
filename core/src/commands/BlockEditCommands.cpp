@@ -2,6 +2,7 @@
 // @brief block.fromSelection and block.dissolve (T-076).
 #include "BlockEditCommands.h"
 #include "edit/BlockOperations.h"
+#include "render/HitTest.h"
 #include <QStringList>
 #include <algorithm>
 #include <optional>
@@ -142,9 +143,17 @@ namespace CircuitSimulator
 																					: freeBlockName(context.project);
 						 if (name.isEmpty() || name.contains(QLatin1Char('\n')))
 							 return badArgument(id, QStringLiteral("name"));
+						 // The texts of the parts that stay, as drawn: the block keeps clear of them (I-031).
+						 std::vector<QRectF> texts;
+						 const Definition* source = context.project.definition(context.block);
+						 const Sheet* sheet = source && !ids->empty() ? source->sheetOf(ids->front()) : nullptr;
+						 if (sheet)
+							 for (const InstanceLabel& text : instanceLabels(context.project, *source, sheet->id(), context.project.settings.symbolStandard))
+								 if (std::find(ids->begin(), ids->end(), text.instance) == ids->end())
+									 texts.push_back(text.box);
 						 Id created = 0;
 						 CommandResult result = commitEdit(context, id, [&](Transaction& t) -> std::optional<QVariant> {
-							 created = createBlockFromSelection(t, context.block, *ids, name, context.libraries);
+							 created = createBlockFromSelection(t, context.block, *ids, name, context.libraries, texts);
 							 if (created == 0)
 								 return std::nullopt;
 							 const Instance* instance = t.project().definition(context.block)->instance(created);

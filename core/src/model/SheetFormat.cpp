@@ -79,6 +79,15 @@ namespace CircuitSimulator
 		return drawingArea(sheetLayout(found->format, project.settings.gridMm));
 	}
 
+	std::optional<QRectF> areaAboveTitleBlock(const SheetLayout& layout)
+	{
+		if (!layout.hasPaper())
+			return std::nullopt;
+		QRectF area = layout.frame;
+		area.setBottom(std::max(area.top(), layout.titleBlock.top()));
+		return area;
+	}
+
 	QPoint clampToArea(const QRectF& area, const QPoint& point)
 	{
 		const int left = int(std::ceil(area.left()));

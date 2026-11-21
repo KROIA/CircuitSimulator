@@ -9,15 +9,26 @@
 #pragma once
 
 #include "edit/Transaction.h"
+#include <QRectF>
+#include <vector>
 
 namespace CircuitSimulator
 {
 	// Moves the selected instances, wires, labels and graphics of one sheet of `block` into a new block definition named
-	// `name` (English name; tag letter A, one sheet "Main"; the elements keep their sheet coordinates and get new ids,
-	// their devices keep their tags, graphics their drawing order) and places an instance of it at the top-left corner
-	// of the selection (graphics count only when nothing else is selected, I-023), bound to a new device A<n>. The image
-	// resources of the moved graphics are copied into the new block; one that nothing in `block` shows any more goes
-	// (dropUnusedResource).
+	// `name` (English name; tag letter A, one sheet "Main"; the elements get new ids and keep their places relative to
+	// each other, moved as one group so that their bounding box is centred, on the grid, in the inner sheet's drawing
+	// area above the title block, or in the whole drawing area when taller, I-033; their devices keep their tags,
+	// graphics their drawing order) and places an instance of it, bound to a new device A<n>. The instance goes at the
+	// top-left corner of the selection (graphics count only when nothing else is selected, I-023) when that is clear,
+	// else at the nearest clear grid position, ring by ring (I-031): clear means the body (with a gap of 1/4 grid) and
+	// its pin leads lie in the drawing area and meet no part, part text or label that stays, the body meets no wire
+	// that stays, and the joining wires stay in the drawing area, run through neither the body nor another part and
+	// cross no staying wire. When no clear position is near, the nets-only search of before picks the nearest
+	// position where pins and wires touch only their own nets. A cut's side is the side of the selection nearest to
+	// the cut; on a tie (a corner, a selection one part wide) the first of top, bottom, left, right the outer wires
+	// do not run back from. The body is one pitch taller when a left or right pin would sit on its middle row, and
+	// wider when the title needs it (I-030). The image resources of the moved graphics are copied into the new block;
+	// one that nothing in `block` shows any more goes (dropUnusedResource).
 	// A wire or label of the sheet that touches only selected elements (no pin outside) moves along with them; one that
 	// joins them by name only (a lone same-name label elsewhere on the sheet) stays and is cut by name (I-023).
 	// Each net the selection cuts (selected elements and an outer pin on it) gets one bidirectional Port inside, named
@@ -31,6 +42,8 @@ namespace CircuitSimulator
 	// a port (one per net, as for wires) named after that label, with its pin at the label's point, and outside a label
 	// of the same name and kind sits on the block pin, so every same-name label outside still joins the net.
 	// A Port part comes from the project (one whose direction is bidir first), else is embedded from `libraries`.
+	// `keepClear`: more boxes on the sheet a clear position stays out of, the texts of the parts that stay as drawn
+	// (block.fromSelection passes their instanceLabels(); text sizes are the render module's business).
 	// Returns the new instance id; its definition is the new block. Refused:
 	//   edit.noElements, edit.notMovable (id): as moveElements (a label of an unknown kind is not moved);
 	//   edit.multipleSheets (block id): the elements lie on more than one sheet;
@@ -39,7 +52,8 @@ namespace CircuitSimulator
 	//   edit.noPortDefinition: the selection cuts a net and neither the project nor a library has a Port part;
 	//   edit.noFreePlacement: no position near the selection where the pins and joining wires touch only their own net.
 	CIRCUIT_SIMULATOR_API Id createBlockFromSelection(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements,
-													  const QString& name, const std::vector<Project>& libraries = {});
+													  const QString& name, const std::vector<Project>& libraries = {},
+													  const std::vector<QRectF>& keepClear = {});
 
 	// Inlines the block instance `instance` of `block`: the content of its definition's sheet (instances, wires, labels
 	// and graphics), without the ports, comes in with new ids and its top-left corner (graphics count only for a

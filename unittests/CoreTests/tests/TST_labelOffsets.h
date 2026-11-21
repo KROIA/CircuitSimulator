@@ -60,6 +60,7 @@ public:
 	{
 		ADD_TEST(TST_labelOffsets::partFrame);
 		ADD_TEST(TST_labelOffsets::saveLoadAndOldFile);
+		ADD_TEST(TST_labelOffsets::mirrorSaveLoad);
 		ADD_TEST(TST_labelOffsets::undoAndTransforms);
 		ADD_TEST(TST_labelOffsets::copyPasteDuplicate);
 		ADD_TEST(TST_labelOffsets::libraryTagsClear);
@@ -128,6 +129,42 @@ private:
 
 		// Back to the default: the entry goes, the bytes are the old file's.
 		TEST_ASSERT(session.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(coil) }, { "key", "tag" }, { "x", 0 }, { "y", 0 } }).ok);
+		TEST_ASSERT(writeProject(session.context().project) == unmoved);
+	}
+
+	// T-152: the coil's contact mirror ("xref") moved below the bottom rail is written as "texts" and read back, drawn
+	// moved by the offset, one undo step; the reset (Reset Label Position runs the same command) gives the old bytes.
+	TEST_FUNCTION(mirrorSaveLoad)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LabelOffsetsTestHelpers;
+		using namespace SheetContentTestHelpers;
+
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
+		const Id coil = firstWithBehaviour(session, QStringLiteral("Coil"));
+		TEST_ASSERT(coil != 0);
+		const QByteArray unmoved = writeProject(session.context().project);
+		const std::optional<InstanceLabel> before = labelOf(session, coil, QStringLiteral("xref"));
+		TEST_ASSERT(before && before->kind == InstanceLabel::Kind::ContactMirror && before->offset.isNull());
+		if (!before)
+			return;
+		const int steps = session.undoStack().count();
+		TEST_ASSERT(session.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(coil) }, { "key", "xref" }, { "x", 0 }, { "y", 3.5 } }).ok);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		const QByteArray moved = writeProject(session.context().project);
+		TEST_ASSERT(moved.contains("\"xref\": {") && moved.contains("\"offset\": \"0,3.5\""));
+		Project loaded;
+		Diagnostic error;
+		TEST_ASSERT_M(readProject(moved, loaded, error), LibraryTestHelpers::describe(error));
+		const Instance* reloaded = loaded.definition(loaded.root) ? loaded.definition(loaded.root)->instance(coil) : nullptr;
+		TEST_ASSERT(reloaded && reloaded->texts.count(QStringLiteral("xref")) == 1 && reloaded->texts.at(QStringLiteral("xref")).offset == QPointF(0, 3.5));
+		TEST_ASSERT(writeProject(loaded) == moved);
+		const std::optional<InstanceLabel> after = labelOf(session, coil, QStringLiteral("xref"));
+		TEST_ASSERT(after && samePoint(after->box.topLeft() - before->box.topLeft(), QPointF(0, 3.5)));
+
+		TEST_ASSERT(session.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(coil) }, { "key", "xref" }, { "x", 0 }, { "y", 0 } }).ok);
 		TEST_ASSERT(writeProject(session.context().project) == unmoved);
 	}
 
