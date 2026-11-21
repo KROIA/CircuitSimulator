@@ -20,11 +20,15 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QKeySequenceEdit>
 #include <QScrollArea>
+#include <QStyle>
+#include <QStyleOptionFrame>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <set>
 
 namespace CircuitSimulator
@@ -35,6 +39,18 @@ namespace CircuitSimulator
 		const char* const kMouseCommandProperty = "mouseButtonCommand";
 		// On the data folder row's input widget (T-147).
 		const char* const kDataFolderProperty = "dataFolderInput";
+		// On a key row's input widget (T-153): its field keeps the grid's width after a reset.
+		const char* const kKeyFieldProperty = "keyFieldInput";
+
+		// A line edit's own width around `text` pixels of text: frame, the text margins and the cursor.
+		int lineEditWidth(const QWidget& field, int text)
+		{
+			QStyleOptionFrame option;
+			option.initFrom(&field);
+			option.lineWidth = field.style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &option, &field);
+			constexpr int kTextMargins = 2 * 2 + 1;	// QLineEdit's horizontal margin on both sides, the cursor
+			return field.style()->sizeFromContents(QStyle::CT_LineEdit, &option, QSize(text + kTextMargins, field.fontMetrics().height()), &field).width();
+		}
 
 		// The severity text of settings.erc and project.setSettings.
 		QString ercSeverityName(ErcSeverity severity)
@@ -89,7 +105,64 @@ namespace CircuitSimulator
 			else if (captureEvent(watched, event))
 				return true;
 		}
+		if (watched->property(kKeyFieldProperty).isValid() && event->type() == QEvent::ChildPolished)
+			sizeKeyField(static_cast<QWidget*>(watched));	// a reset replaced the field
 		return QDialog::eventFilter(watched, event);
+	}
+
+	int SettingsDialog::keyFieldWidth(const QWidget& field)
+	{
+		return lineEditWidth(field, field.fontMetrics().horizontalAdvance(QString::fromLatin1(kKeyFieldSample)));
+	}
+
+	int SettingsDialog::mouseFieldWidth(const QWidget& field)
+	{
+		int widest = 0;
+		for (const Qt::MouseButton button : { Qt::BackButton, Qt::ForwardButton, Qt::ExtraButton24 })
+			widest = std::max(widest, field.fontMetrics().horizontalAdvance(AppSettingsStore::mouseButtonName(button)));
+		return lineEditWidth(field, widest) + field.fontMetrics().height() + 4;	// the clear button
+	}
+
+	void SettingsDialog::makeKeyRow(QWidget* row, QWidget* input)
+	{
+		QHBoxLayout* layout = qobject_cast<QHBoxLayout*>(row->layout());
+		QLabel* label = row->findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
+		if (!layout || !label || input->property(kKeyFieldProperty).isValid())
+			return;
+		input->setProperty(kKeyFieldProperty, true);
+		input->installEventFilter(this);
+		input->setSizePolicy(QSizePolicy::Fixed, input->sizePolicy().verticalPolicy());
+		sizeKeyField(input);
+		label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+		layout->addStretch(1);	// spare width to the right of the reset button
+		m_keyLabels.emplace_back(label);
+		const int width = label->sizeHint().width();
+		if (width > m_keyLabelWidth)
+		{
+			m_keyLabelWidth = width;
+			for (const QPointer<QLabel>& other : m_keyLabels)
+				if (other)
+					other->setMinimumWidth(width);
+		}
+		else
+			label->setMinimumWidth(m_keyLabelWidth);
+	}
+
+	void SettingsDialog::sizeKeyField(QWidget* input)
+	{
+		if (QKeySequenceEdit* keys = input->findChild<QKeySequenceEdit*>())
+		{
+			keys->setFixedWidth(keyFieldWidth(*keys));
+			const auto showAll = [keys]() { keys->setToolTip(keys->keySequence().toString(QKeySequence::NativeText)); };
+			showAll();
+			if (!keys->property(kKeyFieldProperty).isValid())
+			{
+				keys->setProperty(kKeyFieldProperty, true);
+				connect(keys, &QKeySequenceEdit::keySequenceChanged, keys, showAll);
+			}
+		}
+		else if (QLineEdit* field = input->findChild<QLineEdit*>(QString(), Qt::FindDirectChildrenOnly))
+			field->setFixedWidth(mouseFieldWidth(*field));
 	}
 
 	void SettingsDialog::watchRow(QObject* row)
@@ -100,13 +173,18 @@ namespace CircuitSimulator
 			makeDataFolderRow(setting);
 			return;
 		}
-		const QString command = setting ? AppSettingsStore::instance().mouseButtonCommand(setting->getSetting()) : QString();
-		AppSettings::UI::DynamicInputWidget* input = command.isEmpty() ? nullptr : setting->findChild<AppSettings::UI::DynamicInputWidget*>();
+		AppSettings::UI::DynamicInputWidget* input = setting ? setting->findChild<AppSettings::UI::DynamicInputWidget*>() : nullptr;
 		if (!input)
 			return;
-		input->setProperty(kMouseCommandProperty, command);
-		input->installEventFilter(this);
-		makeCaptureField(input->findChild<QLineEdit*>(), command);
+		const QString command = AppSettingsStore::instance().mouseButtonCommand(setting->getSetting());
+		if (!command.isEmpty())
+		{
+			input->setProperty(kMouseCommandProperty, command);
+			input->installEventFilter(this);
+			makeCaptureField(input->findChild<QLineEdit*>(), command);
+		}
+		if (!command.isEmpty() || input->findChild<QKeySequenceEdit*>())
+			makeKeyRow(setting, input);	// T-153
 	}
 
 	void SettingsDialog::makeDataFolderRow(QWidget* row)
@@ -154,7 +232,7 @@ namespace CircuitSimulator
 			return;
 		field->setProperty(kMouseCommandProperty, command);
 		field->setObjectName(QStringLiteral("settings.mouseButton.") + command);
-		field->setPlaceholderText(tr("Click here, then press a mouse button"));
+		field->setPlaceholderText(tr("None"));	// T-153: the field is narrow; the tooltip says how
 		field->setToolTip(tr("Click into the field and press the mouse button, for example a side button of the mouse. "
 							 "The clear button or Delete removes it."));
 		field->setClearButtonEnabled(true);

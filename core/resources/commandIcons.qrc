@@ -70,6 +70,11 @@
         <file>icons/commands/view.closeTab.svg</file>
         <file>icons/commands/view.panel.library.svg</file>
         <file>icons/commands/view.panel.messages.svg</file>
+        <file>icons/commands/view.panel.pages.svg</file>
+        <file>icons/commands/view.previousPage.svg</file>
+        <file>icons/commands/view.nextPage.svg</file>
+        <file>icons/commands/view.firstPage.svg</file>
+        <file>icons/commands/view.lastPage.svg</file>
         <file>icons/commands/view.panel.project.svg</file>
         <file>icons/commands/view.panel.properties.svg</file>
         <file>icons/commands/view.toggleFlow.svg</file>

@@ -999,6 +999,10 @@
         <translation>Meldungen</translation>
     </message>
     <message>
+        <source>Pages</source>
+        <translation>Seiten</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 fehlgeschlagen</translation>
     </message>
@@ -1829,6 +1833,60 @@
     <message>
         <source>Page %1 of %2</source>
         <translation>Seite %1 von %2</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PagesPanel</name>
+    <message>
+        <source>No.</source>
+        <translation>Nr.</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Seite</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Art</translation>
+    </message>
+    <message>
+        <source>%1 (%2/%3)</source>
+        <translation>%1 (%2/%3)</translation>
+    </message>
+    <message>
+        <source>Report</source>
+        <translation>Bericht</translation>
+    </message>
+    <message>
+        <source>Sheet %1</source>
+        <translation>Blatt %1</translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation>Blatt</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2: %3 (%4)</source>
+        <translation>Seite %1 von %2: %3 (%4)</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Seite %1 von %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s)</source>
+        <translation>
+            <numerusform>%n Seite</numerusform>
+            <numerusform>%n Seiten</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -3045,8 +3103,8 @@
         <translation>Der Ordner Ihrer Projekte: Die Dialoge Öffnen und Speichern beginnen dort, solange keine Projektdatei geöffnet ist, und Datei &gt; Beispiel öffnen listet die Projekte in seinem Unterordner Examples. Leer: der grau angezeigte Standard. Eine Änderung verschiebt keine Dateien.</translation>
     </message>
     <message>
-        <source>Click here, then press a mouse button</source>
-        <translation>Hier klicken, dann eine Maustaste drücken</translation>
+        <source>None</source>
+        <translation>Keine</translation>
     </message>
     <message>
         <source>Click into the field and press the mouse button, for example a side button of the mouse. The clear button or Delete removes it.</source>
@@ -4428,6 +4486,14 @@
         <translation>Nächster Bereich</translation>
     </message>
     <message>
+        <source>Pages</source>
+        <translation>Seiten</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Pages panel, the list of the document&apos;s pages; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt das Seiten-Panel, die Liste der Seiten des Dokuments; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
         <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
         <translation>Öffnet den Block einer Blockinstanz in einem eigenen Tab oder zeigt den Tab, der diesen Block bereits zeigt.</translation>
     </message>
@@ -4558,6 +4624,38 @@
     <message>
         <source>About</source>
         <translation>Über</translation>
+    </message>
+    <message>
+        <source>Previous Page</source>
+        <translation>Vorherige Seite</translation>
+    </message>
+    <message>
+        <source>Shows the page before the shown one in the document: a sheet, or a page of the BOM or wire list.</source>
+        <translation>Zeigt die Seite vor der angezeigten im Dokument: ein Blatt oder eine Seite der Stückliste oder Verbindungsliste.</translation>
+    </message>
+    <message>
+        <source>Next Page</source>
+        <translation>Nächste Seite</translation>
+    </message>
+    <message>
+        <source>Shows the page after the shown one in the document: a sheet, or a page of the BOM or wire list.</source>
+        <translation>Zeigt die Seite nach der angezeigten im Dokument: ein Blatt oder eine Seite der Stückliste oder Verbindungsliste.</translation>
+    </message>
+    <message>
+        <source>First Page</source>
+        <translation>Erste Seite</translation>
+    </message>
+    <message>
+        <source>Shows the first page of the document.</source>
+        <translation>Zeigt die erste Seite des Dokuments.</translation>
+    </message>
+    <message>
+        <source>Last Page</source>
+        <translation>Letzte Seite</translation>
+    </message>
+    <message>
+        <source>Shows the last page of the document.</source>
+        <translation>Zeigt die letzte Seite des Dokuments.</translation>
     </message>
     <message>
         <source>Shows or hides the current-flow dots while simulating</source>

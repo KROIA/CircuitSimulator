@@ -18,6 +18,7 @@
 #include "ui/MessagesPanel.h"
 #include "ui/MouseNavigation.h"
 #include "ui/OutputTools.h"
+#include "ui/PagesPanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/RenumberDialog.h"
@@ -260,6 +261,19 @@ namespace CircuitSimulator
 		};
 		reportUnreadable(m_library->unreadable());	// the load while the browser was made
 		connect(m_library, &ComponentBrowser::librariesUnreadable, this, reportUnreadable);
+		// Pages (T-157): the document's pages, docked below the component browser. Split before the Project panel
+		// joins the browser as a tab: a split of a tabbed dock would add the Pages panel as a further tab.
+		QDockWidget* pagesDock = new QDockWidget(tr("Pages"), this);
+		pagesDock->setObjectName(QStringLiteral("dock.pages"));
+		m_pages = new PagesPanel(*m_hub, pagesDock);
+		m_pages->setOpener([this](int index) { return showDocumentPage(index); });
+		pagesDock->setWidget(m_pages);
+		addDockWidget(Qt::LeftDockWidgetArea, pagesDock);
+		splitDockWidget(libraryDock, pagesDock, Qt::Vertical);
+		pagesDock->hide();	// like the other panels at start; the default layout shows it
+		m_panels.emplace(QStringLiteral("pages"), pagesDock);
+		addPanelCommand("pages", QT_TRANSLATE_NOOP("Commands", "Pages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Pages panel, the list of the document's pages; without `visible` it toggles."));
+		connect(m_pages, &PagesPanel::refreshed, this, &MainWindow::followPages, Qt::QueuedConnection);
 		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the component browser (T-074)
 		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
 		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
@@ -440,6 +454,7 @@ namespace CircuitSimulator
 						 activateView(*view);
 						 return success();
 					 });
+		addPageCommands();	// T-157
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
 		addSheetViewCommands(registry, [this]() { return m_view; });
 		InsertTools::addCommands(registry, [this]() { return m_view; }, [this]() { return m_insertTools.get(); });	// T-113
@@ -819,6 +834,16 @@ namespace CircuitSimulator
 
 		// Shortcuts work while the ribbon tab of a button is hidden or another one is current.
 		addActions(m_hub->actions());
+		// Home and End (T-157) only where they cannot mean anything else: sheet views, the report view, the Pages panel.
+		for (const char* id : { "view.firstPage", "view.lastPage" })
+			if (QAction* action = m_hub->action(QString::fromLatin1(id)))
+			{
+				removeAction(action);
+				action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+				m_pages->addAction(action);
+				for (SheetView* view : m_views)
+					view->addAction(action);
+			}
 		if (!m_session->context().libraries.empty())
 			m_partActions = PlaceTool::createPartActions(*m_hub, m_session->context().libraries.front(), this);
 		for (const PlaceTool::PartAction& part : m_partActions)
@@ -907,7 +932,8 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Zoom"), view), { "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut" });
 		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
 		addButtons(new RibbonButtonGroup(tr("Window"), view), { "view.split", "view.splitDown", "view.closeTab" });
-		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages" });
+		addButtons(new RibbonButtonGroup(tr("Pages"), view), { "view.previousPage", "view.nextPage" });	// T-157
+		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
 		RibbonButtonGroup* run = new RibbonButtonGroup(tr("Run"), m_simulationTab);
@@ -1007,6 +1033,7 @@ namespace CircuitSimulator
 		const AppSettingsStore& settings = AppSettingsStore::instance();
 		if (!settings.windowGeometry().isEmpty())
 			restoreGeometry(settings.windowGeometry());
+		m_panels.at(QStringLiteral("pages"))->show();	// T-157: a layout saved before the panel existed keeps it shown
 		if (settings.windowState().isEmpty() || !restoreState(settings.windowState()))
 			applyDefaultLayout();
 		m_library->setCollapsedSections(settings.componentBrowserCollapsed());
@@ -1017,10 +1044,33 @@ namespace CircuitSimulator
 	{
 		// The component browser shows, in front of the Project panel tabbed with it, 3 readable tiles wide. The
 		// Properties panel stays hidden; its size hint gives its width when it first shows.
+		// The Pages panel (T-157) below it, about a quarter of the height.
 		QDockWidget* library = m_panels.at(QStringLiteral("library"));
 		library->show();
 		library->raise();
+		m_panels.at(QStringLiteral("pages"))->show();
+		// Sized before the window shows, the split column of the two docks collapses; so the sizes follow the show.
+		m_defaultSizesPending = !isVisible();
+		if (!m_defaultSizesPending)
+			applyDefaultSizes();
+	}
+
+	void MainWindow::applyDefaultSizes()
+	{
+		QDockWidget* library = m_panels.at(QStringLiteral("library"));
+		QDockWidget* pages = m_panels.at(QStringLiteral("pages"));
+		resizeDocks({ pages }, { std::max(height() / 4, pages->minimumSizeHint().height()) }, Qt::Vertical);
 		resizeDocks({ library }, { library->sizeHint().width() }, Qt::Horizontal);
+	}
+
+	void MainWindow::showEvent(QShowEvent* event)
+	{
+		QMainWindow::showEvent(event);
+		if (m_defaultSizesPending)
+		{
+			m_defaultSizesPending = false;
+			applyDefaultSizes();
+		}
 	}
 
 	void MainWindow::closeEvent(QCloseEvent* event)
@@ -1036,8 +1086,8 @@ namespace CircuitSimulator
 
 	std::vector<QWidget*> MainWindow::panes() const
 	{
-		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_view, m_panels.at(QStringLiteral("properties")),
-				 m_panels.at(QStringLiteral("messages")) };
+		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_panels.at(QStringLiteral("pages")), m_view,
+				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("messages")) };
 	}
 
 	QWidget* MainWindow::paneOf(const QWidget* widget) const
@@ -1208,6 +1258,7 @@ namespace CircuitSimulator
 	void MainWindow::setActivePage(QWidget* page)
 	{
 		m_activePage = page;
+		updateShownPage();	// T-157
 		if (!m_propertiesStack || !m_symbolEditors)
 			return;	// still building the window
 		// A symbol editor shows its pages while it is open; any other page (and a closing editor) the PropertiesPanel.
@@ -1274,7 +1325,12 @@ namespace CircuitSimulator
 		connect(view, &SheetView::locationMoved, this, [this]() {	// pushed into or out of a block (T-070)
 			updateTabs();
 			updateBlockTab();
+			updateShownPage();	// T-157
 		});
+		if (m_hub)	// Home and End (T-157)
+			for (const char* id : { "view.firstPage", "view.lastPage" })
+				if (QAction* action = m_hub->action(QString::fromLatin1(id)))
+					view->addAction(action);
 		connect(view, &SheetView::openRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });	// T-085
 		// Tab reuse (T-145): in edit mode a double click, view.down or a breadcrumb click shows the tab that shows the
 		// place already instead of moving this view; while simulating each view moves itself (its instance's state).
@@ -1440,6 +1496,8 @@ namespace CircuitSimulator
 			if (!m_symbolEditors->confirmClose(editor) || !alive)	// T-144: Save / Discard / Cancel
 				return;
 		}
+		if (page == m_reportView)
+			m_reportView = nullptr;
 		m_symbolEditors->forget(page);
 		m_centre->removePage(page);
 		page->deleteLater();
@@ -1523,6 +1581,8 @@ namespace CircuitSimulator
 	{
 		saveTabs();	// of the project before
 		closeAppearanceEditors(true);
+		if (m_reportView)
+			closePage(m_reportView);	// T-157
 		m_symbolEditors->closeAll();
 		const CommandContext& context = m_session->context();
 		m_tabsProject = context.project.id;
@@ -1582,5 +1642,151 @@ namespace CircuitSimulator
 		}
 		if (current && current != m_view)
 			activateView(*current);
+	}
+
+	void MainWindow::addPageCommands()
+	{
+		// English source texts; the action hub translates titles and descriptions (context "Commands").
+		struct PageCommand
+		{
+			const char* id;
+			const char* title;
+			const char* description;
+			QKeySequence key;
+			int step;
+		};
+		const PageCommand commands[] = {
+			{ "view.previousPage", QT_TRANSLATE_NOOP("Commands", "Previous Page"),
+			  QT_TRANSLATE_NOOP("Commands", "Shows the page before the shown one in the document: a sheet, or a page of the BOM or wire list."),
+			  QKeySequence(Qt::CTRL | Qt::Key_PageUp), -1 },
+			{ "view.nextPage", QT_TRANSLATE_NOOP("Commands", "Next Page"),
+			  QT_TRANSLATE_NOOP("Commands", "Shows the page after the shown one in the document: a sheet, or a page of the BOM or wire list."),
+			  QKeySequence(Qt::CTRL | Qt::Key_PageDown), 1 },
+			{ "view.firstPage", QT_TRANSLATE_NOOP("Commands", "First Page"), QT_TRANSLATE_NOOP("Commands", "Shows the first page of the document."),
+			  QKeySequence(Qt::Key_Home), -2 },
+			{ "view.lastPage", QT_TRANSLATE_NOOP("Commands", "Last Page"), QT_TRANSLATE_NOOP("Commands", "Shows the last page of the document."),
+			  QKeySequence(Qt::Key_End), 2 },
+		};
+		for (const PageCommand& command : commands)
+		{
+			const int step = command.step;
+			m_session->registry().add({ QString::fromLatin1(command.id), QString::fromLatin1(command.description), {}, CommandFlag::EditMode | CommandFlag::SimulationMode,
+										QString::fromLatin1(command.title), command.key, iconPath(command.id) },
+									  [this, step](const CommandContext&) { return pageTarget(step) >= 0; },
+									  [this, step](CommandContext&, const QVariantMap&) {
+										  const int target = pageTarget(step);
+										  if (target >= 0)
+											  showDocumentPage(target);
+										  return success();
+									  });
+		}
+	}
+
+	ReportPageView* MainWindow::reportView() const
+	{
+		return m_reportView;
+	}
+
+	int MainWindow::pageTarget(int step)
+	{
+		const int count = m_pages ? m_pages->pageCount() : 0;
+		if (count == 0)
+			return -1;
+		const int current = m_pages->currentIndex();
+		int target = 0;
+		if (step == -2)
+			target = 0;
+		else if (step == 2)
+			target = count - 1;
+		else if (current < 0)
+			target = step > 0 ? 0 : count - 1;	// no page shown: Next starts at the first, Previous at the last
+		else
+			target = current + step;
+		return target < 0 || target >= count || target == current ? -1 : target;
+	}
+
+	bool MainWindow::showDocumentPage(int index)
+	{
+		if (!m_pages || index < 0 || index >= m_pages->pageCount())
+			return false;
+		const int count = m_pages->pageCount();
+		const DocumentPage page = m_pages->pages()[std::size_t(index)];
+		// A row chosen in the Pages panel keeps the focus there, so the keyboard can walk on.
+		QPointer<QWidget> focus = QApplication::focusWidget();
+		const bool keepFocus = focus && m_pages->isAncestorOf(focus);
+		if (page.report)
+		{
+			if (!m_reportView)
+			{
+				m_reportView = new ReportPageView(*m_session, m_centre);
+				m_reportView->addActions({ m_hub->action(QStringLiteral("view.firstPage")), m_hub->action(QStringLiteral("view.lastPage")) });
+				connect(m_reportView, &ReportPageView::pageStep, this, [this](int step) {
+					const int target = pageTarget(step);
+					if (target >= 0)
+						showDocumentPage(target);
+				});
+				addCentreTab(m_reportView, m_pages->title(index));
+			}
+			m_reportView->setPage(page, index + 1, count);
+			m_centre->setTitle(m_reportView, m_pages->title(index));
+			m_centre->showPage(m_reportView);
+			setActivePage(m_reportView);
+			m_reportView->setFocus(Qt::OtherFocusReason);
+		}
+		else
+		{
+			// The view that shows the sheet already, else the current sheet view moves there (one history step).
+			SheetView* view = viewShowing(nullptr, page.block, page.sheet, {}, false);
+			if (!view)
+			{
+				view = m_view;
+				view->setLocation(page.block, page.sheet, true);
+				m_session->setLocation(page.block, page.sheet, view->instancePath());	// the current view's location
+				updateTabs();
+			}
+			activateView(*view);
+		}
+		updateShownPage();
+		if (keepFocus && focus)
+			focus->setFocus(Qt::OtherFocusReason);
+		return true;
+	}
+
+	void MainWindow::updateShownPage()
+	{
+		if (!m_pages)
+			return;
+		PagesPanel::Shown shown;
+		if (m_reportView && m_activePage == m_reportView)
+		{
+			shown.report = m_reportView->reportName();
+			shown.reportPage = m_reportView->page().reportPage;
+		}
+		else if (SheetView* view = qobject_cast<SheetView*>(m_activePage.data()))
+		{
+			shown.block = view->block();
+			shown.sheet = view->sheet();
+		}
+		m_pages->setShown(shown);
+	}
+
+	void MainWindow::followPages()
+	{
+		// The report view shows its page as rebuilt (renamed sheets, another page count); a page that went closes it.
+		if (m_reportView)
+		{
+			PagesPanel::Shown shown;
+			shown.report = m_reportView->reportName();
+			shown.reportPage = m_reportView->page().reportPage;
+			const int index = m_pages->indexOf(shown);
+			if (index < 0)
+				closePage(m_reportView);
+			else
+			{
+				m_reportView->setPage(m_pages->pages()[std::size_t(index)], index + 1, m_pages->pageCount());
+				m_centre->setTitle(m_reportView, m_pages->title(index));
+			}
+		}
+		updateShownPage();
 	}
 }

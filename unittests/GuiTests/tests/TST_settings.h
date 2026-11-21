@@ -1,7 +1,8 @@
 // @file TST_settings.h
 // @brief Application and project settings (T-052): rebinding edit.rotate to Ctrl+R in the settings dialog works at
 // once, a clashing shortcut is refused, reset, and the project settings dialog changes simulationStepMs as one undo
-// step. Dialogs answered with onNextWindow; the settings folder is the temporary one of GuiTests/main.cpp.
+// step. The shortcut rows are a grid of equal, narrow key fields (T-153). Dialogs answered with onNextWindow; the
+// settings folder is the temporary one of GuiTests/main.cpp.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -21,6 +22,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTreeWidget>
+#include <set>
 
 namespace SettingsTestHelpers
 {
@@ -40,6 +42,39 @@ namespace SettingsTestHelpers
 			if (text->text() == label && text->isVisible() && text->parentWidget())
 				return text->parentWidget()->findChild<QKeySequenceEdit*>();
 		return nullptr;
+	}
+
+	// T-153: the shown key fields of the dialog are a grid: at least `minimum` of them, all keyFieldWidth() wide, within
+	// six to ten characters of a key combination plus the frame, all starting at the same x, and their labels too.
+	// Empty when so, else what is wrong.
+	inline QString keyGridProblem(QWidget* dialog, int minimum)
+	{
+		std::set<int> widths;
+		std::set<int> lefts;
+		std::set<int> labelLefts;
+		int shown = 0;
+		for (QKeySequenceEdit* edit : dialog->findChildren<QKeySequenceEdit*>())
+		{
+			if (!edit->isVisible())
+				continue;
+			++shown;
+			widths.insert(edit->width());
+			lefts.insert(edit->mapTo(dialog, QPoint(0, 0)).x());
+			const QFontMetrics metrics = edit->fontMetrics();
+			if (edit->width() != SettingsDialog::keyFieldWidth(*edit) || edit->width() < metrics.horizontalAdvance(QStringLiteral("Ctrl+F"))
+				|| edit->width() > metrics.horizontalAdvance(QStringLiteral("Ctrl+Shift")) + 40)
+				return QStringLiteral("field width %1").arg(edit->width());
+			QWidget* row = edit->parentWidget();
+			while (row && !row->findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly))
+				row = row->parentWidget();
+			if (QLabel* label = row ? row->findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly) : nullptr)
+				labelLefts.insert(label->mapTo(dialog, QPoint(0, 0)).x());
+		}
+		if (shown < minimum)
+			return QStringLiteral("%1 key fields shown").arg(shown);
+		if (widths.size() != 1 || lefts.size() != 1 || labelLefts.size() != 1)
+			return QStringLiteral("%1 widths, %2 field columns, %3 label columns").arg(widths.size()).arg(lefts.size()).arg(labelLefts.size());
+		return QString();
 	}
 
 	inline QPushButton* button(QWidget* dialog, const char* name)
@@ -79,6 +114,7 @@ public:
 		ADD_TEST(TST_settings::rebindRotateAppliesAtOnce);
 		ADD_TEST(TST_settings::clashingShortcutRefused);
 		ADD_TEST(TST_settings::projectSettingsUndoable);
+		ADD_TEST(TST_settings::keyFieldsShareWidth);
 	}
 
 private:
@@ -228,6 +264,47 @@ private:
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
 		TEST_COMPARE(stepOf(window), before);
 		TEST_ASSERT(window.session().isClean());
+	}
+
+	// T-153: on the Shortcuts and the Part shortcuts page the key fields share one narrow width (about seven characters
+	// of a key combination) and one column; a wider dialog and a reset of the group keep the grid.
+	TEST_FUNCTION(keyFieldsShareWidth)
+	{
+		TEST_START;
+		using namespace SettingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		QStringList problems;
+		bool checked = false;
+		UnitTest::Gui::onNextWindow("settingsDialog", [&](QWidget* dialog) {
+			for (const QString group : { QStringLiteral("Shortcuts"), QStringLiteral("Part shortcuts") })
+			{
+				if (!showGroup(dialog, group))
+				{
+					problems << group + QStringLiteral(": not shown");
+					continue;
+				}
+				QApplication::processEvents();
+				const QString shown = keyGridProblem(dialog, 5);
+				dialog->resize(dialog->width() + 240, dialog->height());
+				QApplication::processEvents();
+				const QString wider = keyGridProblem(dialog, 5);
+				UnitTest::Gui::click(button(dialog, "resetGroup_pushButton"));	// shows the defaults; nothing saved
+				QApplication::processEvents();
+				const QString reset = keyGridProblem(dialog, 5);
+				for (const QString& problem : { shown, wider, reset })
+					if (!problem.isEmpty())
+						problems << group + QStringLiteral(": ") + problem;
+			}
+			checked = true;
+			UnitTest::Gui::click(button(dialog, "cancel_pushButton"));
+			closeIfOpen(dialog);
+		});
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("dialog.settings"))));
+		TEST_ASSERT(checked);
+		TEST_ASSERT_M(problems.isEmpty(), problems.join(QStringLiteral("; ")).toStdString());
 	}
 };
 

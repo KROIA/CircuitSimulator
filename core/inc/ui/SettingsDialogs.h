@@ -7,6 +7,7 @@
 #include "commands/ProjectSession.h"
 #include "model/Project.h"
 #include <QDialog>
+#include <QPointer>
 #include <QVariantMap>
 #include <functional>
 #include <utility>
@@ -36,13 +37,25 @@ namespace CircuitSimulator
 	// it; other keys and pasting do nothing.
 	// Group General (T-147): the data folder field "settings.dataFolder" (empty = the default, shown as its placeholder;
 	// AppFolders::userDataDirectory) with a Browse button "settings.dataFolder.browse".
+	// Key rows (T-153): the rows with a key field (Navigation, Shortcuts, Part shortcuts) and the mouse-button rows form
+	// a grid: the labels share one left-aligned column as wide as the widest of these labels, every key field is
+	// keyFieldWidth() wide (the mouse-button fields mouseFieldWidth()), followed by its clear and reset buttons; spare
+	// width goes to the right end of the row, so the columns stay put when the dialog is resized. A key field shows its
+	// whole key combination as tooltip. A reset row keeps its width.
 	class CIRCUIT_SIMULATOR_API SettingsDialog : public QDialog
 	{
 		Q_OBJECT
 	public:
+		// The sample a key field is wide enough for: about seven characters of a typical key combination.
+		static constexpr const char* kKeyFieldSample = "Ctrl+Sh";
+
 		explicit SettingsDialog(QWidget* parent = nullptr);
 
 		AppSettings::UI::UI_AppSettingsEditor& editor() const { return *m_editor; }
+		// The width of a key field: kKeyFieldSample in `field`'s font, plus the line edit's frame and margins.
+		static int keyFieldWidth(const QWidget& field);
+		// The width of a mouse-button capture field: the longest readable button name plus frame and clear button.
+		static int mouseFieldWidth(const QWidget& field);
 
 	protected:
 		// The editor hides itself after Save or Cancel: the dialog closes with it.
@@ -57,9 +70,15 @@ namespace CircuitSimulator
 		void makeDataFolderRow(QWidget* row);
 		void makeDataFolderField(QObject* field);
 		bool captureEvent(QObject* field, QEvent* event);
+		// Key rows (T-153): the row joins the grid (label column, fixed field width, spare width at the end).
+		void makeKeyRow(QWidget* row, QWidget* input);
+		// The key field (or capture field) inside `input` gets its fixed width, also after a reset replaced it.
+		void sizeKeyField(QWidget* input);
 
 		AppSettings::UI::UI_AppSettingsEditor* m_editor = nullptr;
 		QWidget* m_rows = nullptr;	// the editor's scroll area content: the rows of the shown group
+		std::vector<QPointer<QLabel>> m_keyLabels;	// the labels of the key rows: one column
+		int m_keyLabelWidth = 0;
 	};
 
 	// The project settings (A16) in a modal dialog "projectSettingsDialog", two tabs in "projectSettings.tabs":

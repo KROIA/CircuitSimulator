@@ -70,6 +70,7 @@
 #include "tests/TST_pageFrameGui.h"
 #include "tests/TST_netHighlight.h"
 #include "tests/TST_tabReuse.h"
+#include "tests/TST_pagesPanel.h"
 #include "tests/TST_symbolEditorDock.h"
 #include "tests/TST_labelDrag.h"
 #include "tests/TST_openExample.h"

@@ -32,6 +32,7 @@
 #include "ui/MoveMode.h"
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
+#include "ui/PagesPanel.h"
 #include "ui/ProjectNavigator.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"

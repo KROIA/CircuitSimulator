@@ -138,6 +138,9 @@ private:
 			TEST_ASSERT(library && library->isVisible());
 			TEST_ASSERT(UnitTest::Gui::find<QDockWidget>("dock.project")->isHidden());
 			TEST_ASSERT(UnitTest::Gui::find<QDockWidget>("dock.properties")->isHidden());
+			QDockWidget* pages = UnitTest::Gui::find<QDockWidget>("dock.pages");	// T-157: below the browser, no tab
+			TEST_ASSERT(pages && pages->isVisible() && window.tabifiedDockWidgets(pages).isEmpty());
+			TEST_ASSERT(pages && library && pages->geometry().top() > library->geometry().bottom());
 			TEST_ASSERT(window.componentBrowser().columns() >= 3);
 			TEST_ASSERT_M(threeReadableColumns(window.componentBrowser()), language.toStdString());
 			AppSettingsStore::instance().setWindowLayout({}, {});	// as if the window had not saved one

@@ -40,8 +40,10 @@ namespace CircuitSimulator
 	class FocusFrame;
 	class ComponentBrowser;
 	class MessagesPanel;
+	class PagesPanel;
 	class ProjectNavigator;
 	class PropertiesPanel;
+	class ReportPageView;
 	class SheetFormatBox;
 	class SheetView;
 	class SimulationControls;
@@ -142,6 +144,15 @@ namespace CircuitSimulator
 	// Find (T-087): view.find (Ctrl+F; Home tab, group "Find") opens the FindBar "findBar" above the sheet tabs; its
 	// jumps go through showLocation, a refused one (locked block) through the same path as a refused view.open, and
 	// closing it gives the focus back to the current view.
+	// Pages (T-157): the Pages panel "dock.pages" (PagesPanel; view.panel.pages, View tab group Panels) lists the
+	// document's pages; it is docked on the left below the component browser and shows in the default layout and in a
+	// layout saved before it existed. showDocumentPage() opens a page: a sheet in the view that shows it already, else
+	// in the current sheet view (its history gets a step; fitted), a report page in the one report view "reportView"
+	// (ReportPageView, a centre tab titled like the page's row). The panel's row follows the active centre tab.
+	// view.previousPage (Ctrl+Page Up), view.nextPage (Ctrl+Page Down), view.firstPage (Home) and view.lastPage (End)
+	// open the page before, after, the first and the last (View tab group Pages: Previous and Next); each is disabled
+	// where it would not move. Home and End work only with the focus in a sheet view, the report view or the Pages
+	// panel (plain Page Up and Page Down stay view.up and view.down; in the report view they page).
 	class CIRCUIT_SIMULATOR_API MainWindow : public QMainWindow
 	{
 		Q_OBJECT
@@ -202,6 +213,11 @@ namespace CircuitSimulator
 		// Opens (or raises) the appearance editor of the block `definition`; null for no block or the root.
 		AppearanceEditor* openAppearanceEditor(const QUuid& definition);
 		ProjectNavigator& projectNavigator() { return *m_navigator; }
+		// The Pages panel and the report view (T-157); null while no report page was opened.
+		PagesPanel& pagesPanel() { return *m_pages; }
+		ReportPageView* reportView() const;
+		// Opens page `index` (0-based) of the document (PagesPanel::pages()), see above; false for no such page.
+		bool showDocumentPage(int index);
 		FindBar& findBar() { return *m_findBar; }
 		// The symbol editor tabs (T-118).
 		SymbolEditors& symbolEditors() { return *m_symbolEditors; }
@@ -218,13 +234,16 @@ namespace CircuitSimulator
 
 	protected:
 		void closeEvent(QCloseEvent* event) override;
+		void showEvent(QShowEvent* event) override;
 		bool focusNextPrevChild(bool next) override;
 
 	private:
 		void addWindowCommands();
 		void addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area);
-		// The panels without a saved layout (restoreLayout).
+		// The panels without a saved layout (restoreLayout); the dock sizes once the window is laid out
+		// (applyDefaultSizes, from showEvent when it is still hidden).
 		void applyDefaultLayout();
+		void applyDefaultSizes();
 		// view.panel.<name> {visible?} for the dock m_panels[name].
 		void addPanelCommand(const char* name, const char* title, const char* description);
 		// Blocks (T-077): the name dialog's handlers, the Block tab's visibility, the editor tabs.
@@ -267,6 +286,12 @@ namespace CircuitSimulator
 		void focusPanel(int step);
 		void giveFocus(QWidget* widget, Qt::FocusReason reason);
 		void updateFocusFrame();
+		// Pages (T-157): the panel's row follows the active centre tab; the report view follows a rebuild of the pages.
+		void updateShownPage();
+		void followPages();
+		// The page view.previousPage, view.nextPage, view.firstPage or view.lastPage (`step` -1, 1, -2, 2) opens; -1 none.
+		int pageTarget(int step);
+		void addPageCommands();
 
 		ProjectSession* m_session = nullptr;
 		ActionHub* m_hub = nullptr;
@@ -294,6 +319,8 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
 		RibbonWidget::RibbonTab* m_blockTab = nullptr;
 		ProjectNavigator* m_navigator = nullptr;
+		PagesPanel* m_pages = nullptr;
+		QPointer<ReportPageView> m_reportView;
 		FindBar* m_findBar = nullptr;
 		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
@@ -301,6 +328,7 @@ namespace CircuitSimulator
 		StatusBar* m_status = nullptr;
 		AppTheme* m_theme = nullptr;
 		bool m_saveLayout = false;
+		bool m_defaultSizesPending = false;
 		SimulationControls* m_simulation = nullptr;
 		ComponentBrowser* m_library = nullptr;
 		SheetFormatBox* m_sheetFormat = nullptr;
