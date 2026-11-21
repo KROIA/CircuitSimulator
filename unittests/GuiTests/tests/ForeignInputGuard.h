@@ -1,6 +1,7 @@
 // @file ForeignInputGuard.h
 // @brief GuiTests helper (T-098, I-020): keeps the real mouse, keyboard and window activation out of a test that drives
-// its widgets with synthetic events; shows a test window and waits until the platform has exposed it.
+// its widgets with synthetic events; shows a test window and waits until the platform has exposed it; tool tips
+// without the system's effect (I-036).
 #pragma once
 
 #include <QApplication>
@@ -120,4 +121,30 @@ namespace ForeignInputGuardTestHelpers
 			return window.windowHandle() && window.windowHandle()->isExposed();
 		}, timeoutMs);
 	}
+
+	// While it lives, QToolTip shows a tip at once (I-036). Qt takes the tool tip effect from the Windows settings: with
+	// "slide" on, QToolTip::showText rolls the tip in on a timer and its QTipLabel is hidden until the roll ends, so a
+	// test that only processes events never sees it. The previous effect settings are restored.
+	class InstantToolTips
+	{
+	public:
+		InstantToolTips()
+			: m_fade(QApplication::isEffectEnabled(Qt::UI_FadeTooltip))
+			, m_animate(QApplication::isEffectEnabled(Qt::UI_AnimateTooltip))
+		{
+			QApplication::setEffectEnabled(Qt::UI_FadeTooltip, false);
+			QApplication::setEffectEnabled(Qt::UI_AnimateTooltip, false);
+		}
+		~InstantToolTips()
+		{
+			QApplication::setEffectEnabled(Qt::UI_FadeTooltip, m_fade);
+			QApplication::setEffectEnabled(Qt::UI_AnimateTooltip, m_animate);
+		}
+		InstantToolTips(const InstantToolTips&) = delete;
+		InstantToolTips& operator=(const InstantToolTips&) = delete;
+
+	private:
+		bool m_fade;
+		bool m_animate;
+	};
 }

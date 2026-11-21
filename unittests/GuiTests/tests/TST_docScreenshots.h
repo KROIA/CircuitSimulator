@@ -233,13 +233,14 @@ namespace DocScreenshotTestHelpers
 		return window.findChild<QDockWidget*>(QStringLiteral("dock.") + name);
 	}
 
-	// Shows the panels `names` ("library", "project", "properties", "messages"), hides the others; the component
-	// browser in front of the Project panel unless `projectInFront`. Widths: the browser 300, the Properties panel 420;
-	// the Messages panel 150 high.
+	// Shows the panels `names` ("library", "project", "pages", "properties", "messages"), hides the others; the
+	// component browser in front of the Project panel unless `projectInFront`. Widths: the browser 300, the Properties
+	// panel 420; the Pages panel 180 high (below the browser, T-157), the Messages panel 150 high.
 	inline bool showPanels(MainWindow& window, const QStringList& names, bool projectInFront = false)
 	{
 		bool ok = true;
-		for (const QString& name : { QStringLiteral("library"), QStringLiteral("project"), QStringLiteral("properties"), QStringLiteral("messages") })
+		for (const QString& name : { QStringLiteral("library"), QStringLiteral("project"), QStringLiteral("pages"), QStringLiteral("properties"),
+									 QStringLiteral("messages") })
 			ok = window.actionHub().run(QStringLiteral("view.panel.") + name, { { "visible", names.contains(name) } }).ok && ok;
 		settle();
 		if (QDockWidget* front = dock(window, projectInFront ? QStringLiteral("project") : QStringLiteral("library")); front && front->isVisible())
@@ -254,6 +255,8 @@ namespace DocScreenshotTestHelpers
 			}
 		if (!docks.isEmpty())
 			window.resizeDocks(docks, widths, Qt::Horizontal);
+		if (QDockWidget* pages = dock(window, QStringLiteral("pages")); pages && pages->isVisible())
+			window.resizeDocks({ pages }, { 180 }, Qt::Vertical);
 		if (QDockWidget* messages = dock(window, QStringLiteral("messages")); messages && messages->isVisible())
 			window.resizeDocks({ messages }, { 150 }, Qt::Vertical);
 		settle();
@@ -564,7 +567,7 @@ private:
 		MainWindow window;
 		TEST_ASSERT(showWindow(window));
 		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
-		TEST_ASSERT(showPanels(window, { "library", "project", "properties", "messages" }));
+		TEST_ASSERT(showPanels(window, { "library", "project", "pages", "properties", "messages" }));
 		SheetView& view = window.sheetView();
 		fitView(view);
 		const Id k1 = tagged(window, QStringLiteral("K1"), true);
@@ -764,6 +767,7 @@ private:
 	TEST_FUNCTION(simulationProbe)
 	{
 		DOC_SHOT_START;
+		const ForeignInputGuardTestHelpers::InstantToolTips instant;	// shown at once and whole, whatever the system's tool tip effect (I-036)
 		MainWindow window;
 		TEST_ASSERT(showWindow(window));
 		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
