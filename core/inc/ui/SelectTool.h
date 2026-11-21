@@ -3,7 +3,8 @@
 // Click selects, Ctrl+click adds or removes, Shift+drag selects an area, a drag on a part or wire moves the selection
 // (one edit.move on release; Alt: detached, T-129), a drag on a wire end moves that point (one edit.moveWireVertex,
 // T-093), a double click on a wire or U selects its connection (T-129), a drag on empty space pans; the right button
-// opens the context menu.
+// opens the context menu; a right-button drag selects an area (T-154); Ctrl+click on a page reference goes to its
+// counterpart (T-156).
 #pragma once
 
 #include "render/HitTest.h"
@@ -13,6 +14,7 @@
 #include <QMetaObject>
 #include <QPoint>
 #include <QPointF>
+#include <QRectF>
 #include <QStringList>
 #include <functional>
 #include <memory>
@@ -65,7 +67,19 @@ namespace CircuitSimulator
 	//   puts the connection back first, so the command sees it unchanged).
 	// - double click on a cross-reference text (T-116; before the above): a contact mirror row, a follower's "/1.3" or
 	//   a page reference's partner text shows the place it names and selects the target (followCrossReference).
-	// Right button: the context menu (contextMenu). On a part's text it is the part's menu with "Reset Label Position"
+	// - Ctrl+press (Ctrl alone) on a page reference label with a partner (T-156): the view goes to the next same-name
+	//   page reference (CrossReferences::nextPageReference: on the label jumped from last, the partner after the one
+	//   reached then, so several partners cycle; else the first after the label in sheet, x, y order) the way a
+	//   cross-reference text does (followCrossReference: another sheet is one step of the view's history, so view.back
+	//   returns; the target is brought into view and becomes the selection). The selection is not toggled. While Ctrl
+	//   is held over such a label the cursor is a pointing hand.
+	// Movable texts (T-155): each movable text of the selected parts (instanceLabels) and the one under the mouse get a
+	// thin frame in `sel` (labelFrames()); a dragged text, or the texts of a dragged selection, at the place the preview
+	// draws them. None for a refused move, while an area is drawn, in move mode or below the text zoom. Drawn in the
+	// tool overlay only, so never in print or export.
+	// Right button: a drag past the drag distance draws a rubber band as Shift+drag does (T-154; Ctrl at the press
+	// adds) and no menu opens; Esc cancels it. A right click without moving opens the context menu on release
+	// (contextMenu). On a part's text it is the part's menu with "Reset Label Position"
 	// (sheet.menu.resetLabel) first, enabled when the text was moved: edit.setInstanceText {x: 0, y: 0}. The Menu key
 	// opens it at the mouse. On a block instance it also
 	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096), and
@@ -112,6 +126,7 @@ namespace CircuitSimulator
 		// The hovered vertex's mark goes when the mouse leaves the view or the view is fitted without it (I-029).
 		void mouseLeave(SheetView& view) override;
 		bool keyPress(SheetView& view, QKeyEvent* event) override;
+		bool keyRelease(SheetView& view, QKeyEvent* event) override;
 		bool shortcutOverride(SheetView& view, QKeyEvent* event) override;
 		void paintOverlay(const SheetView& view, QPainter& painter) const override;
 		const Definition* previewBlock() const override { return m_preview; }
@@ -141,7 +156,7 @@ namespace CircuitSimulator
 		// A move is being dragged (past the drag distance and not cancelled) and its grid offset.
 		bool dragging() const { return m_state == State::Drag; }
 		QPoint dragOffset() const { return m_offset; }
-		// A rubber band is being drawn.
+		// A rubber band is being drawn (Shift+drag or a right-button drag).
 		bool banding() const { return m_state == State::Band && m_moved; }
 		// A part's text is being dragged (T-134), and the offset (part frame) the release will set.
 		bool draggingLabel() const { return m_state == State::LabelDrag; }
@@ -159,6 +174,15 @@ namespace CircuitSimulator
 		std::vector<WireVertexHit> grips(const SheetView& view) const;
 		// The wire vertex at a viewport point, unless a part's box is there (the tie rule above).
 		std::optional<WireVertexHit> vertexAt(const SheetView& view, const QPointF& viewport) const;
+		// The boxes (sheet grid units) of the movable texts framed now (T-155; see the class comment).
+		std::vector<QRectF> labelFrames(const SheetView& view) const;
+		// The page reference label with a partner under the mouse (T-156); 0 when none.
+		Id hoveredPageReference() const { return m_pageReference; }
+		// The page reference label with a partner at a viewport point of the shown sheet; 0 when none or simulating.
+		Id pageReferenceAt(const SheetView& view, const QPointF& viewport) const;
+		// The jump of a Ctrl+click on the page reference `label` of the shown sheet (see the class comment). False when
+		// it has no partner.
+		bool followPageReference(SheetView& view, Id label);
 
 	private:
 		enum class State
@@ -172,6 +196,7 @@ namespace CircuitSimulator
 			VertexDrag,
 			LabelPressed,	// on a part's text; becomes LabelDrag past the drag distance
 			LabelDrag,
+			RightPressed,	// right button down; becomes Band past the drag distance, else the menu opens on release
 			Cancelled,	// Esc during a drag or rubber band: the rest of the press is ignored
 			Float		// move mode (m_float)
 		};
@@ -179,6 +204,10 @@ namespace CircuitSimulator
 		std::vector<Id> selection() const;
 		void select(std::vector<Id> ids);
 		void openMenu(SheetView& view, const QPointF& viewport);
+		// The release of a rubber band: what lies inside becomes the selection (added to it with Ctrl at the press).
+		void finishBand(SheetView& view);
+		// While idle: follows the mouse (hovered vertex, text and page reference) and Ctrl; true when anything changed.
+		bool updateHover(const SheetView& view, const QPointF& viewport, Qt::KeyboardModifiers modifiers);
 		// The part's text at a viewport point (instanceLabelAt), unless a net label is there or texts are not drawn.
 		std::optional<InstanceLabel> labelAt(const SheetView& view, const QPointF& viewport) const;
 		// Adds Lock or Unlock (sheet.menu.lock / sheet.menu.unlock) when `hit` is an instance of a block in `block`.
@@ -209,6 +238,12 @@ namespace CircuitSimulator
 		bool m_collapse = false;	// a click without moving makes m_hit the only selection
 		bool m_additive = false;	// Ctrl held at the press
 		bool m_detach = false;		// Alt held at the press: the drag moves detached
+		bool m_rightPress = false;	// the press was the right button: a rubber band or the menu (T-154)
+		bool m_ctrl = false;		// Ctrl held: the page reference cursor (T-156)
+		Id m_pageReference = 0;		// the page reference with a partner under the mouse
+		Id m_jumpFrom = 0;			// the page reference the last Ctrl+click jumped from, and the one it reached
+		Id m_jumpTo = 0;
+		std::optional<InstanceLabel> m_hoverLabel;	// the movable text under the mouse (T-155)
 		std::vector<Id> m_beforePress;	// the selection before the last press (the second double click of a connection)
 		std::optional<WireVertexHit> m_hover;
 		std::optional<WireVertexHit> m_vertex;	// the selected vertex

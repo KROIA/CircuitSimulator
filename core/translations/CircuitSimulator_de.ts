@@ -2998,12 +2998,16 @@
         <translation>Loslassen wählt aus, was im Rahmen liegt; Esc bricht ab</translation>
     </message>
     <message>
+        <source>Page reference %1: Ctrl+click goes to its counterpart, Back returns</source>
+        <translation>Unterbrechungspunkt %1: Strg+Klick springt zur Gegenseite, Zurück kehrt zurück</translation>
+    </message>
+    <message>
         <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection</source>
         <translation>Leitung: ein Ende ziehen verschiebt es, die Leitung ziehen verschiebt sie mit ihren Verbindungen, Alt+Ziehen verschiebt sie allein; Doppelklick oder U wählt die Verbindung aus</translation>
     </message>
     <message>
-        <source>Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu</source>
-        <translation>Klick: auswählen, Strg+Klick: hinzufügen oder entfernen, Umschalt+Ziehen: Bereich auswählen, leere Fläche ziehen: verschieben, Rechtsklick: Menü</translation>
+        <source>Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu</source>
+        <translation>Klick: auswählen, Strg+Klick: hinzufügen oder entfernen, Umschalt+Ziehen oder Rechts-Ziehen: Bereich auswählen, leere Fläche ziehen: verschieben, Rechtsklick: Menü</translation>
     </message>
     <message>
         <source>Reset Label Position</source>

@@ -907,6 +907,7 @@ namespace CircuitSimulator
 	void SheetView::setZoom(double zoom, const QPointF& anchor)
 	{
 		const QPointF fixed = toGrid(anchor);
+		m_fitUnpainted = false;
 		m_zoom = std::clamp(zoom, std::min(kMinZoom, m_zoom), kMaxZoom);	// below 20 % only after a fit
 		m_origin = clampedOrigin(fixed - anchor / pixelsPerGrid());
 		placeTextEdit();
@@ -916,6 +917,7 @@ namespace CircuitSimulator
 
 	void SheetView::setOrigin(const QPointF& origin)
 	{
+		m_fitUnpainted = false;
 		m_origin = clampedOrigin(origin);
 		placeTextEdit();
 		update();
@@ -965,6 +967,7 @@ namespace CircuitSimulator
 			m_zoom = std::clamp(std::min(width() / bounds.width(), height() / bounds.height()) / kPixelsPerGrid, kMinFitZoom, kMaxZoom);
 			m_origin = clampedOrigin(bounds.center() - QPointF(width(), height()) / (2 * pixelsPerGrid()));
 		}
+		m_fitUnpainted = true;
 		placeTextEdit();
 		update();
 		emit zoomChanged(m_zoom);
@@ -980,6 +983,7 @@ namespace CircuitSimulator
 	void SheetView::applyViewport(const Viewport& viewport)
 	{
 		m_fitPending = false;
+		m_fitUnpainted = false;
 		if (size().isEmpty())
 		{
 			m_viewportPending = viewport;
@@ -1349,6 +1353,7 @@ namespace CircuitSimulator
 	void SheetView::paintEvent(QPaintEvent* event)
 	{
 		CS_UI_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		m_fitUnpainted = false;	// the fit is seen now; later resizes keep the view (I-035)
 		const Theme& theme = Theme::get(m_theme);
 		const double scale = pixelsPerGrid();
 		const QRectF dirty(event->rect());
@@ -1410,8 +1415,8 @@ namespace CircuitSimulator
 			const Viewport pending = *m_viewportPending;	// applyViewport resets it
 			applyViewport(pending);
 		}
-		else if (m_fitPending && !size().isEmpty())
-			fit();
+		else if ((m_fitPending || m_fitUnpainted) && !size().isEmpty())
+			fit();	// also a fit made at the size before the view was laid out (a new tab, I-035)
 		else
 			m_origin = clampedOrigin(m_origin);	// the centre moved with the size (T-136)
 		if (!m_framePending.empty() && !size().isEmpty())

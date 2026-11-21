@@ -2998,11 +2998,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Page reference %1: Ctrl+click goes to its counterpart, Back returns</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu</source>
+        <source>Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -458,7 +458,8 @@ private:
 	}
 
 	// The first call selects the segments up to junctions, pins and labels; a second one while that selection stands
-	// selects the whole net on the sheet. No undo step; without a wire it is refused.
+	// selects the whole net on the sheet, and so does a first call on a selection that already is the connection
+	// (I-034). No undo step; without a wire it is refused.
 	TEST_FUNCTION(selectConnection)
 	{
 		TEST_START;
@@ -477,12 +478,15 @@ private:
 		TEST_ASSERT(chain.data.toList() == idList({ std::min(first, second), std::max(first, second) }));
 		TEST_ASSERT(session.context().selection == (std::vector<Id>{ std::min(first, second), std::max(first, second) }));
 
-		// The rail segment between two junctions: alone; again: the whole top rail net.
+		// The rail segment between two junctions is its own connection: named while something else is selected, alone.
 		const Definition& root = *session.context().project.definition(session.context().block);
 		const Id rail = wireAt(root, sheet, { 8, 4 }, { 18, 4 });
-		session.setSelection({ rail });
-		const CommandResult alone = session.run(QStringLiteral("edit.selectConnection"));
+		session.setSelection({});
+		const CommandResult alone = session.run(QStringLiteral("edit.selectConnection"), { { "wire", qulonglong(rail) } });
 		TEST_ASSERT(alone.ok && alone.data.toList() == idList({ rail }));
+		// I-034: with the segment selected (a click), the connection would change nothing; the first call takes the whole
+		// top rail net at once.
+		session.setSelection({ rail });
 		const CommandResult net = session.run(QStringLiteral("edit.selectConnection"));
 		std::set<Id> onSheet;
 		for (const Wire& w : root.sheet(sheet)->wires())

@@ -431,6 +431,7 @@ namespace CircuitSimulator
 		double m_zoom = 1;
 		QPointF m_origin;
 		bool m_fitPending = false;
+		bool m_fitUnpainted = false;	// the last fit was not painted yet and the view not moved since: a resize fits again (I-035)
 		std::vector<Id> m_framePending;	// bringIntoView before the first resize
 		bool m_panning = false;
 		QPointF m_panFrom;

@@ -8,6 +8,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "KeyRouting.h"
 #include "tests/ExampleHelpers.h"
 #include <QAction>
 #include <QApplication>
@@ -121,6 +122,9 @@ public:
 		ADD_TEST(TST_selectTool::dragPreviewShowsTheResult);
 		ADD_TEST(TST_selectTool::dragWireCorner);
 		ADD_TEST(TST_selectTool::noHoverMarkAfterOpening);
+		ADD_TEST(TST_selectTool::uOnceAfterClickingAWire);
+		ADD_TEST(TST_selectTool::rightDragSelectsWithoutMenu);
+		ADD_TEST(TST_selectTool::rightClickStillOpensMenu);
 	}
 
 private:
@@ -606,6 +610,141 @@ private:
 			TEST_ASSERT(tool != nullptr);
 			TEST_ASSERT_M(tool && !tool->hoveredVertex().has_value(), QStringLiteral("hover mark on sheet %1").arg(sheet).toStdString());
 		}
+	}
+
+	// I-034: a click on the rail segment between two junctions (its own connection), then U pressed once through Qt's
+	// shortcut map: the whole net on the sheet is selected at once. Before, the first U selected the segment again.
+	TEST_FUNCTION(uOnceAfterClickingAWire)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Definition* block = root(window);
+		Id rail = 0;
+		for (const Wire& wire : block->sheet(view.sheet())->wires())
+			if (wire.points.size() == 2 && std::min(wire.points[0].x(), wire.points[1].x()) == 8 && std::max(wire.points[0].x(), wire.points[1].x()) == 18
+				&& wire.points[0].y() == 4 && wire.points[1].y() == 4)
+				rail = wire.id();
+		TEST_ASSERT(rail != 0);
+		if (rail == 0)
+			return;
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.toViewport(QPointF(13, 4)).toPoint()));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ rail });
+
+		KeyRoutingTestHelpers::realKeyClick(window, view, Qt::Key_U);
+		std::vector<Id> net = sheetNetWires(window.session().context().project, *root(window), rail);
+		std::sort(net.begin(), net.end());
+		TEST_ASSERT(net.size() > 3);
+		TEST_ASSERT(window.session().context().selection == net);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+	}
+
+	// T-154: a right-button drag around S1 and S2 selects both like Shift+drag and opens no menu; with Ctrl it adds G1.
+	TEST_FUNCTION(rightDragSelectsWithoutMenu)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const auto frameOf = [&](std::initializer_list<const char*> tags, std::set<Id>& ids) {
+			QRectF frame;
+			for (const char* tag : tags)
+			{
+				const Id id = elementOf(window, QString::fromLatin1(tag));
+				ids.insert(id);
+				if (id != 0)
+					frame |= instanceBounds(window.session().context().project, *root(window)->instance(id));
+			}
+			return frame.adjusted(-0.3, -0.3, 0.3, 0.3);
+		};
+		const auto rightDrag = [&](const QRectF& frame, Qt::KeyboardModifiers modifiers) {
+			const QPointF from = view.toViewport(frame.topLeft());
+			const QPointF to = view.toViewport(frame.bottomRight());
+			bool banding = false;
+			mouse(view, QEvent::MouseButtonPress, from, Qt::RightButton, Qt::RightButton, modifiers);
+			for (int step = 1; step <= 8; ++step)
+				mouse(view, QEvent::MouseMove, from + (to - from) * step / 8, Qt::NoButton, Qt::RightButton, modifiers);
+			banding = selectTool(window) && selectTool(window)->banding();
+			mouse(view, QEvent::MouseButtonRelease, to, Qt::RightButton, Qt::NoButton, modifiers);
+			QApplication::processEvents();
+			return banding;
+		};
+		const auto closePopup = []() {
+			QWidget* popup = QApplication::activePopupWidget();
+			if (popup)
+				popup->close();
+			return popup == nullptr;
+		};
+
+		std::set<Id> expected;
+		const QRectF frame = frameOf({ "S1", "S2" }, expected);
+		TEST_ASSERT(expected.size() == 2 && !expected.count(0));
+		TEST_ASSERT(rightDrag(frame, Qt::NoModifier));
+		TEST_ASSERT(closePopup());	// no context menu after the drag
+		TEST_ASSERT(selectedInstances(window) == expected);
+		TEST_ASSERT(selectTool(window) && !selectTool(window)->banding());
+
+		// Ctrl adds: a frame around G1 keeps the two.
+		const QRectF g1Frame = frameOf({ "G1" }, expected);
+		TEST_ASSERT(rightDrag(g1Frame, Qt::ControlModifier));
+		TEST_ASSERT(closePopup());
+		TEST_ASSERT(selectedInstances(window) == expected);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+
+		// Esc during a right drag cancels it: nothing selected changes and no menu opens.
+		const std::vector<Id> before = window.session().context().selection;
+		const QPointF from = emptyPoint(window);
+		mouse(view, QEvent::MouseButtonPress, from, Qt::RightButton, Qt::RightButton);
+		mouse(view, QEvent::MouseMove, from + QPointF(40, 40), Qt::NoButton, Qt::RightButton);
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
+		mouse(view, QEvent::MouseButtonRelease, from + QPointF(40, 40), Qt::RightButton, Qt::NoButton);
+		QApplication::processEvents();
+		TEST_ASSERT(closePopup());
+		TEST_ASSERT(window.session().context().selection == before);
+
+		// A left drag on empty space still pans.
+		const QPointF origin = view.origin();
+		TEST_ASSERT(UnitTest::Gui::drag(&view, emptyPoint(window).toPoint(), (emptyPoint(window) + QPointF(60, 30)).toPoint()));
+		TEST_ASSERT(view.origin() != origin);
+		TEST_ASSERT(window.session().context().selection == before);
+	}
+
+	// T-154: a right click without moving still opens the context menu (the test closes it).
+	TEST_FUNCTION(rightClickStillOpensMenu)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		bool shown = false;
+		UnitTest::Gui::onNextWindowOfClass(QStringLiteral("QMenu"), [&shown](QWidget* menu) {
+			shown = menu->objectName() == QLatin1String(SelectTool::kMenuName);
+			menu->close();
+		});
+		const QPointF at = positionOf(window, QStringLiteral("K1"));
+		mouse(view, QEvent::MouseButtonPress, at, Qt::RightButton, Qt::RightButton);
+		mouse(view, QEvent::MouseMove, at + QPointF(1, 1), Qt::NoButton, Qt::RightButton);	// below the drag distance
+		mouse(view, QEvent::MouseButtonRelease, at + QPointF(1, 1), Qt::RightButton, Qt::NoButton);
+		TEST_ASSERT(UnitTest::Gui::waitFor([&shown]() { return shown; }));
+		if (QWidget* popup = QApplication::activePopupWidget())
+			popup->close();
+		QApplication::processEvents();
+		TEST_ASSERT(QApplication::activePopupWidget() == nullptr);
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
 	}
 };
 

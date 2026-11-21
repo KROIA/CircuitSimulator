@@ -69,6 +69,7 @@ public:
 		ADD_TEST(TST_tabReuse::doubleClickRaisesBlockTab);
 		ADD_TEST(TST_tabReuse::openInNewTabFromMenu);
 		ADD_TEST(TST_tabReuse::simulationStaysInView);
+		ADD_TEST(TST_tabReuse::newTabCentresContent);
 	}
 
 private:
@@ -310,6 +311,54 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
 		QApplication::processEvents();
 		TEST_ASSERT(session.isEnabled(QStringLiteral("view.openInNewTab")));	// edit mode again
+	}
+
+	// I-035: Open in New Tab on A1 shows Light's content centred in the new tab, at its real size (not fitted to the
+	// tab's size before it was laid out). A view the user moved stays as it is when the tab comes forward again.
+	TEST_FUNCTION(newTabCentresContent)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace NavigationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		Fixture ids;
+		TEST_ASSERT(openFixture(window, ids));
+		SheetView* rootView = &window.sheetView();
+		rootView->fit();
+		QApplication::processEvents();
+		SheetView* lightView = TabReuseTestHelpers::openInNewTab(window, ids.a1);
+		TEST_ASSERT(lightView != nullptr && lightView != rootView);
+		if (!lightView || lightView == rootView)
+			return;
+		QApplication::processEvents();
+		TEST_ASSERT(at(*lightView, ids.light, { ids.a1 }));
+		TEST_ASSERT(lightView->width() > 200 && lightView->height() > 150);
+		const Project& project = window.session().context().project;
+		const QRectF content = contentBounds(project, *project.definition(ids.light), lightView->sheet());
+		TEST_ASSERT(!content.isNull());
+		const auto shown = [](const SheetView& view) { return QRectF(view.toGrid(QPointF(0, 0)), view.toGrid(QPointF(view.width(), view.height()))); };
+		const QRectF visible = shown(*lightView);
+		TEST_ASSERT_M(visible.contains(content), QStringLiteral("content %1,%2 %3x%4 in view %5,%6 %7x%8")
+														  .arg(content.x()).arg(content.y()).arg(content.width()).arg(content.height())
+														  .arg(visible.x()).arg(visible.y()).arg(visible.width()).arg(visible.height())
+														  .toStdString());
+		const QPointF off = visible.center() - content.center();
+		TEST_ASSERT_M(std::abs(off.x()) < 1 && std::abs(off.y()) < 1, QStringLiteral("off centre by %1, %2").arg(off.x()).arg(off.y()).toStdString());
+		// The content fills the view in one direction (a fit, not just a centring at some zoom).
+		TEST_ASSERT(content.width() / visible.width() > 0.5 || content.height() / visible.height() > 0.5);
+
+		// The user moves the view; back in the root's tab and Open in New Tab again: the tab comes forward unchanged.
+		lightView->setOrigin(lightView->origin() + QPointF(7, 3));
+		const QPointF moved = lightView->origin();
+		const double zoom = lightView->zoom();
+		window.activateView(*rootView);
+		QApplication::processEvents();
+		TEST_ASSERT(TabReuseTestHelpers::openInNewTab(window, ids.a1) == lightView);
+		QApplication::processEvents();
+		TEST_COMPARE(lightView->origin(), moved);
+		TEST_COMPARE(lightView->zoom(), zoom);
 	}
 };
 

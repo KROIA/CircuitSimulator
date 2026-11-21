@@ -1,8 +1,9 @@
 // @file TST_labelDrag.h
 // @brief Movable part texts in the sheet view (T-134, T-133): dragging K1's tag moves only the tag in one undo step, a
 // click on it selects K1, moving K1 keeps the tag's offset, the context menu resets it, and a selected relay links its
-// contact mirror (labelLinks(), what the renderer draws). MainWindow with the latch example, unthreaded; synthetic input
-// inside ForeignInputGuard, no sleeps; menus are built and deleted, never shown.
+// contact mirror (labelLinks(), what the renderer draws); a movable text's frame is drawn on screen only (T-155).
+// MainWindow with the latch example, unthreaded; synthetic input inside ForeignInputGuard, no sleeps; menus are built and
+// deleted, never shown.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -12,6 +13,7 @@
 #include "TST_selectTool.h"
 #include <QAction>
 #include <QMenu>
+#include <cmath>
 #include <memory>
 
 namespace LabelDragTestHelpers
@@ -52,6 +54,7 @@ public:
 		ADD_TEST(TST_labelDrag::resetFromContextMenu);
 		ADD_TEST(TST_labelDrag::selectedRelayLinksItsMirror);
 		ADD_TEST(TST_labelDrag::dragMirrorAndReset);
+		ADD_TEST(TST_labelDrag::textFrameOnScreenOnly);
 	}
 
 private:
@@ -258,6 +261,93 @@ private:
 		}
 		TEST_ASSERT(offsetOf(window, k1, QStringLiteral("xref")).isNull());
 		TEST_COMPARE(window.session().undoStack().count(), 2);
+	}
+
+	// T-155: a movable text gets a frame in `sel` while the mouse is over it and while its part is selected, at its new
+	// place while dragged; the frame is in the view's overlay only: the view's image shows it, the export image of the
+	// same area does not.
+	TEST_FUNCTION(textFrameOnScreenOnly)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		using namespace LabelDragTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		SelectTool* tool = selectTool(window);
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		const std::optional<InstanceLabel> tag = labelOf(window, k1, QStringLiteral("tag"));
+		TEST_ASSERT(tool && k1 != 0 && tag);
+		if (!tool || !tag)
+			return;
+		const auto framed = [&](const QRectF& box) {
+			const std::vector<QRectF> frames = tool->labelFrames(view);
+			return std::find(frames.begin(), frames.end(), box) != frames.end();
+		};
+
+		// Nothing selected, the mouse on empty space: no frame. Over the tag: its frame; away again: none.
+		window.session().setSelection({});
+		mouse(view, QEvent::MouseMove, emptyPoint(window), Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(tool->labelFrames(view).empty());
+		mouse(view, QEvent::MouseMove, view.toViewport(tag->box.center()), Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(tool->labelFrames(view).size() == 1 && framed(tag->box));
+		mouse(view, QEvent::MouseMove, emptyPoint(window), Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(tool->labelFrames(view).empty());
+
+		// K1 selected: all its movable texts, the tag among them.
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("K1")).toPoint()));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+		TEST_ASSERT(framed(tag->box));
+		TEST_COMPARE(tool->labelFrames(view).size(), instanceLabels(*view.project(), *root(window), view.sheet(), QStringLiteral("IEC"), k1).size());
+
+		// Drawn on screen: the frame's top edge, 2 px above the tag box, is in `sel` along most of its length.
+		const QColor sel = Theme::get(view.theme()).sel;
+		const double gap = 2 / view.pixelsPerGrid();
+		const QRectF frame = tag->box.adjusted(-gap, -gap, gap, gap);
+		const auto edgeShare = [&](const QImage& image, const QPointF& left, const QPointF& right, const QColor& colour) {
+			int columns = 0;
+			int found = 0;
+			const double ratio = image.devicePixelRatio();
+			for (int x = int(std::ceil(left.x() * ratio)) + 3; x <= int(right.x() * ratio) - 3; ++x)
+			{
+				++columns;
+				const int y = int(std::lround(left.y() * ratio));
+				for (int dy = -1; dy <= 1; ++dy)
+					if (image.valid(x, y + dy) && image.pixelColor(x, y + dy).rgb() == colour.rgb())
+					{
+						++found;
+						break;
+					}
+			}
+			return columns > 0 ? double(found) / columns : 0.0;
+		};
+		const QImage shot = view.grab().toImage();
+		TEST_ASSERT(edgeShare(shot, view.toViewport(frame.topLeft()), view.toViewport(frame.topRight()), sel) > 0.7);
+		window.session().setSelection({});
+		QApplication::processEvents();
+		TEST_ASSERT(edgeShare(view.grab().toImage(), view.toViewport(frame.topLeft()), view.toViewport(frame.topRight()), sel) < 0.2);
+
+		// Not in the export: the same area as an image (print theme; K1 selected again) has nothing in `sel` there.
+		window.session().setSelection({ k1 });
+		const QRectF area = frame.adjusted(-1, -1, 1, 1);
+		const double ppg = 40;
+		const QImage exported = renderSheetImage(*view.project(), *root(window), view.sheet(), area, ppg);
+		TEST_ASSERT(!exported.isNull());
+		const auto toImage = [&](const QPointF& grid) { return (grid - area.topLeft()) * ppg; };
+		for (const QColor& colour : { sel, Theme::get(Theme::Kind::Print).sel })
+			TEST_ASSERT(edgeShare(exported, toImage(frame.topLeft()), toImage(frame.topRight()), colour) < 0.2);
+
+		// While dragged: one frame, at the tag's new place.
+		const QPointF from = view.toViewport(tag->box.center());
+		bool movedFrame = false;
+		dragWith(view, from, from + QPointF(2, 1) * view.pixelsPerGrid(), Qt::NoModifier, [&]() {
+			const std::vector<QRectF> frames = tool->labelFrames(view);
+			movedFrame = tool->draggingLabel() && frames.size() == 1 && frames.front() == tag->box.translated(2, 1);
+		});
+		TEST_ASSERT(movedFrame);
 	}
 };
 

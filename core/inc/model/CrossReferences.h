@@ -99,6 +99,12 @@ namespace CircuitSimulator
 		const DeviceCrossReference* deviceOfInstance(Id instance) const;	// a driver or a follower
 		const PageReferenceCrossReference* pageReference(Id label) const;
 
+		// Where a Ctrl+click on the page reference `label` goes (T-156): the partner after `previous` when `previous` is one
+		// of its partners, else the first partner after `label` itself in the block's page reference order (sheet number,
+		// x, y, id), wrapping around. So repeated jumps from the same label cycle through its partners, and jumping on
+		// from each place reached visits every same-name page reference once. nullptr when `label` has no partner.
+		const PageReferenceCrossReference* nextPageReference(Id label, Id previous = 0) const;
+
 		// Builds the lookups from `devices` and `pageReferences`; crossReferences() calls it.
 		void buildIndex();
 

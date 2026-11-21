@@ -102,12 +102,23 @@ namespace CircuitSimulator
 						 if (!block || wire == 0 || !block->wire(wire))
 							 return refused(QStringLiteral("edit.unknownElement"), { QString::number(wire) });
 
-						 // Again while the selection is still what the last call selected: the whole net.
+						 // Again while the selection is still what the last call selected: the whole net. So is a selection
+						 // that already is the connection (I-034: a segment between a pin and a junction is its own
+						 // connection, so the first call would change nothing).
 						 std::vector<Id> selected = context.selection;
 						 std::sort(selected.begin(), selected.end());
-						 const bool again = context.connectionRun.block == context.block && context.connectionRun.wires == selected
-							 && std::binary_search(selected.begin(), selected.end(), wire);
-						 const std::vector<Id> ids = again ? sheetNetWires(context.project, *block, wire) : connectedSegments(context.project, *block, wire);
+						 const bool selectedHere = std::binary_search(selected.begin(), selected.end(), wire);
+						 bool again = context.connectionRun.block == context.block && context.connectionRun.wires == selected && selectedHere;
+						 std::vector<Id> ids;
+						 if (!again)
+						 {
+							 ids = connectedSegments(context.project, *block, wire);
+							 std::vector<Id> connection = ids;
+							 std::sort(connection.begin(), connection.end());
+							 again = selectedHere && connection == selected;
+						 }
+						 if (again)
+							 ids = sheetNetWires(context.project, *block, wire);
 						 context.connectionRun = { context.block, ids };
 						 context.selection = ids;
 						 QVariantList data;

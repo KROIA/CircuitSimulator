@@ -4,6 +4,7 @@
 #include "model/Keys.h"
 #include "model/Reports.h"
 #include <algorithm>
+#include <iterator>
 #include <mutex>
 #include <tuple>
 
@@ -232,6 +233,26 @@ namespace CircuitSimulator
 	{
 		const auto it = m_byLabel.find(label);
 		return it == m_byLabel.end() ? nullptr : &pageReferences[it->second];
+	}
+
+	const PageReferenceCrossReference* CrossReferences::nextPageReference(Id label, Id previous) const
+	{
+		const PageReferenceCrossReference* source = pageReference(label);
+		if (!source || source->partners.empty())
+			return nullptr;
+		const std::vector<Id>& partners = source->partners;
+		const auto last = std::find(partners.begin(), partners.end(), previous);
+		if (previous != 0 && last != partners.end())
+			return pageReference(std::next(last) == partners.end() ? partners.front() : *std::next(last));
+		// The partners and `label` share one order (pageReferences); the first partner behind `label` in it.
+		const std::size_t self = m_byLabel.at(label);
+		for (std::size_t step = 1; step < pageReferences.size(); ++step)
+		{
+			const PageReferenceCrossReference& candidate = pageReferences[(self + step) % pageReferences.size()];
+			if (std::find(partners.begin(), partners.end(), candidate.label) != partners.end())
+				return &candidate;
+		}
+		return pageReference(partners.front());
 	}
 
 	std::shared_ptr<const CrossReferences> crossReferences(const Project& project, const Definition& block)

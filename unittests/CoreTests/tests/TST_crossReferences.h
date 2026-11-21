@@ -85,6 +85,7 @@ public:
 	{
 		ADD_TEST(TST_crossReferences::contactMirrorRows);
 		ADD_TEST(TST_crossReferences::pageReferencePairs);
+		ADD_TEST(TST_crossReferences::nextPageReferenceCycles);
 		ADD_TEST(TST_crossReferences::cacheInvalidation);
 		ADD_TEST(TST_crossReferences::noneSheets);
 		ADD_TEST(TST_crossReferences::queryCommand);
@@ -156,6 +157,43 @@ private:
 		const std::shared_ptr<const CrossReferences> more = crossReferences(three.project, three.root);
 		TEST_ASSERT((more->pageReference(three.x1)->partners == std::vector<Id>({ x3, three.x2 })));
 		TEST_ASSERT((more->pageReference(x3)->partners == std::vector<Id>({ three.x1, three.x2 })));
+	}
+
+	// T-156: Ctrl+click on a page reference goes to the next same-name page reference. Three "Z": a and b on sheet 1,
+	// c on sheet 2. From a: b, then (previous b) c, then (previous c) b again; jumping on from each place reached visits
+	// all three; a pair goes back and forth; an unpaired label goes nowhere.
+	TEST_FUNCTION(nextPageReferenceCycles)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace CrossReferenceTestHelpers;
+
+		Fixture f = fixture();
+		Definition& root = rootOf(f);
+		const Id a = root.addLabel(f.sheet1, LabelCompileTestHelpers::labelAt("Z", 20, 80, Label::Kind::PageReference));
+		const Id b = root.addLabel(f.sheet1, LabelCompileTestHelpers::labelAt("Z", 90, 80, Label::Kind::PageReference));
+		const Id c = root.addLabel(f.sheet2, LabelCompileTestHelpers::labelAt("Z", 30, 80, Label::Kind::PageReference));
+		const std::shared_ptr<const CrossReferences> references = crossReferences(f.project, f.root);
+		const auto next = [&](Id label, Id previous) {
+			const PageReferenceCrossReference* found = references->nextPageReference(label, previous);
+			return found ? found->label : Id(0);
+		};
+		// Repeated jumps from a cycle through its partners.
+		TEST_COMPARE(next(a, 0), b);
+		TEST_COMPARE(next(a, b), c);
+		TEST_COMPARE(next(a, c), b);
+		// Jumping on from the place reached: a -> b -> c -> a.
+		TEST_COMPARE(next(b, 0), c);
+		TEST_COMPARE(next(c, 0), a);
+		// A previous that is no partner counts as none; a pair goes back and forth.
+		TEST_COMPARE(next(c, f.y), a);
+		TEST_COMPARE(next(f.x1, 0), f.x2);
+		TEST_COMPARE(next(f.x2, 0), f.x1);
+		TEST_COMPARE(next(f.x2, f.x1), f.x1);
+		// Unpaired, or no page reference: nothing.
+		TEST_ASSERT(references->nextPageReference(f.y) == nullptr);
+		TEST_ASSERT(references->nextPageReference(f.coil) == nullptr);
+		TEST_COMPARE(next(b, 0) == c ? references->nextPageReference(b)->place.sheet : Id(0), f.sheet2);
 	}
 
 	TEST_FUNCTION(cacheInvalidation)

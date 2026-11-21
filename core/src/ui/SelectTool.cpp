@@ -2,11 +2,13 @@
 // @brief SelectTool: click, Ctrl+click and rubber-band selection, drag to move (one edit.move, Alt: detached) with a
 // preview of the result, wire grips and dragging a wire point (one edit.moveWireVertex), double click or U for
 // edit.selectConnection, pan on empty space, the context menu (with Lock or Unlock on a block instance, T-096) and the
-// edit keys.
+// edit keys; right-button drag selects an area (T-154), frames on movable texts (T-155), Ctrl+click on a page reference
+// goes to its counterpart (T-156).
 #include "ui/SelectTool.h"
 #include "edit/Operations.h"
 #include "edit/Transaction.h"
 #include "file/ProjectFile.h"
+#include "model/CrossReferences.h"
 #include "model/SheetFormat.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
@@ -37,6 +39,7 @@ namespace CircuitSimulator
 		constexpr double kVertexMarkPixels = 7;		// side of the square marking a wire vertex
 		constexpr double kGhostOpacity = 0.6;		// move mode's ghost, as the place and shape tools' ghosts
 		constexpr double kLabelStep = 0.25;			// a dragged part text moves in steps of this many grid (T-134)
+		constexpr double kLabelFrameGapPixels = 2;	// the frame of a movable text lies this far outside it (T-155)
 
 		bool contains(const std::vector<Id>& ids, Id id)
 		{
@@ -105,6 +108,8 @@ namespace CircuitSimulator
 		m_documentChanged = QObject::connect(&hub.session(), &ProjectSession::documentChanged, &hub, [this]() {
 			if (m_float && !m_committing)
 				cancelFloat();
+			m_hoverLabel.reset();	// its box may have moved; the next mouse move finds it again
+			m_pageReference = 0;
 			pruneSelection();
 		});
 	}
@@ -157,6 +162,9 @@ namespace CircuitSimulator
 		m_hover.reset();
 		m_vertex.reset();
 		m_label.reset();
+		m_hoverLabel.reset();
+		m_pageReference = 0;
+		m_rightPress = false;
 		dropPreview();
 	}
 
@@ -348,12 +356,7 @@ namespace CircuitSimulator
 		}
 		if (m_hub.session().context().simulating() || m_state != State::Idle)
 			return false;
-		if (event->button() == Qt::RightButton)
-		{
-			event->accept();	// the menu opens on release
-			return true;
-		}
-		if (event->button() != Qt::LeftButton)
+		if (event->button() != Qt::LeftButton && event->button() != Qt::RightButton)
 			return false;
 
 		m_pressViewport = event->position();
@@ -365,8 +368,26 @@ namespace CircuitSimulator
 		m_collapse = false;
 		m_additive = event->modifiers().testFlag(Qt::ControlModifier);
 		m_detach = event->modifiers().testFlag(Qt::AltModifier);
+		m_rightPress = event->button() == Qt::RightButton;
+		if (m_rightPress)
+		{
+			// A drag selects an area (T-154); without moving the menu opens on release.
+			m_hit = 0;
+			setState(view, State::RightPressed);
+			event->accept();
+			return true;
+		}
 		m_beforePress = selection();
 		m_hit = view.elementAt(event->position());
+
+		// Ctrl+click on a page reference (T-156): its counterpart; the selection is not toggled.
+		if (event->modifiers() == Qt::ControlModifier)
+			if (const Id reference = pageReferenceAt(view, event->position()); reference != 0 && followPageReference(view, reference))
+			{
+				setState(view, State::Cancelled);	// the release does nothing
+				event->accept();
+				return true;
+			}
 
 		// A part's text (T-134): the press selects the part; without modifiers a drag moves only the text.
 		m_label.reset();
@@ -428,11 +449,73 @@ namespace CircuitSimulator
 
 	void SelectTool::mouseLeave(SheetView& view)
 	{
-		if (!m_hover)
+		if (!m_hover && !m_hoverLabel && m_pageReference == 0)
 			return;
 		m_hover.reset();
+		m_hoverLabel.reset();
+		m_pageReference = 0;
 		view.toolStateChanged();	// the cursor
 		view.update();
+	}
+
+	Id SelectTool::pageReferenceAt(const SheetView& view, const QPointF& viewport) const
+	{
+		const Definition* block = nullptr;
+		if (!shownSheet(view, &block) || m_hub.session().context().simulating())
+			return 0;
+		const Id hit = view.elementAt(viewport);
+		const Label* label = hit != 0 ? block->label(hit) : nullptr;
+		if (!label || label->kind != Label::Kind::PageReference)
+			return 0;
+		const PageReferenceCrossReference* reference = crossReferences(*view.project(), *block)->pageReference(hit);
+		return reference && !reference->partners.empty() ? hit : 0;
+	}
+
+	bool SelectTool::followPageReference(SheetView& view, Id label)
+	{
+		const Definition* block = nullptr;
+		if (!shownSheet(view, &block))
+			return false;
+		const std::shared_ptr<const CrossReferences> references = crossReferences(*view.project(), *block);
+		const PageReferenceCrossReference* target = references->nextPageReference(label, label == m_jumpFrom ? m_jumpTo : Id(0));
+		if (!target)
+			return false;
+		CrossReferenceHit hit;
+		hit.kind = CrossReferenceHit::Kind::PageReference;
+		hit.source = label;
+		hit.target = target->label;
+		hit.sheet = target->place.sheet;
+		hit.point = target->place.point;
+		hit.location = target->place.location;
+		if (!followCrossReference(view, hit, &m_hub.session()))
+			return false;
+		m_jumpFrom = label;
+		m_jumpTo = target->label;
+		m_pageReference = 0;	// the mouse is somewhere else on the sheet now; the next move finds what is there
+		m_hoverLabel.reset();
+		m_hover.reset();
+		view.toolStateChanged();
+		view.update();
+		return true;
+	}
+
+	bool SelectTool::updateHover(const SheetView& view, const QPointF& viewport, Qt::KeyboardModifiers modifiers)
+	{
+		const std::optional<WireVertexHit> hover = vertexAt(view, viewport);
+		const std::optional<InstanceLabel> text = labelAt(view, viewport);
+		const Id reference = pageReferenceAt(view, viewport);
+		const bool ctrl = modifiers.testFlag(Qt::ControlModifier);
+		const bool sameVertex = hover.has_value() == m_hover.has_value()
+			&& (!hover || (hover->wire == m_hover->wire && hover->index == m_hover->index && hover->position == m_hover->position));
+		const bool sameText = text.has_value() == m_hoverLabel.has_value()
+			&& (!text || (text->instance == m_hoverLabel->instance && text->key == m_hoverLabel->key && text->box == m_hoverLabel->box));
+		if (sameVertex && sameText && reference == m_pageReference && ctrl == m_ctrl)
+			return false;
+		m_hover = hover;
+		m_hoverLabel = text;
+		m_pageReference = reference;
+		m_ctrl = ctrl;
+		return true;
 	}
 
 	bool SelectTool::mouseMove(SheetView& view, QMouseEvent* event)
@@ -456,14 +539,11 @@ namespace CircuitSimulator
 		}
 		if (m_state == State::Idle)
 		{
-			// The vertex under the mouse gets a mark; the event goes on to the view.
-			const std::optional<WireVertexHit> hover = vertexAt(view, event->position());
-			const bool same = hover.has_value() == m_hover.has_value()
-				&& (!hover || (hover->wire == m_hover->wire && hover->index == m_hover->index && hover->position == m_hover->position));
-			if (!same)
+			// The vertex under the mouse gets a mark, the text a frame (T-155), a page reference with Ctrl the hand
+			// cursor (T-156); the event goes on to the view.
+			if (updateHover(view, event->position(), event->modifiers()))
 			{
-				m_hover = hover;
-				view.toolStateChanged();	// the cursor
+				view.toolStateChanged();	// the cursor and the hint
 				view.update();
 			}
 			return false;
@@ -472,6 +552,10 @@ namespace CircuitSimulator
 		m_currentGrid = view.toGrid(event->position());
 		switch (m_state)
 		{
+		case State::RightPressed:
+			if (m_moved)
+				setState(view, State::Band);	// a right-button drag: the rubber band (T-154)
+			break;
 		case State::Pan:
 			view.setOrigin(view.origin() - (event->position() - m_panFrom) / view.pixelsPerGrid());
 			m_panFrom = event->position();
@@ -541,13 +625,28 @@ namespace CircuitSimulator
 		}
 		if (event->button() == Qt::RightButton)
 		{
-			if (m_state != State::Idle || m_hub.session().context().simulating())
+			if (m_hub.session().context().simulating())
+				return false;
+			if (m_rightPress && m_state != State::Idle)
+			{
+				// After a drag the band selects and no menu opens (T-154); after Esc nothing happens.
+				const State state = m_state;
+				m_rightPress = false;
+				if (state == State::Band)
+					finishBand(view);
+				setState(view, State::Idle);
+				event->accept();
+				if (state == State::RightPressed)
+					openMenu(view, event->position());
+				return true;
+			}
+			if (m_state != State::Idle)
 				return false;
 			event->accept();
 			openMenu(view, event->position());
 			return true;
 		}
-		if (event->button() != Qt::LeftButton || m_state == State::Idle)
+		if (event->button() != Qt::LeftButton || m_state == State::Idle || m_rightPress)
 			return false;
 
 		const State state = m_state;
@@ -598,21 +697,7 @@ namespace CircuitSimulator
 			break;
 		case State::Band:
 			if (m_moved)
-			{
-				const Definition* block = nullptr;
-				std::vector<Id> ids;
-				if (shownSheet(view, &block))
-					ids = elementsIn(*view.project(), *block, view.sheet(), QRectF(m_pressGrid, m_currentGrid).normalized());
-				if (m_additive)
-				{
-					std::vector<Id> merged = selection();
-					for (Id id : ids)
-						if (!contains(merged, id))
-							merged.push_back(id);
-					ids = std::move(merged);
-				}
-				select(std::move(ids));
-			}
+				finishBand(view);
 			else
 				select(m_hit != 0 ? std::vector<Id>{ m_hit } : std::vector<Id>{});
 			break;
@@ -628,6 +713,23 @@ namespace CircuitSimulator
 		setState(view, State::Idle);
 		event->accept();
 		return true;
+	}
+
+	void SelectTool::finishBand(SheetView& view)
+	{
+		const Definition* block = nullptr;
+		std::vector<Id> ids;
+		if (shownSheet(view, &block))
+			ids = elementsIn(*view.project(), *block, view.sheet(), QRectF(m_pressGrid, m_currentGrid).normalized());
+		if (m_additive)
+		{
+			std::vector<Id> merged = selection();
+			for (Id id : ids)
+				if (!contains(merged, id))
+					merged.push_back(id);
+			ids = std::move(merged);
+		}
+		select(std::move(ids));
 	}
 
 	bool SelectTool::mouseDoubleClick(SheetView& view, QMouseEvent* event)
@@ -705,10 +807,17 @@ namespace CircuitSimulator
 		}
 		if (m_hub.session().context().simulating())
 			return false;
+		if (event->key() == Qt::Key_Control && !m_ctrl)
+		{
+			m_ctrl = true;	// over a page reference: the hand cursor (T-156); the key goes on
+			if (m_pageReference != 0)
+				view.toolStateChanged();
+			return false;
+		}
 		if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier)
 		{
 			if (m_state == State::Pressed || m_state == State::Drag || m_state == State::Band || m_state == State::VertexPressed
-				|| m_state == State::VertexDrag || m_state == State::LabelPressed || m_state == State::LabelDrag)
+				|| m_state == State::VertexDrag || m_state == State::LabelPressed || m_state == State::LabelDrag || m_state == State::RightPressed)
 			{
 				dropPreview();
 				m_label.reset();
@@ -748,6 +857,51 @@ namespace CircuitSimulator
 				return true;
 			}
 		return false;
+	}
+
+	bool SelectTool::keyRelease(SheetView& view, QKeyEvent* event)
+	{
+		if (event->key() == Qt::Key_Control && m_ctrl)
+		{
+			m_ctrl = false;
+			if (m_pageReference != 0)
+				view.toolStateChanged();
+		}
+		return false;
+	}
+
+	std::vector<QRectF> SelectTool::labelFrames(const SheetView& view) const
+	{
+		std::vector<QRectF> frames;
+		const Definition* block = nullptr;
+		if (!shownSheet(view, &block) || m_hub.session().context().simulating() || view.zoom() < SheetView::kTextMinZoom)
+			return frames;
+		if (m_state == State::LabelDrag && m_label)
+		{
+			// The dragged text at its new place, as the preview draws it.
+			const Definition* drawn = m_preview ? m_preview : block;
+			const Project& project = m_preview && m_scratch ? *m_scratch : *view.project();
+			for (const InstanceLabel& text : instanceLabels(project, *drawn, view.sheet(), QStringLiteral("IEC"), m_label->instance))
+				if (text.key == m_label->key && text.kind == m_label->kind)
+					frames.push_back(text.box);
+			return frames;
+		}
+		// While the selection is dragged its texts are framed where the preview draws them; none for a refused move.
+		const bool moving = m_state == State::Drag || m_state == State::VertexDrag;
+		if (moving && (!m_preview || !m_scratch))
+			return frames;
+		if (!moving && m_state != State::Idle && m_state != State::Pressed && m_state != State::LabelPressed && m_state != State::Cancelled)
+			return frames;	// an area is drawn, or move mode runs
+		const Project& project = moving ? *m_scratch : *view.project();
+		const Definition& drawn = moving ? *m_preview : *block;
+		const std::vector<Id> ids = selection();
+		for (Id id : ids)
+			if (drawn.instance(id))
+				for (const InstanceLabel& text : instanceLabels(project, drawn, view.sheet(), QStringLiteral("IEC"), id))
+					frames.push_back(text.box);
+		if (m_hoverLabel && m_state == State::Idle && !contains(ids, m_hoverLabel->instance))
+			frames.push_back(m_hoverLabel->box);
+		return frames;
 	}
 
 	void SelectTool::paintOverlay(const SheetView& view, QPainter& painter) const
@@ -799,6 +953,22 @@ namespace CircuitSimulator
 				mark(*m_hover, false, QPoint());
 			if (const std::optional<WireVertexHit> selected = selectedVertex())
 				mark(*selected, true, m_state == State::VertexDrag && m_preview ? m_offset : QPoint());
+
+			// Movable texts (T-155): a thin frame a little outside the text, one device pixel wide.
+			const std::vector<QRectF> frames = labelFrames(view);
+			if (!frames.empty())
+			{
+				const double gap = kLabelFrameGapPixels / view.pixelsPerGrid();
+				QPen pen(theme.sel, 1);
+				pen.setCosmetic(true);
+				painter.save();
+				painter.setRenderHint(QPainter::Antialiasing, false);
+				painter.setPen(pen);
+				painter.setBrush(Qt::NoBrush);
+				for (const QRectF& box : frames)
+					painter.drawRect(box.adjusted(-gap, -gap, gap, gap));
+				painter.restore();
+			}
 		}
 
 		// The move preview is the view's (previewBlock()); outlines only when the move is refused.
@@ -860,6 +1030,10 @@ namespace CircuitSimulator
 			return QCursor(Qt::ClosedHandCursor);
 		case State::Band:
 			return QCursor(Qt::CrossCursor);
+		case State::Idle:
+			if (m_ctrl && m_pageReference != 0)
+				return QCursor(Qt::PointingHandCursor);	// Ctrl+click goes to the counterpart (T-156)
+			return QCursor(m_hover ? Qt::SizeAllCursor : Qt::ArrowCursor);
 		default:
 			return QCursor(m_hover ? Qt::SizeAllCursor : Qt::ArrowCursor);
 		}
@@ -907,9 +1081,11 @@ namespace CircuitSimulator
 		}
 		const CommandContext& context = m_hub.session().context();
 		const Definition* block = context.project.definition(context.block);
+		if (m_state == State::Idle && m_pageReference != 0 && block && block->label(m_pageReference))
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Page reference %1: Ctrl+click goes to its counterpart, Back returns").arg(block->label(m_pageReference)->name);
 		if (block && std::any_of(context.selection.begin(), context.selection.end(), [block](Id id) { return block->wire(id) != nullptr; }))
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click or U selects the connection");
-		return QCoreApplication::translate("CircuitSimulator::SelectTool", "Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu");
+		return QCoreApplication::translate("CircuitSimulator::SelectTool", "Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu");
 	}
 
 	QMenu* SelectTool::contextMenu(SheetView& view, const QPointF& viewport)
