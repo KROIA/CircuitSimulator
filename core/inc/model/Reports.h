@@ -35,7 +35,8 @@ namespace CircuitSimulator
 	// instances from the root (a block placed twice lists its devices twice). An item is a device bound to at least one
 	// part instance; its part is the first bound part (instance id order) that has a tag letter, else the first bound
 	// part. Not listed: devices of block instances (the block's content is), devices without placed parts, and part
-	// instances without a device (ports, earth, fan-outs, unbound contacts). A block already open on the walk is not
+	// instances without a device (ports, earth, fan-outs, unbound contacts). A terminal strip (a device of terminals,
+	// T-164) is one item per terminal, tagged with its number: "-X1:1". A block already open on the walk is not
 	// entered again. Tags: the instance path of the block occurrence as tags joined by "/" (else "#<id>"), then
 	// deviceDesignation() on the sheet of the item's part, e.g. "A1/A3/-T1". Rows come in the natural order of their
 	// first tag; names in `language`, else English.

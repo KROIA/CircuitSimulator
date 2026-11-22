@@ -42,7 +42,8 @@ namespace CircuitSimulator
 		};
 
 		const SymbolRule::Target kTargets[] = { SymbolRule::Target::Visible, SymbolRule::Target::Opacity, SymbolRule::Target::Stroke, SymbolRule::Target::Fill,
-												SymbolRule::Target::Offset,	 SymbolRule::Target::Rotation, SymbolRule::Target::Scale,  SymbolRule::Target::DashOffset };
+												SymbolRule::Target::Offset,	 SymbolRule::Target::Rotation, SymbolRule::Target::Scale,  SymbolRule::Target::DashOffset,
+												SymbolRule::Target::Glow };
 
 		QString targetName(SymbolRule::Target target)
 		{
@@ -62,6 +63,8 @@ namespace CircuitSimulator
 				return SymbolRulesPage::tr("Rotation");
 			case SymbolRule::Target::Scale:
 				return SymbolRulesPage::tr("Scale");
+			case SymbolRule::Target::Glow:
+				return SymbolRulesPage::tr("Glow");
 			case SymbolRule::Target::DashOffset:
 				break;
 			}
@@ -433,6 +436,8 @@ namespace CircuitSimulator
 			return QPointF(0, 0);
 		case SymbolRule::Target::Scale:
 			return QPointF(1, 1);
+		case SymbolRule::Target::Glow:
+			return 1.0;
 		case SymbolRule::Target::Rotation:
 		case SymbolRule::Target::DashOffset:
 			break;
@@ -483,6 +488,7 @@ namespace CircuitSimulator
 		case SymbolRule::Target::Opacity:
 		case SymbolRule::Target::Rotation:
 		case SymbolRule::Target::DashOffset:
+		case SymbolRule::Target::Glow:
 			break;
 		}
 		const std::optional<double> number = numberOf(trimmed);

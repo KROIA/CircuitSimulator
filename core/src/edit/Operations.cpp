@@ -691,9 +691,30 @@ namespace CircuitSimulator
 				added.parameters[Keys::kName] = freePortName(transaction.project(), *target, text ? *text : Keys::kBidir);
 			}
 		}
+		Id strip = 0;	// T-164: the strip a terminal joins
+		if (instance.device() == 0 && isStripTerminal(transaction.project(), *placedDefinition))
+		{
+			Id newest = 0;
+			for (const Sheet& s : target->sheets())
+				for (const Instance& other : s.instances())
+				{
+					const Definition* otherDefinition = transaction.project().definition(other.definition);
+					if (other.id() > newest && other.device() != 0 && otherDefinition && isStripTerminal(transaction.project(), *otherDefinition))
+					{
+						newest = other.id();
+						strip = other.device();
+					}
+				}
+		}
 		const Id id = target->addInstance(sheet, added);
 		if (id != 0 && instance.device() == 0 && !placedDefinition->tagLetter.isEmpty())
-			target->setDevice(id, target->addDevice(freeTag(*target, placedDefinition->tagLetter)));
+			target->setDevice(id, strip != 0 ? strip : target->addDevice(freeTag(*target, placedDefinition->tagLetter)));
+		if (id != 0 && instance.device() == 0 && isStripTerminal(transaction.project(), *placedDefinition) && target->instance(id)->device() != 0)
+		{
+			// The new terminal shows no number yet, so the strip's highest number + 1 is free.
+			const QString number = nextStripNumber(transaction.project(), *target, target->instance(id)->device());
+			target->setTerminalOverride(transaction.project(), PinRef{ id, pinsOf(transaction.project(), *placedDefinition).front().id() }, number);
+		}
 		if (id != 0)
 		{
 			splitAtPins(*target, sheet, pinPoints(transaction.project(), *target->instance(id)), {});
@@ -1167,6 +1188,89 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	bool isStripTerminal(const Project& project, const Definition& definition)
+	{
+		return definition.kind() == Definition::Kind::Part && definition.behaviour == Keys::kTerminal && pinsOf(project, definition).size() == 1;
+	}
+
+	QString nextStripNumber(const Project& project, const Definition& block, Id device)
+	{
+		int highest = 0;
+		for (const auto& [pin, shown] : block.terminals(project, device))
+		{
+			bool ok = false;
+			const int number = shown.toInt(&ok);
+			if (ok)
+				highest = std::max(highest, number);
+		}
+		return QString::number(highest + 1);
+	}
+
+	bool setStrip(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& strip)
+	{
+		const QString tag = strip.trimmed();
+		for (const Id id : instances)
+		{
+			const auto [i, definition] = placed(transaction, block, id);
+			if (!definition)
+				return false;
+			if (!isStripTerminal(transaction.project(), *definition))
+			{
+				transaction.refuse(QStringLiteral("edit.notTerminal"), { QString::number(id) });
+				return false;
+			}
+		}
+		if (tag.isEmpty())
+		{
+			transaction.refuse(QStringLiteral("edit.badStrip"), {});
+			return false;
+		}
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		const Project& project = transaction.project();
+		const auto same = std::find_if(target->devices().begin(), target->devices().end(),
+									   [&tag](const Device& d) { return d.tag.compare(tag, Qt::CaseInsensitive) == 0; });
+		Id device = same != target->devices().end() ? same->id() : 0;
+		if (device != 0)
+			for (const Sheet& s : target->sheets())
+				for (const Instance& other : s.instances())
+				{
+					const Definition* otherDefinition = project.definition(other.definition);
+					if (other.device() == device && (!otherDefinition || !isStripTerminal(project, *otherDefinition)))
+					{
+						transaction.refuse(QStringLiteral("edit.stripTaken"), { same->tag });
+						return false;
+					}
+				}
+		if (device == 0)
+			device = target->addDevice(tag);
+		std::set<Id> left;	// strips the terminals leave
+		for (const Id id : instances)
+		{
+			Instance* i = target->instance(id);
+			const Definition* definition = project.definition(i->definition);
+			if (i->device() == device)
+				continue;
+			const PinRef pin{ id, pinsOf(project, *definition).front().id() };
+			if (i->device() != 0)
+				left.insert(i->device());
+			target->setTerminalOverride(project, pin, QString());
+			target->setDevice(id, device);
+			target->setTerminalOverride(project, pin, nextStripNumber(project, *target, device));
+		}
+		for (const Id old : left)
+		{
+			bool used = false;
+			for (const Sheet& s : target->sheets())
+				for (const Instance& other : s.instances())
+					used = used || other.device() == old;
+			if (!used)
+				target->remove(old);
+		}
+		return true;
+	}
+
 	int contactCount(const Project& project, const Definition& part)
 	{
 		return int(pinsOf(project, part).size() / 2);
@@ -1318,6 +1422,18 @@ namespace CircuitSimulator
 		const ParameterDecl* decl = definition->parameter(key);
 		if (!editable(transaction, key, decl ? &decl->exposure : nullptr))
 			return false;
+		// A colour parameter (T-163) takes "#rrggbb" only, stored in lower case.
+		std::optional<ParameterValue> stored = value;
+		if (value && decl->format == kColourFormat)
+		{
+			const QString* text = std::get_if<QString>(&*value);
+			if (!text || !isColourValue(text->trimmed()))
+			{
+				transaction.refuse(QStringLiteral("edit.badColour"), { key, valueText(*value) });
+				return false;
+			}
+			stored = ParameterValue(text->trimmed().toLower());
+		}
 		if (value && !parameterValueFits(*decl, *value))
 		{
 			transaction.refuse(QStringLiteral("edit.badParameterValue"), { key, valueText(*value) });
@@ -1330,8 +1446,8 @@ namespace CircuitSimulator
 			transaction.refuse(QStringLiteral("edit.badFormula"), { key, valueText(*value), QString::number(error.position + 2), error.text });
 			return false;
 		}
-		if (value)
-			i->parameters[key] = *value;
+		if (stored)
+			i->parameters[key] = *stored;
 		else
 			i->parameters.erase(key);
 		return true;

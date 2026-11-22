@@ -19,6 +19,9 @@ namespace CircuitSimulator
 	// A wire with a pin of the new instance inside it is split there (B2): a wire passing through two pins loses the
 	// piece between them. The sheet's wires are then brought into segment form (normalizeWires, model/Wires.h).
 	// Returns the new instance id. Refused (edit.badRotation) for a rotation other than 0, 90, 180 or 270.
+	// A terminal of a terminal strip (isStripTerminal, T-164) placed without a device joins the strip (device) of the
+	// newest strip terminal of the block, else a new strip X<n>, and gets the next number of that strip (the highest
+	// number + 1) as its terminal designation: X1:1, X1:2, ...
 	CIRCUIT_SIMULATOR_API Id placeInstance(Transaction& transaction, const QUuid& block, Id sheet, const Instance& instance);
 
 	// Adds a definition of `library` to the project (project-level unit), with the definitions its sheets place that
@@ -108,13 +111,27 @@ namespace CircuitSimulator
 	// Renames a device and thereby every instance bound to it. Duplicate tags are an ERC finding, not a refusal.
 	CIRCUIT_SIMULATOR_API bool setTag(Transaction& transaction, const QUuid& block, Id device, const QString& tag);
 
+	// A terminal of a terminal strip (T-164): a part of behaviour Terminal with one pin. Its device is the strip (X1),
+	// its pin's designation the terminal number.
+	CIRCUIT_SIMULATOR_API bool isStripTerminal(const Project& project, const Definition& definition);
+	// The next terminal number of strip `device`: the highest number its terminals show + 1 (1 for an empty strip).
+	CIRCUIT_SIMULATOR_API QString nextStripNumber(const Project& project, const Definition& block, Id device);
+	// Moves strip terminals to the strip tagged `strip` (trimmed; case-insensitive), in one step: a block device of that
+	// tag, else a new one. Each moved terminal gets the next number of that strip (in list order); one that is on it
+	// already stays as it is. A strip
+	// left without terminals is removed. Refused for an instance that is no strip terminal (edit.notTerminal, the id),
+	// an empty tag (edit.badStrip) and a tag of a device that has other instances than strip terminals (edit.stripTaken,
+	// the tag).
+	CIRCUIT_SIMULATOR_API bool setStrip(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& strip);
+
 	// Sets the instance's value of an editable parameter of its definition; nullopt returns to the default.
 	// Refused for an unknown (edit.unknownKey, the key) or not editable (edit.notEditable, the key) parameter and for a
 	// value that does not fit the parameter type (edit.badParameterValue, the key and the value): a literal of another
 	// type than the default's (a number for a formula default), a non-whole number for an integer, a formula on a
 	// parameter that is not a number or integer. A formula that does not parse is refused with edit.badFormula (key,
 	// entry "=text", 1-based character position in the entry, offending token or empty at the end); the names it reads
-	// are not checked here (T-071; resolved per instance when compiling, T-072).
+	// are not checked here (T-071; resolved per instance when compiling, T-072). A colour parameter (format "colour",
+	// T-163) takes a text "#rrggbb" only, stored in lower case; anything else is refused with edit.badColour (key, value).
 	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, Id instance, const QString& key,
 											const std::optional<ParameterValue>& value);
 	// The same for several instances (B4). Refused for an empty list (edit.noElements) or when one of them refuses.

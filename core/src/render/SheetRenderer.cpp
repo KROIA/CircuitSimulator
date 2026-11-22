@@ -672,6 +672,13 @@ namespace CircuitSimulator
 			{
 				const double half = (shape.width > 0 ? shape.width : kLineWidth) / 2;
 				reach.box = shapeOutline(shape).boundingRect().adjusted(-half, -half, half, half);
+				// The glow of a lit circle (T-163) reaches kGlowReach radii from its centre.
+				if (shape.type == SymbolShape::Type::Circle
+					&& std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Glow; }))
+				{
+					const double glow = shape.radius * kGlowReach + kPixel;
+					reach.box |= QRectF(shape.position - QPointF(glow, glow), QSizeF(2 * glow, 2 * glow));
+				}
 				break;
 			}
 			}
@@ -1668,6 +1675,7 @@ namespace CircuitSimulator
 				context.path = &m_blockPath;
 				context.instance = instance.id();
 				context.resources = definition ? &definition->resources : nullptr;
+				context.partColour = partColour(definition, &instance);
 				if (m_frame)
 					for (const PinDecl& pin : pins)
 						context.leads.emplace_back(QPointF(pin.position), potentials.at(instance.pinPosition(pin)));
@@ -2343,6 +2351,7 @@ namespace CircuitSimulator
 			context.fonts = &fonts;
 			context.base = painter.worldTransform();
 			context.resources = &definition.resources;
+			context.partColour = partColour(&definition, nullptr);
 			drawSymbol(painter, *symbol, context);
 			drawImageFitted(painter, picture, blockImageArea(pins, blockSize(project, definition)));
 		}

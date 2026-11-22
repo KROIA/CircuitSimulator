@@ -4,6 +4,7 @@
 #include "SymbolPainter.h"
 #include "model/Keys.h"
 #include "render/SheetRenderer.h"
+#include <QBrush>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QHash>
@@ -79,19 +80,19 @@ namespace CircuitSimulator
 				return !flag || *flag;
 			}
 
-			QColor colourOf(const Theme& theme, const SymbolValue& value)
+			QColor colourOf(const SymbolContext& context, const SymbolValue& value)
 			{
 				const QString* token = std::get_if<QString>(&value);
-				return token ? theme.token(*token) : QColor();
+				return token ? tokenColour(context, *token) : QColor();
 			}
 
 			// The colour of a token value on its way from `previous`; "none" fades as the other colour, transparent.
-			QColor blend(const Theme& theme, const AnimatedValue& value)
+			QColor blend(const SymbolContext& context, const AnimatedValue& value)
 			{
-				QColor to = colourOf(theme, value.value);
+				QColor to = colourOf(context, value.value);
 				if (value.mix >= 1.0)
 					return to;
-				QColor from = colourOf(theme, value.previous);
+				QColor from = colourOf(context, value.previous);
 				if (!from.isValid() && !to.isValid())
 					return QColor();
 				if (!from.isValid())
@@ -200,6 +201,7 @@ namespace CircuitSimulator
 					double rotation = 0.0;
 					QPointF scale(1, 1);
 					double dashOffset = 0.0;
+					double glow = 0.0;
 					std::optional<QColor> stroke;
 					std::optional<QColor> fill;
 					const bool group = shape.type == SymbolShape::Type::Group;
@@ -231,6 +233,9 @@ namespace CircuitSimulator
 						case SymbolRule::Target::DashOffset:
 							dashOffset = numberOf(value->value, 0.0);
 							break;
+						case SymbolRule::Target::Glow:
+							glow = std::clamp(numberOf(value->value, 0.0), 0.0, 1.0);
+							break;
 						case SymbolRule::Target::Stroke:
 						case SymbolRule::Target::Fill:
 						{
@@ -238,7 +243,7 @@ namespace CircuitSimulator
 							const QString* token = std::get_if<QString>(&value->value);
 							if (group && value->mix >= 1.0 && token && token->isEmpty())
 								break;
-							(rule.target == SymbolRule::Target::Stroke ? stroke : fill) = blend(m_theme, *value);
+							(rule.target == SymbolRule::Target::Stroke ? stroke : fill) = blend(m_context, *value);
 							break;
 						}
 						}
@@ -273,8 +278,8 @@ namespace CircuitSimulator
 					}
 					else
 					{
-						const QColor strokeColour = stroke ? *stroke : inherited.stroke ? *inherited.stroke : m_theme.token(shape.stroke);
-						const QColor fillColour = fill ? *fill : inherited.fill ? *inherited.fill : m_theme.token(shape.fill);
+						const QColor strokeColour = stroke ? *stroke : inherited.stroke ? *inherited.stroke : tokenColour(m_context, shape.stroke);
+						const QColor fillColour = fill ? *fill : inherited.fill ? *inherited.fill : tokenColour(m_context, shape.fill);
 						if (shape.type == SymbolShape::Type::Text)
 						{
 							if (m_context.texts)
@@ -283,12 +288,41 @@ namespace CircuitSimulator
 						else if (shape.type == SymbolShape::Type::Image)
 							drawImage(shape, mapped);
 						else
+						{
+							if (glow > 0.0)
+								drawGlow(shape, mapped, glow);
 							drawOutline(shape, mapped, strokeColour, fillColour, dashOffset, !stroke && !inherited.stroke);
+						}
 					}
 					m_painter.setOpacity(previousOpacity);
 				}
 
 			private:
+				// A soft halo around a circle (T-163): a radial gradient from the circle's edge out to kGlowReach times
+				// its radius in the part colour, `strength` (0..1) scaling its opacity. Other shapes get none.
+				void drawGlow(const SymbolShape& shape, const QTransform& transform, double strength)
+				{
+					if (shape.type != SymbolShape::Type::Circle || shape.radius <= 0.0)
+						return;
+					const QPointF centre = transform.map(shape.position);
+					const double radius = QLineF(centre, transform.map(shape.position + QPointF(shape.radius, 0.0))).length();
+					const double reach = radius * kGlowReach;
+					QColor colour = m_context.partColour.isValid() ? m_context.partColour : m_theme.lamp;
+					QRadialGradient gradient(centre, reach);
+					const double edge = radius / reach;
+					colour.setAlphaF(float(0.75 * strength));
+					gradient.setColorAt(0.0, colour);
+					gradient.setColorAt(edge, colour);
+					colour.setAlphaF(float(0.3 * strength));
+					gradient.setColorAt(edge + (1.0 - edge) * 0.35, colour);
+					colour.setAlphaF(0.0f);
+					gradient.setColorAt(1.0, colour);
+					m_painter.setPen(Qt::NoPen);
+					m_painter.setBrush(gradient);
+					m_painter.drawEllipse(centre, reach, reach);
+					m_painter.setBrush(Qt::NoBrush);
+				}
+
 				void drawOutline(const SymbolShape& shape, const QTransform& transform, const QColor& strokeColour, const QColor& fillColour,
 								 double dashOffset, bool mayConduct)
 				{
@@ -393,6 +427,39 @@ namespace CircuitSimulator
 				std::vector<std::pair<QPointF, Stroke>> m_live;	// the pins, then the ends of every line coloured so far
 				std::size_t m_rule = 0;
 			};
+		}
+
+		QColor tokenColour(const SymbolContext& context, const QString& token)
+		{
+			if (token == QLatin1String(kTintToken) || token == QLatin1String(kTintLitToken))
+			{
+				// The colour laid over the paper (the "fill" token) at the tint's strength, as an opaque colour: it looks
+				// like a semi-transparent fill but paints the same into a cached layer as directly.
+				const QColor colour = context.partColour.isValid() ? context.partColour : context.theme->lamp;
+				const QColor paper = context.theme->token(QStringLiteral("fill"));
+				const double alpha = token == QLatin1String(kTintToken) ? kTintAlpha : kTintLitAlpha;
+				const auto mix = [alpha](int under, int over) { return int(std::lround(under + (over - under) * alpha)); };
+				return paper.isValid() ? QColor(mix(paper.red(), colour.red()), mix(paper.green(), colour.green()), mix(paper.blue(), colour.blue())) : colour;
+			}
+			return context.theme->token(token);
+		}
+
+		QColor partColour(const Definition* definition, const Instance* instance)
+		{
+			if (!definition)
+				return QColor();
+			for (const ParameterDecl& parameter : definition->parameters)
+			{
+				if (parameter.format != kColourFormat)
+					continue;
+				const ParameterValue* value = &parameter.defaultValue;
+				if (instance)
+					if (const auto own = instance->parameters.find(parameter.key); own != instance->parameters.end())
+						value = &own->second;
+				const QString* text = std::get_if<QString>(value);
+				return text && isColourValue(*text) ? QColor(*text) : QColor();
+			}
+			return QColor();
 		}
 
 		QPen linePen(const QColor& colour, double width)

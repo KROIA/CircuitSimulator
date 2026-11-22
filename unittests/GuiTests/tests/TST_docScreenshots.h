@@ -322,10 +322,18 @@ namespace DocScreenshotTestHelpers
 		settle();
 	}
 
+	// Advances the simulation by `seconds`; a longer advance in two runs, the last 0.2 s apart, so the view gets a
+	// second frame and a symbol transition (a lamp's lit fill and glow, T-163) that began in the first is finished.
 	inline bool advance(MainWindow& window, double seconds)
 	{
-		const bool ok = window.session().run(QStringLiteral("sim.advance"), { { "seconds", seconds } }).ok;
+		const double tail = seconds > 0.4 ? 0.2 : 0.0;
+		bool ok = window.session().run(QStringLiteral("sim.advance"), { { "seconds", seconds - tail } }).ok;
 		settle();
+		if (tail > 0.0)
+		{
+			ok = window.session().run(QStringLiteral("sim.advance"), { { "seconds", tail } }).ok && ok;
+			settle();
+		}
 		return ok;
 	}
 
@@ -542,6 +550,10 @@ public:
 		ADD_TEST(TST_docScreenshots::symbolEditor);
 		ADD_TEST(TST_docScreenshots::libraries);
 		ADD_TEST(TST_docScreenshots::keyboardSettings);
+		ADD_TEST(TST_docScreenshots::partsPushbuttonContacts);
+		ADD_TEST(TST_docScreenshots::partsLinkedContacts);
+		ADD_TEST(TST_docScreenshots::partsLampColours);
+		ADD_TEST(TST_docScreenshots::partsNewParts);
 	}
 
 private:
@@ -1359,6 +1371,140 @@ private:
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("dialog.settings"))));
 		TEST_ASSERT_M(shown, "the Shortcuts group");
 		TEST_ASSERT(saved);
+	}
+	// parts-pushbutton-contacts.png: the latch with S1 set to 2 contacts (edit.setContacts), zoomed to S1 and S2; the
+	// Properties panel shows S1 with its Contacts row at 2.
+	TEST_FUNCTION(partsPushbuttonContacts)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
+		TEST_ASSERT(showPanels(window, { "library", "properties" }));
+		TEST_ASSERT(window.session().run(QStringLiteral("edit.setContacts"), { { "instance", "S1" }, { "contacts", 2 } }).ok);
+		const Id s1 = anyTagged(window, QStringLiteral("S1"));
+		const Id s2 = anyTagged(window, QStringLiteral("S2"));
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(s1 != 0 && s2 != 0 && root != nullptr);
+		if (!s1 || !s2 || !root)
+			return;
+		showArea(window.sheetView(), boundsOf(window, *root, { s1, s2 }).adjusted(-6, -3, 6, 3));
+		window.session().setSelection({ s1 });
+		settle();
+		QSpinBox* contacts = UnitTest::Gui::find<QSpinBox>(QStringLiteral("properties.contacts"));
+		TEST_ASSERT(contacts != nullptr && contacts->value() == 2);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-pushbutton-contacts")));
+	}
+
+	// parts-linked-contacts.png: a new project with Pushbutton NO S1 and an aux NO and an aux NC contact linked to it
+	// (edit.bindDevice); S1 selected, so its contact mirror below it is highlighted.
+	TEST_FUNCTION(partsLinkedContacts)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		ProjectSession& session = window.session();
+		const Id s1 = M4TestHelpers::place(session, QStringLiteral("Pushbutton NO"), 26, 22);
+		const Id no = M4TestHelpers::place(session, QStringLiteral("Aux contact NO"), 36, 22);
+		const Id nc = M4TestHelpers::place(session, QStringLiteral("Aux contact NC"), 42, 22);
+		TEST_ASSERT(s1 && no && nc);
+		TEST_ASSERT(bindContact(window, no, QStringLiteral("S1")) && bindContact(window, nc, QStringLiteral("S1")));
+		const Definition* root = rootBlock(window);
+		if (!root)
+			return;
+		QRectF area = boundsOf(window, *root, { s1, no, nc });
+		const std::optional<InstanceLabel> mirror = LabelDragTestHelpers::labelOf(window, s1, QStringLiteral("xref"));
+		TEST_ASSERT_M(mirror.has_value(), "the contact mirror of S1");
+		if (mirror)
+			area = area.united(mirror->box);
+		showArea(window.sheetView(), area.adjusted(-5, -3, 5, 3));
+		session.setSelection({ s1 });
+		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-linked-contacts")));
+	}
+
+	// parts-lamp-colours.png: a new project, the DC supply G1 feeding six lamps in parallel, coloured red, green,
+	// yellow, white, blue and orange (edit.setParameter colour), simulating: every lamp lit, with its glow.
+	TEST_FUNCTION(partsLampColours)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, {}));
+		ProjectSession& session = window.session();
+		const Id g1 = M4TestHelpers::place(session, QStringLiteral("DC supply"), 20, 24);
+		TEST_ASSERT(g1 != 0);
+		const QPoint plus = pin(window, g1, QStringLiteral("L+"));
+		const QPoint minus = pin(window, g1, QStringLiteral("M"));
+		const int top = plus.y() - 3;
+		const int bottom = minus.y() + 3;
+		const QStringList colours{ "#e03131", "#2f9e44", "#fcc419", "#f8f9fa", "#1c7ed6", "#f76707" };
+		std::vector<Id> lamps;
+		QPoint lastTop(plus.x(), top);
+		QPoint lastBottom(minus.x(), bottom);
+		TEST_ASSERT(M4TestHelpers::addWire(session, { plus, lastTop }) && M4TestHelpers::addWire(session, { minus, lastBottom }));
+		for (int k = 0; k < colours.size(); ++k)
+		{
+			const int x = 28 + 5 * k;
+			const Id lamp = M4TestHelpers::place(session, QStringLiteral("Lamp"), x, 24);
+			TEST_ASSERT(lamp != 0);
+			if (!lamp)
+				return;
+			lamps.push_back(lamp);
+			const QPoint a = pin(window, lamp, QStringLiteral("X1"));
+			const QPoint c = pin(window, lamp, QStringLiteral("X2"));
+			TEST_ASSERT(M4TestHelpers::addWire(session, { lastTop, QPoint(a.x(), top), a }));
+			TEST_ASSERT(M4TestHelpers::addWire(session, { lastBottom, QPoint(c.x(), bottom), c }));
+			lastTop = QPoint(a.x(), top);
+			lastBottom = QPoint(c.x(), bottom);
+			TEST_ASSERT(session.run(QStringLiteral("edit.setParameter"), { { "instance", qulonglong(lamp) }, { "key", "colour" }, { "value", colours[k] } }).ok);
+		}
+		session.setSelection({});
+		const Definition* root = rootBlock(window);
+		if (!root)
+			return;
+		std::vector<Id> all = lamps;
+		all.push_back(g1);
+		showArea(window.sheetView(), boundsOf(window, *root, all).adjusted(-3, -5, 3, 5));
+		TEST_ASSERT(startSimulation(window));
+		TEST_ASSERT(advance(window, 0.5));
+		for (int k = 1; k <= int(lamps.size()); ++k)
+			TEST_ASSERT_M(flag(window, QStringLiteral("P%1.on").arg(k)), "P" + std::to_string(k) + " lit");
+		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-lamp-colours")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// parts-new-parts.png: a new project with the parts of T-164 side by side: horn/buzzer, position switch NO and NC,
+	// selector switch 0-I-II, three terminals of strip X1 (X1:1 to X1:3) and a socket outlet 1/N/PE.
+	TEST_FUNCTION(partsNewParts)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		ProjectSession& session = window.session();
+		std::vector<Id> parts{
+			M4TestHelpers::place(session, QStringLiteral("Horn / buzzer"), 22, 24),
+			M4TestHelpers::place(session, QStringLiteral("Position switch NO"), 29, 24),
+			M4TestHelpers::place(session, QStringLiteral("Position switch NC"), 35, 24),
+			M4TestHelpers::place(session, QStringLiteral("Selector switch 0-I-II"), 41, 24),
+			M4TestHelpers::place(session, QStringLiteral("Terminal"), 51, 22),
+			M4TestHelpers::place(session, QStringLiteral("Terminal"), 51, 24),
+			M4TestHelpers::place(session, QStringLiteral("Terminal"), 51, 26),
+			M4TestHelpers::place(session, QStringLiteral("Socket outlet 1/N/PE"), 59, 25),
+		};
+		for (const Id id : parts)
+			TEST_ASSERT(id != 0);
+		const Definition* root = rootBlock(window);
+		if (!root || std::find(parts.begin(), parts.end(), Id(0)) != parts.end())
+			return;
+		TEST_COMPARE(root->terminal(session.context().project, { parts[6], 1 }), QString("3"));
+		session.setSelection({});
+		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-3, -3, 3, 3));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-new-parts")));
 	}
 #undef DOC_SHOT_START
 };

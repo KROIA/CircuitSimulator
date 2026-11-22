@@ -79,6 +79,10 @@ namespace CircuitSimulator
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },
 			{ "edit.badParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This value does not fit the parameter %1.") },
+			{ "edit.badColour", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 is no colour for %1; enter it as #rrggbb.") },
+			{ "edit.notTerminal", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is no terminal of a terminal strip.") },
+			{ "edit.badStrip", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Enter the tag of a terminal strip, for example X1.") },
+			{ "edit.stripTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is a device that is not a terminal strip.") },
 			// M3 (T-086). The formula errors, a bus mismatch with a single conductor, edit.deviceSplit, edit.busTypeInUse
 			// and edit.definitionInUse are in messageText().
 			{ "compile.unknownVariable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Parameter %2: the formula %4 reads %3, which the enclosing block does not have.") },

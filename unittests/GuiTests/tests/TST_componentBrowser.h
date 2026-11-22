@@ -168,11 +168,11 @@ private:
 		TEST_ASSERT(dock != nullptr && dock->widget() == &window.componentBrowser());
 		TEST_ASSERT(UnitTest::Gui::find<QLineEdit>("componentBrowser.filter") != nullptr);
 		ComponentBrowser& browser = window.componentBrowser();
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(24));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(30));
 
 		// Group, category and tile names; no second level.
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical") != nullptr);
-		for (const char* category : { "sources", "manualControls", "contactorsTimers", "loads", "transformers" })
+		for (const char* category : { "sources", "manualControls", "contactorsTimers", "loads", "transformers", "terminals" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("componentBrowser.group.electrical.") + QLatin1String(category)) != nullptr, category);
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.contactorsTimers.timers") == nullptr);
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.loads.motors") == nullptr);
@@ -267,7 +267,7 @@ private:
 		TEST_COMPARE(contactors.size(), std::size_t(6));
 		TEST_ASSERT(contactors.count(kCoil) == 1 && contactors.count(kTimerOn) == 1 && contactors.count(kContactNo) == 1);
 		setSearch(*filter, QStringLiteral("pushbuttons"));
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(5));	// the category: no contact variants
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(8));	// the category (with the position and selector switches of T-164): no contact variants
 		// In the collapsed category: shown open.
 		setSearch(*filter, QStringLiteral("earth"));
 		TEST_ASSERT(browser.shownParts().count(kEarth) == 1);
@@ -279,7 +279,7 @@ private:
 		TEST_ASSERT(!sectionShown(browser, QStringLiteral("domain:electrical")));
 
 		filter->clear();
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(24));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(30));
 		TEST_ASSERT(empty->isHidden());
 		TEST_ASSERT(sectionShown(browser, sources) && !sectionOpen(browser, sources));
 		TEST_ASSERT(browser.collapsedSections() == QStringList{ sources });
@@ -288,7 +288,7 @@ private:
 
 		// With a project open its parts from the library are listed once, under the library's group.
 		TEST_ASSERT(openLatch(window));
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(24));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(30));
 	}
 
 	// A click on a header collapses its section (group or category) and opens it again; the collapsed

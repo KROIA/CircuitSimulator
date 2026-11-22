@@ -132,7 +132,8 @@ namespace CircuitSimulator
 			{ "offset", SymbolRule::Target::Offset },
 			{ "rotation", SymbolRule::Target::Rotation },
 			{ "scale", SymbolRule::Target::Scale },
-			{ "dashOffset", SymbolRule::Target::DashOffset } };
+			{ "dashOffset", SymbolRule::Target::DashOffset },
+			{ "glow", SymbolRule::Target::Glow } };
 		const std::pair<const char*, SymbolCondition::Test> kTests[] = {
 			{ "on", SymbolCondition::Test::On },
 			{ "off", SymbolCondition::Test::Off },
@@ -567,7 +568,8 @@ namespace CircuitSimulator
 		bool isPointTarget(SymbolRule::Target target) { return target == SymbolRule::Target::Offset || target == SymbolRule::Target::Scale; }
 		bool isNumberTarget(SymbolRule::Target target)
 		{
-			return target == SymbolRule::Target::Opacity || target == SymbolRule::Target::Rotation || target == SymbolRule::Target::DashOffset;
+			return target == SymbolRule::Target::Opacity || target == SymbolRule::Target::Rotation || target == SymbolRule::Target::DashOffset
+				|| target == SymbolRule::Target::Glow;
 		}
 
 		// The value type follows the target: bool, number, theme token or "x,y".
@@ -1057,6 +1059,7 @@ namespace CircuitSimulator
 					decl.type = item["type"].oneOf(kParameterTypes);
 				if (item["tunable"].present())
 					decl.tunable = item["tunable"].boolean();
+				decl.format = readOptionalString(item["format"]);
 				decl.extra = extrasOf(item);
 				definition.parameters.push_back(decl);
 			}
@@ -1657,6 +1660,8 @@ namespace CircuitSimulator
 					parameter["type"] = nameOf(kParameterTypes, *decl.type);
 				if (decl.tunable)
 					parameter["tunable"] = true;
+				if (!decl.format.isEmpty())
+					parameter["format"] = decl.format;
 				parameters.append(withExtras(parameter, decl.extra));
 			}
 			object["parameters"] = parameters;

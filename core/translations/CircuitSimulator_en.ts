@@ -1277,6 +1277,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%2 is no colour for %1; enter it as #rrggbb.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is no terminal of a terminal strip.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter the tag of a terminal strip, for example X1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is a device that is not a terminal strip.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Parameter %2: the formula %4 reads %3, which the enclosing block does not have.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1884,6 +1900,10 @@
     </message>
     <message>
         <source>Transformers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Terminals and sockets</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2545,6 +2565,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tag of the terminal strip; another tag moves the terminal to that strip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Contacts of this part, side by side in one symbol; they switch together</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2625,6 +2653,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Other colour...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Orphaned values</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2682,6 +2714,10 @@
     </message>
     <message>
         <source>open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>position %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3771,6 +3807,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Glow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Dash offset</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4179,6 +4219,14 @@
     </message>
     <message>
         <source>Rename Device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves terminals to the terminal strip of a tag in one step; each gets the next number of that strip.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Terminal Strip</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

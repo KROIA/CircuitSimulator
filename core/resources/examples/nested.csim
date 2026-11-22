@@ -872,9 +872,18 @@
                 "de": "Verbraucher",
                 "en": "Loads"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Farbe als Eigenschaft (Rot, Grün, Gelb, Weiss, Blau, Orange): der Kreis ist in der Farbe getönt und leuchtet in der Simulation mit einem Schein.",
+                        "en": "Colour as a property (red, green, yellow, white, blue, orange): the circle is tinted in that colour and lights with a glow in the simulation."
+                    }
+                }
+            ],
             "description": {
-                "de": "Meldeleuchte; leuchtet bei ihrer Bemessungsspannung.",
-                "en": "Indicator lamp; lights at its rated voltage."
+                "de": "Meldeleuchte; leuchtet bei ihrer Bemessungsspannung in ihrer Farbe.",
+                "en": "Indicator lamp; lights in its colour at its rated voltage."
             },
             "drives": "",
             "id": "76be6b17-8096-53d4-bd53-6a2a5777b27a",
@@ -940,6 +949,61 @@
                     },
                     "min": 0.1,
                     "unit": "W"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Rot",
+                                "en": "Red"
+                            },
+                            "value": "#e03131"
+                        },
+                        {
+                            "label": {
+                                "de": "Grün",
+                                "en": "Green"
+                            },
+                            "value": "#2f9e44"
+                        },
+                        {
+                            "label": {
+                                "de": "Gelb",
+                                "en": "Yellow"
+                            },
+                            "value": "#fcc419"
+                        },
+                        {
+                            "label": {
+                                "de": "Weiss",
+                                "en": "White"
+                            },
+                            "value": "#f8f9fa"
+                        },
+                        {
+                            "label": {
+                                "de": "Blau",
+                                "en": "Blue"
+                            },
+                            "value": "#1c7ed6"
+                        },
+                        {
+                            "label": {
+                                "de": "Orange",
+                                "en": "Orange"
+                            },
+                            "value": "#f76707"
+                        }
+                    ],
+                    "default": "#fcc419",
+                    "exposure": "editable",
+                    "format": "colour",
+                    "key": "colour",
+                    "label": {
+                        "de": "Farbe",
+                        "en": "Colour"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -958,6 +1022,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -977,20 +1042,40 @@
                         },
                         {
                             "center": "0,0",
-                            "fill": "fill",
+                            "fill": "tint",
                             "radius": 0.65,
                             "rules": [
                                 {
                                     "kind": "state",
                                     "states": [
                                         {
-                                            "value": "lamp",
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": "tintLit",
                                             "when": {
                                                 "signal": "on"
                                             }
                                         }
                                     ],
                                     "target": "fill"
+                                },
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": 1,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "glow"
                                 }
                             ],
                             "type": "circle"

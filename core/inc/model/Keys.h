@@ -18,6 +18,8 @@ namespace CircuitSimulator
 		inline const QString kCoil = QStringLiteral("Coil");
 		inline const QString kLoad = QStringLiteral("Load");
 		inline const QString kMotor3 = QStringLiteral("Motor3");
+		inline const QString kSelector = QStringLiteral("Selector");	// selector switch 0-I-II (T-164): pole k closed in position k
+		inline const QString kTerminal = QStringLiteral("Terminal");	// terminal, socket outlet (T-164): pins are connection points
 		inline const QString kPort = QStringLiteral("Port");	// block port (01 rule 5): its instances are the block's pins
 		inline const QString kFanOut = QStringLiteral("FanOut");	// generated per bus type (T-079): bus pin and member pins
 
@@ -61,6 +63,10 @@ namespace CircuitSimulator
 		inline const QString kReset = QStringLiteral("reset");
 		inline const QString kSwitch = QStringLiteral("switch");
 		inline const QString kSwitchManual = QStringLiteral("switchManual");
+		// Selector (T-164): select0, select1, select2 select that position on a rising edge; switchManual steps on.
+		inline const QString kSelect0 = QStringLiteral("select0");
+		inline const QString kSelect1 = QStringLiteral("select1");
+		inline const QString kSelect2 = QStringLiteral("select2");
 
 		// Signals (02 section 1).
 		inline const QString kTripped = QStringLiteral("tripped");
@@ -73,6 +79,7 @@ namespace CircuitSimulator
 		inline const QString kMode = QStringLiteral("mode");	// Motor3: kStar, kDelta, or empty when not running
 		inline const QString kStar = QStringLiteral("star");
 		inline const QString kDelta = QStringLiteral("delta");
+		inline const QString kPosition = QStringLiteral("position");	// Selector: 0, 1, 2, ...
 
 		// The one device command for now (02 section 5).
 		inline const QString kActuated = QStringLiteral("actuated");

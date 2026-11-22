@@ -1107,6 +1107,187 @@
                     "default": [
                         {
                             "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Betätigen (Positionsschalter)",
+                        "en": "Actuate (position switch)"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Positionsschalter mit Öffner; offen, solange er betätigt wird.",
+                "en": "Position switch with a normally closed contact; open while actuated."
+            },
+            "drives": "switchManual",
+            "id": "42e64d71-cce3-576c-a720-0a6bfb926aab",
+            "kind": "part",
+            "name": {
+                "de": "Positionsschalter Öffner",
+                "en": "Position switch NC"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-0.6 0.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 0.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": "1.35,1",
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 0.2,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "B"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
                             "mode": "toggle"
                         }
                     ],
@@ -1510,6 +1691,230 @@
                     "exposure": "editable",
                     "key": "switchManual",
                     "label": {
+                        "de": "Betätigen (Positionsschalter)",
+                        "en": "Actuate (position switch)"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Positionsschalter mit Schliesser; geschlossen, solange er betätigt wird. 2 Kontakte, die gemeinsam schalten.",
+                "en": "Position switch with a normally open contact; closed while actuated. 2 contacts that switch together."
+            },
+            "drives": "switchManual",
+            "id": "4fda0d1d-ad60-550a-8378-2a17cf3b8dcd",
+            "kind": "part",
+            "name": {
+                "de": "Positionsschalter Schliesser (2 Kontakte)",
+                "en": "Position switch NO (2 contacts)"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": true,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 3,
+                    "name": "3",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 4,
+                    "name": "4",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 4.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.077586,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 1.7,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 1.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "2.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "B",
+            "variantOf": "744f9c94-0195-500c-871c-a737d388f030"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
                         "de": "Von Hand betätigen",
                         "en": "Operate by hand"
                     },
@@ -1811,6 +2216,71 @@
         },
         {
             "actions": [
+            ],
+            "behaviour": "Terminal",
+            "category": "terminals",
+            "categoryName": {
+                "de": "Klemmen und Steckdosen",
+                "en": "Terminals and sockets"
+            },
+            "description": {
+                "de": "Klemme einer Klemmleiste; die Leiste ist das Betriebsmittel (X1), die Klemmen werden beim Platzieren durchnummeriert (X1:1, X1:2, ...). Elektrisch eine Durchverbindung.",
+                "en": "Terminal of a terminal strip; the strip is the device (X1), terminals are numbered as they are placed (X1:1, X1:2, ...). Electrically a through connection."
+            },
+            "drives": "",
+            "id": "57a968b8-7f6a-5fc8-873a-39d329807a17",
+            "kind": "part",
+            "name": {
+                "de": "Klemme",
+                "en": "Terminal"
+            },
+            "nextId": 2,
+            "parameters": [
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 1,
+                        "width": 1,
+                        "x": -0.5,
+                        "y": -0.5
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,0 0,0.3",
+                            "stroke": "",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 0.3,
+                            "type": "circle"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "0.5,-0.45",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "X"
+        },
+        {
+            "actions": [
                 {
                     "default": [
                     ],
@@ -1966,6 +2436,356 @@
                 }
             },
             "tagLetter": "T"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Betätigen (Positionsschalter)",
+                        "en": "Actuate (position switch)"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Positionsschalter mit Öffner; offen, solange er betätigt wird. 4 Kontakte, die gemeinsam schalten.",
+                "en": "Position switch with a normally closed contact; open while actuated. 4 contacts that switch together."
+            },
+            "drives": "switchManual",
+            "id": "5ed38dde-f479-5b60-be65-c9f347d32603",
+            "kind": "part",
+            "name": {
+                "de": "Positionsschalter Öffner (4 Kontakte)",
+                "en": "Position switch NC (4 contacts)"
+            },
+            "nextId": 9,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 3,
+                    "name": "3",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 4,
+                    "name": "4",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 5,
+                    "name": "5",
+                    "x": 4,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 6,
+                    "name": "6",
+                    "x": 4,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 7,
+                    "name": "7",
+                    "x": 6,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 8,
+                    "name": "8",
+                    "x": 6,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 8.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-0.6 0.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 0.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": "1.066216,1",
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 6.2,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-0.6 2.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 2.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "4,-2 4,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "4,2 4,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "4,-0.6 4.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "4,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "4,0.6 4.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "6,-2 6,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "6,2 6,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "6,-0.6 6.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "6,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "6,0.6 6.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "7.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "B",
+            "variantOf": "42e64d71-cce3-576c-a720-0a6bfb926aab"
         },
         {
             "actions": [
@@ -2854,6 +3674,179 @@
         },
         {
             "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Betätigen (Positionsschalter)",
+                        "en": "Actuate (position switch)"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Positionsschalter mit Schliesser; geschlossen, solange er betätigt wird.",
+                "en": "Position switch with a normally open contact; closed while actuated."
+            },
+            "drives": "switchManual",
+            "id": "744f9c94-0195-500c-871c-a737d388f030",
+            "kind": "part",
+            "name": {
+                "de": "Positionsschalter Schliesser",
+                "en": "Position switch NO"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": true,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.25,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 -0.3,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "0.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "B"
+        },
+        {
+            "actions": [
             ],
             "behaviour": "Load",
             "category": "loads",
@@ -2861,9 +3854,18 @@
                 "de": "Verbraucher",
                 "en": "Loads"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Farbe als Eigenschaft (Rot, Grün, Gelb, Weiss, Blau, Orange): der Kreis ist in der Farbe getönt und leuchtet in der Simulation mit einem Schein.",
+                        "en": "Colour as a property (red, green, yellow, white, blue, orange): the circle is tinted in that colour and lights with a glow in the simulation."
+                    }
+                }
+            ],
             "description": {
-                "de": "Meldeleuchte; leuchtet bei ihrer Bemessungsspannung.",
-                "en": "Indicator lamp; lights at its rated voltage."
+                "de": "Meldeleuchte; leuchtet bei ihrer Bemessungsspannung in ihrer Farbe.",
+                "en": "Indicator lamp; lights in its colour at its rated voltage."
             },
             "drives": "",
             "id": "76be6b17-8096-53d4-bd53-6a2a5777b27a",
@@ -2929,6 +3931,61 @@
                     },
                     "min": 0.1,
                     "unit": "W"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Rot",
+                                "en": "Red"
+                            },
+                            "value": "#e03131"
+                        },
+                        {
+                            "label": {
+                                "de": "Grün",
+                                "en": "Green"
+                            },
+                            "value": "#2f9e44"
+                        },
+                        {
+                            "label": {
+                                "de": "Gelb",
+                                "en": "Yellow"
+                            },
+                            "value": "#fcc419"
+                        },
+                        {
+                            "label": {
+                                "de": "Weiss",
+                                "en": "White"
+                            },
+                            "value": "#f8f9fa"
+                        },
+                        {
+                            "label": {
+                                "de": "Blau",
+                                "en": "Blue"
+                            },
+                            "value": "#1c7ed6"
+                        },
+                        {
+                            "label": {
+                                "de": "Orange",
+                                "en": "Orange"
+                            },
+                            "value": "#f76707"
+                        }
+                    ],
+                    "default": "#fcc419",
+                    "exposure": "editable",
+                    "format": "colour",
+                    "key": "colour",
+                    "label": {
+                        "de": "Farbe",
+                        "en": "Colour"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -2947,6 +4004,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2966,20 +4024,40 @@
                         },
                         {
                             "center": "0,0",
-                            "fill": "fill",
+                            "fill": "tint",
                             "radius": 0.65,
                             "rules": [
                                 {
                                     "kind": "state",
                                     "states": [
                                         {
-                                            "value": "lamp",
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": "tintLit",
                                             "when": {
                                                 "signal": "on"
                                             }
                                         }
                                     ],
                                     "target": "fill"
+                                },
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": 1,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "glow"
                                 }
                             ],
                             "type": "circle"
@@ -3004,6 +4082,280 @@
                 }
             },
             "tagLetter": "P"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Betätigen (Positionsschalter)",
+                        "en": "Actuate (position switch)"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Positionsschalter mit Schliesser; geschlossen, solange er betätigt wird. 3 Kontakte, die gemeinsam schalten.",
+                "en": "Position switch with a normally open contact; closed while actuated. 3 contacts that switch together."
+            },
+            "drives": "switchManual",
+            "id": "79490ac8-1fa4-581a-b85f-b0760a594e4c",
+            "kind": "part",
+            "name": {
+                "de": "Positionsschalter Schliesser (3 Kontakte)",
+                "en": "Position switch NO (3 contacts)"
+            },
+            "nextId": 7,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": true,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 3,
+                    "name": "3",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 4,
+                    "name": "4",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 5,
+                    "name": "5",
+                    "x": 4,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 6,
+                    "name": "6",
+                    "x": 4,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.045918,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 3.7,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 1.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "4,-2 4,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "4,2 4,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "4,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "4,0.6 3.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "4.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "B",
+            "variantOf": "744f9c94-0195-500c-871c-a737d388f030"
         },
         {
             "actions": [
@@ -4215,6 +5567,530 @@
         },
         {
             "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Betätigen (Positionsschalter)",
+                        "en": "Actuate (position switch)"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Positionsschalter mit Schliesser; geschlossen, solange er betätigt wird. 4 Kontakte, die gemeinsam schalten.",
+                "en": "Position switch with a normally open contact; closed while actuated. 4 contacts that switch together."
+            },
+            "drives": "switchManual",
+            "id": "91842a6d-045d-5833-a59a-dd44c96e8b25",
+            "kind": "part",
+            "name": {
+                "de": "Positionsschalter Schliesser (4 Kontakte)",
+                "en": "Position switch NO (4 contacts)"
+            },
+            "nextId": 9,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": true,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 3,
+                    "name": "3",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 4,
+                    "name": "4",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 5,
+                    "name": "5",
+                    "x": 4,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 6,
+                    "name": "6",
+                    "x": 4,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 7,
+                    "name": "7",
+                    "x": 6,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 8,
+                    "name": "8",
+                    "x": 6,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 8.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.032609,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 5.7,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 1.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "4,-2 4,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "4,2 4,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "4,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "4,0.6 3.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "6,-2 6,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "6,2 6,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "6,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "6,0.6 5.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "6.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "B",
+            "variantOf": "744f9c94-0195-500c-871c-a737d388f030"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Load",
+            "category": "loads",
+            "categoryName": {
+                "de": "Verbraucher",
+                "en": "Loads"
+            },
+            "description": {
+                "de": "Hupe oder Summer; tönt bei ihrer Bemessungsspannung.",
+                "en": "Horn or buzzer; sounds at its rated voltage."
+            },
+            "drives": "",
+            "id": "91c0ba4d-c637-5a98-bcc5-fb1a9ce108f7",
+            "kind": "part",
+            "name": {
+                "de": "Hupe / Summer",
+                "en": "Horn / buzzer"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 48
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 110
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 230
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 400
+                        }
+                    ],
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "readOnly",
+                    "key": "power",
+                    "label": {
+                        "de": "Leistung",
+                        "en": "Power"
+                    },
+                    "min": 0.1,
+                    "unit": "W"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "X1",
+                    "id": 1,
+                    "name": "X1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "X2",
+                    "id": 2,
+                    "name": "X2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 3.3,
+                        "x": -0.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-0.35,-0.6 0.35,0.6",
+                            "type": "rect"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "fill",
+                            "points": "0.35,-0.3 0.9,-0.75 0.9,0.75 0.35,0.3",
+                            "type": "polyline"
+                        },
+                        {
+                            "center": "0.9,0",
+                            "dash": [
+                                0.2,
+                                0.12
+                            ],
+                            "radius": 0.6,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                },
+                                {
+                                    "factor": -1.5,
+                                    "kind": "rate",
+                                    "signal": "on",
+                                    "target": "dashOffset"
+                                }
+                            ],
+                            "start": -40,
+                            "stroke": "",
+                            "sweep": 80,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0.9,0",
+                            "dash": [
+                                0.2,
+                                0.12
+                            ],
+                            "radius": 1,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                },
+                                {
+                                    "factor": -1.5,
+                                    "kind": "rate",
+                                    "signal": "on",
+                                    "target": "dashOffset"
+                                }
+                            ],
+                            "start": -40,
+                            "stroke": "",
+                            "sweep": 80,
+                            "type": "arc"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "2.1,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
             ],
             "behaviour": "Port",
             "category": "blocks",
@@ -4397,6 +6273,300 @@
                 }
             },
             "tagLetter": ""
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Betätigen (Positionsschalter)",
+                        "en": "Actuate (position switch)"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Positionsschalter mit Öffner; offen, solange er betätigt wird. 3 Kontakte, die gemeinsam schalten.",
+                "en": "Position switch with a normally closed contact; open while actuated. 3 contacts that switch together."
+            },
+            "drives": "switchManual",
+            "id": "a9e78353-7332-5dea-b4b3-7f257a18a114",
+            "kind": "part",
+            "name": {
+                "de": "Positionsschalter Öffner (3 Kontakte)",
+                "en": "Position switch NC (3 contacts)"
+            },
+            "nextId": 7,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 3,
+                    "name": "3",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 4,
+                    "name": "4",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 5,
+                    "name": "5",
+                    "x": 4,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 6,
+                    "name": "6",
+                    "x": 4,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-0.6 0.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 0.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": "1.090741,1",
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 4.2,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-0.6 2.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 2.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "4,-2 4,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "4,2 4,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "4,-0.6 4.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "4,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "4,0.6 4.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "5.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "B",
+            "variantOf": "42e64d71-cce3-576c-a720-0a6bfb926aab"
         },
         {
             "actions": [
@@ -5037,6 +7207,97 @@
             },
             "tagLetter": "S",
             "variantOf": "88e1b01f-f84b-5280-be7b-db0183fbe504"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Terminal",
+            "category": "terminals",
+            "categoryName": {
+                "de": "Klemmen und Steckdosen",
+                "en": "Terminals and sockets"
+            },
+            "description": {
+                "de": "Steckdose 1/N/PE als Anschlusspunkt für L, N und PE.",
+                "en": "Socket outlet 1/N/PE as a connection point for L, N and PE."
+            },
+            "drives": "",
+            "id": "acd6f143-29cd-57b3-8d41-555ee742058c",
+            "kind": "part",
+            "name": {
+                "de": "Steckdose 1/N/PE",
+                "en": "Socket outlet 1/N/PE"
+            },
+            "nextId": 4,
+            "parameters": [
+            ],
+            "pins": [
+                {
+                    "designation": "L",
+                    "id": 1,
+                    "name": "L",
+                    "x": -2,
+                    "y": -2
+                },
+                {
+                    "designation": "N",
+                    "id": 2,
+                    "name": "N",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "PE",
+                    "id": 3,
+                    "name": "PE",
+                    "x": 2,
+                    "y": -2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 3.8,
+                        "width": 4.4,
+                        "x": -2.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,-2 -2,-1 -0.8,-1 -0.8,-0.2",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "0,-2 0,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-2 2,-1 0.8,-1 0.8,-0.2",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "-1.3,-0.2 1.3,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,-0.2",
+                            "radius": 1.3,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "2.4,0.6",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "X"
         },
         {
             "actions": [
@@ -7051,6 +9312,244 @@
                     "exposure": "editable",
                     "key": "switchManual",
                     "label": {
+                        "de": "Betätigen (Positionsschalter)",
+                        "en": "Actuate (position switch)"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Positionsschalter mit Öffner; offen, solange er betätigt wird. 2 Kontakte, die gemeinsam schalten.",
+                "en": "Position switch with a normally closed contact; open while actuated. 2 contacts that switch together."
+            },
+            "drives": "switchManual",
+            "id": "d2eeebb0-e8c9-5829-9200-14f389c7d00d",
+            "kind": "part",
+            "name": {
+                "de": "Positionsschalter Öffner (2 Kontakte)",
+                "en": "Position switch NC (2 contacts)"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "",
+                    "id": 3,
+                    "name": "3",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 4,
+                    "name": "4",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 4.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-0.6 0.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 0.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": "1.144118,1",
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 2.2,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-0.6 2.45,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.08,
+                                                "leave": 0.04
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed",
+                                                "test": "==",
+                                                "value": false
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 2.45,-0.6",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "3.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "B",
+            "variantOf": "42e64d71-cce3-576c-a720-0a6bfb926aab"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
                         "de": "Von Hand betätigen",
                         "en": "Operate by hand"
                     },
@@ -8241,6 +10740,279 @@
                 }
             },
             "tagLetter": "Q"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Nächste Stellung",
+                        "en": "Next position"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "select0",
+                    "label": {
+                        "de": "Stellung 0",
+                        "en": "Position 0"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "select1",
+                    "label": {
+                        "de": "Stellung I",
+                        "en": "Position I"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "select2",
+                    "label": {
+                        "de": "Stellung II",
+                        "en": "Position II"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Selector",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "description": {
+                "de": "Wahlschalter mit den rastenden Stellungen 0, I und II; Kontakt 13-14 ist in I geschlossen, 23-24 in II. Ein Klick schaltet zur nächsten Stellung.",
+                "en": "Selector switch with the latching positions 0, I and II; contact 13-14 is closed in I, 23-24 in II. A click switches to the next position."
+            },
+            "drives": "",
+            "id": "ff3631ee-30de-5134-9231-ba7f2c95f8e0",
+            "kind": "part",
+            "name": {
+                "de": "Wahlschalter 0-I-II",
+                "en": "Selector switch 0-I-II"
+            },
+            "nextId": 5,
+            "parameters": [
+            ],
+            "pins": [
+                {
+                    "designation": "13",
+                    "id": 1,
+                    "name": "13",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "14",
+                    "id": 2,
+                    "name": "14",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "23",
+                    "id": 3,
+                    "name": "23",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "24",
+                    "id": 4,
+                    "name": "24",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 4.9,
+                        "x": -2.5,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "position",
+                                                "test": "==",
+                                                "value": 1
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "position",
+                                                "test": "==",
+                                                "value": 2
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 1.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "dash": [
+                                0.15,
+                                0.15
+                            ],
+                            "points": "-1.2,0 1.7,0",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-1,-0.35 -1.2,-0.35 -1.2,0.35 -1.4,0.35",
+                            "type": "polyline"
+                        },
+                        {
+                            "at": "-2.1,-1.15",
+                            "size": 0.45,
+                            "text": "0",
+                            "type": "text"
+                        },
+                        {
+                            "at": "-1.5,-1.15",
+                            "size": 0.45,
+                            "text": "I",
+                            "type": "text"
+                        },
+                        {
+                            "at": "-0.9,-1.15",
+                            "size": 0.45,
+                            "text": "II",
+                            "type": "text"
+                        },
+                        {
+                            "pivot": "-2.1,-0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "0.6,0",
+                                            "when": {
+                                                "signal": "position",
+                                                "test": "==",
+                                                "value": 1
+                                            }
+                                        },
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.2,0",
+                                            "when": {
+                                                "signal": "position",
+                                                "test": "==",
+                                                "value": 2
+                                            }
+                                        }
+                                    ],
+                                    "target": "offset"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "closed": true,
+                                    "fill": "ink",
+                                    "points": "-2.25,-0.45 -1.95,-0.45 -2.1,-0.75",
+                                    "type": "polyline"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "2.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "S"
         }
     ],
     "format": "CircuitSimulator",

@@ -78,7 +78,22 @@ namespace CircuitSimulator
 				}
 				if (!named)
 					continue;
-				items.push_back({ prefix + deviceDesignation(project, block.id(), namedSheet->id(), device.id()), localized(namedPart->name, language), &device.article });
+				const QString designation = prefix + deviceDesignation(project, block.id(), namedSheet->id(), device.id());
+				if (namedPart->behaviour == Keys::kTerminal && pinsOf(project, *namedPart).size() == 1)
+				{
+					// A terminal strip (T-164): one item per terminal, "-X1:1", "-X1:2", ...
+					for (const auto& [instance, sheet] : instances)
+					{
+						const Definition* part = project.definition(instance->definition);
+						if (instance->device() != device.id() || !part || part->kind() != Definition::Kind::Part)
+							continue;
+						const std::vector<PinDecl> pins = pinsOf(project, *part);
+						const QString number = pins.size() == 1 ? block.terminal(project, { instance->id(), pins.front().id() }) : QString();
+						items.push_back({ number.isEmpty() ? designation : designation + QLatin1Char(':') + number, localized(part->name, language), &device.article });
+					}
+					continue;
+				}
+				items.push_back({ designation, localized(namedPart->name, language), &device.article });
 			}
 			for (const auto& [instance, sheet] : instances)
 			{

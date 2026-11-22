@@ -154,6 +154,23 @@ namespace CircuitSimulator
 			load.pins = { pin(QStringLiteral("X1"), 0, -2), pin(QStringLiteral("X2"), 0, 2) };
 			infos.push_back(load);
 
+			// Selector switch 0-I-II (T-164): two NO poles, pole k closed in position k; switchManual steps on.
+			BehaviourInfo selector{ Keys::kSelector, texts(u"Selector switch", u"Wahlschalter"), {}, {}, {}, QStringLiteral("S"), QString(), true };
+			ActionSource click;
+			click.kind = ActionSource::Kind::Mouse;
+			click.mode = ActionSource::Mode::Hold;
+			selector.actions = { action(Keys::kSwitchManual, { click }, false, Exposure::Editable, texts(u"Next position", u"N\u00e4chste Stellung")),
+								 action(Keys::kSelect0, {}, false, Exposure::Editable, texts(u"Position 0", u"Stellung 0")),
+								 action(Keys::kSelect1, {}, false, Exposure::Editable, texts(u"Position I", u"Stellung I")),
+								 action(Keys::kSelect2, {}, false, Exposure::Editable, texts(u"Position II", u"Stellung II")) };
+			selector.pins = { pin(QStringLiteral("13"), 0, -2), pin(QStringLiteral("14"), 0, 2), pin(QStringLiteral("23"), 2, -2), pin(QStringLiteral("24"), 2, 2) };
+			infos.push_back(selector);
+
+			// Terminal, socket outlet (T-164): connection points only. A one-pin part is a terminal of a strip (its device).
+			BehaviourInfo terminal{ Keys::kTerminal, texts(u"Terminal", u"Klemme"), {}, {}, { pin(QStringLiteral("1"), 0, 0, false) }, QStringLiteral("X"),
+									QString(), true };
+			infos.push_back(terminal);
+
 			BehaviourInfo motor{ Keys::kMotor3, texts(u"Three-phase motor", u"Drehstrommotor"), {}, {}, {}, QStringLiteral("M"), QString(), true };
 			motor.parameters = { parameter(Keys::kWindingResistance, 320.0, Exposure::ReadOnly, texts(u"Winding resistance", u"Wicklungswiderstand"),
 										   QString::fromUtf16(u"\u03a9"), 0.0) };
@@ -424,6 +441,10 @@ namespace CircuitSimulator
 			return PinRule{ { 4, 7 }, 0 };
 		if (behaviour == Keys::kEarth)
 			return PinRule{ { 1 }, 0 };
+		if (behaviour == Keys::kSelector)
+			return PinRule{ { 4 }, 0 };
+		if (behaviour == Keys::kTerminal)
+			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
 		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)
 			return PinRule{};
 		if (behaviour == Keys::kSource)
@@ -707,6 +728,17 @@ namespace CircuitSimulator
 			{
 				transaction.refuse(QStringLiteral("edit.badParameterRange"), { decl.key, QString::number(*decl.minimum), QString::number(*decl.maximum) });
 				return false;
+			}
+			// A colour parameter (T-163) is read by the symbol, not the behaviour: any part may declare one.
+			if (decl.format == kColourFormat)
+			{
+				const QString* colour = std::get_if<QString>(&value);
+				if (!colour || !isColourValue(*colour))
+				{
+					transaction.refuse(QStringLiteral("edit.badColour"), { decl.key, valueText(value) });
+					return false;
+				}
+				continue;
 			}
 			if (info)
 			{

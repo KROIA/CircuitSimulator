@@ -1189,7 +1189,7 @@ private:
 		browser.setSectionOpen(QStringLiteral("project"), false);	// kept only while not filtering
 		TEST_ASSERT(browser.collapsedSections().contains(QStringLiteral("project")));
 		TEST_ASSERT(UnitTest::Gui::clearAndType(filter, QStringLiteral("horn")));
-		TEST_ASSERT(waitUntil([&]() { return browser.shownParts().size() == 1; }));
+		TEST_ASSERT(waitUntil([&]() { return browser.shownParts().size() == 2; }));	// and the standard Horn / buzzer (T-164)
 		SymbolEditor* editor = SymbolEditorPagesTestHelpers::openEditor(window, part);
 		TEST_ASSERT(editor != nullptr);
 		if (!editor)
@@ -1211,7 +1211,7 @@ private:
 		}, 3000), (QStringLiteral("tile shows '") + shown + QStringLiteral("', expected '") + expected + QStringLiteral("'")).toStdString());
 		TEST_COMPARE(filter->text(), QStringLiteral("horn"));
 		TEST_ASSERT(browser.collapsedSections().contains(QStringLiteral("project")));
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(1));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(2));
 	}
 
 	// T-118/T-127 (I-022): a symbol edit draws the project part's browser thumbnail again, in place (same tile).
@@ -1372,11 +1372,12 @@ private:
 		const QImage titleBlock = pixelsIn(*view, staticArea);
 		const Id p1 = instanceOf(*rootBlock(window), QStringLiteral("P1"));
 		const QRectF lampBox = instanceBounds(context.project, *rootBlock(window)->instance(p1));
-		const int idleLamp = inkIn(*view, lampBox, light.lamp, 40);
+		const int idleLamp = inkIn(*view, lampBox, light.lamp, 60);	// 60: the lit fill is the lamp colour at 90 % over the paper (T-163)
 
 		TEST_ASSERT(startSimulation(window));
 		TEST_ASSERT(LatchSliceTestHelpers::advance(window.session(), 0.1));
-		TEST_ASSERT(waitUntil([&]() { return inkIn(*view, lampBox, light.lamp, 40) > idleLamp + 5; }));	// P1 lit: dynamic layer
+		TEST_ASSERT(LatchSliceTestHelpers::advance(window.session(), 0.1));	// a second frame: the lit fill fades in on simulation time (T-163)
+		TEST_ASSERT(waitUntil([&]() { return inkIn(*view, lampBox, light.lamp, 60) > idleLamp + 5; }));	// P1 lit: dynamic layer
 		TEST_ASSERT(pixelsIn(*view, staticArea) == titleBlock);	// static layers unchanged
 		TEST_ASSERT(stopSimulation(window));
 

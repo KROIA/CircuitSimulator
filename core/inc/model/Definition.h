@@ -126,8 +126,29 @@ namespace CircuitSimulator
 		std::vector<ParameterChoice> choices;	// suggested values; other values stay allowed
 		std::optional<ParameterType> type;		// nullopt = from the default value (parameterType())
 		bool tunable = false;					// may change while the simulation runs (A9; live formulas, M5)
+		// How a text value is edited and read (T-163): empty = plain text; "colour" = a colour "#rrggbb" that symbols
+		// read through the colour tokens "tint" and "tintLit" (02 section 7; the first colour parameter of the part) and
+		// Properties edits with presets from the choices. Older readers keep it as an unknown key and see a text parameter.
+		QString format;
 		QJsonObject extra;						// unknown keys (T-022)
 	};
+
+	// ParameterDecl::format of a colour parameter (T-163).
+	inline const QString kColourFormat = QStringLiteral("colour");
+
+	// `text` is a value of a colour parameter: "#rrggbb", hex digits in either case.
+	inline bool isColourValue(const QString& text)
+	{
+		if (text.size() != 7 || text.front() != QLatin1Char('#'))
+			return false;
+		for (qsizetype k = 1; k < text.size(); ++k)
+		{
+			const char16_t c = text[k].unicode();
+			if (!((c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f') || (c >= u'A' && c <= u'F')))
+				return false;
+		}
+		return true;
+	}
 
 	// The type of `parameter`: its own, else from its default value (bool: Boolean, number or formula: Number,
 	// text: Text).
@@ -622,8 +643,8 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const ParameterDecl& a, const ParameterDecl& b)
 	{
-		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.type, a.tunable, a.extra)
-			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.type, b.tunable, b.extra);
+		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.type, a.tunable, a.format, a.extra)
+			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.type, b.tunable, b.format, b.extra);
 	}
 	inline bool operator==(const ActionSource& a, const ActionSource& b)
 	{

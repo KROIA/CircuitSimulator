@@ -58,6 +58,9 @@ namespace CircuitSimulator
 			{ "2a000b75-15d1-56ee-8396-ded8e8cd261c", "3" },	// Pushbutton NC
 			{ "bdd1aa7c-137c-518e-b17d-21b73daf42ed", "4" },	// Switch NO
 			{ "88e1b01f-f84b-5280-be7b-db0183fbe504", "5" },	// Switch NC
+			{ "744f9c94-0195-500c-871c-a737d388f030", "" },		// Position switch NO (T-164)
+			{ "42e64d71-cce3-576c-a720-0a6bfb926aab", "" },		// Position switch NC
+			{ "ff3631ee-30de-5134-9231-ba7f2c95f8e0", "" },		// Selector switch 0-I-II
 			{ "fc8faa10-c7b8-58e7-84ba-8a8474c8dec3", "Q" },	// Main switch 3-pole
 			{ "1410d0ad-08bc-54da-8118-09f866f5b249", "6" },	// Contactor / relay coil
 			{ "b15eef73-2555-50d4-baba-d04c7acce62d", "K" },	// Main contacts 3-pole
@@ -66,9 +69,12 @@ namespace CircuitSimulator
 			{ "f415e688-4179-578d-88d0-9e22a1376eae", "9" },	// Timer on-delay
 			{ "7e1600ed-9992-55f5-90c0-1c4b8afb030c", "0" },	// Timer off-delay
 			{ "76be6b17-8096-53d4-bd53-6a2a5777b27a", "L" },	// Lamp
+			{ "91c0ba4d-c637-5a98-bcc5-fb1a9ce108f7", "" },		// Horn / buzzer (T-164)
 			{ "bec06456-8384-5d27-a455-ed51c254350a", "A" },	// Motor DC / 1~ (A for "Antrieb": M moves the selection, T-137)
 			{ "e5cfa0ec-cd41-5d40-a2e9-9b1d889a97eb", "" },		// Motor 3~ (U V W)
 			{ "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e", "D" },	// Motor 3~ Y/Delta (6 terminals)
+			{ "57a968b8-7f6a-5fc8-873a-39d329807a17", "" },		// Terminal (T-164)
+			{ "acd6f143-29cd-57b3-8d41-555ee742058c", "" },		// Socket outlet 1/N/PE
 		};
 		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
 		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
@@ -84,6 +90,7 @@ namespace CircuitSimulator
 			{ "contactorsTimers", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Contactors and relays"), "Schütze und Relais" },
 			{ "loads", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Loads"), "Verbraucher" },
 			{ "transformers", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Transformers"), "Transformatoren" },
+			{ "terminals", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Terminals and sockets"), "Klemmen und Steckdosen" },
 			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
 		};
 

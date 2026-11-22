@@ -107,7 +107,25 @@ namespace CircuitSimulator
 			const std::vector<Resource>* resources = nullptr;
 			// Text shapes are drawn (sheet graphics follow the view's text zoom threshold; T-109).
 			bool texts = true;
+			// The value of the part's colour parameter (T-163, partColour()): the tokens "tint" and "tintLit" and the
+			// glow use it; invalid = the theme's lamp colour.
+			QColor partColour;
 		};
+
+		// Colour tokens of a part's own colour (T-163): its colour parameter (ParameterDecl::format "colour") at
+		// kTintAlpha ("tint", the drawn fill) or kTintLitAlpha ("tintLit", lit while simulating). The syntax of a theme
+		// token, so older readers load them (and draw no fill).
+		constexpr const char* kTintToken = "tint";
+		constexpr const char* kTintLitToken = "tintLit";
+		constexpr double kTintAlpha = 0.35;
+		constexpr double kTintLitAlpha = 0.9;
+		// How far the glow of a lit circle (rule target glow) reaches, in multiples of its radius.
+		constexpr double kGlowReach = 2.4;
+		// The colour of `token` on a symbol drawn with `context`: the part's tint tokens, else the theme's token.
+		QColor tokenColour(const SymbolContext& context, const QString& token);
+		// The colour an instance of `definition` is drawn in: the value of its first colour parameter on `instance`
+		// (nullptr: the default), invalid when the definition has no colour parameter or the value is no "#rrggbb".
+		QColor partColour(const Definition* definition, const Instance* instance);
 
 		// Draws the shapes of `symbol`; the painter maps symbol coordinates (the instance's move, rotation and mirror
 		// already applied). Unknown shapes are skipped. An image shape shows its resource (resourceImage()) fitted into

@@ -77,3 +77,4 @@
 #include "tests/TST_docScreenshots.h"
 #include "tests/TST_docAnimations.h"
 #include "tests/TST_pushbuttonContactsUi.h"
+#include "tests/TST_newPartsUi.h"

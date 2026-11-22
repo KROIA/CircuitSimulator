@@ -1277,6 +1277,22 @@
         <translation>Dieser Wert passt nicht zum Parameter %1.</translation>
     </message>
     <message>
+        <source>%2 is no colour for %1; enter it as #rrggbb.</source>
+        <translation>%2 ist keine Farbe für %1; als #rrggbb eingeben.</translation>
+    </message>
+    <message>
+        <source>%1 is no terminal of a terminal strip.</source>
+        <translation>%1 ist keine Klemme einer Klemmleiste.</translation>
+    </message>
+    <message>
+        <source>Enter the tag of a terminal strip, for example X1.</source>
+        <translation>Das BMK einer Klemmleiste eingeben, zum Beispiel X1.</translation>
+    </message>
+    <message>
+        <source>%1 is a device that is not a terminal strip.</source>
+        <translation>%1 ist ein Betriebsmittel, das keine Klemmleiste ist.</translation>
+    </message>
+    <message>
         <source>Parameter %2: the formula %4 reads %3, which the enclosing block does not have.</source>
         <translation>Parameter %2: die Formel %4 liest %3, das der umgebende Block nicht hat.</translation>
     </message>
@@ -1885,6 +1901,10 @@
     <message>
         <source>Transformers</source>
         <translation>Transformatoren</translation>
+    </message>
+    <message>
+        <source>Terminals and sockets</source>
+        <translation>Klemmen und Steckdosen</translation>
     </message>
     <message>
         <source>Blocks</source>
@@ -2545,6 +2565,14 @@
         <translation>Linienbreite</translation>
     </message>
     <message>
+        <source>Tag of the terminal strip; another tag moves the terminal to that strip</source>
+        <translation>BMK der Klemmleiste; ein anderes BMK verschiebt die Klemme auf diese Leiste</translation>
+    </message>
+    <message>
+        <source>Strip</source>
+        <translation>Klemmleiste</translation>
+    </message>
+    <message>
         <source>Contacts of this part, side by side in one symbol; they switch together</source>
         <translation>Kontakte dieses Teils, nebeneinander in einem Symbol; sie schalten gemeinsam</translation>
     </message>
@@ -2625,6 +2653,10 @@
         <translation>Versatz (Raster)</translation>
     </message>
     <message>
+        <source>Other colour...</source>
+        <translation>Andere Farbe...</translation>
+    </message>
+    <message>
         <source>Orphaned values</source>
         <translation>Verwaiste Werte</translation>
     </message>
@@ -2683,6 +2715,10 @@
     <message>
         <source>open</source>
         <translation>offen</translation>
+    </message>
+    <message>
+        <source>position %1</source>
+        <translation>Stellung %1</translation>
     </message>
     <message>
         <source>energised</source>
@@ -3771,6 +3807,10 @@
         <translation>Skalierung</translation>
     </message>
     <message>
+        <source>Glow</source>
+        <translation>Leuchten</translation>
+    </message>
+    <message>
         <source>Dash offset</source>
         <translation>Strichversatz</translation>
     </message>
@@ -4180,6 +4220,14 @@
     <message>
         <source>Rename Device</source>
         <translation>Betriebsmittel umbenennen</translation>
+    </message>
+    <message>
+        <source>Moves terminals to the terminal strip of a tag in one step; each gets the next number of that strip.</source>
+        <translation>Verschiebt Klemmen in einem Schritt auf die Klemmleiste eines BMK; jede erhält die nächste Nummer dieser Leiste.</translation>
+    </message>
+    <message>
+        <source>Set Terminal Strip</source>
+        <translation>Klemmleiste festlegen</translation>
     </message>
     <message>
         <source>Sets an editable parameter of instances in one step; without value it returns to the default.</source>

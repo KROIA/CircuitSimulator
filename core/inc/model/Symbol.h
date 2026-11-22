@@ -2,7 +2,8 @@
 // @brief Symbols of definitions: shapes, groups, text fields and animation rules (02-definition-format section 7).
 //
 // Coordinates are grid units (decimals allowed) around the symbol origin, y down; angles are degrees clockwise on
-// the sheet. Colours are theme tokens ("ink", "fill", "on", "lamp", "warn", ...), never literal colours.
+// the sheet. Colours are theme tokens ("ink", "fill", "on", "lamp", "warn", ...), never literal colours; "tint" and
+// "tintLit" name the part's own colour parameter (T-163, render/SymbolPainter.h).
 // A shape or rule of a type this app does not know is kept as its raw JSON and written back unchanged (04 section 5).
 #pragma once
 
@@ -110,7 +111,8 @@ namespace CircuitSimulator
 			Offset,		// around the drawn position
 			Rotation,	// around the group's pivot
 			Scale,		// around the group's pivot
-			DashOffset
+			DashOffset,
+			Glow		// 0..1: a soft halo around a circle in the part colour (T-163); older readers keep the rule raw
 		};
 
 		Kind kind = Kind::State;

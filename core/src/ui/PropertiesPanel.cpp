@@ -20,6 +20,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -29,6 +30,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
+#include <QPainter>
+#include <QPixmap>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -959,6 +963,23 @@ namespace CircuitSimulator
 			addEditor(combo);
 			m_tagField = combo;
 		}
+		else if (device && isStripTerminal(project, *definition))
+		{
+			// A terminal (T-164): its device is the strip; another tag moves this terminal to that strip (edit.setStrip).
+			QLineEdit* strip = new QLineEdit(device->tag, parent);
+			strip->setObjectName("properties.strip");
+			strip->setToolTip(tr("Tag of the terminal strip; another tag moves the terminal to that strip"));
+			connect(strip, &QLineEdit::editingFinished, this, [this, strip, id]() {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Instance* current = now ? now->instance(id) : nullptr;
+				const Device* on = current ? now->device(current->device()) : nullptr;
+				if (on && strip->text().trimmed() != on->tag)
+					edit(QStringLiteral("edit.setStrip"), { { "instance", QVariantList{ qulonglong(id) } }, { "strip", strip->text() } });
+			});
+			form->addRow(tr("Strip"), strip);
+			addEditor(strip);
+			m_tagField = strip;
+		}
 		else if (device)
 		{
 			QLineEdit* tag = new QLineEdit(device->tag, parent);
@@ -1325,6 +1346,64 @@ namespace CircuitSimulator
 					commitParameter(ids, key, state == Qt::Checked);
 			});
 			editor = box;
+		}
+		else if (parameter.format == kColourFormat)
+		{
+			// A colour (T-163): the presets with a swatch, the value when it is none of them, and "Other colour..." that
+			// opens a colour dialog. Each choice is one edit.setParameter.
+			QComboBox* combo = new QComboBox(parent);
+			const auto swatch = [](const QString& colour) {
+				QPixmap pixmap(16, 16);
+				pixmap.fill(QColor(colour));
+				QPainter painter(&pixmap);
+				painter.setPen(QColor(0, 0, 0, 110));
+				painter.drawRect(0, 0, 15, 15);
+				return QIcon(pixmap);
+			};
+			const QString* text = std::get_if<QString>(&value);
+			const QString current = text ? text->trimmed().toLower() : QString();
+			int index = -1;
+			for (const ParameterChoice& choice : parameter.choices)
+			{
+				const QString* preset = std::get_if<QString>(&choice.value);
+				if (!preset || !isColourValue(*preset))
+					continue;
+				const QString label = localized(choice.label, lang);
+				combo->addItem(swatch(*preset), label.isEmpty() ? *preset : label, *preset);
+				if (!mixed && preset->toLower() == current)
+					index = combo->count() - 1;
+			}
+			if (!mixed && index < 0 && isColourValue(current))
+			{
+				combo->addItem(swatch(current), current, current);
+				index = combo->count() - 1;
+			}
+			combo->addItem(tr("Other colour..."));	// no data: opens the dialog
+			if (mixed)
+				combo->setPlaceholderText(tr("mixed"));
+			combo->setCurrentIndex(index);
+			connect(combo, &QComboBox::currentIndexChanged, this, [this, combo, ids, key, index, current](int chosen) {
+				if (chosen < 0)
+					return;
+				const QVariant data = combo->itemData(chosen);
+				if (data.isValid())
+				{
+					commitParameter(ids, key, data);
+					return;
+				}
+				const QPointer<QComboBox> guard = combo;
+				QColorDialog dialog(isColourValue(current) ? QColor(current) : QColor(Qt::white), this);
+				dialog.setObjectName(QStringLiteral("properties.colourDialog"));
+				const bool accepted = dialog.exec() == QDialog::Accepted;
+				if (guard)
+				{
+					const QSignalBlocker quiet(guard.data());
+					guard->setCurrentIndex(index);
+				}
+				if (accepted)
+					commitParameter(ids, key, dialog.selectedColor().name());
+			});
+			editor = combo;
 		}
 		else if (!parameter.choices.empty())
 		{
@@ -1781,7 +1860,8 @@ namespace CircuitSimulator
 			return text;
 		};
 		const QString& behaviour = definition->behaviour;
-		if (behaviour == Keys::kContact || behaviour == Keys::kCoil || behaviour == Keys::kLoad || behaviour == Keys::kMotor3)
+		if (behaviour == Keys::kContact || behaviour == Keys::kCoil || behaviour == Keys::kLoad || behaviour == Keys::kMotor3
+			|| behaviour == Keys::kSelector)
 			m_live->state = addText("state", tr("State"));
 		if (behaviour == Keys::kCoil || behaviour == Keys::kLoad || behaviour == Keys::kMotor3)
 			m_live->voltage = addText("voltage", tr("Voltage"));
@@ -1883,6 +1963,13 @@ namespace CircuitSimulator
 
 		if (behaviour == Keys::kContact)
 			setText(live.state, flag(Keys::kClosed) ? tr("closed") : tr("open"));
+		else if (behaviour == Keys::kSelector)
+		{
+			// T-164: position 0, I, II, ...
+			const long long position = std::llround(number(Keys::kPosition));
+			const QString roman[] = { QStringLiteral("0"), QStringLiteral("I"), QStringLiteral("II"), QStringLiteral("III"), QStringLiteral("IV") };
+			setText(live.state, tr("position %1").arg(position >= 0 && position < 5 ? roman[position] : QString::number(position)));
+		}
 		else if (behaviour == Keys::kCoil || behaviour == Keys::kLoad)
 		{
 			const bool on = flag(Keys::kOn);

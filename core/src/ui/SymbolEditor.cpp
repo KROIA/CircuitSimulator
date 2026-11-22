@@ -43,7 +43,7 @@ namespace CircuitSimulator
 		constexpr double kMaxBounds = 1000;
 
 		// The theme tokens offered for stroke and fill (02 section 7), after "none".
-		const char* const kTokens[] = { "ink", "fill", "label", "on", "lamp", "warn", "hl", "dead", "plus", "m", "l1", "l2", "l3", "n", "peG", "peY", "grid" };
+		const char* const kTokens[] = { "ink", "fill", "label", "on", "lamp", "warn", "hl", "dead", "plus", "m", "l1", "l2", "l3", "n", "peG", "peY", "grid", "tint", "tintLit" };
 
 		const char* themeName(Theme::Kind kind)
 		{

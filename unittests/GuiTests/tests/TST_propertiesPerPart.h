@@ -78,7 +78,7 @@ namespace PropertiesPerPartTestHelpers
 		const bool driver = !part.drives.isEmpty();
 		const bool follower = part.tagLetter.isEmpty() && !driver && part.behaviour == QLatin1String("Contact");
 		const bool device = !part.tagLetter.isEmpty();
-		groups.tag = device;
+		groups.tag = device && !(part.behaviour == QLatin1String("Terminal") && part.pins().size() == 1);	// T-164: a strip terminal has the Strip row instead
 		groups.boundTo = follower;
 		groups.device = device;
 		groups.contacts = device && driver && part.drives != QLatin1String("switchManual");	// T-162: a pushbutton's or switch's article states none
@@ -184,7 +184,7 @@ private:
 			const bool contactsRow = definition.drives == QLatin1String("switchManual") && name.rfind("Main switch", 0) != 0;
 			TEST_ASSERT_M((form(panel).findChild<QSpinBox*>(QStringLiteral("properties.contacts")) != nullptr) == contactsRow, name);
 		}
-		TEST_COMPARE(parts, 36);	// 24 parts and the 12 contact variants of T-162
+		TEST_COMPARE(parts, 48);	// 30 parts and the 18 contact variants of T-162 and T-164
 
 		const Definition* supply = partNamed(library, QStringLiteral("DC supply"));
 		const Definition* coil = partNamed(library, QStringLiteral("Contactor / relay coil"));

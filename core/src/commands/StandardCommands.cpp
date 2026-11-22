@@ -629,6 +629,20 @@ namespace CircuitSimulator
 							 return result;
 						 }));
 
+			// Terminal strip (T-164): the terminals move to the strip of that tag and keep or get a number on it.
+			registry.add({ QStringLiteral("edit.setStrip"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves terminals to the terminal strip of a tag in one step; each gets the next number of that strip.")),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation X1, #17); default: the selection") },
+							 { QStringLiteral("strip"), Type::Text, true, QStringLiteral("tag of the strip, e.g. X2") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Terminal Strip")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setStrip"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setStrip"), QStringLiteral("instance") });
+							 return commitEdit(context, QStringLiteral("edit.setStrip"), [&](Transaction& t) {
+								 return done(setStrip(t, context.block, *ids, args.value(QStringLiteral("strip")).toString()));
+							 });
+						 }));
+
 			registry.add({ QStringLiteral("edit.setParameter"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets an editable parameter of instances in one step; without value it returns to the default.")),
 						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation K1, #17); default: the selection") },
 							 key, { QStringLiteral("value"), Type::Value, false, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Parameter")), {}, {} },

@@ -94,6 +94,7 @@ private:
 			return;
 		TEST_ASSERT(UnitTest::Gui::clickAt(rootView, s1->toPoint()));
 		TEST_ASSERT(ParityTestHelpers::advance(session, 2.5));
+		TEST_ASSERT(ParityTestHelpers::advance(session, 0.1));	// a second frame: the lit fill fades in on simulation time (T-163)
 		TEST_ASSERT(ParityTestHelpers::flag(session, QStringLiteral("A1/H1.on")));
 		TEST_ASSERT(!ParityTestHelpers::flag(session, QStringLiteral("A2/H1.on")));
 
@@ -113,8 +114,9 @@ private:
 		if (!light)
 			return;
 		const QRectF lampBox = instanceBounds(project, *light->instance(ids.h1));
-		const int a1Lit = colourInBox(*a1View, lampBox, ParityTestHelpers::themeOf(*a1View).lamp);
-		const int a2Lit = colourInBox(*a2View, lampBox, ParityTestHelpers::themeOf(*a2View).lamp);
+		constexpr int kLit = 100;	// the lit fill is the lamp colour at 90 % over the theme's fill, not the theme's lamp colour (T-163)
+		const int a1Lit = colourInBox(*a1View, lampBox, ParityTestHelpers::themeOf(*a1View).lamp, kLit);
+		const int a2Lit = colourInBox(*a2View, lampBox, ParityTestHelpers::themeOf(*a2View).lamp, kLit);
 		TEST_ASSERT_M(a1Lit > 20 && a2Lit == 0, QStringLiteral("lamp pixels A1 %1, A2 %2").arg(a1Lit).arg(a2Lit).toStdString());
 
 		// S2 starts A2's timer: 5 s later its view lights too, A1's stays lit.
@@ -128,7 +130,8 @@ private:
 		TEST_ASSERT(ParityTestHelpers::advance(session, 0.2));
 		TEST_ASSERT(viewFlag(*a2View, ids.h1, QStringLiteral("on")) == std::optional<bool>(true));
 		TEST_ASSERT(viewFlag(*a1View, ids.h1, QStringLiteral("on")) == std::optional<bool>(true));
-		TEST_ASSERT(colourInBox(*a2View, lampBox, ParityTestHelpers::themeOf(*a2View).lamp) > 20);
+		TEST_ASSERT(ParityTestHelpers::advance(session, 0.1));	// a second frame (T-163)
+		TEST_ASSERT(colourInBox(*a2View, lampBox, ParityTestHelpers::themeOf(*a2View).lamp, kLit) > 20);
 
 		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.simulation"), QStringLiteral("sim.stop")));
 		TEST_ASSERT(!session.context().simulating());
