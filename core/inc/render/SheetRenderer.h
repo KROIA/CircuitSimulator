@@ -31,6 +31,10 @@ namespace CircuitSimulator
 	// given (the same default as the interface language).
 	CIRCUIT_SIMULATOR_API QString defaultLanguage();
 
+	// "Page 2 of 6" (translated, context CircuitSimulator::PageRenderer; German "Seite 2 von 6"): the page footer and the
+	// title block's Page cell (T-166) of page `number` of the `count` pages of the document.
+	CIRCUIT_SIMULATOR_API QString pageNumberText(int number, int count);
+
 	// The painter maps grid units to the device: the caller sets the transform, the renderer draws in grid units.
 	// Sizes follow the web app at 20 px per grid (wire 2 px = 0.1 grid, tag 12 px = 0.6 grid).
 	//
@@ -110,6 +114,14 @@ namespace CircuitSimulator
 		// filled from titleBlockFields() (cached per block stamp). Its texts follow setTextsVisible(). Off, and on a
 		// `none` sheet, the sheet is drawn exactly as without formats (no paper, grid everywhere).
 		void setPageMode(bool on) { m_pageMode = on; }
+		// The page the sheet is in the document (T-166; documentPages(), as the Pages panel, the PDF export and the
+		// footer number it): the title block's Page cell shows pageNumberText(number, count). Count 0 (the default; a
+		// sheet that is no page of the document) leaves the cell empty.
+		void setDocumentPage(int number, int count)
+		{
+			m_pageNumber = number;
+			m_pageCount = count;
+		}
 
 		// Draws everything that touches `visible` (grid units): paintStatic(), then paintDynamic().
 		void paint(QPainter& painter, const QRectF& visible) const;
@@ -167,12 +179,14 @@ namespace CircuitSimulator
 		std::vector<Id> m_selection;
 		bool m_flowVisible = false;
 		bool m_pageMode = true;
+		int m_pageNumber = 0;
+		int m_pageCount = 0;
 	};
 
 	// The static layers of a sheet view kept as an image (T-122, 05 section 8 step 2): paint() draws like
 	// SheetRenderer::paint(), pixel for pixel, but takes layers 1 to 3 (paintStatic()) from an image of the painter's
 	// whole device, drawn again only when its key changes: the block (id and content stamp), the stamps of the
-	// project's definitions, the sheet, the project's title-block properties, grid pitch and tag scheme, the block
+	// project's definitions, the sheet, the project's title-block properties, the document page (setDocumentPage()), grid pitch and tag scheme, the block
 	// name, the theme, the symbol standard, the grid, text and page switches, the language, the selection, the
 	// painter's world transform (zoom and scroll), the device size and its devicePixelRatio. Frames, animation and flow
 	// do not touch it. The image is opaque ARGB32 premultiplied, as the raster backing store.
@@ -223,6 +237,8 @@ namespace CircuitSimulator
 			bool grid = false;
 			bool texts = false;
 			bool pageMode = false;
+			int pageNumber = 0;
+			int pageCount = 0;
 			QString language;
 			QTransform transform;
 			QSize pixels;

@@ -128,6 +128,11 @@ namespace CircuitSimulator
 		// Drops the view's own selection, and when the location changes the frame (then shows the session's latest
 		// frame at the new location); fits the sheet when `fit` is set. Emits locationMoved when the location changed.
 		void setLocation(const QUuid& block, Id sheet, bool fit, const InstancePath& path = {});
+		// The shown sheet's page in the document (T-166; the main window sets it from the Pages panel's numbering), drawn
+		// in the title block's Page cell ("Page n of N"); count 0: none (the cell stays empty). Repaints on a change.
+		void setDocumentPage(int number, int count);
+		int documentPageNumber() const { return m_pageNumber; }
+		int documentPageCount() const { return m_pageCount; }
 		// Pushes into the block instance `instance` of the shown sheet: its definition's first sheet at the path one
 		// level deeper. False (nothing changes) when `instance` is no block instance of the shown sheet.
 		// A locked block (T-085) is not opened: the view stays, emits openRefused (edit.locked) and returns true.
@@ -424,6 +429,8 @@ namespace CircuitSimulator
 		AnimationState m_animation;	// advanced by setFrame
 		QUuid m_animatedBlock;		// the block m_animation holds values of
 		StaticLayerCache m_staticLayers;	// layers 1-3 as an image (T-122)
+		int m_pageNumber = 0;	// setDocumentPage
+		int m_pageCount = 0;
 		Theme::Kind m_theme = Theme::Kind::Dark;
 		bool m_flowVisible = true;
 		bool m_legendEnabled = true;

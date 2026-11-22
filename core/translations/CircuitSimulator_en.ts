@@ -3276,7 +3276,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sheet</source>
+        <source>Page</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

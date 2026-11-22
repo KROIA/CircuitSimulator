@@ -1366,6 +1366,17 @@ namespace CircuitSimulator
 		return QWidget::event(event);
 	}
 
+	void SheetView::setDocumentPage(int number, int count)
+	{
+		if (count <= 0)
+			number = count = 0;
+		if (number == m_pageNumber && count == m_pageCount)
+			return;
+		m_pageNumber = number;
+		m_pageCount = count;
+		update();
+	}
+
 	void SheetView::paintEvent(QPaintEvent* event)
 	{
 		CS_UI_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
@@ -1393,6 +1404,7 @@ namespace CircuitSimulator
 			renderer.setSelection(selection());
 			renderer.setFlowVisible(m_flowVisible);
 			renderer.setLanguage(uiLanguage());
+			renderer.setDocumentPage(m_pageNumber, m_pageCount);
 			m_staticLayers.paint(painter, renderer, visible);	// layers 1-3 from the image while they are unchanged (T-122)
 		}
 		else

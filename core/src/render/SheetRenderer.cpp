@@ -795,7 +795,8 @@ namespace CircuitSimulator
 		};
 
 		// Left: the parties and the plant; middle: the title, block and sheet name, the sheet's aspects; right: the
-		// document identity and the sheet number.
+		// document identity and the page in the document (T-166: "page", set by setDocumentPage(), not a
+		// titleBlockFields() key).
 		constexpr TitleCell kTitleCells[] = {
 			{ 0, 0, 50, 10, "company", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Company"), 2.5, false },
 			{ 0, 10, 50, 10, "customer", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Customer"), 2.5, false },
@@ -811,7 +812,7 @@ namespace CircuitSimulator
 			{ 150, 10, 30, 10, "date", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Date"), 2.5, false },
 			{ 130, 20, 25, 10, "author", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Author"), 2.5, false },
 			{ 155, 20, 25, 10, "checkedBy", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Checked by"), 2.5, false },
-			{ 130, 30, 50, 10, "sheet", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Sheet"), 3.5, true },
+			{ 130, 30, 50, 10, "page", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Page"), 3.5, true },
 		};
 
 		// The rectangle of `cell` in grid units in the title block `block`.
@@ -827,9 +828,9 @@ namespace CircuitSimulator
 			return QPen(colour, width, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin);
 		}
 
-		// The value texts of one title block, ready to draw: titleBlockFields() laid out into kTitleCells, elided to
-		// their cells. Kept per block, sheet and block stamp; the project properties, the block's name, the language
-		// and the layout are compared too, because they do not renew the stamp.
+		// The value texts of one title block, ready to draw: titleBlockFields() and the page text laid out into
+		// kTitleCells, elided to their cells. Kept per block, sheet and block stamp; the project properties, the block's
+		// name, the language, the page text and the layout are compared too, because they do not renew the stamp.
 		struct TitleText
 		{
 			QPointF at;		// bottom-left, grid units
@@ -846,6 +847,7 @@ namespace CircuitSimulator
 			ProjectProperties properties;
 			LocalizedText name;
 			QString language;
+			QString page;
 			QRectF titleBlock;
 			double gridMm = 0;
 			std::shared_ptr<const std::vector<TitleText>> texts;
@@ -853,13 +855,13 @@ namespace CircuitSimulator
 		constexpr std::size_t kTitleCacheSize = 8;	// as the junction dots: a few open sheets
 
 		std::shared_ptr<const std::vector<TitleText>> titleTexts(const Project& project, const Definition& block, Id sheet,
-																   const SheetLayout& layout, const QString& language, Fonts& fonts)
+																   const SheetLayout& layout, const QString& language, const QString& page, Fonts& fonts)
 		{
 			CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
 			const auto matches = [&](const TitleEntry& entry)
 			{
 				return entry.block == block.id() && entry.sheet == sheet && entry.stamp == block.stamp() && entry.gridMm == layout.gridMm
-					&& entry.titleBlock == layout.titleBlock && entry.language == language && entry.name == block.name
+					&& entry.titleBlock == layout.titleBlock && entry.language == language && entry.page == page && entry.name == block.name
 					&& entry.properties == project.properties;
 			};
 			static std::mutex mutex;
@@ -872,7 +874,8 @@ namespace CircuitSimulator
 				return cache.front().texts;
 			}
 
-			const std::map<QString, QString> fields = titleBlockFields(project, block.id(), sheet, language);
+			std::map<QString, QString> fields = titleBlockFields(project, block.id(), sheet, language);
+			fields[QStringLiteral("page")] = page;
 			const double mm = 1.0 / layout.gridMm;
 			auto texts = std::make_shared<std::vector<TitleText>>();
 			for (const TitleCell& cell : kTitleCells)
@@ -894,8 +897,8 @@ namespace CircuitSimulator
 			cache.erase(std::remove_if(cache.begin(), cache.end(),
 									   [&](const TitleEntry& entry) { return entry.block == block.id() && entry.sheet == sheet; }),
 						cache.end());
-			cache.insert(cache.begin(), TitleEntry{ block.id(), sheet, block.stamp(), project.properties, block.name, language, layout.titleBlock,
-													layout.gridMm, texts });
+			cache.insert(cache.begin(), TitleEntry{ block.id(), sheet, block.stamp(), project.properties, block.name, language, page,
+													layout.titleBlock, layout.gridMm, texts });
 			if (cache.size() > kTitleCacheSize)
 				cache.pop_back();
 			return texts;
@@ -1327,7 +1330,8 @@ namespace CircuitSimulator
 							QCoreApplication::translate("CircuitSimulator::SheetRenderer", cell.caption), TextAnchor::TopLeft, kCaptionMm * mm,
 							QFont::Normal, m_theme.label);
 		}
-		for (const TitleText& text : *titleTexts(m_project, m_block, m_sheet, layout, m_language, fonts))
+		const QString page = m_pageCount > 0 ? pageNumberText(m_pageNumber, m_pageCount) : QString();
+		for (const TitleText& text : *titleTexts(m_project, m_block, m_sheet, layout, m_language, page, fonts))
 			drawUprightText(painter, fonts, base, text.at, text.text, TextAnchor::BottomLeft, text.size, text.bold ? QFont::Bold : QFont::Normal,
 							m_theme.ink);
 	}
@@ -1340,6 +1344,11 @@ namespace CircuitSimulator
 	QString defaultLanguage()
 	{
 		return QLocale().language() == QLocale::German ? QStringLiteral("de") : QStringLiteral("en");
+	}
+
+	QString pageNumberText(int number, int count)
+	{
+		return QCoreApplication::translate("CircuitSimulator::PageRenderer", "Page %1 of %2").arg(number).arg(count);
 	}
 
 	SheetRenderer::SheetRenderer(const Project& project, const Definition& block, Id sheet, const Theme& theme)
@@ -1946,7 +1955,8 @@ namespace CircuitSimulator
 	bool StaticLayerCache::Key::sameButTransform(const Key& other) const
 	{
 		return project == other.project && block == other.block && stamp == other.stamp && sheet == other.sheet && gridMm == other.gridMm
-			&& theme == other.theme && grid == other.grid && texts == other.texts && pageMode == other.pageMode && pixels == other.pixels
+			&& theme == other.theme && grid == other.grid && texts == other.texts && pageMode == other.pageMode && pageNumber == other.pageNumber
+			&& pageCount == other.pageCount && pixels == other.pixels
 			&& devicePixelRatio == other.devicePixelRatio && language == other.language && blockName == other.blockName
 			&& properties == other.properties && revisions == other.revisions && tags == other.tags && standard == other.standard
 			&& selection == other.selection && benchSymbols == other.benchSymbols && unbound == other.unbound && references == other.references;
@@ -2071,6 +2081,8 @@ namespace CircuitSimulator
 				 renderer.m_gridVisible,
 				 renderer.m_textsVisible,
 				 renderer.m_pageMode,
+				 renderer.m_pageNumber,
+				 renderer.m_pageCount,
 				 renderer.m_language,
 				 transform,
 				 QSize(int(std::lround(logical.width() * ratio)), int(std::lround(logical.height() * ratio))),

@@ -1,7 +1,7 @@
 // @file TST_pageRender.h
 // @brief Tests of layer 2 of the sheet renderer (T-104): paper on the desk, grid only on the paper, frame, zone ticks
 // and labels, title block in all three themes (pixel probes); texts follow setTextsVisible; the title block follows
-// edits of the project properties and the sheet; SVG export holds the title and "2 / 3"; a `none` sheet, and a sheet
+// edits of the project properties and the sheet; SVG export holds the title and, on a document page, "Page n of N" (T-166); a `none` sheet, and a sheet
 // with page mode off, are drawn exactly as before (byte-identical images and SVG).
 #pragma once
 
@@ -192,7 +192,9 @@ private:
 		TEST_ASSERT(!text.contains(f.project.properties.title) && text.contains(QChar(0x2026)));
 	}
 
-	// SVG export of the paper (page mode on) holds the project title and "2 / 3"; without page mode neither.
+	// SVG export of the paper (page mode on) holds the project title; without page mode it does not. The title block's
+	// Page cell (T-166) shows the page in the document: empty without one (no "2 / 3" of the block's sheets any more);
+	// on the document page 2 of 3 (renderPageSvg) "Page 2 of 3", there and in the footer.
 	TEST_FUNCTION(svgHoldsTitleAndSheetNumber)
 	{
 		TEST_START;
@@ -203,10 +205,14 @@ private:
 		const SheetLayout layout = sheetLayout(f.project, f.project.root, f.control);
 		const QString page = QString::fromUtf8(renderSheetSvg(f.project, f.root(), f.control, layout.paper, 4, true));
 		TEST_ASSERT(page.contains("Star-delta starter"));
-		TEST_ASSERT(page.contains("2 / 3"));
+		TEST_ASSERT(!page.contains("2 / 3") && !page.contains(">Page "));
 		TEST_ASSERT(page.contains("D-0815"));
 		const QString plain = QString::fromUtf8(renderSheetSvg(f.project, f.root(), f.control, layout.paper, 4));
 		TEST_ASSERT(!plain.contains("Star-delta starter") && !plain.contains("2 / 3"));
+		const QString inDocument = QString::fromUtf8(renderPageSvg(f.project, sheetPage(f.project, f.project.root, f.control), "Doc", 2, 3, "en"));
+		TEST_COMPARE(int(inDocument.count(">Page 2 of 3<")), 2);	// title block and footer
+		const QString unnumbered = QString::fromUtf8(renderPageSvg(f.project, sheetPage(f.project, f.project.root, f.control), "Doc", 0, 0, "en"));
+		TEST_ASSERT(unnumbered.contains("Star-delta starter") && !unnumbered.contains(">Page "));
 
 		// The PNG path draws the page too: the frame line in the print theme's ink.
 		const QImage image = renderSheetImage(f.project, f.root(), f.control, layout.paper, kPixelsPerGrid, true);

@@ -59,7 +59,7 @@ namespace CircuitSimulator
 	// Draws report page `page` (page.report set) with the painter in mm from the page's top-left corner, in the print
 	// theme: the frame and title block of the report's format (as SheetRenderer draws them for a sheet; the title block
 	// shows the project's fields and the report's name as sheet name), the heading and the table rows of the page under
-	// the header row. The title block's sheet is "pageNumber / pageCount", the page in the document as the footer
+	// the header row. The title block's Page cell is "Page pageNumber of pageCount" (T-166), the page in the document as the footer
 	// counts it (I-028; EPLAN numbers the pages of a document consecutively); without a page count (0) it is the page
 	// of the report's own pages. No footer (paintPage() adds it). Nothing for a page without report.
 	CIRCUIT_SIMULATOR_API void paintReportPage(QPainter& painter, const Project& project, const DocumentPage& page,

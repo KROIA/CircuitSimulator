@@ -73,11 +73,6 @@ namespace CircuitSimulator
 			return QPageLayout(QPageSize(portrait, QPageSize::Millimeter), landscape ? QPageLayout::Landscape : QPageLayout::Portrait,
 							   QMarginsF(0, 0, 0, 0), QPageLayout::Millimeter);
 		}
-
-		QString footerText(int pageNumber, int pageCount)
-		{
-			return QCoreApplication::translate("CircuitSimulator::PageRenderer", "Page %1 of %2").arg(pageNumber).arg(pageCount);
-		}
 	}
 
 	DocumentPage sheetPage(const Project& project, const QUuid& blockId, Id sheetId)
@@ -170,6 +165,7 @@ namespace CircuitSimulator
 			SheetRenderer renderer(project, *block, page.sheet, theme);
 			renderer.setPageMode(page.pageMode);
 			renderer.setLanguage(languageOr(language));
+			renderer.setDocumentPage(pageNumber, pageCount);
 			renderer.paint(painter, visible);
 			painter.restore();
 		}
@@ -180,7 +176,7 @@ namespace CircuitSimulator
 			font.setPixelSize(int(std::lround(kFooterSizeMm * kFooterUnitsPerMm)));
 			painter.setFont(font);
 			painter.setPen(theme.label);
-			const QString text = footerText(pageNumber, pageCount);
+			const QString text = pageNumberText(pageNumber, pageCount);
 			const double width = QFontMetricsF(font, painter.device()).horizontalAdvance(text);
 			const QPointF baseline((paper.width() - kFooterRightMm) * kFooterUnitsPerMm - width, (paper.height() - kFooterBaselineMm) * kFooterUnitsPerMm);
 			painter.drawText(baseline, text);

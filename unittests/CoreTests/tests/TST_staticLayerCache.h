@@ -423,6 +423,20 @@ private:
 		view.zoom = 1.5;
 		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 16);
 		TEST_COMPARE(int(cache.scrolls()), 2);
+
+		// The document page of the title block (T-166) draws it again; the same page does not.
+		const auto paintPage = [&](int number, int count)
+		{
+			SheetRenderer renderer(project, root, sheet, Theme::get(Theme::Kind::Light));
+			renderer.setDocumentPage(number, count);
+			draw(image, renderer, view, &cache);
+			return int(cache.renders());
+		};
+		TEST_COMPARE(paintPage(2, 6), 17);
+		TEST_COMPARE(paintPage(2, 6), 17);
+		TEST_COMPARE(paintPage(3, 6), 18);
+		TEST_COMPARE(paintPage(3, 7), 19);
+		TEST_COMPARE(paint(Theme::Kind::Light, nullptr, {}), 20);
 	}
 
 	// The texts baked into the image (I-018) follow every change their key covers: after an edit (a contact unbound

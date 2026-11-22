@@ -352,7 +352,7 @@ private:
 		const QStringList sheetNames = { "Power", "Control", "Lamps" };
 		for (int k = 0; k < 3; ++k)
 		{
-			TEST_ASSERT_M(texts[k].contains(sheetNames[k]) && texts[k].contains(QStringLiteral("Page %1 of %2").arg(k + 1).arg(total)),
+			TEST_ASSERT_M(texts[k].contains(sheetNames[k]) && texts[k].count(QStringLiteral("Page %1 of %2").arg(k + 1).arg(total)) == 2,
 						  texts[k].join('|').toStdString());
 			TEST_ASSERT_M(texts[k].contains(QStringLiteral("SD-0011-E")) && texts[k].contains(QStringLiteral("Star-delta starter 11 kW")), texts[k].join('|').toStdString());
 		}

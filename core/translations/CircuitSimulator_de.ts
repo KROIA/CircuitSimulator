@@ -3276,8 +3276,8 @@
         <translation>Geprüft</translation>
     </message>
     <message>
-        <source>Sheet</source>
-        <translation>Blatt</translation>
+        <source>Page</source>
+        <translation>Seite</translation>
     </message>
 </context>
 <context>

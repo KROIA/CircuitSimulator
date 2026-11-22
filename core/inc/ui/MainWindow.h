@@ -209,6 +209,17 @@ namespace CircuitSimulator
 		// (before T-159, with the Pages panel split below the browser) does not restore, so the default applies once.
 		void restoreLayout();
 		static constexpr int kLayoutVersion = 1;	// QMainWindow::saveState version; 0 before T-159
+		// Dock title bars (T-167): a dock in a tab group with another shown dock (the tabs name it) has an empty title
+		// bar widget ("<dock name>.noTitle", it takes no room), so no second bar shows under the tabs; a dock alone in its
+		// place or floating has its normal title bar (drag, float, close). The window follows tabify and untabify,
+		// float and dock, moves, shown and hidden panels and restoreState() by itself (on the docks' signals and its
+		// layout requests, once per event loop pass, not while a mouse button is down: a drag is never disturbed);
+		// this applies it now. A tabbed dock is undocked by dragging its tab out of the tab bar
+		// (QMainWindow::GroupedDragging, on; without it a tab drag only reorders the tabs), or with its panel command
+		// hidden and shown alone.
+		void updateDockTitleBars();
+		// The dock has the empty title bar of a tabbed dock (T-167).
+		static bool dockTitleBarHidden(const QDockWidget& dock);
 		// The pane with the focus frame (the pane of the window's focus widget); null when none.
 		QWidget* focusedPane() const;
 		// The open appearance editor of `definition`; null when none is open.
@@ -239,6 +250,7 @@ namespace CircuitSimulator
 		void closeEvent(QCloseEvent* event) override;
 		void showEvent(QShowEvent* event) override;
 		bool focusNextPrevChild(bool next) override;
+		bool event(QEvent* event) override;	// LayoutRequest: the dock title bars (T-167)
 
 	private:
 		void addWindowCommands();
@@ -292,6 +304,12 @@ namespace CircuitSimulator
 		// Pages (T-157): the panel's row follows the active centre tab; the report view follows a rebuild of the pages.
 		void updateShownPage();
 		void followPages();
+		// The title block's page (T-166): every sheet view gets its sheet's page in the document from the Pages panel
+		// (SheetView::setDocumentPage), when its sheet has a format with paper; schedulePageNumbers() does it once in
+		// the next event loop pass (document changes, moves, a rebuild of the pages).
+		void updatePageNumbers();
+		void schedulePageNumbers();
+		void scheduleDockTitleBars();
 		// The page view.previousPage, view.nextPage, view.firstPage or view.lastPage (`step` -1, 1, -2, 2) opens; -1 none.
 		int pageTarget(int step);
 		void addPageCommands();
@@ -323,6 +341,9 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_blockTab = nullptr;
 		ProjectNavigator* m_navigator = nullptr;
 		PagesPanel* m_pages = nullptr;
+		bool m_pageNumbersPending = false;
+		bool m_dockTitleBarsPending = false;
+		bool m_destroying = false;	// set first in the destructor
 		QPointer<ReportPageView> m_reportView;
 		FindBar* m_findBar = nullptr;
 		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition

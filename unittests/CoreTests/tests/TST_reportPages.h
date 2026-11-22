@@ -154,7 +154,7 @@ private:
 		TEST_ASSERT(svg.contains(">Contactor / relay coil<"));
 		TEST_ASSERT(svg.contains(">-K1, -K2, -K3<"));
 		TEST_ASSERT(svg.contains(">BOM<"));		// heading and title block's sheet name
-		TEST_ASSERT(svg.contains(QStringLiteral(">1 / %1<").arg(pages.size())));	// the title block's sheet: page 1 of the pages rendered (I-028)
+		TEST_COMPARE(int(svg.count(QStringLiteral(">Page 1 of %1<").arg(pages.size()))), 2);	// title block (T-166) and footer: page 1 of the pages rendered (I-028)
 		TEST_ASSERT(svg.contains(">D-4711<"));	// the project's drawing number
 		TEST_ASSERT(svg.contains("Page 1 of"));
 	}
@@ -201,7 +201,7 @@ private:
 				TEST_ASSERT_M(svg.contains(QLatin1String(header)), (QString(header) + " on wire list page " + QString::number(k + 1)).toStdString());
 			const ReportLayout::Row& first = page.report->rows[page.report->rowsOf(page.reportPage).first];
 			TEST_ASSERT(svg.contains(QLatin1Char('>') + first.cells[2].front() + QLatin1Char('<')));
-			TEST_ASSERT(svg.contains(QStringLiteral(">%1 / %2<").arg(wirePages[k] + 1).arg(pages.size())));	// title block sheet n / m in the pages (I-028)
+			TEST_COMPARE(int(svg.count(QStringLiteral(">Page %1 of %2<").arg(wirePages[k] + 1).arg(pages.size()))), 2);	// title block and footer: page n of m in the pages (I-028, T-166)
 		}
 
 		// The BOM (no articles, so grouped by part name): the coil row lists 120 tags, broken into lines that fit its column.
@@ -230,9 +230,10 @@ private:
 		TEST_ASSERT(reportPages(Project()).empty());
 	}
 
-	// I-028: in the stardelta-doc document (3 sheets, the BOM, the wire list over 2 pages: 6 pages) every report page's
-	// title block shows its page in the document, "n / 6", as its footer "Page n of 6" does (not "1 / 1" of the BOM's
-	// own pages); without a page count the title block counts the report's own pages.
+	// I-028, T-166: in the stardelta-doc document (3 sheets, the BOM, the wire list over 2 pages: 6 pages) every report
+	// page's title block shows its page in the document, "Page n of 6", as its footer does (the text twice; not
+	// "Page 1 of 1" of the BOM's own pages); without a page count (no footer) the title block counts the report's own
+	// pages.
 	TEST_FUNCTION(titleBlockSheetMatchesFooter)
 	{
 		TEST_START;
@@ -252,18 +253,18 @@ private:
 			++reports;
 			const QString svg = svgOf(project, pages, k);
 			const QString where = pages[k].report->name + QStringLiteral(" on page %1").arg(k + 1);
-			TEST_ASSERT_M(svg.contains(QStringLiteral("Page %1 of %2").arg(k + 1).arg(pages.size())), where.toStdString());
-			TEST_ASSERT_M(svg.contains(QStringLiteral(">%1 / %2<").arg(k + 1).arg(pages.size())), where.toStdString());
+			TEST_ASSERT_M(svg.count(QStringLiteral(">Page %1 of %2<").arg(k + 1).arg(pages.size())) == 2, where.toStdString());
+			TEST_ASSERT_M(!svg.contains(QStringLiteral(">%1 / %2<").arg(k + 1).arg(pages.size())), where.toStdString());
 		}
 		TEST_COMPARE(reports, 3);
 		TEST_ASSERT(pages.size() == 6 && pages[3].report && pages[3].report->name == "BOM");
 		if (pages.size() != 6 || !pages[3].report)
 			return;
-		TEST_ASSERT(!svgOf(project, pages, 3).contains(">1 / 1<"));
-		// Without a page count (no footer): the report's own pages.
+		TEST_ASSERT(!svgOf(project, pages, 3).contains(">Page 1 of 1<"));
+		// Without a page count (no footer): the report's own pages, in the title block only.
 		const QString alone = QString::fromUtf8(renderPageSvg(project, pages[3], QStringLiteral("BOM"), 0, 0, QStringLiteral("en")));
-		TEST_ASSERT(alone.contains(">1 / 1<"));
-		TEST_ASSERT(!alone.contains("Page "));
+		TEST_COMPARE(int(alone.count(QStringLiteral(">Page 1 of 1<"))), 1);
+		TEST_ASSERT(!alone.contains(" of 6<"));
 	}
 };
 

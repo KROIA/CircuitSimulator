@@ -3,7 +3,7 @@
 // number, title and kind; a click on a row opens that page (the current sheet view moves there, a report page opens
 // in the report view); the selected row and "Page n of N" follow the shown page through Next/Previous/First/Last, a
 // tab switch, the wheel over the report view and the keyboard in the list. Home and End are no window-wide
-// shortcuts. No sleeps; synthetic input only.
+// shortcuts. The sheet views' title blocks number their pages as the panel does (T-166). No sleeps; synthetic input only.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -69,9 +69,62 @@ public:
 		ADD_TEST(TST_pagesPanel::listsDocumentPages);
 		ADD_TEST(TST_pagesPanel::clickOpensPage);
 		ADD_TEST(TST_pagesPanel::highlightFollowsPaging);
+		ADD_TEST(TST_pagesPanel::titleBlockPageFollowsDocument);
 	}
 
 private:
+	// T-166: the title block of a sheet view shows its page in the document, numbered as the Pages panel numbers it
+	// ("Page n of N" over all pages, reports included), also while the panel is hidden: the documentation example's
+	// sheets are pages 1 to 3 of 6, the view follows the panel's paging; a new sheet makes 7 pages; a count of 0 is no
+	// page.
+	TEST_FUNCTION(titleBlockPageFollowsDocument)
+	{
+		TEST_START;
+		using namespace PagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(UnitTest::Gui::find<QDockWidget>("dock.pages")->isHidden());
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta-doc")));
+		QApplication::processEvents();
+		QApplication::processEvents();
+		SheetView& view = window.sheetView();
+		TEST_COMPARE(view.documentPageNumber(), 1);
+		TEST_COMPARE(view.documentPageCount(), 6);
+		TEST_COMPARE(window.pagesPanel().pageCount(), 6);
+		for (int index = 1; index < 3; ++index)
+		{
+			TEST_ASSERT(window.pagesPanel().open(index));
+			QApplication::processEvents();
+			QApplication::processEvents();
+			TEST_COMPARE(window.sheetView().documentPageNumber(), index + 1);
+			TEST_COMPARE(window.sheetView().documentPageCount(), 6);
+		}
+		TEST_ASSERT(window.pagesPanel().open(0));
+		QApplication::processEvents();
+		QApplication::processEvents();
+		TEST_COMPARE(window.sheetView().documentPageNumber(), 1);
+
+		// A new sheet of the root: page 4 of 7, the reports move on; the shown sheet stays page 1, now of 7.
+		TEST_ASSERT(window.session().run(QStringLiteral("sheet.add"), { { "name", QStringLiteral("Extra") } }).ok);
+		QApplication::processEvents();
+		QApplication::processEvents();
+		TEST_COMPARE(window.pagesPanel().pageCount(), 7);
+		const SheetView& current = window.sheetView();
+		const Sheet* shown = window.session().context().project.definition(current.block())->sheet(current.sheet());
+		TEST_ASSERT(shown != nullptr);
+		if (!shown)
+			return;
+		TEST_COMPARE(current.documentPageNumber(), shown->name == QLatin1String("Extra") ? 4 : 1);
+		TEST_COMPARE(current.documentPageCount(), 7);
+
+		// The view's setter: a count of 0 is no page.
+		window.sheetView().setDocumentPage(3, 0);
+		TEST_COMPARE(window.sheetView().documentPageNumber(), 0);
+		TEST_COMPARE(window.sheetView().documentPageCount(), 0);
+	}
+
 	// The documentation example: 3 sheets, BOM and wire list, one row each in document order with number, title and
 	// kind; the nested example lists its block sheets as "<block> / <sheet>".
 	TEST_FUNCTION(listsDocumentPages)

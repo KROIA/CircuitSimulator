@@ -276,26 +276,18 @@ namespace CircuitSimulator
 		const Theme& theme = Theme::get(Theme::Kind::Print);
 		painter.save();
 
-		// Frame and title block: drawn by SheetRenderer for a stand-in block with one empty sheet per page, named after
-		// the report, so the title block shows the project's fields, the report's name and "n / m": the page in the
-		// document when its number is known (as the footer, I-028), else the page of the report.
+		// Frame and title block: drawn by SheetRenderer for a stand-in block with one empty sheet named after the
+		// report, so the title block shows the project's fields, the report's name and "Page n of N": the page in the
+		// document when its number is known (as the footer, I-028, T-166), else the page of the report.
 		{
 			const bool inDocument = pageCount > 0 && pageNumber >= 1 && pageNumber <= pageCount;
-			const int sheets = inDocument ? pageCount : layout.pageCount();
-			const int shownIndex = inDocument ? pageNumber - 1 : page.reportPage;
 			Project paper;
 			paper.properties = project.properties;
 			paper.settings = project.settings;
 			// A fixed id per report, so SheetRenderer's title block cache finds it again on the next page.
 			Definition block(Definition::Kind::Block, QUuid::createUuidV5(QUuid(), QStringLiteral("report:") + layout.name));
-			Id shown = 0;
-			for (int k = 0; k < sheets; ++k)
-			{
-				const Id sheet = block.addSheet(layout.name);
-				block.sheet(sheet)->format = layout.format;
-				if (k == shownIndex)
-					shown = sheet;
-			}
+			const Id shown = block.addSheet(layout.name);
+			block.sheet(shown)->format = layout.format;
 			paper.root = block.id();
 			paper.addDefinition(block);
 			const SheetLayout sheet = sheetLayout(layout.format, project.settings.gridMm);
@@ -304,6 +296,10 @@ namespace CircuitSimulator
 			SheetRenderer renderer(paper, *paper.definition(paper.root), shown, theme);
 			renderer.setPageMode(true);
 			renderer.setLanguage(languageOr(language));
+			if (inDocument)
+				renderer.setDocumentPage(pageNumber, pageCount);
+			else
+				renderer.setDocumentPage(page.reportPage + 1, layout.pageCount());
 			renderer.paint(painter, sheet.paper);
 			painter.restore();
 		}

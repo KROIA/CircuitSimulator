@@ -32,6 +32,7 @@
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
+#include "model/SheetFormat.h"
 #include "RibbonWidget.h"
 #include <QAbstractItemView>
 #include <QAction>
@@ -72,6 +73,7 @@ namespace CircuitSimulator
 		}
 
 		constexpr int kFocusFrameWidth = 2;	// pixels
+		constexpr int kDockTitleRetryMs = 100;	// a dock title bar update waits for the mouse buttons' release (T-167)
 
 		// The widgets of `pane` that Tab stops at, in the window's focus chain order.
 		QList<QWidget*> focusables(QWidget* pane)
@@ -264,6 +266,9 @@ namespace CircuitSimulator
 		// Pages (T-157): the document's pages, a tab of the component browser's dock area (T-159), before the Project
 		// panel joins it: Component Browser, Pages, Project. Every dock area shows its tabs above the docks.
 		setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
+		// T-167: tabbed docks have no title bar, so a dock leaves its tab group by dragging its tab out, which takes
+		// GroupedDragging (without it a tab drag only reorders).
+		setDockOptions(dockOptions() | QMainWindow::GroupedDragging);
 		QDockWidget* pagesDock = new QDockWidget(tr("Pages"), this);
 		pagesDock->setObjectName(QStringLiteral("dock.pages"));
 		m_pages = new PagesPanel(*m_hub, pagesDock);
@@ -277,6 +282,12 @@ namespace CircuitSimulator
 		connect(m_pages, &PagesPanel::refreshed, this, &MainWindow::followPages, Qt::QueuedConnection);
 		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the component browser (T-074)
 		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
+		for (const auto& [name, dock] : m_panels)	// T-167: the title bars follow tabbing, floating, moves and shows
+		{
+			connect(dock, &QDockWidget::topLevelChanged, this, &MainWindow::scheduleDockTitleBars);
+			connect(dock, &QDockWidget::dockLocationChanged, this, &MainWindow::scheduleDockTitleBars);
+			connect(dock, &QDockWidget::visibilityChanged, this, &MainWindow::scheduleDockTitleBars);
+		}
 		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
 		setUpActions();
 		createRibbon();
@@ -301,6 +312,7 @@ namespace CircuitSimulator
 			updateTabs();	// renamed blocks and sheets
 			closeAppearanceEditors(false);	// of deleted blocks
 			updateBlockTab();
+			schedulePageNumbers();	// T-166: also while the Pages panel is hidden (it rebuilds only when asked then)
 		});
 		connect(m_hub, &ActionHub::commandFailed, this, [this](const QString& id, const CommandResult& result) {
 			QAction* failed = m_hub->action(id);
@@ -334,6 +346,12 @@ namespace CircuitSimulator
 
 	MainWindow::~MainWindow()
 	{
+		m_destroying = true;	// T-166, T-167: the destruction may run queued calls (dock title bars, page numbers)
+		// The docks emit visibilityChanged while QWidget deletes them, when the window is no MainWindow any more.
+		for (const auto& [name, dock] : m_panels)
+			disconnect(dock, nullptr, this, nullptr);
+		if (m_pages)
+			disconnect(m_pages, nullptr, this, nullptr);
 		disconnect(qApp, &QApplication::focusChanged, this, nullptr);
 		// A panel field losing the focus while its dock is deleted may still commit an edit (documentChanged); the
 		// window's views and tabs may be gone by then, so the window stops following the session here.
@@ -1081,6 +1099,7 @@ namespace CircuitSimulator
 			applyDefaultLayout();
 		m_library->setCollapsedSections(settings.componentBrowserCollapsed());
 		m_saveLayout = true;
+		scheduleDockTitleBars();	// T-167: the restored tab groups
 	}
 
 	void MainWindow::applyDefaultLayout()
@@ -1371,7 +1390,9 @@ namespace CircuitSimulator
 			updateTabs();
 			updateBlockTab();
 			updateShownPage();	// T-157
+			schedulePageNumbers();	// T-166
 		});
+		schedulePageNumbers();
 		if (m_hub)	// Home and End (T-157)
 			for (const char* id : { "view.firstPage", "view.lastPage" })
 				if (QAction* action = m_hub->action(QString::fromLatin1(id)))
@@ -1833,5 +1854,117 @@ namespace CircuitSimulator
 			}
 		}
 		updateShownPage();
+		updatePageNumbers();
+	}
+
+	bool MainWindow::event(QEvent* event)
+	{
+		if (event->type() == QEvent::LayoutRequest)
+			scheduleDockTitleBars();	// docks tabbed, untabbed or moved
+		return QMainWindow::event(event);
+	}
+
+	void MainWindow::scheduleDockTitleBars()
+	{
+		if (m_dockTitleBarsPending || m_destroying)
+			return;
+		m_dockTitleBarsPending = true;
+		QTimer::singleShot(0, this, [this]() {
+			m_dockTitleBarsPending = false;
+			if (m_destroying)
+				return;
+			if (QApplication::mouseButtons() != Qt::NoButton)
+			{
+				// A drag may be running (a tab dragged out, a dock moved): a new title bar would end it. Later.
+				m_dockTitleBarsPending = true;
+				QTimer::singleShot(kDockTitleRetryMs, this, [this]() {
+					m_dockTitleBarsPending = false;
+					scheduleDockTitleBars();
+				});
+				return;
+			}
+			updateDockTitleBars();
+		});
+	}
+
+	bool MainWindow::dockTitleBarHidden(const QDockWidget& dock)
+	{
+		const QWidget* bar = dock.titleBarWidget();
+		return bar && bar->objectName() == dock.objectName() + QStringLiteral(".noTitle");
+	}
+
+	void MainWindow::updateDockTitleBars()
+	{
+		if (m_destroying)
+			return;
+		for (const auto& [name, dock] : m_panels)
+		{
+			// Tabbed: docked with another shown dock in its tab group (only then do tabs show), or in a floating tab
+			// group (GroupedDragging's group window, whose frame and tabs name it).
+			bool tabbed = false;
+			if (!dock->isFloating() && !dock->isHidden())
+			{
+				QWidget* group = dock->parentWidget();
+				if (group && group != this && group->inherits("QDockWidgetGroupWindow"))
+				{
+					const QList<QDockWidget*> docks = group->findChildren<QDockWidget*>(Qt::FindDirectChildrenOnly);
+					tabbed = std::count_if(docks.begin(), docks.end(), [](const QDockWidget* other) { return !other->isHidden(); }) > 1;
+				}
+				else
+				{
+					const QList<QDockWidget*> others = tabifiedDockWidgets(dock);
+					tabbed = std::any_of(others.begin(), others.end(), [](const QDockWidget* other) { return !other->isHidden() && !other->isFloating(); });
+				}
+			}
+			if (tabbed == dockTitleBarHidden(*dock))
+				continue;
+			QWidget* old = dock->titleBarWidget();
+			if (tabbed)
+			{
+				QWidget* none = new QWidget(dock);
+				none->setObjectName(dock->objectName() + QStringLiteral(".noTitle"));
+				dock->setTitleBarWidget(none);
+			}
+			else
+				dock->setTitleBarWidget(nullptr);	// the normal title bar
+			delete old;
+		}
+	}
+
+	void MainWindow::schedulePageNumbers()
+	{
+		if (m_pageNumbersPending || m_destroying)
+			return;
+		m_pageNumbersPending = true;
+		QTimer::singleShot(0, this, [this]() {
+			m_pageNumbersPending = false;
+			updatePageNumbers();
+		});
+	}
+
+	void MainWindow::updatePageNumbers()
+	{
+		if (!m_pages || !m_session || m_destroying)
+			return;
+		const Project& project = m_session->context().project;
+		for (SheetView* view : m_views)
+		{
+			int number = 0;
+			int count = 0;
+			// Only a sheet with paper shows a title block; the others do not make the pages rebuild.
+			if (project.definition(view->block()) && sheetLayout(project, view->block(), view->sheet()).hasPaper())
+			{
+				PagesPanel::Shown shown;
+				shown.block = view->block();
+				shown.sheet = view->sheet();
+				const int index = m_pages->indexOf(shown);
+				if (index >= 0)
+				{
+					number = index + 1;
+					count = m_pages->pageCount();
+				}
+			}
+			view->setDocumentPage(number, count);
+		}
 	}
 }
