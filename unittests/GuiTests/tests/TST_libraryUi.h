@@ -133,7 +133,7 @@ private:
 		TEST_ASSERT(light != nullptr);
 		if (!light)
 			return;
-		QWidget* blocks = UnitTest::Gui::find<QWidget>("componentBrowser.group.library.1.blocks.blocks");
+		QWidget* blocks = UnitTest::Gui::find<QWidget>("componentBrowser.group.library.1.blocks");	// one level (T-161)
 		TEST_ASSERT(blocks != nullptr && blocks->isAncestorOf(light));
 		// I-029: one Blocks category header in the group; the library's Port parts sit under it too.
 		{
@@ -149,7 +149,7 @@ private:
 			for (const auto& [id, definition] : library.definitions())
 				offersPort = offersPort || (definition.behaviour == Keys::kPort && !definition.readOnly());
 			TEST_ASSERT(offersPort);	// the exported block's Port parts: without them the test shows no merge
-			TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.library.1.blocks.ports") != nullptr);
+			TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.library.1.blocks.ports") == nullptr);	// no second level (T-161)
 		}
 		TEST_ASSERT(UnitTest::Gui::click(light));
 		PlaceTool* place = dynamic_cast<PlaceTool*>(&window.sheetView().tool());

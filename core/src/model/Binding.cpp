@@ -1,6 +1,7 @@
 // @file Binding.cpp
 // @brief Driver and follower roles, bind targets and the links of an instance through its device.
 #include "model/Binding.h"
+#include "model/Keys.h"
 #include "model/Project.h"
 #include <algorithm>
 
@@ -9,6 +10,11 @@ namespace CircuitSimulator
 	bool isDriver(const Definition& definition)
 	{
 		return definition.kind() == Definition::Kind::Part && !definition.drives.isEmpty();
+	}
+
+	bool isManualDriver(const Definition& definition)
+	{
+		return isDriver(definition) && definition.drives == Keys::kSwitchManual;
 	}
 
 	bool isFollower(const Definition& definition)

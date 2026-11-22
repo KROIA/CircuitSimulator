@@ -1,7 +1,7 @@
 // @file ComponentBrowser.h
 // @brief The component browser (06-ui-layout, section 3, dock.library; T-127, D-051; replaces the Library panel of
-// T-044): a filter field on top, one collapsible group per domain and per source, two levels (category, subcategory)
-// inside, the parts as a grid of tiles; a click arms the place tool, a drag drops the part on the sheet. Also keeps the
+// T-044): a filter field on top, one collapsible group per domain and per source, one level of categories inside
+// (D-058, T-161), the parts as a grid of tiles; a click arms the place tool, a drag drops the part on the sheet. Also keeps the
 // user libraries and the recently used parts of the Insert tab.
 #pragma once
 
@@ -35,14 +35,11 @@ namespace CircuitSimulator
 	//   (T-070) that are in no library (a definition embedded from a library is listed only there).
 	// - one per user library (key "library:<file>"), titled with the library's title, tooltip the file: what it offers
 	//   (as query.libraryDefinitions: not its root, nothing with an origin).
-	// Inside a group the parts are sorted in two levels (sections, collapsible like the group):
-	// - category: the part's category (key and categoryName; none = "Other"); blocks have the category "Blocks".
-	// - subcategory: derived, as the parts carry no second level (subcategoryOf): Supplies, Earthing, Transformers,
-	//   Pushbuttons and switches (a hand-operated contact with up to two pins), Multi-pole switches (more pins),
-	//   Auxiliary contacts (a contact driven by its device, up to two pins), Main contacts (more pins), Coils (timing
-	//   `none`), Timing relays (other timing), Indicators (a load with the tag letter P), Motors (tag letter M or a
-	//   three-phase motor), Loads (other loads), Ports, Blocks, Other.
-	// Categories, subcategories and tiles follow the Insert-tab order (PlaceTool::sortedParts), blocks by name last.
+	// Inside a group the parts are sorted by category, one level (sections, collapsible like the group; D-058, T-161:
+	// the derived second level of T-127 is gone): the part's category key, named by PlaceTool::categoryName (the
+	// standard keys by their fixed names, so an older file's "Manual controls" shows as "Switches and pushbuttons";
+	// none = "Other"); blocks have the category "Blocks" beside the Port parts. Contact variants are not listed.
+	// Categories and tiles follow the Insert-tab order (PlaceTool::sortedParts), blocks by name last.
 	// A tile: the thumbnail (PlaceTool::partIcon in the current theme, drawn again by setTheme) above the short name
 	// (two lines, elided); its tooltip has the full name, the part shortcut (the part action's, else
 	// PlaceTool::defaultPartShortcuts), the description and the hint. The grid has 3 columns, 4 once the viewport is
@@ -52,10 +49,11 @@ namespace CircuitSimulator
 	// click on a part of the project opens the symbol editor when the context menu offers Edit Symbol.
 	// Beside the filter, "componentBrowser.newPart" runs dialog.newPart (T-119) when the window has that command.
 	// The filter field narrows all groups: every word must be found in the part's name (UI language or English), its
-	// category or subcategory name, or equal its tag letter (case-insensitive). A section without a shown tile hides;
+	// category name, or equal its tag letter (case-insensitive). A section without a shown tile hides;
 	// while filtering, the sections with matches are open whatever their collapsed state; clearing the filter restores
 	// it. Without a match the label "componentBrowser.empty" says so.
-	// Collapsed sections are kept by key (group key, "/category", "/subcategory"): collapsedSections(); the window
+	// Collapsed sections are kept by key (group key, "/category"): collapsedSections(); a stored key of an older
+	// subcategory matches no section and is ignored; the window
 	// saves them with its layout (AppSettingsStore::componentBrowserCollapsed).
 	// Recently used: the last kMaxRecent parts placed through the hub (ActionHub::commandSucceeded of edit.place),
 	// newest first, each part once. recentActions() are kMaxRecent actions "insert.recent.<1..6>" for the Insert tab:
@@ -71,7 +69,7 @@ namespace CircuitSimulator
 	// Messages panel.
 	// Object names: "componentBrowser", the filter "componentBrowser.filter", the scroll area "componentBrowser.scroll",
 	// a group "componentBrowser.group.<domain|project|library.<n>>" (n: 1-based user library), a category
-	// "<group name>.<category key>", a subcategory "<category name>.<subcategory key>"; the header button of each
+	// "<group name>.<category key>"; the header button of each
 	// section "<section name>.header" (checked = open); a tile "componentBrowser.part.<definition id without braces>"
 	// with the properties "definition" (id text), "source" (kProjectSource or the library index) and "name" (the full
 	// name in the UI language).
@@ -163,7 +161,7 @@ namespace CircuitSimulator
 		QIcon iconOf(const Definition& definition, const Project* source);
 		QKeySequence shortcutOf(const QUuid& id) const;
 		// Rebuilds when the project's parts change: added, removed, or what a tile shows of one (name, description,
-		// category, subcategory, tag letter). A part edited otherwise (symbol, pins) only gets a new thumbnail (I-022).
+		// category, tag letter). A part edited otherwise (symbol, pins) only gets a new thumbnail (I-022).
 		void rebuildIfPartsChanged();
 		Section* addSection(const QString& key, const QString& name, const QString& title, QWidget* parent, QVBoxLayout* into, int level);
 		void addTile(Section& section, const Definition& part, int source, const Project& project);

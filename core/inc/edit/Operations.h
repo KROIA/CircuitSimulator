@@ -121,6 +121,32 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool setParameter(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
 											const std::optional<ParameterValue>& value);
 
+	// Contact variants (T-162, D-058; 02 section 7b): a contact family is a base Contact part and the Contact parts whose
+	// variantOf names it; each member has its own pole count (pins / 2). One member per count: the project's definition
+	// first, then each library in order.
+	struct ContactVariant
+	{
+		int contacts = 0;						// poles
+		const Definition* definition = nullptr;
+		const Project* source = nullptr;		// the project or the library it is listed from
+	};
+	// The poles of a part: pins / 2 (pinsOf).
+	CIRCUIT_SIMULATOR_API int contactCount(const Project& project, const Definition& part);
+	// The contact family of `part`, by count ascending; empty when `part` is no Contact part or is alone in its family.
+	CIRCUIT_SIMULATOR_API std::vector<ContactVariant> contactVariants(const Project& project, const std::vector<Project>& libraries,
+																	  const Definition& part);
+	// edit.setContacts: each instance places the member of its family with `count` contacts instead of its own (from
+	// the project, else embedded from the library that offers it, as placing does). The instance keeps its id, place,
+	// device, values, bindings and texts; the pins it shares with the new member by id keep their wires (the members
+	// put them in the same place); terminal overrides of pins that go are dropped; a wire that a new pin lands inside
+	// is split there, as on placing. An instance that already has `count` is left alone. Refused:
+	//   edit.noElements: an empty list;
+	//   edit.noContactVariant (English part name, count): the family has no member with that count;
+	//   edit.contactWired (device tag or part name, terminal): a pin that would go is connected (a wire, a label or
+	//     another pin on it). Removing a wired pole is refused rather than leaving a dangling wire (D-058).
+	CIRCUIT_SIMULATOR_API bool setContactCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count,
+											   const std::vector<Project>& libraries);
+
 	// Whether `value` fits the type of `parameter` as setParameter checks it: a formula only on a number or integer
 	// parameter; a literal of the default's literal type (a number for a formula default); an integer a whole number.
 	CIRCUIT_SIMULATOR_API bool parameterValueFits(const ParameterDecl& parameter, const ParameterValue& value);

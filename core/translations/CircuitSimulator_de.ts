@@ -208,6 +208,10 @@
 <context>
     <name>CircuitSimulator::BindTool</name>
     <message>
+        <source>Linking contacts to %1: click each contact; Esc, right-click or a click on empty space ends</source>
+        <translation>Kontakte mit %1 verknüpfen: jeden Kontakt anklicken; Esc, Rechtsklick oder ein Klick ins Leere beendet</translation>
+    </message>
+    <message>
         <source>Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels</source>
         <translation>%1 zuordnen: Kontakt anklicken, Umschalt+Klick ordnet mehrere zu; Esc oder Rechtsklick bricht ab</translation>
     </message>
@@ -473,66 +477,6 @@
     <message>
         <source>Mechanics</source>
         <translation>Mechanik</translation>
-    </message>
-    <message>
-        <source>Blocks</source>
-        <translation>Blöcke</translation>
-    </message>
-    <message>
-        <source>Ports</source>
-        <translation>Ports</translation>
-    </message>
-    <message>
-        <source>Supplies</source>
-        <translation>Versorgungen</translation>
-    </message>
-    <message>
-        <source>Earthing</source>
-        <translation>Erdung</translation>
-    </message>
-    <message>
-        <source>Transformers</source>
-        <translation>Transformatoren</translation>
-    </message>
-    <message>
-        <source>Multi-pole switches</source>
-        <translation>Mehrpolige Schalter</translation>
-    </message>
-    <message>
-        <source>Pushbuttons and switches</source>
-        <translation>Taster und Schalter</translation>
-    </message>
-    <message>
-        <source>Main contacts</source>
-        <translation>Hauptkontakte</translation>
-    </message>
-    <message>
-        <source>Auxiliary contacts</source>
-        <translation>Hilfskontakte</translation>
-    </message>
-    <message>
-        <source>Timing relays</source>
-        <translation>Zeitrelais</translation>
-    </message>
-    <message>
-        <source>Coils</source>
-        <translation>Spulen</translation>
-    </message>
-    <message>
-        <source>Motors</source>
-        <translation>Motoren</translation>
-    </message>
-    <message>
-        <source>Indicators</source>
-        <translation>Meldeleuchten</translation>
-    </message>
-    <message>
-        <source>Loads</source>
-        <translation>Verbraucher</translation>
-    </message>
-    <message>
-        <source>Other</source>
-        <translation>Sonstige</translation>
     </message>
     <message>
         <source>Filter parts (/)</source>
@@ -1309,6 +1253,22 @@
         <translation>Wählen Sie eine Spule oder einen Kontakt zum Zuordnen aus.</translation>
     </message>
     <message>
+        <source>Select one pushbutton or switch with linked contacts.</source>
+        <translation>Einen Taster oder Schalter mit verknüpften Kontakten auswählen.</translation>
+    </message>
+    <message>
+        <source>Select one pushbutton or switch to link contacts to.</source>
+        <translation>Einen Taster oder Schalter auswählen, mit dem Kontakte verknüpft werden.</translation>
+    </message>
+    <message>
+        <source>%1 is not available with %2 contacts.</source>
+        <translation>%1 gibt es nicht mit %2 Kontakten.</translation>
+    </message>
+    <message>
+        <source>Contact %1:%2 is wired; remove its wires before removing the contact.</source>
+        <translation>Kontakt %1:%2 ist verdrahtet; vor dem Entfernen des Kontakts seine Leitungen löschen.</translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation>Die Anschlussbezeichnung %1 wird bereits von einem anderen Anschluss von %2 verwendet.</translation>
     </message>
@@ -1907,12 +1867,40 @@
 <context>
     <name>CircuitSimulator::PlaceTool</name>
     <message>
+        <source>Sources</source>
+        <translation>Quellen</translation>
+    </message>
+    <message>
+        <source>Switches and pushbuttons</source>
+        <translation>Schalter und Taster</translation>
+    </message>
+    <message>
+        <source>Contactors and relays</source>
+        <translation>Schütze und Relais</translation>
+    </message>
+    <message>
+        <source>Loads</source>
+        <translation>Verbraucher</translation>
+    </message>
+    <message>
+        <source>Transformers</source>
+        <translation>Transformatoren</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blöcke</translation>
+    </message>
+    <message>
         <source>Outside the frame: %1 cannot be placed here. Move into the drawing area; R rotates, Esc stops</source>
         <translation>Außerhalb des Rahmens: %1 kann hier nicht platziert werden. In den Zeichenbereich bewegen; R dreht, Esc beendet</translation>
     </message>
     <message>
         <source>Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop</source>
         <translation>%1 platzieren (um %2 Grad gedreht): Klick platziert, R dreht, Esc beendet</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Sonstige</translation>
     </message>
     <message>
         <source>Place: %1</source>
@@ -2555,6 +2543,14 @@
     <message>
         <source>Line width</source>
         <translation>Linienbreite</translation>
+    </message>
+    <message>
+        <source>Contacts of this part, side by side in one symbol; they switch together</source>
+        <translation>Kontakte dieses Teils, nebeneinander in einem Symbol; sie schalten gemeinsam</translation>
+    </message>
+    <message>
+        <source>Contacts</source>
+        <translation>Kontakte</translation>
     </message>
     <message>
         <source>Designation</source>
@@ -4170,6 +4166,14 @@
         <translation>Zuordnung aufheben</translation>
     </message>
     <message>
+        <source>Unlinks the separate contacts linked to a pushbutton or switch.</source>
+        <translation>Löst die mit einem Taster oder Schalter verknüpften einzelnen Kontakte.</translation>
+    </message>
+    <message>
+        <source>Unlink Contacts</source>
+        <translation>Kontakte lösen</translation>
+    </message>
+    <message>
         <source>Renames a device.</source>
         <translation>Benennt ein Betriebsmittel um.</translation>
     </message>
@@ -4184,6 +4188,14 @@
     <message>
         <source>Set Parameter</source>
         <translation>Parameter setzen</translation>
+    </message>
+    <message>
+        <source>Sets the number of contacts of pushbuttons and switches in one step; a wired contact that would go refuses it.</source>
+        <translation>Setzt die Anzahl Kontakte von Tastern und Schaltern in einem Schritt; ein verdrahteter Kontakt, der wegfallen würde, verhindert es.</translation>
+    </message>
+    <message>
+        <source>Set Contacts</source>
+        <translation>Kontakte setzen</translation>
     </message>
     <message>
         <source>Replaces an action&apos;s binding of instances in one step; without binding it returns to the default.</source>
@@ -4584,6 +4596,14 @@
     <message>
         <source>Bind</source>
         <translation>Zuordnen</translation>
+    </message>
+    <message>
+        <source>Links separate contacts to a pushbutton or switch: click each contact.</source>
+        <translation>Verknüpft einzelne Kontakte mit einem Taster oder Schalter: jeden Kontakt anklicken.</translation>
+    </message>
+    <message>
+        <source>Link Contacts...</source>
+        <translation>Kontakte verknüpfen...</translation>
     </message>
     <message>
         <source>Opens the application settings: general, appearance, language and shortcuts.</source>

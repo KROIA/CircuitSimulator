@@ -1167,6 +1167,135 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	int contactCount(const Project& project, const Definition& part)
+	{
+		return int(pinsOf(project, part).size() / 2);
+	}
+
+	std::vector<ContactVariant> contactVariants(const Project& project, const std::vector<Project>& libraries, const Definition& part)
+	{
+		if (part.kind() != Definition::Kind::Part || part.behaviour != Keys::kContact)
+			return {};
+		const QUuid family = part.variantOf.isNull() ? part.id() : part.variantOf;
+		std::map<int, ContactVariant> byCount;
+		const auto collect = [&byCount, &family](const Project& source) {
+			for (const auto& entry : source.definitions())
+			{
+				const Definition& member = entry.second;
+				if (member.kind() == Definition::Kind::Part && member.behaviour == Keys::kContact && (member.id() == family || member.variantOf == family))
+				{
+					const int count = contactCount(source, member);
+					byCount.emplace(count, ContactVariant{ count, &member, &source });
+				}
+			}
+		};
+		collect(project);
+		for (const Project& library : libraries)
+			collect(library);
+		std::vector<ContactVariant> result;
+		if (byCount.size() < 2)
+			return result;
+		for (const auto& entry : byCount)
+			result.push_back(entry.second);
+		return result;
+	}
+
+	bool setContactCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count, const std::vector<Project>& libraries)
+	{
+		if (instances.empty())
+		{
+			transaction.refuse(QStringLiteral("edit.noElements"));
+			return false;
+		}
+		const Project& project = transaction.project();
+		const Definition* shown = project.definition(block);
+		if (!shown)
+		{
+			refuseUnknownDefinition(transaction, block);
+			return false;
+		}
+		// Check every instance first, so a refusal changes nothing.
+		struct Swap
+		{
+			Id instance;
+			ContactVariant to;
+			std::set<Id> keptPins;
+		};
+		std::vector<Swap> swaps;
+		const std::vector<Net> nets = shown->nets(project);
+		for (Id id : instances)
+		{
+			const Instance* instance = shown->instance(id);
+			if (!instance)
+			{
+				refuseUnknownElement(transaction, id);
+				return false;
+			}
+			const Definition* part = project.definition(instance->definition);
+			if (!part)
+			{
+				refuseUnknownDefinition(transaction, instance->definition);
+				return false;
+			}
+			const std::vector<ContactVariant> family = contactVariants(project, libraries, *part);
+			const auto found = std::find_if(family.begin(), family.end(), [count](const ContactVariant& member) { return member.contacts == count; });
+			if (found == family.end())
+			{
+				transaction.refuse(QStringLiteral("edit.noContactVariant"), { localized(part->name, QStringLiteral("en")), QString::number(count) });
+				return false;
+			}
+			if (found->definition->id() == part->id())
+				continue;
+			std::set<Id> kept;
+			for (const PinDecl& pin : pinsOf(*found->source, *found->definition))
+				kept.insert(pin.id());
+			for (const PinDecl& pin : pinsOf(project, *part))
+			{
+				if (kept.count(pin.id()))
+					continue;
+				const PinRef ref{ id, pin.id() };
+				const auto net = std::find_if(nets.begin(), nets.end(), [&ref](const Net& n) { return std::find(n.pins.begin(), n.pins.end(), ref) != n.pins.end(); });
+				if (net != nets.end() && (net->pins.size() > 1 || !net->wires.empty() || !net->labels.empty()))
+				{
+					const Device* device = shown->device(instance->device());
+					const QString terminal = shown->terminal(project, ref);
+					transaction.refuse(QStringLiteral("edit.contactWired"), { device ? device->tag : localized(part->name, QStringLiteral("en")),
+																			   terminal.isEmpty() ? pin.name : terminal });
+					return false;
+				}
+			}
+			swaps.push_back({ id, *found, kept });
+		}
+		for (const Swap& swap : swaps)
+			if (swap.to.source != &project && !embedDefinition(transaction, *swap.to.source, swap.to.definition->id()))
+				return false;
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		for (const Swap& swap : swaps)
+		{
+			Instance* instance = target->instance(swap.instance);
+			const std::vector<QPoint> before = pinPoints(project, *instance);
+			instance->definition = swap.to.definition->id();
+			std::map<Id, QString> overrides = instance->terminalOverrides();
+			for (auto it = overrides.begin(); it != overrides.end();)
+				it = swap.keptPins.count(it->first) ? std::next(it) : overrides.erase(it);
+			instance->restoreTerminalOverrides(overrides);
+			std::vector<QPoint> added;
+			for (const QPoint& point : pinPoints(project, *instance))
+				if (std::find(before.begin(), before.end(), point) == before.end())
+					added.push_back(point);
+			const Sheet* sheet = target->sheetOf(swap.instance);
+			if (sheet && !added.empty())
+			{
+				const Id sheetId = sheet->id();
+				splitAtPins(*target, sheetId, added, {});
+				normalizeWires(project, *target, sheetId);
+			}
+		}
+		return true;
+	}
+
 	bool parameterValueFits(const ParameterDecl& parameter, const ParameterValue& value)
 	{
 		const ParameterType type = parameterType(parameter);

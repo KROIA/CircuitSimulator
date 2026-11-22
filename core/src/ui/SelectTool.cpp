@@ -84,8 +84,10 @@ namespace CircuitSimulator
 	// Ids not registered are left out by ActionHub::createMenu. Duplicate, copy and paste are the clipboard's (T-055);
 	// paste is enabled with a fragment on the clipboard. tool.bind is enabled for a coil or contact, edit.unbind for a
 	// bound contact (MainWindow). block.fromSelection is enabled with a selection, block.dissolve for one selected block
-	// instance (T-076). edit.moveSelection (T-137) starts move mode.
-	const QStringList SelectTool::kPartMenu = { QStringLiteral("tool.bind"), QStringLiteral("edit.unbind"), QStringLiteral("-"),
+	// instance (T-076). edit.moveSelection (T-137) starts move mode. tool.linkContacts and edit.unlinkContacts (T-162)
+	// are shown only while enabled (one pushbutton or switch; unlink with a linked contact), see contextMenu().
+	const QStringList SelectTool::kPartMenu = { QStringLiteral("tool.bind"), QStringLiteral("edit.unbind"), QStringLiteral("tool.linkContacts"),
+												QStringLiteral("edit.unlinkContacts"), QStringLiteral("-"),
 												QStringLiteral("edit.moveSelection"), QStringLiteral("edit.rotate"), QStringLiteral("edit.mirror"), QStringLiteral("edit.duplicate"),
 												QStringLiteral("edit.copy"), QStringLiteral("-"), QStringLiteral("block.fromSelection"),
 												QStringLiteral("block.dissolve"), QStringLiteral("-"), QStringLiteral("edit.delete") };
@@ -1081,6 +1083,10 @@ namespace CircuitSimulator
 		const QStringList& ids = hit == 0 ? kEmptyMenu : block && block->wire(hit) ? kWireMenu : kPartMenu;
 		QMenu* menu = m_hub.createMenu(ids, &view);
 		menu->setObjectName(QString::fromLatin1(kMenuName));
+		// Link and unlink contacts belong to pushbuttons and switches only (T-162): left out where they do nothing.
+		for (const char* id : { "tool.linkContacts", "edit.unlinkContacts" })
+			if (QAction* action = m_hub.action(QString::fromLatin1(id)); action && !m_hub.isEnabled(QString::fromLatin1(id)))
+				menu->removeAction(action);
 		// A block instance: Open in New Tab first (T-145).
 		if (view.instancePlace(hit))
 			if (QAction* newTab = m_hub.action(QString::fromLatin1(kOpenInNewTab)))

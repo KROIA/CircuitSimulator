@@ -514,8 +514,13 @@ private:
 		{
 			if (definition.kind() != Definition::Kind::Part)
 				continue;
-			++partCount;
 			const QString idText = id.toString(QUuid::WithoutBraces);
+			if (!definition.variantOf.isNull())	// a contact variant (T-162): reached through the Contacts property only
+			{
+				TEST_ASSERT_M(partAction(window, idText) == nullptr && window.componentBrowser().tile(idText) == nullptr, "variant " + idText.toStdString());
+				continue;
+			}
+			++partCount;
 			QAction* action = partAction(window, idText);
 			TEST_ASSERT_M(action != nullptr, "action " + idText.toStdString());
 			if (action)

@@ -60,9 +60,9 @@ namespace CircuitSimulator
 			{ "88e1b01f-f84b-5280-be7b-db0183fbe504", "5" },	// Switch NC
 			{ "fc8faa10-c7b8-58e7-84ba-8a8474c8dec3", "Q" },	// Main switch 3-pole
 			{ "1410d0ad-08bc-54da-8118-09f866f5b249", "6" },	// Contactor / relay coil
+			{ "b15eef73-2555-50d4-baba-d04c7acce62d", "K" },	// Main contacts 3-pole
 			{ "0851a98f-c79d-5ff2-881b-035d11a1f750", "7" },	// Aux contact NO
 			{ "f318a0dd-2d56-5007-ae2b-c5bc2a3a8a3c", "8" },	// Aux contact NC
-			{ "b15eef73-2555-50d4-baba-d04c7acce62d", "K" },	// Main contacts 3-pole
 			{ "f415e688-4179-578d-88d0-9e22a1376eae", "9" },	// Timer on-delay
 			{ "7e1600ed-9992-55f5-90c0-1c4b8afb030c", "0" },	// Timer off-delay
 			{ "76be6b17-8096-53d4-bd53-6a2a5777b27a", "L" },	// Lamp
@@ -70,7 +70,22 @@ namespace CircuitSimulator
 			{ "e5cfa0ec-cd41-5d40-a2e9-9b1d889a97eb", "" },		// Motor 3~ (U V W)
 			{ "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e", "D" },	// Motor 3~ Y/Delta (6 terminals)
 		};
-		const char* const kCategoryOrder[] = { "sources", "transformers", "manualControls", "contactorsTimers", "loads" };
+		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
+		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
+		struct CategoryName
+		{
+			const char* key;
+			const char* name;
+			const char* german;
+		};
+		const CategoryName kCategories[] = {
+			{ "sources", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Sources"), "Quellen" },
+			{ "manualControls", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Switches and pushbuttons"), "Schalter und Taster" },
+			{ "contactorsTimers", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Contactors and relays"), "Schütze und Relais" },
+			{ "loads", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Loads"), "Verbraucher" },
+			{ "transformers", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Transformers"), "Transformatoren" },
+			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
+		};
 
 		int rankOf(const QUuid& id)
 		{
@@ -81,9 +96,14 @@ namespace CircuitSimulator
 
 		int categoryRankOf(const QString& category)
 		{
-			const auto found = std::find_if(std::begin(kCategoryOrder), std::end(kCategoryOrder),
-											[&category](const char* key) { return category == QLatin1String(key); });
-			return int(found - std::begin(kCategoryOrder));
+			const auto found = std::find_if(std::begin(kCategories), std::end(kCategories),
+											[&category](const CategoryName& known) { return category == QLatin1String(known.key); });
+			return int(found - std::begin(kCategories));
+		}
+
+		QString translatedName(const char* name, const QString& language)
+		{
+			return language == QLatin1String("en") ? QString::fromLatin1(name) : QCoreApplication::translate("CircuitSimulator::PlaceTool", name);
 		}
 	}
 
@@ -313,7 +333,7 @@ namespace CircuitSimulator
 	{
 		std::vector<const Definition*> parts;
 		for (const auto& entry : project.definitions())
-			if (entry.second.kind() == Definition::Kind::Part)
+			if (entry.second.kind() == Definition::Kind::Part && entry.second.variantOf.isNull())
 				parts.push_back(&entry.second);
 		const QString shown = uiLanguage();
 		std::stable_sort(parts.begin(), parts.end(), [&shown](const Definition* a, const Definition* b) {
@@ -321,6 +341,20 @@ namespace CircuitSimulator
 				   < std::make_tuple(categoryRankOf(b->category), b->category, rankOf(b->id()), localized(b->name, shown));
 		});
 		return parts;
+	}
+
+	QString PlaceTool::categoryName(const Definition& part, const QString& language)
+	{
+		const QString key = part.kind() == Definition::Kind::Block ? QStringLiteral("blocks") : part.category;
+		const int rank = categoryRankOf(key);
+		if (rank < int(std::size(kCategories)))
+			return language == QLatin1String("de") ? QString::fromUtf8(kCategories[rank].german) : translatedName(kCategories[rank].name, language);
+		const QString name = localized(part.categoryName, language);
+		if (!name.isEmpty())
+			return name;
+		if (!part.category.isEmpty())
+			return part.category;
+		return translatedName(QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Other"), language);
 	}
 
 	QIcon PlaceTool::partIcon(const Definition& part, Theme::Kind theme, int pixels, const Project* source)
@@ -370,7 +404,7 @@ namespace CircuitSimulator
 				action->setEnabled(place->isEnabled());
 				QObject::connect(place, &QAction::changed, action, [action, place]() { action->setEnabled(place->isEnabled()); });
 			}
-			actions.push_back({ localized(part->categoryName, shown), action });
+			actions.push_back({ categoryName(*part, shown), action });
 		}
 		return actions;
 	}

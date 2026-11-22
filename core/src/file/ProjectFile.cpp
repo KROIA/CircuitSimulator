@@ -53,6 +53,8 @@
 // definitions are read, every schematic sheet of every definition (library, read-only and locked ones included) is
 // brought into segment form (normalizeWires, model/Wires.h), so the file reads as it will be written and a project
 // loads unmodified.
+// Contact variants (T-162, D-058, additive in version 2): a part's `variantOf` (the base part's id) is optional when read
+// and written only when set; a value that is no UUID is file.invalid.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -1023,6 +1025,8 @@ namespace CircuitSimulator
 			readIdentity(node, definition);
 			if (node["locked"].present())
 				definition.locked = node["locked"].boolean();
+			if (node["variantOf"].present())
+				definition.variantOf = node["variantOf"].uuid();
 			// A protected block (T-085): its body comes from the blob; the readable `ports` list is derived and not read.
 			Node body = node;
 			const Node blob = node["protected"];
@@ -1632,6 +1636,8 @@ namespace CircuitSimulator
 			writeIdentity(definition, object);
 			if (definition.locked)
 				object["locked"] = true;
+			if (!definition.variantOf.isNull())
+				object["variantOf"] = uuidText(definition.variantOf);
 
 			QJsonArray parameters;
 			for (const ParameterDecl& decl : definition.parameters)

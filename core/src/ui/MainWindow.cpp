@@ -568,7 +568,33 @@ namespace CircuitSimulator
 							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notBindable"), {}, {}, Diagnostic::Source::Command });
 							 return refused;
 						 }
+						 m_bindTool->setSticky(false);
 						 m_view->setTool(m_bindTool.get());
+						 return success();
+					 });
+
+		// Link Contacts... (T-162): the bind tool armed with the given pushbutton or switch, else the only selected one,
+		// staying armed so that several separate contacts are linked one click each.
+		registry.add({ QStringLiteral("tool.linkContacts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Links separate contacts to a pushbutton or switch: click each contact.")),
+					   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("instance id; default: the only selected instance") } },
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Link Contacts...")), {}, iconPath("tool.bind") },
+					 {}, [this](CommandContext& context, const QVariantMap& args) {
+						 Id instance = Id(args.value(QStringLiteral("instance")).toULongLong());
+						 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
+							 instance = context.selection.front();
+						 const Definition* block = context.project.definition(context.block);
+						 const Instance* source = block ? block->instance(instance) : nullptr;
+						 const Definition* part = source ? context.project.definition(source->definition) : nullptr;
+						 if (!part || !isManualDriver(*part) || !m_bindTool->setSource(instance))
+						 {
+							 CommandResult refused;
+							 refused.ok = false;
+							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notLinkable"), {}, {}, Diagnostic::Source::Command });
+							 return refused;
+						 }
+						 m_view->setTool(m_bindTool.get());
+						 m_bindTool->setSticky(true);
+						 m_view->toolStateChanged();
 						 return success();
 					 });
 
@@ -796,6 +822,21 @@ namespace CircuitSimulator
 			const Definition* block = context.project.definition(context.block);
 			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
 			return instance && bindRole(context.project, *instance) != BindRole::None;
+		});
+		// Link and unlink contacts (T-162): one pushbutton or switch with a device; unlink also needs a linked contact.
+		const auto manualDriver = [this]() -> const Instance* {
+			const CommandContext& context = m_session->context();
+			const Definition* block = context.project.definition(context.block);
+			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
+			const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+			return part && isManualDriver(*part) && instance->device() != 0 ? instance : nullptr;
+		};
+		m_hub->setEnabledCondition(QStringLiteral("tool.linkContacts"), [manualDriver]() { return manualDriver() != nullptr; });
+		m_hub->setEnabledCondition(QStringLiteral("edit.unlinkContacts"), [this, manualDriver]() {
+			const Instance* instance = manualDriver();
+			const CommandContext& context = m_session->context();
+			const Definition* block = context.project.definition(context.block);
+			return instance && block && !linkedInstances(context.project, *block, instance->id()).empty();
 		});
 		m_hub->setEnabledCondition(QStringLiteral("edit.unbind"), [this]() {
 			const CommandContext& context = m_session->context();

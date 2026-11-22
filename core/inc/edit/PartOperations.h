@@ -62,8 +62,8 @@ namespace CircuitSimulator
 	// Adds a new part to the project (02 section 1) and returns its id; null when refused. Without `from` it starts
 	// from the behaviour's declaration (BehaviourInfo): its parameters, actions, pins, tag letter and drive, and a plain
 	// IEC symbol (a rectangle body, a lead to each pin and the text field {tag}). With `from` (a part of the project or
-	// of a library) it is a copy of that part under a new id with the same counter, without origin and change
-	// notes, at revision 1. Either way it gets the English name `name` and the category `custom` ("Custom" /
+	// of a library) it is a copy of that part under a new id with the same counter, without origin, change notes and
+	// contact family (variantOf), at revision 1. Either way it gets the English name `name` and the category `custom` ("Custom" /
 	// "Eigene"), so the Library lists it under "This project". Refused:
 	//   edit.unknownBehaviour (behaviour): not in behaviourInfos() or not authorable (without `from`);
 	//   edit.notPart (id): `from` is no part.

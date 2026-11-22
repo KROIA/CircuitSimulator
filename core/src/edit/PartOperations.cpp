@@ -456,6 +456,7 @@ namespace CircuitSimulator
 			part.origin = {};
 			part.changeNotes.clear();
 			part.revision = 1;
+			part.variantOf = QUuid();	// a copy is a part of its own, not a member of the contact family (T-162)
 		}
 		else
 		{

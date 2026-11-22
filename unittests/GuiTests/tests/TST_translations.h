@@ -132,12 +132,13 @@ private:
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("file.open"))->text(), QStringLiteral("Öffnen"));
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("sim.start"))->text(), QStringLiteral("Simulation starten"));
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("edit.copyImage"))->text(), QStringLiteral("Als Bild kopieren"));
-			// Library texts follow the language: the part action, the component browser's tile, category, subcategory
-			// and group, the dock title.
+			// Library texts follow the language: the part action, the component browser's tile, category (T-161: one
+			// level) and group, the dock title.
 			TEST_COMPARE(actionText(window, QStringLiteral("tool.place.") + kCoil), QStringLiteral("Schütz- / Relaisspule"));
 			TEST_COMPARE(libraryText(window, kCoil), QStringLiteral("Schütz- / Relaisspule"));
-			TEST_ASSERT(treeHas(window, QStringLiteral("Schütze & Zeitrelais")));
-			TEST_ASSERT(treeHas(window, QStringLiteral("Zeitrelais")));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Schütze und Relais")));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Schalter und Taster")));
+			TEST_ASSERT(!treeHas(window, QStringLiteral("Zeitrelais")));
 			TEST_ASSERT(treeHas(window, QStringLiteral("Elektrik")));
 			TEST_COMPARE(window.findChild<QDockWidget*>(QStringLiteral("dock.library"))->windowTitle(), QStringLiteral("Bauteilbrowser"));
 			// Ids and object names stay untranslated.
@@ -155,8 +156,8 @@ private:
 			TEST_COMPARE(window.actionHub().action(QStringLiteral("sim.start"))->text(), QStringLiteral("Start Simulation"));
 			TEST_COMPARE(actionText(window, QStringLiteral("tool.place.") + kCoil), QStringLiteral("Contactor / relay coil"));
 			TEST_COMPARE(libraryText(window, kCoil), QStringLiteral("Contactor / relay coil"));
-			TEST_ASSERT(treeHas(window, QStringLiteral("Contactors & timers")));
-			TEST_ASSERT(treeHas(window, QStringLiteral("Timing relays")));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Contactors and relays")));
+			TEST_ASSERT(treeHas(window, QStringLiteral("Switches and pushbuttons")));
 			TEST_ASSERT(treeHas(window, QStringLiteral("Electrical")));
 		}
 		// The AppSettings editor (German source texts) follows with the library's own translation.

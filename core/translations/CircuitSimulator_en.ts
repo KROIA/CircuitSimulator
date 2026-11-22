@@ -208,6 +208,10 @@
 <context>
     <name>CircuitSimulator::BindTool</name>
     <message>
+        <source>Linking contacts to %1: click each contact; Esc, right-click or a click on empty space ends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -472,66 +476,6 @@
     </message>
     <message>
         <source>Mechanics</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Blocks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ports</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Supplies</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Earthing</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Transformers</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Multi-pole switches</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pushbuttons and switches</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Main contacts</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Auxiliary contacts</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Timing relays</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Coils</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Motors</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Indicators</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Loads</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Other</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1309,6 +1253,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Select one pushbutton or switch with linked contacts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select one pushbutton or switch to link contacts to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not available with %2 contacts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contact %1:%2 is wired; remove its wires before removing the contact.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1907,11 +1867,39 @@
 <context>
     <name>CircuitSimulator::PlaceTool</name>
     <message>
+        <source>Sources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switches and pushbuttons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contactors and relays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loads</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transformers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Outside the frame: %1 cannot be placed here. Move into the drawing area; R rotates, Esc stops</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2554,6 +2542,14 @@
     </message>
     <message>
         <source>Line width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contacts of this part, side by side in one symbol; they switch together</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contacts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4170,6 +4166,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Unlinks the separate contacts linked to a pushbutton or switch.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlink Contacts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Renames a device.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4183,6 +4187,14 @@
     </message>
     <message>
         <source>Set Parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the number of contacts of pushbuttons and switches in one step; a wired contact that would go refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Contacts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4583,6 +4595,14 @@
     </message>
     <message>
         <source>Bind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Links separate contacts to a pushbutton or switch: click each contact.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Link Contacts...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

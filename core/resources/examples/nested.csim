@@ -31,8 +31,8 @@
             "behaviour": "Contact",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
             "changeNotes": [
                 {
@@ -1579,8 +1579,8 @@
             "behaviour": "Contact",
             "category": "manualControls",
             "categoryName": {
-                "de": "Befehlsgeräte",
-                "en": "Manual controls"
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
             },
             "changeNotes": [
                 {
@@ -1588,6 +1588,13 @@
                     "text": {
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
+                        "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
                 }
             ],
@@ -1608,7 +1615,7 @@
                     "choices": [
                     ],
                     "default": true,
-                    "exposure": "readOnly",
+                    "exposure": "hidden",
                     "key": "normallyOpen",
                     "label": {
                         "de": "Schliesser",
@@ -1633,7 +1640,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1734,8 +1741,8 @@
             "behaviour": "Coil",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
             "description": {
                 "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",

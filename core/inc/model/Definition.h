@@ -457,6 +457,10 @@ namespace CircuitSimulator
 		std::vector<ChangeNote> changeNotes;	// at most one per revision; written sorted by revision
 		DefinitionOrigin origin;				// empty = authored here
 		bool locked = false;	// block only (T-085): body protected in the file, its sheets cannot be opened
+		// Part only (T-162, D-058): this part is a contact variant of the part `variantOf` (the same contact with more
+		// poles side by side, one symbol); null = none. A variant is not listed in the browser or the Insert tab; the
+		// contact count of an instance swaps between the variants (edit.setContacts, edit/PartOperations.h).
+		QUuid variantOf;
 
 		// The `kind` text of an unknown definition, as in the file; empty for a part or block.
 		QString unknownKind() const { return m_kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
@@ -698,8 +702,8 @@ namespace CircuitSimulator
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
 			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
-						   a.symbols, a.appearance, a.resources, a.extra, a.raw, a.revision, a.changeNotes, a.origin, a.locked)
+						   a.symbols, a.appearance, a.resources, a.extra, a.raw, a.revision, a.changeNotes, a.origin, a.locked, a.variantOf)
 				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
-							   b.symbols, b.appearance, b.resources, b.extra, b.raw, b.revision, b.changeNotes, b.origin, b.locked);
+							   b.symbols, b.appearance, b.resources, b.extra, b.raw, b.revision, b.changeNotes, b.origin, b.locked, b.variantOf);
 	}
 }

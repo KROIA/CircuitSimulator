@@ -1,6 +1,6 @@
 // @file TST_componentBrowser.h
-// @brief The component browser (T-127; replaces the Library panel tests of T-044): the filter narrows all groups (name,
-// tag letter, category, subcategory) and restores them; groups, categories and subcategories collapse and the
+// @brief The component browser (T-127; replaces the Library panel tests of T-044; one level of categories, T-161): the
+// filter narrows all groups (name, tag letter, category) and restores them; groups and categories collapse and the
 // collapsed ones are kept with the layout; a click on a tile then a click on the sheet places the part; a dropped part
 // is placed with one undo step; the grid has 3 or 4 columns; the Insert tab's recently used parts follow placing;
 // thumbnails are drawn again on a theme switch. Synthetic input, no sleeps.
@@ -154,8 +154,8 @@ public:
 
 private:
 	// The browser replaces the Library panel in "dock.library": the standard library's parts as tiles in the group
-	// Electrical, sorted by category and subcategory, each with a thumbnail and a tooltip with name, shortcut and
-	// description.
+	// Electrical, sorted by category (one level, T-161), each with a thumbnail and a tooltip with name, shortcut and
+	// description; the contact variants of T-162 have no tile.
 	TEST_FUNCTION(groupsAndTiles)
 	{
 		TEST_START;
@@ -170,17 +170,27 @@ private:
 		ComponentBrowser& browser = window.componentBrowser();
 		TEST_COMPARE(browser.shownParts().size(), std::size_t(24));
 
-		// Group, category, subcategory and tile names.
+		// Group, category and tile names; no second level.
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical") != nullptr);
-		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.contactorsTimers") != nullptr);
-		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.contactorsTimers.timers") != nullptr);
-		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.contactorsTimers.coils") != nullptr);
-		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.loads.motors") != nullptr);
+		for (const char* category : { "sources", "manualControls", "contactorsTimers", "loads", "transformers" })
+			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("componentBrowser.group.electrical.") + QLatin1String(category)) != nullptr, category);
+		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.contactorsTimers.timers") == nullptr);
+		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.loads.motors") == nullptr);
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.project") == nullptr);	// nothing open
-		QWidget* timers = browser.section(QStringLiteral("domain:electrical/contactorsTimers/timers"));
-		TEST_ASSERT(timers != nullptr);
+		QWidget* contactors = browser.section(QStringLiteral("domain:electrical/contactorsTimers"));
+		TEST_ASSERT(contactors != nullptr);
 		QToolButton* timerOn = browser.tile(kTimerOn);
-		TEST_ASSERT(timerOn != nullptr && timers && timers->isAncestorOf(timerOn));
+		TEST_ASSERT(timerOn != nullptr && contactors && contactors->isAncestorOf(timerOn));
+		TEST_ASSERT(browser.tile(kCoil) && contactors && contactors->isAncestorOf(browser.tile(kCoil)));
+		// The headers show the names of T-161 (D-058), in the UI language.
+		QToolButton* manualHeader = UnitTest::Gui::find<QToolButton>("componentBrowser.group.electrical.manualControls.header");
+		TEST_ASSERT(manualHeader != nullptr);
+		if (manualHeader)
+			TEST_COMPARE(plainText(manualHeader->text()), uiLanguage() == QLatin1String("de") ? QStringLiteral("Schalter und Taster") : QStringLiteral("Switches and pushbuttons"));
+		QToolButton* pushbutton = browser.tile(kPushbuttonNo);
+		TEST_ASSERT(pushbutton != nullptr);
+		for (const char* variant : { "9068cb49-d67f-5b07-b031-9973f8917c4c", "af5b390b-7b26-5717-b95c-91feb2438f46" })	// pb_no_2, sw_nc_4
+			TEST_ASSERT_M(browser.tile(QString::fromLatin1(variant)) == nullptr, variant);
 		QToolButton* lamp = UnitTest::Gui::find<QToolButton>(QStringLiteral("componentBrowser.part.") + kLamp);
 		TEST_ASSERT(lamp != nullptr && lamp == browser.tile(kLamp));
 		if (!lamp)
@@ -199,7 +209,7 @@ private:
 		TEST_ASSERT(lamp->toolTip().contains(QStringLiteral("(L)")));
 	}
 
-	// The filter narrows every group (name, tag letter, category, subcategory; case-insensitive); sections without a
+	// The filter narrows every group (name, tag letter, category; case-insensitive); sections without a
 	// match hide; clearing it brings everything back, collapsed sections collapsed again.
 	TEST_FUNCTION(filterNarrowsAndRestores)
 	{
@@ -236,8 +246,8 @@ private:
 		TEST_ASSERT(browser.tile(kLamp) != nullptr && !browser.tile(kLamp)->isHidden());
 		TEST_ASSERT(browser.tile(kCoil) == nullptr);
 		TEST_ASSERT(!sectionShown(browser, sources));		// no match: hidden
-		TEST_ASSERT(sectionShown(browser, QStringLiteral("domain:electrical/loads/indicators")));
-		TEST_ASSERT(!sectionShown(browser, QStringLiteral("domain:electrical/loads/motors")));
+		TEST_ASSERT(sectionShown(browser, QStringLiteral("domain:electrical/loads")));
+		TEST_ASSERT(!sectionShown(browser, QStringLiteral("domain:electrical/contactorsTimers")));
 		TEST_ASSERT(empty->isHidden());
 		// By tag letter: K is the timers, not the lamp (P); Q is the coil (IEC 81346-2, T-102).
 		setSearch(*filter, QStringLiteral("k"));
@@ -247,13 +257,17 @@ private:
 		TEST_ASSERT(byTag.count(kLamp) == 0);
 		setSearch(*filter, QStringLiteral("q"));
 		TEST_ASSERT(browser.shownParts().count(kCoil) == 1);
-		// By category and by subcategory (English names).
+		// By category (English names).
 		setSearch(*filter, QStringLiteral("loads"));
 		const std::multiset<QString> byCategory = browser.shownParts();
 		TEST_ASSERT(byCategory.count(kLamp) == 1 && byCategory.count(kMotor) == 1);
 		TEST_ASSERT(byCategory.count(kSupply) == 0 && byCategory.count(kCoil) == 0);
-		setSearch(*filter, QStringLiteral("timing relays"));
-		TEST_ASSERT((browser.shownParts() == std::multiset<QString>{ kTimerOn, kTimerOff }));
+		setSearch(*filter, QStringLiteral("contactors and relays"));
+		const std::multiset<QString> contactors = browser.shownParts();
+		TEST_COMPARE(contactors.size(), std::size_t(6));
+		TEST_ASSERT(contactors.count(kCoil) == 1 && contactors.count(kTimerOn) == 1 && contactors.count(kContactNo) == 1);
+		setSearch(*filter, QStringLiteral("pushbuttons"));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(5));	// the category: no contact variants
 		// In the collapsed category: shown open.
 		setSearch(*filter, QStringLiteral("earth"));
 		TEST_ASSERT(browser.shownParts().count(kEarth) == 1);
@@ -277,7 +291,7 @@ private:
 		TEST_COMPARE(browser.shownParts().size(), std::size_t(24));
 	}
 
-	// A click on a header collapses its section (group, category or subcategory) and opens it again; the collapsed
+	// A click on a header collapses its section (group or category) and opens it again; the collapsed
 	// sections are saved with the window layout and restored by restoreLayout().
 	TEST_FUNCTION(groupsCollapse)
 	{
@@ -354,8 +368,7 @@ private:
 		window.resizeDocks({ dock }, { dock->sizeHint().width() + browser.viewportWidthFor(4) - browser.viewportWidthFor(3) + 20 }, Qt::Horizontal);
 		QApplication::processEvents();
 		TEST_COMPARE(browser.columns(), 4);
-		// Four tiles of a category with more parts side by side in one row: manual controls has 5 in two subcategories,
-		// sources has 4 tiles in two subcategories; contactors and timers' aux contacts are 2. Check the coils and timers.
+		// Four tiles of a category side by side in one row: contactors and relays has 6. Check the coil and a timer.
 		QToolButton* coil = browser.tile(kCoil);
 		QToolButton* timerOn = browser.tile(kTimerOn);
 		TEST_ASSERT(coil && timerOn);
@@ -557,8 +570,8 @@ private:
 		TEST_ASSERT(lamp != nullptr && lamp->shortcut() == QKeySequence(Qt::Key_L));
 	}
 
-	// I-026: a '&' in a library or user text shows as it is, not as a mnemonic: the header of the category
-	// "Contactors & timers" (escaped "&&", no mnemonic key), and a sheet named "Power & Control" in its tab title.
+	// I-026: a '&' in a library or user text shows as it is, not as a mnemonic: the header of a project part's category
+	// "Pumps & valves" (escaped "&&", no mnemonic key), and a sheet named "Power & Control" in its tab title.
 	TEST_FUNCTION(ampersandShownLiterally)
 	{
 		TEST_START;
@@ -567,13 +580,15 @@ private:
 		MainWindow window;
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		showBrowser(window);
-		const Definition* coil = window.session().context().libraries.front().definition(QUuid::fromString(kCoil));
-		TEST_ASSERT(coil != nullptr);
-		if (!coil)
-			return;
-		const QString category = localized(coil->categoryName, uiLanguage());	// "Contactors & timers" (DE "Schütze & Zeitrelais")
-		TEST_ASSERT_M(category.contains(QLatin1Char('&')), category.toStdString());
-		QToolButton* header = UnitTest::Gui::find<QToolButton>("componentBrowser.group.electrical.contactorsTimers.header");
+		window.session().setThreaded(false);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		const QString part = window.session().run(QStringLiteral("part.new"), { { "name", "Pump" }, { "behaviour", "Load" }, { "category", "pumps" } }).data.toString();
+		TEST_ASSERT(!part.isEmpty());
+		TEST_ASSERT(window.session().run(QStringLiteral("definition.setInfo"),
+										 { { "definition", part }, { "categoryName", QVariantMap{ { "en", "Pumps & valves" }, { "de", "Pumpen & Ventile" } } } }).ok);
+		QApplication::processEvents();
+		const QString category = uiLanguage() == QLatin1String("de") ? QStringLiteral("Pumpen & Ventile") : QStringLiteral("Pumps & valves");
+		QToolButton* header = UnitTest::Gui::find<QToolButton>("componentBrowser.group.project.pumps.header");
 		TEST_ASSERT(header != nullptr);
 		if (!header)
 			return;
@@ -582,8 +597,6 @@ private:
 		TEST_ASSERT(QKeySequence::mnemonic(header->text()).isEmpty());	// no Alt+T: the '&' is shown
 
 		// A tab title: the sheet's name with its '&'.
-		window.session().setThreaded(false);
-		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
 		QApplication::processEvents();
 		const Project& project = window.session().context().project;
 		const Definition* root = project.definition(project.root);

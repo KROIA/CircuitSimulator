@@ -68,7 +68,7 @@ namespace PropertiesPerPartTestHelpers
 	}
 
 	// The groups a part alone (its own device, nothing bound to it) is to show, by behaviour (the T-141 table): a
-	// driver (coil, timer, pushbutton, switch, main switch) has contacts and linked parts; a source, transformer, lamp
+	// driver (coil, timer, pushbutton, switch, main switch) has linked parts and, unless operated by hand, contacts; a source, transformer, lamp
 	// or motor has a device without contacts; an aux or main contact starts unbound (bound-to only); earth has no
 	// device; a port has neither device nor terminals.
 	inline Groups expectedAlone(const Definition& part)
@@ -81,7 +81,7 @@ namespace PropertiesPerPartTestHelpers
 		groups.tag = device;
 		groups.boundTo = follower;
 		groups.device = device;
-		groups.contacts = device && driver;
+		groups.contacts = device && driver && part.drives != QLatin1String("switchManual");	// T-162: a pushbutton's or switch's article states none
 		groups.linked = device && driver;
 		groups.terminals = !port;
 		return groups;
@@ -180,8 +180,11 @@ private:
 			const Groups expected = expectedAlone(definition);
 			TEST_ASSERT_M(shown == expected, name + ": shown " + describe(shown) + ", expected " + describe(expected));
 			TEST_ASSERT_M(parametersAndActionsMatch(panel, definition), name);
+			// T-162: a pushbutton or switch (each contact variant too) has the Contacts row; the main switch has none.
+			const bool contactsRow = definition.drives == QLatin1String("switchManual") && name.rfind("Main switch", 0) != 0;
+			TEST_ASSERT_M((form(panel).findChild<QSpinBox*>(QStringLiteral("properties.contacts")) != nullptr) == contactsRow, name);
 		}
-		TEST_COMPARE(parts, 24);
+		TEST_COMPARE(parts, 36);	// 24 parts and the 12 contact variants of T-162
 
 		const Definition* supply = partNamed(library, QStringLiteral("DC supply"));
 		const Definition* coil = partNamed(library, QStringLiteral("Contactor / relay coil"));

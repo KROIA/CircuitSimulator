@@ -65,8 +65,9 @@ namespace CircuitSimulator
 	//   Bound to       a follower (isFollower)
 	//   Device         a part bound to a device
 	//   Contacts offered / used  only when the device has contacts: one of its parts is a driver (isDriver: coil,
-	//                  timer, pushbutton, switch) or a follower (aux or main contact). Not for a source, lamp, motor
-	//                  or transformer; a count stored on such a device stays in the file, unshown.
+	//                  timer) or a follower (aux or main contact). Not for a source, lamp, motor or transformer, and
+	//                  not for a pushbutton or switch (T-162, D-058: its contacts are its contact count and the linked
+	//                  ones); a count stored on such a device stays in the file, unshown, and ERC ignores it.
 	//   Contact mirror / Cross-reference  only where the text is drawn (a driver with contacts, a follower with a driver)
 	//   Parameters     the definition's parameters that are not hidden
 	//   Actions        the definition's editable actions

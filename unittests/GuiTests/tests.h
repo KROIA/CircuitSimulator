@@ -76,3 +76,4 @@
 #include "tests/TST_openExample.h"
 #include "tests/TST_docScreenshots.h"
 #include "tests/TST_docAnimations.h"
+#include "tests/TST_pushbuttonContactsUi.h"

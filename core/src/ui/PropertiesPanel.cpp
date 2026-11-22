@@ -6,6 +6,7 @@
 #include "ui/MessagesPanel.h"
 #include "ui/ProjectNavigator.h"
 #include "ui/SettingsDialogs.h"
+#include "edit/Operations.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "model/CrossReferences.h"
@@ -172,13 +173,18 @@ namespace CircuitSimulator
 			return used;
 		}
 
-		// Whether a device has contacts (T-141): one of its parts drives it (a coil, a timer, a pushbutton, a switch) or
-		// follows it (an aux or main contact). A device of a source, lamp, motor or transformer alone has none.
+		// Whether a device has contacts (T-141): one of its parts drives it (a coil, a timer) or follows it (an aux or main
+		// contact). A device of a source, lamp, motor or transformer alone has none, nor has one of a pushbutton or switch
+		// (T-162: its count is the part's contact count).
 		bool takesContacts(const Project& project, const Definition& block, Id device)
 		{
 			const std::vector<const Instance*> bound = instancesOf(block, device);
-			return std::any_of(bound.begin(), bound.end(), [&project](const Instance* instance) {
-				const Definition* part = project.definition(instance->definition);
+			const auto partOf = [&project](const Instance* instance) { return project.definition(instance->definition); };
+			// A pushbutton's or switch's device has none (T-162): its contacts are the part's count and the linked ones.
+			if (std::any_of(bound.begin(), bound.end(), [&partOf](const Instance* instance) { return partOf(instance) && isManualDriver(*partOf(instance)); }))
+				return false;
+			return std::any_of(bound.begin(), bound.end(), [&partOf](const Instance* instance) {
+				const Definition* part = partOf(instance);
 				return part && (isDriver(*part) || isFollower(*part));
 			});
 		}
@@ -973,6 +979,28 @@ namespace CircuitSimulator
 		addCrossReferenceRows(form, block, instance);
 
 		bool header = false;
+		// Contacts (T-162, D-058): a part with contact variants (a pushbutton or switch) shows its pole count; a change
+		// runs edit.setContacts, which swaps the instance to the variant with that many contacts.
+		if (const std::vector<ContactVariant> variants = contactVariants(project, m_session.context().libraries, *definition); !variants.empty())
+		{
+			form->addRow(sectionLabel(tr("Parameters"), parent));
+			header = true;
+			QSpinBox* contacts = new QSpinBox(parent);
+			contacts->setObjectName(QStringLiteral("properties.contacts"));
+			contacts->setRange(variants.front().contacts, variants.back().contacts);
+			contacts->setValue(contactCount(project, *definition));
+			contacts->setKeyboardTracking(false);
+			contacts->setToolTip(tr("Contacts of this part, side by side in one symbol; they switch together"));
+			connect(contacts, &QSpinBox::valueChanged, this, [this, id](int count) {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Instance* current = now ? now->instance(id) : nullptr;
+				const Definition* part = current ? m_session.context().project.definition(current->definition) : nullptr;
+				if (part && count != contactCount(m_session.context().project, *part))
+					edit(QStringLiteral("edit.setContacts"), { { "instance", QVariantList{ qulonglong(id) } }, { "contacts", count } });
+			});
+			form->addRow(tr("Contacts"), contacts);
+			addEditor(contacts);
+		}
 		std::optional<Preview> preview;
 		for (const ParameterDecl& parameter : definition->parameters)
 		{

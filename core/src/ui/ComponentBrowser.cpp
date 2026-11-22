@@ -1,5 +1,5 @@
 // @file ComponentBrowser.cpp
-// @brief ComponentBrowser: groups by domain and source, category and subcategory sections, tile grids, filter, click to
+// @brief ComponentBrowser: groups by domain and source, category sections, tile grids, filter, click to
 // arm, drag to drop, user libraries, recently used parts.
 #include "ui/ComponentBrowser.h"
 #include "file/ProjectFile.h"
@@ -39,7 +39,7 @@ namespace CircuitSimulator
 		constexpr int kMargin = 4;		// around the content
 
 		// Blocks share the category of the Port parts (the standard library's "blocks", named Blocks), so a library or
-		// project with both shows one Blocks header with the subcategories Ports and Blocks (I-029), not two.
+		// project with both shows one Blocks header (I-029), not two.
 		const QString kBlockCategory = QStringLiteral("blocks");
 		const QString kOtherCategory = QStringLiteral("@other");
 
@@ -92,57 +92,6 @@ namespace CircuitSimulator
 			return Keys::kElectrical;
 		}
 
-		// The derived second level (the parts carry none): key and English name (translated in context ComponentBrowser).
-		struct Subcategory
-		{
-			const char* key;
-			const char* name;
-		};
-
-		Subcategory subcategoryOf(const Project& project, const Definition& part)
-		{
-			if (part.kind() == Definition::Kind::Block)
-				return { "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Blocks") };
-			const QString& behaviour = part.behaviour;
-			const bool multiPole = pinsOf(project, part).size() > 2;
-			if (behaviour == Keys::kPort)
-				return { "ports", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Ports") };
-			if (behaviour == QLatin1String("Source"))
-				return { "supplies", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Supplies") };
-			if (behaviour == QLatin1String("Earth"))
-				return { "earthing", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Earthing") };
-			if (behaviour == QLatin1String("Transformer"))
-				return { "transformers", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Transformers") };
-			if (behaviour == QLatin1String("Contact"))
-			{
-				if (!part.drives.isEmpty())	// operated by hand
-					return multiPole ? Subcategory{ "multiPoleSwitches", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Multi-pole switches") }
-									 : Subcategory{ "pushbuttonsSwitches", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Pushbuttons and switches") };
-				return multiPole ? Subcategory{ "mainContacts", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Main contacts") }
-								 : Subcategory{ "auxContacts", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Auxiliary contacts") };
-			}
-			if (behaviour == QLatin1String("Coil"))
-			{
-				const ParameterDecl* timing = part.parameter(QStringLiteral("timing"));
-				const QString* value = timing ? std::get_if<QString>(&timing->defaultValue) : nullptr;
-				if (value && !value->isEmpty() && *value != QLatin1String("none"))
-					return { "timers", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Timing relays") };
-				return { "coils", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Coils") };
-			}
-			if (behaviour == QLatin1String("Motor3") || (behaviour == QLatin1String("Load") && part.tagLetter == QLatin1String("M")))
-				return { "motors", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Motors") };
-			if (behaviour == QLatin1String("Load"))
-				return part.tagLetter == QLatin1String("P") ? Subcategory{ "indicators", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Indicators") }
-															: Subcategory{ "loads", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Loads") };
-			return { "other", QT_TRANSLATE_NOOP("CircuitSimulator::ComponentBrowser", "Other") };
-		}
-
-		QString subcategoryName(const Project& project, const Definition& part, const QString& language)
-		{
-			const char* name = subcategoryOf(project, part).name;
-			return language == QLatin1String("en") ? QString::fromLatin1(name) : ComponentBrowser::tr(name);
-		}
-
 		QString categoryOf(const Definition& definition)
 		{
 			if (definition.kind() == Definition::Kind::Block)
@@ -152,15 +101,7 @@ namespace CircuitSimulator
 
 		QString categoryName(const Definition& definition, const QString& language)
 		{
-			const bool english = language == QLatin1String("en");
-			if (definition.kind() == Definition::Kind::Block)
-				return english ? QStringLiteral("Blocks") : ComponentBrowser::tr("Blocks");
-			const QString name = localized(definition.categoryName, language);
-			if (!name.isEmpty())
-				return name;
-			if (!definition.category.isEmpty())
-				return definition.category;
-			return english ? QStringLiteral("Other") : ComponentBrowser::tr("Other");
+			return PlaceTool::categoryName(definition, language);
 		}
 
 		// The entries of a source: its parts (Insert-tab order); for the project and the user libraries also its blocks
@@ -183,15 +124,14 @@ namespace CircuitSimulator
 			return entries;
 		}
 
-		// Every word of `query` is in the name, category or subcategory name, or is the tag letter.
-		bool matches(const Project& project, const Definition& part, const QStringList& words, const QString& shown)
+		// Every word of `query` is in the name or the category name, or is the tag letter.
+		bool matches(const Definition& part, const QStringList& words, const QString& shown)
 		{
 			if (words.isEmpty())
 				return true;
 			const QString english = QStringLiteral("en");
 			const QString text = localized(part.name, shown) + QLatin1Char(' ') + localized(part.name, english) + QLatin1Char(' ')
-								 + categoryName(part, shown) + QLatin1Char(' ') + categoryName(part, english) + QLatin1Char(' ')
-								 + subcategoryName(project, part, shown) + QLatin1Char(' ') + subcategoryName(project, part, english);
+								 + categoryName(part, shown) + QLatin1Char(' ') + categoryName(part, english);
 			for (const QString& word : words)
 				if (!text.contains(word, Qt::CaseInsensitive) && part.tagLetter.compare(word, Qt::CaseInsensitive) != 0)
 					return false;
@@ -200,7 +140,7 @@ namespace CircuitSimulator
 
 		// What the tile of a project part shows and is filtered and sorted by, as one text: compared after an edit to tell
 		// a rename (rebuild) from a symbol edit (new thumbnail only).
-		QString shownOf(const Project& project, const Definition& part)
+		QString shownOf(const Definition& part)
 		{
 			QString text;
 			const auto add = [&text](const QString& field) { text += field + QChar(0x1F); };
@@ -214,7 +154,6 @@ namespace CircuitSimulator
 			addText(part.categoryName);
 			add(part.category);
 			add(part.tagLetter);
-			add(QString::fromLatin1(subcategoryOf(project, part).key));
 			return text;
 		}
 
@@ -304,7 +243,7 @@ namespace CircuitSimulator
 		};
 	}
 
-	// A collapsible section: a header button (checked = open) and its body; a subcategory's body is a tile grid.
+	// A collapsible section: a header button (checked = open) and its body; a category's body is a tile grid.
 	struct ComponentBrowser::Section
 	{
 		QString key;
@@ -313,8 +252,8 @@ namespace CircuitSimulator
 		QWidget* widget = nullptr;
 		QToolButton* header = nullptr;
 		QWidget* body = nullptr;
-		QVBoxLayout* sections = nullptr;	// levels 0 and 1: the child sections
-		QGridLayout* grid = nullptr;		// level 2: the tiles
+		QVBoxLayout* sections = nullptr;	// level 0 (group): the category sections
+		QGridLayout* grid = nullptr;		// level 1 (category): the tiles
 		std::vector<Section*> children;
 		std::vector<Tile*> tiles;
 		bool shown = false;	// has a tile that matches the filter
@@ -538,7 +477,7 @@ namespace CircuitSimulator
 		}
 		layout->addWidget(section->header);
 		section->body = new QWidget(section->widget);
-		if (level < 2)
+		if (level == 0)
 		{
 			section->sections = new QVBoxLayout(section->body);
 			section->sections->setContentsMargins(kIndent, 0, 0, 0);
@@ -547,7 +486,7 @@ namespace CircuitSimulator
 		else
 		{
 			section->grid = new QGridLayout(section->body);
-			section->grid->setContentsMargins(0, 0, 0, kSpacing);
+			section->grid->setContentsMargins(kIndent, 0, 0, kSpacing);
 			section->grid->setSpacing(kSpacing);
 			section->grid->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 		}
@@ -589,7 +528,7 @@ namespace CircuitSimulator
 		const QString shown = uiLanguage();
 		m_projectParts.clear();
 		for (const Definition* part : entriesOf(context.project, true))
-			m_projectParts.push_back({ part->id(), part->stamp(), shownOf(context.project, *part) });
+			m_projectParts.push_back({ part->id(), part->stamp(), shownOf(*part) });
 
 		// Groups in order, each with its entries (source, definition, project).
 		struct Entry
@@ -676,7 +615,6 @@ namespace CircuitSimulator
 			Section* top = addSection(group.key, group.name, group.title, m_content, content, 0);
 			top->header->setToolTip(group.tooltip);
 			std::map<QString, Section*> categories;
-			std::map<QString, Section*> subcategories;
 			for (const Entry& entry : group.entries)
 			{
 				const Definition& part = *entry.definition;
@@ -689,16 +627,7 @@ namespace CircuitSimulator
 					category->parent = top;
 					top->children.push_back(category);
 				}
-				const QString subKey = QString::fromLatin1(subcategoryOf(*entry.project, part).key);
-				Section*& sub = subcategories[categoryKey + QLatin1Char('/') + subKey];
-				if (!sub)
-				{
-					sub = addSection(category->key + QLatin1Char('/') + subKey, category->widget->objectName() + QLatin1Char('.') + subKey,
-									 subcategoryName(*entry.project, part, shown), category->body, category->sections, 2);
-					sub->parent = category;
-					category->children.push_back(sub);
-				}
-				addTile(*sub, part, entry.source, *entry.project);
+				addTile(*category, part, entry.source, *entry.project);
 			}
 		}
 		m_empty = new QLabel(tr("No parts match the filter."), m_content);
@@ -851,7 +780,7 @@ namespace CircuitSimulator
 			else if (parts[k]->stamp() != known.stamp)	// edited: compare what the tile shows only then
 			{
 				m_icons.erase(known.id);	// the symbol or the pins may have changed
-				changed = shownOf(project, *parts[k]) != known.shown;
+				changed = shownOf(*parts[k]) != known.shown;
 				known.stamp = parts[k]->stamp();
 				edited.push_back(parts[k]);
 			}
@@ -878,7 +807,7 @@ namespace CircuitSimulator
 		for (Tile* tile : m_tiles)
 		{
 			const Definition* part = definitionOf(tile->source, QUuid::fromString(tile->definition));
-			tile->matched = part && matches(*projectOf(tile->source), *part, words, shown);
+			tile->matched = part && matches(*part, words, shown);
 			tile->button->setHidden(!tile->matched);
 			any = any || tile->matched;
 		}

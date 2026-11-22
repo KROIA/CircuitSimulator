@@ -938,6 +938,7 @@ namespace CircuitSimulator
 				struct Bound
 				{
 					bool hasContact = false;
+					bool manual = false;	// driven by a pushbutton or switch: no article contact counts (T-162)
 					std::vector<Id> coils;
 					int contacts[ContactKinds] = { 0, 0, 0 };	// placed NO and NC contacts, main poles
 					std::map<QString, Designation> designations;	// manual designation (override or pin default) -> its pins
@@ -968,6 +969,7 @@ namespace CircuitSimulator
 						continue;
 					if (part->behaviour == Keys::kCoil && !part->drives.isEmpty())
 						entry.coils.push_back(instance->id());
+					entry.manual = entry.manual || part->drives == Keys::kSwitchManual;
 					if (part->behaviour == Keys::kContact)
 					{
 						// A multi-pole contact counts as main contacts, one per pole; a single pole as NO or NC.
@@ -1005,7 +1007,10 @@ namespace CircuitSimulator
 							where.push_back({ block.id(), coil, {} });
 						m_diagnostics.push_back(finding(Source::Erc, Severity::Info, QStringLiteral("erc.coilWithoutContacts"), { device->tag }, std::move(where)));
 					}
-					// Only the counts the article states (0 = not stated).
+					// Only the counts the article states (0 = not stated); a pushbutton's or switch's device has none (T-162:
+					// its contact count is the part's, a stored count of an older file is ignored).
+					if (entry.manual)
+						continue;
 					const DeviceContacts& offered = device->article.contacts;
 					const std::pair<const char*, int> stated[ContactKinds] = { { "no", offered.no }, { "nc", offered.nc }, { "main", offered.main } };
 					for (int kind = 0; kind < ContactKinds; ++kind)

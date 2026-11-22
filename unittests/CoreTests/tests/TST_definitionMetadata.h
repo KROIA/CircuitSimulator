@@ -150,12 +150,13 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(24));
+		TEST_COMPARE(library.definitions().size(), std::size_t(36));	// 24 parts and 12 contact variants (T-162)
 		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
 		const std::map<QString, std::vector<const char*>> categories = {
 			{ "sources", { "grid3", "grid1", "supply", "earth" } },
 			{ "transformers", { "tr1", "tr3" } },
-			{ "manualControls", { "pb_no", "pb_nc", "sw_no", "sw_nc", "sw3" } },
+			{ "manualControls", { "pb_no", "pb_nc", "sw_no", "sw_nc", "sw3", "pb_no_2", "pb_no_3", "pb_no_4", "pb_nc_2", "pb_nc_3", "pb_nc_4",
+								   "sw_no_2", "sw_no_3", "sw_no_4", "sw_nc_2", "sw_nc_3", "sw_nc_4" } },
 			{ "contactorsTimers", { "coil", "no", "nc", "main3", "ton", "tof" } },
 			{ "loads", { "lamp", "motor", "motor3", "motor3yd" } },
 			{ "blocks", { "port_in", "port_out", "port_bidir" } },
@@ -196,7 +197,10 @@ private:
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
 			}
 		}
-		TEST_COMPARE(parts, std::size_t(24));
+		TEST_COMPARE(parts, std::size_t(36));
+		// The category names of T-161 (D-058).
+		TEST_COMPARE(localized(library.definition(stableId("pb_no"))->categoryName, "en"), QString("Switches and pushbuttons"));
+		TEST_COMPARE(localized(library.definition(stableId("coil"))->categoryName, "de"), QString("Schütze und Relais"));
 		TEST_ASSERT_M(problems.empty(), "library metadata:" + problems);
 
 		const std::vector<ParameterValue> volts = { 12.0, 24.0, 48.0, 110.0, 230.0, 400.0 };

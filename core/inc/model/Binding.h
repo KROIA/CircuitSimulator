@@ -10,6 +10,9 @@ namespace CircuitSimulator
 {
 	// A driver: a part that drives its device's command (Definition::drives is set).
 	CIRCUIT_SIMULATOR_API bool isDriver(const Definition& definition);
+	// A hand-operated driver (T-162): a pushbutton or switch, which drives its device with `switchManual`. Separate
+	// contacts linked to it (followers bound to its device) switch with it.
+	CIRCUIT_SIMULATOR_API bool isManualDriver(const Definition& definition);
 	// A follower: a part without tag letter that drives nothing and has an action that follows its device by default
 	// (an action source of kind Device). It starts unbound and is bound to an existing device.
 	CIRCUIT_SIMULATOR_API bool isFollower(const Definition& definition);

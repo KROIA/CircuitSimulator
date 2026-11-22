@@ -2,6 +2,7 @@
 // @brief Signal notation: text to ids and back (03-simulation-engine, section 6).
 #include "simulation/SignalNotation.h"
 #include "simulation/Compile.h"
+#include "model/Binding.h"
 #include "model/Keys.h"
 
 namespace CircuitSimulator
@@ -210,6 +211,20 @@ namespace CircuitSimulator
 			{
 				owners.push_back(part->id());
 				signal = declared;
+			}
+		}
+		// Contacts linked to a pushbutton or switch (T-162) share its tag and its signals: the part that drives the
+		// device (the pushbutton) answers for the tag, so S1.switchManual stays the button.
+		if (owners.size() > 1)
+		{
+			std::vector<Id> drivers;
+			for (Id id : owners)
+				if (const Instance* part = scope->instance(id); part && project.definition(part->definition) && isDriver(*project.definition(part->definition)))
+					drivers.push_back(id);
+			if (drivers.size() == 1)
+			{
+				owners = drivers;
+				signal = signalName(project, *scope->instance(drivers.front()), name);
 			}
 		}
 		if (owners.size() != 1)

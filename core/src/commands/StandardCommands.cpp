@@ -593,6 +593,31 @@ namespace CircuitSimulator
 							 });
 						 });
 
+			// Unlink Contacts (T-162): the separate contacts linked to a pushbutton or switch (followers bound to its device in
+			// the current block) are unbound, in one step. Linking is the bind tool (tool.bind, tool.linkContacts).
+			registry.add({ QStringLiteral("edit.unlinkContacts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Unlinks the separate contacts linked to a pushbutton or switch.")),
+						   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("instance id or notation S1; default: the only selected instance") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Unlink Contacts")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.unlinkContacts"), [](CommandContext& context, const Args& args) {
+							 Id id = args.contains(QStringLiteral("instance")) ? idOf(args, "instance") : 0;
+							 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
+								 id = context.selection.front();
+							 const Definition* block = context.project.definition(context.block);
+							 const Instance* source = block ? block->instance(id) : nullptr;
+							 const Definition* part = source ? context.project.definition(source->definition) : nullptr;
+							 std::vector<Id> linked;
+							 if (part && isManualDriver(*part) && source->device() != 0)
+								 linked = linkedInstances(context.project, *block, id);
+							 if (linked.empty())
+								 return failure({ error(Diagnostic::Source::Edit, QStringLiteral("edit.noLinkedContacts"), {}) });
+							 return commitEdit(context, QStringLiteral("edit.unlinkContacts"), [&](Transaction& t) {
+								 for (Id contact : linked)
+									 if (!bindToDevice(t, context.block, contact, 0))
+										 return std::optional<QVariant>();
+								 return std::optional<QVariant>(QVariant());
+							 });
+						 }));
+
 			registry.add({ QStringLiteral("edit.setTag"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Renames a device.")),
 						   { { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rename Device")), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setTag"), [](CommandContext& context, const Args& args) {
@@ -614,6 +639,23 @@ namespace CircuitSimulator
 							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? parameterArgument(args.value(QStringLiteral("value"))) : std::nullopt;
 							 return commitEdit(context, QStringLiteral("edit.setParameter"), [&](Transaction& t) {
 								 return done(setParameter(t, context.block, *ids, args.value(QStringLiteral("key")).toString(), value));
+							 });
+						 }));
+
+			// Contact count (T-162, D-058): the instances place the member of their contact family with that many poles.
+			registry.add({ QStringLiteral("edit.setContacts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the number of contacts of pushbuttons and switches in one step; a wired contact that would go refuses it.")),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation S1, #17); default: the selection") },
+							 { QStringLiteral("contacts"), Type::Number, true, QStringLiteral("1 to the largest variant, e.g. 4") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Contacts")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setContacts"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 const double requested = args.value(QStringLiteral("contacts")).toDouble();
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContacts"), QStringLiteral("instance") });
+							 if (requested < 1 || requested != std::floor(requested))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContacts"), QStringLiteral("contacts") });
+							 return commitEdit(context, QStringLiteral("edit.setContacts"), [&](Transaction& t) {
+								 return done(setContactCount(t, context.block, *ids, int(requested), context.libraries));
 							 });
 						 }));
 
