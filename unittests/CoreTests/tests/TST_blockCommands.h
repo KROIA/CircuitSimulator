@@ -118,7 +118,7 @@ private:
 		const QString spare = session.run(QStringLiteral("block.new"), { { "name", "Spare" } }).data.toString();
 		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", spare } }).ok);
 		TEST_ASSERT(session.run(QStringLiteral("sheet.add"), { { "name", "Second" } }).ok);
-		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", nested.b }, { "x", 4 }, { "y", 4 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", nested.b }, { "x", 14 }, { "y", 14 } }).ok);
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);	// B unplaced again: Spare is unused
 		const QByteArray before = bytesOf(session);
 		const int steps = session.undoStack().index();	// the undone placement is dropped by the next step
@@ -170,7 +170,7 @@ private:
 		// A use in a block the root does not reach is listed once, without a path.
 		const QString loose = session.run(QStringLiteral("block.new"), { { "name", "Loose" } }).data.toString();
 		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "definition", loose } }).ok);
-		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", nested.b }, { "x", 0 }, { "y", 0 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", nested.b }, { "x", 10 }, { "y", 10 } }).ok);
 		const QVariantList all = session.run(QStringLiteral("query.whereUsed"), { { "definition", nested.b } }).data.toList();
 		TEST_COMPARE(all.size(), qsizetype(3));
 		TEST_COMPARE(all.value(2).toMap().value("definition").toString(), loose);

@@ -8,6 +8,8 @@
 #include "render/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
+#include "render/PageRenderer.h"
 #include "render/Probe.h"
+#include "render/ReportPages.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"

@@ -2,7 +2,8 @@
 // @brief Symbols of definitions: shapes, groups, text fields and animation rules (02-definition-format section 7).
 //
 // Coordinates are grid units (decimals allowed) around the symbol origin, y down; angles are degrees clockwise on
-// the sheet. Colours are theme tokens ("ink", "fill", "on", "lamp", "warn", ...), never literal colours.
+// the sheet. Colours are theme tokens ("ink", "fill", "on", "lamp", "warn", ...), never literal colours; "tint" and
+// "tintLit" name the part's own colour parameter (T-163, render/SymbolPainter.h).
 // A shape or rule of a type this app does not know is kept as its raw JSON and written back unchanged (04 section 5).
 #pragma once
 
@@ -110,7 +111,8 @@ namespace CircuitSimulator
 			Offset,		// around the drawn position
 			Rotation,	// around the group's pivot
 			Scale,		// around the group's pivot
-			DashOffset
+			DashOffset,
+			Glow		// 0..1: a soft halo around a circle in the part colour (T-163); older readers keep the rule raw
 		};
 
 		Kind kind = Kind::State;
@@ -136,6 +138,7 @@ namespace CircuitSimulator
 			Arc,		// position = centre; radius; start and sweep angle
 			Text,		// position, text, anchor, size, bold, angle (static rotation); drawn in the stroke colour
 			Group,		// shapes, pivot
+			Image,		// points: 2 opposite corners; resource = id of a resource of the definition (T-099); no style
 			Unknown		// type this app does not know: `raw` is kept
 		};
 
@@ -158,6 +161,7 @@ namespace CircuitSimulator
 		QPointF pivot;							// Group
 		std::vector<SymbolShape> shapes;		// Group
 		std::vector<SymbolRule> rules;
+		QString resource;						// Image: id of a resource of the definition (Definition::resources)
 		QJsonObject raw;						// Unknown only
 		QJsonObject extra;						// known type: unknown keys (T-022)
 	};
@@ -175,10 +179,10 @@ namespace CircuitSimulator
 	// Standard ("IEC", "ANSI") -> symbol. A missing standard falls back to IEC.
 	using Symbols = std::map<QString, Symbol>;
 
-	// Per-instance placement of a symbol text field (B4).
+	// Per-instance placement of a symbol text field, the tag or the cross-reference text "xref" (B4; T-134, D-055).
 	struct InstanceText
 	{
-		QPointF offset;	// grid units on the sheet, added to the field's position
+		QPointF offset;	// grid units in the part's own frame (before its mirror and rotation), added to the default place
 		bool hidden = false;
 		QJsonObject extra;	// unknown keys (T-022)
 	};
@@ -207,9 +211,9 @@ namespace CircuitSimulator
 	inline bool operator==(const SymbolShape& a, const SymbolShape& b)
 	{
 		return std::tie(a.type, a.points, a.closed, a.position, a.radius, a.startAngle, a.sweepAngle, a.text, a.anchor, a.size, a.bold,
-						a.angle, a.stroke, a.fill, a.width, a.dash, a.pivot, a.shapes, a.rules, a.raw, a.extra)
+						a.angle, a.stroke, a.fill, a.width, a.dash, a.pivot, a.shapes, a.rules, a.resource, a.raw, a.extra)
 			== std::tie(b.type, b.points, b.closed, b.position, b.radius, b.startAngle, b.sweepAngle, b.text, b.anchor, b.size, b.bold,
-						b.angle, b.stroke, b.fill, b.width, b.dash, b.pivot, b.shapes, b.rules, b.raw, b.extra);
+						b.angle, b.stroke, b.fill, b.width, b.dash, b.pivot, b.shapes, b.rules, b.resource, b.raw, b.extra);
 	}
 	inline bool operator==(const Symbol& a, const Symbol& b)
 	{

@@ -1,13 +1,14 @@
 Circuit Simulator @APP_VERSION@
-Copyright (C) 2026 Alex Krieg
+Copyright (c) 2026 Alex Krieg
 
-Circuit Simulator is free for personal and school use. There is no payment
-and no licence key.
-
-The program is provided "as is", without warranty of any kind.
+Circuit Simulator is free software under the MIT licence. The licence text
+follows; the same text is LICENSE.txt in the program folder.
 
 Parts of Circuit Simulator itself
 - The command icons were drawn for Circuit Simulator.
 - The Noto Sans font (Regular, Bold) is built into the program; it is
   licensed under the SIL Open Font License 1.1, see NotoSans-OFL.txt.
 - The third-party libraries the program contains are listed in README.txt.
+
+
+@APP_LICENCE@

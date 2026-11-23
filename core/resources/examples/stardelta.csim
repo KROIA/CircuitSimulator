@@ -31,9 +31,18 @@
             "behaviour": "Contact",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                }
+            ],
             "description": {
                 "de": "Hilfskontakt Schliesser; an eine Spule binden.",
                 "en": "Auxiliary normally open contact; bind it to a coil."
@@ -76,6 +85,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -125,7 +135,7 @@
                     "texts": [
                         {
                             "anchor": "left",
-                            "at": "1.5,0",
+                            "at": "0.5,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -140,9 +150,18 @@
             "behaviour": "Coil",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Kennbuchstabe Q statt K (IEC 81346-2: Schütz). Vorhandene Kennzeichen bleiben.",
+                        "en": "Tag letter Q instead of K (IEC 81346-2: contactor). Existing tags stay."
+                    }
+                }
+            ],
             "description": {
                 "de": "Spule eines Schützes oder Relais; die Kontakte desselben Betriebsmittels folgen ihr.",
                 "en": "Coil of a contactor or relay; the contacts bound to the same device follow it."
@@ -329,6 +348,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -387,7 +407,7 @@
                     ]
                 }
             },
-            "tagLetter": "K"
+            "tagLetter": "Q"
         },
         {
             "actions": [
@@ -421,8 +441,8 @@
             "behaviour": "Contact",
             "category": "manualControls",
             "categoryName": {
-                "de": "Befehlsgeräte",
-                "en": "Manual controls"
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
             },
             "changeNotes": [
                 {
@@ -430,6 +450,13 @@
                     "text": {
                         "de": "Der bewegliche Kontakt öffnet nach rechts, weg vom Winkel des Festkontakts.",
                         "en": "The moving contact opens to the right, away from the L of the fixed contact."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
+                        "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
                 }
             ],
@@ -450,7 +477,7 @@
                     "choices": [
                     ],
                     "default": false,
-                    "exposure": "readOnly",
+                    "exposure": "hidden",
                     "key": "normallyOpen",
                     "label": {
                         "de": "Schliesser",
@@ -475,7 +502,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -805,7 +832,7 @@
                 "de": "Stern-Dreieck-Anlauf (Motor 3~)",
                 "en": "Star-delta starter (3~ motor)"
             },
-            "nextId": 80,
+            "nextId": 87,
             "parameters": [
             ],
             "sheets": [
@@ -1073,15 +1100,15 @@
                     "wires": [
                         {
                             "id": 28,
-                            "points": "4,6 18,6"
+                            "points": "4,6 8,6"
                         },
                         {
                             "id": 29,
-                            "points": "4,8 20,8"
+                            "points": "4,8 10,8"
                         },
                         {
                             "id": 30,
-                            "points": "4,10 22,10"
+                            "points": "4,10 12,10"
                         },
                         {
                             "id": 31,
@@ -1225,7 +1252,7 @@
                         },
                         {
                             "id": 66,
-                            "points": "34,32 58,32"
+                            "points": "34,32 42,32"
                         },
                         {
                             "id": 67,
@@ -1277,7 +1304,35 @@
                         },
                         {
                             "id": 79,
-                            "points": "34,50 58,50"
+                            "points": "34,50 42,50"
+                        },
+                        {
+                            "id": 80,
+                            "points": "8,6 18,6"
+                        },
+                        {
+                            "id": 81,
+                            "points": "10,8 20,8"
+                        },
+                        {
+                            "id": 82,
+                            "points": "12,10 22,10"
+                        },
+                        {
+                            "id": 83,
+                            "points": "42,32 50,32"
+                        },
+                        {
+                            "id": 84,
+                            "points": "50,32 58,32"
+                        },
+                        {
+                            "id": 85,
+                            "points": "42,50 50,50"
+                        },
+                        {
+                            "id": 86,
+                            "points": "50,50 58,50"
                         }
                     ]
                 }
@@ -1293,6 +1348,15 @@
                 "de": "Verbraucher",
                 "en": "Loads"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                }
+            ],
             "description": {
                 "de": "Drehstrommotor mit sechs Klemmen für den Stern-Dreieck-Anlauf.",
                 "en": "Three-phase motor with six terminals for star-delta starting."
@@ -1371,6 +1435,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1568,8 +1633,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "3.6,0",
+                            "anchor": "right",
+                            "at": "-2.5,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -1609,9 +1674,18 @@
             "behaviour": "Contact",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                }
+            ],
             "description": {
                 "de": "Drei Hauptkontakte (1-2, 3-4, 5-6) eines Schützes; an eine Spule binden.",
                 "en": "Three main contacts (1-2, 3-4, 5-6) of a contactor; bind them to a coil."
@@ -1682,6 +1756,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1835,7 +1910,7 @@
                     "texts": [
                         {
                             "anchor": "left",
-                            "at": "2.9,0",
+                            "at": "2.5,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -1876,9 +1951,25 @@
             "behaviour": "Contact",
             "category": "manualControls",
             "categoryName": {
-                "de": "Befehlsgeräte",
-                "en": "Manual controls"
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
+                        "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
+                    }
+                }
+            ],
             "description": {
                 "de": "Taster mit Schliesser; geschlossen, solange er gedrückt wird.",
                 "en": "Pushbutton with a normally open contact; closed while pressed."
@@ -1896,7 +1987,7 @@
                     "choices": [
                     ],
                     "default": true,
-                    "exposure": "readOnly",
+                    "exposure": "hidden",
                     "key": "normallyOpen",
                     "label": {
                         "de": "Schliesser",
@@ -1921,6 +2012,7 @@
                     "y": 2
                 }
             ],
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2006,7 +2098,7 @@
                     "texts": [
                         {
                             "anchor": "left",
-                            "at": "1.5,0",
+                            "at": "0.5,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -2035,6 +2127,15 @@
                 "de": "Quellen",
                 "en": "Sources"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                }
+            ],
             "description": {
                 "de": "Drehstromnetz L1 L2 L3 mit N und PE, 400 V zwischen den Aussenleitern, 230 V gegen N.",
                 "en": "Three-phase mains L1 L2 L3 with N and PE, 400 V between phases, 230 V to N."
@@ -2158,6 +2259,7 @@
                     "y": 4
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2203,8 +2305,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "2.5,0",
+                            "anchor": "right",
+                            "at": "-2.3,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -2244,8 +2346,8 @@
             "behaviour": "Contact",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
             "changeNotes": [
                 {
@@ -2369,8 +2471,8 @@
             "behaviour": "Coil",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
             "description": {
                 "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",
@@ -2666,7 +2768,7 @@
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "root": "5a274a3d-5c4e-5385-afb7-73e4e23b2ffb",
     "writtenBy": "0.0.0"
 }

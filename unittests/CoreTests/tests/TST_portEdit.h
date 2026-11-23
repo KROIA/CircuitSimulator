@@ -154,13 +154,13 @@ private:
 
 		Session s;
 		TEST_ASSERT(open(s));
-		const Id first = placePort(s, "port_in", 2, 4);
+		const Id first = placePort(s, "port_in", 12, 14);
 		TEST_ASSERT(first != 0);
 		const std::optional<PinPlacement> placed = placementOf(s, first);
 		TEST_ASSERT(placed && placed->side == PinSide::Left);
 		const QPoint at = outerPin(s, first);
 
-		const Id second = placePort(s, "port_in", 2, 8);
+		const Id second = placePort(s, "port_in", 12, 18);
 		TEST_ASSERT(second != 0);
 		TEST_ASSERT(placementOf(s, first) == placed);
 		TEST_ASSERT(outerPin(s, first) == at);
@@ -168,8 +168,8 @@ private:
 		TEST_ASSERT(next && next->side == PinSide::Left && placed && next->offset != placed->offset);
 
 		// An output goes right, a bidirectional port to the bottom; neither moves the inputs.
-		const Id out = placePort(s, "port_out", 12, 4);
-		const Id io = placePort(s, "port_bidir", 12, 8);
+		const Id out = placePort(s, "port_out", 22, 14);
+		const Id io = placePort(s, "port_bidir", 22, 18);
 		TEST_ASSERT(placementOf(s, out) && placementOf(s, out)->side == PinSide::Right);
 		TEST_ASSERT(placementOf(s, io) && placementOf(s, io)->side == PinSide::Bottom);
 		TEST_ASSERT(placementOf(s, first) == placed && outerPin(s, first) == at);
@@ -184,8 +184,8 @@ private:
 
 		Session s;
 		TEST_ASSERT(open(s));
-		const Id in = placePort(s, "port_in", 2, 4);
-		const Id out = placePort(s, "port_out", 12, 4);
+		const Id in = placePort(s, "port_in", 12, 14);
+		const Id out = placePort(s, "port_out", 22, 14);
 		TEST_ASSERT(in != 0 && out != 0);
 		const QPoint pin = outerPin(s, out);
 		TEST_ASSERT(s.session.run(QStringLiteral("view.open"), { { "definition", s.root } }).ok);
@@ -216,7 +216,7 @@ private:
 		Session s;
 		TEST_ASSERT(open(s));
 		const QByteArray empty = bytesOf(s.session);
-		const Id port = placePort(s, "port_out", 12, 4);
+		const Id port = placePort(s, "port_out", 22, 14);
 		TEST_ASSERT(port != 0 && placementOf(s, port));
 		const QByteArray placed = bytesOf(s.session);
 		TEST_ASSERT(s.session.run(QStringLiteral("edit.undo")).ok);
@@ -244,8 +244,8 @@ private:
 
 		Session s;
 		TEST_ASSERT(open(s));
-		const Id a = placePort(s, "port_in", 2, 4);
-		const Id b = placePort(s, "port_out", 12, 4);
+		const Id a = placePort(s, "port_in", 12, 14);
+		const Id b = placePort(s, "port_out", 22, 14);
 		TEST_ASSERT(a != 0 && b != 0 && placementOf(s, a));
 		const int offset = placementOf(s, a) ? placementOf(s, a)->offset : 0;
 		const QByteArray before = bytesOf(s.session);
@@ -296,7 +296,7 @@ private:
 		TEST_COMPARE(firstCode(s.session.run(QStringLiteral("block.setAppearance"), { { "definition", s.block }, { "image", "nothing" } })),
 					 QString("edit.unknownResource"));
 		const QString part = LibraryTestHelpers::stableId("port_in").toString(QUuid::WithoutBraces);	// embedded by placing it
-		TEST_ASSERT(placePort(s, "port_in", 2, 4) != 0);
+		TEST_ASSERT(placePort(s, "port_in", 12, 14) != 0);
 		TEST_COMPARE(firstCode(s.session.run(QStringLiteral("block.setAppearance"), { { "definition", part }, { "title", "x" } })), QString("edit.notBlock"));
 	}
 

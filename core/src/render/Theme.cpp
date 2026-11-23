@@ -18,6 +18,7 @@ namespace CircuitSimulator
 		{
 			Theme t;
 			t.bg = QColor(0x1b1e24);
+			t.desk = QColor(0x121418);
 			t.grid = QColor(0x30353f);
 			t.ink = QColor(0xd7dae0);
 			t.dead = QColor(0x4a505b);
@@ -47,6 +48,7 @@ namespace CircuitSimulator
 		{
 			Theme t;
 			t.bg = QColor(0xffffff);
+			t.desk = QColor(0xe4e7eb);
 			t.grid = QColor(0xd3d8de);
 			t.ink = QColor(0x24292f);
 			t.dead = QColor(0xc3c8cf);
@@ -76,6 +78,7 @@ namespace CircuitSimulator
 		{
 			Theme t = makeLight();
 			t.bg = QColor(Qt::white);
+			t.desk = QColor(Qt::white);
 			t.fill = QColor(Qt::white);
 			t.showGrid = false;
 			t.busWidth = 5.0 / 20;	// paper: a bit finer

@@ -2,24 +2,27 @@
 // @brief Bus rendering and the bus type UI (T-081): a wire on a fan-out's bus pin draws with the theme's busWidth
 // (SheetRenderer::wireWidth), a member wire and a lone wire do not; the fan-out gets its generated symbol bounds; a
 // single-conductor pin on the bus net gets a mismatch marker; a new bus type made through the Project panel's dialog
-// lists its fan-out in the Library panel and itself under "Bus types"; a refused name keeps the dialog open with the
-// reason; editing renames the Library entry; deleting a bus type in use is refused (edit.busTypeInUse) until its
-// fan-out is gone. Unthreaded, no sleeps.
+// lists its fan-out in the component browser and itself under "Bus types"; a refused name keeps the dialog open with the
+// reason; editing renames the browser tile; deleting a bus type in use is refused (edit.busTypeInUse) until its
+// fan-out is gone; Insert > Bus Types shows the section and, without bus types, the dialog (T-097). Unthreaded, no
+// sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "tests/ParityHelpers.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QDockWidget>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
 #include <QTableWidget>
 #include <QTreeWidget>
+#include <QToolButton>
 #include <memory>
 
 namespace BusUiTestHelpers
@@ -65,15 +68,10 @@ namespace BusUiTestHelpers
 		return nullptr;
 	}
 
-	// The Library list entry of `definition` (id text without braces); null when there is none.
-	inline QListWidgetItem* libraryItem(MainWindow& window, const QString& definition)
+	// The component browser tile of `definition` (id text without braces); null when there is none.
+	inline QToolButton* libraryItem(MainWindow& window, const QString& definition)
 	{
-		QListWidget* list = window.libraryPanel().findChild<QListWidget*>(QStringLiteral("library.list"));
-		if (list)
-			for (int k = 0; k < list->count(); ++k)
-				if (list->item(k)->data(LibraryPanel::kDefinitionRole).toString() == definition)
-					return list->item(k);
-		return nullptr;
+		return window.componentBrowser().tile(definition);
 	}
 
 	inline QString idText(const QUuid& id)
@@ -109,6 +107,7 @@ public:
 		ADD_TEST(TST_busUi::wireOnBusPinDrawsThick);
 		ADD_TEST(TST_busUi::newBusTypeListsFanOut);
 		ADD_TEST(TST_busUi::deleteWhileUsedRefused);
+		ADD_TEST(TST_busUi::ribbonBusTypes);
 	}
 
 private:
@@ -125,6 +124,7 @@ private:
 		window.session().setThreaded(false);
 		ProjectSession& session = window.session();
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "none" } }).ok);	// no frame (T-136)
 		const CommandResult defined = session.run(QStringLiteral("bus.define"), { { "name", "3P" }, { "members", members({ "L1", "L2", "L3" }) } });
 		TEST_ASSERT(defined.ok);
 		const QString fanOut = defined.data.toMap().value(QStringLiteral("fanOut")).toString();
@@ -180,12 +180,13 @@ private:
 
 	// New Bus Type on the "Bus types" section opens the dialog; a taken name keeps it open with the reason; a new name
 	// adds the bus type (one undo step), lists it in the section with its members as tooltip, and its fan-out in the
-	// Library panel. Edit renames it, and the Library entry follows.
+	// component browser. Edit renames it, and the browser tile follows.
 	TEST_FUNCTION(newBusTypeListsFanOut)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BusUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		window.session().setThreaded(false);
@@ -239,12 +240,12 @@ private:
 		TEST_COMPARE(section->child(0)->text(1), QStringLiteral("0"));
 
 		QApplication::processEvents();
-		QListWidgetItem* entry = libraryItem(window, idText(fanOutId(bus->id)));
+		QToolButton* entry = libraryItem(window, idText(fanOutId(bus->id)));
 		TEST_ASSERT(entry != nullptr);
 		if (entry)
-			TEST_ASSERT(entry->text().contains(QStringLiteral("3P+N")));
+			TEST_ASSERT(entry->toolTip().contains(QStringLiteral("3P+N")));
 
-		// Edit renames it; the Library entry follows (same fan-out id).
+		// Edit renames it; the browser tile follows (same fan-out id).
 		menu.reset(navigator->contextMenu(section->child(0)));
 		QAction* edit = menuAction(*menu, QStringLiteral("editBusType"));
 		TEST_ASSERT(edit && edit->isEnabled());
@@ -261,12 +262,12 @@ private:
 		bus = findBusType(session.context().project, id);
 		TEST_ASSERT(bus && bus->name == QStringLiteral("3P+N+PE") && bus->members.size() == 5);
 		entry = libraryItem(window, idText(fanOutId(QUuid::fromString(id))));
-		TEST_ASSERT(entry && entry->text().contains(QStringLiteral("3P+N+PE")));
+		TEST_ASSERT(entry && entry->toolTip().contains(QStringLiteral("3P+N+PE")));
 	}
 
 	// Delete on a bus type whose fan-out is placed is refused with edit.busTypeInUse (the hub reports it, so the
 	// Messages panel shows it) and the bus type stays; once the fan-out is deleted, Delete removes the bus type, its
-	// item and its Library entry.
+	// item and its browser tile.
 	TEST_FUNCTION(deleteWhileUsedRefused)
 	{
 		TEST_START;
@@ -316,6 +317,57 @@ private:
 		TEST_COMPARE(navigator->section(ProjectNavigator::Section::BusTypes)->childCount(), 0);
 		QApplication::processEvents();
 		TEST_ASSERT(libraryItem(window, fanOut) == nullptr);
+	}
+
+	// Insert > Bus Types (T-097): on a project without bus types the button shows the Project panel with the Bus types
+	// section current and opens the dialog for a new one; its OK defines the bus type. With one defined, the button
+	// only shows the section (no dialog).
+	TEST_FUNCTION(ribbonBusTypes)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BusUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		window.session().setThreaded(false);
+		ProjectSession& session = window.session();
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		QDockWidget* dock = window.findChild<QDockWidget*>(QStringLiteral("dock.project"));
+		TEST_ASSERT(dock && dock->isHidden());
+		if (!dock)
+			return;
+		ProjectNavigator& navigator = window.projectNavigator();
+
+		TEST_ASSERT(ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.insert")));
+		QToolButton* button = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.bus.types"));
+		TEST_ASSERT(button && button->isVisible() && button->isEnabled());
+		if (!button)
+			return;
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		QApplication::processEvents();
+		TEST_ASSERT(dock->isVisible());
+		QTreeWidgetItem* section = navigator.section(ProjectNavigator::Section::BusTypes);
+		TEST_ASSERT(section && navigator.tree().currentItem() == section);
+		BusTypeDialog* dialog = navigator.findChild<BusTypeDialog*>(QStringLiteral("dialog.busType"));
+		TEST_ASSERT(dialog && dialog->isVisible());
+		if (!dialog)
+			return;
+		const int steps = session.undoStack().count();
+		TEST_ASSERT(fillAndOk(*dialog, QStringLiteral("2W"), { QStringLiteral("A"), QStringLiteral("B") }));
+		QApplication::processEvents();	// the dialog closes and deletes itself
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_ASSERT(findBusType(session.context().project, QStringLiteral("2W")) != nullptr);
+
+		// With a bus type: the section again, no dialog.
+		dock->hide();
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		QApplication::processEvents();
+		TEST_ASSERT(dock->isVisible());
+		section = navigator.section(ProjectNavigator::Section::BusTypes);
+		TEST_ASSERT(section && section->isExpanded() && section->childCount() == 1 && navigator.tree().currentItem() == section);
+		TEST_ASSERT(navigator.findChild<BusTypeDialog*>(QStringLiteral("dialog.busType")) == nullptr);
 	}
 };
 

@@ -6,7 +6,9 @@
 #include "commands/ProjectSession.h"
 #include "commands/CommandRegistry.h"
 #include "commands/InstancePaths.h"	// instancePathsOf, instancePathText
+#include "model/Wires.h"
 #include "render/AnimationState.h"
+#include "render/SheetRenderer.h"
 #include "render/Theme.h"
 #include "simulation/Runtime.h"
 #include "ui/SheetTool.h"
@@ -15,10 +17,13 @@
 #include <QPointer>
 #include <QWidget>
 #include <functional>
+#include <map>
 #include <optional>
+#include <tuple>
 
 class QComboBox;
 class QLabel;
+class QLineEdit;
 class QTimer;
 class QToolButton;
 
@@ -55,13 +60,19 @@ namespace CircuitSimulator
 	// tree shows no frame.
 	// Navigation (T-075, 06 section 1, B9): openInstance() pushes into a block instance of the shown sheet (a double
 	// click on it, with the select tool in edit mode, where the shared definition is edited, and with the operate tool
-	// while simulating); openParent() pops out one level (view.up, Alt+Up, always; Esc as the last step of the Esc
-	// chain, when the tool had nothing to cancel and the selection is empty). Below the root a breadcrumb
-	// "sheetView.<n>.breadcrumb" in the top-left corner shows the levels: the root's name, then per level the
-	// instance's tag and its definition's name ("Main ▸ A1 Light ▸ A3 Stage"); each level is a button
-	// "sheetView.<n>.breadcrumb.<level>" (0 = the root) that pops to it (openLevel). It follows renames. After the
-	// levels, the label "sheetView.<n>.breadcrumb.readOnly" ("read-only") shows while the shown definition is
-	// read-only (embedded from a library, Definition::readOnly; T-083).
+	// while simulating; both through enterInstance, so in edit mode a tab that shows the block already comes forward
+	// instead, T-145); openParent() pops out one level (view.up, Alt+Up or PageUp, always; Esc as the last step of
+	// the Esc chain, when the tool had nothing to cancel and the selection is empty); openChild() goes down one level
+	// (view.down, PageDown; T-094): into the selected block instance, else one level back towards the place the view
+	// last came up from (see openChild). Below the root a breadcrumb "sheetView.<n>.breadcrumb" in the top-left corner
+	// shows the path: the root's name, then per level the instance's tag and its definition's name
+	// ("Main › A1 (Light) › A3 (Stage)"), on a panel in the view's theme. Each level is a button
+	// "sheetView.<n>.breadcrumb.<level>" (0 = the root). The levels above the shown one look like links (theme's
+	// selection colour, underlined under the mouse, pointing-hand cursor, tooltip "Go to ...") and pop to their level
+	// with one click (enterLevel: in edit mode the tab that shows that block and sheet already comes forward instead,
+	// T-145; else openLevel, one history step); the shown level is bold in the ink colour and does nothing. It
+	// follows renames. After the levels, the label "sheetView.<n>.breadcrumb.readOnly" ("read-only") shows while the
+	// shown definition is read-only (embedded from a library, Definition::readOnly; T-083).
 	// Instance chooser (D-042): a block definition other than the root shown without a path (from a tab, the navigator
 	// or a message) takes its first instance in walk order (instancePathsOf), or keeps the path it had when the view
 	// already showed that block; the breadcrumb then ends with the combo box "sheetView.<n>.breadcrumb.instances" that
@@ -70,6 +81,19 @@ namespace CircuitSimulator
 	// History: every move of the location (block, sheet or path) puts the place before it on the view's back list and
 	// empties the forward list; back() and forward() (view.back, Alt+Left; view.forward, Alt+Right) walk it, skipping
 	// places that no longer exist.
+	// Viewport per level (T-139): a move away from a place remembers its viewport (the grid point in the middle of the
+	// view and the zoom), and the navigation moves (openInstance, openParent, openLevel, openChild, back, forward,
+	// chooseInstance) show a place visited before with its remembered viewport instead of fitting it, so the middle
+	// stays when the view was resized meanwhile. Kept per view, in memory, until setDocument/setSession.
+	// Net highlight (T-132, view.highlightNet, key H): the part of one net on the shown sheet (sheetNet: its wire
+	// segments, the pins on it, its net labels, potentials and page references) is drawn in the theme's highlight
+	// colour in the view's overlay, over the sheet; the selection stays as it is. The command highlights the net of
+	// the wire, pin or label under the mouse; with the mouse elsewhere the net of the first selected wire or label;
+	// otherwise it arms picking (netHighlightArmed): the next left click on a wire, pin or label highlights its net, any
+	// click ends picking and goes no further, and the command again cancels it. While a net is highlighted the next
+	// click (any button but the middle one) clears it and then does what it always does; Esc clears it (and picking)
+	// before anything else. Another sheet or location, a document change and a mode change (simulation start or stop)
+	// clear it too; it works in edit and simulation mode.
 	class CIRCUIT_SIMULATOR_API SheetView : public QWidget
 	{
 		Q_OBJECT
@@ -78,6 +102,7 @@ namespace CircuitSimulator
 		static constexpr double kMinZoom = 0.2;
 		static constexpr double kMaxZoom = 3;
 		static constexpr double kMinFitZoom = 0.01;
+		static constexpr double kFrameMargin = 3;	// grid units around the area bringIntoView frames (T-135)
 		static constexpr double kGridMinZoom = 0.4;
 		static constexpr double kTextMinZoom = 0.05;
 		static constexpr double kWheelFactor = 1.2;	// zoom step per wheel notch
@@ -103,6 +128,11 @@ namespace CircuitSimulator
 		// Drops the view's own selection, and when the location changes the frame (then shows the session's latest
 		// frame at the new location); fits the sheet when `fit` is set. Emits locationMoved when the location changed.
 		void setLocation(const QUuid& block, Id sheet, bool fit, const InstancePath& path = {});
+		// The shown sheet's page in the document (T-166; the main window sets it from the Pages panel's numbering), drawn
+		// in the title block's Page cell ("Page n of N"); count 0: none (the cell stays empty). Repaints on a change.
+		void setDocumentPage(int number, int count);
+		int documentPageNumber() const { return m_pageNumber; }
+		int documentPageCount() const { return m_pageCount; }
 		// Pushes into the block instance `instance` of the shown sheet: its definition's first sheet at the path one
 		// level deeper. False (nothing changes) when `instance` is no block instance of the shown sheet.
 		// A locked block (T-085) is not opened: the view stays, emits openRefused (edit.locked) and returns true.
@@ -111,10 +141,38 @@ namespace CircuitSimulator
 		// definition without an instance: the root). False at the root.
 		bool openParent();
 		bool canOpenParent() const;
+		// Goes down one level (view.down, T-094): into the selected block instance when the selection is exactly one
+		// block instance (enterInstance); else into the block instance under the mouse (I-013; also while simulating,
+		// where a click does not select); otherwise, when the view came up out of a block (openLevel, the breadcrumb,
+		// view.up, Esc) and still shows a level above that place, one level down towards it (the last level is the
+		// sheet it left). False when there is nowhere to go. A locked block is refused as by openInstance.
+		bool openChild();
+		bool canOpenChild() const;
 		// Pops to breadcrumb level `level` (0 = the root, 1 = the first block instance, ...): the sheet of that level's
 		// block that holds the next level's instance. False (nothing changes) at or below the shown level, and when that
 		// block is locked (T-085; then emits openRefused).
 		bool openLevel(std::size_t level);
+		// A place a view can show: a block definition, one of its sheets and an instance path.
+		struct Place
+		{
+			QUuid block;
+			Id sheet = 0;
+			InstancePath path;
+		};
+		// The place openInstance(instance) goes to (its definition's first sheet one level deeper); nullopt when
+		// `instance` is no block instance of the shown sheet. A locked block is not checked.
+		std::optional<Place> instancePlace(Id instance) const;
+		// Tab reuse (T-145): before a move the user asks for (enterInstance: a double click or view.down into a block
+		// instance; enterLevel: a breadcrumb click) the view offers it to the redirect. True means another view (a tab
+		// of the window) shows the place now and this view stays where it is. With `anySheet` any sheet of the block
+		// counts, else only `sheet`. MainWindow sets it; it takes nothing while simulating. Null: no redirect.
+		using Redirect = std::function<bool(SheetView& from, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet)>;
+		void setRedirect(Redirect redirect) { m_redirect = std::move(redirect); }
+		// openInstance, unless the redirect gives the move to another view (any sheet of the block; T-145). A locked
+		// block goes to openInstance (its refusal).
+		bool enterInstance(Id instance);
+		// openLevel, unless the redirect gives the move to another view (the same block and sheet; T-145).
+		bool enterLevel(std::size_t level);
 		// The refusal of opening the locked `block` (T-085): edit.locked, source Edit, arguments its id and English name.
 		static Diagnostic lockedRefusal(const Definition& block);
 		// History of the view's locations (see above); places in a locked block other than the shown one are skipped.
@@ -127,7 +185,7 @@ namespace CircuitSimulator
 		bool choosesInstance() const { return m_chooser; }
 		// Moves to instance `index` of instancePathsOf(block()); false when there is none such.
 		bool chooseInstance(int index);
-		// Test hook: the breadcrumb's levels joined by " ▸ "; empty while it is hidden.
+		// Test hook: the breadcrumb's levels joined by " › "; empty while it is hidden.
 		QString breadcrumbText() const;
 		// The block instances from the project's root down to the shown instance of block(); empty for the root.
 		InstancePath instancePath() const;
@@ -176,7 +234,19 @@ namespace CircuitSimulator
 		// The active tool opened `element` (a double click on a part, SelectTool): emits elementActivated.
 		void activateElement(Id element);
 
-		// Pan and zoom: `origin` is the grid point at the top-left corner of the viewport.
+		// In-place text edit (T-113): a line edit "sheetView.<n>.textEdit" over the view with its left edge at the grid
+		// point `at`, vertically centred on it, holding `text` (all selected) and offering `completions` (popup,
+		// case-insensitive). It follows pan and zoom. Enter, or the field losing the focus, closes it and calls `done`
+		// with the text, once; Esc closes it without calling. Another editText, closeTextEdit, a new tool or another
+		// location closes an open one without calling. The view gets the focus back.
+		void editText(const QPointF& at, const QString& text, const QStringList& completions, std::function<void(const QString&)> done);
+		void closeTextEdit();
+		// The open in-place editor; nullptr when there is none.
+		QLineEdit* textEdit() const { return m_textEdit; }
+
+		// Pan and zoom: `origin` is the grid point at the top-left corner of the viewport. In page mode (a sheet with a
+		// format, T-136) every origin the view takes (pan, zoom about a point, fit, a restored viewport, bringIntoView,
+		// a resize) is clamped so that the centre of the view stays on the paper.
 		double zoom() const { return m_zoom; }
 		QPointF origin() const { return m_origin; }
 		double pixelsPerGrid() const { return kPixelsPerGrid * m_zoom; }
@@ -184,17 +254,44 @@ namespace CircuitSimulator
 		void setZoom(double zoom, const QPointF& anchor);
 		void setOrigin(const QPointF& origin);
 		// Fits the sheet's content into the view (zoom 100 % on an empty sheet). Without the mouse over the view, the
-		// session's cursor goes to the middle of the view.
-		void fit();
+		// session's cursor goes to the middle of the view. F, the pending fit after setDocument/setSession/setLocation
+		// and the first resize call it; the symbol editor's canvas fits the symbol instead (T-142).
+		virtual void fit();
+		// The same for `bounds` (grid units) instead of the content, e.g. the paper (view.fitPage, T-104).
+		void fitRect(const QRectF& bounds);
 		// Pans (zoom unchanged) so that `element` (as viewportPosition finds it) is in the centre of the view; false
 		// when it is not on the shown sheet.
 		bool centreOn(Id element);
+		// Brings `elements` (instances, wires, labels or devices of the shown sheet; others are skipped) into view (T-135): when
+		// their area (the boxes attend() draws) lies fully inside the viewport nothing moves; else the view centres on
+		// it, keeping the zoom when the area plus kFrameMargin grid units on each side fits and zooming out just enough
+		// when it does not (never in; not below kMinFitZoom). While the view has no size it waits for the first resize
+		// (after a pending fit or viewport). False when none of them is on the shown sheet.
+		bool bringIntoView(const std::vector<Id>& elements);
+		// The grid area of `elements` on the shown sheet bringIntoView frames (null when none is on it); a test hook.
+		QRectF elementArea(const std::vector<Id>& elements) const;
 		// Pulses `element` (an instance or a wire of the shown sheet) in the highlight colour; false when it is not on
 		// the shown sheet.
 		bool attend(Id element);
 		// Test hooks: the element attend() pulses (0 when none or the time is up) and its intensity now, 0 to 1.
 		Id attention() const { return m_attention; }
 		double attentionIntensity() const;
+
+		// Net highlight (see above). highlightNet: the net of the wire or label `element`, or of `pin`, on the shown
+		// sheet; false (nothing changes) when it is not there. highlightNetAt: of the label, else the pin, else the wire
+		// at a viewport point.
+		bool highlightNet(Id element);
+		bool highlightNet(const PinRef& pin);
+		bool highlightNetAt(const QPointF& viewport);
+		void armNetHighlight();
+		bool netHighlightArmed() const { return m_netPicking; }
+		// Ends the highlight and picking.
+		void clearNetHighlight();
+		// Test hook: what is highlighted on the shown sheet; nullptr when nothing is.
+		const SheetNet* netHighlight() const;
+		// The mouse position over the view (the last move or press of the mouse, not of the keyboard cursor); nullopt
+		// while the mouse is not over it.
+		std::optional<QPointF> pointer() const { return m_pointer; }
 
 		QPointF toGrid(const QPointF& viewport) const;
 		QPointF toViewport(const QPointF& grid) const;
@@ -229,9 +326,12 @@ namespace CircuitSimulator
 		void locationMoved();
 		// A move into a locked block was refused (T-085): edit.locked (source Edit; definition id, English name).
 		void openRefused(const CircuitSimulator::Diagnostic& diagnostic);
+		// The block instance under the mouse changed (I-013): view.down's enabled state follows.
+		void hoveredBlockChanged();
 
 	protected:
-		bool event(QEvent* event) override;	// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride)
+		// ShortcutOverride: the tool may claim the key (SheetTool::shortcutOverride); Hide drops the static-layer image.
+		bool event(QEvent* event) override;
 		void paintEvent(QPaintEvent* event) override;
 		void resizeEvent(QResizeEvent* event) override;
 		void mousePressEvent(QMouseEvent* event) override;
@@ -247,9 +347,12 @@ namespace CircuitSimulator
 		void dragEnterEvent(QDragEnterEvent* event) override;
 		void dragMoveEvent(QDragMoveEvent* event) override;
 		void dropEvent(QDropEvent* event) override;
+		bool eventFilter(QObject* watched, QEvent* event) override;	// Esc in the in-place editor
 
 	private:
 		const Definition* blockDefinition() const;
+		// `origin` moved so that the view's centre lies on the paper of the shown sheet (T-136); unchanged without one.
+		QPointF clampedOrigin(const QPointF& origin) const;
 		void attachSession(ProjectSession* session);
 		// Current and the session is at this view's location: the session's selection is the view's.
 		bool sharesSelection() const;
@@ -262,7 +365,14 @@ namespace CircuitSimulator
 		void sendCursorMouse(QEvent::Type type, const QPoint& grid, Qt::KeyboardModifiers modifiers);
 		void releaseCursorKey();
 		bool acceptsDrop(const QDropEvent* event) const;
+		// Closes the in-place editor; with `commit` calls its `done`.
+		void finishTextEdit(bool commit);
+		// Puts the in-place editor at its grid point after a pan or zoom.
+		void placeTextEdit();
 		void paintAttention(QPainter& painter, const Theme& theme) const;
+		void paintNetHighlight(QPainter& painter, const Theme& theme) const;
+		// Ends picking only: the cursor and status hint of the tool come back.
+		void endNetPicking();
 		// The frame at the view's live path, or none (livePath).
 		void showFrame(std::shared_ptr<const Frame> frame);
 		// Moves to (block, sheet, path); as the current view also the session's location, with an empty selection.
@@ -270,13 +380,30 @@ namespace CircuitSimulator
 		// `block` is locked and not the shown one (T-085): true, and emits openRefused when `report` is set.
 		bool lockedAway(const QUuid& block, bool report);
 		void updateBreadcrumb();
-		struct Place
-		{
-			QUuid block;
-			Id sheet = 0;
-			InstancePath path;
-		};
+		// The place openLevel(level) goes to (see there); nullopt when there is none. A locked block is not checked.
+		std::optional<Place> levelPlace(std::size_t level) const;
+		Redirect m_redirect;
 		bool stepHistory(std::vector<Place>& from, std::vector<Place>& to);
+		// The viewport of a place (T-139): the grid point in the middle of the view and the zoom.
+		struct Viewport
+		{
+			QPointF centre;
+			double zoom = 1;
+		};
+		// Shows `viewport` instead of the pending fit; waits for the first resize while the view has no size.
+		void applyViewport(const Viewport& viewport);
+		std::map<std::tuple<QUuid, Id, InstancePath>, Viewport> m_viewports;	// per place left
+		std::optional<Viewport> m_viewportPending;
+		// The selected block instance openChild() enters (0 = none) and the place one level down towards m_leftChild.
+		Id selectedBlockInstance() const;
+		// The block instance of the shown sheet `instance` is, 0 when it is none (or a block without sheets).
+		Id blockInstance(Id instance) const;
+		// The block instance under the mouse (I-013): set on each mouse move over the view, 0 when the mouse left it.
+		void setHoveredBlock(Id instance);
+		Id m_hoveredBlock = 0;
+		std::optional<Place> placeTowardsLeftChild() const;
+		// The place the view last came up from (openLevel); kept while the view is on its path upwards.
+		std::optional<Place> m_leftChild;
 
 		SheetTool m_defaultTool;
 		SheetTool* m_tool = &m_defaultTool;
@@ -301,6 +428,9 @@ namespace CircuitSimulator
 		InstancePath m_blockPath;
 		AnimationState m_animation;	// advanced by setFrame
 		QUuid m_animatedBlock;		// the block m_animation holds values of
+		StaticLayerCache m_staticLayers;	// layers 1-3 as an image (T-122)
+		int m_pageNumber = 0;	// setDocumentPage
+		int m_pageCount = 0;
 		Theme::Kind m_theme = Theme::Kind::Dark;
 		bool m_flowVisible = true;
 		bool m_legendEnabled = true;
@@ -308,6 +438,8 @@ namespace CircuitSimulator
 		double m_zoom = 1;
 		QPointF m_origin;
 		bool m_fitPending = false;
+		bool m_fitUnpainted = false;	// the last fit was not painted yet and the view not moved since: a resize fits again (I-035)
+		std::vector<Id> m_framePending;	// bringIntoView before the first resize
 		bool m_panning = false;
 		QPointF m_panFrom;
 		QPoint m_cursorGrid;
@@ -315,6 +447,20 @@ namespace CircuitSimulator
 		Id m_attention = 0;				// attend()
 		QElapsedTimer m_attentionClock;
 		QTimer* m_attentionTimer = nullptr;
+		QLineEdit* m_textEdit = nullptr;	// editText
+		QPointF m_textAt;
+		std::function<void(const QString&)> m_textDone;
+		struct NetHighlight
+		{
+			QUuid block;
+			Id sheet = 0;
+			SheetNet net;
+		};
+		std::optional<NetHighlight> m_netHighlight;
+		bool m_netPicking = false;
+		bool m_swallowRelease = false;	// the press ended picking: its release goes nowhere
+		std::optional<QPointF> m_pointer;
+		bool m_cursorMouse = false;	// sendCursorMouse runs: the event is the keyboard cursor's, not the mouse's
 	};
 
 	// Adds the commands of the sheet view to `registry` (ids view.*, absent in the CLI; edit and simulation mode). They
@@ -322,8 +468,20 @@ namespace CircuitSimulator
 	//   view.toggleFlow {on?} -> on       current-flow dots, default shortcut C
 	//   view.toggleLegend {on?} -> on     the net colour legend while simulating
 	// Without `on` they flip the state. Navigation (T-075), enabled while there is somewhere to go:
-	//   view.up                           pops out one level (openParent), Alt+Up
-	//   view.back                         the previous location of the view's history, Alt+Left
-	//   view.forward                      the next one, Alt+Right
+	//   view.up                           pops out one level (openParent), Alt+Up (and PageUp, AppSettingsStore)
+	//   view.down                         goes down one level (openChild, T-094; addViewDownCommand), PageDown
+	//   view.back                         the previous location of the view's history, Alt+Left (and mouse Back)
+	//   view.forward                      the next one, Alt+Right (and mouse Forward)
+	// The keys and mouse buttons of the four are settings (AppSettingsStore group navigation; MouseNavigation).
+	//   view.fitPage                      zooms to the paper (fitRect), enabled on a sheet with a format (T-104)
+	//   view.highlightNet {element?}      the net highlight (T-132, H; addViewHighlightNetCommand)
 	CIRCUIT_SIMULATOR_API void addSheetViewCommands(CommandRegistry& registry, std::function<SheetView*()> view);
+	// Adds view.down (ViewDownCommand.cpp); addSheetViewCommands calls it.
+	void addViewDownCommand(CommandRegistry& registry, std::function<SheetView*()> view);
+	// Adds view.fitPage (ViewFitPageCommand.cpp, T-104): zooms to the paper of a sheet with a format; addSheetViewCommands calls it.
+	void addViewFitPageCommand(CommandRegistry& registry, std::function<SheetView*()> view);
+	// Adds view.highlightNet {element?} (NetHighlight.cpp, T-132; key H, edit and simulation mode): with `element` (a
+	// wire or label of the shown sheet) the view highlights its net, without it as described at SheetView; data
+	// {armed, wires, labels, pins: [[instance, pin], ...]}. addSheetViewCommands calls it.
+	void addViewHighlightNetCommand(CommandRegistry& registry, std::function<SheetView*()> view);
 }

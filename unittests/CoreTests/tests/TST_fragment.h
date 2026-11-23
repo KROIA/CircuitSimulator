@@ -172,7 +172,7 @@ private:
 
 		// In a new project there is no K1: the contact gets a device K1 of its own.
 		TEST_ASSERT(registry.run(QStringLiteral("file.new"), context).ok);
-		const CommandResult alone = registry.run(QStringLiteral("edit.paste"), context, { { "fragment", contact }, { "at", QVariantList{ 0, 0 } } });
+		const CommandResult alone = registry.run(QStringLiteral("edit.paste"), context, { { "fragment", contact }, { "at", QVariantList{ 10, 10 } } });
 		TEST_ASSERT(alone.ok);
 		TEST_COMPARE(tagOf(context, idsOf(alone)[0]), QString("K1"));
 	}
@@ -194,7 +194,7 @@ private:
 		TEST_ASSERT(target.run(QStringLiteral("file.new")).ok);
 		const QByteArray empty = writeProject(target.context().project);
 		TEST_COMPARE(int(target.context().project.definitions().size()), 1);
-		const CommandResult pasted = target.run(QStringLiteral("edit.paste"), { { "fragment", json }, { "at", QVariantList{ 4, 4 } } });
+		const CommandResult pasted = target.run(QStringLiteral("edit.paste"), { { "fragment", json }, { "at", QVariantList{ 14, 14 } } });
 		TEST_ASSERT(pasted.ok);
 		const Project& project = target.context().project;
 		TEST_COMPARE(int(project.definitions().size()), 4);	// root, coil, aux contact, lamp; not the fragment's root block

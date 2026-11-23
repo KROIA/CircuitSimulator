@@ -131,7 +131,7 @@ private:
 		{ "file",       { { "model" }, false, false } },
 		{ "edit",       { { "model" }, false, false } },
 		{ "simulation", { { "model" }, false, false } },
-		{ "commands",   { { "model", "file", "edit", "simulation" }, true, false } },
+		{ "commands",   { { "model", "file", "edit", "simulation", "render" }, true, false } },	// render: page export (T-110)
 		{ "render",     { { "model", "simulation" }, true, false } },
 		{ "ui",         { { "model", "file", "edit", "simulation", "commands", "render" }, true, true } },
 	};
@@ -187,7 +187,7 @@ private:
 			"// #include <QWidget>\n"), size_t(0));
 		TEST_COMPARE(count("ui", "#include <QWidget>\n#include \"RibbonWidget.h\"\n#include \"commands/Commands.h\"\n"), size_t(0));
 
-		// render uses model, simulation and QtGui only; model, simulation and commands do not include render.
+		// render uses model, simulation and QtGui only; model and simulation do not include render, commands may (T-110).
 		TEST_COMPARE(count("render",
 			"#include \"model/Model.h\"\n"
 			"#include \"simulation/Simulation.h\"\n"
@@ -198,7 +198,8 @@ private:
 		TEST_COMPARE(count("render", "#include <QWidget>\n"), size_t(1));
 		TEST_COMPARE(count("model", "#include \"render/Render.h\"\n"), size_t(1));
 		TEST_COMPARE(count("simulation", "#include \"render/Render.h\"\n"), size_t(1));
-		TEST_COMPARE(count("commands", "#include \"render/Render.h\"\n"), size_t(1));
+		TEST_COMPARE(count("commands", "#include \"render/Render.h\"\n"), size_t(0));	// page export (T-110)
+		TEST_COMPARE(count("commands", "#include \"ui/Ui.h\"\n"), size_t(1));
 	}
 
 	TEST_FUNCTION(coreFollowsIncludeRule)

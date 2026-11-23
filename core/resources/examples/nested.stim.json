@@ -12,7 +12,7 @@
         { "time": 2.4, "signal": "A1/H1.on", "value": false },
         { "time": 2.6, "signal": "A1/H1.on", "value": true },
         { "time": 2.6, "signal": "A2/H1.on", "value": false },
-        { "time": 2.6, "signal": "A1/H1.X1", "value": 23.97, "tolerance": 0.01 },
+        { "time": 2.6, "signal": "A1/H1.X1", "value": 24.0, "tolerance": 0.01 },
         { "time": 5.9, "signal": "A2/H1.on", "value": false },
         { "time": 6.1, "signal": "A2/H1.on", "value": true },
         { "time": 6.1, "signal": "A1/H1.on", "value": true }

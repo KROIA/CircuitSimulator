@@ -84,9 +84,12 @@ namespace CircuitSimulator
 		std::vector<NetworkSolver::Value> nodes;	// potential per node (RuntimeModel::nodes, then internal nodes)
 		std::vector<QString> labels;				// potential label per node (L1...L3, N, PE, M); empty when none
 		// Current per element, entering at its first node. The first elements are the wire segments in
-		// RuntimeModel::segments order, so currents[segment] flows from segment.a to segment.b.
+		// RuntimeModel::segments order, so currents[segment] flows from segment.a to segment.b. Wires and closed
+		// contacts are ideal (D-053): their currents are derived from the pin currents of each net after the solve,
+		// split over parallel paths as by equal conductances per drawn wire segment and contact.
 		std::vector<NetworkSolver::Value> currents;
 		std::vector<std::vector<NetworkSolver::Value>> pinCurrents;	// per component: current into each pin
+		int solverNodes = 0;	// unknown potentials of the solve: one per wire net, internal and fault nodes (not per point)
 	};
 
 	// Everything at one time (03 section 6). The only thing views read.
@@ -115,6 +118,7 @@ namespace CircuitSimulator
 	//     runtime.phaseMissing    live windings              warning, at the three-phase motor
 	//   events (stay in the log):
 	//     runtime.shortCircuit    amperes, limit amperes     error, at the source or transformer, then the over-current wires and contacts
+	//                                                        (a source looped by ideal connections draws voltage / faultResistance)
 	//     runtime.singular        -                          error, at the elements of the failing equation
 	//     runtime.noConvergence   -                          error, at the element that moved most
 	class CIRCUIT_SIMULATOR_API Simulation

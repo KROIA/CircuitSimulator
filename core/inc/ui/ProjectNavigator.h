@@ -33,7 +33,12 @@ namespace CircuitSimulator
 	//                chooser), on a where-used row its first sheet at that path.
 	//   Parts:       the project's part definitions placed anywhere, by name; column 1 the number of placements.
 	//   Devices:     the devices of the current block, by tag (numbers in numeric order); column 1 the number of
-	//                instances bound to it. A double click shows the sheet of its first instance and pulses it.
+	//                instances bound to it. The text is the tag, followed by the article's manufacturer and order
+	//                number in brackets when set; the tooltip lists designation, aspects and article (T-116). Each has
+	//                one row per bound part (Kind DevicePart; kIdRole the instance id): the part's name, column 1 its
+	//                location "sheet.column" (D-045 Q2), in sheet order, then x, then y. A double click on a device
+	//                shows the sheet of its first part, on a part row that part's: the part is brought into view (T-135), pulsed and,
+	//                in edit mode, selected.
 	//   Bus types:   the project's bus types by name (T-081); column 1 their uses (busTypeUses), the tooltip the
 	//                members. Always shown (New Bus Type works on the section). A double click edits it (the dialog).
 	//   Unsupported: definitions and sheets of a kind this version does not know (kept as raw JSON, 04 section 5),
@@ -51,7 +56,8 @@ namespace CircuitSimulator
 	// definition and selects its first where-used row), Lock or Unlock (I-011; one of the two, by the block's state:
 	// block.lock or block.unlock {definition} for a block definition or where-used row; disabled for the root, a library
 	// definition (read-only) and any other item), Make Local Copy (definition.makeLocal {definition}; enabled
-	// for a block or part with a library origin once that command is registered, T-082), New Bus Type and Edit Bus Type
+	// for a block or part with a library origin, or a where-used row of such a block (T-097), once that command is
+	// registered, T-082), New Bus Type and Edit Bus Type
 	// (busTypeDialog(): bus.define or bus.edit). Disabled entries are shown disabled. Commands run through the action
 	// hub, so a failure goes to the Messages panel.
 	// Object names: "project", the tree "project.tree"; the dock (addDock) "dock.project". Items carry kKindRole (Kind),
@@ -80,7 +86,8 @@ namespace CircuitSimulator
 			Device,
 			UnsupportedDefinition,
 			UnsupportedSheet,
-			BusType		// kIdRole: the bus type id text without braces
+			BusType,	// kIdRole: the bus type id text without braces
+			DevicePart	// a part bound to a device (T-116); kIdRole: the instance id, kBlockRole: its block
 		};
 		static constexpr int kKindRole = Qt::UserRole;
 		static constexpr int kIdRole = Qt::UserRole + 1;
@@ -93,7 +100,8 @@ namespace CircuitSimulator
 		~ProjectNavigator() override;
 
 		// Creates the dock "dock.project" with a navigator for `window` (opening through MainWindow::showLocation),
-		// tabbed with `tabWith` (the Library dock), hidden like the other panels at start.
+		// tabbed with `tabWith` (the Library dock), hidden like the other panels at start. Registers bus.types (edit
+		// mode, a project open; Insert > Bus Types, "ribbon.bus.types", T-097), which runs showBusTypes().
 		static ProjectNavigator* addDock(MainWindow& window, QDockWidget& tabWith);
 
 		// Shows a location in a view (MainWindow::showLocation); without it open() does nothing.
@@ -114,6 +122,9 @@ namespace CircuitSimulator
 		// for a new one when `id` is empty; OK runs bus.edit or bus.define and lists the bus type. Null when there is no
 		// such bus type or no session. The dialog deletes itself when closed.
 		BusTypeDialog* busTypeDialog(const QString& id = QString());
+		// Shows and raises the panel's dock, expands the Bus types section and makes it current; when the project has
+		// no bus type yet, opens busTypeDialog() for a new one and returns it (else null).
+		BusTypeDialog* showBusTypes();
 
 		// The shown name of a definition: its name in `language`; for an unknown kind the `name` of its raw JSON
 		// (localized text or plain text), else "Unsupported (<kind>)".

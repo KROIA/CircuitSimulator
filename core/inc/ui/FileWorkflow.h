@@ -10,11 +10,13 @@
 #include <QUuid>
 #include <functional>
 #include <memory>
+#include <vector>
 
 class QAction;
 class QMainWindow;
 class QMenu;
 class QTimer;
+class QWidget;
 
 namespace CircuitSimulator
 {
@@ -25,8 +27,15 @@ namespace CircuitSimulator
 	// Drives file.new, file.open, file.save, file.saveAs and file.close for one window (their ribbon actions get
 	// handlers here) and adds the "Recent" action with its menu.
 	// - A document-replacing step (new, open, close, closing the window) asks Save / Discard / Cancel while the
-	//   project is not clean (message box "fileWorkflow.savePrompt").
+	//   project is not clean (message box "fileWorkflow.savePrompt"). Before that, the editor prompt (setEditorPrompt,
+	//   T-144: the symbol editors' unsaved changes) runs; when it returns false, the step is cancelled.
 	// - A resource path (":/examples/...") opens as an untitled copy: Save asks for a file.
+	// - Open Example (T-146): the action "file.openExample" carries the menu "menu.file.openExample", rebuilt each time
+	//   it is about to show from examples(): one entry "file.openExample.<n>" per example (its data is the path, its
+	//   tool tip the native path or the built-in example's description). An entry opens its file as an untitled copy
+	//   (openExample): no lock, no recent entry, and Save asks for a file, so the shipped file is never overwritten.
+	// - The open and save dialogs start in startDirectory(): the open project's folder; untitled or no project: the
+	//   folder of the most recent file; no recent file: the user data folder (AppFolders::userDataDirectory, T-147).
 	// - Opening a file locks it (`<file>.lock`, ProjectLock). A lock of another live process offers the file
 	//   read-only (message box "fileWorkflow.readOnlyPrompt"); a read-only project's Save asks for another file.
 	//   A stale lock is taken over. New, Close and closing the window remove the lock.
@@ -44,12 +53,35 @@ namespace CircuitSimulator
 	// - restore() opens an autosave left by a crash (RecoveryDialog) through the same steps as open(): save prompt,
 	//   the lock of the original file (read-only offer). The project keeps its original file (untitled stays
 	//   untitled) and is not clean, so the user has to save it.
+	// - Older format (T-101, 04 section 4): opening a file of an older format version asks first (message box
+	//   "dialog.olderFormat", buttons ".migrate", ".loadOnly", ".cancel"): Migrate and save runs file.open {older:
+	//   migrateAndSave} (the file is written in the current format, the old one kept as `<file>.bak`; not offered
+	//   read-only); Only load runs file.open {older: loadOnly} and leaves the file; Cancel opens nothing. A failed
+	//   migration leaves the project open as only loaded and shows why. Saving such a project over its file asks
+	//   (askOlderFormatSave): Save in new format runs file.save {confirmOlder: true}, Save as... asks for another file,
+	//   Cancel saves nothing. Examples (resources) and restore() never ask.
 	// The path dialogs go through a PathPrompt, so tests can answer them.
 	class CIRCUIT_SIMULATOR_API FileWorkflow : public QObject
 	{
 		Q_OBJECT
 	public:
 		static constexpr int kRecentCount = 10;
+		// The answers of the older-format questions (T-101).
+		enum class OlderFormatChoice
+		{
+			Migrate,	// dialog.olderFormat: Migrate and save
+			LoadOnly,	// dialog.olderFormat: Only load
+			SaveNew,	// dialog.olderFormatSave: Save in new format
+			SaveAs,		// dialog.olderFormatSave: Save as...
+			Cancel
+		};
+		// An entry of the Open Example menu (T-146).
+		struct Example
+		{
+			QString path;		// a file, or a resource ":/examples/<name>.csim"
+			QString text;		// the menu text
+			QString toolTip;
+		};
 		// Returns the chosen file, or an empty string for cancel. `save`: a save dialog, else an open dialog.
 		using PathPrompt = std::function<QString(bool save, const QString& directory)>;
 
@@ -60,6 +92,8 @@ namespace CircuitSimulator
 		bool newProject();
 		bool open(const QString& path);
 		bool openWithDialog();
+		// Opens `path` (a file or a resource) as an untitled copy, after the save prompt.
+		bool openExample(const QString& path);
 		bool save();
 		bool saveAs();
 		bool saveAs(const QString& path);
@@ -81,15 +115,36 @@ namespace CircuitSimulator
 		QStringList recentFiles() const;
 		QAction* recentAction() const { return m_recentAction; }
 		QMenu* recentMenu() const { return m_recentMenu; }
+		QAction* exampleAction() const { return m_exampleAction; }
+		QMenu* exampleMenu() const { return m_exampleMenu; }
+		// The examples of `folder`: its *.csim files sorted by file name (case-insensitive). The text is the root block's
+		// name in the interface language, else the project's title, else the file's base name; the tool tip is the native
+		// path. When `folder` has none (or is missing), the built-in examples (:/examples/*.csim) with their names and
+		// descriptions.
+		static std::vector<Example> examples(const QString& folder);
+		// The built-in examples (resources), in menu order.
+		static std::vector<Example> builtInExamples();
+		// The folder the open and save dialogs start in (see above).
+		QString startDirectory() const;
 		// The file's name; untitled: the root block's name or "Untitled"; empty without a project.
 		QString documentName() const;
 		QString title() const;
 
 		void setPathPrompt(PathPrompt prompt) { m_pathPrompt = std::move(prompt); }
+		// Runs first in maySave(); false cancels (T-144).
+		void setEditorPrompt(std::function<bool()> prompt) { m_editorPrompt = std::move(prompt); }
 
 		// The folder of the application settings (AppSettingsStore::directory / setDirectory). Tests set a temporary one.
 		static void setSettingsDirectory(const QString& directory);
 		static QString settingsDirectory();
+
+		// The format version of `file` when it is older than kFormatVersion; 0 when it is current, newer, missing or
+		// not a JSON object (file.open then says why).
+		static int olderFormatOf(const QString& file);
+		// Asks before `file` (of the older format `version`) is overwritten in the current format (message box
+		// "dialog.olderFormatSave", buttons ".saveNew", ".saveAs", ".cancel"; Esc cancels). Returns SaveNew, SaveAs or
+		// Cancel. Also used by library.export into an older library file (LibraryTools).
+		static OlderFormatChoice askOlderFormatSave(QWidget* parent, const QString& file, int version);
 
 	signals:
 		// After new, open and close: the views show the new project.
@@ -102,7 +157,12 @@ namespace CircuitSimulator
 		bool eventFilter(QObject* watched, QEvent* event) override;
 
 	private:
-		bool replace(const QString& id, const QVariantMap& arguments, std::unique_ptr<ProjectLock> lock, bool readOnly);
+		// Runs `id`; `result` (when given) gets its result.
+		bool replace(const QString& id, const QVariantMap& arguments, std::unique_ptr<ProjectLock> lock, bool readOnly,
+					 CommandResult* result = nullptr);
+		// dialog.olderFormat for opening `file` of the older format `version`: Migrate (only with `canMigrate`),
+		// LoadOnly or Cancel.
+		OlderFormatChoice askOlderFormatOpen(const QString& file, int version, bool canMigrate);
 		bool offerReadOnly(const QString& path, const ProjectLock& lock);
 		// The lock for opening `file` (absolute): the current one when it is the same file, else a new one; a lock of
 		// another live process asks (offerReadOnly). False when cancelled.
@@ -112,7 +172,7 @@ namespace CircuitSimulator
 		void showError(const QString& what, const QString& command, const CommandResult& result);
 		void addRecent(const QString& path);
 		void fillRecentMenu();
-		QString startDirectory() const;
+		void fillExampleMenu();
 		void updateTitle();
 		void status(const QString& message);
 
@@ -123,7 +183,10 @@ namespace CircuitSimulator
 		bool m_readOnly = false;
 		QAction* m_recentAction = nullptr;
 		QMenu* m_recentMenu = nullptr;
+		QAction* m_exampleAction = nullptr;
+		QMenu* m_exampleMenu = nullptr;
 		PathPrompt m_pathPrompt;
+		std::function<bool()> m_editorPrompt;
 		QTimer* m_autosaveTimer = nullptr;
 		QUuid m_autosaved;	// the project whose autosave this window wrote; null while none
 	};

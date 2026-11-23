@@ -41,6 +41,9 @@ namespace CircuitSimulator
 		virtual bool keyPress(SheetView& view, QKeyEvent* event);
 		virtual bool keyRelease(SheetView& view, QKeyEvent* event);
 		virtual bool wheel(SheetView& view, QWheelEvent* event);
+		// The mouse left the view (QEvent::Leave), or the view was fitted or zoomed to a viewport without the mouse over it:
+		// drop what marks the place under the mouse (a hover mark, I-029).
+		virtual void mouseLeave(SheetView& view);
 		// A key the window's shortcuts would take (R, Esc, ...): return true to have it delivered to keyPress
 		// instead (QEvent::ShortcutOverride). Do not change state here; keyPress follows.
 		virtual bool shortcutOverride(SheetView& view, QKeyEvent* event);

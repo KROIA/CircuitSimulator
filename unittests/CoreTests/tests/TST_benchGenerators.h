@@ -53,6 +53,7 @@ public:
 	{
 		ADD_TEST(TST_benchGenerators::nestedCompilesAndRuns);
 		ADD_TEST(TST_benchGenerators::ladderInBlockRunsPerInstance);
+		ADD_TEST(TST_benchGenerators::docLadderCompilesAndRuns);
 		ADD_TEST(TST_benchGenerators::busSectionHasBusWires);
 	}
 
@@ -142,6 +143,60 @@ private:
 		TEST_ASSERT(press(flatSimulation, flat, QStringLiteral("S1.switchManual")));
 		flatSimulation.advance(0.05);
 		TEST_ASSERT(flag(flatSimulation, flat, QStringLiteral("K1.output")));
+	}
+
+	// The documented ladder (T-122, --doc): 100 rungs in rows of 14, three rows per A3 sheet, so 8 rows on 3 sheets.
+	// It compiles with ERC notes only; the last rung, fed only through the page-reference pairs of 7 row changes (two of
+	// them to the next sheet), latches; every coil has a two-row contact mirror; each page reference has its partner.
+	TEST_FUNCTION(docLadderCompilesAndRuns)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace BenchGeneratorsTestHelpers;
+
+		Project project;
+		Diagnostic error;
+		Bench::Generated generated;
+		TEST_ASSERT(Bench::generateDocLadder(100, project, error, &generated));
+		const Definition* root = project.definition(project.root);
+		TEST_ASSERT(root != nullptr && generated.view == project.root);
+		if (!root)
+			return;
+		TEST_COMPARE(int(root->sheets().size()), 3);
+		TEST_COMPARE(generated.sheet, root->sheets().front().id());
+		const Sheet& first = root->sheets().front();
+		TEST_COMPARE(first.format, QStringLiteral("A3-landscape"));
+		TEST_COMPARE(int(first.instances().size()), 42 * 5 + 1);
+		TEST_ASSERT(!first.labels().empty() && !first.graphics().empty());
+		const SheetLayout layout = sheetLayout(project, project.root, first.id());
+		for (const Instance& instance : first.instances())
+			TEST_ASSERT(zoneOf(layout, instance.position).inside);
+
+		// Only ERC notes: the net labels W<n> are single, the page references name the nets of L+ and M again.
+		const CompileResult result = compile(project, project.root);
+		const bool notesOnly = std::all_of(result.diagnostics.begin(), result.diagnostics.end(), [](const Diagnostic& diagnostic) {
+			return diagnostic.severity != Diagnostic::Severity::Error
+				&& (diagnostic.code == QLatin1String("erc.singleNetLabel") || diagnostic.code == QLatin1String("erc.namedNetsJoined"));
+		});
+		TEST_ASSERT_M(result.model != nullptr && notesOnly, findings(result));
+		if (!result.model)
+			return;
+		Simulation simulation(result.model);
+		TEST_ASSERT(press(simulation, project, QStringLiteral("S100.switchManual")));
+		simulation.advance(0.05);
+		TEST_ASSERT(flag(simulation, project, QStringLiteral("K100.output")));
+		TEST_ASSERT(flag(simulation, project, QStringLiteral("H100.on")));
+		TEST_ASSERT(!flag(simulation, project, QStringLiteral("K1.output")));
+
+		const std::shared_ptr<const CrossReferences> references = crossReferences(project, *root);
+		int mirrors = 0;
+		for (const DeviceCrossReference& device : references->devices)
+			if (device.mirror().size() == 2)
+				++mirrors;
+		TEST_COMPARE(mirrors, 100);
+		TEST_COMPARE(int(references->pageReferences.size()), 2 * 2 * 7);
+		for (const PageReferenceCrossReference& reference : references->pageReferences)
+			TEST_COMPARE(int(reference.partners.size()), 1);
 	}
 
 	TEST_FUNCTION(busSectionHasBusWires)

@@ -39,8 +39,16 @@
         <translation>&lt;h2&gt;Circuit Simulator&lt;/h2&gt;&lt;p&gt;Version %1&lt;/p&gt;</translation>
     </message>
     <message>
-        <source>&lt;p&gt;&lt;b&gt;Licences&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Circuit Simulator: free for personal and school use.&lt;/p&gt;&lt;p&gt;Qt 6 (The Qt Company): GNU LGPL version 3, used as shared libraries.&lt;/p&gt;&lt;p&gt;Noto Sans font (Google): SIL Open Font License 1.1, see licenses/NotoSans-OFL.txt.&lt;/p&gt;&lt;p&gt;Eigen: Mozilla Public License 2.0.&lt;/p&gt;&lt;p&gt;OpenXLSX: BSD 3-Clause licence.&lt;/p&gt;&lt;p&gt;RibbonWidget, AppSettings, Logger, CrashReport, CommandLineParser, QtLLM (Alex Krieg).&lt;/p&gt;&lt;p&gt;easy_profiler, pugixml: MIT licence. Boost.Nowide: Boost Software License 1.0. miniz: MIT licence.&lt;/p&gt;&lt;p&gt;The command icons are part of Circuit Simulator.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;&lt;b&gt;Lizenzen&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Circuit Simulator: frei für den privaten und schulischen Gebrauch.&lt;/p&gt;&lt;p&gt;Qt 6 (The Qt Company): GNU LGPL Version 3, als gemeinsam genutzte Bibliotheken verwendet.&lt;/p&gt;&lt;p&gt;Schrift Noto Sans (Google): SIL Open Font License 1.1, siehe licenses/NotoSans-OFL.txt.&lt;/p&gt;&lt;p&gt;Eigen: Mozilla Public License 2.0.&lt;/p&gt;&lt;p&gt;OpenXLSX: BSD-3-Clause-Lizenz.&lt;/p&gt;&lt;p&gt;RibbonWidget, AppSettings, Logger, CrashReport, CommandLineParser, QtLLM (Alex Krieg).&lt;/p&gt;&lt;p&gt;easy_profiler, pugixml: MIT-Lizenz. Boost.Nowide: Boost Software License 1.0. miniz: MIT-Lizenz.&lt;/p&gt;&lt;p&gt;Die Befehlssymbole sind Teil von Circuit Simulator.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;&lt;b&gt;Licences&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Circuit Simulator: free software under the MIT licence, Copyright (c) 2026 Alex Krieg.&lt;/p&gt;&lt;p&gt;Qt 6 (The Qt Company): GNU LGPL version 3, used as shared libraries.&lt;/p&gt;&lt;p&gt;Noto Sans font (Google): SIL Open Font License 1.1, see licenses/NotoSans-OFL.txt.&lt;/p&gt;&lt;p&gt;Eigen: Mozilla Public License 2.0.&lt;/p&gt;&lt;p&gt;OpenXLSX: BSD 3-Clause licence.&lt;/p&gt;&lt;p&gt;RibbonWidget, AppSettings, Logger, CrashReport, CommandLineParser, QtLLM (Alex Krieg).&lt;/p&gt;&lt;p&gt;easy_profiler, pugixml: MIT licence. Boost.Nowide: Boost Software License 1.0. miniz: MIT licence.&lt;/p&gt;&lt;p&gt;The command icons are part of Circuit Simulator.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;Lizenzen&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Circuit Simulator: freie Software unter der MIT-Lizenz, Copyright (c) 2026 Alex Krieg.&lt;/p&gt;&lt;p&gt;Qt 6 (The Qt Company): GNU LGPL Version 3, als gemeinsam genutzte Bibliotheken verwendet.&lt;/p&gt;&lt;p&gt;Schrift Noto Sans (Google): SIL Open Font License 1.1, siehe licenses/NotoSans-OFL.txt.&lt;/p&gt;&lt;p&gt;Eigen: Mozilla Public License 2.0.&lt;/p&gt;&lt;p&gt;OpenXLSX: BSD-3-Clause-Lizenz.&lt;/p&gt;&lt;p&gt;RibbonWidget, AppSettings, Logger, CrashReport, CommandLineParser, QtLLM (Alex Krieg).&lt;/p&gt;&lt;p&gt;easy_profiler, pugixml: MIT-Lizenz. Boost.Nowide: Boost Software License 1.0. miniz: MIT-Lizenz.&lt;/p&gt;&lt;p&gt;Die Befehlssymbole sind Teil von Circuit Simulator.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>Show the MIT licence of Circuit Simulator</source>
+        <translation>MIT-Lizenz von Circuit Simulator anzeigen</translation>
+    </message>
+    <message>
+        <source>Hide the licence text</source>
+        <translation>Lizenztext ausblenden</translation>
     </message>
     <message>
         <source>&lt;p&gt;Icons of the RibbonWidget library: icons8.com.&lt;/p&gt;&lt;p&gt;The licence texts, the version of each component and where to get the Qt source code are in the &lt;i&gt;licenses&lt;/i&gt; folder next to the program (start with licenses/README.txt).&lt;/p&gt;</source>
@@ -74,6 +82,10 @@
         <translation>Sprache</translation>
     </message>
     <message>
+        <source>Navigation</source>
+        <translation>Navigation</translation>
+    </message>
+    <message>
         <source>Shortcuts</source>
         <translation>Tastenkürzel</translation>
     </message>
@@ -92,6 +104,10 @@
     <message>
         <source>Autosave interval in minutes (0 = off)</source>
         <translation>Intervall der automatischen Speicherung in Minuten (0 = aus)</translation>
+    </message>
+    <message>
+        <source>Data folder (projects and examples; empty = default)</source>
+        <translation>Datenordner (Projekte und Beispiele; leer = Standard)</translation>
     </message>
     <message>
         <source>Theme</source>
@@ -118,8 +134,32 @@
         <translation>Das Intervall der automatischen Speicherung muss zwischen 0 und %1 Minuten liegen.</translation>
     </message>
     <message>
+        <source>The data folder must be a full path, such as %1.</source>
+        <translation>Der Datenordner muss ein vollständiger Pfad sein, zum Beispiel %1.</translation>
+    </message>
+    <message>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>%1, second key</source>
+        <translation>%1, zweite Taste</translation>
+    </message>
+    <message>
+        <source>%1, mouse button</source>
+        <translation>%1, Maustaste</translation>
+    </message>
+    <message>
+        <source>Back button</source>
+        <translation>Zurück-Taste</translation>
+    </message>
+    <message>
+        <source>Forward button</source>
+        <translation>Vorwärts-Taste</translation>
+    </message>
+    <message>
+        <source>Extra button %1</source>
+        <translation>Zusatztaste %1</translation>
     </message>
     <message>
         <source>The shortcut %1 is reserved for keyboard navigation: %2.</source>
@@ -128,6 +168,10 @@
     <message>
         <source>The shortcut %1 is used twice: %2 and %3.</source>
         <translation>Das Tastenkürzel %1 ist doppelt vergeben: %2 und %3.</translation>
+    </message>
+    <message>
+        <source>The mouse button %1 is used twice: %2 and %3.</source>
+        <translation>Die Maustaste %1 ist doppelt belegt: %2 und %3.</translation>
     </message>
 </context>
 <context>
@@ -171,6 +215,10 @@
 </context>
 <context>
     <name>CircuitSimulator::BindTool</name>
+    <message>
+        <source>Linking contacts to %1: click each contact; Esc, right-click or a click on empty space ends</source>
+        <translation>Kontakte mit %1 verknüpfen: jeden Kontakt anklicken; Esc, Rechtsklick oder ein Klick ins Leere beendet</translation>
+    </message>
     <message>
         <source>Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels</source>
         <translation>%1 zuordnen: Kontakt anklicken, Umschalt+Klick ordnet mehrere zu; Esc oder Rechtsklick bricht ab</translation>
@@ -250,6 +298,26 @@
         <translation>Nach unten verschieben</translation>
     </message>
     <message>
+        <source>Value</source>
+        <translation>Wert</translation>
+    </message>
+    <message>
+        <source>Add Choice</source>
+        <translation>Auswahlwert hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Choice</source>
+        <translation>Auswahlwert entfernen</translation>
+    </message>
+    <message>
+        <source>Choices of %1 (suggested values):</source>
+        <translation>Auswahlwerte von %1 (Vorschlagswerte):</translation>
+    </message>
+    <message>
+        <source>Choices: select a parameter.</source>
+        <translation>Auswahlwerte: einen Parameter auswählen.</translation>
+    </message>
+    <message>
         <source>Number</source>
         <translation>Zahl</translation>
     </message>
@@ -292,6 +360,18 @@
     <message>
         <source>%1: the bound &quot;%2&quot; is not a number.</source>
         <translation>%1: Die Grenze &quot;%2&quot; ist keine Zahl.</translation>
+    </message>
+    <message>
+        <source>%1: the choice &quot;%2&quot; is not a number.</source>
+        <translation>%1: Der Auswahlwert &quot;%2&quot; ist keine Zahl.</translation>
+    </message>
+    <message>
+        <source>%1: a choice of a boolean is true or false.</source>
+        <translation>%1: Ein Auswahlwert eines Wahrheitswerts ist true oder false.</translation>
+    </message>
+    <message>
+        <source>%1: the choice &quot;%2&quot; is a formula; a choice is a value.</source>
+        <translation>%1: Der Auswahlwert &quot;%2&quot; ist eine Formel; ein Auswahlwert ist ein Wert.</translation>
     </message>
     <message>
         <source>The parameters were not saved.</source>
@@ -358,6 +438,182 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::CentreArea</name>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Close Others</source>
+        <translation>Andere schließen</translation>
+    </message>
+    <message>
+        <source>Split Right</source>
+        <translation>Rechts teilen</translation>
+    </message>
+    <message>
+        <source>Split Down</source>
+        <translation>Unten teilen</translation>
+    </message>
+    <message>
+        <source>Move to Other Group</source>
+        <translation>In andere Gruppe verschieben</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ComponentBrowser</name>
+    <message>
+        <source>Electrical</source>
+        <translation>Elektrik</translation>
+    </message>
+    <message>
+        <source>Electronics</source>
+        <translation>Elektronik</translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation>Logik</translation>
+    </message>
+    <message>
+        <source>Pneumatics</source>
+        <translation>Pneumatik</translation>
+    </message>
+    <message>
+        <source>Hydraulics</source>
+        <translation>Hydraulik</translation>
+    </message>
+    <message>
+        <source>Mechanics</source>
+        <translation>Mechanik</translation>
+    </message>
+    <message>
+        <source>Filter parts (/)</source>
+        <translation>Bauteile filtern (/)</translation>
+    </message>
+    <message>
+        <source>This project</source>
+        <translation>Dieses Projekt</translation>
+    </message>
+    <message>
+        <source>No parts match the filter.</source>
+        <translation>Keine Bauteile passen zum Filter.</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Click or drag onto the sheet.</source>
+        <translation>Anklicken oder auf das Blatt ziehen.</translation>
+    </message>
+    <message>
+        <source>Edit Symbol</source>
+        <translation>Symbol bearbeiten</translation>
+    </message>
+    <message>
+        <source>Edit Copy</source>
+        <translation>Kopie bearbeiten</translation>
+    </message>
+    <message>
+        <source>New Part...</source>
+        <translation>Neues Bauteil...</translation>
+    </message>
+    <message>
+        <source>Place: %1</source>
+        <translation>Platzieren: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ExportDialog</name>
+    <message>
+        <source>Export</source>
+        <translation>Exportieren</translation>
+    </message>
+    <message>
+        <source>PDF document</source>
+        <translation>PDF-Dokument</translation>
+    </message>
+    <message>
+        <source>SVG drawing</source>
+        <translation>SVG-Zeichnung</translation>
+    </message>
+    <message>
+        <source>PNG image</source>
+        <translation>PNG-Bild</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Format:</translation>
+    </message>
+    <message>
+        <source>All pages of the document</source>
+        <translation>Alle Seiten des Dokuments</translation>
+    </message>
+    <message>
+        <source>Shown sheet</source>
+        <translation>Angezeigtes Blatt</translation>
+    </message>
+    <message>
+        <source>Pages:</source>
+        <translation>Seiten:</translation>
+    </message>
+    <message>
+        <source>Include BOM and wire list</source>
+        <translation>Stückliste und Verbindungsliste anhängen</translation>
+    </message>
+    <message>
+        <source>The report pages follow the sheets and count in the page numbers.</source>
+        <translation>Die Berichtsseiten folgen auf die Blätter und zählen bei den Seitenzahlen mit.</translation>
+    </message>
+    <message>
+        <source> dpi</source>
+        <translation> dpi</translation>
+    </message>
+    <message>
+        <source>Resolution:</source>
+        <translation>Auflösung:</translation>
+    </message>
+    <message>
+        <source>Choose the file</source>
+        <translation>Datei wählen</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>Datei:</translation>
+    </message>
+    <message>
+        <source>Several pages are written as one file each, numbered: name-1, name-2, ...</source>
+        <translation>Mehrere Seiten werden als je eine Datei geschrieben, nummeriert: name-1, name-2, ...</translation>
+    </message>
+    <message>
+        <source>The export was refused.</source>
+        <translation>Der Export wurde abgelehnt.</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ExportTools</name>
+    <message>
+        <source>Untitled</source>
+        <translation>Unbenannt</translation>
+    </message>
+    <message>
+        <source>PDF documents (*.pdf)</source>
+        <translation>PDF-Dokumente (*.pdf)</translation>
+    </message>
+    <message>
+        <source>SVG drawings (*.svg)</source>
+        <translation>SVG-Zeichnungen (*.svg)</translation>
+    </message>
+    <message>
+        <source>PNG images (*.png)</source>
+        <translation>PNG-Bilder (*.png)</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Exportieren</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::FileWorkflow</name>
     <message>
         <source>Recent</source>
@@ -402,6 +658,90 @@
     <message>
         <source>Circuit Simulator</source>
         <translation>Circuit Simulator</translation>
+    </message>
+    <message>
+        <source>Open Example</source>
+        <translation>Beispiel öffnen</translation>
+    </message>
+    <message>
+        <source>Open an example project as an untitled copy</source>
+        <translation>Ein Beispielprojekt als unbenannte Kopie öffnen</translation>
+    </message>
+    <message>
+        <source>%1 is open, but it could not be saved in the new file format.</source>
+        <translation>%1 ist geöffnet, konnte aber nicht im neuen Dateiformat gespeichert werden.</translation>
+    </message>
+    <message>
+        <source>Saved %1 in the new file format; the old file is kept as %2.</source>
+        <translation>%1 im neuen Dateiformat gespeichert; die alte Datei bleibt als %2 erhalten.</translation>
+    </message>
+    <message>
+        <source>%1 has the older file format %2.</source>
+        <translation>%1 hat das ältere Dateiformat %2.</translation>
+    </message>
+    <message>
+        <source>Migrate and save converts it to the current file format %1 now and keeps the old file as a backup (.bak). Only load opens it without changing the file; saving over it asks again.</source>
+        <translation>Migrieren und speichern wandelt sie jetzt in das aktuelle Dateiformat %1 um und behält die alte Datei als Sicherungskopie (.bak). Nur laden öffnet sie, ohne die Datei zu ändern; vor dem Überschreiben wird erneut gefragt.</translation>
+    </message>
+    <message>
+        <source>The file is open elsewhere, so it can only be loaded. Your changes can then only be saved to another file.</source>
+        <translation>Die Datei ist bereits anderswo geöffnet und kann daher nur geladen werden. Ihre Änderungen können dann nur in eine andere Datei gespeichert werden.</translation>
+    </message>
+    <message>
+        <source>Migrate and Save</source>
+        <translation>Migrieren und speichern</translation>
+    </message>
+    <message>
+        <source>Only Load</source>
+        <translation>Nur laden</translation>
+    </message>
+    <message>
+        <source>%1 has the older file format %2. Save it in the new file format?</source>
+        <translation>%1 hat das ältere Dateiformat %2. Im neuen Dateiformat speichern?</translation>
+    </message>
+    <message>
+        <source>The file is replaced by the current file format %1 and the old one is kept as a backup (.bak). Older versions of Circuit Simulator cannot open it then.</source>
+        <translation>Die Datei wird im aktuellen Dateiformat %1 ersetzt, die alte bleibt als Sicherungskopie (.bak) erhalten. Ältere Versionen von Circuit Simulator können sie dann nicht mehr öffnen.</translation>
+    </message>
+    <message>
+        <source>Save in New Format</source>
+        <translation>Im neuen Format speichern</translation>
+    </message>
+    <message>
+        <source>Save As...</source>
+        <translation>Speichern unter...</translation>
+    </message>
+    <message>
+        <source>Latch</source>
+        <translation>Selbsthaltung</translation>
+    </message>
+    <message>
+        <source>Open the example: self-holding circuit with a delayed lamp</source>
+        <translation>Beispiel öffnen: Selbsthalteschaltung mit verzögerter Meldeleuchte</translation>
+    </message>
+    <message>
+        <source>Star-delta</source>
+        <translation>Stern-Dreieck</translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter</source>
+        <translation>Beispiel öffnen: Stern-Dreieck-Anlauf</translation>
+    </message>
+    <message>
+        <source>Star-delta (documentation)</source>
+        <translation>Stern-Dreieck (Dokumentation)</translation>
+    </message>
+    <message>
+        <source>Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM</source>
+        <translation>Beispiel öffnen: Stern-Dreieck-Anlauf als Dokumentationsprojekt mit Leistungs-, Steuer- und Meldeleuchtenblatt, Querverweisen und Stückliste</translation>
+    </message>
+    <message>
+        <source>Nested blocks</source>
+        <translation>Verschachtelte Blöcke</translation>
+    </message>
+    <message>
+        <source>Open the example: two delayed lights from one nested block with different delays</source>
+        <translation>Beispiel öffnen: zwei verzögerte Lichter aus einem verschachtelten Block mit unterschiedlicher Verzögerung</translation>
     </message>
     <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
@@ -475,12 +815,48 @@
         <translation>Suchen:</translation>
     </message>
     <message>
-        <source>Tag, notation, definition or sheet name</source>
-        <translation>Kennzeichen, Notation, Definitions- oder Blattname</translation>
+        <source>Tag, notation, name, label or text</source>
+        <translation>BMK, Notation, Name, Netzname oder Text</translation>
     </message>
     <message>
         <source>Close (Esc)</source>
         <translation>Schließen (Esc)</translation>
+    </message>
+    <message>
+        <source>Replace with:</source>
+        <translation>Ersetzen durch:</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>BMK</translation>
+    </message>
+    <message>
+        <source>Device tags (BMK)</source>
+        <translation>Betriebsmittelkennzeichen (BMK)</translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation>Netznamen</translation>
+    </message>
+    <message>
+        <source>Texts</source>
+        <translation>Texte</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Ersetzen</translation>
+    </message>
+    <message>
+        <source>Replaces in the selected hit only.</source>
+        <translation>Ersetzt nur im ausgewählten Treffer.</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>Alle ersetzen</translation>
+    </message>
+    <message>
+        <source>Replaces in all editable blocks, in one undo step.</source>
+        <translation>Ersetzt in allen bearbeitbaren Blöcken, in einem Rückgängig-Schritt.</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
@@ -498,40 +874,47 @@
         <source>In a locked block; it cannot be opened.</source>
         <translation>In einem gesperrten Block; er lässt sich nicht öffnen.</translation>
     </message>
+    <message>
+        <source>The replacement was refused.</source>
+        <translation>Das Ersetzen wurde abgelehnt.</translation>
+    </message>
+    <message>
+        <source>Nothing to replace.</source>
+        <translation>Nichts zu ersetzen.</translation>
+    </message>
 </context>
 <context>
-    <name>CircuitSimulator::LibraryPanel</name>
+    <name>CircuitSimulator::InsertTools</name>
     <message>
-        <source>Blocks</source>
-        <translation>Blöcke</translation>
+        <source>Insert Image</source>
+        <translation>Bild einfügen</translation>
     </message>
     <message>
-        <source>Search parts (/)</source>
-        <translation>Bauteile suchen (/)</translation>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All files (*)</source>
+        <translation>Bilder (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;Alle Dateien (*)</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::LabelTool</name>
+    <message>
+        <source>Page reference</source>
+        <translation>Unterbrechungspunkt</translation>
     </message>
     <message>
-        <source>This project</source>
-        <translation>Dieses Projekt</translation>
+        <source>Potential</source>
+        <translation>Potenzial</translation>
     </message>
     <message>
-        <source>Standard library</source>
-        <translation>Standardbibliothek</translation>
+        <source>Net label</source>
+        <translation>Netzname</translation>
     </message>
     <message>
-        <source>Library %1</source>
-        <translation>Bibliothek %1</translation>
+        <source>%1 %2 (turned %3 degrees): click a wire or pin to place it, R to rotate; Esc or right-click returns to Select</source>
+        <translation>%1 %2 (um %3 Grad gedreht): Klick auf eine Leitung oder einen Anschluss platziert ihn, R dreht; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
     </message>
     <message>
-        <source>%1: click or drag onto the sheet</source>
-        <translation>%1: anklicken oder auf das Blatt ziehen</translation>
-    </message>
-    <message>
-        <source>%1 (%2): click or drag onto the sheet</source>
-        <translation>%1 (%2): anklicken oder auf das Blatt ziehen</translation>
-    </message>
-    <message>
-        <source>Place: %1</source>
-        <translation>Platzieren: %1</translation>
+        <source>%1 (turned %2 degrees): click a wire or pin, type the name, Enter places it; R to rotate; Esc or right-click returns to Select</source>
+        <translation>%1 (um %2 Grad gedreht): Leitung oder Anschluss anklicken, Namen eingeben, Enter platziert; R dreht; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
     </message>
 </context>
 <context>
@@ -560,16 +943,20 @@
         <translation>Eigenschaften</translation>
     </message>
     <message>
+        <source>Component Browser</source>
+        <translation>Bauteilbrowser</translation>
+    </message>
+    <message>
         <source>Messages</source>
         <translation>Meldungen</translation>
     </message>
     <message>
-        <source>%1 failed</source>
-        <translation>%1 fehlgeschlagen</translation>
+        <source>Pages</source>
+        <translation>Seiten</translation>
     </message>
     <message>
-        <source>Open a project, or an example from the File tab.</source>
-        <translation>Öffnen Sie ein Projekt oder ein Beispiel aus der Registerkarte Datei.</translation>
+        <source>%1 failed</source>
+        <translation>%1 fehlgeschlagen</translation>
     </message>
     <message>
         <source>This panel is not available yet.</source>
@@ -584,30 +971,6 @@
         <translation>Neuer Block</translation>
     </message>
     <message>
-        <source>Latch</source>
-        <translation>Selbsthaltung</translation>
-    </message>
-    <message>
-        <source>Open the example: self-holding circuit with a delayed lamp</source>
-        <translation>Beispiel öffnen: Selbsthalteschaltung mit verzögerter Meldeleuchte</translation>
-    </message>
-    <message>
-        <source>Star-delta</source>
-        <translation>Stern-Dreieck</translation>
-    </message>
-    <message>
-        <source>Open the example: star-delta starter</source>
-        <translation>Beispiel öffnen: Stern-Dreieck-Anlauf</translation>
-    </message>
-    <message>
-        <source>Nested blocks</source>
-        <translation>Verschachtelte Blöcke</translation>
-    </message>
-    <message>
-        <source>Open the example: two delayed lights from one nested block with different delays</source>
-        <translation>Beispiel öffnen: zwei verzögerte Lichter aus einem verschachtelten Block mit unterschiedlicher Verzögerung</translation>
-    </message>
-    <message>
         <source>Ribbon</source>
         <translation>Menüband</translation>
     </message>
@@ -618,10 +981,6 @@
     <message>
         <source>Project</source>
         <translation>Projekt</translation>
-    </message>
-    <message>
-        <source>Examples</source>
-        <translation>Beispiele</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -664,8 +1023,24 @@
         <translation>Zuletzt verwendet</translation>
     </message>
     <message>
+        <source>Part</source>
+        <translation>Bauteil</translation>
+    </message>
+    <message>
         <source>Block</source>
         <translation>Block</translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation>Netznamen</translation>
+    </message>
+    <message>
+        <source>Drawing</source>
+        <translation>Zeichnen</translation>
+    </message>
+    <message>
+        <source>Bus</source>
+        <translation>Bus</translation>
     </message>
     <message>
         <source>View</source>
@@ -708,6 +1083,10 @@
         <translation>Einblendungen</translation>
     </message>
     <message>
+        <source>Symbol</source>
+        <translation>Symbol</translation>
+    </message>
+    <message>
         <source>Theme</source>
         <translation>Farbschema</translation>
     </message>
@@ -729,6 +1108,14 @@
     <message>
         <source>Sheet</source>
         <translation>Blatt</translation>
+    </message>
+    <message>
+        <source>Open a project, or an example through File &gt; Open Example.</source>
+        <translation>Öffnen Sie ein Projekt oder ein Beispiel über Datei &gt; Beispiel öffnen.</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Ausgabe</translation>
     </message>
     <message>
         <source>Sheet %1</source>
@@ -850,6 +1237,14 @@
         <translation>Die Sicherungskopie %1 konnte nicht erstellt werden; es wurde nichts gespeichert.</translation>
     </message>
     <message>
+        <source>Could not print on %1.</source>
+        <translation>Drucken auf %1 fehlgeschlagen.</translation>
+    </message>
+    <message>
+        <source>%1 has the older file format %2; saving over it needs a confirmation, or save as a new file.</source>
+        <translation>%1 hat das ältere Dateiformat %2; Überschreiben braucht eine Bestätigung, oder als neue Datei speichern.</translation>
+    </message>
+    <message>
         <source>The element %1 does not exist.</source>
         <translation>Das Element %1 existiert nicht.</translation>
     </message>
@@ -866,12 +1261,44 @@
         <translation>Wählen Sie eine Spule oder einen Kontakt zum Zuordnen aus.</translation>
     </message>
     <message>
+        <source>Select one pushbutton or switch with linked contacts.</source>
+        <translation>Einen Taster oder Schalter mit verknüpften Kontakten auswählen.</translation>
+    </message>
+    <message>
+        <source>Select one pushbutton or switch to link contacts to.</source>
+        <translation>Einen Taster oder Schalter auswählen, mit dem Kontakte verknüpft werden.</translation>
+    </message>
+    <message>
+        <source>%1 is not available with %2 contacts.</source>
+        <translation>%1 gibt es nicht mit %2 Kontakten.</translation>
+    </message>
+    <message>
+        <source>Contact %1:%2 is wired; remove its wires before removing the contact.</source>
+        <translation>Kontakt %1:%2 ist verdrahtet; vor dem Entfernen des Kontakts seine Leitungen löschen.</translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation>Die Anschlussbezeichnung %1 wird bereits von einem anderen Anschluss von %2 verwendet.</translation>
     </message>
     <message>
         <source>This value does not fit the parameter %1.</source>
         <translation>Dieser Wert passt nicht zum Parameter %1.</translation>
+    </message>
+    <message>
+        <source>%2 is no colour for %1; enter it as #rrggbb.</source>
+        <translation>%2 ist keine Farbe für %1; als #rrggbb eingeben.</translation>
+    </message>
+    <message>
+        <source>%1 is no terminal of a terminal strip.</source>
+        <translation>%1 ist keine Klemme einer Klemmleiste.</translation>
+    </message>
+    <message>
+        <source>Enter the tag of a terminal strip, for example X1.</source>
+        <translation>Das BMK einer Klemmleiste eingeben, zum Beispiel X1.</translation>
+    </message>
+    <message>
+        <source>%1 is a device that is not a terminal strip.</source>
+        <translation>%1 ist ein Betriebsmittel, das keine Klemmleiste ist.</translation>
     </message>
     <message>
         <source>Parameter %2: the formula %4 reads %3, which the enclosing block does not have.</source>
@@ -896,6 +1323,42 @@
     <message>
         <source>%1 keeps a value for the parameter %2, which its definition no longer declares.</source>
         <translation>%1 hat noch einen Wert für den Parameter %2, den seine Definition nicht mehr deklariert.</translation>
+    </message>
+    <message>
+        <source>Device %1 shows the terminal %2 on more than one pin.</source>
+        <translation>Das Betriebsmittel %1 zeigt die Anschlussbezeichnung %2 an mehr als einem Anschluss.</translation>
+    </message>
+    <message>
+        <source>Device %1 has %3 contacts of kind %2, but its article offers only %4.</source>
+        <translation>Das Betriebsmittel %1 hat %3 Kontakte der Art %2, sein Artikel bietet aber nur %4.</translation>
+    </message>
+    <message>
+        <source>The coil of %1 switches no contacts.</source>
+        <translation>Die Spule von %1 schaltet keine Kontakte.</translation>
+    </message>
+    <message>
+        <source>Device %1 is not used by any part.</source>
+        <translation>Das Betriebsmittel %1 wird von keinem Bauteil verwendet.</translation>
+    </message>
+    <message>
+        <source>Label %1 is not connected.</source>
+        <translation>Der Netzname %1 ist nicht angeschlossen.</translation>
+    </message>
+    <message>
+        <source>Net label %1 is the only one with this name.</source>
+        <translation>Der Netzname %1 ist der einzige mit diesem Namen.</translation>
+    </message>
+    <message>
+        <source>Page reference %1 has no partner with the same name.</source>
+        <translation>Der Unterbrechungspunkt %1 hat keinen Partner mit demselben Namen.</translation>
+    </message>
+    <message>
+        <source>The nets %1 and %2 are connected.</source>
+        <translation>Die Netze %1 und %2 sind miteinander verbunden.</translation>
+    </message>
+    <message>
+        <source>Lies outside the frame of sheet %1 (at %2, %3).</source>
+        <translation>Liegt außerhalb des Rahmens von Blatt %1 (bei %2, %3).</translation>
     </message>
     <message>
         <source>The formula %2 for %1 has a syntax error at position %3.</source>
@@ -932,6 +1395,10 @@
     <message>
         <source>No free place was found for the new parts.</source>
         <translation>Für die neuen Teile wurde kein freier Platz gefunden.</translation>
+    </message>
+    <message>
+        <source>Potential %1 would join the net label or page reference %1 in %3; the block was not dissolved.</source>
+        <translation>Das Potenzial %1 würde mit dem Netznamen oder Unterbrechungspunkt %1 in %3 verbunden; der Block wurde nicht aufgelöst.</translation>
     </message>
     <message>
         <source>The bus type %1 does not exist.</source>
@@ -986,6 +1453,10 @@
         <translation>Das Element %1 kann nicht verschoben werden.</translation>
     </message>
     <message>
+        <source>Nothing can be placed outside the frame of sheet %1 (at %2, %3).</source>
+        <translation>Außerhalb des Rahmens von Blatt %1 kann nichts platziert werden (bei %2, %3).</translation>
+    </message>
+    <message>
         <source>Another pin is already at %1 %2.</source>
         <translation>Bei %1 %2 liegt bereits ein anderer Anschluss.</translation>
     </message>
@@ -1010,6 +1481,34 @@
         <translation>Das Bild %1 existiert nicht.</translation>
     </message>
     <message>
+        <source>The symbol is not valid at %1.</source>
+        <translation>Das Symbol ist bei %1 ungültig.</translation>
+    </message>
+    <message>
+        <source>A part with the behaviour %1 cannot have %2 pins (allowed: %3).</source>
+        <translation>Ein Bauteil mit dem Verhalten %1 kann nicht %2 Anschlüsse haben (erlaubt: %3).</translation>
+    </message>
+    <message>
+        <source>The behaviour %2 has no parameter %1 of this kind.</source>
+        <translation>Das Verhalten %2 hat keinen Parameter %1 dieser Art.</translation>
+    </message>
+    <message>
+        <source>The behaviour %2 has no action %1, or it is listed twice.</source>
+        <translation>Das Verhalten %2 hat keine Aktion %1, oder sie ist doppelt aufgeführt.</translation>
+    </message>
+    <message>
+        <source>There is no behaviour %1 a part can be built on.</source>
+        <translation>Es gibt kein Verhalten %1, auf dem ein Bauteil aufbauen kann.</translation>
+    </message>
+    <message>
+        <source>%1 is not a part.</source>
+        <translation>%1 ist kein Bauteil.</translation>
+    </message>
+    <message>
+        <source>%1 is neither a signal of the behaviour nor an action of the part, so it cannot drive the device.</source>
+        <translation>%1 ist weder ein Signal des Verhaltens noch eine Aktion des Bauteils und kann das Betriebsmittel daher nicht ansteuern.</translation>
+    </message>
+    <message>
         <source>The sheet %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
         <translation>Das Blatt %1 hat die unbekannte Art &quot;%2&quot; und kann nicht bearbeitet werden.</translation>
     </message>
@@ -1022,12 +1521,28 @@
         <translation>Eine Leitung braucht mindestens zwei Punkte.</translation>
     </message>
     <message>
-        <source>Point %2 of wire %1 sits on a pin; move the part instead.</source>
-        <translation>Punkt %2 der Leitung %1 liegt auf einem Anschluss; verschieben Sie stattdessen das Bauteil.</translation>
-    </message>
-    <message>
         <source>Wire %1 has no point %2.</source>
         <translation>Die Leitung %1 hat keinen Punkt %2.</translation>
+    </message>
+    <message>
+        <source>A label needs a name.</source>
+        <translation>Ein Netzname braucht einen Namen.</translation>
+    </message>
+    <message>
+        <source>The graphic is not valid (at &quot;%1&quot;).</source>
+        <translation>Die Grafik ist ungültig (bei &quot;%1&quot;).</translation>
+    </message>
+    <message>
+        <source>The label %1 is of the unknown kind &quot;%2&quot; and cannot be edited.</source>
+        <translation>Der Netzname %1 hat die unbekannte Art &quot;%2&quot; und kann nicht bearbeitet werden.</translation>
+    </message>
+    <message>
+        <source>The device tag %1 does not follow IEC 81346-2 (one to three class letters and a number, e.g. Q1).</source>
+        <translation>Das Betriebsmittelkennzeichen (BMK) %1 folgt nicht IEC 81346-2 (ein bis drei Kennbuchstaben und eine Zahl, z. B. Q1).</translation>
+    </message>
+    <message>
+        <source>The device tag %1 would be used twice in one block; nothing was replaced.</source>
+        <translation>Das Betriebsmittelkennzeichen (BMK) %1 käme in einem Block doppelt vor; nichts wurde ersetzt.</translation>
     </message>
     <message>
         <source>The project has no file name yet; use Save As.</source>
@@ -1052,6 +1567,10 @@
     <message>
         <source>%1 is the open project; choose another file as the library.</source>
         <translation>%1 ist das geöffnete Projekt; wählen Sie eine andere Datei als Bibliothek.</translation>
+    </message>
+    <message>
+        <source>The library %1 could not be read: %2</source>
+        <translation>Die Bibliothek %1 konnte nicht gelesen werden: %2</translation>
     </message>
     <message>
         <source>%2 is up to date: its library offers no newer revision.</source>
@@ -1200,6 +1719,73 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::NewPartDialog</name>
+    <message>
+        <source>New Part</source>
+        <translation>Neues Bauteil</translation>
+    </message>
+    <message>
+        <source>English name, e.g. Buzzer</source>
+        <translation>Englischer Name, z. B. Buzzer</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Pins: %1</source>
+        <translation>Anschlüsse: %1</translation>
+    </message>
+    <message>
+        <source>any</source>
+        <translation>beliebig</translation>
+    </message>
+    <message>
+        <source>The built-in behaviour the part simulates with; parameters, actions and pins start from it.</source>
+        <translation>Das eingebaute Verhalten, mit dem das Bauteil simuliert; Parameter, Aktionen und Anschlüsse gehen davon aus.</translation>
+    </message>
+    <message>
+        <source>Based on</source>
+        <translation>Basiert auf</translation>
+    </message>
+    <message>
+        <source>The library category key; custom lists the part under This project.</source>
+        <translation>Der Schlüssel der Bibliothekskategorie; custom listet das Bauteil unter Dieses Projekt.</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>IEC</source>
+        <translation>IEC</translation>
+    </message>
+    <message>
+        <source>ANSI</source>
+        <translation>ANSI</translation>
+    </message>
+    <message>
+        <source>The symbol standard the symbol editor opens with.</source>
+        <translation>Die Symbolnorm, mit der der Symboleditor öffnet.</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>Norm</translation>
+    </message>
+    <message>
+        <source>Enter a name for the part.</source>
+        <translation>Geben Sie einen Namen für das Bauteil ein.</translation>
+    </message>
+    <message>
+        <source>Enter a category, e.g. custom.</source>
+        <translation>Geben Sie eine Kategorie ein, z. B. custom.</translation>
+    </message>
+    <message>
+        <source>The part was not created.</source>
+        <translation>Das Bauteil wurde nicht angelegt.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::OperateTool</name>
     <message>
         <source>Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan</source>
@@ -1227,14 +1813,133 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::PageRenderer</name>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Seite %1 von %2</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PagesPanel</name>
+    <message>
+        <source>No.</source>
+        <translation>Nr.</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Seite</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Art</translation>
+    </message>
+    <message>
+        <source>%1 (%2/%3)</source>
+        <translation>%1 (%2/%3)</translation>
+    </message>
+    <message>
+        <source>Report</source>
+        <translation>Bericht</translation>
+    </message>
+    <message>
+        <source>Sheet %1</source>
+        <translation>Blatt %1</translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation>Blatt</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2: %3 (%4)</source>
+        <translation>Seite %1 von %2: %3 (%4)</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Seite %1 von %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s)</source>
+        <translation>
+            <numerusform>%n Seite</numerusform>
+            <numerusform>%n Seiten</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PinRule</name>
+    <message>
+        <source>even, at least %1</source>
+        <translation>gerade, mindestens %1</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>keine</translation>
+    </message>
+    <message>
+        <source>%1 or %2</source>
+        <translation>%1 oder %2</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::PlaceTool</name>
+    <message>
+        <source>Sources</source>
+        <translation>Quellen</translation>
+    </message>
+    <message>
+        <source>Switches and pushbuttons</source>
+        <translation>Schalter und Taster</translation>
+    </message>
+    <message>
+        <source>Contactors and relays</source>
+        <translation>Schütze und Relais</translation>
+    </message>
+    <message>
+        <source>Loads</source>
+        <translation>Verbraucher</translation>
+    </message>
+    <message>
+        <source>Transformers</source>
+        <translation>Transformatoren</translation>
+    </message>
+    <message>
+        <source>Terminals and sockets</source>
+        <translation>Klemmen und Steckdosen</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blöcke</translation>
+    </message>
+    <message>
+        <source>Outside the frame: %1 cannot be placed here. Move into the drawing area; R rotates, Esc stops</source>
+        <translation>Außerhalb des Rahmens: %1 kann hier nicht platziert werden. In den Zeichenbereich bewegen; R dreht, Esc beendet</translation>
+    </message>
     <message>
         <source>Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop</source>
         <translation>%1 platzieren (um %2 Grad gedreht): Klick platziert, R dreht, Esc beendet</translation>
     </message>
     <message>
+        <source>Other</source>
+        <translation>Sonstige</translation>
+    </message>
+    <message>
         <source>Place: %1</source>
         <translation>Platzieren: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PrintTools</name>
+    <message>
+        <source>Print</source>
+        <translation>Drucken</translation>
     </message>
 </context>
 <context>
@@ -1274,6 +1979,30 @@
     <message>
         <source>Devices</source>
         <translation>Betriebsmittel</translation>
+    </message>
+    <message>
+        <source>Missing part</source>
+        <translation>Fehlendes Bauteil</translation>
+    </message>
+    <message>
+        <source>Designation: %1</source>
+        <translation>Kennzeichnung: %1</translation>
+    </message>
+    <message>
+        <source>Aspects: %1</source>
+        <translation>Aspekte: %1</translation>
+    </message>
+    <message>
+        <source>Manufacturer: %1</source>
+        <translation>Hersteller: %1</translation>
+    </message>
+    <message>
+        <source>Order number: %1</source>
+        <translation>Bestellnummer: %1</translation>
+    </message>
+    <message>
+        <source>Description: %1</source>
+        <translation>Beschreibung: %1</translation>
     </message>
     <message>
         <source>Bus types</source>
@@ -1333,6 +2062,49 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ProjectPropertiesDialog</name>
+    <message>
+        <source>Project Properties</source>
+        <translation>Projekteigenschaften</translation>
+    </message>
+    <message>
+        <source>not saved yet</source>
+        <translation>noch nicht gespeichert</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Feld</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Add Field</source>
+        <translation>Feld hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Field</source>
+        <translation>Feld entfernen</translation>
+    </message>
+    <message>
+        <source>Custom title-block fields</source>
+        <translation>Eigene Schriftfeld-Felder</translation>
+    </message>
+    <message>
+        <source>A custom field with text needs a name.</source>
+        <translation>Ein eigenes Feld mit Text braucht einen Namen.</translation>
+    </message>
+    <message>
+        <source>The custom field &quot;%1&quot; is there twice.</source>
+        <translation>Das eigene Feld „%1“ ist doppelt vorhanden.</translation>
+    </message>
+    <message>
+        <source>The change was refused.</source>
+        <translation>Die Änderung wurde abgelehnt.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ProjectSettingsDialog</name>
     <message>
         <source>Project Settings</source>
@@ -1361,6 +2133,146 @@
     <message>
         <source>Show tags with the prefix sign (-Q1)</source>
         <translation>Kennzeichen mit Vorzeichen anzeigen (-Q1)</translation>
+    </message>
+    <message>
+        <source>Where they differ from the sheet&apos;s</source>
+        <translation>Wo sie vom Blatt abweichen</translation>
+    </message>
+    <message>
+        <source>Always (=A1+S2-Q1)</source>
+        <translation>Immer (=A1+S2-Q1)</translation>
+    </message>
+    <message>
+        <source>Never (tag only)</source>
+        <translation>Nie (nur Kennzeichen)</translation>
+    </message>
+    <message>
+        <source>Function and location in tags</source>
+        <translation>Funktion und Ort im BMK</translation>
+    </message>
+    <message>
+        <source>Sheet format of new sheets</source>
+        <translation>Blattformat neuer Blätter</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Allgemein</translation>
+    </message>
+    <message>
+        <source>Severity of each check. Off hides its findings; an ERC finding never blocks the simulation.</source>
+        <translation>Schweregrad jeder Prüfung. Aus blendet ihre Befunde aus; ein ERC-Befund blockiert nie die Simulation.</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Prüfung</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Code</translation>
+    </message>
+    <message>
+        <source>Severity</source>
+        <translation>Schweregrad</translation>
+    </message>
+    <message>
+        <source>Default (%1)</source>
+        <translation>Standard (%1)</translation>
+    </message>
+    <message>
+        <source>ERC</source>
+        <translation>ERC</translation>
+    </message>
+    <message>
+        <source>Unconnected pin</source>
+        <translation>Offener Anschluss</translation>
+    </message>
+    <message>
+        <source>Dangling wire end</source>
+        <translation>Offenes Leitungsende</translation>
+    </message>
+    <message>
+        <source>Action without a source</source>
+        <translation>Aktion ohne Quelle</translation>
+    </message>
+    <message>
+        <source>Device without a driver</source>
+        <translation>Betriebsmittel ohne Ansteuerung</translation>
+    </message>
+    <message>
+        <source>Duplicate tag</source>
+        <translation>Doppeltes Kennzeichen</translation>
+    </message>
+    <message>
+        <source>Device with several drivers</source>
+        <translation>Betriebsmittel mit mehreren Ansteuerungen</translation>
+    </message>
+    <message>
+        <source>Terminal designation used twice</source>
+        <translation>Anschlussbezeichnung doppelt</translation>
+    </message>
+    <message>
+        <source>More contacts than the article offers</source>
+        <translation>Mehr Kontakte als der Artikel bietet</translation>
+    </message>
+    <message>
+        <source>Coil without contacts</source>
+        <translation>Spule ohne Kontakte</translation>
+    </message>
+    <message>
+        <source>Unused device</source>
+        <translation>Unbenutztes Betriebsmittel</translation>
+    </message>
+    <message>
+        <source>Unconnected label</source>
+        <translation>Unverbundener Netzname</translation>
+    </message>
+    <message>
+        <source>Net label without a partner</source>
+        <translation>Netzname ohne Partner</translation>
+    </message>
+    <message>
+        <source>Page reference without a partner</source>
+        <translation>Unterbrechungspunkt ohne Partner</translation>
+    </message>
+    <message>
+        <source>Differently named nets joined</source>
+        <translation>Verschieden benannte Netze verbunden</translation>
+    </message>
+    <message>
+        <source>Element outside the frame</source>
+        <translation>Element außerhalb des Rahmens</translation>
+    </message>
+    <message>
+        <source>Orphaned parameter value</source>
+        <translation>Verwaister Parameterwert</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Aus</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Warnung</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Fehler</translation>
+    </message>
+    <message>
+        <source>None (no paper)</source>
+        <translation>Keins (kein Papier)</translation>
+    </message>
+    <message>
+        <source>%1 landscape</source>
+        <translation>%1 quer</translation>
+    </message>
+    <message>
+        <source>%1 portrait</source>
+        <translation>%1 hoch</translation>
     </message>
 </context>
 <context>
@@ -1391,14 +2303,6 @@
     <message>
         <source>Project</source>
         <translation>Projekt</translation>
-    </message>
-    <message>
-        <source>Title</source>
-        <translation>Titel</translation>
-    </message>
-    <message>
-        <source>Author</source>
-        <translation>Autor</translation>
     </message>
     <message>
         <source>Missing part</source>
@@ -1517,6 +2421,250 @@
         <translation>Der Wert lässt sich nicht auflösen.</translation>
     </message>
     <message>
+        <source>Sheet format</source>
+        <translation>Blattformat</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>ISO 5457 frame with ISO 7200 title block</source>
+        <translation>Rahmen nach ISO 5457 mit Schriftfeld nach ISO 7200</translation>
+    </message>
+    <message>
+        <source>Frame</source>
+        <translation>Rahmen</translation>
+    </message>
+    <message>
+        <source>not saved yet</source>
+        <translation>noch nicht gespeichert</translation>
+    </message>
+    <message>
+        <source>Project Properties...</source>
+        <translation>Projekteigenschaften...</translation>
+    </message>
+    <message>
+        <source>Project Settings...</source>
+        <translation>Projekteinstellungen...</translation>
+    </message>
+    <message>
+        <source>Name of a new field</source>
+        <translation>Name eines neuen Feldes</translation>
+    </message>
+    <message>
+        <source>There is a field &quot;%1&quot; already.</source>
+        <translation>Es gibt bereits ein Feld „%1“.</translation>
+    </message>
+    <message>
+        <source>Custom field</source>
+        <translation>Eigenes Feld</translation>
+    </message>
+    <message>
+        <source>Net label</source>
+        <translation>Netzname</translation>
+    </message>
+    <message>
+        <source>Page reference</source>
+        <translation>Unterbrechungspunkt</translation>
+    </message>
+    <message>
+        <source>Potential</source>
+        <translation>Potenzial</translation>
+    </message>
+    <message>
+        <source>Unsupported label</source>
+        <translation>Nicht unterstützter Netzname</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Art</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Drehung</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Linie</translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation>Polylinie</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Rechteck</translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation>Kreis</translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation>Bogen</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Gruppe</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <source>Unsupported graphic</source>
+        <translation>Nicht unterstützte Grafik</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>Text height</source>
+        <translation>Texthöhe</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Fett</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Farbe</translation>
+    </message>
+    <message>
+        <source>Ink</source>
+        <translation>Linienfarbe</translation>
+    </message>
+    <message>
+        <source>Text colour</source>
+        <translation>Textfarbe</translation>
+    </message>
+    <message>
+        <source>Warning colour</source>
+        <translation>Warnfarbe</translation>
+    </message>
+    <message>
+        <source>Highlight colour</source>
+        <translation>Hervorhebungsfarbe</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Füllung</translation>
+    </message>
+    <message>
+        <source>Body colour</source>
+        <translation>Körperfarbe</translation>
+    </message>
+    <message>
+        <source>Paper colour</source>
+        <translation>Papierfarbe</translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation>Linienbreite</translation>
+    </message>
+    <message>
+        <source>Tag of the terminal strip; another tag moves the terminal to that strip</source>
+        <translation>BMK der Klemmleiste; ein anderes BMK verschiebt die Klemme auf diese Leiste</translation>
+    </message>
+    <message>
+        <source>Strip</source>
+        <translation>Klemmleiste</translation>
+    </message>
+    <message>
+        <source>Contacts of this part, side by side in one symbol; they switch together</source>
+        <translation>Kontakte dieses Teils, nebeneinander in einem Symbol; sie schalten gemeinsam</translation>
+    </message>
+    <message>
+        <source>Contacts</source>
+        <translation>Kontakte</translation>
+    </message>
+    <message>
+        <source>Designation</source>
+        <translation>Kennzeichnung</translation>
+    </message>
+    <message>
+        <source>as the sheet (none)</source>
+        <translation>wie das Blatt (keine)</translation>
+    </message>
+    <message>
+        <source>as the sheet (%1)</source>
+        <translation>wie das Blatt (%1)</translation>
+    </message>
+    <message>
+        <source>Manufacturer</source>
+        <translation>Hersteller</translation>
+    </message>
+    <message>
+        <source>Order number</source>
+        <translation>Bestellnummer</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>NO</source>
+        <translation>Schließer</translation>
+    </message>
+    <message>
+        <source>NC</source>
+        <translation>Öffner</translation>
+    </message>
+    <message>
+        <source>main</source>
+        <translation>Hauptkontakte</translation>
+    </message>
+    <message>
+        <source>Contacts of this kind the article offers; - = not stated</source>
+        <translation>Kontakte dieser Art, die der Artikel bietet; - = nicht angegeben</translation>
+    </message>
+    <message>
+        <source>%1 %2 of %3</source>
+        <translation>%1 %2 von %3</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Contacts offered</source>
+        <translation>Kontakte laut Artikel</translation>
+    </message>
+    <message>
+        <source>Contacts used</source>
+        <translation>Kontakte belegt</translation>
+    </message>
+    <message>
+        <source>Contact mirror</source>
+        <translation>Kontaktspiegel</translation>
+    </message>
+    <message>
+        <source>Cross-reference</source>
+        <translation>Querverweis</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Verborgen</translation>
+    </message>
+    <message>
+        <source>Offset (grid)</source>
+        <translation>Versatz (Raster)</translation>
+    </message>
+    <message>
+        <source>Other colour...</source>
+        <translation>Andere Farbe...</translation>
+    </message>
+    <message>
         <source>Orphaned values</source>
         <translation>Verwaiste Werte</translation>
     </message>
@@ -1575,6 +2723,10 @@
     <message>
         <source>open</source>
         <translation>offen</translation>
+    </message>
+    <message>
+        <source>position %1</source>
+        <translation>Stellung %1</translation>
     </message>
     <message>
         <source>energised</source>
@@ -1717,7 +2869,216 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::RenumberDialog</name>
+    <message>
+        <source>The renumbering was refused.</source>
+        <translation>Das Neunummerieren wurde abgelehnt.</translation>
+    </message>
+    <message>
+        <source>Renumber Devices</source>
+        <translation>Betriebsmittel neu nummerieren</translation>
+    </message>
+    <message>
+        <source>Current sheet (%1)</source>
+        <translation>Aktuelles Blatt (%1)</translation>
+    </message>
+    <message>
+        <source>Current sheet</source>
+        <translation>Aktuelles Blatt</translation>
+    </message>
+    <message>
+        <source>Whole block (%1)</source>
+        <translation>Ganzer Block (%1)</translation>
+    </message>
+    <message>
+        <source>Whole block</source>
+        <translation>Ganzer Block</translation>
+    </message>
+    <message>
+        <source>Scope:</source>
+        <translation>Bereich:</translation>
+    </message>
+    <message>
+        <source>All letter codes, or e.g. Q, K</source>
+        <translation>Alle Kennbuchstaben, oder z. B. Q, K</translation>
+    </message>
+    <message>
+        <source>Letter codes:</source>
+        <translation>Kennbuchstaben:</translation>
+    </message>
+    <message>
+        <source>Start number:</source>
+        <translation>Startnummer:</translation>
+    </message>
+    <message>
+        <source>Tags that change:</source>
+        <translation>Geänderte BMK:</translation>
+    </message>
+    <message>
+        <source>Renumber</source>
+        <translation>Neu nummerieren</translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>Nothing to renumber.</source>
+        <translation>Nichts neu zu nummerieren.</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Betriebsmittel</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ReportExportDialog</name>
+    <message>
+        <source>Export Reports</source>
+        <translation>Berichte exportieren</translation>
+    </message>
+    <message>
+        <source>BOM and wire list</source>
+        <translation>Stückliste und Verbindungsliste</translation>
+    </message>
+    <message>
+        <source>BOM</source>
+        <translation>Stückliste</translation>
+    </message>
+    <message>
+        <source>Wire list</source>
+        <translation>Verbindungsliste</translation>
+    </message>
+    <message>
+        <source>Report:</source>
+        <translation>Bericht:</translation>
+    </message>
+    <message>
+        <source>Excel workbook (*.xlsx)</source>
+        <translation>Excel-Arbeitsmappe (*.xlsx)</translation>
+    </message>
+    <message>
+        <source>CSV file (*.csv)</source>
+        <translation>CSV-Datei (*.csv)</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Format:</translation>
+    </message>
+    <message>
+        <source>By article (manufacturer and order number)</source>
+        <translation>Nach Artikel (Hersteller und Bestellnummer)</translation>
+    </message>
+    <message>
+        <source>By part</source>
+        <translation>Nach Bauteil</translation>
+    </message>
+    <message>
+        <source>BOM grouping:</source>
+        <translation>Gruppierung der Stückliste:</translation>
+    </message>
+    <message>
+        <source>Choose the file</source>
+        <translation>Datei wählen</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>Datei:</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Exportieren</translation>
+    </message>
+    <message>
+        <source>A CSV file holds one report: choose the BOM or the wire list, or an Excel workbook for both.</source>
+        <translation>Eine CSV-Datei enthält einen Bericht: Stückliste oder Verbindungsliste wählen, oder eine Excel-Arbeitsmappe für beide.</translation>
+    </message>
+    <message>
+        <source>The export was refused.</source>
+        <translation>Der Export wurde abgelehnt.</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::Reports</name>
+    <message>
+        <source>BOM</source>
+        <translation>Stückliste</translation>
+    </message>
+    <message>
+        <source>Quantity</source>
+        <translation>Menge</translation>
+    </message>
+    <message>
+        <source>Device tags</source>
+        <translation>Betriebsmittelkennzeichen (BMK)</translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation>Bauteil</translation>
+    </message>
+    <message>
+        <source>Manufacturer</source>
+        <translation>Hersteller</translation>
+    </message>
+    <message>
+        <source>Order number</source>
+        <translation>Bestellnummer</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>Wire list</source>
+        <translation>Verbindungsliste</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Net</source>
+        <translation>Netz</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Von</translation>
+    </message>
+    <message>
+        <source>From location</source>
+        <translation>Ort von</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Nach</translation>
+    </message>
+    <message>
+        <source>To location</source>
+        <translation>Ort nach</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
+    <message>
+        <source>Stopped at the frame: nothing goes outside it. %1</source>
+        <translation>Am Rahmen angehalten: nichts geht darüber hinaus. %1</translation>
+    </message>
+    <message>
+        <source>Cannot place here; move on, or Esc cancels</source>
+        <translation>Hier nicht platzierbar; weiter bewegen, oder Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Placing the copy, moved by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels</source>
+        <translation>Kopie platzieren, verschoben um %1, %2 Raster: Klick platziert, %3 dreht, %4 spiegelt, Esc oder Rechtsklick bricht ab</translation>
+    </message>
+    <message>
+        <source>Moving by %1, %2 grid: click to place, %3 rotates, %4 mirrors, Esc or right-click cancels</source>
+        <translation>Verschieben um %1, %2 Raster: Klick platziert, %3 dreht, %4 spiegelt, Esc oder Rechtsklick bricht ab</translation>
+    </message>
+    <message>
+        <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
+        <translation>Gelöst verschieben um %1, %2 Raster (die Leitungen bleiben liegen); Loslassen platziert, Esc bricht ab</translation>
+    </message>
     <message>
         <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
         <translation>Verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
@@ -1727,12 +3088,36 @@
         <translation>Verschieben der Leitungsecke um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
     </message>
     <message>
+        <source>Moving the text by %1, %2 grid; release to place, Esc cancels</source>
+        <translation>Text verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
+    </message>
+    <message>
         <source>Release to select what lies inside the frame; Esc cancels</source>
         <translation>Loslassen wählt aus, was im Rahmen liegt; Esc bricht ab</translation>
     </message>
     <message>
-        <source>Click: select, Ctrl+click: add or remove, Shift+drag: select an area, drag empty space: pan, right-click: menu</source>
-        <translation>Klick: auswählen, Strg+Klick: hinzufügen oder entfernen, Umschalt+Ziehen: Bereich auswählen, leere Fläche ziehen: verschieben, Rechtsklick: Menü</translation>
+        <source>Page reference %1: Ctrl+click goes to its counterpart, Back returns</source>
+        <translation>Unterbrechungspunkt %1: Strg+Klick springt zur Gegenseite, Zurück kehrt zurück</translation>
+    </message>
+    <message>
+        <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net</source>
+        <translation>Leitung: ein Ende ziehen verschiebt es, die Leitung ziehen verschiebt sie mit ihren Verbindungen, Alt+Ziehen verschiebt sie allein; Doppelklick wählt die Verbindung aus, U das ganze Netz</translation>
+    </message>
+    <message>
+        <source>Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu</source>
+        <translation>Klick: auswählen, Strg+Klick: hinzufügen oder entfernen, Umschalt+Ziehen oder Rechts-Ziehen: Bereich auswählen, leere Fläche ziehen: verschieben, Rechtsklick: Menü</translation>
+    </message>
+    <message>
+        <source>Reset Label Position</source>
+        <translation>Beschriftungsposition zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Entsperren</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Sperren</translation>
     </message>
 </context>
 <context>
@@ -1741,12 +3126,166 @@
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Durchsuchen...</translation>
+    </message>
+    <message>
+        <source>Choose the data folder</source>
+        <translation>Datenordner wählen</translation>
+    </message>
+    <message>
+        <source>Data Folder</source>
+        <translation>Datenordner</translation>
+    </message>
+    <message>
+        <source>The folder of your projects: the Open and Save dialogs start there while no project file is open, and File &gt; Open Example lists the projects in its Examples subfolder. Empty: the default shown in grey. Changing it does not move any file.</source>
+        <translation>Der Ordner Ihrer Projekte: Die Dialoge Öffnen und Speichern beginnen dort, solange keine Projektdatei geöffnet ist, und Datei &gt; Beispiel öffnen listet die Projekte in seinem Unterordner Examples. Leer: der grau angezeigte Standard. Eine Änderung verschiebt keine Dateien.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>Click into the field and press the mouse button, for example a side button of the mouse. The clear button or Delete removes it.</source>
+        <translation>In das Feld klicken und die Maustaste drücken, zum Beispiel eine Seitentaste der Maus. Die Löschen-Schaltfläche oder Entf entfernt sie.</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ShapeTool</name>
+    <message>
+        <source>Line: click or release at the end; Esc cancels</source>
+        <translation>Linie: am Ende klicken oder loslassen; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Line: drag, or click the start and the end; Esc or right-click returns to Select</source>
+        <translation>Linie: ziehen oder Anfang und Ende anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Polyline: click the next corner; double-click or right-click finishes, a click on the first point closes it; Esc cancels</source>
+        <translation>Polylinie: nächste Ecke anklicken; Doppelklick oder Rechtsklick beendet, ein Klick auf den ersten Punkt schließt sie; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Polyline: click the first corner; Esc or right-click returns to Select</source>
+        <translation>Polylinie: erste Ecke anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Rectangle: click or release at the opposite corner; Esc cancels</source>
+        <translation>Rechteck: an der gegenüberliegenden Ecke klicken oder loslassen; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Rectangle: drag, or click two opposite corners; Esc or right-click returns to Select</source>
+        <translation>Rechteck: ziehen oder zwei gegenüberliegende Ecken anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Circle: click or release on the circle; Esc cancels</source>
+        <translation>Kreis: auf dem Kreis klicken oder loslassen; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Circle: drag from the centre, or click the centre and a point on the circle; Esc or right-click returns to Select</source>
+        <translation>Kreis: vom Mittelpunkt aus ziehen oder Mittelpunkt und einen Punkt auf dem Kreis anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Arc: click where it ends (clockwise from the start); Esc cancels</source>
+        <translation>Bogen: das Ende anklicken (im Uhrzeigersinn vom Anfang); Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Arc: click or release where it starts; Esc cancels</source>
+        <translation>Bogen: am Anfang klicken oder loslassen; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Arc: click the centre, then the start, then the end; Esc or right-click returns to Select</source>
+        <translation>Bogen: Mittelpunkt, dann Anfang, dann Ende anklicken; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Text: click to type a text, Enter adds it; Esc or right-click returns to Select</source>
+        <translation>Text: klicken und Text eingeben, Enter fügt ihn ein; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+    <message>
+        <source>Image: release or click at the opposite corner; Esc cancels</source>
+        <translation>Bild: an der gegenüberliegenden Ecke loslassen oder klicken; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Image: drag a box, or click to place it %1 grid wide; Esc or right-click returns to Select</source>
+        <translation>Bild: einen Rahmen ziehen oder klicken, um es %1 Raster breit zu platzieren; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SheetFormatBox</name>
+    <message>
+        <source>Sheet format</source>
+        <translation>Blattformat</translation>
+    </message>
+    <message>
+        <source>Paper format of the current sheet; None has no frame.</source>
+        <translation>Papierformat des aktuellen Blatts; bei Keine gibt es keinen Rahmen.</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SheetRenderer</name>
     <message>
         <source>unbound</source>
         <translation>nicht zugeordnet</translation>
+    </message>
+    <message>
+        <source>Company</source>
+        <translation>Firma</translation>
+    </message>
+    <message>
+        <source>Customer</source>
+        <translation>Kunde</translation>
+    </message>
+    <message>
+        <source>Plant</source>
+        <translation>Anlage</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Ort</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Sheet name</source>
+        <translation>Blattname</translation>
+    </message>
+    <message>
+        <source>Function (=)</source>
+        <translation>Funktion (=)</translation>
+    </message>
+    <message>
+        <source>Mounting location (+)</source>
+        <translation>Einbauort (+)</translation>
+    </message>
+    <message>
+        <source>Drawing number</source>
+        <translation>Zeichnungsnummer</translation>
+    </message>
+    <message>
+        <source>Revision</source>
+        <translation>Revision</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation>Autor</translation>
+    </message>
+    <message>
+        <source>Checked by</source>
+        <translation>Geprüft</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Seite</translation>
     </message>
 </context>
 <context>
@@ -1771,8 +3310,8 @@
         <translation>Hauptebene</translation>
     </message>
     <message>
-        <source>Go up to %1</source>
-        <translation>Hinauf zu %1</translation>
+        <source>Go to %1</source>
+        <translation>Gehe zu %1</translation>
     </message>
     <message>
         <source>No instance</source>
@@ -1781,6 +3320,10 @@
     <message>
         <source>From the library %1: it cannot be changed here.</source>
         <translation>Aus der Bibliothek %1: hier nicht änderbar.</translation>
+    </message>
+    <message>
+        <source>Highlight net: click a wire, pin or label. Esc cancels.</source>
+        <translation>Netz hervorheben: auf eine Leitung, einen Anschluss oder einen Netznamen klicken. Esc bricht ab.</translation>
     </message>
 </context>
 <context>
@@ -1880,6 +3423,625 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::SymbolActionsPage</name>
+    <message>
+        <source>Read-only</source>
+        <translation>Schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Verborgen</translation>
+    </message>
+    <message>
+        <source>Editable</source>
+        <translation>Änderbar</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Schlüssel</translation>
+    </message>
+    <message>
+        <source>Label (English)</source>
+        <translation>Bezeichnung (Englisch)</translation>
+    </message>
+    <message>
+        <source>Label (German)</source>
+        <translation>Bezeichnung (Deutsch)</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>Erforderlich</translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Default binding</source>
+        <translation>Standardbelegung</translation>
+    </message>
+    <message>
+        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</source>
+        <translation>Standardbelegung: Quellen durch Kommas getrennt, z. B. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</translation>
+    </message>
+    <message>
+        <source>Add Action</source>
+        <translation>Aktion hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove Action</source>
+        <translation>Aktion entfernen</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolEditor</name>
+    <message>
+        <source>This part is read-only. Copy it (Library: Edit Copy) to change its symbol.</source>
+        <translation>Dieses Bauteil ist schreibgeschützt. Kopieren Sie es (Bibliothek: Kopie bearbeiten), um sein Symbol zu ändern.</translation>
+    </message>
+    <message>
+        <source>IEC</source>
+        <translation>IEC</translation>
+    </message>
+    <message>
+        <source>ANSI</source>
+        <translation>ANSI</translation>
+    </message>
+    <message>
+        <source>The symbol standard edited here. Sheets draw the IEC symbol.</source>
+        <translation>Die hier bearbeitete Symbolnorm. Blätter zeichnen das IEC-Symbol.</translation>
+    </message>
+    <message>
+        <source>Copy IEC</source>
+        <translation>IEC kopieren</translation>
+    </message>
+    <message>
+        <source>Starts this standard&apos;s symbol as a copy of the IEC symbol.</source>
+        <translation>Beginnt das Symbol dieser Norm als Kopie des IEC-Symbols.</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>Norm</translation>
+    </message>
+    <message>
+        <source>Use Appearance</source>
+        <translation>Darstellung verwenden</translation>
+    </message>
+    <message>
+        <source>Removes the block&apos;s own symbol of this standard; the block is drawn from its appearance again.</source>
+        <translation>Entfernt das eigene Symbol des Blocks in dieser Norm; der Block wird wieder aus seiner Darstellung gezeichnet.</translation>
+    </message>
+    <message>
+        <source>Bounds</source>
+        <translation>Umgrenzung</translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Breite</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Höhe</translation>
+    </message>
+    <message>
+        <source>Fit to Drawing</source>
+        <translation>An Zeichnung anpassen</translation>
+    </message>
+    <message>
+        <source>Sets the bounds to the box of the shapes and pins.</source>
+        <translation>Setzt die Umgrenzung auf den Rahmen der Formen und Anschlüsse.</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation>Auswahl</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Farbschema</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Fett</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Linienfarbe</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Füllung</translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation>Linienbreite</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>Textgröße</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Pin name</source>
+        <translation>Anschlussname</translation>
+    </message>
+    <message>
+        <source>Terminal designation</source>
+        <translation>Anschlussbezeichnung</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation>Symbol</translation>
+    </message>
+    <message>
+        <source>This block is read-only. Make a local copy (Project panel) to change its symbol.</source>
+        <translation>Dieser Block ist schreibgeschützt. Legen Sie eine lokale Kopie an (Projektbereich), um sein Symbol zu ändern.</translation>
+    </message>
+    <message>
+        <source>The block is drawn from its appearance. Any change gives it its own symbol, starting from this drawing.</source>
+        <translation>Der Block wird aus seiner Darstellung gezeichnet. Jede Änderung gibt ihm ein eigenes Symbol, ausgehend von dieser Zeichnung.</translation>
+    </message>
+    <message>
+        <source>The block has its own symbol; its pins stay where the appearance places them.</source>
+        <translation>Der Block hat ein eigenes Symbol; seine Anschlüsse bleiben dort, wo die Darstellung sie platziert.</translation>
+    </message>
+    <message>
+        <source>Template of text field &quot;%1&quot;: {tag}, {&lt;parameter&gt;}</source>
+        <translation>Vorlage des Textfelds &quot;%1&quot;: {tag}, {&lt;Parameter&gt;}</translation>
+    </message>
+    <message>
+        <source>Rules</source>
+        <translation>Regeln</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Parameter</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Aktionen</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolEditors</name>
+    <message>
+        <source>Edit Symbol</source>
+        <translation>Symbol bearbeiten</translation>
+    </message>
+    <message>
+        <source>New Part...</source>
+        <translation>Neues Bauteil...</translation>
+    </message>
+    <message>
+        <source>Circuit Simulator</source>
+        <translation>Circuit Simulator</translation>
+    </message>
+    <message>
+        <source>Save the new part %1?</source>
+        <translation>Neues Bauteil %1 speichern?</translation>
+    </message>
+    <message>
+        <source>Save the changes to %1?</source>
+        <translation>Änderungen an %1 speichern?</translation>
+    </message>
+    <message>
+        <source>Save keeps the part in the project. Discard removes it.</source>
+        <translation>Speichern behält das Bauteil im Projekt. Verwerfen entfernt es.</translation>
+    </message>
+    <message>
+        <source>Save keeps the changes in the project. Discard puts it back as it was when the editor opened or the project was last saved.</source>
+        <translation>Speichern behält die Änderungen im Projekt. Verwerfen stellt den Stand beim Öffnen des Editors oder beim letzten Speichern des Projekts wieder her.</translation>
+    </message>
+    <message>
+        <source>Symbol: %1</source>
+        <translation>Symbol: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolInfoPage</name>
+    <message>
+        <source>Name (English)</source>
+        <translation>Name (Englisch)</translation>
+    </message>
+    <message>
+        <source>Name (German)</source>
+        <translation>Name (Deutsch)</translation>
+    </message>
+    <message>
+        <source>Description (English)</source>
+        <translation>Beschreibung (Englisch)</translation>
+    </message>
+    <message>
+        <source>Description (German)</source>
+        <translation>Beschreibung (Deutsch)</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>Category name (English)</source>
+        <translation>Kategoriename (Englisch)</translation>
+    </message>
+    <message>
+        <source>Category name (German)</source>
+        <translation>Kategoriename (Deutsch)</translation>
+    </message>
+    <message>
+        <source>Tag letter</source>
+        <translation>Kennbuchstabe</translation>
+    </message>
+    <message>
+        <source>The key of the library category, e.g. custom.</source>
+        <translation>Der Schlüssel der Bibliothekskategorie, z. B. custom.</translation>
+    </message>
+    <message>
+        <source>Letters of the tag a placed part gets (e.g. P for a lamp); empty: it starts unbound.</source>
+        <translation>Buchstaben der Kennzeichnung, die ein platziertes Bauteil erhält (z. B. P für eine Lampe); leer: es beginnt ungebunden.</translation>
+    </message>
+    <message>
+        <source>The signal or action that drives the part&apos;s device (a coil&apos;s output, a pushbutton&apos;s press).</source>
+        <translation>Das Signal oder die Aktion, die das Betriebsmittel des Bauteils treibt (der Ausgang einer Spule, das Drücken eines Tasters).</translation>
+    </message>
+    <message>
+        <source>Drives</source>
+        <translation>Treibt</translation>
+    </message>
+    <message>
+        <source>Export to Library...</source>
+        <translation>In Bibliothek exportieren...</translation>
+    </message>
+    <message>
+        <source>Adds or replaces this definition in a library file (Export to Library).</source>
+        <translation>Fügt diese Definition einer Bibliotheksdatei hinzu oder ersetzt sie dort (In Bibliothek exportieren).</translation>
+    </message>
+    <message>
+        <source>Export to Library</source>
+        <translation>In Bibliothek exportieren</translation>
+    </message>
+    <message>
+        <source>Circuit libraries (*.csim)</source>
+        <translation>Schaltungsbibliotheken (*.csim)</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Nichts</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolParametersPage</name>
+    <message>
+        <source>Key</source>
+        <translation>Schlüssel</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Bezeichnung</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Standardwert</translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation>Einheit</translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Edit Parameters...</source>
+        <translation>Parameter bearbeiten...</translation>
+    </message>
+    <message>
+        <source>Opens the parameter table: defaults, labels, units, ranges, choices and exposure; OK is one undo step.</source>
+        <translation>Öffnet die Parametertabelle: Standardwerte, Bezeichnungen, Einheiten, Bereiche, Auswahlwerte und Sichtbarkeit; OK ist ein Rückgängig-Schritt.</translation>
+    </message>
+    <message>
+        <source>Parameters: %1</source>
+        <translation>Parameter: %1</translation>
+    </message>
+    <message>
+        <source>The behaviour reads no parameters.</source>
+        <translation>Das Verhalten liest keine Parameter.</translation>
+    </message>
+    <message>
+        <source>Keys the behaviour reads: %1</source>
+        <translation>Vom Verhalten gelesene Schlüssel: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolPinTool</name>
+    <message>
+        <source>Pin: click %1 grid points, the pins are added together (%2 so far); Esc cancels</source>
+        <translation>Anschluss: %1 Rasterpunkte anklicken, die Anschlüsse werden zusammen hinzugefügt (bisher %2); Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Pin: click a grid point to add a pin; Esc or right-click returns to Select</source>
+        <translation>Anschluss: einen Rasterpunkt anklicken fügt einen Anschluss hinzu; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolRulesPage</name>
+    <message>
+        <source>Visible</source>
+        <translation>Sichtbar</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Deckkraft</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Linienfarbe</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Füllung</translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation>Versatz</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Drehung</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Skalierung</translation>
+    </message>
+    <message>
+        <source>Glow</source>
+        <translation>Leuchten</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation>Strichversatz</translation>
+    </message>
+    <message>
+        <source>line</source>
+        <translation>Linie</translation>
+    </message>
+    <message>
+        <source>polyline</source>
+        <translation>Polylinie</translation>
+    </message>
+    <message>
+        <source>rectangle</source>
+        <translation>Rechteck</translation>
+    </message>
+    <message>
+        <source>circle</source>
+        <translation>Kreis</translation>
+    </message>
+    <message>
+        <source>arc</source>
+        <translation>Bogen</translation>
+    </message>
+    <message>
+        <source>text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>group</source>
+        <translation>Gruppe</translation>
+    </message>
+    <message>
+        <source>image</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <source>shape</source>
+        <translation>Form</translation>
+    </message>
+    <message>
+        <source>(no states)</source>
+        <translation>(keine Zustände)</translation>
+    </message>
+    <message>
+        <source> per second</source>
+        <translation> pro Sekunde</translation>
+    </message>
+    <message>
+        <source>Unknown rule (kept as it is)</source>
+        <translation>Unbekannte Regel (bleibt unverändert)</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>keine</translation>
+    </message>
+    <message>
+        <source>Add Rule</source>
+        <translation>Regel hinzufügen</translation>
+    </message>
+    <message>
+        <source>Adds a state rule to the selected shape: its fill turns lamp-coloured while the first signal is on.</source>
+        <translation>Fügt der gewählten Form eine Zustandsregel hinzu: ihre Füllung wird lampenfarben, solange das erste Signal an ist.</translation>
+    </message>
+    <message>
+        <source>Remove Rule</source>
+        <translation>Regel entfernen</translation>
+    </message>
+    <message>
+        <source>Rule</source>
+        <translation>Regel</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Zustand</translation>
+    </message>
+    <message>
+        <source>Proportional</source>
+        <translation>Proportional</translation>
+    </message>
+    <message>
+        <source>Rate</source>
+        <translation>Rate</translation>
+    </message>
+    <message>
+        <source>State: the first matching state sets the value. Proportional: base + factor * signal. Rate: changes by factor * signal per second.</source>
+        <translation>Zustand: der erste passende Zustand setzt den Wert. Proportional: Basis + Faktor * Signal. Rate: ändert sich um Faktor * Signal pro Sekunde.</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Art</translation>
+    </message>
+    <message>
+        <source>Property</source>
+        <translation>Eigenschaft</translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation>Signal</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Prüfung</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Vergleich</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation>Wert</translation>
+    </message>
+    <message>
+        <source>Add State</source>
+        <translation>Zustand hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove State</source>
+        <translation>Zustand entfernen</translation>
+    </message>
+    <message>
+        <source>Base</source>
+        <translation>Basis</translation>
+    </message>
+    <message>
+        <source>Factor</source>
+        <translation>Faktor</translation>
+    </message>
+    <message>
+        <source>As entering</source>
+        <translation>Wie beim Eintreten</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Linear</translation>
+    </message>
+    <message>
+        <source>Ease in-out</source>
+        <translation>Weich ein und aus</translation>
+    </message>
+    <message>
+        <source>Transition</source>
+        <translation>Übergang</translation>
+    </message>
+    <message>
+        <source>Leaving</source>
+        <translation>Verlassen</translation>
+    </message>
+    <message>
+        <source>Easing</source>
+        <translation>Verlauf</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>The symbol with its rules, driven by the signal values below; no simulation needed.</source>
+        <translation>Das Symbol mit seinen Regeln, getrieben von den Signalwerten unten; keine Simulation nötig.</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Neu starten</translation>
+    </message>
+    <message>
+        <source>Starts the preview&apos;s time over.</source>
+        <translation>Startet die Zeit der Vorschau von vorn.</translation>
+    </message>
+    <message>
+        <source>Shown</source>
+        <translation>Sichtbar</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Verborgen</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>x; y in grid units</source>
+        <translation>x; y in Rastereinheiten</translation>
+    </message>
+    <message>
+        <source>A number</source>
+        <translation>Eine Zahl</translation>
+    </message>
+    <message>
+        <source>A block&apos;s symbol is static: animation rules for blocks come in a later version.</source>
+        <translation>Das Symbol eines Blocks ist statisch: Animationsregeln für Blöcke folgen in einer späteren Version.</translation>
+    </message>
+    <message>
+        <source>Select one shape or group to edit its animation rules.</source>
+        <translation>Wählen Sie eine Form oder Gruppe, um ihre Animationsregeln zu bearbeiten.</translation>
+    </message>
+    <message>
+        <source>Rules of the selected %1</source>
+        <translation>Regeln der gewählten Form: %1</translation>
+    </message>
+    <message>
+        <source>is on</source>
+        <translation>ist an</translation>
+    </message>
+    <message>
+        <source>is off</source>
+        <translation>ist aus</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolSelectTool</name>
+    <message>
+        <source>Select: click or drag a box; drag to move, drag a corner to resize; double-click a text to edit it; Delete removes</source>
+        <translation>Auswählen: klicken oder einen Rahmen ziehen; ziehen verschiebt, eine Ecke ziehen ändert die Größe; Doppelklick auf einen Text bearbeitet ihn; Entf löscht</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::SymbolTextFieldTool</name>
+    <message>
+        <source>Text field: click and type a template such as {tag}, Enter adds it; Esc or right-click returns to Select</source>
+        <translation>Textfeld: klicken und eine Vorlage wie {tag} eingeben, Enter fügt es ein; Esc oder Rechtsklick kehrt zu Auswahl zurück</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateFromLibraryDialog</name>
     <message>
         <source>Update from Library</source>
@@ -1929,8 +4091,8 @@
 <context>
     <name>CircuitSimulator::WireTool</name>
     <message>
-        <source>Wire from %1, %2: click a pin or wire to end it there, elsewhere to place a corner; click the same point, right-click or Esc to finish</source>
-        <translation>Leitung ab %1, %2: Klick auf einen Anschluss oder eine Leitung beendet sie dort, anderswo setzt er eine Ecke; erneuter Klick auf denselben Punkt, Rechtsklick oder Esc beendet</translation>
+        <source>Wire from %1, %2: click to add a corner; a click on a pin, wire or label ends it; double-click or right-click finishes, Esc discards, / switches the corner</source>
+        <translation>Leitung ab %1, %2: Klick setzt eine Ecke; ein Klick auf einen Anschluss, eine Leitung oder einen Netznamen beendet sie; Doppelklick oder Rechtsklick beendet, Esc verwirft, / wechselt die Ecke</translation>
     </message>
     <message>
         <source>Wire: click to start; right-click or Esc returns to Select</source>
@@ -1956,8 +4118,8 @@
         <translation>Wiederholen</translation>
     </message>
     <message>
-        <source>Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project&apos;s (recovery of an autosave).</source>
-        <translation>Öffnet eine Projektdatei oder Ressource; der Hauptblock wird aktuell. Mit `untitled` erhält das Projekt keine Datei (Speichern fragt nach einer); mit `file` wird diese Datei die des Projekts (Wiederherstellung einer automatischen Speicherung).</translation>
+        <source>Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project&apos;s (recovery of an autosave). A file of an older format is converted in memory; `older` decides whether it is saved at once.</source>
+        <translation>Öffnet eine Projektdatei oder Ressource; der Hauptblock wird aktuell. Mit `untitled` erhält das Projekt keine Datei (Speichern fragt nach einer); mit `file` wird diese Datei die des Projekts (Wiederherstellung einer automatischen Speicherung). Eine Datei in einem älteren Format wird im Speicher umgewandelt; `older` entscheidet, ob sie sofort gespeichert wird.</translation>
     </message>
     <message>
         <source>Open</source>
@@ -2012,24 +4174,12 @@
         <translation>Bauteil platzieren</translation>
     </message>
     <message>
-        <source>Moves instances and wires by a grid offset; attached wire ends follow.</source>
-        <translation>Verschiebt Instanzen und Leitungen um einen Rasterversatz; angeschlossene Leitungsenden folgen.</translation>
-    </message>
-    <message>
         <source>Move</source>
         <translation>Verschieben</translation>
     </message>
     <message>
-        <source>Rotates instances and wires clockwise by quarter turns; attached wire ends follow.</source>
-        <translation>Dreht Instanzen und Leitungen in Vierteldrehungen im Uhrzeigersinn; angeschlossene Leitungsenden folgen.</translation>
-    </message>
-    <message>
         <source>Rotate</source>
         <translation>Drehen</translation>
-    </message>
-    <message>
-        <source>Mirrors instances and wires left to right; attached wire ends follow.</source>
-        <translation>Spiegelt Instanzen und Leitungen horizontal; angeschlossene Leitungsenden folgen.</translation>
     </message>
     <message>
         <source>Mirror</source>
@@ -2042,10 +4192,6 @@
     <message>
         <source>Add Wire</source>
         <translation>Leitung hinzufügen</translation>
-    </message>
-    <message>
-        <source>Deletes sheets, instances, wires or devices.</source>
-        <translation>Löscht Blätter, Instanzen, Leitungen oder Betriebsmittel.</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -2068,6 +4214,14 @@
         <translation>Zuordnung aufheben</translation>
     </message>
     <message>
+        <source>Unlinks the separate contacts linked to a pushbutton or switch.</source>
+        <translation>Löst die mit einem Taster oder Schalter verknüpften einzelnen Kontakte.</translation>
+    </message>
+    <message>
+        <source>Unlink Contacts</source>
+        <translation>Kontakte lösen</translation>
+    </message>
+    <message>
         <source>Renames a device.</source>
         <translation>Benennt ein Betriebsmittel um.</translation>
     </message>
@@ -2076,12 +4230,28 @@
         <translation>Betriebsmittel umbenennen</translation>
     </message>
     <message>
+        <source>Moves terminals to the terminal strip of a tag in one step; each gets the next number of that strip.</source>
+        <translation>Verschiebt Klemmen in einem Schritt auf die Klemmleiste eines BMK; jede erhält die nächste Nummer dieser Leiste.</translation>
+    </message>
+    <message>
+        <source>Set Terminal Strip</source>
+        <translation>Klemmleiste festlegen</translation>
+    </message>
+    <message>
         <source>Sets an editable parameter of instances in one step; without value it returns to the default.</source>
         <translation>Setzt einen bearbeitbaren Parameter von Instanzen in einem Schritt; ohne Wert gilt wieder der Standardwert.</translation>
     </message>
     <message>
         <source>Set Parameter</source>
         <translation>Parameter setzen</translation>
+    </message>
+    <message>
+        <source>Sets the number of contacts of pushbuttons and switches in one step; a wired contact that would go refuses it.</source>
+        <translation>Setzt die Anzahl Kontakte von Tastern und Schaltern in einem Schritt; ein verdrahteter Kontakt, der wegfallen würde, verhindert es.</translation>
+    </message>
+    <message>
+        <source>Set Contacts</source>
+        <translation>Kontakte setzen</translation>
     </message>
     <message>
         <source>Replaces an action&apos;s binding of instances in one step; without binding it returns to the default.</source>
@@ -2100,16 +4270,8 @@
         <translation>Anschlussbezeichnung setzen</translation>
     </message>
     <message>
-        <source>Copies instances and wires with their devices and definitions; returns the fragment (JSON text).</source>
-        <translation>Kopiert Instanzen und Leitungen mit ihren Betriebsmitteln und Definitionen; gibt das Fragment zurück (JSON-Text).</translation>
-    </message>
-    <message>
         <source>Copy</source>
         <translation>Kopieren</translation>
-    </message>
-    <message>
-        <source>Copies instances and wires, then deletes them; returns the fragment (JSON text).</source>
-        <translation>Kopiert Instanzen und Leitungen und löscht sie danach; gibt das Fragment zurück (JSON-Text).</translation>
     </message>
     <message>
         <source>Cut</source>
@@ -2124,20 +4286,52 @@
         <translation>Einfügen</translation>
     </message>
     <message>
-        <source>Duplicates instances and wires 2 grid right and down; the copies become the selection.</source>
-        <translation>Dupliziert Instanzen und Leitungen um 2 Raster nach rechts unten; die Kopien werden ausgewählt.</translation>
-    </message>
-    <message>
         <source>Duplicate</source>
         <translation>Duplizieren</translation>
     </message>
     <message>
-        <source>Sets the project&apos;s title and author; arguments not given stay.</source>
-        <translation>Setzt Titel und Autor des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
+        <source>Sets the project&apos;s title, author and title-block fields; arguments not given stay.</source>
+        <translation>Setzt Titel, Autor und Schriftfeld-Felder des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Checks the current block, or the whole project: ERC findings and compile errors, one line each.</source>
+        <translation>Prüft den aktuellen Block oder das ganze Projekt: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
+    </message>
+    <message>
+        <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
+        <translation>ID des Projekts, das ältere Format, aus dem es geöffnet wurde (0 = aktuell), Eigenschaften und Einstellungen.</translation>
     </message>
     <message>
         <source>Project Properties</source>
         <translation>Projekteigenschaften</translation>
+    </message>
+    <message>
+        <source>Moves instances, wires, labels and graphics by a grid offset; attached wire ends follow.</source>
+        <translation>Verschiebt Instanzen, Leitungen, Netznamen und Grafiken um einen Rasterversatz; angeschlossene Leitungsenden folgen.</translation>
+    </message>
+    <message>
+        <source>Rotates instances, wires, labels and graphics clockwise by quarter turns; attached wire ends follow.</source>
+        <translation>Dreht Instanzen, Leitungen, Netznamen und Grafiken in Vierteldrehungen im Uhrzeigersinn; angeschlossene Leitungsenden folgen.</translation>
+    </message>
+    <message>
+        <source>Mirrors instances, wires, labels and graphics left to right; attached wire ends follow.</source>
+        <translation>Spiegelt Instanzen, Leitungen, Netznamen und Grafiken horizontal; angeschlossene Leitungsenden folgen.</translation>
+    </message>
+    <message>
+        <source>Deletes sheets, instances, wires, labels, graphics or devices.</source>
+        <translation>Löscht Blätter, Instanzen, Leitungen, Netznamen, Grafiken oder Betriebsmittel.</translation>
+    </message>
+    <message>
+        <source>Copies instances, wires, labels and graphics with their devices, definitions and images; returns the fragment (JSON text).</source>
+        <translation>Kopiert Instanzen, Leitungen, Netznamen und Grafiken mit ihren Betriebsmitteln, Definitionen und Bildern; gibt das Fragment zurück (JSON-Text).</translation>
+    </message>
+    <message>
+        <source>Copies instances, wires, labels and graphics, then deletes them; returns the fragment (JSON text).</source>
+        <translation>Kopiert Instanzen, Leitungen, Netznamen und Grafiken und löscht sie danach; gibt das Fragment zurück (JSON-Text).</translation>
+    </message>
+    <message>
+        <source>Duplicates instances, wires, labels and graphics 2 grid right and down; the copies become the selection.</source>
+        <translation>Dupliziert Instanzen, Leitungen, Netznamen und Grafiken um 2 Raster nach rechts unten; die Kopien werden ausgewählt.</translation>
     </message>
     <message>
         <source>Sets project settings (A16); arguments not given stay.</source>
@@ -2146,10 +4340,6 @@
     <message>
         <source>Project Settings</source>
         <translation>Projekteinstellungen</translation>
-    </message>
-    <message>
-        <source>Checks the current block: ERC findings and compile errors, one line each.</source>
-        <translation>Prüft den aktuellen Block: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
     </message>
     <message>
         <source>Check Circuit</source>
@@ -2226,10 +4416,6 @@
     <message>
         <source>List Parts</source>
         <translation>Bauteile auflisten</translation>
-    </message>
-    <message>
-        <source>The project&apos;s id, properties (title, author, modified) and settings.</source>
-        <translation>ID, Eigenschaften (Titel, Autor, Änderungsdatum) und Einstellungen des Projekts.</translation>
     </message>
     <message>
         <source>Project Information</source>
@@ -2332,6 +4518,14 @@
         <translation>Teilen</translation>
     </message>
     <message>
+        <source>Opens the current sheet in a second view below the current one.</source>
+        <translation>Öffnet das aktuelle Blatt in einer zweiten Ansicht unter der aktuellen.</translation>
+    </message>
+    <message>
+        <source>Split Down</source>
+        <translation>Unten teilen</translation>
+    </message>
+    <message>
         <source>Closes the current sheet tab; the last one stays.</source>
         <translation>Schließt den aktuellen Blatt-Reiter; der letzte bleibt.</translation>
     </message>
@@ -2340,12 +4534,40 @@
         <translation>Reiter schließen</translation>
     </message>
     <message>
-        <source>Moves the focus to the next pane: ribbon, Library, sheet, Properties, Messages.</source>
-        <translation>Setzt den Fokus in den nächsten Bereich: Menüband, Bibliothek, Blatt, Eigenschaften, Meldungen.</translation>
+        <source>Moves the focus to the next pane: ribbon, Component Browser, sheet, Properties, Messages.</source>
+        <translation>Setzt den Fokus in den nächsten Bereich: Menüband, Bauteilbrowser, Blatt, Eigenschaften, Meldungen.</translation>
+    </message>
+    <message>
+        <source>Component Browser</source>
+        <translation>Bauteilbrowser</translation>
+    </message>
+    <message>
+        <source>Shows or hides the component browser; without `visible` it toggles.</source>
+        <translation>Blendet den Bauteilbrowser ein oder aus; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Shows the component browser and focuses its filter field.</source>
+        <translation>Zeigt den Bauteilbrowser und setzt den Fokus in sein Filterfeld.</translation>
     </message>
     <message>
         <source>Next Pane</source>
         <translation>Nächster Bereich</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Seiten</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Pages panel, the list of the document&apos;s pages; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt das Seiten-Panel, die Liste der Seiten des Dokuments; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
+        <translation>Öffnet den Block einer Blockinstanz in einem eigenen Tab oder zeigt den Tab, der diesen Block bereits zeigt.</translation>
+    </message>
+    <message>
+        <source>Open in New Tab</source>
+        <translation>In einem neuen Tab öffnen</translation>
     </message>
     <message>
         <source>Moves the focus to the previous pane.</source>
@@ -2386,14 +4608,6 @@
     <message>
         <source>Move Down</source>
         <translation>Nach unten verschieben</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Bibliothek</translation>
-    </message>
-    <message>
-        <source>Shows or hides the Library panel; without `visible` it toggles.</source>
-        <translation>Blendet den Bereich Bibliothek ein oder aus; ohne `visible` wird umgeschaltet.</translation>
     </message>
     <message>
         <source>Properties</source>
@@ -2440,6 +4654,14 @@
         <translation>Zuordnen</translation>
     </message>
     <message>
+        <source>Links separate contacts to a pushbutton or switch: click each contact.</source>
+        <translation>Verknüpft einzelne Kontakte mit einem Taster oder Schalter: jeden Kontakt anklicken.</translation>
+    </message>
+    <message>
+        <source>Link Contacts...</source>
+        <translation>Kontakte verknüpfen...</translation>
+    </message>
+    <message>
         <source>Opens the application settings: general, appearance, language and shortcuts.</source>
         <translation>Öffnet die Anwendungseinstellungen: Allgemein, Darstellung, Sprache und Tastenkürzel.</translation>
     </message>
@@ -2460,10 +4682,6 @@
         <translation>Bauteil einfügen</translation>
     </message>
     <message>
-        <source>Shows the Library panel and focuses its search field.</source>
-        <translation>Zeigt den Bereich Bibliothek und setzt den Fokus in sein Suchfeld.</translation>
-    </message>
-    <message>
         <source>Search Parts</source>
         <translation>Bauteile suchen</translation>
     </message>
@@ -2482,6 +4700,38 @@
     <message>
         <source>About</source>
         <translation>Über</translation>
+    </message>
+    <message>
+        <source>Previous Page</source>
+        <translation>Vorherige Seite</translation>
+    </message>
+    <message>
+        <source>Shows the page before the shown one in the document: a sheet, or a page of the BOM or wire list.</source>
+        <translation>Zeigt die Seite vor der angezeigten im Dokument: ein Blatt oder eine Seite der Stückliste oder Verbindungsliste.</translation>
+    </message>
+    <message>
+        <source>Next Page</source>
+        <translation>Nächste Seite</translation>
+    </message>
+    <message>
+        <source>Shows the page after the shown one in the document: a sheet, or a page of the BOM or wire list.</source>
+        <translation>Zeigt die Seite nach der angezeigten im Dokument: ein Blatt oder eine Seite der Stückliste oder Verbindungsliste.</translation>
+    </message>
+    <message>
+        <source>First Page</source>
+        <translation>Erste Seite</translation>
+    </message>
+    <message>
+        <source>Shows the first page of the document.</source>
+        <translation>Zeigt die erste Seite des Dokuments.</translation>
+    </message>
+    <message>
+        <source>Last Page</source>
+        <translation>Letzte Seite</translation>
+    </message>
+    <message>
+        <source>Shows the last page of the document.</source>
+        <translation>Zeigt die letzte Seite des Dokuments.</translation>
     </message>
     <message>
         <source>Shows or hides the current-flow dots while simulating</source>
@@ -2506,6 +4756,10 @@
     <message>
         <source>Up One Level</source>
         <translation>Eine Ebene nach oben</translation>
+    </message>
+    <message>
+        <source>Down One Level</source>
+        <translation>Eine Ebene nach unten</translation>
     </message>
     <message>
         <source>Goes back to the view&apos;s previous location.</source>
@@ -2580,8 +4834,8 @@
         <translation>Definition löschen</translation>
     </message>
     <message>
-        <source>Sheets of a block (default: the current one): id, name.</source>
-        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name.</translation>
+        <source>Sheets of a block (default: the current one): id, name, format, function, location, fields.</source>
+        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name, Format, Funktion, Ort, Felder.</translation>
     </message>
     <message>
         <source>List Sheets</source>
@@ -2609,7 +4863,7 @@
     </message>
     <message>
         <source>Block Appearance</source>
-        <translation>Blockaussehen</translation>
+        <translation>Blockdarstellung</translation>
     </message>
     <message>
         <source>Embeds an image file in a block and shows it on the body; the image it replaces is removed. Returns the resource id.</source>
@@ -2620,8 +4874,8 @@
         <translation>Blockbild</translation>
     </message>
     <message>
-        <source>Moves the selected instances and wires into a new block and places it there; each cut net becomes a port.</source>
-        <translation>Verschiebt die gewählten Instanzen und Leitungen in einen neuen Block und platziert ihn an ihrer Stelle; jedes durchtrennte Netz wird ein Port.</translation>
+        <source>Moves the selected instances, wires, labels and graphics into a new block and places it there; each cut net becomes a port.</source>
+        <translation>Verschiebt die gewählten Instanzen, Leitungen, Netznamen und Grafiken in einen neuen Block und platziert ihn an ihrer Stelle; jedes durchtrennte Netz wird ein Port.</translation>
     </message>
     <message>
         <source>Create Block from Selection</source>
@@ -2768,12 +5022,512 @@
         <translation>Leitungsecke verschieben</translation>
     </message>
     <message>
-        <source>Finds text in tags, notations, definition names and sheet names of all blocks, ignoring case.</source>
-        <translation>Sucht Text in Kennzeichen, Notationen, Definitions- und Blattnamen aller Blöcke, ohne Groß- und Kleinschreibung zu unterscheiden.</translation>
+        <source>Selects the whole net of a wire on its sheet: every wire segment of it.</source>
+        <translation>Wählt das ganze Netz einer Leitung auf ihrem Blatt aus: alle seine Leitungsabschnitte.</translation>
+    </message>
+    <message>
+        <source>Select Net</source>
+        <translation>Netz auswählen</translation>
+    </message>
+    <message>
+        <source>Finds text in tags, notations, definition names, sheet names, labels and text graphics of all blocks, ignoring case.</source>
+        <translation>Sucht Text in BMK, Notationen, Definitions- und Blattnamen, Netznamen und Textgrafiken aller Blöcke, ohne Groß- und Kleinschreibung zu unterscheiden.</translation>
     </message>
     <message>
         <source>Find Text</source>
         <translation>Text suchen</translation>
+    </message>
+    <message>
+        <source>Replaces text in device tags, labels and text graphics of all editable blocks in one step.</source>
+        <translation>Ersetzt Text in Betriebsmittelkennzeichen (BMK), Netznamen und Textgrafiken aller bearbeitbaren Blöcke in einem Schritt.</translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation>Text ersetzen</translation>
+    </message>
+    <message>
+        <source>Goes down one level: into the selected block instance, else the block instance under the mouse, else back into the block the view last came up from.</source>
+        <translation>Geht eine Ebene nach unten: in die gewählte Blockinstanz, sonst in die Blockinstanz unter der Maus, sonst zurück in den Block, aus dem die Ansicht zuletzt nach oben kam.</translation>
+    </message>
+    <message>
+        <source>Sets the article data of a device (manufacturer, order number, description, contact counts); arguments not given stay.</source>
+        <translation>Setzt die Artikeldaten eines Betriebsmittels (Hersteller, Bestellnummer, Beschreibung, Kontaktanzahl); nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Article Data</source>
+        <translation>Artikeldaten setzen</translation>
+    </message>
+    <message>
+        <source>Sets the function (=) and location (+) aspects of a device; empty takes the sheet&apos;s; arguments not given stay.</source>
+        <translation>Setzt Funktions- (=) und Ortskennzeichen (+) eines Betriebsmittels; leer übernimmt die des Blatts; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Device Aspects</source>
+        <translation>Kennzeichen des Betriebsmittels setzen</translation>
+    </message>
+    <message>
+        <source>Renumbers the device tags of a sheet or of the whole block in reading order (sheet, column, row), per letter code, in one step.</source>
+        <translation>Nummeriert die Betriebsmittelkennzeichen (BMK) eines Blatts oder des ganzen Blocks in Leserichtung (Blatt, Spalte, Zeile) je Kennbuchstabe in einem Schritt neu.</translation>
+    </message>
+    <message>
+        <source>Renumber Devices</source>
+        <translation>Betriebsmittel neu nummerieren</translation>
+    </message>
+    <message>
+        <source>Shows the bus types in the Project panel; opens the dialog for a new one when the project has none.</source>
+        <translation>Zeigt die Bustypen im Bereich Projekt; hat das Projekt keine, öffnet sich der Dialog für einen neuen.</translation>
+    </message>
+    <message>
+        <source>Bus Types</source>
+        <translation>Bustypen</translation>
+    </message>
+    <message>
+        <source>Sets the paper format of a sheet: none, or A0 to A4 portrait or landscape with frame and title block.</source>
+        <translation>Setzt das Blattformat eines Blatts: keines oder A0 bis A4 hoch oder quer mit Rahmen und Schriftfeld.</translation>
+    </message>
+    <message>
+        <source>Set Sheet Format</source>
+        <translation>Blattformat setzen</translation>
+    </message>
+    <message>
+        <source>Sets the function (=) and location (+) aspects and the custom title-block fields of a sheet; arguments not given stay.</source>
+        <translation>Setzt Funktions- (=) und Ortskennzeichen (+) sowie die eigenen Schriftfeld-Felder eines Blatts; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Sheet Fields</source>
+        <translation>Blattfelder setzen</translation>
+    </message>
+    <message>
+        <source>Places a net label, page reference or potential; labels of the same name connect their nets across the block&apos;s sheets.</source>
+        <translation>Platziert einen Netznamen, Unterbrechungspunkt oder ein Potenzial; gleichnamige verbinden ihre Netze über die Blätter des Blocks hinweg.</translation>
+    </message>
+    <message>
+        <source>Place Label</source>
+        <translation>Netzname platzieren</translation>
+    </message>
+    <message>
+        <source>Renames a label: it leaves the nets of its old name and joins those of the new one.</source>
+        <translation>Benennt einen Netznamen um: er verlässt die Netze des alten Namens und verbindet sich mit denen des neuen.</translation>
+    </message>
+    <message>
+        <source>Rename Label</source>
+        <translation>Netzname umbenennen</translation>
+    </message>
+    <message>
+        <source>Draws a line, rectangle, circle, arc, text or image on the sheet; it has no electrical meaning.</source>
+        <translation>Zeichnet eine Linie, ein Rechteck, einen Kreis, einen Bogen, einen Text oder ein Bild auf das Blatt; ohne elektrische Bedeutung.</translation>
+    </message>
+    <message>
+        <source>Add Graphic</source>
+        <translation>Grafik hinzufügen</translation>
+    </message>
+    <message>
+        <source>Replaces the drawing of a sheet graphic; an image nothing shows any more is removed.</source>
+        <translation>Ersetzt die Zeichnung einer Blattgrafik; ein Bild, das nichts mehr zeigt, wird entfernt.</translation>
+    </message>
+    <message>
+        <source>Change Graphic</source>
+        <translation>Grafik ändern</translation>
+    </message>
+    <message>
+        <source>Brings sheet graphics to the front or sends them to the back, or one step forward or backward.</source>
+        <translation>Bringt Blattgrafiken ganz nach vorne oder ganz nach hinten oder eine Ebene nach vorne oder hinten.</translation>
+    </message>
+    <message>
+        <source>Graphic Order</source>
+        <translation>Grafikreihenfolge</translation>
+    </message>
+    <message>
+        <source>The bill of materials of the project: quantity, device tags, part, manufacturer, order number, description.</source>
+        <translation>Die Stückliste des Projekts: Menge, Betriebsmittelkennzeichen (BMK), Bauteil, Hersteller, Bestellnummer, Beschreibung.</translation>
+    </message>
+    <message>
+        <source>Bill of Materials</source>
+        <translation>Stückliste</translation>
+    </message>
+    <message>
+        <source>The wire list of the project: per block, each connection from pin to pin with its net name and locations.</source>
+        <translation>Die Verbindungsliste des Projekts: je Block jede Verbindung von Anschluss zu Anschluss mit Netzname und Orten.</translation>
+    </message>
+    <message>
+        <source>Wire List</source>
+        <translation>Verbindungsliste</translation>
+    </message>
+    <message>
+        <source>Writes the bill of materials or the wire list as a CSV or Excel file; the format comes from the file extension.</source>
+        <translation>Schreibt die Stückliste oder die Verbindungsliste als CSV- oder Excel-Datei; das Format ergibt sich aus der Dateiendung.</translation>
+    </message>
+    <message>
+        <source>Export Report</source>
+        <translation>Bericht exportieren</translation>
+    </message>
+    <message>
+        <source>Fits the paper of the current sheet into the view: frame, zones and title block.</source>
+        <translation>Passt das Papier des aktuellen Blatts in die Ansicht ein: Rahmen, Zonen und Schriftfeld.</translation>
+    </message>
+    <message>
+        <source>Fit Page</source>
+        <translation>Seite einpassen</translation>
+    </message>
+    <message>
+        <source>Creates a new part from a behaviour or as a copy of a part; it is listed under This project.</source>
+        <translation>Legt ein neues Bauteil aus einem Verhalten oder als Kopie eines Bauteils an; es erscheint unter Dieses Projekt.</translation>
+    </message>
+    <message>
+        <source>New Part</source>
+        <translation>Neues Bauteil</translation>
+    </message>
+    <message>
+        <source>Replaces the symbol of a part or block for one standard; without a symbol it removes it.</source>
+        <translation>Ersetzt das Symbol eines Bauteils oder Blocks für eine Norm; ohne Symbol wird es entfernt.</translation>
+    </message>
+    <message>
+        <source>Set Symbol</source>
+        <translation>Symbol festlegen</translation>
+    </message>
+    <message>
+        <source>Replaces the pins of a part; pins keep their ids and wires on moved pins follow.</source>
+        <translation>Ersetzt die Anschlüsse eines Bauteils; Anschlüsse behalten ihre IDs, Leitungen an verschobenen Anschlüssen folgen.</translation>
+    </message>
+    <message>
+        <source>Set Pins</source>
+        <translation>Anschlüsse festlegen</translation>
+    </message>
+    <message>
+        <source>Declares, edits, reorders and removes the parameters of a part or block in one step.</source>
+        <translation>Deklariert, ändert, ordnet und entfernt die Parameter eines Bauteils oder Blocks in einem Schritt.</translation>
+    </message>
+    <message>
+        <source>Definition Parameters</source>
+        <translation>Definitionsparameter</translation>
+    </message>
+    <message>
+        <source>Replaces the actions of a part: labels, default bindings, required flags and exposure.</source>
+        <translation>Ersetzt die Aktionen eines Bauteils: Beschriftungen, Standardzuordnungen, Pflichtangaben und Sichtbarkeit.</translation>
+    </message>
+    <message>
+        <source>Part Actions</source>
+        <translation>Bauteilaktionen</translation>
+    </message>
+    <message>
+        <source>Changes the name, description, category, tag letter or drive of a definition.</source>
+        <translation>Ändert Name, Beschreibung, Kategorie, Kennbuchstaben oder Ansteuerung einer Definition.</translation>
+    </message>
+    <message>
+        <source>Definition Info</source>
+        <translation>Definitionsangaben</translation>
+    </message>
+    <message>
+        <source>Lists the behaviours a part can be built on: pin rule, parameters, actions and signals.</source>
+        <translation>Listet die Verhalten, auf denen ein Bauteil aufbauen kann: Anschlussregel, Parameter, Aktionen und Signale.</translation>
+    </message>
+    <message>
+        <source>List Behaviours</source>
+        <translation>Verhalten auflisten</translation>
+    </message>
+    <message>
+        <source>Cross-references of a block (default: the current one): per device its coils and its contact mirror (sheet.column and terminals), and the partners of every page reference.</source>
+        <translation>Querverweise eines Blocks (Standard: der aktuelle): je Betriebsmittel seine Spulen und sein Kontaktspiegel (Blatt.Spalte und Anschlüsse) sowie die Partner jedes Unterbrechungspunkts.</translation>
+    </message>
+    <message>
+        <source>Cross-References</source>
+        <translation>Querverweise</translation>
+    </message>
+    <message>
+        <source>Places net labels: click a wire end or pin and type the name; labels of the same name connect across the block&apos;s sheets.</source>
+        <translation>Platziert Netznamen: ein Leitungsende oder einen Anschluss anklicken und den Namen eingeben; gleichnamige Netznamen verbinden über die Blätter des Blocks.</translation>
+    </message>
+    <message>
+        <source>Net Label</source>
+        <translation>Netzname</translation>
+    </message>
+    <message>
+        <source>Places page references: click a wire end or pin and type the name; the references of the same name connect, also on other sheets.</source>
+        <translation>Platziert Unterbrechungspunkte: ein Leitungsende oder einen Anschluss anklicken und den Namen eingeben; gleichnamige Unterbrechungspunkte verbinden, auch auf anderen Blättern.</translation>
+    </message>
+    <message>
+        <source>Page Reference</source>
+        <translation>Unterbrechungspunkt</translation>
+    </message>
+    <message>
+        <source>Places potentials (PE, N, L1 to L3, ...): click a wire end or pin and type the name; they connect across all blocks.</source>
+        <translation>Platziert Potenziale (PE, N, L1 bis L3, ...): ein Leitungsende oder einen Anschluss anklicken und den Namen eingeben; sie verbinden über alle Blöcke.</translation>
+    </message>
+    <message>
+        <source>Potential</source>
+        <translation>Potenzial</translation>
+    </message>
+    <message>
+        <source>Draws lines on the sheet: drag, or click the start and the end.</source>
+        <translation>Zeichnet Linien auf das Blatt: ziehen oder Anfang und Ende anklicken.</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Linie</translation>
+    </message>
+    <message>
+        <source>Draws polylines on the sheet: click the corners, double-click to finish, click the first corner to close.</source>
+        <translation>Zeichnet Polylinien auf das Blatt: Ecken anklicken, Doppelklick beendet, ein Klick auf die erste Ecke schließt.</translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation>Polylinie</translation>
+    </message>
+    <message>
+        <source>Draws rectangles on the sheet: drag, or click two opposite corners.</source>
+        <translation>Zeichnet Rechtecke auf das Blatt: ziehen oder zwei gegenüberliegende Ecken anklicken.</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Rechteck</translation>
+    </message>
+    <message>
+        <source>Draws circles on the sheet: drag from the centre, or click the centre and a point on the circle.</source>
+        <translation>Zeichnet Kreise auf das Blatt: vom Mittelpunkt aus ziehen oder Mittelpunkt und einen Punkt auf dem Kreis anklicken.</translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation>Kreis</translation>
+    </message>
+    <message>
+        <source>Draws arcs on the sheet: click the centre, the start and the end (clockwise).</source>
+        <translation>Zeichnet Bögen auf das Blatt: Mittelpunkt, Anfang und Ende anklicken (im Uhrzeigersinn).</translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation>Bogen</translation>
+    </message>
+    <message>
+        <source>Writes texts on the sheet: click and type, Enter adds the text.</source>
+        <translation>Schreibt Texte auf das Blatt: klicken und tippen, Enter fügt den Text ein.</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Inserts an image file into the sheet: drag the box it fills, or click to place it; the image is stored in the project.</source>
+        <translation>Fügt eine Bilddatei in das Blatt ein: den Rahmen ziehen, den es füllt, oder klicken, um es zu platzieren; das Bild wird im Projekt gespeichert.</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <source>Opens the project properties: title, drawing number, company, customer, plant, location, author, checked by, revision and custom title-block fields; OK runs project.setProperties (one undo step).</source>
+        <translation>Öffnet die Projekteigenschaften: Titel, Zeichnungsnummer, Firma, Kunde, Anlage, Ort, Autor, Geprüft, Revision und eigene Schriftfeld-Felder; OK führt project.setProperties aus (ein Rückgängig-Schritt).</translation>
+    </message>
+    <message>
+        <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document, then the BOM and wire list pages, or the shown sheet.</source>
+        <translation>Schreibt die Blätter als PDF-Datei im Maßstab 1:1 auf Papier, mit Rahmen und Schriftfeld: alle Blätter des Dokuments, danach die Seiten der Stückliste und der Verbindungsliste, oder das angezeigte Blatt.</translation>
+    </message>
+    <message>
+        <source>Export PDF</source>
+        <translation>PDF exportieren</translation>
+    </message>
+    <message>
+        <source>Writes the shown sheet (or every sheet, one file each) as an SVG drawing on its paper.</source>
+        <translation>Schreibt das angezeigte Blatt (oder jedes Blatt, je eine Datei) als SVG-Zeichnung auf seinem Papier.</translation>
+    </message>
+    <message>
+        <source>Export SVG</source>
+        <translation>SVG exportieren</translation>
+    </message>
+    <message>
+        <source>Writes the shown sheet (or every sheet, one file each) as a PNG image of its paper.</source>
+        <translation>Schreibt das angezeigte Blatt (oder jedes Blatt, je eine Datei) als PNG-Bild seines Papiers.</translation>
+    </message>
+    <message>
+        <source>Export PNG</source>
+        <translation>PNG exportieren</translation>
+    </message>
+    <message>
+        <source>Moves or hides a text of a placed part, e.g. its cross-reference text (key xref); arguments not given stay.</source>
+        <translation>Verschiebt oder verbirgt einen Text eines platzierten Bauteils, z. B. seinen Querverweistext (Schlüssel xref); nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Text Placement</source>
+        <translation>Textposition setzen</translation>
+    </message>
+    <message>
+        <source>Changes the kind (net label, page reference, potential) or the rotation of a label; arguments not given stay.</source>
+        <translation>Ändert die Art (Netzname, Unterbrechungspunkt, Potenzial) oder die Drehung eines Netznamens; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Set Label</source>
+        <translation>Netzname ändern</translation>
+    </message>
+    <message>
+        <source>Selects, moves and resizes the shapes, text fields and pins of the symbol.</source>
+        <translation>Wählt die Formen, Textfelder und Anschlüsse des Symbols aus, verschiebt sie und ändert ihre Größe.</translation>
+    </message>
+    <message>
+        <source>Draws lines in the symbol: drag, or click the start and the end.</source>
+        <translation>Zeichnet Linien in das Symbol: ziehen oder Anfang und Ende anklicken.</translation>
+    </message>
+    <message>
+        <source>Draws polylines in the symbol: click the corners, double-click to finish, click the first corner to close.</source>
+        <translation>Zeichnet Polylinien in das Symbol: die Ecken anklicken, Doppelklick beendet, ein Klick auf die erste Ecke schließt.</translation>
+    </message>
+    <message>
+        <source>Draws rectangles in the symbol: drag, or click two opposite corners.</source>
+        <translation>Zeichnet Rechtecke in das Symbol: ziehen oder zwei gegenüberliegende Ecken anklicken.</translation>
+    </message>
+    <message>
+        <source>Draws circles in the symbol: drag from the centre, or click the centre and a point on the circle.</source>
+        <translation>Zeichnet Kreise in das Symbol: vom Mittelpunkt aus ziehen oder Mittelpunkt und einen Punkt auf dem Kreis anklicken.</translation>
+    </message>
+    <message>
+        <source>Draws arcs in the symbol: click the centre, the start and the end (clockwise).</source>
+        <translation>Zeichnet Bögen in das Symbol: Mittelpunkt, Anfang und Ende anklicken (im Uhrzeigersinn).</translation>
+    </message>
+    <message>
+        <source>Writes fixed texts in the symbol: click and type, Enter adds the text.</source>
+        <translation>Schreibt feste Texte in das Symbol: klicken und eingeben, Enter fügt den Text ein.</translation>
+    </message>
+    <message>
+        <source>Adds text fields to the symbol: click and type a template such as {tag}; each placed part fills it in.</source>
+        <translation>Fügt dem Symbol Textfelder hinzu: klicken und eine Vorlage wie {tag} eingeben; jedes platzierte Bauteil füllt sie aus.</translation>
+    </message>
+    <message>
+        <source>Text Field</source>
+        <translation>Textfeld</translation>
+    </message>
+    <message>
+        <source>Adds pins to the symbol: click grid points; where the behaviour needs pins in pairs, two clicks add a pair.</source>
+        <translation>Fügt dem Symbol Anschlüsse hinzu: Rasterpunkte anklicken; wo das Verhalten Anschlüsse paarweise braucht, fügen zwei Klicks ein Paar hinzu.</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Anschluss</translation>
+    </message>
+    <message>
+        <source>Draws the selected shapes of the symbol on top of the others.</source>
+        <translation>Zeichnet die ausgewählten Formen des Symbols über den anderen.</translation>
+    </message>
+    <message>
+        <source>Bring to Front</source>
+        <translation>In den Vordergrund</translation>
+    </message>
+    <message>
+        <source>Draws the selected shapes of the symbol below the others.</source>
+        <translation>Zeichnet die ausgewählten Formen des Symbols unter den anderen.</translation>
+    </message>
+    <message>
+        <source>Send to Back</source>
+        <translation>In den Hintergrund</translation>
+    </message>
+    <message>
+        <source>Moves the selected shapes of the symbol one step up in the drawing order.</source>
+        <translation>Rückt die ausgewählten Formen des Symbols in der Zeichenreihenfolge eine Ebene nach oben.</translation>
+    </message>
+    <message>
+        <source>Bring Forward</source>
+        <translation>Eine Ebene nach vorn</translation>
+    </message>
+    <message>
+        <source>Moves the selected shapes of the symbol one step down in the drawing order.</source>
+        <translation>Rückt die ausgewählten Formen des Symbols in der Zeichenreihenfolge eine Ebene nach unten.</translation>
+    </message>
+    <message>
+        <source>Send Backward</source>
+        <translation>Eine Ebene nach hinten</translation>
+    </message>
+    <message>
+        <source>Groups the selected shapes of the symbol; a group moves, scales and animates as one.</source>
+        <translation>Gruppiert die ausgewählten Formen des Symbols; eine Gruppe wird als Ganzes verschoben, skaliert und animiert.</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Gruppieren</translation>
+    </message>
+    <message>
+        <source>Splits the selected group of the symbol into its shapes (not a group with animation rules).</source>
+        <translation>Teilt die ausgewählte Gruppe des Symbols in ihre Formen auf (nicht eine Gruppe mit Animationsregeln).</translation>
+    </message>
+    <message>
+        <source>Ungroup</source>
+        <translation>Gruppierung aufheben</translation>
+    </message>
+    <message>
+        <source>Sets the bounds of the symbol to the box of its shapes and pins.</source>
+        <translation>Setzt die Umgrenzung des Symbols auf den Rahmen seiner Formen und Anschlüsse.</translation>
+    </message>
+    <message>
+        <source>Fit Bounds</source>
+        <translation>Umgrenzung anpassen</translation>
+    </message>
+    <message>
+        <source>Opens the symbol editor of a part or block of the project as a tab: shapes, text fields, pins, rules and metadata.</source>
+        <translation>Öffnet den Symboleditor eines Bauteils oder Blocks des Projekts als Registerkarte: Formen, Textfelder, Anschlüsse, Regeln und Metadaten.</translation>
+    </message>
+    <message>
+        <source>Drops the unsaved changes of an open symbol editor: puts the part or block back as it was when the editor opened or the project was last saved; a new part placed nowhere is removed.</source>
+        <translation>Verwirft die nicht gespeicherten Änderungen eines geöffneten Symboleditors: stellt das Bauteil oder den Block so wieder her, wie er beim Öffnen des Editors oder beim letzten Speichern des Projekts war; ein neues, nirgends platziertes Bauteil wird entfernt.</translation>
+    </message>
+    <message>
+        <source>Discard Symbol Changes</source>
+        <translation>Symboländerungen verwerfen</translation>
+    </message>
+    <message>
+        <source>Asks for the name, behaviour, category and standard of a new part; OK creates it and opens it in the symbol editor.</source>
+        <translation>Fragt nach Name, Verhalten, Kategorie und Norm eines neuen Bauteils; OK legt es an und öffnet es im Symboleditor.</translation>
+    </message>
+    <message>
+        <source>New Part...</source>
+        <translation>Neues Bauteil...</translation>
+    </message>
+    <message>
+        <source>Edit Symbol</source>
+        <translation>Symbol bearbeiten</translation>
+    </message>
+    <message>
+        <source>Renumbers the device tags of the current sheet or block in reading order, with a preview; one undo step.</source>
+        <translation>Nummeriert die Betriebsmittelkennzeichen (BMK) des aktuellen Blatts oder Blocks in Leserichtung neu, mit Vorschau; ein Rückgängig-Schritt.</translation>
+    </message>
+    <message>
+        <source>Renumber</source>
+        <translation>Neu nummerieren</translation>
+    </message>
+    <message>
+        <source>Opens the export dialog: PDF, SVG or PNG of all pages or the shown sheet, with or without the BOM and wire list, PNG resolution.</source>
+        <translation>Öffnet den Exportdialog: PDF, SVG oder PNG aller Seiten oder des angezeigten Blatts, mit oder ohne Stückliste und Verbindungsliste, PNG-Auflösung.</translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation>Exportieren...</translation>
+    </message>
+    <message>
+        <source>Opens the report export: the BOM and the wire list as an Excel workbook, or one of them as a CSV file.</source>
+        <translation>Öffnet den Berichtsexport: Stückliste und Verbindungsliste als Excel-Arbeitsmappe oder eine davon als CSV-Datei.</translation>
+    </message>
+    <message>
+        <source>Export Reports...</source>
+        <translation>Berichte exportieren...</translation>
+    </message>
+    <message>
+        <source>Prints the document through the print dialog: all pages, a page range or the shown sheet, at 1:1 on the paper of each page, with the BOM and wire list.</source>
+        <translation>Druckt das Dokument über den Druckdialog: alle Seiten, einen Seitenbereich oder das angezeigte Blatt, 1:1 auf dem Papier jeder Seite, mit Stückliste und Verbindungsliste.</translation>
+    </message>
+    <message>
+        <source>Print...</source>
+        <translation>Drucken...</translation>
+    </message>
+    <message>
+        <source>Moves the selection with the mouse until a click places it (one undo step); R rotates and Shift+M mirrors it meanwhile, Esc or a right click cancels.</source>
+        <translation>Verschiebt die Auswahl mit der Maus, bis ein Klick sie platziert (ein Rückgängig-Schritt); R dreht und Umschalt+M spiegelt sie dabei, Esc oder ein Rechtsklick bricht ab.</translation>
+    </message>
+    <message>
+        <source>Move with Mouse</source>
+        <translation>Mit der Maus verschieben</translation>
+    </message>
+    <message>
+        <source>Highlights the whole net of the wire, pin or label under the mouse on this sheet: its wires, pins, labels and page references; without one, the next click picks it. Esc or the next click clears it.</source>
+        <translation>Hebt das ganze Netz der Leitung, des Anschlusses oder des Netznamens unter der Maus auf diesem Blatt hervor: seine Leitungen, Anschlüsse, Netznamen und Unterbrechungspunkte; ohne eines davon wählt der nächste Klick es aus. Esc oder der nächste Klick hebt die Hervorhebung auf.</translation>
+    </message>
+    <message>
+        <source>Highlight Net</source>
+        <translation>Netz hervorheben</translation>
     </message>
 </context>
 <context>

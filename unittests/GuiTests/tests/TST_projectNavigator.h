@@ -4,13 +4,15 @@
 // of "Stage" jump to the right tab and instance path; a definition opens through the instance chooser; a copy of the
 // fixture with unknown definition and sheet kinds lists them greyed under "Unsupported", refuses to open them, and the
 // Properties panel names their instances; the tree follows block.new and renames in place (expansion kept); Make
-// Local Copy is disabled while definition.makeLocal is missing. Unthreaded, no sleeps.
+// Local Copy is disabled while definition.makeLocal is missing; on a where-used row of a library block it makes the
+// block editable, the view following the copy (T-097). Unthreaded, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
 #include <QDockWidget>
@@ -31,8 +33,8 @@ namespace ProjectNavigatorTestHelpers
 
 	const QString kPlc = QStringLiteral("5b0c2f4e-7d1a-4c39-9a51-70a0b1c2d3f0");
 	const QString kNameless = QStringLiteral("5b0c2f4e-7d1a-4c39-9a51-70a0b1c2d3f1");
-	constexpr Id kPlcInstance = 20;
-	constexpr Id kNamelessInstance = 21;
+	constexpr Id kPlcInstance = 40;	// above the fixture root's ids (its wire segments go up to 29, T-129)
+	constexpr Id kNamelessInstance = 41;
 
 	// The window's navigator, its dock shown and raised (the tree updated).
 	inline ProjectNavigator* showNavigator(MainWindow& window)
@@ -149,6 +151,36 @@ namespace ProjectNavigatorTestHelpers
 		out.write(QJsonDocument(file).toJson());
 		return path;
 	}
+
+	const QString kLight = QStringLiteral("5b0c2f4e-7d1a-4c39-9a51-70a0b1c2d301");
+	const QString kStage = QStringLiteral("5b0c2f4e-7d1a-4c39-9a51-70a0b1c2d302");
+
+	// A copy of the fixture whose "Light" and "Stage" come from the library "Lights" (an origin, so read-only); written
+	// to `folder`. Empty when the fixture is unreadable.
+	inline QString libraryOriginFixture(const QTemporaryDir& folder)
+	{
+		QFile in(NestedSliceUiTestHelpers::fixturePath());
+		if (!in.open(QIODevice::ReadOnly))
+			return QString();
+		QJsonObject file = QJsonDocument::fromJson(in.readAll()).object();
+		QJsonArray definitions = file.value(QStringLiteral("definitions")).toArray();
+		for (int k = 0; k < definitions.size(); ++k)
+		{
+			QJsonObject definition = definitions.at(k).toObject();
+			const QString id = definition.value(QStringLiteral("id")).toString();
+			if (id != kLight && id != kStage)
+				continue;
+			definition.insert(QStringLiteral("origin"), QJsonObject{ { "name", "Lights" }, { "revision", 1 } });
+			definitions.replace(k, definition);
+		}
+		file.insert(QStringLiteral("definitions"), definitions);
+		const QString path = folder.filePath(QStringLiteral("libraryOrigin.csim"));
+		QFile out(path);
+		if (!out.open(QIODevice::WriteOnly))
+			return QString();
+		out.write(QJsonDocument(file).toJson());
+		return path;
+	}
 }
 
 class TST_projectNavigator : public UnitTest::Test
@@ -163,6 +195,7 @@ public:
 		ADD_TEST(TST_projectNavigator::whereUsedJumps);
 		ADD_TEST(TST_projectNavigator::unknownKindsUnsupported);
 		ADD_TEST(TST_projectNavigator::followsBlockNewAndRename);
+		ADD_TEST(TST_projectNavigator::makeLocalMakesEditable);
 	}
 
 private:
@@ -258,6 +291,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace ProjectNavigatorTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		NavigationTestHelpers::Fixture ids;
@@ -311,6 +345,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace ProjectNavigatorTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir folder;
 		TEST_ASSERT(folder.isValid());
@@ -319,7 +354,7 @@ private:
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		const CommandResult opened = session.run(QStringLiteral("file.open"), { { "path", path }, { "untitled", true } });
 		TEST_ASSERT_M(opened.ok, opened.diagnostics.empty() ? std::string() : (opened.diagnostics.front().code + QLatin1Char(' ') + opened.diagnostics.front().arguments.join(QLatin1Char(','))).toStdString());
 		if (!opened.ok)
@@ -424,6 +459,92 @@ private:
 		menu.reset(navigator->contextMenu(light));
 		TEST_ASSERT(session.registry().info(QString::fromLatin1(ProjectNavigator::kMakeLocalCommand)) != nullptr
 					|| !menuAction(*menu, QStringLiteral("makeLocal"))->isEnabled());
+	}
+
+	// Make Local Copy (T-097): "Light" and "Stage" come from a library (origin), so inside A1 an edit is refused. The
+	// where-used row A1 of "Light" offers Make Local Copy (the root does not); it runs definition.makeLocal: A1 and A2
+	// place an editable copy, the view inside A1 shows the copy at the same path, and New Sheet from the panel's menu
+	// adds a sheet to it (one undo step). "Stage" stays a library block, still offered.
+	TEST_FUNCTION(makeLocalMakesEditable)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ProjectNavigatorTestHelpers;
+
+		QTemporaryDir folder;
+		TEST_ASSERT(folder.isValid());
+		const QString path = libraryOriginFixture(folder);
+		TEST_ASSERT(!path.isEmpty());
+		MainWindow window;
+		ProjectSession& session = window.session();
+		session.setThreaded(false);
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		const CommandResult opened = session.run(QStringLiteral("file.open"), { { "path", path }, { "untitled", true } });
+		TEST_ASSERT_M(opened.ok, opened.diagnostics.empty() ? std::string() : opened.diagnostics.front().code.toStdString());
+		if (!opened.ok)
+			return;
+		const Project& project = session.context().project;
+		const QUuid light = QUuid::fromString(kLight);
+		const QUuid stage = QUuid::fromString(kStage);
+		TEST_ASSERT(project.definition(light) && project.definition(light)->readOnly());
+		const Id a1 = NestedSliceUiTestHelpers::taggedId(*project.definition(project.root), QStringLiteral("A1"));
+		const Id a2 = NestedSliceUiTestHelpers::taggedId(*project.definition(project.root), QStringLiteral("A2"));
+
+		// Inside A1: read-only, a new sheet is refused.
+		SheetView& view = window.sheetView();
+		TEST_ASSERT(view.openInstance(a1));
+		TEST_ASSERT(session.context().block == light);
+		const int steps = session.undoStack().count();
+		TEST_ASSERT(!session.run(QStringLiteral("sheet.add")).ok);
+		TEST_COMPARE(session.undoStack().count(), steps);
+
+		ProjectNavigator* navigator = showNavigator(window);
+		TEST_ASSERT(navigator != nullptr);
+		if (!navigator)
+			return;
+		QTreeWidgetItem* lightItem = child(navigator->section(Section::Blocks), shown(project, QStringLiteral("Light")));
+		QTreeWidgetItem* rootItem = child(navigator->section(Section::Blocks), shown(project, QStringLiteral("Nested slice")));
+		TEST_ASSERT(lightItem && rootItem && child(lightItem, QStringLiteral("A1")));
+		if (!lightItem || !rootItem || !child(lightItem, QStringLiteral("A1")))
+			return;
+		std::unique_ptr<QMenu> menu(navigator->contextMenu(rootItem));
+		TEST_ASSERT(!menuAction(*menu, QStringLiteral("makeLocal"))->isEnabled());
+		menu.reset(navigator->contextMenu(child(lightItem, QStringLiteral("A1"))));
+		QAction* makeLocal = menuAction(*menu, QStringLiteral("makeLocal"));
+		TEST_ASSERT(makeLocal && makeLocal->isEnabled());
+		if (!makeLocal)
+			return;
+		TEST_ASSERT(UnitTest::Gui::triggerAction(makeLocal));
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+
+		// A1 and A2 place the copy; it is editable and the view shows it at A1.
+		TEST_ASSERT(project.definition(light) == nullptr);
+		const Instance* placed = project.definition(project.root)->instance(a1);
+		const QUuid copy = placed ? placed->definition : QUuid();
+		const Definition* local = project.definition(copy);
+		TEST_ASSERT(local && !local->readOnly() && local->origin.empty());
+		TEST_ASSERT(project.definition(project.root)->instance(a2) && project.definition(project.root)->instance(a2)->definition == copy);
+		QApplication::processEvents();
+		TEST_ASSERT(window.sheetView().block() == copy && window.sheetView().instancePath() == InstancePath{ a1 });
+		TEST_ASSERT(session.context().block == copy);
+
+		// New Sheet from the panel's menu works inside it now.
+		settle(*navigator);
+		menu.reset(navigator->contextMenu(navigator->section(Section::Sheets)));
+		QAction* newSheet = menuAction(*menu, QStringLiteral("newSheet"));
+		TEST_ASSERT(newSheet && newSheet->isEnabled() && UnitTest::Gui::triggerAction(newSheet));
+		TEST_COMPARE(session.undoStack().count(), steps + 2);
+		TEST_COMPARE(project.definition(copy)->sheets().size(), std::size_t(2));
+
+		// "Stage" is still from the library: its where-used row still offers the copy.
+		settle(*navigator);
+		QTreeWidgetItem* stageItem = child(navigator->section(Section::Blocks), shown(project, QStringLiteral("Stage")));
+		TEST_ASSERT(project.definition(stage) && project.definition(stage)->readOnly());
+		TEST_ASSERT(stageItem && stageItem->childCount() > 0);
+		if (!stageItem || stageItem->childCount() == 0)
+			return;
+		menu.reset(navigator->contextMenu(stageItem->child(0)));
+		TEST_ASSERT(menuAction(*menu, QStringLiteral("makeLocal"))->isEnabled());
 	}
 };
 

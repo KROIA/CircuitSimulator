@@ -39,10 +39,10 @@ private:
 			return;
 		const Id sheet = context.sheet;
 
-		// The top rail (wire 21, 2,4 - 30,4): the supply's 24 V, a little less under load (internal resistance).
+		// The top rail (its segment wire 39, 8,4 - 18,4; T-129): the supply's 24 V, a little less under load (internal resistance).
 		const ProbeResult rail = probe(*frame, context.project, *root, sheet, {}, QPointF(16, 4));
 		TEST_ASSERT(rail.kind == ProbeResult::Kind::Wire);
-		TEST_COMPARE(rail.wire, Id(21));
+		TEST_COMPARE(rail.wire, Id(39));
 		TEST_ASSERT(rail.potential.has_value() && !rail.current.has_value());
 		if (rail.potential)
 			TEST_ASSERT_M(std::abs(rail.potential->dc) > 20 && std::abs(rail.potential->dc) <= 24 + 1e-9, std::to_string(rail.potential->dc));
@@ -54,7 +54,7 @@ private:
 		TEST_ASSERT(pin.pin != 0);
 		TEST_ASSERT(pin.potential.has_value() && pin.current.has_value());
 		if (pin.potential && rail.potential)
-			TEST_COMPARE_F(pin.potential->dc, rail.potential->dc, 0.1);	// the same net, up to the wire resistance
+			TEST_COMPARE_F(pin.potential->dc, rail.potential->dc, 1e-9);	// the same net: ideal wires (D-053)
 		if (pin.current)
 			TEST_ASSERT(std::abs(pin.current->dc) > 1e-3);
 

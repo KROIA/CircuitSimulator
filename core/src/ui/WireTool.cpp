@@ -1,7 +1,8 @@
 // @file WireTool.cpp
-// @brief WireTool: click-by-click orthogonal wires (one edit.addWire per click), finished on a pin or wire, L preview,
-// finish and return to the select tool.
+// @brief WireTool: click-by-click orthogonal wire chains kept in the tool and committed as one edit.addWire (T-129),
+// snapping to pins, labels and wires, the connect ring, the posture and its `/` switch, finish and discard.
 #include "ui/WireTool.h"
+#include "model/SheetFormat.h"
 #include "render/HitTest.h"
 #include "render/Theme.h"
 #include "ui/SheetView.h"
@@ -19,6 +20,46 @@ namespace CircuitSimulator
 	{
 		constexpr double kPreviewPenPixels = 1.5;	// as the web app's preview
 		constexpr double kRingPixels = 5;			// radius of the ring at the snapped mouse point
+		constexpr double kConnectPenPixels = 2.5;	// the connect ring's pen
+		constexpr double kConnectDotPixels = 2.5;	// radius of the dot inside the connect ring
+
+		const Definition* shownBlock(const SheetView& view)
+		{
+			return view.project() ? view.project()->definition(view.block()) : nullptr;
+		}
+
+		// The point of a label of a known kind (it connects) within `radius` of `grid`, the nearest.
+		std::optional<QPoint> nearestLabelPoint(const Definition& block, Id sheet, const QPointF& grid, double radius)
+		{
+			const Sheet* s = block.sheet(sheet);
+			if (!s)
+				return std::nullopt;
+			std::optional<QPoint> best;
+			double bestDistance = 0;
+			for (const Label& label : s->labels())
+			{
+				if (label.kind == Label::Kind::Unknown)
+					continue;
+				const QPointF d = QPointF(label.position) - grid;
+				const double distance = std::hypot(d.x(), d.y());
+				if (distance <= radius && (!best || distance < bestDistance))
+				{
+					best = label.position;
+					bestDistance = distance;
+				}
+			}
+			return best;
+		}
+
+		// `p` lies on the straight run a-b (ends included).
+		bool onRun(const QPoint& p, const QPoint& a, const QPoint& b)
+		{
+			if (a.x() == b.x())
+				return p.x() == a.x() && p.y() >= std::min(a.y(), b.y()) && p.y() <= std::max(a.y(), b.y());
+			if (a.y() == b.y())
+				return p.y() == a.y() && p.x() >= std::min(a.x(), b.x()) && p.x() <= std::max(a.x(), b.x());
+			return p == a || p == b;
+		}
 	}
 
 	WireTool::WireTool(ActionHub& hub)
@@ -30,32 +71,51 @@ namespace CircuitSimulator
 		return !m_hub.session().context().simulating();
 	}
 
-	QPoint WireTool::snap(const SheetView& view, const QPointF& viewport)
+	std::optional<QPoint> WireTool::start() const
+	{
+		if (m_chain.isEmpty())
+			return std::nullopt;
+		return m_chain.back();
+	}
+
+	QPoint WireTool::snap(const SheetView& view, const QPointF& viewport, bool connections)
 	{
 		const QPointF grid = view.toGrid(viewport);
-		const Definition* block = view.project() ? view.project()->definition(view.block()) : nullptr;
-		if (block)
+		if (const Definition* block = shownBlock(view))
 		{
 			const double radius = std::max(0.5, kPinSnapPixels / view.pixelsPerGrid());
 			if (const std::optional<PinHit> pin = nearestPin(*view.project(), *block, view.sheet(), grid, radius))
 				return pin->position;
+			if (connections)
+			{
+				if (const std::optional<QPoint> label = nearestLabelPoint(*block, view.sheet(), grid, radius))
+					return *label;
+				if (const std::optional<WirePointHit> wire = nearestWirePoint(*block, view.sheet(), grid, radius))
+					return wire->position;
+			}
 		}
-		return QPoint(int(std::lround(grid.x())), int(std::lround(grid.y())));
+		const QPoint free(int(std::lround(grid.x())), int(std::lround(grid.y())));
+		// Page mode (T-136): a free point stays inside the frame's drawing area.
+		if (view.project())
+			if (const std::optional<QRectF> area = drawingArea(*view.project(), view.block(), view.sheet()))
+				return clampToArea(*area, free);
+		return free;
 	}
 
 	bool WireTool::connectsAt(const SheetView& view, const QPoint& grid)
 	{
-		const Definition* block = view.project() ? view.project()->definition(view.block()) : nullptr;
+		const Definition* block = shownBlock(view);
 		if (!block)
 			return false;
 		constexpr double kOnPoint = 0.01;	// grid points: on it or not
 		return nearestPin(*view.project(), *block, view.sheet(), grid, kOnPoint).has_value()
+			|| nearestLabelPoint(*block, view.sheet(), grid, kOnPoint).has_value()
 			|| nearestWirePoint(*block, view.sheet(), grid, kOnPoint).has_value();
 	}
 
-	QList<QPoint> WireTool::lShape(const QPoint& from, const QPoint& to)
+	QList<QPoint> WireTool::lShape(const QPoint& from, const QPoint& to, bool verticalFirst)
 	{
-		const QPoint corner(to.x(), from.y());
+		const QPoint corner = verticalFirst ? QPoint(from.x(), to.y()) : QPoint(to.x(), from.y());
 		QList<QPoint> points{ from };
 		if (corner != from && corner != to)
 			points.append(corner);
@@ -63,24 +123,97 @@ namespace CircuitSimulator
 		return points;
 	}
 
+	bool WireTool::onChain(const QPoint& point) const
+	{
+		if (m_chain.size() == 1)
+			return m_chain.front() == point;
+		for (qsizetype i = 1; i < m_chain.size(); ++i)
+			if (onRun(point, m_chain[i - 1], m_chain[i]))
+				return true;
+		return false;
+	}
+
 	void WireTool::activate(SheetView& view)
 	{
-		m_start.reset();
+		m_chain.clear();
+		m_posture = Posture::Undecided;
 		m_mouse.reset();
+		m_connects = false;
 		view.setFocus(Qt::OtherFocusReason);	// Esc and the tool keys reach the view, not the ribbon
 	}
 
 	void WireTool::deactivate(SheetView& view)
 	{
 		CS_UNUSED(view);
-		m_start.reset();
+		m_chain.clear();	// an unfinished chain is dropped with the tool
 	}
 
-	void WireTool::finish(SheetView& view)
+	void WireTool::setMouse(const SheetView& view, const QPoint& point)
 	{
-		m_start.reset();
+		m_mouse = point;
+		m_connects = connectsAt(view, point) || (!m_chain.isEmpty() && point != m_chain.back() && onChain(point));
+	}
+
+	bool WireTool::commit(SheetView& view)
+	{
+		if (m_chain.size() >= 2)
+		{
+			QVariantList points;
+			for (const QPoint& p : m_chain)
+				points.append(p);
+			if (!m_hub.run(QStringLiteral("edit.addWire"), { { "points", points } }).ok)
+				return false;	// refused: the chain stays, Esc discards it
+		}
+		m_chain.clear();
+		m_posture = Posture::Undecided;
+		if (m_mouse)
+			setMouse(view, *m_mouse);	// the new wire may lie under the mouse now
 		view.toolStateChanged();
 		view.update();
+		return true;
+	}
+
+	void WireTool::discard(SheetView& view)
+	{
+		m_chain.clear();
+		m_posture = Posture::Undecided;
+		if (m_mouse)
+			setMouse(view, *m_mouse);
+		view.toolStateChanged();
+		view.update();
+	}
+
+	bool WireTool::click(SheetView& view, const QPoint& point)
+	{
+		if (m_chain.isEmpty())
+		{
+			m_chain.append(point);
+			m_posture = Posture::Undecided;
+			setMouse(view, point);
+			view.toolStateChanged();
+			view.update();
+			return false;
+		}
+		const QPoint last = m_chain.back();
+		if (point == last)
+			return commit(view);	// a click on the last point finishes there
+		// Ends on a connection: checked before the piece is added (the chain then lies there too).
+		const bool connects = connectsAt(view, point) || onChain(point);
+		if (m_posture == Posture::Undecided)	// clicked without a move: the click decides
+		{
+			const QPoint d = point - last;
+			m_posture = std::abs(d.x()) >= std::abs(d.y()) ? Posture::Horizontal : Posture::Vertical;
+		}
+		const QList<QPoint> piece = lShape(last, point, m_posture == Posture::Vertical);
+		for (qsizetype i = 1; i < piece.size(); ++i)
+			m_chain.append(piece[i]);
+		m_posture = Posture::Undecided;	// the next piece gets its own posture
+		if (connects && commit(view))
+			return true;
+		setMouse(view, point);
+		view.toolStateChanged();
+		view.update();
+		return false;
 	}
 
 	bool WireTool::mousePress(SheetView& view, QMouseEvent* event)
@@ -95,42 +228,41 @@ namespace CircuitSimulator
 		if (event->button() != Qt::LeftButton)
 			return false;
 		event->accept();
-
-		const QPoint point = snap(view, event->position());
-		m_mouse = point;
-		if (!m_start)
-			m_start = point;
-		else if (*m_start == point)
-			m_start.reset();
-		else
-		{
-			const bool connects = connectsAt(view, point);	// before the new piece lies there too
-			QVariantList points;
-			for (const QPoint& p : lShape(*m_start, point))
-				points.append(p);
-			if (m_hub.run(QStringLiteral("edit.addWire"), { { "points", points } }).ok)
-			{
-				if (connects)
-					m_start.reset();	// complete: the next click starts a new wire
-				else
-					m_start = point;
-			}
-		}
-		view.toolStateChanged();
-		view.update();
+		click(view, snap(view, event->position(), true));
 		return true;
+	}
+
+	bool WireTool::mouseDoubleClick(SheetView& view, QMouseEvent* event)
+	{
+		if (!active() || event->button() != Qt::LeftButton)
+			return false;
+		event->accept();
+		// The first press of the double click added its point (or finished on a connection already): finish there.
+		if (!m_chain.isEmpty())
+		{
+			const QPoint point = snap(view, event->position(), true);
+			if (point == m_chain.back() || !click(view, point))
+				commit(view);
+		}
+		return true;	// never a press: it would start a new chain where the last one ended
 	}
 
 	bool WireTool::mouseMove(SheetView& view, QMouseEvent* event)
 	{
 		if (!active())
 			return false;
-		const QPoint point = snap(view, event->position());
-		if (point != m_mouse)
+		const QPoint point = snap(view, event->position(), true);
+		if (!m_chain.isEmpty() && m_posture == Posture::Undecided && point != m_chain.back())
 		{
-			m_mouse = point;
-			view.update();
+			// The first move away from the last point decides the posture.
+			const QPoint d = point - m_chain.back();
+			m_posture = std::abs(d.x()) >= std::abs(d.y()) ? Posture::Horizontal : Posture::Vertical;
 		}
+		const bool connected = m_connects;
+		const bool moved = point != m_mouse;
+		setMouse(view, point);	// also when only the sheet changed under the mouse
+		if (moved || m_connects != connected)
+			view.update();
 		event->accept();
 		return true;
 	}
@@ -145,8 +277,8 @@ namespace CircuitSimulator
 			return event->button() == Qt::LeftButton;
 		}
 		event->accept();
-		if (m_start)
-			finish(view);
+		if (!m_chain.isEmpty())
+			commit(view);	// finishes at the last point; the elbow to the mouse is not drawn
 		else
 			m_hub.run(QStringLiteral("tool.select"));	// replaces this tool; nothing may follow
 		return true;
@@ -155,7 +287,16 @@ namespace CircuitSimulator
 	bool WireTool::shortcutOverride(SheetView& view, QKeyEvent* event)
 	{
 		CS_UNUSED(view);
-		return active() && event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier;
+		if (!active())
+			return false;
+		if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier)
+			return true;
+		// `/` switches the posture while a chain is open (else it stays the window's shortcut). On some layouts it
+		// needs Shift.
+		Qt::KeyboardModifiers modifiers = event->modifiers();
+		modifiers.setFlag(Qt::ShiftModifier, false);
+		modifiers.setFlag(Qt::KeypadModifier, false);
+		return event->key() == Qt::Key_Slash && modifiers == Qt::NoModifier && !m_chain.isEmpty();
 	}
 
 	bool WireTool::keyPress(SheetView& view, QKeyEvent* event)
@@ -163,8 +304,14 @@ namespace CircuitSimulator
 		if (!shortcutOverride(view, event))
 			return false;
 		event->accept();
-		if (m_start)
-			finish(view);
+		if (event->key() == Qt::Key_Slash)
+		{
+			m_posture = m_posture == Posture::Vertical ? Posture::Horizontal : Posture::Vertical;
+			view.toolStateChanged();
+			view.update();
+		}
+		else if (!m_chain.isEmpty())
+			discard(view);
 		else
 			m_hub.run(QStringLiteral("tool.select"));
 		return true;
@@ -180,18 +327,41 @@ namespace CircuitSimulator
 		painter.setRenderHint(QPainter::Antialiasing);
 		painter.setBrush(Qt::NoBrush);
 		QPen pen(theme.sel, kPreviewPenPixels * pixel);
-		if (m_start)
+		if (!m_chain.isEmpty())
 		{
+			// The chain so far, solid; the elbow to the mouse, dashed.
+			pen.setCapStyle(Qt::RoundCap);
+			painter.setPen(pen);
+			if (m_chain.size() > 1)
+			{
+				QPolygonF chain;
+				for (const QPoint& p : m_chain)
+					chain << QPointF(p);
+				painter.drawPolyline(chain);
+			}
 			pen.setStyle(Qt::DashLine);
 			painter.setPen(pen);
 			QPolygonF line;
-			for (const QPoint& p : lShape(*m_start, *m_mouse))
+			for (const QPoint& p : lShape(m_chain.back(), *m_mouse, m_posture == Posture::Vertical))
 				line << QPointF(p);
 			painter.drawPolyline(line);
 			pen.setStyle(Qt::SolidLine);
 		}
-		painter.setPen(pen);
-		painter.drawEllipse(QPointF(*m_mouse), kRingPixels * pixel, kRingPixels * pixel);
+		if (m_connects)
+		{
+			// The connect ring: bold, with a dot inside.
+			pen.setWidthF(kConnectPenPixels * pixel);
+			painter.setPen(pen);
+			painter.drawEllipse(QPointF(*m_mouse), kRingPixels * pixel, kRingPixels * pixel);
+			painter.setPen(Qt::NoPen);
+			painter.setBrush(theme.sel);
+			painter.drawEllipse(QPointF(*m_mouse), kConnectDotPixels * pixel, kConnectDotPixels * pixel);
+		}
+		else
+		{
+			painter.setPen(pen);
+			painter.drawEllipse(QPointF(*m_mouse), kRingPixels * pixel, kRingPixels * pixel);
+		}
 		painter.restore();
 	}
 
@@ -202,10 +372,10 @@ namespace CircuitSimulator
 
 	QString WireTool::statusHint() const
 	{
-		if (m_start)
-			return QCoreApplication::translate("CircuitSimulator::WireTool", "Wire from %1, %2: click a pin or wire to end it there, elsewhere to place a corner; click the same point, right-click or Esc to finish")
-				.arg(m_start->x())
-				.arg(m_start->y());
+		if (!m_chain.isEmpty())
+			return QCoreApplication::translate("CircuitSimulator::WireTool", "Wire from %1, %2: click to add a corner; a click on a pin, wire or label ends it; double-click or right-click finishes, Esc discards, / switches the corner")
+				.arg(m_chain.back().x())
+				.arg(m_chain.back().y());
 		return QCoreApplication::translate("CircuitSimulator::WireTool", "Wire: click to start; right-click or Esc returns to Select");
 	}
 }

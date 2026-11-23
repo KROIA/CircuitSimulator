@@ -30,8 +30,10 @@ namespace CircuitSimulator
 	// first among equals (T-075, T-086): the sheet that holds it, in the block at the location's instance path (a
 	// runtime or compile location inside a nested block, counted from the row's compiled root; the view's path when it
 	// shows that block already; else the root, or any instance through the view's instance chooser), through the locator (setLocator: the tab that shows it, else a new one). There it selects the
-	// element (ProjectSession::setSelection; a device selects its first instance) and centres the view on it. A click
-	// on a row pulses the location when the current view shows it, and so does the activation (SheetView::attend, I-009).
+	// element (ProjectSession::setSelection; a device selects its first instance) and brings it and the message's other elements there into view
+	// (SheetView::bringIntoView, T-135: nothing moves when they are fully visible). A click
+	// on a row brings the location into view and pulses it when the current view shows it, and so does the activation
+	// (SheetView::attend, I-009).
 	// Object names: "messages", the table "messages.table", the filter buttons "messages.filter.<compile|erc|runtime|
 	// command>" (checked = shown) and "messages.clear". Each row's first cell carries the code (Qt::UserRole) and the
 	// element it jumps to (kElementRole, 0 = none), an id in the block of the jump.
@@ -53,7 +55,7 @@ namespace CircuitSimulator
 		explicit MessagesPanel(ProjectSession& session, QWidget* parent = nullptr);
 		~MessagesPanel() override;
 
-		// The view a jump centres; without one a jump only selects.
+		// The view a jump brings the location into; without one a jump only selects.
 		void setView(SheetView* view);
 		// Shows a location (block, sheet, instance path; an empty path below the root: any instance) in a view and
 		// makes that view current (MainWindow::showLocation). Without it a jump stays on the shown sheet.
@@ -75,9 +77,9 @@ namespace CircuitSimulator
 		bool categoryShown(Category category) const;
 		// Rows the filter lets through.
 		int shownRowCount() const;
-		// Goes to, selects and centres on the location of `row`; false when it has none.
+		// Goes to, selects and brings into view the location of `row`; false when it has none.
 		bool activate(int row);
-		// Pulses the location of `row` in the view (a click on the row); false when the view does not show it.
+		// Brings the location of `row` into view and pulses it (a click on the row); false when the view does not show it.
 		bool attend(int row);
 
 		static Category categoryOf(Diagnostic::Source source);
@@ -112,6 +114,7 @@ namespace CircuitSimulator
 			InstancePath path;
 			bool exact = false;
 			std::size_t depth = 0;	// the length of the location's own path (the deepest location wins)
+			std::vector<Id> elements;	// every location at the same block and path (both ends of a clash), framed (T-135)
 		};
 
 		void readFrame(const std::shared_ptr<const Frame>& frame);

@@ -27,8 +27,14 @@ namespace CircuitSimulator
 	{
 	public:
 		static constexpr int ground = -1;
-		static constexpr double wireResistance = 1e-2;	// web app R_WIRE: a drawn wire segment (the pieces of a split share it) or a closed contact
+		// Floor of a resistance from a rating (rated voltage^2 / power), so a power of 0 stays finite. Wires and
+		// closed contacts are ideal (D-053); this is no longer the web app's R_WIRE.
+		static constexpr double minimumResistance = 1e-2;
 		static constexpr double anchorResistance = 1e7;	// web app R_ANCHOR: keeps a floating secondary near the reference
+		// In series with a voltage source or a transformer secondary while ideal connections and sources loop it
+		// (a short, or ideal sources in parallel), which has no finite solution otherwise: a short draws
+		// voltage / faultResistance, whatever the drawing (D-053).
+		static constexpr double faultResistance = 0.1;
 
 		ElectricalNetwork(SimulationState& state, int component)
 			: m_state(state)
@@ -36,7 +42,8 @@ namespace CircuitSimulator
 		{}
 
 		int resistance(int a, int b, double ohm);
-		// A closed contact pole: a wire resistance that carries the potential labels and is checked for over-current.
+		// A closed contact pole between two pins: an ideal connection like a wire (its pins become one solver node);
+		// it carries the potential labels, its current is derived after the solve and checked for over-current.
 		int connection(int a, int b);
 		int voltageSource(int plus, int minus, double dc, NetworkSolver::Complex ac = {});
 		int transformer(int a, int b, int secondaryA, int secondaryB, double ratio);

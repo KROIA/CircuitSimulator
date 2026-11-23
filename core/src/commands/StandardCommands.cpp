@@ -5,9 +5,18 @@
 #include "BlockLockCommands.h"
 #include "BlockParameterCommands.h"
 #include "BusCommands.h"
+#include "CrossReferenceCommands.h"
+#include "DeviceCommands.h"
+#include "DocumentCommands.h"
+#include "ExportCommands.h"
 #include "FindCommands.h"
+#include "InstanceTextCommands.h"
+#include "LabelCommands.h"
 #include "LibraryCommands.h"
 #include "ParameterValueCommands.h"
+#include "ReportCommands.h"
+#include "PartCommands.h"
+#include "SheetContentCommands.h"
 #include "WireCommands.h"
 #include "commands/CommandRegistry.h"
 #include "edit/Operations.h"
@@ -21,6 +30,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QDateTime>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QPoint>
 #include <QSaveFile>
@@ -248,6 +258,7 @@ namespace CircuitSimulator
 			CompileResult result = compile(project, root);
 			for (Diagnostic& finding : orphanedParameterValues(project, root))
 				result.diagnostics.push_back(std::move(finding));
+			applyErcSettings(project.settings, result.diagnostics);	// compile() has applied them to its own findings
 			return result;
 		}
 
@@ -286,6 +297,7 @@ namespace CircuitSimulator
 			context.selection.clear();
 			context.project = std::move(project);
 			context.path = path;
+			context.olderFormat = 0;
 			context.block = context.project.root;
 			context.instancePath.clear();
 			const Definition* root = context.project.definition(context.block);
@@ -293,11 +305,14 @@ namespace CircuitSimulator
 			recordSaved(context);
 		}
 
-		// file.save, file.saveAs.
-		CommandResult saveTo(CommandContext& context, const QString& path)
+		// file.save, file.saveAs. Over the project's file of an older format (file.open loadOnly) only with `confirmOlder`.
+		CommandResult saveTo(CommandContext& context, const QString& path, bool confirmOlder)
 		{
 			if (path.isEmpty())
 				return failure(QStringLiteral("file.noPath"), {});
+			if (context.olderFormat != 0 && !confirmOlder
+				&& QFileInfo(path).absoluteFilePath().compare(QFileInfo(context.path).absoluteFilePath(), Qt::CaseInsensitive) == 0)
+				return failure({ error(Diagnostic::Source::File, QStringLiteral("file.olderFormatOverwrite"), { path, QString::number(context.olderFormat) }) });
 			// The save stamps the modified date (UTC, whole seconds) and gives a project without an id one;
 			// a failed save keeps both as they were.
 			Project& project = context.project;
@@ -330,6 +345,7 @@ namespace CircuitSimulator
 				return failure({ problem });
 			}
 			context.path = path;
+			context.olderFormat = 0;
 			recordSaved(context);
 			return success(path);
 		}
@@ -337,24 +353,33 @@ namespace CircuitSimulator
 		void addFileCommands(CommandRegistry& registry)
 		{
 			registry.add({ QStringLiteral("file.open"),
-						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project's (recovery of an autosave).")),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens a project file or resource; the root block becomes current. With `untitled` the project gets no file (Save asks for one); with `file` that file is the project's (recovery of an autosave). A file of an older format is converted in memory; `older` decides whether it is saved at once.")),
 						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file or resource path") },
 							 { QStringLiteral("untitled"), Type::Bool, false, QStringLiteral("open as an untitled copy; default false") },
-							 { QStringLiteral("file"), Type::Text, false, QStringLiteral("the project's file instead of `path`; ignored with `untitled`") } },
+							 { QStringLiteral("file"), Type::Text, false, QStringLiteral("the project's file instead of `path`; ignored with `untitled`") },
+							 { QStringLiteral("older"), Type::Text, false, QStringLiteral("file of an older format: migrateAndSave (save it converted at once, with .bak) or loadOnly (leave the file); default loadOnly") } },
 						   CommandFlag::EditMode | CommandFlag::ChangesDocument | CommandFlag::Destructive, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Open")), QKeySequence(Qt::CTRL | Qt::Key_O), iconOf("file.open") },
 						 {}, [](CommandContext& context, const Args& args) {
+							 const QString older = args.value(QStringLiteral("older"), QStringLiteral("loadOnly")).toString();
+							 if (older != QLatin1String("loadOnly") && older != QLatin1String("migrateAndSave"))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("file.open"), QStringLiteral("older") });
 							 Project project;
 							 Diagnostic problem;
 							 const QString path = args.value(QStringLiteral("path")).toString();
-							 if (!loadProject(path, project, problem))
+							 int migratedFrom = 0;
+							 if (!loadProject(path, project, problem, &migratedFrom))
 								 return failure({ problem });
 							 const bool untitled = args.value(QStringLiteral("untitled"), false).toBool();
 							 const QString file = args.value(QStringLiteral("file"), path).toString();
 							 replaceProject(context, std::move(project), untitled ? QString() : file);
+							 if (!untitled && file == path)
+								 context.olderFormat = migratedFrom;
 							 // A recovered autosave (T-069): what differs from the project's file counts as changed since the last save.
 							 Project onDisk;
-							 if (!untitled && file != path && loadProject(file, onDisk, problem))
+							 int onDiskMigratedFrom = 0;
+							 if (!untitled && file != path && loadProject(file, onDisk, problem, &onDiskMigratedFrom))
 							 {
+								 context.olderFormat = onDiskMigratedFrom;	// recovered work is never saved by migrateAndSave
 								 for (const auto& [id, definition] : context.project.definitions())
 								 {
 									 const Definition* saved = onDisk.definition(id);
@@ -364,7 +389,12 @@ namespace CircuitSimulator
 										 context.saved[id] = SavedDefinition{ 0, saved->revision };
 								 }
 							 }
-							 return success(path);
+							 // T-095 (04 section 4): migrateAndSave writes the converted file at once; a failed save leaves it
+							 // open as loadOnly and reports why.
+							 CommandResult result = success(path);
+							 if (context.olderFormat != 0 && file == path && older == QLatin1String("migrateAndSave"))
+								 result.diagnostics = saveTo(context, file, true).diagnostics;
+							 return result;
 						 });
 
 			registry.add({ QStringLiteral("file.new"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Starts a new, untitled project: a root block with one empty sheet.")), {},
@@ -374,6 +404,7 @@ namespace CircuitSimulator
 							 project.id = QUuid::createUuid();
 							 Definition root(Definition::Kind::Block);
 							 const Id sheet = root.addSheet(QStringLiteral("Main"));
+							 root.sheet(sheet)->format = project.settings.defaultSheetFormat;	// D-046
 							 project.root = root.id();
 							 project.addDefinition(root);
 							 replaceProject(context, std::move(project), QString());
@@ -389,17 +420,18 @@ namespace CircuitSimulator
 							 return success();
 						 });
 
+			const ArgumentInfo confirmOlder{ QStringLiteral("confirmOlder"), Type::Bool, false, QStringLiteral("overwrite the project's file of an older format (opened with loadOnly); default false") };
 			registry.add({ QStringLiteral("file.save"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Saves the project, to `path` when given (it becomes the project's file).")),
-						   { { QStringLiteral("path"), Type::Text, false, QStringLiteral("file path; default: the project's file") } }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save")), QKeySequence(Qt::CTRL | Qt::Key_S), iconOf("file.save") },
+						   { { QStringLiteral("path"), Type::Text, false, QStringLiteral("file path; default: the project's file") }, confirmOlder }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save")), QKeySequence(Qt::CTRL | Qt::Key_S), iconOf("file.save") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 return saveTo(context, args.value(QStringLiteral("path"), context.path).toString());
+							 return saveTo(context, args.value(QStringLiteral("path"), context.path).toString(), args.value(QStringLiteral("confirmOlder"), false).toBool());
 						 });
 
 			registry.add({ QStringLiteral("file.saveAs"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Saves the project to `path`; it becomes the project's file.")),
-						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file path") } }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save As")),
+						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("file path") }, confirmOlder }, kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save As")),
 						   QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), iconOf("file.saveAs") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 return saveTo(context, args.value(QStringLiteral("path")).toString());
+							 return saveTo(context, args.value(QStringLiteral("path")).toString(), args.value(QStringLiteral("confirmOlder"), false).toBool());
 						 });
 
 			// Dev command (T-034), seed of M3's "update from library": whole definitions are replaced, ids kept.
@@ -459,20 +491,23 @@ namespace CircuitSimulator
 							 });
 						 });
 
-			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances and wires (ids or notation); default: the selection") };
-			registry.add({ QStringLiteral("edit.move"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves instances and wires by a grid offset; attached wire ends follow.")),
-						   { elements, { QStringLiteral("dx"), Type::Number, true, {} }, { QStringLiteral("dy"), Type::Number, true, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Move")), {}, iconOf("edit.move") },
+			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances, wires, labels and graphics (ids or notation); default: the selection") };
+			registry.add({ QStringLiteral("edit.move"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves instances, wires, labels and graphics by a grid offset; attached wire ends follow.")),
+						   { elements, { QStringLiteral("dx"), Type::Number, true, {} }, { QStringLiteral("dy"), Type::Number, true, {} },
+							 { QStringLiteral("detach"), Type::Bool, false, QStringLiteral("move only the elements, wires stay where they are; default false") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Move")), {}, iconOf("edit.move") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
 							 if (!ids)
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.move"), QStringLiteral("elements") });
 							 const QPoint offset(int(std::lround(args.value(QStringLiteral("dx")).toDouble())), int(std::lround(args.value(QStringLiteral("dy")).toDouble())));
+							 const bool detach = args.value(QStringLiteral("detach"), false).toBool();
 							 return commitEdit(context, QStringLiteral("edit.move"), [&](Transaction& t) {
-								 return done(moveElements(t, context.block, *ids, offset));
+								 return done(moveElements(t, context.block, *ids, offset, detach));
 							 });
 						 });
 
-			registry.add({ QStringLiteral("edit.rotate"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rotates instances and wires clockwise by quarter turns; attached wire ends follow.")),
+			registry.add({ QStringLiteral("edit.rotate"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rotates instances, wires, labels and graphics clockwise by quarter turns; attached wire ends follow.")),
 						   { elements, { QStringLiteral("steps"), Type::Number, false, QStringLiteral("quarter turns, default 1; negative: counter-clockwise") } },
 						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rotate")), QKeySequence(Qt::Key_R), iconOf("edit.rotate") },
 						 {}, [](CommandContext& context, const Args& args) {
@@ -485,7 +520,7 @@ namespace CircuitSimulator
 							 });
 						 });
 
-			registry.add({ QStringLiteral("edit.mirror"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Mirrors instances and wires left to right; attached wire ends follow.")),
+			registry.add({ QStringLiteral("edit.mirror"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Mirrors instances, wires, labels and graphics left to right; attached wire ends follow.")),
 						   { elements }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Mirror")), QKeySequence(Qt::SHIFT | Qt::Key_M), iconOf("edit.mirror") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
@@ -507,7 +542,7 @@ namespace CircuitSimulator
 							 });
 						 });
 
-			registry.add({ QStringLiteral("edit.delete"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Deletes sheets, instances, wires or devices.")),
+			registry.add({ QStringLiteral("edit.delete"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Deletes sheets, instances, wires, labels, graphics or devices.")),
 						   { { QStringLiteral("element"), Type::Elements, false, QStringLiteral("one or a list (ids or notation); default: the selection") } },
 						   kEdit | CommandFlag::Destructive, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Delete")), QKeySequence(Qt::Key_Delete), iconOf("edit.delete") },
 						 {}, [](CommandContext& context, const Args& args) {
@@ -558,11 +593,53 @@ namespace CircuitSimulator
 							 });
 						 });
 
+			// Unlink Contacts (T-162): the separate contacts linked to a pushbutton or switch (followers bound to its device in
+			// the current block) are unbound, in one step. Linking is the bind tool (tool.bind, tool.linkContacts).
+			registry.add({ QStringLiteral("edit.unlinkContacts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Unlinks the separate contacts linked to a pushbutton or switch.")),
+						   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("instance id or notation S1; default: the only selected instance") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Unlink Contacts")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.unlinkContacts"), [](CommandContext& context, const Args& args) {
+							 Id id = args.contains(QStringLiteral("instance")) ? idOf(args, "instance") : 0;
+							 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
+								 id = context.selection.front();
+							 const Definition* block = context.project.definition(context.block);
+							 const Instance* source = block ? block->instance(id) : nullptr;
+							 const Definition* part = source ? context.project.definition(source->definition) : nullptr;
+							 std::vector<Id> linked;
+							 if (part && isManualDriver(*part) && source->device() != 0)
+								 linked = linkedInstances(context.project, *block, id);
+							 if (linked.empty())
+								 return failure({ error(Diagnostic::Source::Edit, QStringLiteral("edit.noLinkedContacts"), {}) });
+							 return commitEdit(context, QStringLiteral("edit.unlinkContacts"), [&](Transaction& t) {
+								 for (Id contact : linked)
+									 if (!bindToDevice(t, context.block, contact, 0))
+										 return std::optional<QVariant>();
+								 return std::optional<QVariant>(QVariant());
+							 });
+						 }));
+
 			registry.add({ QStringLiteral("edit.setTag"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Renames a device.")),
 						   { { QStringLiteral("device"), Type::Element, true, QStringLiteral("device id or tag") }, { QStringLiteral("tag"), Type::Text, true, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rename Device")), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setTag"), [](CommandContext& context, const Args& args) {
-							 return commitEdit(context, QStringLiteral("edit.setTag"), [&](Transaction& t) {
+							 CommandResult result = commitEdit(context, QStringLiteral("edit.setTag"), [&](Transaction& t) {
 								 return done(setTag(t, context.block, idOf(args, "device"), args.value(QStringLiteral("tag")).toString()));
+							 });
+							 if (const std::optional<Diagnostic> note = unusualTag(context.block, idOf(args, "device"), args.value(QStringLiteral("tag")).toString()); result.ok && note)
+								 result.diagnostics.push_back(*note);	// T-102
+							 return result;
+						 }));
+
+			// Terminal strip (T-164): the terminals move to the strip of that tag and keep or get a number on it.
+			registry.add({ QStringLiteral("edit.setStrip"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Moves terminals to the terminal strip of a tag in one step; each gets the next number of that strip.")),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation X1, #17); default: the selection") },
+							 { QStringLiteral("strip"), Type::Text, true, QStringLiteral("tag of the strip, e.g. X2") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Terminal Strip")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setStrip"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setStrip"), QStringLiteral("instance") });
+							 return commitEdit(context, QStringLiteral("edit.setStrip"), [&](Transaction& t) {
+								 return done(setStrip(t, context.block, *ids, args.value(QStringLiteral("strip")).toString()));
 							 });
 						 }));
 
@@ -576,6 +653,23 @@ namespace CircuitSimulator
 							 const std::optional<ParameterValue> value = args.contains(QStringLiteral("value")) ? parameterArgument(args.value(QStringLiteral("value"))) : std::nullopt;
 							 return commitEdit(context, QStringLiteral("edit.setParameter"), [&](Transaction& t) {
 								 return done(setParameter(t, context.block, *ids, args.value(QStringLiteral("key")).toString(), value));
+							 });
+						 }));
+
+			// Contact count (T-162, D-058): the instances place the member of their contact family with that many poles.
+			registry.add({ QStringLiteral("edit.setContacts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the number of contacts of pushbuttons and switches in one step; a wired contact that would go refuses it.")),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation S1, #17); default: the selection") },
+							 { QStringLiteral("contacts"), Type::Number, true, QStringLiteral("1 to the largest variant, e.g. 4") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Contacts")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setContacts"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 const double requested = args.value(QStringLiteral("contacts")).toDouble();
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContacts"), QStringLiteral("instance") });
+							 if (requested < 1 || requested != std::floor(requested))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContacts"), QStringLiteral("contacts") });
+							 return commitEdit(context, QStringLiteral("edit.setContacts"), [&](Transaction& t) {
+								 return done(setContactCount(t, context.block, *ids, int(requested), context.libraries));
 							 });
 						 }));
 
@@ -646,9 +740,9 @@ namespace CircuitSimulator
 		// clipboard (MIME type kFragmentMimeType).
 		void addClipboardCommands(CommandRegistry& registry)
 		{
-			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances and wires (ids or notation); default: the selection") };
+			const ArgumentInfo elements{ QStringLiteral("elements"), Type::Elements, false, QStringLiteral("instances, wires, labels and graphics (ids or notation); default: the selection") };
 
-			registry.add({ QStringLiteral("edit.copy"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies instances and wires with their devices and definitions; returns the fragment (JSON text).")),
+			registry.add({ QStringLiteral("edit.copy"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies instances, wires, labels and graphics with their devices, definitions and images; returns the fragment (JSON text).")),
 						   { elements }, kAnyMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copy")), QKeySequence(Qt::CTRL | Qt::Key_C), iconOf("edit.copy") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 std::vector<Id> ids;
@@ -657,7 +751,7 @@ namespace CircuitSimulator
 							 return success(QString::fromUtf8(context.clipboard));
 						 });
 
-			registry.add({ QStringLiteral("edit.cut"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies instances and wires, then deletes them; returns the fragment (JSON text).")),
+			registry.add({ QStringLiteral("edit.cut"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Copies instances, wires, labels and graphics, then deletes them; returns the fragment (JSON text).")),
 						   { elements }, kEdit | CommandFlag::Destructive, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Cut")), QKeySequence(Qt::CTRL | Qt::Key_X), iconOf("edit.cut") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 std::vector<Id> ids;
@@ -693,7 +787,7 @@ namespace CircuitSimulator
 							 return pasteAt(context, QStringLiteral("edit.paste"), fragment, at, args.contains(QStringLiteral("sheet")) ? idOf(args, "sheet") : context.sheet);
 						 });
 
-			registry.add({ QStringLiteral("edit.duplicate"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Duplicates instances and wires 2 grid right and down; the copies become the selection.")),
+			registry.add({ QStringLiteral("edit.duplicate"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Duplicates instances, wires, labels and graphics 2 grid right and down; the copies become the selection.")),
 						   { elements }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Duplicate")), QKeySequence(Qt::CTRL | Qt::Key_D), iconOf("edit.duplicate") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("elements"));
@@ -713,20 +807,69 @@ namespace CircuitSimulator
 			return std::none_of(text.begin(), text.end(), [](QChar c) { return c.category() == QChar::Other_Control; });
 		}
 
+		// The title-block properties project.setProperties takes besides title and author (T-095).
+		const std::pair<const char*, QString ProjectProperties::*> kPropertyTexts[] = {
+			{ "title", &ProjectProperties::title }, { "author", &ProjectProperties::author }, { "company", &ProjectProperties::company },
+			{ "customer", &ProjectProperties::customer }, { "drawingNumber", &ProjectProperties::drawingNumber },
+			{ "documentRevision", &ProjectProperties::documentRevision }, { "plant", &ProjectProperties::plant },
+			{ "location", &ProjectProperties::location }, { "checkedBy", &ProjectProperties::checkedBy } };
+
+		const std::pair<const char*, TagAspects> kTagAspectNames[] = {
+			{ "auto", TagAspects::Auto }, { "always", TagAspects::Always }, { "never", TagAspects::Never } };
+		const std::pair<const char*, ErcSeverity> kSeverityNames[] = {
+			{ "off", ErcSeverity::Off }, { "info", ErcSeverity::Info }, { "warning", ErcSeverity::Warning }, { "error", ErcSeverity::Error } };
+
+		template <typename E, std::size_t N>
+		std::optional<E> enumOf(const std::pair<const char*, E> (&names)[N], const QString& text)
+		{
+			for (const auto& [name, item] : names)
+				if (text == QLatin1String(name))
+					return item;
+			return std::nullopt;
+		}
+
+		template <typename E, std::size_t N>
+		QString enumName(const std::pair<const char*, E> (&names)[N], E item)
+		{
+			for (const auto& [name, candidate] : names)
+				if (candidate == item)
+					return QString::fromLatin1(name);
+			return {};
+		}
+
 		void addProjectCommands(CommandRegistry& registry)
 		{
-			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the project's title and author; arguments not given stay.")),
-						   { { QStringLiteral("title"), Type::Text, false, QStringLiteral("one line") },
-							 { QStringLiteral("author"), Type::Text, false, QStringLiteral("one line") } },
-						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Properties")), {}, iconOf("project.setProperties") },
+			std::vector<ArgumentInfo> propertyArguments;
+			for (const auto& property : kPropertyTexts)
+				propertyArguments.push_back({ QString::fromLatin1(property.first), Type::Text, false, QStringLiteral("one line") });
+			propertyArguments.push_back({ QStringLiteral("fields"), Type::Records, false, QStringLiteral("custom title-block fields {key, text}; replace all; key not empty, both one line") });
+			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the project's title, author and title-block fields; arguments not given stay.")),
+						   propertyArguments, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Properties")), {}, iconOf("project.setProperties") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 for (const QString& name : { QStringLiteral("title"), QStringLiteral("author") })
-								 if (!isPlainLine(args.value(name).toString()))
-									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("project.setProperties"), name });
-							 return commitEdit(context, QStringLiteral("project.setProperties"), [&](Transaction& t) {
-								 ProjectProperties& properties = t.editProperties();
-								 properties.title = args.value(QStringLiteral("title"), properties.title).toString();
-								 properties.author = args.value(QStringLiteral("author"), properties.author).toString();
+							 const QString id = QStringLiteral("project.setProperties");
+							 ProjectProperties properties = context.project.properties;
+							 for (const auto& [name, member] : kPropertyTexts)
+							 {
+								 const QString key = QString::fromLatin1(name);
+								 if (!isPlainLine(args.value(key).toString()))
+									 return failure(QStringLiteral("command.badArgument"), { id, key });
+								 properties.*member = args.value(key, properties.*member).toString();
+							 }
+							 if (args.contains(QStringLiteral("fields")))
+							 {
+								 properties.fields.clear();
+								 for (const QVariant& record : args.value(QStringLiteral("fields")).toList())
+								 {
+									 const QVariantMap field = record.toMap();
+									 const QString key = field.value(QStringLiteral("key")).toString();
+									 const QString text = field.value(QStringLiteral("text")).toString();
+									 if (key.isEmpty() || !isPlainLine(key) || !isPlainLine(text) || properties.fields.count(key))
+										 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("fields") });
+									 properties.fields[key] = text;
+								 }
+							 }
+							 return commitEdit(context, id, [&](Transaction& t) {
+								 t.editProperties() = properties;
 								 return std::optional<QVariant>(QVariant());
 							 });
 						 });
@@ -735,7 +878,10 @@ namespace CircuitSimulator
 						   { { QStringLiteral("symbolStandard"), Type::Text, false, QStringLiteral("symbol standard, e.g. IEC; not empty") },
 							 { QStringLiteral("gridMm"), Type::Number, false, QStringLiteral("grid pitch in mm, above 0 and at most 100") },
 							 { QStringLiteral("simulationStepMs"), Type::Number, false, QStringLiteral("simulation step in ms, above 0 and at most 1000") },
-							 { QStringLiteral("tagPrefixSign"), Type::Bool, false, QStringLiteral("tags shown with the prefix sign: -Q1") } },
+							 { QStringLiteral("tagPrefixSign"), Type::Bool, false, QStringLiteral("tags shown with the prefix sign: -Q1") },
+							 { QStringLiteral("tagAspects"), Type::Text, false, QStringLiteral("aspects in device designations: auto, always or never") },
+							 { QStringLiteral("defaultSheetFormat"), Type::Text, false, QStringLiteral("format of new sheets: none, or A0 to A4 with -portrait or -landscape") },
+							 { QStringLiteral("erc"), Type::Records, false, QStringLiteral("ERC severity overrides {code, severity: off|info|warning|error}; replace all") } },
 						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Settings")), {}, iconOf("project.setSettings") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString id = QStringLiteral("project.setSettings");
@@ -743,13 +889,36 @@ namespace CircuitSimulator
 							 settings.symbolStandard = args.value(QStringLiteral("symbolStandard"), settings.symbolStandard).toString();
 							 settings.gridMm = args.value(QStringLiteral("gridMm"), settings.gridMm).toDouble();
 							 settings.simulationStepMs = args.value(QStringLiteral("simulationStepMs"), settings.simulationStepMs).toDouble();
-							 settings.tagPrefixSign = args.value(QStringLiteral("tagPrefixSign"), settings.tagPrefixSign).toBool();
+							 settings.tags.prefixSign = args.value(QStringLiteral("tagPrefixSign"), settings.tags.prefixSign).toBool();
+							 settings.defaultSheetFormat = args.value(QStringLiteral("defaultSheetFormat"), settings.defaultSheetFormat).toString();
 							 if (settings.symbolStandard.isEmpty() || !isPlainLine(settings.symbolStandard))
 								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("symbolStandard") });
 							 if (!ProjectSettings::validGridMm(settings.gridMm))
 								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("gridMm") });
 							 if (!ProjectSettings::validSimulationStepMs(settings.simulationStepMs))
 								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("simulationStepMs") });
+							 if (args.contains(QStringLiteral("tagAspects")))
+							 {
+								 const std::optional<TagAspects> aspects = enumOf(kTagAspectNames, args.value(QStringLiteral("tagAspects")).toString());
+								 if (!aspects)
+									 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("tagAspects") });
+								 settings.tags.aspects = *aspects;
+							 }
+							 if (!isSheetFormat(settings.defaultSheetFormat))
+								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("defaultSheetFormat") });
+							 if (args.contains(QStringLiteral("erc")))
+							 {
+								 settings.erc.clear();
+								 for (const QVariant& record : args.value(QStringLiteral("erc")).toList())
+								 {
+									 const QVariantMap entry = record.toMap();
+									 const QString code = entry.value(QStringLiteral("code")).toString();
+									 const std::optional<ErcSeverity> severity = enumOf(kSeverityNames, entry.value(QStringLiteral("severity")).toString());
+									 if (code.isEmpty() || !isPlainLine(code) || !severity || settings.erc.count(code))
+										 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("erc") });
+									 settings.erc[code] = *severity;
+								 }
+							 }
 							 return commitEdit(context, id, [&](Transaction& t) {
 								 t.editSettings() = settings;
 								 return std::optional<QVariant>(QVariant());
@@ -759,11 +928,15 @@ namespace CircuitSimulator
 
 		void addSimulationCommands(CommandRegistry& registry)
 		{
-			registry.add({ QStringLiteral("erc.run"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Checks the current block: ERC findings and compile errors, one line each.")), {},
+			registry.add({ QStringLiteral("erc.run"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Checks the current block, or the whole project: ERC findings and compile errors, one line each.")),
+						   { { QStringLiteral("scope"), Type::Text, false, QStringLiteral("block (the current block and what it places; default) or project (from the project root; a finding in a nested block once)") } },
 						   kAnyMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Check Circuit")), {}, iconOf("erc.run") },
-						 {}, [](CommandContext& context, const Args&) {
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QString scope = args.value(QStringLiteral("scope"), QStringLiteral("block")).toString();
+							 if (scope != QLatin1String("block") && scope != QLatin1String("project"))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("erc.run"), QStringLiteral("scope") });
 							 CommandResult result;
-							 result.diagnostics = compileChecked(context.project, context.block).diagnostics;
+							 result.diagnostics = compileChecked(context.project, scope == QLatin1String("project") ? context.project.root : context.block).diagnostics;
 							 QStringList lines;
 							 for (const Diagnostic& diagnostic : result.diagnostics)
 								 lines.append(diagnosticLine(diagnostic));
@@ -999,21 +1172,33 @@ namespace CircuitSimulator
 							 return success(parts);
 						 });
 
-			registry.add({ QStringLiteral("query.project"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "The project's id, properties (title, author, modified) and settings.")), {}, query,
+			registry.add({ QStringLiteral("query.project"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "The project's id, the older format it was opened from (0 = current), properties and settings.")), {}, query,
 						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Information")), {}, {} },
 						 {}, [](CommandContext& context, const Args&) {
 							 const Project& project = context.project;
 							 const ProjectSettings& settings = project.settings;
 							 const QString modified = project.properties.modified.isValid() ? project.properties.modified.toUTC().toString(Qt::ISODate) : QString();
+							 QVariantMap properties{ { QStringLiteral("modified"), modified } };
+							 for (const auto& [name, member] : kPropertyTexts)
+								 properties.insert(QString::fromLatin1(name), project.properties.*member);
+							 QVariantMap fields;
+							 for (const auto& [key, text] : project.properties.fields)
+								 fields.insert(key, text);
+							 properties.insert(QStringLiteral("fields"), fields);
+							 QVariantMap erc;
+							 for (const auto& [code, severity] : settings.erc)
+								 erc.insert(code, enumName(kSeverityNames, severity));
 							 return success(QVariantMap{
 								 { QStringLiteral("id"), project.id.isNull() ? QString() : project.id.toString(QUuid::WithoutBraces) },
-								 { QStringLiteral("properties"), QVariantMap{ { QStringLiteral("title"), project.properties.title },
-																			   { QStringLiteral("author"), project.properties.author },
-																			   { QStringLiteral("modified"), modified } } },
+								 { QStringLiteral("olderFormat"), context.olderFormat },
+								 { QStringLiteral("properties"), properties },
 								 { QStringLiteral("settings"), QVariantMap{ { QStringLiteral("symbolStandard"), settings.symbolStandard },
 																			 { QStringLiteral("gridMm"), settings.gridMm },
 																			 { QStringLiteral("simulationStepMs"), settings.simulationStepMs },
-																			 { QStringLiteral("tagPrefixSign"), settings.tagPrefixSign } } } });
+																			 { QStringLiteral("tagPrefixSign"), settings.tags.prefixSign },
+																			 { QStringLiteral("tagAspects"), enumName(kTagAspectNames, settings.tags.aspects) },
+																			 { QStringLiteral("defaultSheetFormat"), settings.defaultSheetFormat },
+																			 { QStringLiteral("erc"), erc } } } });
 						 });
 
 			registry.add({ QStringLiteral("query.devices"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Devices of the current block: id, tag, instance ids.")), {}, query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "List Devices")), {}, {} },
@@ -1095,5 +1280,14 @@ namespace CircuitSimulator
 		addLibraryCommands(registry);
 		addWireCommands(registry);
 		addFindCommands(registry);
+		addDeviceCommands(registry);
+		addDocumentCommands(registry);
+		addSheetContentCommands(registry);
+		addInstanceTextCommands(registry);
+		addLabelCommands(registry);
+		addReportCommands(registry);
+		addPartCommands(registry);
+		addCrossReferenceCommands(registry);
+		addExportCommands(registry);
 	}
 }

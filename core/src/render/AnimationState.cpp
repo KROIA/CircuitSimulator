@@ -102,6 +102,7 @@ namespace CircuitSimulator
 				return QPointF(1, 1);
 			case SymbolRule::Target::Rotation:
 			case SymbolRule::Target::DashOffset:
+			case SymbolRule::Target::Glow:
 				break;
 			}
 			return 0.0;

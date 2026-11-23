@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CircuitSimulator.h"
+#include "ForeignInputGuard.h"
 #include "KeyRouting.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
@@ -116,9 +117,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		view.setFocus();
@@ -154,9 +156,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		view.setFocus();
@@ -195,9 +198,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		view.setFocus();
@@ -230,9 +234,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		for (const char* panel : { "library", "properties", "messages" })
 			TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.") + QString::fromLatin1(panel), { { "visible", true } }).ok);
@@ -280,7 +285,7 @@ private:
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.properties"), { { "visible", true } }).ok);
 		QApplication::processEvents();
 
-		// Tab from the sheet goes to the Properties panel, Shift+Tab to the Library panel.
+		// Tab from the sheet goes to the Properties panel, Shift+Tab to the component browser.
 		view.setFocus();
 		QKeyEvent tab(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
 		QApplication::sendEvent(&view, &tab);
@@ -300,7 +305,8 @@ private:
 		AppSettingsStore& settings = AppSettingsStore::instance();
 		// No command or part of the window has a navigation key.
 		for (QAction* action : window.actions())
-			TEST_ASSERT_M(!AppSettingsStore::isReservedShortcut(action->shortcut()), action->objectName().toStdString());
+			for (const QKeySequence& sequence : action->shortcuts())	// a navigation command's second key too (T-094)
+				TEST_ASSERT_M(!AppSettingsStore::isReservedShortcut(sequence), action->objectName().toStdString());
 		TEST_ASSERT(AppSettingsStore::isReservedShortcut(QKeySequence(Qt::Key_Left)));
 		TEST_ASSERT(AppSettingsStore::isReservedShortcut(QKeySequence(Qt::SHIFT | Qt::Key_Up)));
 		TEST_ASSERT(AppSettingsStore::isReservedShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return)));
@@ -321,9 +327,10 @@ private:
 	{
 		TEST_START;
 		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		ProjectSession& session = window.session();
 		session.setThreaded(false);	// sim.advance drives the time
 		SheetView& view = window.sheetView();

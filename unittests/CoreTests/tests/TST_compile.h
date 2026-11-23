@@ -284,16 +284,20 @@ private:
 						  { { 2, 8, 14, 8 }, { 2, 12, 14, 12 } });
 		TEST_ASSERT_M(result.model && result.diagnostics.empty(), codes(result));
 
-		// Rule 10: two coils on one device are several drivers, located at the device and both coils.
+		// Rule 10: two coils on one device are several drivers, located at the device and both coils. Their A1 and A2
+		// also collide (erc.terminalCollision, T-108); neither has a contact (erc.coilWithoutContacts, info).
 		const std::vector<WireAt> twoCoilWires = { { 2, 8, 20, 8 }, { 2, 12, 20, 12 } };
 		result = compiled({ { "supply", 2, 10, "G1" }, { "coil", 14, 10, "K1" }, { "coil", 20, 10, "K1" } }, twoCoilWires);
-		TEST_ASSERT_M(result.model && count(result, "erc.multipleDrivers") == 1 && result.diagnostics.size() == 1, codes(result));
+		TEST_ASSERT_M(result.model && count(result, "erc.multipleDrivers") == 1 && count(result, "erc.terminalCollision") == 2
+						  && count(result, "erc.coilWithoutContacts") == 1 && result.diagnostics.size() == 4,
+					  codes(result));
 		TEST_ASSERT(first(result).severity == Diagnostic::Severity::Error && first(result).arguments == QStringList{ "K1" }
 					&& first(result).locations.size() == 3);
 
 		// Rule 10 with D-037: K1 and k1 are the same tag, an error at both devices.
 		result = compiled({ { "supply", 2, 10, "G1" }, { "coil", 14, 10, "K1" }, { "coil", 20, 10, "k1" } }, twoCoilWires);
-		TEST_ASSERT_M(result.model && count(result, "erc.duplicateTag") == 1 && result.diagnostics.size() == 1, codes(result));
+		TEST_ASSERT_M(result.model && count(result, "erc.duplicateTag") == 1 && count(result, "erc.coilWithoutContacts") == 2 && result.diagnostics.size() == 3,
+					  codes(result));
 		TEST_ASSERT(first(result).severity == Diagnostic::Severity::Error && first(result).arguments == QStringList{ "K1" }
 					&& first(result).locations.size() == 2 && first(result).locations[0].element != first(result).locations[1].element);
 	}

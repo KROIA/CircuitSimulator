@@ -15,6 +15,17 @@ namespace CircuitSimulator
 		QString stimuli;		// stimulus file (file or resource); empty = none
 		double time = 0.0;		// run at least to this time; the run also reaches the last stimulus and expectation
 		QStringList watch;		// signals printed at the end, in notation
+		// Report export (T-105): with a kind (bom, wireList, all) the run opens the project, runs report.export to
+		// `reportFile` and stops; there is no simulation.
+		QString reportKind;
+		QString reportFile;
+		// Page export (T-110): each set file gets every page of the document (file.exportPdf/Svg/Png {scope: all}; SVG
+		// and PNG one file per page when there are several). Like the report export, the run then stops without a
+		// simulation; report and page exports may be combined. Rendering needs a QGuiApplication.
+		QString exportPdf;
+		QString exportSvg;
+		QString exportPng;
+		bool reports = true;	// the page exports end with the BOM and wire list pages (T-112; `reports` of the commands)
 	};
 
 	// Stimulus file (JSON; also the format a recording is saved in):
@@ -29,6 +40,8 @@ namespace CircuitSimulator
 	//   signal <notation> <value>
 	//   <diagnostic line> (ERC findings, then the runtime log prefixed event / raised / cleared)
 	//   <diagnostic line> of a command that failed, e.g. "error file.readFailed (...)", then the result
+	//   report <kind> <rows> rows <file> (report export only)
+	//   export <pdf|svg|png> <pages> pages <file>[, <file> ...] (page export only; the files written)
 	//   result pass | result fail
 	// Returns 0 when every command ran and every expectation passed, else 1.
 	CIRCUIT_SIMULATOR_API int runCli(const CliOptions& options, QTextStream& out);

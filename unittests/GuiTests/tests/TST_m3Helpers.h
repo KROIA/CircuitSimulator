@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "tests/ExampleHelpers.h"
 #include "tests/ParityHelpers.h"
 #include "tests/TST_blockLockUi.h"
 #include "tests/TST_blockRibbon.h"
@@ -19,6 +20,7 @@
 #include "tests/TST_navigation.h"
 #include "tests/TST_projectNavigator.h"
 #include "tests/TST_selectTool.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDockWidget>
 #include <QToolButton>
@@ -110,14 +112,14 @@ namespace M3TestHelpers
 		return ids.s1 && ids.s2 && ids.a2 && ids.h1 && ids.t1;
 	}
 
-	// Shows the window and opens the nested example the way a user does: File > Examples > Nested blocks. Unthreaded
+	// Shows the window and opens the nested example the way a user does: File > Open Example > Nested blocks. Unthreaded
 	// (sim.advance drives the time).
 	inline bool openNested(MainWindow& window, Nested& ids)
 	{
 		window.session().setThreaded(false);
-		if (!UnitTest::Gui::showAndWait(&window))
+		if (!ForeignInputGuardTestHelpers::showExposed(window))
 			return false;
-		if (!clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.example.nested")))
+		if (!ExampleTestHelpers::openExample(window, QStringLiteral("nested")))
 			return false;
 		QApplication::processEvents();
 		return readNested(window, ids);

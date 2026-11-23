@@ -1,14 +1,15 @@
 // @file TST_libraryUi.h
 // @brief Libraries in the UI (T-083) on the fixture unittests/fixtures/nestedSlice.csim: a library file in a library
-// folder (the block "Light" exported with library.export) shows in the Library panel with its blocks; placing its
-// block from the panel embeds it with its dependencies and the library as origin (one undo step); inside it the
+// folder (the block "Light" exported with library.export) shows in the component browser as a group with its blocks;
+// placing its block from the browser embeds it with its dependencies and the library as origin (one undo step); inside it the
 // breadcrumb shows "read-only" and edits are refused; the Tools tab opens a library through the (injected) launcher,
 // exports the shown block through the (injected) file prompt and has Update from library enabled (T-084). Unthreaded,
-// no sleeps, no second process.
+// no sleeps, no second process. A library file that fails to load gives library.unreadable in Messages (T-097).
 #pragma once
 
 #include "CircuitSimulator.h"
-#include "TST_libraryPanel.h"
+#include "ForeignInputGuard.h"
+#include "TST_componentBrowser.h"
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
@@ -17,10 +18,10 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
-#include <QListWidget>
+#include <QRegularExpression>
 #include <QTemporaryDir>
+#include <QTableWidget>
 #include <QToolButton>
-#include <QTreeWidget>
 
 namespace LibraryUiTestHelpers
 {
@@ -38,19 +39,15 @@ namespace LibraryUiTestHelpers
 		~LibraryFolders() { AppSettingsStore::instance().setLibraryFolders({}); }
 	};
 
-	// The shown list entry of `definition` from a user library source (null when there is none).
-	inline QListWidgetItem* libraryItem(MainWindow& window, const QUuid& definition)
+	// The shown component browser tile of `definition` from a user library source (null when there is none).
+	inline QToolButton* libraryItem(MainWindow& window, const QUuid& definition)
 	{
-		QListWidget* list = UnitTest::Gui::find<QListWidget>("library.list");
-		if (!list)
-			return nullptr;
-		for (int k = 0; k < list->count(); ++k)
-		{
-			QListWidgetItem* item = list->item(k);
-			if (!item->isHidden() && item->data(LibraryPanel::kDefinitionRole).toString() == idText(definition)
-				&& !window.libraryPanel().libraryFile(item->data(LibraryPanel::kSourceRole).toInt()).isEmpty())
-				return item;
-		}
+		ComponentBrowser& browser = window.componentBrowser();
+		const std::vector<Project>& libraries = window.session().context().libraries;
+		for (int source = 0; source < int(libraries.size()); ++source)
+			if (!browser.libraryFile(source).isEmpty())
+				if (QToolButton* tile = browser.tile(idText(definition), source))
+					return tile;
 		return nullptr;
 	}
 
@@ -97,16 +94,18 @@ public:
 		ADD_TEST(TST_libraryUi::folderLibraryShowsAndPlacingEmbeds);
 		ADD_TEST(TST_libraryUi::readOnlyBreadcrumbAndRefusedEdit);
 		ADD_TEST(TST_libraryUi::toolsTab);
+		ADD_TEST(TST_libraryUi::unreadableLibraryWarns);
 	}
 
 private:
-	// The library file shows as a source with its blocks; a click on its block and one on the sheet embed it with
+	// The library file shows as a group with its blocks; a click on its block and one on the sheet embed it with
 	// its dependencies, each with the library as origin, in one undo step.
 	TEST_FUNCTION(folderLibraryShowsAndPlacingEmbeds)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace LibraryUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir folder;
 		TEST_ASSERT(folder.isValid());
@@ -119,33 +118,44 @@ private:
 		Diagnostic problem;
 		TEST_ASSERT(loadLibrary(file, library, problem));
 
-		// A source titled with the library's title (the file's base name), the file as tooltip; both blocks listed.
-		QTreeWidget* tree = UnitTest::Gui::find<QTreeWidget>("library.tree");
-		TEST_ASSERT(tree != nullptr);
-		if (!tree)
+		// A group titled with the library's title (the file's base name), the file as tooltip; both blocks listed under
+		// Blocks.
+		QWidget* group = window.componentBrowser().section(QStringLiteral("library:") + QFileInfo(file).canonicalFilePath());
+		TEST_ASSERT(group != nullptr && group->objectName() == QLatin1String("componentBrowser.group.library.1") && !group->isHidden());
+		QToolButton* header = UnitTest::Gui::find<QToolButton>("componentBrowser.group.library.1.header");
+		TEST_ASSERT(header != nullptr);
+		if (!header)
 			return;
-		QTreeWidgetItem* source = nullptr;
-		for (int t = 0; t < tree->topLevelItemCount(); ++t)
-			if (window.libraryPanel().libraryFile(tree->topLevelItem(t)->data(0, LibraryPanel::kSourceRole).toInt()) == QFileInfo(file).canonicalFilePath())
-				source = tree->topLevelItem(t);
-		TEST_ASSERT(source != nullptr);
-		if (!source)
-			return;
-		TEST_COMPARE(source->text(0), QStringLiteral("Lights"));
-		TEST_COMPARE(source->toolTip(0), QDir::toNativeSeparators(QFileInfo(file).canonicalFilePath()));
+		TEST_COMPARE(header->text(), QStringLiteral("Lights"));
+		TEST_COMPARE(header->toolTip(), QDir::toNativeSeparators(QFileInfo(file).canonicalFilePath()));
 		TEST_ASSERT(libraryItem(window, ids.stage) != nullptr);
-		QListWidgetItem* light = libraryItem(window, ids.light);
+		QToolButton* light = libraryItem(window, ids.light);
 		TEST_ASSERT(light != nullptr);
 		if (!light)
 			return;
-
-		QListWidget* list = UnitTest::Gui::find<QListWidget>("library.list");
-		list->scrollToItem(light);
-		TEST_ASSERT(UnitTest::Gui::clickAt(list->viewport(), list->visualItemRect(light).center()));
+		QWidget* blocks = UnitTest::Gui::find<QWidget>("componentBrowser.group.library.1.blocks");	// one level (T-161)
+		TEST_ASSERT(blocks != nullptr && blocks->isAncestorOf(light));
+		// I-029: one Blocks category header in the group; the library's Port parts sit under it too.
+		{
+			QToolButton* blocksHeader = UnitTest::Gui::find<QToolButton>("componentBrowser.group.library.1.blocks.header");
+			TEST_ASSERT(blocksHeader != nullptr);
+			static const QRegularExpression categoryHeader(QStringLiteral("^componentBrowser\\.group\\.library\\.1\\.[^.]+\\.header$"));
+			int sameName = 0;
+			for (QToolButton* button : window.componentBrowser().findChildren<QToolButton*>())
+				if (blocksHeader && categoryHeader.match(button->objectName()).hasMatch() && button->text() == blocksHeader->text())
+					++sameName;
+			TEST_COMPARE(sameName, 1);
+			bool offersPort = false;
+			for (const auto& [id, definition] : library.definitions())
+				offersPort = offersPort || (definition.behaviour == Keys::kPort && !definition.readOnly());
+			TEST_ASSERT(offersPort);	// the exported block's Port parts: without them the test shows no merge
+			TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.library.1.blocks.ports") == nullptr);	// no second level (T-161)
+		}
+		TEST_ASSERT(UnitTest::Gui::click(light));
 		PlaceTool* place = dynamic_cast<PlaceTool*>(&window.sheetView().tool());
 		TEST_ASSERT(place != nullptr && place->definition() == ids.light);
 		const int steps = window.session().undoStack().count();
-		LibraryPanelTestHelpers::clickGrid(window.sheetView(), QPointF(20, 10));
+		ComponentBrowserTestHelpers::clickGrid(window.sheetView(), QPointF(20, 10));
 		TEST_ASSERT(rootInstanceOf(window, ids.light) != 0);
 		TEST_COMPARE(window.session().undoStack().count(), steps + 1);
 
@@ -197,7 +207,7 @@ private:
 		TEST_ASSERT(readOnly->toolTip().contains(QStringLiteral("Lights")));
 
 		const int steps = window.session().undoStack().count();
-		const CommandResult refused = window.actionHub().run(QStringLiteral("edit.place"), { { "definition", LibraryPanelTestHelpers::kLamp }, { "x", 30 }, { "y", 10 } });
+		const CommandResult refused = window.actionHub().run(QStringLiteral("edit.place"), { { "definition", ComponentBrowserTestHelpers::kLamp }, { "x", 30 }, { "y", 10 } });
 		TEST_ASSERT(!refused.ok);
 		TEST_ASSERT(!refused.diagnostics.empty() && refused.diagnostics.front().code == QStringLiteral("edit.readOnlyDefinition"));
 		TEST_COMPARE(window.session().undoStack().count(), steps);
@@ -292,6 +302,65 @@ private:
 		starts = false;
 		const CommandResult failed = window.actionHub().run(QStringLiteral("library.open"), { { "file", file } });
 		TEST_ASSERT(!failed.ok && !failed.diagnostics.empty() && failed.diagnostics.front().code == QStringLiteral("library.launchFailed"));
+	}
+
+	// A library file that fails to load (T-097): a library.unreadable warning in the Messages panel naming the file and
+	// the reason, once per file (loading the folders again adds none); another broken file adds its own; Tools > Open
+	// library refuses such a file with the same warning.
+	TEST_FUNCTION(unreadableLibraryWarns)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryUiTestHelpers;
+
+		QTemporaryDir folder;
+		TEST_ASSERT(folder.isValid());
+		const auto write = [&folder](const QString& name, const QByteArray& content) {
+			QFile file(QDir(folder.path()).filePath(name));
+			return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+		};
+		TEST_ASSERT(write(QStringLiteral("Broken.csim"), "{ not json"));
+		LibraryFolders folders(QStringList{ folder.path() });
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		QTableWidget* table = UnitTest::Gui::find<QTableWidget>("messages.table");
+		TEST_ASSERT(table != nullptr);
+		if (!table)
+			return;
+		const auto rows = [table]() {
+			QStringList texts;
+			for (int row = 0; row < table->rowCount(); ++row)
+				if (table->item(row, 0)->data(Qt::UserRole).toString() == QStringLiteral("library.unreadable"))
+					texts.append(table->item(row, 1)->text());
+			return texts;
+		};
+		QStringList shown = rows();
+		TEST_COMPARE(shown.size(), 1);
+		if (shown.size() == 1)
+			TEST_ASSERT_M(shown.front().contains(QStringLiteral("Broken.csim")) && shown.front().size() > QStringLiteral("Broken.csim").size() + 20,
+						  shown.front().toStdString());
+		TEST_ASSERT(window.messages().count(Diagnostic::Severity::Warning) >= 1);
+		TEST_ASSERT(window.componentBrowser().unreadable().size() == 1);
+
+		window.componentBrowser().reloadLibraries();
+		TEST_COMPARE(rows().size(), 1);
+		TEST_ASSERT(write(QStringLiteral("Second.csim"), "[]"));
+		window.componentBrowser().reloadLibraries();
+		shown = rows();
+		TEST_COMPARE(shown.size(), 2);
+		if (shown.size() == 2)
+			TEST_ASSERT(shown.back().contains(QStringLiteral("Second.csim")));
+
+		const QString broken = QDir(folder.path()).filePath(QStringLiteral("Broken.csim"));
+		const CommandResult open = window.actionHub().run(QStringLiteral("library.open"), { { "file", broken } });
+		TEST_ASSERT(!open.ok && !open.diagnostics.empty());
+		if (!open.diagnostics.empty())
+		{
+			TEST_COMPARE(open.diagnostics.front().code, QStringLiteral("library.unreadable"));
+			TEST_ASSERT(open.diagnostics.front().severity == Diagnostic::Severity::Warning);
+			TEST_COMPARE(open.diagnostics.front().arguments.value(0), QDir::toNativeSeparators(broken));
+			TEST_ASSERT(!open.diagnostics.front().arguments.value(1).isEmpty());
+		}
 	}
 };
 

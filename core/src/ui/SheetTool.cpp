@@ -71,6 +71,11 @@ namespace CircuitSimulator
 		return false;
 	}
 
+	void SheetTool::mouseLeave(SheetView& view)
+	{
+		CS_UNUSED(view);
+	}
+
 	void SheetTool::paintOverlay(const SheetView& view, QPainter& painter) const
 	{
 		CS_UNUSED(view);

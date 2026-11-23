@@ -1,0 +1,818 @@
+// @file PartOperations.cpp
+// @brief Part authoring (T-106): behaviour declarations, pin rules, new part, symbol, pins, parameters, actions, metadata.
+#include "edit/PartOperations.h"
+#include "edit/Operations.h"
+#include "model/Formula.h"
+#include "model/Keys.h"
+#include "model/Wires.h"
+#include <QCoreApplication>
+#include <algorithm>
+#include <set>
+#include <utility>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		const QString kStandardIec = QStringLiteral("IEC");
+
+		LocalizedText texts(const char16_t* english, const char16_t* german)
+		{
+			return { { QStringLiteral("en"), QString::fromUtf16(english) }, { QStringLiteral("de"), QString::fromUtf16(german) } };
+		}
+
+		ParameterDecl parameter(const QString& key, const ParameterValue& value, Exposure exposure, const LocalizedText& label,
+								const QString& unit = QString(), std::optional<double> minimum = std::nullopt, std::optional<double> maximum = std::nullopt,
+								std::vector<ParameterChoice> choices = {})
+		{
+			ParameterDecl decl;
+			decl.key = key;
+			decl.defaultValue = value;
+			decl.exposure = exposure;
+			decl.label = label;
+			decl.unit = unit;
+			decl.minimum = minimum;
+			decl.maximum = maximum;
+			decl.choices = std::move(choices);
+			return decl;
+		}
+
+		ParameterChoice choice(const QString& value, const LocalizedText& label)
+		{
+			ParameterChoice made;
+			made.value = value;
+			made.label = label;
+			return made;
+		}
+
+		std::vector<ParameterChoice> ratedVoltages()
+		{
+			std::vector<ParameterChoice> choices;
+			for (const double volts : { 12.0, 24.0, 48.0, 110.0, 230.0, 400.0 })
+				choices.push_back({ volts, {}, {} });
+			return choices;
+		}
+
+		ActionDecl action(const QString& key, const ActionBinding& binding, bool required, Exposure exposure, const LocalizedText& label)
+		{
+			ActionDecl decl;
+			decl.key = key;
+			decl.defaultBinding = binding;
+			decl.required = required;
+			decl.exposure = exposure;
+			decl.label = label;
+			return decl;
+		}
+
+		PinDecl pin(const QString& name, int x, int y, bool designated = true)
+		{
+			PinDecl made;
+			made.name = name;
+			made.position = QPoint(x, y);
+			if (designated)
+				made.designation = name;
+			return made;
+		}
+
+		// The parameters of the voltage and power rating (Coil, Load).
+		std::vector<ParameterDecl> rating(double power)
+		{
+			return { parameter(Keys::kRatedVoltage, 24.0, Exposure::Editable, texts(u"Rated voltage", u"Bemessungsspannung"), QStringLiteral("V"), 0.1,
+							   std::nullopt, ratedVoltages()),
+					 parameter(Keys::kPower, power, Exposure::ReadOnly, texts(u"Power", u"Leistung"), QStringLiteral("W"), 0.1) };
+		}
+
+		// The over-current protection a source and a transformer read (Breaker).
+		std::vector<ParameterDecl> protection()
+		{
+			return { parameter(Keys::kShortCircuitLimit, 50.0, Exposure::ReadOnly, texts(u"Short-circuit current limit", u"Kurzschlussstromgrenze"),
+							   QStringLiteral("A"), 0.0),
+					 parameter(Keys::kTripDelay, 0.01, Exposure::ReadOnly, texts(u"Trip delay", u"Ausl\u00f6severz\u00f6gerung"), QStringLiteral("s"), 0.0) };
+		}
+
+		ActionDecl resetAction()
+		{
+			return action(Keys::kReset, {}, false, Exposure::Editable, texts(u"Reset", u"Zur\u00fccksetzen"));
+		}
+
+		std::vector<BehaviourInfo> makeBehaviourInfos()
+		{
+			std::vector<BehaviourInfo> infos;
+
+			BehaviourInfo source{ Keys::kSource, texts(u"Source", u"Quelle"), {}, {}, {}, QStringLiteral("G"), QString(), true };
+			source.parameters = { parameter(Keys::kKind, Keys::kDc, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+											{ choice(Keys::kDc, texts(u"DC", u"Gleichspannung")), choice(Keys::kAc1, texts(u"AC single-phase", u"Wechselspannung")),
+											  choice(Keys::kAc3, texts(u"AC three-phase", u"Drehstrom")) }),
+								  parameter(Keys::kVoltage, 24.0, Exposure::Editable, texts(u"Voltage", u"Spannung"), QStringLiteral("V"), 0.1) };
+			for (ParameterDecl& decl : protection())
+				source.parameters.push_back(std::move(decl));
+			source.actions = { resetAction() };
+			source.pins = { pin(QStringLiteral("L+"), 0, -2), pin(QStringLiteral("M"), 0, 2) };
+			infos.push_back(source);
+
+			BehaviourInfo earth{ Keys::kEarth, texts(u"Earth", u"Erde"), {}, {}, { pin(QStringLiteral("PE"), 0, -2) }, QString(), QString(), true };
+			infos.push_back(earth);
+
+			BehaviourInfo transformer{ Keys::kTransformer, texts(u"Transformer", u"Transformator"), {}, {}, {}, QStringLiteral("T"), QString(), true };
+			transformer.parameters = { parameter(Keys::kPrimaryVoltage, 230.0, Exposure::Editable, texts(u"Primary voltage", u"Prim\u00e4rspannung"),
+												 QStringLiteral("V"), 0.1),
+									   parameter(Keys::kSecondaryVoltage, 24.0, Exposure::Editable, texts(u"Secondary voltage", u"Sekund\u00e4rspannung"),
+												 QStringLiteral("V"), 0.1) };
+			for (ParameterDecl& decl : protection())
+				transformer.parameters.push_back(std::move(decl));
+			transformer.actions = { resetAction() };
+			transformer.pins = { pin(QStringLiteral("1U1"), -1, -3), pin(QStringLiteral("1U2"), 1, -3), pin(QStringLiteral("2U1"), -1, 3),
+								 pin(QStringLiteral("2U2"), 1, 3) };
+			infos.push_back(transformer);
+
+			// A new contact starts as an auxiliary contact: it follows its device (02 section 4).
+			BehaviourInfo contact{ Keys::kContact, texts(u"Contact", u"Kontakt"), {}, {}, {}, QString(), QString(), true };
+			contact.parameters = { parameter(Keys::kNormallyOpen, true, Exposure::ReadOnly, texts(u"Normally open", u"Schliesser")) };
+			ActionSource device;
+			device.kind = ActionSource::Kind::Device;
+			contact.actions = { action(Keys::kSwitch, { device }, true, Exposure::ReadOnly, texts(u"Switch (from the device)", u"Schalten (vom Betriebsmittel)")),
+								action(Keys::kSwitchManual, {}, false, Exposure::Editable, texts(u"Operate by hand", u"Von Hand bet\u00e4tigen")) };
+			contact.pins = { pin(QStringLiteral("1"), 0, -2, false), pin(QStringLiteral("2"), 0, 2, false) };
+			infos.push_back(contact);
+
+			BehaviourInfo coil{ Keys::kCoil, texts(u"Coil", u"Spule"), rating(4.0), {}, {}, QStringLiteral("K"), Keys::kOutput, true };
+			coil.parameters.push_back(parameter(Keys::kTiming, Keys::kNoTiming, Exposure::ReadOnly, texts(u"Timing", u"Zeitverhalten"), QString(), std::nullopt,
+												std::nullopt,
+												{ choice(Keys::kNoTiming, texts(u"None", u"Keine")), choice(Keys::kOnDelay, texts(u"On-delay", u"Anzugsverz\u00f6gert")),
+												  choice(Keys::kOffDelay, texts(u"Off-delay", u"Abfallverz\u00f6gert")) }));
+			coil.parameters.push_back(parameter(Keys::kPreset, 0.0, Exposure::Hidden, texts(u"Delay", u"Verz\u00f6gerungszeit"), QStringLiteral("s"), 0.0));
+			coil.parameters.push_back(parameter(Keys::kPullInThreshold, 0.7, Exposure::ReadOnly,
+												texts(u"Pull-in threshold (share of rated voltage)", u"Anzugsschwelle (Anteil der Bemessungsspannung)"), QString(), 0.0, 1.0));
+			coil.parameters.push_back(parameter(Keys::kDropOutThreshold, 0.5, Exposure::ReadOnly,
+												texts(u"Drop-out threshold (share of rated voltage)", u"Abfallschwelle (Anteil der Bemessungsspannung)"), QString(), 0.0, 1.0));
+			coil.parameters.push_back(parameter(Keys::kPullInDelay, 0.015, Exposure::ReadOnly, texts(u"Pull-in time", u"Anzugszeit"), QStringLiteral("s"), 0.0));
+			coil.parameters.push_back(parameter(Keys::kDropOutDelay, 0.01, Exposure::ReadOnly, texts(u"Drop-out time", u"Abfallzeit"), QStringLiteral("s"), 0.0));
+			coil.pins = { pin(QStringLiteral("A1"), 0, -2), pin(QStringLiteral("A2"), 0, 2) };
+			infos.push_back(coil);
+
+			BehaviourInfo load{ Keys::kLoad, texts(u"Load", u"Verbraucher"), rating(3.0), {}, {}, QStringLiteral("P"), QString(), true };
+			load.pins = { pin(QStringLiteral("X1"), 0, -2), pin(QStringLiteral("X2"), 0, 2) };
+			infos.push_back(load);
+
+			// Selector switch 0-I-II (T-164): two NO poles, pole k closed in position k; switchManual steps on.
+			BehaviourInfo selector{ Keys::kSelector, texts(u"Selector switch", u"Wahlschalter"), {}, {}, {}, QStringLiteral("S"), QString(), true };
+			ActionSource click;
+			click.kind = ActionSource::Kind::Mouse;
+			click.mode = ActionSource::Mode::Hold;
+			selector.actions = { action(Keys::kSwitchManual, { click }, false, Exposure::Editable, texts(u"Next position", u"N\u00e4chste Stellung")),
+								 action(Keys::kSelect0, {}, false, Exposure::Editable, texts(u"Position 0", u"Stellung 0")),
+								 action(Keys::kSelect1, {}, false, Exposure::Editable, texts(u"Position I", u"Stellung I")),
+								 action(Keys::kSelect2, {}, false, Exposure::Editable, texts(u"Position II", u"Stellung II")) };
+			selector.pins = { pin(QStringLiteral("13"), 0, -2), pin(QStringLiteral("14"), 0, 2), pin(QStringLiteral("23"), 2, -2), pin(QStringLiteral("24"), 2, 2) };
+			infos.push_back(selector);
+
+			// Terminal, socket outlet (T-164): connection points only. A one-pin part is a terminal of a strip (its device).
+			BehaviourInfo terminal{ Keys::kTerminal, texts(u"Terminal", u"Klemme"), {}, {}, { pin(QStringLiteral("1"), 0, 0, false) }, QStringLiteral("X"),
+									QString(), true };
+			infos.push_back(terminal);
+
+			BehaviourInfo motor{ Keys::kMotor3, texts(u"Three-phase motor", u"Drehstrommotor"), {}, {}, {}, QStringLiteral("M"), QString(), true };
+			motor.parameters = { parameter(Keys::kWindingResistance, 320.0, Exposure::ReadOnly, texts(u"Winding resistance", u"Wicklungswiderstand"),
+										   QString::fromUtf16(u"\u03a9"), 0.0) };
+			motor.pins = { pin(QStringLiteral("U"), -2, -2), pin(QStringLiteral("V"), 0, -2), pin(QStringLiteral("W"), 2, -2), pin(QStringLiteral("PE"), 0, 2) };
+			infos.push_back(motor);
+
+			// A port's pin is the block's pin (01 rule 5): it is not authored.
+			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
+			port.parameters = {
+				parameter(Keys::kName, QString(), Exposure::Editable, texts(u"Name", u"Name")),
+				parameter(Keys::kDirection, Keys::kBidir, Exposure::ReadOnly, texts(u"Direction", u"Richtung"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kIn, texts(u"Input", u"Eingang")), choice(Keys::kOut, texts(u"Output", u"Ausgang")),
+							choice(Keys::kBidir, texts(u"Bidirectional", u"Bidirektional")) }),
+				parameter(Keys::kDomain, Keys::kElectrical, Exposure::Editable, texts(u"Domain", u"Dom\u00e4ne"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kElectrical, texts(u"Electrical", u"Elektrisch")), choice(QStringLiteral("logic"), texts(u"Logic", u"Logik")),
+							choice(QStringLiteral("pneumatic"), texts(u"Pneumatic", u"Pneumatik")), choice(QStringLiteral("hydraulic"), texts(u"Hydraulic", u"Hydraulik")),
+							choice(QStringLiteral("mechanical"), texts(u"Mechanical", u"Mechanik")),
+							choice(QStringLiteral("electronics"), texts(u"Electronics", u"Elektronik")) }),
+				parameter(Keys::kBusType, QString(), Exposure::Editable, texts(u"Bus type", u"Bustyp")),
+			};
+			infos.push_back(port);
+			return infos;
+		}
+
+		QString idText(const QUuid& id)
+		{
+			return id.toString(QUuid::WithoutBraces);
+		}
+
+		QString valueText(const ParameterValue& value)
+		{
+			if (const bool* on = std::get_if<bool>(&value))
+				return *on ? QStringLiteral("true") : QStringLiteral("false");
+			if (const double* number = std::get_if<double>(&value))
+				return QString::number(*number);
+			if (const Formula* formula = std::get_if<Formula>(&value))
+				return QLatin1Char('=') + formula->text;
+			return std::get<QString>(value);
+		}
+
+		// The definition to check before a change; nullptr (refused) when it is missing, of an unknown kind or read-only.
+		const Definition* changeable(Transaction& transaction, const QUuid& id)
+		{
+			const Definition* current = transaction.project().definition(id);
+			if (!current || current->kind() == Definition::Kind::Unknown)
+			{
+				transaction.refuse(QStringLiteral("edit.unknownDefinition"), { idText(id) });
+				return nullptr;
+			}
+			if (current->readOnly())
+			{
+				transaction.refuse(QStringLiteral("edit.readOnlyDefinition"), { idText(id), localized(current->name, QStringLiteral("en")), current->origin.name });
+				return nullptr;
+			}
+			return current;
+		}
+
+		const Definition* changeablePart(Transaction& transaction, const QUuid& id)
+		{
+			const Definition* current = changeable(transaction, id);
+			if (current && current->kind() != Definition::Kind::Part)
+			{
+				transaction.refuse(QStringLiteral("edit.notPart"), { idText(id) });
+				return nullptr;
+			}
+			return current;
+		}
+
+		// A plain symbol around `pins`: a rectangle body between the pin rows, a lead from each pin to the body and the
+		// text field {tag} right of it.
+		Symbol defaultSymbol(const std::vector<PinDecl>& pins)
+		{
+			int minX = 0, maxX = 0, minY = -2, maxY = 2;
+			if (!pins.empty())
+			{
+				minX = maxX = pins.front().position.x();
+				minY = maxY = pins.front().position.y();
+				for (const PinDecl& p : pins)
+				{
+					minX = std::min(minX, p.position.x());
+					maxX = std::max(maxX, p.position.x());
+					minY = std::min(minY, p.position.y());
+					maxY = std::max(maxY, p.position.y());
+				}
+			}
+			const double left = minX - 1;
+			const double right = maxX + 1;
+			const double top = minY + 1;
+			const double bottom = std::max(double(maxY - 1), top + 2);
+
+			Symbol symbol;
+			SymbolShape body;
+			body.type = SymbolShape::Type::Rect;
+			body.points = { QPointF(left, top), QPointF(right, bottom) };
+			body.fill = QStringLiteral("fill");
+			symbol.shapes.push_back(body);
+			for (const PinDecl& p : pins)
+			{
+				const QPointF at(p.position);
+				QPointF end = at;
+				if (at.y() < top)
+					end.setY(top);
+				else if (at.y() > bottom)
+					end.setY(bottom);
+				else if (at.x() < left)
+					end.setX(left);
+				else if (at.x() > right)
+					end.setX(right);
+				if (end == at)
+					continue;
+				SymbolShape lead;
+				lead.type = SymbolShape::Type::Line;
+				lead.points = { at, end };
+				symbol.shapes.push_back(lead);
+			}
+			SymbolText tag;
+			tag.key = QStringLiteral("tag");
+			tag.text = QStringLiteral("{tag}");
+			tag.position = QPointF(right + 0.5, (top + bottom) / 2);
+			tag.anchor = TextAnchor::Left;
+			symbol.texts.push_back(tag);
+			symbol.bounds = QRectF(QPointF(left, std::min(top, double(minY))), QPointF(right, std::max(bottom, double(maxY)))).adjusted(-0.2, -0.2, 0.2, 0.2);
+			return symbol;
+		}
+
+		// The resources the image shapes of `symbol` show.
+		std::vector<QString> symbolResources(const Symbol& symbol)
+		{
+			std::vector<QString> resources;
+			for (const SymbolShape& shape : symbol.shapes)
+				for (const QString& resource : imageResources(shape))
+					resources.push_back(resource);
+			return resources;
+		}
+
+		// The points of a wire whose start (`atStart`) or end moves to `to`; the segment at that end keeps its direction
+		// and a bend joins it to the new point.
+		std::vector<QPoint> withEndAt(std::vector<QPoint> points, bool atStart, const QPoint& to)
+		{
+			if (atStart)
+				std::reverse(points.begin(), points.end());
+			const QPoint old = points.back();
+			points.pop_back();
+			if (!points.empty())
+			{
+				const QPoint before = points.back();
+				points.push_back(before.y() == old.y() ? QPoint(to.x(), before.y()) : QPoint(before.x(), to.y()));
+			}
+			points.push_back(to);
+			if (atStart)
+				std::reverse(points.begin(), points.end());
+			return points;
+		}
+
+		// Drops repeated points and corners the wire runs straight through.
+		std::vector<QPoint> simplified(const std::vector<QPoint>& points)
+		{
+			std::vector<QPoint> result;
+			for (const QPoint& p : points)
+			{
+				if (!result.empty() && result.back() == p)
+					continue;
+				if (result.size() >= 2)
+				{
+					const QPoint& a = result[result.size() - 2];
+					const QPoint& b = result.back();
+					const bool straightX = a.x() == b.x() && b.x() == p.x() && (b.y() - a.y()) * (p.y() - b.y()) > 0;
+					const bool straightY = a.y() == b.y() && b.y() == p.y() && (b.x() - a.x()) * (p.x() - b.x()) > 0;
+					if (straightX || straightY)
+						result.pop_back();
+				}
+				result.push_back(p);
+			}
+			return result;
+		}
+
+		// The kind of literal a behaviour reads for a parameter: 0 number, 1 bool, 2 text.
+		int literalKind(const ParameterValue& value)
+		{
+			if (std::holds_alternative<bool>(value))
+				return 1;
+			if (std::holds_alternative<QString>(value))
+				return 2;
+			return 0;	// a number or a formula
+		}
+	}
+
+	bool PinRule::allows(int count) const
+	{
+		if (evenFrom > 0)
+			return count >= evenFrom && count % 2 == 0;
+		return std::find(counts.begin(), counts.end(), count) != counts.end();
+	}
+
+	QString PinRule::text(bool translated) const
+	{
+		const auto local = [translated](const char* source) {
+			return translated ? QCoreApplication::translate("CircuitSimulator::PinRule", source) : QString::fromLatin1(source);
+		};
+		if (evenFrom > 0)
+			return local(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "even, at least %1")).arg(evenFrom);
+		if (counts.empty())
+			return local(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "none"));
+		QString text = QString::number(counts.front());
+		for (std::size_t k = 1; k + 1 < counts.size(); ++k)
+			text += QStringLiteral(", ") + QString::number(counts[k]);
+		if (counts.size() > 1)	// "3, 4 or 7"
+			text = local(QT_TRANSLATE_NOOP("CircuitSimulator::PinRule", "%1 or %2")).arg(text, QString::number(counts.back()));
+		return text;
+	}
+
+	std::optional<PinRule> PinRule::fromText(const QString& english)
+	{
+		const QString text = english.trimmed();
+		if (text == QLatin1String("none"))
+			return PinRule{};
+		const QLatin1String evenPrefix("even, at least ");
+		bool ok = false;
+		if (text.startsWith(evenPrefix))
+		{
+			const int from = text.mid(evenPrefix.size()).toInt(&ok);
+			return ok && from > 0 ? std::optional<PinRule>(PinRule{ {}, from }) : std::nullopt;
+		}
+		const QStringList lastSplit = text.split(QStringLiteral(" or "));	// "3, 4 or 7"
+		if (lastSplit.size() > 2)
+			return std::nullopt;
+		QStringList numbers = lastSplit.front().split(QStringLiteral(", "));
+		if (lastSplit.size() == 2)
+			numbers.append(lastSplit.back());
+		else if (numbers.size() != 1)
+			return std::nullopt;
+		PinRule rule;
+		for (const QString& number : numbers)
+		{
+			rule.counts.push_back(number.toInt(&ok));
+			if (!ok)
+				return std::nullopt;
+		}
+		return rule;
+	}
+
+	const std::vector<BehaviourInfo>& behaviourInfos()
+	{
+		static const std::vector<BehaviourInfo> infos = makeBehaviourInfos();
+		return infos;
+	}
+
+	const BehaviourInfo* behaviourInfo(const QString& key)
+	{
+		for (const BehaviourInfo& info : behaviourInfos())
+			if (info.key == key)
+				return &info;
+		return nullptr;
+	}
+
+	std::optional<PinRule> behaviourPinRule(const Definition& part)
+	{
+		if (part.kind() != Definition::Kind::Part)
+			return std::nullopt;
+		const QString& behaviour = part.behaviour;
+		if (behaviour == Keys::kContact)
+			return PinRule{ {}, 2 };
+		if (behaviour == Keys::kCoil || behaviour == Keys::kLoad)
+			return PinRule{ { 2 }, 0 };
+		if (behaviour == Keys::kMotor3)
+			return PinRule{ { 3, 4, 7 }, 0 };
+		if (behaviour == Keys::kTransformer)
+			return PinRule{ { 4, 7 }, 0 };
+		if (behaviour == Keys::kEarth)
+			return PinRule{ { 1 }, 0 };
+		if (behaviour == Keys::kSelector)
+			return PinRule{ { 4 }, 0 };
+		if (behaviour == Keys::kTerminal)
+			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
+		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)
+			return PinRule{};
+		if (behaviour == Keys::kSource)
+		{
+			// The behaviour reads `kind` with dc as its fallback; an instance cannot change it unless it is editable.
+			const ParameterDecl* kind = part.parameter(Keys::kKind);
+			const QString* text = kind ? std::get_if<QString>(&kind->defaultValue) : nullptr;
+			const QString value = text ? *text : Keys::kDc;
+			if (value == Keys::kAc3)
+				return PinRule{ { 5 }, 0 };
+			if (value == Keys::kAc1)
+				return PinRule{ { 3 }, 0 };
+			if (value == Keys::kDc)
+				return PinRule{ { 2 }, 0 };
+		}
+		return std::nullopt;
+	}
+
+	QUuid newPart(Transaction& transaction, const QString& name, const QString& behaviour, const Definition* from)
+	{
+		Definition part(Definition::Kind::Part);
+		if (from)
+		{
+			if (from->kind() != Definition::Kind::Part)
+			{
+				transaction.refuse(QStringLiteral("edit.notPart"), { idText(from->id()) });
+				return QUuid();
+			}
+			part = from->withId(QUuid::createUuid());
+			part.origin = {};
+			part.changeNotes.clear();
+			part.revision = 1;
+			part.variantOf = QUuid();	// a copy is a part of its own, not a member of the contact family (T-162)
+		}
+		else
+		{
+			const BehaviourInfo* info = behaviourInfo(behaviour);
+			if (!info || !info->authorable)
+			{
+				transaction.refuse(QStringLiteral("edit.unknownBehaviour"), { behaviour });
+				return QUuid();
+			}
+			part.behaviour = info->key;
+			part.parameters = info->parameters;
+			part.actions = info->actions;
+			part.tagLetter = info->tagLetter;
+			part.drives = info->drives;
+			for (const PinDecl& p : info->pins)
+				part.addPin(p);
+			part.symbols[kStandardIec] = defaultSymbol(info->pins);
+		}
+		part.name = { { QStringLiteral("en"), name } };
+		part.category = QStringLiteral("custom");
+		part.categoryName = texts(u"Custom", u"Eigene");
+		if (!transaction.addDefinition(part))
+		{
+			transaction.refuse(QStringLiteral("edit.refused"), { QStringLiteral("part.new") });
+			return QUuid();
+		}
+		return part.id();
+	}
+
+	bool setSymbol(Transaction& transaction, const QUuid& definition, const QString& standard, const std::optional<Symbol>& symbol)
+	{
+		const Definition* current = changeable(transaction, definition);
+		if (!current)
+			return false;
+		if (!symbol)
+		{
+			if (current->kind() == Definition::Kind::Part && standard == kStandardIec)
+			{
+				transaction.refuse(QStringLiteral("edit.badSymbol"), { QStringLiteral("/") });
+				return false;
+			}
+		}
+		else
+		{
+			std::set<QString> keys;
+			for (std::size_t k = 0; k < symbol->texts.size(); ++k)
+				if (symbol->texts[k].key.isEmpty() || !keys.insert(symbol->texts[k].key).second)
+				{
+					transaction.refuse(QStringLiteral("edit.badSymbol"), { QStringLiteral("/texts/%1/key").arg(k) });
+					return false;
+				}
+			for (const QString& resource : symbolResources(*symbol))
+				if (std::none_of(current->resources.begin(), current->resources.end(), [&resource](const Resource& r) { return r.id == resource; }))
+				{
+					transaction.refuse(QStringLiteral("edit.unknownResource"), { resource });
+					return false;
+				}
+		}
+		std::vector<QString> before;
+		if (const auto old = current->symbols.find(standard); old != current->symbols.end())
+			before = symbolResources(old->second);
+		Definition* target = transaction.edit(definition);
+		if (symbol)
+			target->symbols[standard] = *symbol;
+		else
+			target->symbols.erase(standard);
+		for (const QString& resource : before)
+			dropUnusedResource(*target, resource);
+		return true;
+	}
+
+	bool setPins(Transaction& transaction, const QUuid& part, const std::vector<std::pair<Id, PinDecl>>& pins)
+	{
+		const Definition* current = changeablePart(transaction, part);
+		if (!current)
+			return false;
+		std::set<Id> ids;
+		std::set<std::pair<int, int>> positions;
+		for (const auto& [id, p] : pins)
+		{
+			if (id != 0 && (!current->pin(id) || !ids.insert(id).second))
+			{
+				transaction.refuse(QStringLiteral("edit.unknownElement"), { QString::number(id) });
+				return false;
+			}
+			if (!positions.insert({ p.position.x(), p.position.y() }).second)
+			{
+				transaction.refuse(QStringLiteral("edit.pinPositionTaken"), { QString::number(p.position.x()), QString::number(p.position.y()) });
+				return false;
+			}
+			if (!p.busType.isEmpty() && !transaction.project().busType(QUuid::fromString(p.busType)))
+			{
+				transaction.refuse(QStringLiteral("edit.unknownBusType"), { p.busType });
+				return false;
+			}
+		}
+		if (const std::optional<PinRule> rule = behaviourPinRule(*current); rule && !rule->allows(int(pins.size())))
+		{
+			transaction.refuse(QStringLiteral("edit.badPinCount"), { current->behaviour, QString::number(pins.size()), rule->text(false) });
+			return false;
+		}
+
+		// Where each pin was and is now, relative to the symbol origin.
+		std::map<Id, PinDecl> before;
+		for (const PinDecl& p : pinsOf(transaction.project(), *current))
+			before[p.id()] = p;
+		Definition* target = transaction.edit(part);
+		if (!target->setPins(pins))
+		{
+			transaction.refuse(QStringLiteral("edit.refused"), { QStringLiteral("part.setPins") });
+			return false;
+		}
+		std::map<Id, std::pair<PinDecl, PinDecl>> moved;	// pin id -> (before, after)
+		std::set<Id> removed;
+		for (const auto& [id, old] : before)
+		{
+			const PinDecl* now = target->pin(id);
+			if (!now)
+				removed.insert(id);
+			else if (now->position != old.position)
+				moved[id] = { old, *now };
+		}
+		if (moved.empty() && removed.empty())
+			return true;
+
+		// The blocks that place the part follow: wire ends on moved pins go along, overrides of removed pins go.
+		std::vector<QUuid> holders;
+		for (const auto& [id, definition] : transaction.project().definitions())
+		{
+			if (definition.kind() != Definition::Kind::Block || definition.readOnly())
+				continue;
+			for (const Sheet& sheet : definition.sheets())
+				if (std::any_of(sheet.instances().begin(), sheet.instances().end(), [&part](const Instance& i) { return i.definition == part; }))
+				{
+					holders.push_back(id);
+					break;
+				}
+		}
+		for (const QUuid& holder : holders)
+		{
+			Definition* block = transaction.edit(holder);
+			for (const Sheet& sheet : block->sheets())
+			{
+				std::vector<std::pair<QPoint, QPoint>> moves;	// from -> to on this sheet
+				std::vector<Id> placing;
+				for (const Instance& instance : sheet.instances())
+				{
+					if (instance.definition != part)
+						continue;
+					placing.push_back(instance.id());
+					for (const auto& [id, change] : moved)
+						moves.emplace_back(instance.pinPosition(change.first), instance.pinPosition(change.second));
+				}
+				std::vector<std::pair<Id, std::vector<QPoint>>> rerouted;
+				for (const Wire& wire : sheet.wires())
+				{
+					if (wire.points.size() < 2)
+						continue;
+					const auto targetOf = [&moves](const QPoint& point) -> std::optional<QPoint> {
+						for (const auto& [from, to] : moves)
+							if (from == point)
+								return to;
+						return std::nullopt;
+					};
+					const std::optional<QPoint> start = targetOf(wire.points.front());
+					const std::optional<QPoint> end = targetOf(wire.points.back());
+					if (!start && !end)
+						continue;
+					std::vector<QPoint> points = wire.points;
+					if (start)
+						points = withEndAt(points, true, *start);
+					if (end)
+						points = withEndAt(points, false, *end);
+					points = simplified(points);
+					if (points.size() >= 2)
+						rerouted.emplace_back(wire.id(), std::move(points));
+				}
+				for (auto& [id, points] : rerouted)
+					block->wire(id)->points = std::move(points);
+				for (const Id id : placing)
+				{
+					Instance* instance = block->instance(id);
+					std::map<Id, QString> overrides = instance->terminalOverrides();
+					for (const Id pinId : removed)
+						overrides.erase(pinId);
+					if (overrides != instance->terminalOverrides())
+						instance->restoreTerminalOverrides(overrides);
+				}
+			}
+			normalizeWires(transaction.project(), *block);	// segment form (T-129)
+		}
+		return true;
+	}
+
+	bool setDefinitionParameters(Transaction& transaction, const QUuid& definition, const std::vector<ParameterDecl>& parameters)
+	{
+		const Definition* current = changeable(transaction, definition);
+		if (!current)
+			return false;
+		if (current->kind() == Definition::Kind::Block)
+			return setBlockParameters(transaction, definition, parameters);
+
+		// The checks of setBlockParameters (edit/Operations.h), then those of the behaviour.
+		const BehaviourInfo* info = behaviourInfo(current->behaviour);
+		std::set<QString> keys;
+		for (const ParameterDecl& decl : parameters)
+		{
+			if (!isFormulaName(decl.key))
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterKey"), { decl.key });
+				return false;
+			}
+			if (!keys.insert(decl.key).second)
+			{
+				transaction.refuse(QStringLiteral("edit.duplicateParameterKey"), { decl.key });
+				return false;
+			}
+			const ParameterValue& value = decl.defaultValue;
+			bool kindFits = false;
+			switch (parameterType(decl))
+			{
+			case ParameterType::Number:
+			case ParameterType::Integer:
+				kindFits = std::holds_alternative<double>(value) || std::holds_alternative<Formula>(value);
+				break;
+			case ParameterType::Boolean:
+				kindFits = std::holds_alternative<bool>(value);
+				break;
+			case ParameterType::Text:
+				kindFits = std::holds_alternative<QString>(value);
+				break;
+			case ParameterType::Choice:
+				kindFits = !std::holds_alternative<Formula>(value);
+				break;
+			}
+			if (!kindFits || !parameterValueFits(decl, value))
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterValue"), { decl.key, valueText(value) });
+				return false;
+			}
+			FormulaError error;
+			if (const Formula* formula = std::get_if<Formula>(&value); formula && !FormulaExpression::parse(formula->text, &error))
+			{
+				transaction.refuse(QStringLiteral("edit.badFormula"), { decl.key, valueText(value), QString::number(error.position + 2), error.text });
+				return false;
+			}
+			if (decl.minimum && decl.maximum && *decl.minimum > *decl.maximum)
+			{
+				transaction.refuse(QStringLiteral("edit.badParameterRange"), { decl.key, QString::number(*decl.minimum), QString::number(*decl.maximum) });
+				return false;
+			}
+			// A colour parameter (T-163) is read by the symbol, not the behaviour: any part may declare one.
+			if (decl.format == kColourFormat)
+			{
+				const QString* colour = std::get_if<QString>(&value);
+				if (!colour || !isColourValue(*colour))
+				{
+					transaction.refuse(QStringLiteral("edit.badColour"), { decl.key, valueText(value) });
+					return false;
+				}
+				continue;
+			}
+			if (info)
+			{
+				const auto read = std::find_if(info->parameters.begin(), info->parameters.end(), [&decl](const ParameterDecl& own) { return own.key == decl.key; });
+				if (read == info->parameters.end() || literalKind(read->defaultValue) != literalKind(value))
+				{
+					transaction.refuse(QStringLiteral("edit.behaviourParameter"), { decl.key, current->behaviour });
+					return false;
+				}
+			}
+		}
+		Definition changed = *current;
+		changed.parameters = parameters;
+		const std::optional<PinRule> ruleBefore = behaviourPinRule(*current);
+		const std::optional<PinRule> ruleAfter = behaviourPinRule(changed);
+		const int count = int(pinsOf(transaction.project(), *current).size());
+		if (ruleAfter && !ruleAfter->allows(count) && !(ruleBefore && !ruleBefore->allows(count)))
+		{
+			transaction.refuse(QStringLiteral("edit.badPinCount"), { current->behaviour, QString::number(count), ruleAfter->text(false) });
+			return false;
+		}
+		transaction.edit(definition)->parameters = parameters;	// instance values stay, also orphans
+		return true;
+	}
+
+	bool setDefinitionActions(Transaction& transaction, const QUuid& part, const std::vector<ActionDecl>& actions)
+	{
+		const Definition* current = changeablePart(transaction, part);
+		if (!current)
+			return false;
+		const BehaviourInfo* info = behaviourInfo(current->behaviour);
+		std::set<QString> keys;
+		for (const ActionDecl& decl : actions)
+		{
+			const bool foreign = info && std::none_of(info->actions.begin(), info->actions.end(), [&decl](const ActionDecl& own) { return own.key == decl.key; });
+			if (foreign || decl.key.isEmpty() || !keys.insert(decl.key).second)
+			{
+				transaction.refuse(QStringLiteral("edit.behaviourAction"), { decl.key, current->behaviour });
+				return false;
+			}
+		}
+		const bool drivesAction = std::any_of(current->actions.begin(), current->actions.end(), [current](const ActionDecl& a) { return a.key == current->drives; });
+		if (!current->drives.isEmpty() && drivesAction && !keys.count(current->drives))
+		{
+			transaction.refuse(QStringLiteral("edit.badDrives"), { current->drives });
+			return false;
+		}
+		transaction.edit(part)->actions = actions;
+		return true;
+	}
+
+	bool setDefinitionInfo(Transaction& transaction, const QUuid& definition, const DefinitionInfo& info)
+	{
+		const Definition* current = changeable(transaction, definition);
+		if (!current)
+			return false;
+		if (info.drives && current->kind() != Definition::Kind::Part)
+		{
+			transaction.refuse(QStringLiteral("edit.notPart"), { idText(definition) });
+			return false;
+		}
+		Definition* target = transaction.edit(definition);
+		if (info.name)
+			target->name = *info.name;
+		if (info.description)
+			target->description = *info.description;
+		if (info.category)
+			target->category = *info.category;
+		if (info.categoryName)
+			target->categoryName = *info.categoryName;
+		if (info.tagLetter)
+			target->tagLetter = *info.tagLetter;
+		if (info.drives)
+			target->drives = *info.drives;
+		return true;
+	}
+}

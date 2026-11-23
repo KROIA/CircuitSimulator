@@ -1,6 +1,7 @@
 // @file Transaction.cpp
 // @brief Snapshots, commit with the invariant check, roll back.
 #include "edit/Transaction.h"
+#include "model/SheetFormat.h"
 #include <algorithm>
 #include <set>
 
@@ -25,6 +26,70 @@ namespace CircuitSimulator
 				}
 			}
 			return false;
+		}
+
+		// The element of `sheet` with `id` as it is stored (instance, wire, label or graphic); compares old and new.
+		template<typename Item>
+		const Item* findIn(const std::vector<Item>& items, Id id)
+		{
+			const auto found = std::find_if(items.begin(), items.end(), [id](const Item& item) { return item.id() == id; });
+			return found != items.end() ? &*found : nullptr;
+		}
+
+		// `point` lies on a straight run of one of `wires` (ends included).
+		bool onWires(const std::vector<Wire>& wires, const QPointF& point)
+		{
+			for (const Wire& wire : wires)
+				for (std::size_t k = 1; k < wire.points.size(); ++k)
+				{
+					const QPointF a(wire.points[k - 1]);
+					const QPointF b(wire.points[k]);
+					const bool vertical = a.x() == b.x() && point.x() == a.x();
+					const bool horizontal = a.y() == b.y() && point.y() == a.y();
+					if ((vertical && point.y() >= std::min(a.y(), b.y()) && point.y() <= std::max(a.y(), b.y()))
+						|| (horizontal && point.x() >= std::min(a.x(), b.x()) && point.x() <= std::max(a.x(), b.x())))
+						return true;
+				}
+			return false;
+		}
+
+		// The first element of `after` the rule of Transaction::outsideFrame refuses on a sheet with `area`, and its
+		// first point outside; `before` is the sheet before the transaction (nullptr: it is new).
+		std::optional<std::pair<Id, QPointF>> outsideOn(const Project& project, const Sheet& after, const Sheet* before, const QRectF& area)
+		{
+			// Only elements that are new or changed are checked.
+			std::vector<Id> ids;
+			const auto collect = [&ids, before](const auto& items, const auto& olds) {
+				for (const auto& item : items)
+					if (!before)
+						ids.push_back(item.id());
+					else if (const auto* old = findIn(olds, item.id()); !old || !(*old == item))
+						ids.push_back(item.id());
+			};
+			collect(after.instances(), before ? before->instances() : after.instances());
+			collect(after.wires(), before ? before->wires() : after.wires());
+			collect(after.labels(), before ? before->labels() : after.labels());
+			collect(after.graphics(), before ? before->graphics() : after.graphics());
+			for (const Id id : ids)
+			{
+				const std::vector<QPointF> points = framePoints(project, after, id);
+				const double beyond = overshoot(area, points);
+				if (beyond <= 0)
+					continue;
+				if (before)
+				{
+					const std::vector<QPointF> old = framePoints(project, *before, id);
+					if (!old.empty() && beyond <= overshoot(area, old))
+						continue;	// was outside as far already: stays, or moves along or inwards
+					if (const Wire* wire = findIn(after.wires(), id))
+						if (std::all_of(wire->points.begin(), wire->points.end(),
+										[&](const QPoint& point) { return area.contains(QPointF(point)) || onWires(before->wires(), QPointF(point)); }))
+							continue;	// a piece of a wire that was there (split or merged)
+				}
+				const auto first = std::find_if(points.begin(), points.end(), [&area](const QPointF& point) { return !area.contains(point); });
+				return std::make_pair(id, *first);
+			}
+			return std::nullopt;
 		}
 
 		// A sheet of an unknown kind (T-069) that `after` changed; 0 when none. Removing it is allowed.
@@ -138,6 +203,9 @@ namespace CircuitSimulator
 				result.errors.push_back(error);
 			}
 		}
+		// Page mode (T-136): nothing is placed or moved outside the frame's drawing area.
+		if (std::optional<Diagnostic> outside = outsideFrame())
+			result.errors.push_back(std::move(*outside));
 		// A sheet of an unknown kind is not editable (04 section 5): nothing may change it, nor add one.
 		for (const auto& [id, before] : m_before)
 		{
@@ -198,6 +266,39 @@ namespace CircuitSimulator
 		m_settingsBefore.reset();
 		m_busTypesBefore.reset();
 		return result;
+	}
+
+	std::optional<Diagnostic> Transaction::outsideFrame() const
+	{
+		CS_EDIT_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		for (const auto& [id, before] : m_before)
+		{
+			const Definition* after = m_project.definition(id);
+			if (!after || after->kind() != Definition::Kind::Block || !(after->origin == before.origin)
+				|| std::find(m_added.begin(), m_added.end(), id) != m_added.end())
+				continue;
+			for (const Sheet& sheet : after->sheets())
+			{
+				if (sheet.kind != Sheet::Kind::Schematic)
+					continue;
+				const std::optional<QRectF> area = drawingArea(sheetLayout(sheet.format, m_project.settings.gridMm));
+				if (!area)
+					continue;
+				const Sheet* old = before.sheet(sheet.id());
+				if (old && *old == sheet)
+					continue;
+				if (const std::optional<std::pair<Id, QPointF>> outside = outsideOn(m_project, sheet, old, *area))
+				{
+					Diagnostic error;
+					error.code = QStringLiteral("edit.outsideFrame");
+					error.source = Diagnostic::Source::Edit;
+					error.arguments = { sheet.name, QString::number(outside->second.x()), QString::number(outside->second.y()) };
+					error.locations.push_back({ id, outside->first, {} });
+					return error;
+				}
+			}
+		}
+		return std::nullopt;
 	}
 
 	void Transaction::refuse(const QString& code, const QStringList& arguments)

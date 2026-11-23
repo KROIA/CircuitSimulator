@@ -25,6 +25,10 @@ namespace CircuitSimulator
 		m_hint = new QLabel(this);
 		m_hint->setObjectName("statusBar.hint");
 		addWidget(m_hint, 1);
+		// One text at a time (I-027): QStatusBar hides its normal widgets for a temporary message only when they are
+		// visible at that moment, so a message shown before the window is (the start message) left the hint under it.
+		// The hint follows the message explicitly: hidden while one shows, back when it is cleared.
+		connect(this, &QStatusBar::messageChanged, this, [this](const QString& message) { m_hint->setVisible(message.isEmpty()); });
 
 		m_position = addField("statusBar.position", tr("Cursor position in grid units"));
 		m_zoom = addField("statusBar.zoom", tr("Zoom"));

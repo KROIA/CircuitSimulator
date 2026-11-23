@@ -20,8 +20,8 @@ namespace CircuitSimulator
 	{
 	public:
 		EditStep(ProjectSession& session, const QString& label, std::vector<DefinitionChange> changes, ProjectChange project, const QUuid& block,
-				 Id sheet, InstancePath path)
-			: QUndoCommand(label)
+				 Id sheet, InstancePath path, QUndoCommand* group = nullptr)
+			: QUndoCommand(label, group)
 			, m_session(session)
 			, m_changes(std::move(changes))
 			, m_project(std::move(project))
@@ -101,7 +101,10 @@ namespace CircuitSimulator
 				changed.append(added.id());
 			for (const Definition& removed : result.project.removed)
 				changed.append(removed.id());
-			m_undoStack.push(new EditStep(*this, id, std::move(result.changes), std::move(result.project), block, sheet, path));
+			if (m_group)	// a child of the open group; pushed with it (endUndoGroup)
+				new EditStep(*this, id, std::move(result.changes), std::move(result.project), block, sheet, path, m_group.get());
+			else
+				m_undoStack.push(new EditStep(*this, id, std::move(result.changes), std::move(result.project), block, sheet, path));
 			result.changes.clear();
 			result.project = {};
 			emit documentChanged(changed);
@@ -115,6 +118,19 @@ namespace CircuitSimulator
 			emit locationChanged(m_context.block, m_context.sheet, m_context.instancePath);
 		emit commandFinished(id, result.ok);
 		return result;
+	}
+
+	void ProjectSession::beginUndoGroup(const QString& label)
+	{
+		if (!m_group)
+			m_group = std::make_unique<QUndoCommand>(label);
+	}
+
+	void ProjectSession::endUndoGroup()
+	{
+		std::unique_ptr<QUndoCommand> group = std::move(m_group);
+		if (group && group->childCount() > 0)
+			m_undoStack.push(group.release());	// its first redo redoes the children, which skip their first one
 	}
 
 	void ProjectSession::setUndoLimit(int limit)

@@ -1,8 +1,9 @@
 // @file OperateTool.cpp
 // @brief OperateTool: mouse and key sources of the action bindings to sim.input, lock-press, reset of a tripped
-// source, selection for inspection, pan on empty space and the hover probe.
+// source, selection for inspection, pan on empty space, the hover probe and Ctrl+click on a page reference (T-158).
 #include "ui/OperateTool.h"
 #include "model/Keys.h"
+#include "ui/CrossReferenceNavigation.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QCoreApplication>
@@ -73,6 +74,7 @@ namespace CircuitSimulator
 			release(targets);
 		m_keysHeld.clear();
 		m_panning = false;
+		m_pageReference = 0;
 	}
 
 	std::optional<InstancePath> OperateTool::livePathOf(const SheetView& view) const
@@ -93,6 +95,15 @@ namespace CircuitSimulator
 			return false;
 		releaseHeld();	// a second button while one is held
 		event->accept();
+
+		// Ctrl+click on a page reference (T-158): its partner; nothing is operated.
+		if (event->modifiers() == Qt::ControlModifier)
+			if (const Id reference = pageReferenceUnder(view, event->position()); reference != 0 && m_jumps.follow(view, reference, &m_session))
+			{
+				m_pageReference = 0;	// the mouse is somewhere else on the sheet now; the next move finds what is there
+				view.toolStateChanged();
+				return true;
+			}
 
 		const Definition* block = context.project.definition(view.block());
 		const Instance* instance = block ? block->instance(view.elementAt(event->position())) : nullptr;
@@ -164,7 +175,16 @@ namespace CircuitSimulator
 	{
 		if (event->button() != Qt::LeftButton || event->modifiers() != Qt::NoModifier || !simulatingOn(view))
 			return false;
-		if (!view.openInstance(view.elementAt(event->position())))
+		// A cross-reference text (T-116): shows the place it names.
+		if (const std::optional<CrossReferenceHit> reference = crossReferenceUnder(view, event->position());
+			reference && followCrossReference(view, *reference, &m_session))
+		{
+			releaseHeld();
+			m_panning = false;
+			event->accept();
+			return true;
+		}
+		if (!view.enterInstance(view.elementAt(event->position())))	// in place: no redirect while simulating (T-145)
 			return false;	// not a block instance: a plain press
 		releaseHeld();
 		m_panning = false;
@@ -175,7 +195,16 @@ namespace CircuitSimulator
 	bool OperateTool::mouseMove(SheetView& view, QMouseEvent* event)
 	{
 		if (!m_panning)
+		{
+			// The page reference under the mouse names itself in the status hint (T-158); the event goes on to the view.
+			const Id reference = simulatingOn(view) ? pageReferenceUnder(view, event->position()) : 0;
+			if (reference != m_pageReference)
+			{
+				m_pageReference = reference;
+				view.toolStateChanged();
+			}
 			return false;
+		}
 		view.setOrigin(view.origin() - (event->position() - m_panFrom) / view.pixelsPerGrid());
 		m_panFrom = event->position();
 		event->accept();
@@ -261,6 +290,14 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	void OperateTool::mouseLeave(SheetView& view)
+	{
+		if (m_pageReference == 0)
+			return;
+		m_pageReference = 0;
+		view.toolStateChanged();
+	}
+
 	void OperateTool::release(QStringList& targets)
 	{
 		if (m_session.context().simulating())
@@ -281,6 +318,8 @@ namespace CircuitSimulator
 
 	QString OperateTool::statusHint() const
 	{
+		if (const QString hint = pageReferenceHint(m_session.context().project.definition(m_session.context().block), m_pageReference); !hint.isEmpty())
+			return hint;
 		return tr("Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan");
 	}
 

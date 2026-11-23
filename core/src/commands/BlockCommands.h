@@ -16,10 +16,11 @@ namespace CircuitSimulator
 	//     when the block stays, else to the block's first. A changed block clears the selection. Unknown ids, a part
 	//     or a step that names nothing: command.badArgument (view.open, the argument). Moving into a locked block
 	//     (T-085) is refused: edit.locked (definition id, English name); staying in the current block is not.
-	//   sheet.add {name?} -> sheet id (in the current block; default name "Sheet <n>")
+	//   sheet.add {name?} -> sheet id (in the current block; default name "Sheet <n>"; format settings.defaultSheetFormat)
 	//   sheet.rename {sheet, name}
 	//   sheet.delete {sheet} (the last sheet is refused: edit.lastSheet; the current sheet moves to the first one)
-	//   block.new {name} -> definition id (a block with one sheet "Main" and tag letter A; the location stays)
+	//   block.new {name} -> definition id (a block with one sheet "Main" of format settings.defaultSheetFormat and tag
+	//     letter A; the location stays)
 	//   block.rename {definition, name} (the name becomes the English one, other languages are dropped)
 	//   definition.delete {definition} (refused while placed anywhere: edit.definitionInUse; the root:
 	//     edit.rootDefinition; the current block moves to the root)

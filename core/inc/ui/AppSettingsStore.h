@@ -23,24 +23,31 @@ namespace CircuitSimulator
 	//   there; otherwise the user config folder (QStandardPaths::AppConfigLocation). setDirectory() overrides it (tests
 	//   use a temporary one).
 	// - `settings.json`, groups in the order the settings dialog shows them:
-	//   general       undoLimit (steps, 0 = unlimited), autosaveMinutes (0 = off; FileWorkflow's autosave timer)
+	//   general       undoLimit (steps, 0 = unlimited), autosaveMinutes (0 = off; FileWorkflow's autosave timer),
+	//                 dataFolder (the user's choice of the user data folder, T-147: empty = the default; passed to
+	//                 AppFolders::setUserDataChoice, where it comes before the portable `Data` folder and the registry)
 	//   appearance    theme (system | light | dark), uiScale (percent; QT_SCALE_FACTOR at the next start)
 	//   language      language (de | en; at the next start)
+	//   navigation    the block navigation commands (T-094) view.up, view.down, view.back, view.forward: per command its
+	//                 key (key = command id; the command's shortcut, kept here instead of in shortcuts), a second key
+	//                 (<id>.secondKey) and a mouse button (<id>.mouseButton: back | forward | extra3 ... extra24 | empty)
 	//   shortcuts     one key sequence per registry command (not the queries), key = command id
 	//   partShortcuts one key sequence per part of the standard library, key = definition id without braces
-	//   libraries     libraryFolders (the folders whose .csim files the Library panel offers as libraries, T-083)
-	//   window        geometry and state of the main window (base64; not shown in the dialog)
+	//   libraries     libraryFolders (the folders whose .csim files the component browser offers as libraries, T-083)
+	//   window        geometry and state of the main window (base64), the component browser's collapsed sections
+	//                 (componentBrowserCollapsed, keys joined by ';'; not shown in the dialog)
 	// - `recentFiles.json`: the recent files (not shown in the dialog), read again before each change, so windows of
 	//   other instances do not lose each other's entries.
 	// - `viewState.json`: the open sheet tabs per project id (04 section 9: view state is never in the project file),
 	//   read again before each change like the recent files.
 	// The files use stable keys; the dialog shows translated names (they are swapped in around each save and load).
-	// Choice values (theme, uiScale, language) are stored as their stable value too.
+	// Choice values (theme, uiScale, language) and mouse buttons are stored as their stable value too.
 	// Shortcuts: the defaults come from the registry (ActionHub registers the commands) and from
 	// PlaceTool::defaultPartShortcuts (PlaceTool registers the parts). Two entries clash when they have the same key
 	// sequence and can be active in the same mode (edit or simulation; parts are edit mode): the dialog refuses to
-	// save a clash (the group's validator), setShortcut refuses it too. Every change is saved at once and announced
-	// by a signal, so the actions follow live.
+	// save a clash (the group's validator), setShortcut refuses it too. A navigation command's second key counts as
+	// one of its shortcuts, and two navigation commands with the same mouse button clash too. Every change is saved at
+	// once and announced by a signal, so the actions follow live (a second key announces its command's shortcut).
 	class CIRCUIT_SIMULATOR_API AppSettingsStore : public QObject
 	{
 		Q_OBJECT
@@ -84,6 +91,11 @@ namespace CircuitSimulator
 
 		int undoLimit() const;
 		int autosaveMinutes() const;
+		// The user's data folder choice (T-147); empty = the default (AppFolders). setDataFolder saves at once.
+		QString dataFolder() const;
+		void setDataFolder(const QString& folder);
+		// True when `setting` is the data folder setting (the settings dialog adds its Browse button).
+		bool isDataFolderSetting(const QObject* setting) const;
 		// system | light | dark
 		QString theme() const;
 		void setTheme(const QString& theme);
@@ -110,7 +122,24 @@ namespace CircuitSimulator
 		QKeySequence partShortcut(const QUuid& id) const;
 		bool setPartShortcut(const QUuid& id, const QKeySequence& sequence, QString* clash = nullptr);
 
-		// The first clash of the current shortcut values: "<sequence>: <entry> / <entry>"; empty when none. A reserved
+		// The navigation commands (T-094) in the order the group shows them: view.up, view.down, view.back,
+		// view.forward. Their defaults: Alt+Up and PageUp; PageDown; Alt+Left and the Back button; Alt+Right and the
+		// Forward button.
+		static const QStringList& navigationCommands();
+		// The command's key sequences: its shortcut and, for a navigation command, its second key (empty ones left out).
+		QList<QKeySequence> shortcuts(const QString& id) const;
+		// The mouse button of a navigation command; Qt::NoButton when it has none or `id` is no navigation command.
+		Qt::MouseButton mouseButton(const QString& id) const;
+		// The navigation command bound to `button`; empty when none is.
+		QString commandForMouseButton(Qt::MouseButton button) const;
+		// The navigation command whose mouse-button setting `setting` is (the settings dialog turns its field into a
+		// capture field); empty for any other setting.
+		QString mouseButtonCommand(const QObject* setting) const;
+		// The buttons a navigation command can have are the extra buttons: Qt::BackButton (XButton1), Qt::ForwardButton
+		// (XButton2) and Qt::ExtraButton3 to 24. Their readable name ("Back button", "Extra button 3"); empty for others.
+		static QString mouseButtonName(Qt::MouseButton button);
+
+		// The first clash of the current shortcut values (and navigation mouse buttons); empty when none. A reserved
 		// key (isReservedShortcut) is a clash too.
 		QString findClash() const;
 		// The keys of keyboard navigation (T-056), plain or with Shift: the arrows (the sheet view's keyboard cursor),
@@ -121,6 +150,10 @@ namespace CircuitSimulator
 		QByteArray windowGeometry() const;
 		QByteArray windowState() const;
 		void setWindowLayout(const QByteArray& geometry, const QByteArray& state);
+		// The collapsed sections of the component browser (ComponentBrowser::collapsedSections, T-127), saved with the
+		// window layout.
+		QStringList componentBrowserCollapsed() const;
+		void setComponentBrowserCollapsed(const QStringList& sections);
 
 		QStringList recentFiles();
 		void setRecentFiles(const QStringList& files);
@@ -144,13 +177,22 @@ namespace CircuitSimulator
 		// system | light | dark; AppTheme applies it.
 		void themeChanged(const QString& theme);
 		void libraryFoldersChanged(const QStringList& folders);
+		void dataFolderChanged(const QString& folder);
 
 	private slots:
 		void onSettingChanged();
 
 	private:
 		struct Impl;
+		void addNavigation();
 		void load();
+		// A settings file of 0.3.0 (I-013) has no group "navigation" and keeps the keys of view.up, view.back and
+		// view.forward in "shortcuts": custom ones go to the navigation keys. The file gets the group with the next save.
+		void migrateNavigation();
+		// A saved part key that a command's key equals in edit mode can only come from a changed default (setShortcut and
+		// the dialog refuse a clash), e.g. M of the motor before it became edit.moveSelection (T-137): the part gets its
+		// default back, unless that clashes too. The file follows with the next save.
+		void resetClashingPartKeys();
 		void emitAll();
 		// Calls `changed` when the setting's value changes, except while loading, saving or switching.
 		void watch(QObject* setting, std::function<void()> changed);

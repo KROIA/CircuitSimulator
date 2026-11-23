@@ -43,6 +43,9 @@ namespace CircuitSimulator
 		// Grid point of the ghost; shown once the mouse moved over the view (or was there on activation).
 		QPoint ghostPosition() const { return m_position; }
 		bool ghostVisible() const { return m_visible; }
+		// The ghost reaches outside the frame's drawing area (page mode, T-136): the status hint says that a click
+		// there is refused (edit.place refuses with edit.outsideFrame, reported in the status bar).
+		bool ghostOutside() const { return m_outside; }
 
 		void activate(SheetView& view) override;
 		void deactivate(SheetView& view) override;
@@ -62,9 +65,11 @@ namespace CircuitSimulator
 		// shortcuts" make them editable (T-052).
 		static const std::map<QUuid, QKeySequence>& defaultPartShortcuts();
 
-		// One action per part definition of `library`, in Insert-tab order: grouped by category in the web app's
-		// order (sources, transformers, manual controls, contactors and timers, loads; others after them by name),
-		// within a category in the web app's order. Object name "tool.place.<definition id without braces>", text
+		// One action per part definition of `library`, in Insert-tab order: grouped by category in the order of D-058
+		// (sources, switches and pushbuttons, contactors and relays, loads, transformers; others after them by key),
+		// within a category in the web app's order (contactors and relays: coil, main contacts, aux contacts, timers).
+		// Contact variants (Definition::variantOf, T-162) are not listed: they are reached through the part's contact
+		// count. Object name "tool.place.<definition id without braces>", text
 		// the part name in the UI language, icon a thumbnail of its symbol (renderThumbnail, in the dark or light
 		// theme as the palette is), shortcut: the part's setting in AppSettingsStore (default from defaultPartShortcuts; the
 		// parts are registered there; a changed setting applies at once). A trigger runs tool.place {definition}. Each
@@ -75,8 +80,14 @@ namespace CircuitSimulator
 			QAction* action = nullptr;
 		};
 		static std::vector<PartAction> createPartActions(ActionHub& hub, const Project& library, QObject* parent);
-		// The part definitions of `project` in Insert-tab order (see createPartActions).
+		// The part definitions of `project` in Insert-tab order (see createPartActions), without contact variants.
 		static std::vector<const Definition*> sortedParts(const Project& project);
+		// The shown name of a part's category in `language` (D-058, T-161): the standard keys have fixed names (sources
+		// "Sources", manualControls "Switches and pushbuttons", contactorsTimers "Contactors and relays", loads "Loads",
+		// transformers "Transformers", blocks "Blocks"; translated in context PlaceTool), so older files and user
+		// libraries that carry an earlier name of a standard key ("Manual controls", "Contactors & timers") show the
+		// current one. Any other key shows the part's categoryName, else the key; a block "Blocks"; none "Other".
+		static QString categoryName(const Definition& part, const QString& language);
 		// A thumbnail of the part's symbol in `theme` (renderThumbnail), `pixels` square. A block needs `source`, the project or
 		// library it is listed from, for its pins (T-070).
 		static QIcon partIcon(const Definition& part, Theme::Kind theme, int pixels = kThumbnailPixels, const Project* source = nullptr);
@@ -89,6 +100,8 @@ namespace CircuitSimulator
 		void buildGhost(const Definition& definition);
 		bool active() const;
 		void leave();
+		// Sets m_position and m_outside for the ghost at `position` on the sheet of `view`; true when either changed.
+		bool moveGhost(const SheetView& view, const QPoint& position);
 
 		ActionHub& m_hub;
 		QUuid m_definition;
@@ -96,6 +109,7 @@ namespace CircuitSimulator
 		int m_rotation = 0;
 		QPoint m_position;
 		bool m_visible = false;
+		bool m_outside = false;
 		Project m_ghost;	// the definition and a block with one instance of it at the origin
 		QUuid m_ghostBlock;
 		Id m_ghostSheet = 0;

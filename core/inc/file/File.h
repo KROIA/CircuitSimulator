@@ -9,4 +9,6 @@
 #include "file/Fragment.h"
 #include "file/ProjectFile.h"
 #include "file/ProjectLock.h"
+#include "file/ReportWriter.h"
 #include "file/Resources.h"
+#include "file/SafeWrite.h"

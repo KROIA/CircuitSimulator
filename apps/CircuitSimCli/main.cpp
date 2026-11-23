@@ -1,19 +1,25 @@
 // @file main.cpp
 // @brief CircuitSimCli: command-line front end of the library (runs without a window). Parses the arguments and
-// hands them to runCli, which works through registry commands only. `--bench` measures compile, solve and step
+// hands them to runCli, which works through registry commands only (`--export-report <kind> <file>` writes the BOM or
+// wire list instead of simulating, T-105). `--bench` measures compile, solve and step
 // times instead (T-021; `--generate-nested` a block hierarchy against the flat ladder, T-089), `--bench-render` frame
 // times of the sheet renderer (T-030; `--instance` the view of a block instance, T-089), `--bench-edit` the cost of
 // busNets() and block.fromSelection (T-089); `--profile` writes an easy_profiler capture of any run (profile build only).
+// `--doc` generates the ladder as an M4 document (T-122: A3 sheets with frame, title block, labels, cross-references
+// and graphics) for --bench, --bench-render and `--bench-doc`, which times crossReferences, query.bom and PDF export.
 // The generated circuits are in BenchGenerators.h.
 #include "BenchGenerators.h"
 #include "CircuitSimulator.h"
 #include "CommandLineParser.h"
+#include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
 #include <QTextStream>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -116,7 +122,7 @@ namespace
 		const RuntimeModel& model = *compiled.model;
 		out << "circuit " << name << '\n'
 			<< "  components " << model.components.size() << ", nodes " << model.nodes.size() << ", solver nodes "
-			<< frame->electrical->nodes.size() << ", segments " << model.segments.size() << ", elements "
+			<< frame->electrical->solverNodes << ", segments " << model.segments.size() << ", elements "
 			<< frame->electrical->currents.size() << ", compile findings " << compiled.diagnostics.size() << '\n'
 			<< "  check          " << prefix << "K1.output after " << prefix << "S1 " << (latched ? valueText(*latched) : QStringLiteral("nothing")) << '\n'
 			<< "  compile        " << compileMs << " ms\n"
@@ -136,16 +142,18 @@ namespace
 	};
 
 	// Draws the root sheet into a 1920x1080 image as a sheet view would (T-030): fit view, a 100-frame pan,
-	// zoom 25/100/300 %, and animated frames from a running simulation (all start buttons pressed, one 1 ms step per
-	// frame, the step not timed; current-flow dots on, T-049). Configured as SheetView::paintEvent (T-059): the library's
+	// zoom 25/100/300 %, first frames after a scroll (8 px per frame at fit) and after a wheel zoom (I-024), and animated
+	// frames from a running simulation (all start buttons pressed, one 1 ms step per frame, the step not timed;
+	// current-flow dots on, T-049), still, scrolling and zooming. Configured as SheetView::paintEvent (T-059): the library's
 	// symbols, animation values kept in an AnimationState (updated per frame outside the timed paint, as
 	// SheetView::setFrame; its time is reported apart), grid and texts switched at the view's zoom thresholds (T-032).
 	// steady_clock ms per frame (painter begin to end) on stdout; the easy_profiler capture splits it per layer, under
 	// one block per scenario. `imagePath` (optional) receives the last frame. With a `generated.path` (--instance, T-089)
 	// it draws the block's sheet as the view of that instance (its frame values and animation), the start buttons of
-	// both Panel instances pressed.
+	// both Panel instances pressed. Layers 1 to 3 come from a StaticLayerCache as in the view (T-122); `layerCache` false
+	// (--no-layer-cache) draws every frame whole, as before T-122.
 	int benchRender(const Project& project, const Generated& generated, const QString& name, int rungs, int frames, const QString& imagePath,
-					QTextStream& out)
+					bool layerCache, QTextStream& out)
 	{
 		constexpr int kWidth = 1920;
 		constexpr int kHeight = 1080;
@@ -187,6 +195,7 @@ namespace
 		SheetRenderer renderer(project, block, sheetId, Theme::get(Theme::Kind::Dark));
 		renderer.setFlowVisible(true);	// as the sheet view while simulating (T-049); without a frame it draws nothing
 		AnimationState animation;
+		StaticLayerCache staticLayers;
 		const auto draw = [&](const View& view, const Frame* frame)
 		{
 			const double scale = kPixelsPerGrid * view.zoom;
@@ -198,7 +207,11 @@ namespace
 			QPainter painter(&image);
 			painter.scale(scale, scale);
 			painter.translate(-view.origin);
-			renderer.paint(painter, QRectF(view.origin, QSizeF(kWidth / scale, kHeight / scale)));
+			const QRectF visible(view.origin, QSizeF(kWidth / scale, kHeight / scale));
+			if (layerCache)
+				staticLayers.paint(painter, renderer, visible);
+			else
+				renderer.paint(painter, visible);
 			painter.end();
 			return msSince(begin);
 		};
@@ -252,11 +265,24 @@ namespace
 					 view.origin.setX(bounds.left() + 0.4 * k);	// 8 px per frame from the left edge
 					 return view;
 				 });
+		// First frames after a scroll or a zoom (I-024): each frame scrolls 8 px at fit zoom, or zooms a wheel notch from
+		// fit up to 7 notches in, then back to fit.
+		const auto panFit = [&](int k)
+		{
+			View view = centred(fitZoom);
+			view.origin.setX(view.origin.x() + 8.0 * k / (kPixelsPerGrid * fitZoom));
+			return view;
+		};
+		const auto zoomWheel = [&](int k) { return centred(fitZoom * std::pow(SheetView::kWheelFactor, k % 8)); };
+		scenario("pan fit", 100, false, panFit);
+		scenario("zoom wheel", frames, false, zoomWheel);
 		scenario("zoom 25%", frames, false, [&](int) { return centred(0.25); });
 		scenario("zoom 100%", frames, false, [&](int) { return centred(1); });
 		scenario("zoom 300%", frames, false, [&](int) { return centred(3); });
 		scenario("animated fit", frames, true, [&](int) { return centred(fitZoom); });
 		scenario("animated 100%", frames, true, [&](int) { return centred(1); });
+		scenario("animated pan", 100, true, panFit);
+		scenario("animated zoom", frames, true, zoomWheel);
 		if (!imagePath.isEmpty() && !image.save(imagePath))
 			out << "could not save " << imagePath << '\n';
 		return 0;
@@ -345,6 +371,61 @@ namespace
 		return 0;
 	}
 
+	// Documentation costs (T-122) as median (min - max) over `repeat` runs: crossReferences() of the view's block cold
+	// (after a new stamp, so computed again) and warm (the cache hit a frame pays), query.bom, and file.exportPdf of the
+	// whole document (sheets and report pages) into a temporary file that is removed again.
+	int benchDoc(const Project& project, const Generated& generated, const QString& name, int repeat, QTextStream& out)
+	{
+		CommandRegistry registry;
+		addStandardCommands(registry);
+		CommandContext context;
+		context.project = project;
+		context.block = generated.view;
+		context.sheet = generated.sheet;
+		Definition& block = *context.project.definition(generated.view);
+		std::vector<double> cold;
+		std::vector<double> warm;
+		std::vector<double> bom;
+		std::vector<double> pdf;
+		std::size_t devices = 0;
+		int rows = 0;
+		int pages = 0;
+		const QString file = QDir::temp().filePath(QStringLiteral("CircuitSimCli-bench-%1.pdf").arg(QCoreApplication::applicationPid()));
+		for (int k = 0; k < repeat; ++k)
+		{
+			block.renewStamp();
+			Clock::time_point start = Clock::now();
+			devices = crossReferences(context.project, block)->devices.size();
+			cold.push_back(msSince(start));
+			start = Clock::now();
+			crossReferences(context.project, block);
+			warm.push_back(msSince(start));
+			start = Clock::now();
+			const CommandResult listed = registry.run(QStringLiteral("query.bom"), context, {});
+			bom.push_back(msSince(start));
+			rows = int(listed.data.toList().size());
+			start = Clock::now();
+			const CommandResult exported = registry.run(QStringLiteral("file.exportPdf"), context, { { QStringLiteral("file"), file }, { QStringLiteral("scope"), QStringLiteral("all") } });
+			pdf.push_back(msSince(start));
+			if (!listed.ok || !exported.ok)
+			{
+				for (const Diagnostic& diagnostic : listed.ok ? exported.diagnostics : listed.diagnostics)
+					out << diagnosticLine(diagnostic) << '\n';
+				QFile::remove(file);
+				return 1;
+			}
+			pages = exported.data.toMap().value(QStringLiteral("pages")).toInt();
+		}
+		QFile::remove(file);
+		out << "doc " << name << ", " << block.sheets().size() << " sheets, " << devices << " cross-referenced devices\n"
+			<< "  crossReferences cold " << spread(cold) << " ms\n"
+			<< "  crossReferences warm " << spread(warm) << " ms\n"
+			<< "  query.bom            " << spread(bom) << " ms (" << rows << " rows)\n"
+			<< "  file.exportPdf       " << spread(pdf) << " ms (" << pages << " pages, " << repeat << " runs)\n";
+		out.flush();
+		return 0;
+	}
+
 	// "3x4" -> {3, 4}; {0, 0} when it is not <depth>x<fanout> with both at least 1.
 	std::pair<int, int> depthAndFanout(const QString& text)
 	{
@@ -360,10 +441,12 @@ int main(int argc, char* argv[])
 	CommandLineParser::Argument::setValueListSeparator(",");
 	CommandLineParser::ArgumentList arguments;
 	arguments.parse(argc, argv);
-	// Text drawn into a QImage needs a QGuiApplication; the default platform (qwindows) opens no window.
+	// Text drawn into a QImage (or a PDF, an SVG) needs a QGuiApplication; the default platform (qwindows) opens no window.
 	const bool renderRun = arguments.hasArgument("bench-render");
-	const std::unique_ptr<QCoreApplication> app = renderRun ? std::make_unique<QGuiApplication>(argc, argv)
-															: std::make_unique<QCoreApplication>(argc, argv);
+	const bool docRun = arguments.hasArgument("bench-doc");	// exports a PDF
+	const bool pageExportRun = arguments.hasArgument("export-pdf") || arguments.hasArgument("export-svg") || arguments.hasArgument("export-png");
+	const std::unique_ptr<QCoreApplication> app = renderRun || docRun || pageExportRun ? std::make_unique<QGuiApplication>(argc, argv)
+																			 : std::make_unique<QCoreApplication>(argc, argv);
 	CircuitSimulator::initResources();
 
 	if (arguments.hasArgument("version"))
@@ -379,17 +462,39 @@ int main(int argc, char* argv[])
 	const QString watch = value(arguments, "signals");
 	if (!watch.isEmpty())
 		options.watch = watch.split(',');
+	// --export-report <kind> <file> takes two values; the parser keeps one per argument, so they are read here (T-105).
+	const QStringList words = QCoreApplication::arguments();
+	const qsizetype report = words.indexOf(QStringLiteral("--export-report"));
+	if (report >= 0)
+	{
+		if (report + 2 >= words.size())
+		{
+			std::cerr << "--export-report needs <kind> <file>\n";
+			return 1;
+		}
+		options.reportKind = words.at(report + 1);
+		options.reportFile = words.at(report + 2);
+	}
+	// Page export (T-110): the whole document as PDF, SVG or PNG (one file per page when there are several).
+	options.exportPdf = value(arguments, "export-pdf");
+	options.exportSvg = value(arguments, "export-svg");
+	options.exportPng = value(arguments, "export-png");
+	options.reports = !arguments.hasArgument("no-reports");	// T-112: the BOM and wire list pages by default (--reports states it)
 	const int rungs = value(arguments, "generate").toInt();
 	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
 	const bool editRun = arguments.hasArgument("bench-edit");
-	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0)) || ((renderRun || editRun) && rungs > 0);
+	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0)) || ((renderRun || editRun || docRun) && rungs > 0);
 	if (options.project.isEmpty() && !generatedRun)
 	{
 		std::cerr << "Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--profile <out.prof>]\n"
+					 "       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
+					 "       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
 					 "       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
-					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance]) [--frames <n>] [--image <png>] [--profile <out.prof>]\n"
+					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--profile <out.prof>]\n"
 					 "       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
+					 "       CircuitSimCli --bench-doc (--project <file> | --generate <rungs>) [--repeat <n>] [--profile <out.prof>]\n"
+					 "       (--bench --generate <rungs> --doc: the ladder as a documented project)\n"
 					 "       CircuitSimCli --version\n";
 		return 1;
 	}
@@ -399,7 +504,7 @@ int main(int argc, char* argv[])
 		CircuitSimulator::Profiler::start();
 	QTextStream out(stdout);
 	int exitCode = 0;
-	if (benchRun || renderRun || editRun)
+	if (benchRun || renderRun || editRun || docRun)
 	{
 		CircuitSimulator::Project project;
 		CircuitSimulator::Diagnostic error;
@@ -423,7 +528,12 @@ int main(int argc, char* argv[])
 		}
 		else
 		{
-			if (rungs > 0)
+			if (rungs > 0 && (docRun || arguments.hasArgument("doc")))
+			{
+				loaded = CircuitSimulator::Bench::generateDocLadder(rungs, project, error, &generated);
+				name = QStringLiteral("documented ladder %1").arg(rungs);
+			}
+			else if (rungs > 0)
 			{
 				loaded = CircuitSimulator::Bench::generateLadder(rungs, project, error, renderRun, arguments.hasArgument("instance"), &generated);
 				name = QStringLiteral("ladder %1").arg(rungs);
@@ -438,9 +548,12 @@ int main(int argc, char* argv[])
 			const QString frames = value(arguments, "frames");
 			const QString repeat = value(arguments, "repeat");
 			if (loaded && renderRun)
-				exitCode = benchRender(project, generated, name, rungs, frames.isEmpty() ? 50 : std::max(1, frames.toInt()), value(arguments, "image"), out);
+				exitCode = benchRender(project, generated, name, rungs, frames.isEmpty() ? 50 : std::max(1, frames.toInt()), value(arguments, "image"),
+									   !arguments.hasArgument("no-layer-cache"), out);
 			else if (loaded && editRun)
 				exitCode = benchEdit(project, generated, name, repeat.isEmpty() ? 20 : std::max(1, repeat.toInt()), out);
+			else if (loaded && docRun)
+				exitCode = benchDoc(project, generated, name, repeat.isEmpty() ? 7 : std::max(1, repeat.toInt()), out);
 			else if (loaded)
 				exitCode = bench(project, name, stepCount, out);
 		}

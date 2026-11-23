@@ -6,6 +6,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QDockWidget>
 #include <QFile>
@@ -105,15 +106,18 @@ private:
 		using namespace CommandFrontEndTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		for (const char* tab : { "file", "home", "insert", "view", "simulation", "tools" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("ribbon.tab.") + tab) != nullptr, std::string("ribbon tab ") + tab);
 
-		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.example.latch", "file.example.stardelta", "file.example.nested", "dialog.projectSettings", "dialog.settings", "help.about",
+		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.print", "dialog.export", "dialog.exportReports", "file.exportPdf", "file.exportSvg", "file.exportPng", "file.openExample", "dialog.projectProperties", "dialog.projectSettings", "dialog.settings", "help.about",
 									   "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror", "view.find",
-									   "view.fit", "view.zoomIn", "view.zoomOut", "view.split", "view.closeTab", "view.panel.library", "view.panel.project", "view.panel.properties", "view.panel.messages", "block.new", "sheet.add", "dialog.blockAppearance", "dialog.blockParameters", "block.lock",
+									   "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut", "view.split", "view.splitDown", "view.closeTab", "view.previousPage", "view.nextPage", "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages", "dialog.newPart", "block.new", "sheet.add", "bus.types",
+									   "tool.netLabel", "tool.pageReference", "tool.potential", "tool.line", "tool.polyline", "tool.rect", "tool.circle", "tool.arc", "tool.text", "tool.image", "dialog.blockAppearance", "dialog.blockParameters", "block.lock",
+									   "symbol.select", "symbol.line", "symbol.polyline", "symbol.rect", "symbol.circle", "symbol.arc", "symbol.text", "symbol.textField", "symbol.pin",
+									   "symbol.toFront", "symbol.toBack", "symbol.forward", "symbol.backward", "symbol.group", "symbol.ungroup", "symbol.fitBounds",
 									   "view.toggleFlow", "view.toggleLegend", "view.theme.system", "view.theme.light", "view.theme.dark", "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "sim.saveRecording", "erc.run",
-									   "library.open", "library.export", "library.update" };
+									   "library.open", "library.export", "library.update", "dialog.renumber" };
 		for (const QString& id : expected)
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id) != nullptr, "ribbon button " + id.toStdString());
 
@@ -124,8 +128,9 @@ private:
 
 		// Every other button is named "ribbon.<id>" after its action; a command's icon file exists.
 		const QList<QToolButton*> buttons = ribbonButtons();
-		// Besides these, the Insert tab's part buttons "ribbon.tool.place.<definition id>" (TST_wireAndPlaceTools) and
-		// its recently used parts "ribbon.insert.recent.<n>" (TST_libraryPanel; no icon while unused).
+		// Besides these, the Insert tab's port buttons "ribbon.tool.place.<definition id>" (TST_wireAndPlaceTools; the
+		// other parts are in the component browser, T-127) and its recently used parts "ribbon.insert.recent.<n>"
+		// (TST_componentBrowser; no icon while unused).
 		const qsizetype partButtons = std::count_if(buttons.begin(), buttons.end(), [](QToolButton* button) {
 			return button->objectName().startsWith(QStringLiteral("ribbon.tool.place.")) || button->objectName().startsWith(QStringLiteral("ribbon.insert.recent."));
 		});
@@ -155,9 +160,10 @@ private:
 	{
 		TEST_START;
 		using namespace CommandFrontEndTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(!buttonEnabled("edit.rotate"));	// nothing open, nothing selected
 		TEST_ASSERT(openLatchAndSelectK1(window));
 		const std::vector<Id> k1 = window.session().context().selection;
@@ -189,7 +195,8 @@ private:
 
 		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.stop")));	// the Simulation tab is current
 		TEST_ASSERT(!window.session().context().simulating());
-		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.rotate"))->isEnabled());
+		TEST_ASSERT_M(window.actionHub().action(QStringLiteral("edit.rotate"))->isEnabled(),
+					  "edit.rotate disabled after the stop; selection size " + std::to_string(window.session().context().selection.size()));
 		TEST_ASSERT(window.actionHub().action(QStringLiteral("edit.undo"))->isEnabled());
 	}
 
@@ -199,7 +206,7 @@ private:
 		using namespace CommandFrontEndTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatchAndSelectK1(window));
 		for (const char* tab : { "ribbon.tab.file", "ribbon.tab.home", "ribbon.tab.insert", "ribbon.tab.view", "ribbon.tab.simulation" })
 			TEST_ASSERT_M(tabVisible(tab), std::string(tab) + " visible while editing");
@@ -311,9 +318,10 @@ private:
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		QDockWidget* messages = UnitTest::Gui::find<QDockWidget>("dock.messages");
 		TEST_ASSERT(messages && messages->isHidden());
 		TEST_ASSERT(UnitTest::Gui::find<QDockWidget>("dock.library") && UnitTest::Gui::find<QDockWidget>("dock.properties"));

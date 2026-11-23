@@ -164,10 +164,10 @@ namespace SymbolTestHelpers
 		keyframes.kind = Kind::Unknown;
 		keyframes.raw = json(R"({"kind": "keyframes", "steps": [{"at": 0, "value": 0}, {"at": 0.5, "value": 90}], "target": "rotation"})");
 		blade.rules.push_back(keyframes);
-		SymbolRule glow;
-		glow.kind = Kind::Unknown;
-		glow.raw = json(R"({"kind": "state", "states": [], "target": "glow"})");
-		blade.rules.push_back(glow);
+		SymbolRule shimmer;
+		shimmer.kind = Kind::Unknown;
+		shimmer.raw = json(R"({"kind": "state", "states": [], "target": "shimmer"})");
+		blade.rules.push_back(shimmer);
 		iec.shapes.push_back(blade);
 
 		// Shape type from a later version: kept as written.
@@ -455,7 +455,7 @@ namespace SymbolTestHelpers
                                     "kind": "state",
                                     "states": [
                                     ],
-                                    "target": "glow"
+                                    "target": "shimmer"
                                 }
                             ],
                             "shapes": [
@@ -576,7 +576,7 @@ namespace SymbolTestHelpers
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "root": "5b000000-0000-4000-8000-000000000002",
     "writtenBy": "0.0.0"
 }
@@ -657,7 +657,7 @@ private:
 			return;
 		TEST_ASSERT(blade.rules[1].kind == SymbolRule::Kind::Unknown && blade.rules[1].raw.value("kind").toString() == "keyframes");
 		TEST_ASSERT(blade.rules[1].raw.value("steps").toArray().size() == 2);
-		TEST_ASSERT(blade.rules[2].kind == SymbolRule::Kind::Unknown && blade.rules[2].raw.value("target").toString() == "glow");
+		TEST_ASSERT(blade.rules[2].kind == SymbolRule::Kind::Unknown && blade.rules[2].raw.value("target").toString() == "shimmer");
 
 		// An edit elsewhere leaves the raw content untouched.
 		part->name = { { "en", "Renamed" } };
@@ -666,7 +666,7 @@ private:
 		TEST_ASSERT(readProject(written, reloaded, error));
 		const Definition* again = reloaded.definition(kPart);
 		TEST_ASSERT(again && again->symbols == part->symbols);
-		TEST_ASSERT(written.contains("\"type\": \"bezier\"") && written.contains("\"kind\": \"keyframes\"") && written.contains("\"target\": \"glow\""));
+		TEST_ASSERT(written.contains("\"type\": \"bezier\"") && written.contains("\"kind\": \"keyframes\"") && written.contains("\"target\": \"shimmer\""));
 	}
 
 	// Files without symbols or moved texts load, and save without the new keys (the T-034 golden keeps its bytes).

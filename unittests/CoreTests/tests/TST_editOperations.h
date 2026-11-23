@@ -179,7 +179,9 @@ private:
 		const Id lower = addWire(t, c.root, c.sheet, wireThrough({ QPoint(30, 10), QPoint(30, 20) }));
 		TEST_ASSERT(moveElements(t, c.root, { contact }, QPoint(10, 13)));	// pins at (30,13) and (30,17)
 		TEST_ASSERT(root.wire(lower)->points == std::vector<QPoint>({ QPoint(30, 10), QPoint(30, 13) }));
-		TEST_ASSERT(root.sheet(c.sheet)->wires().back().points == std::vector<QPoint>({ QPoint(30, 17), QPoint(30, 20) }));
+		// The bends of the wires that follow the contact are new segments (T-129), so the rest is not the newest wire.
+		const std::vector<Wire>& after = root.sheet(c.sheet)->wires();
+		TEST_ASSERT(std::any_of(after.begin(), after.end(), [](const Wire& w) { return w.points == std::vector<QPoint>({ QPoint(30, 17), QPoint(30, 20) }); }));
 		const Id crossing = addWire(t, c.root, c.sheet, wireThrough({ QPoint(36, 15), QPoint(44, 15) }));
 		TEST_ASSERT(placeInstance(t, c.root, c.sheet, instanceOf(c.coil, 40, 15)) != 0);	// pins at (40,13), (40,17)
 		TEST_ASSERT(root.wire(crossing)->points == std::vector<QPoint>({ QPoint(36, 15), QPoint(44, 15) }));

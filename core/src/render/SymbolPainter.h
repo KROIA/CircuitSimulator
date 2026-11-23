@@ -8,7 +8,10 @@
 #include "render/Theme.h"
 #include <QFont>
 #include <QImage>
+#include <QLineF>
 #include <QPainter>
+#include <QPainterPath>
+#include <QPolygonF>
 #include <QTransform>
 #include <map>
 
@@ -22,6 +25,19 @@ namespace CircuitSimulator
 		constexpr double kShapeTextSize = 10 * kPixel;	// text shapes with size 0
 		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0, tags
 		constexpr double kTerminalSize = 9 * kPixel;	// terminal designations
+		constexpr double kTagGap = 6 * kPixel;			// a stand-in's tag, or a symbol's without a {tag} field, from the box
+
+		// The label of a contact without a device (web app drawComp()), drawn where the tag goes.
+		QString unboundText();
+		// The offset of the instance text `key` (Instance::texts; T-134, D-055) in the part's own frame; null when the
+		// instance has none.
+		QPointF labelOffset(const Instance& instance, const QString& key);
+		// The instance text `key` is hidden.
+		bool labelHidden(const Instance& instance, const QString& key);
+		// The symbol an instance is drawn with: its definition's, a block's appearance or a fan-out's (built once into
+		// `generated`); nullptr for a stand-in box. `busWidth` is the fan-out bar's width.
+		const Symbol* drawnSymbol(const Project& project, const Definition* definition, const QString& standard, const QString& language,
+								  double busWidth, std::map<QUuid, Symbol>& generated);
 
 		// How a line is stroked: a colour with an opacity (an AC phase's brightness), and PE's yellow dashes on top.
 		struct Stroke
@@ -87,11 +103,74 @@ namespace CircuitSimulator
 			// The stroke carries on, in drawing order, to such lines that start or end where a line coloured before
 			// ends (a contact's blade at its pivot, an NC contact's seat), also inside groups.
 			std::vector<std::pair<QPointF, Stroke>> leads;
+			// The resources image shapes name (the definition's; T-109). nullptr or an id not found: the placeholder.
+			const std::vector<Resource>* resources = nullptr;
+			// Text shapes are drawn (sheet graphics follow the view's text zoom threshold; T-109).
+			bool texts = true;
+			// The value of the part's colour parameter (T-163, partColour()): the tokens "tint" and "tintLit" and the
+			// glow use it; invalid = the theme's lamp colour.
+			QColor partColour;
 		};
 
+		// Colour tokens of a part's own colour (T-163): its colour parameter (ParameterDecl::format "colour") at
+		// kTintAlpha ("tint", the drawn fill) or kTintLitAlpha ("tintLit", lit while simulating). The syntax of a theme
+		// token, so older readers load them (and draw no fill).
+		constexpr const char* kTintToken = "tint";
+		constexpr const char* kTintLitToken = "tintLit";
+		constexpr double kTintAlpha = 0.35;
+		constexpr double kTintLitAlpha = 0.9;
+		// How far the glow of a lit circle (rule target glow) reaches, in multiples of its radius.
+		constexpr double kGlowReach = 2.4;
+		// The colour of `token` on a symbol drawn with `context`: the part's tint tokens, else the theme's token.
+		QColor tokenColour(const SymbolContext& context, const QString& token);
+		// The colour an instance of `definition` is drawn in: the value of its first colour parameter on `instance`
+		// (nullptr: the default), invalid when the definition has no colour parameter or the value is no "#rrggbb".
+		QColor partColour(const Definition* definition, const Instance* instance);
+
 		// Draws the shapes of `symbol`; the painter maps symbol coordinates (the instance's move, rotation and mirror
-		// already applied). Unknown shapes are skipped.
+		// already applied). Unknown shapes are skipped. An image shape shows its resource (resourceImage()) fitted into
+		// its corners, keeping the aspect ratio; without the resource, or when it does not decode, a dashed `warn` box
+		// with its diagonals (T-109).
 		void drawSymbol(QPainter& painter, const Symbol& symbol, const SymbolContext& context);
+		// Draws one shape the same way (a sheet graphic, layer 3; T-109): no rules are evaluated without an animation.
+		void drawShape(QPainter& painter, const SymbolShape& shape, const SymbolContext& context);
+
+		// The outline of a line, polyline, rect, circle or arc shape in its own coordinates; empty for other types.
+		QPainterPath shapeOutline(const SymbolShape& shape);
+
+		// The box drawUprightText() fills with `text` (grid units): its width from the schematic font's metrics (an
+		// estimate of 0.6 `size` per character without a QGuiApplication), turned by `angle` around `at`.
+		QRectF uprightTextBox(const QPointF& at, const QString& text, TextAnchor anchor, double size, QFont::Weight weight, double angle = 0.0);
+		// The angle a text shape with `angle` is drawn at on an unturned, unmirrored part: never upside down
+		// (-90 < result <= 90).
+		double uprightAngle(double angle);
+
+		// How a label is drawn (T-109), in sheet coordinates. The text runs from the label's point in the direction of
+		// its rotation (0 right, 90 down, 180 left, 270 up); horizontally it stays level, vertically it reads top to
+		// bottom (turned by 90, like an angled symbol text).
+		//   - net label: a line under the text, from the point along the direction;
+		//   - page reference: a filled arrow tip from the point (the wire end) into a closed flag around the text, the
+		//     flag's tip pointing away from the point; its name always level, a vertical flag as wide as the name (I-017);
+		//   - potential: a stub with a bar across its end, the text beyond the bar;
+		//   - unknown kind: a dashed square around the point, "?" as its text (drawn in `warn`).
+		struct LabelLook
+		{
+			QPolygonF line;			// stroked; closed for a page reference and an unknown kind
+			bool closed = false;
+			QPolygonF arrow;		// page reference: the filled arrow tip into the flag; else empty
+			QLineF bar;				// potential: the bar across the stub's end; else null
+			QPointF textAt;
+			TextAnchor anchor = TextAnchor::Center;
+			double angle = 0.0;		// 0 or 90
+			QString text;
+			QRectF bounds;			// line, arrow, bar and text box
+		};
+		// Label texts: the tags' size and weight.
+		constexpr double kLabelTextSize = kLabelSize;
+		constexpr QFont::Weight kLabelWeight = QFont::DemiBold;
+		LabelLook labelLook(const Label& label);
+		// A cheap upper bound of how far a label's drawing reaches from its point (culling before labelLook()).
+		double labelReach(const Label& label);
 
 		// Unit direction from a pin into the part: along the lead that starts or ends on the pin, else towards the
 		// middle of the bounds along the main axis.

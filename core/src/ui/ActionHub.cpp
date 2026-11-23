@@ -31,10 +31,10 @@ namespace CircuitSimulator
 			if (!(info.flags & CommandFlag::Query))
 				commands.push_back(shortcutSetting(info));
 		settings.addCommands(commands);
-		connect(&settings, &AppSettingsStore::shortcutChanged, this, [this](const QString& id, const QKeySequence& sequence) {
+		connect(&settings, &AppSettingsStore::shortcutChanged, this, [this](const QString& id) {
 			const auto found = m_actions.find(id);
 			if (found != m_actions.end())
-				found->second->setShortcut(sequence);
+				found->second->setShortcuts(AppSettingsStore::instance().shortcuts(id));	// a navigation command has a second key
 		});
 		actions();
 	}
@@ -57,7 +57,10 @@ namespace CircuitSimulator
 		AppSettingsStore& settings = AppSettingsStore::instance();
 		if (!(info->flags & CommandFlag::Query) && !settings.hasCommand(id))
 			settings.addCommands({ shortcutSetting(*info) });	// registered after the hub
-		action->setShortcut(settings.hasCommand(id) ? settings.shortcut(id) : info->defaultShortcut);
+		if (settings.hasCommand(id))
+			action->setShortcuts(settings.shortcuts(id));
+		else
+			action->setShortcut(info->defaultShortcut);
 		connect(action, &QAction::triggered, this, [this, id](bool checked) { trigger(id, checked); });
 		m_actions.emplace(id, action);
 		refresh(id, action);

@@ -1,5 +1,5 @@
 // @file TST_m3Navigation.h
-// @brief GUI M3 acceptance (T-090), navigation features on the nested example opened through File > Examples: tabs
+// @brief GUI M3 acceptance (T-090), navigation features on the nested example opened through File > Open Example: tabs
 // and split view (T-065), the Project panel (T-074), the breadcrumb and back / forward history with live values
 // (T-075), Find (T-087, a device listed once per instance path: I-012) and the nested Messages jump (T-086). Each test
 // drives the MainWindow through its ribbon, panels, keys and mouse as a user does. Unthreaded (sim.advance drives the
@@ -11,6 +11,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "tests/TST_m3Helpers.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QDockWidget>
@@ -48,6 +49,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace M3TestHelpers;
 		using NavigationTestHelpers::at;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -130,6 +132,7 @@ private:
 		using namespace M3TestHelpers;
 		using namespace ProjectNavigatorTestHelpers;
 		using NavigationTestHelpers::at;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -198,12 +201,12 @@ private:
 		stage->setText(0, QStringLiteral("Delay stage"));
 		QApplication::processEvents();
 		TEST_COMPARE(localized(project.definition(ids.stage)->name, QStringLiteral("en")), QStringLiteral("Delay stage"));
-		TEST_ASSERT_M(stageView->breadcrumbText().endsWith(QStringLiteral("A3 Delay stage")), stageView->breadcrumbText().toStdString());
+		TEST_ASSERT_M(stageView->breadcrumbText().endsWith(QStringLiteral("A3 (Delay stage)")), stageView->breadcrumbText().toStdString());
 		window.activateView(*stageView);
 		TEST_ASSERT(KeyRoutingTestHelpers::pressKey(window, *stageView, QKeySequence(Qt::CTRL | Qt::Key_Z)));
 		QApplication::processEvents();
 		TEST_COMPARE(nameOf(project, ids.stage), stageName);
-		TEST_ASSERT_M(stageView->breadcrumbText().endsWith(QStringLiteral("A3 ") + stageName), stageView->breadcrumbText().toStdString());
+		TEST_ASSERT_M(stageView->breadcrumbText().endsWith(QStringLiteral("A3 (") + stageName + QStringLiteral(")")), stageView->breadcrumbText().toStdString());
 	}
 
 	// While simulating, S2 drives A2: double clicks push into A2 and its Timer stage, where T1 is energised (A2's
@@ -219,6 +222,7 @@ private:
 		using NavigationTestHelpers::crumb;
 		using NestedSliceUiTestHelpers::doubleClickOn;
 		using NestedSliceUiTestHelpers::viewFlag;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -239,9 +243,9 @@ private:
 		TEST_ASSERT(doubleClickOn(*view, QStringLiteral("A3")));
 		TEST_ASSERT(at(*view, ids.stage, (InstancePath{ ids.a2, ids.a3 })));
 		TEST_ASSERT(viewFlag(*view, ids.t1, QStringLiteral("on")) == std::optional<bool>(true));
-		const QString separator = QStringLiteral(" ") + QChar(0x25B8) + QStringLiteral(" ");
-		TEST_COMPARE(view->breadcrumbText(), nameOf(project, ids.root) + separator + QStringLiteral("A2 ") + nameOf(project, ids.light) + separator
-												 + QStringLiteral("A3 ") + nameOf(project, ids.stage));
+		const QString separator = QStringLiteral(" ") + QChar(0x203A) + QStringLiteral(" ");
+		TEST_COMPARE(view->breadcrumbText(), nameOf(project, ids.root) + separator + QStringLiteral("A2 (") + nameOf(project, ids.light) + QStringLiteral(")") + separator
+												 + QStringLiteral("A3 (") + nameOf(project, ids.stage) + QStringLiteral(")"));
 
 		// The level button of A2 pops out to Delayed light at A2: its lamp is still dark (5 s).
 		QToolButton* level1 = crumb(*view, 1);
@@ -300,6 +304,7 @@ private:
 		using namespace M3TestHelpers;
 		using NavigationTestHelpers::at;
 		using NestedSliceUiTestHelpers::viewFlag;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -385,6 +390,7 @@ private:
 		using namespace M3TestHelpers;
 		using NavigationTestHelpers::at;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;
@@ -462,6 +468,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace M3TestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Nested ids;

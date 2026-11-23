@@ -455,13 +455,13 @@ private:
 		using namespace CircuitSimulator;
 		using namespace BlockCompileTestHelpers;
 
-		const TwoLights f = twoLights();
-		const std::string first = dump(compile(f.project, f.project.root));
+		const Project project = LibraryTestHelpers::segmented(twoLights().project);	// wires as the loader gives them (T-129)
+		const std::string first = dump(compile(project, project.root));
 		TEST_ASSERT(first.find("alias") != std::string::npos && first.find("component") != std::string::npos);
-		TEST_ASSERT(dump(compile(f.project, f.project.root)) == first);
+		TEST_ASSERT(dump(compile(project, project.root)) == first);
 		Project reloaded;
 		Diagnostic error;
-		TEST_ASSERT_M(readProject(writeProject(f.project), reloaded, error), LibraryTestHelpers::describe(error));
+		TEST_ASSERT_M(readProject(writeProject(project), reloaded, error), LibraryTestHelpers::describe(error));
 		TEST_ASSERT(dump(compile(reloaded, reloaded.root)) == first);
 	}
 };

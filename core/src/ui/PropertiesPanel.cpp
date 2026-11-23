@@ -5,7 +5,12 @@
 #include "ui/AppSettingsStore.h"
 #include "ui/MessagesPanel.h"
 #include "ui/ProjectNavigator.h"
+#include "ui/SettingsDialogs.h"
+#include "edit/Operations.h"
+#include "file/ProjectFile.h"
 #include "model/Binding.h"
+#include "model/CrossReferences.h"
+#include "model/Designation.h"
 #include "model/Formula.h"
 #include "model/Keys.h"
 #include "model/Quantity.h"
@@ -15,7 +20,9 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -23,8 +30,14 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
+#include <QPainter>
+#include <QPixmap>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QSpinBox>
+#include <QStyle>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
@@ -33,7 +46,12 @@ namespace CircuitSimulator
 {
 	namespace
 	{
+		constexpr double kMaxWindowShare = 0.4;	// the size hint's width: at most this part of the window (T-140)
+
 		constexpr int kChipColumns = 4;
+		constexpr double kMaxTextOffset = 1000;	// grid units, as edit.setInstanceText
+		const char* const kOverStyle = "color: #c07000; font-weight: bold;";	// contacts over the article's count
+
 
 		// A number in the UI locale without group separators (parseQuantity reads it back), with the unit.
 		QString quantityText(double value, const QString& unit)
@@ -119,6 +137,77 @@ namespace CircuitSimulator
 					if (instance.device() == device)
 						found.push_back(&instance);
 			return found;
+		}
+
+		// A contact part's normallyOpen: the instance's value, else the default; true when not a boolean (as compile's
+		// erc.tooManyContacts counts it).
+		bool normallyOpen(const Definition& part, const Instance& instance)
+		{
+			const auto own = instance.parameters.find(Keys::kNormallyOpen);
+			const ParameterDecl* decl = part.parameter(Keys::kNormallyOpen);
+			const ParameterValue* value = own != instance.parameters.end() ? &own->second : decl ? &decl->defaultValue : nullptr;
+			return !value || !std::holds_alternative<bool>(*value) || std::get<bool>(*value);
+		}
+
+		// The contacts placed for a device, counted as erc.tooManyContacts does (T-108): a Contact part with more than 2
+		// pins gives one main contact per pole, else one NO or NC by normallyOpen.
+		struct ContactUse
+		{
+			int no = 0;
+			int nc = 0;
+			int main = 0;
+		};
+
+		ContactUse contactsUsed(const Project& project, const Definition& block, Id device)
+		{
+			ContactUse used;
+			for (const Instance* instance : instancesOf(block, device))
+			{
+				const Definition* part = project.definition(instance->definition);
+				if (!part || part->kind() != Definition::Kind::Part || part->behaviour != Keys::kContact)
+					continue;
+				const std::size_t pins = pinsOf(project, *part).size();
+				if (pins > 2)
+					used.main += int(pins / 2);
+				else if (normallyOpen(*part, *instance))
+					++used.no;
+				else
+					++used.nc;
+			}
+			return used;
+		}
+
+		// Whether a device has contacts (T-141): one of its parts drives it (a coil, a timer) or follows it (an aux or main
+		// contact). A device of a source, lamp, motor or transformer alone has none, nor has one of a pushbutton or switch
+		// (T-162: its count is the part's contact count).
+		bool takesContacts(const Project& project, const Definition& block, Id device)
+		{
+			const std::vector<const Instance*> bound = instancesOf(block, device);
+			const auto partOf = [&project](const Instance* instance) { return project.definition(instance->definition); };
+			// A pushbutton's or switch's device has none (T-162): its contacts are the part's count and the linked ones.
+			if (std::any_of(bound.begin(), bound.end(), [&partOf](const Instance* instance) { return partOf(instance) && isManualDriver(*partOf(instance)); }))
+				return false;
+			return std::any_of(bound.begin(), bound.end(), [&partOf](const Instance* instance) {
+				const Definition* part = partOf(instance);
+				return part && (isDriver(*part) || isFollower(*part));
+			});
+		}
+
+		// Whether a part's pins are physical terminals (T-141): not those of a block port or a bus fan-out, which are
+		// connection points named by the port or the bus member (the wire list shows that name, not a terminal).
+		bool hasTerminals(const Definition& definition)
+		{
+			return definition.kind() != Definition::Kind::Part || (definition.behaviour != Keys::kPort && definition.behaviour != Keys::kFanOut);
+		}
+
+		// The sheet of `block` that holds `instance`; 0 when none.
+		Id sheetOf(const Definition& block, Id instance)
+		{
+			for (const Sheet& sheet : block.sheets())
+				for (const Instance& placed : sheet.instances())
+					if (placed.id() == instance)
+						return sheet.id();
+			return 0;
 		}
 
 		QLabel* sectionLabel(const QString& text, QWidget* parent)
@@ -270,15 +359,21 @@ namespace CircuitSimulator
 		m_message->setWordWrap(true);
 		m_message->setStyleSheet(QStringLiteral("color: #d04040;"));
 		m_message->hide();
+		m_note = new QLabel(this);
+		m_note->setObjectName("properties.note");
+		m_note->setWordWrap(true);
+		m_note->hide();
 		m_scroll = new QScrollArea(this);
 		m_scroll->setWidgetResizable(true);
 		m_scroll->setFrameShape(QFrame::NoFrame);
 		layout->addWidget(m_title);
 		layout->addWidget(m_message);
+		layout->addWidget(m_note);
 		layout->addWidget(m_scroll, 1);
 
 		connect(&m_session, &ProjectSession::selectionChanged, this, [this]() {
 			refuse(QString());
+			note(QString());
 			m_pending.reset();
 			scheduleRebuild();
 		});
@@ -300,6 +395,80 @@ namespace CircuitSimulator
 		// The hub's actions follow the shortcut settings; the clash check is built into the form, so rebuild it.
 		connect(&AppSettingsStore::instance(), &AppSettingsStore::shortcutChanged, this, &PropertiesPanel::scheduleRebuild, Qt::UniqueConnection);
 		scheduleRebuild();
+	}
+
+	QSize PropertiesPanel::sizeHint() const
+	{
+		const QSize hint = QWidget::sizeHint();
+		const QWidget* content = m_scroll->widget();
+		measurePartForms();
+		// The widest form on one line per row; at most kMaxWindowShare of the window, but never below the width at
+		// which the widest form fits with its long rows wrapped.
+		int form = std::max(m_partFormWidth, content ? content->sizeHint().width() : 0);
+		if (const QWidget* top = window(); top != this)
+			form = std::min(form, std::max({ m_partFormMinimum, content ? content->minimumSizeHint().width() : 0, int(top->width() * kMaxWindowShare) }));
+		const QMargins margins = layout()->contentsMargins();
+		const int scrollBar = style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, m_scroll->verticalScrollBar());
+		return QSize(std::max(hint.width(), form + scrollBar + 2 * m_scroll->frameWidth() + margins.left() + margins.right()), hint.height());
+	}
+
+	int PropertiesPanel::partFormWidth() const
+	{
+		measurePartForms();
+		return m_partFormWidth;
+	}
+
+	void PropertiesPanel::measurePartForms() const
+	{
+		if (m_partFormWidth >= 0)
+			return;
+		m_partFormWidth = 0;	// also while measuring: the scratch panel asks for its own size hint
+		m_partFormMinimum = 0;
+		const std::vector<Project>& libraries = m_session.context().libraries;
+		if (libraries.empty())
+			return;
+		// A scratch project with one instance of each part in a row (on a sheet without a frame, which would refuse most
+		// of them, T-136); the scratch panel builds the form of each, as shown here.
+		ProjectSession scratch;
+		scratch.addLibrary(libraries.front());
+		if (!scratch.run(QStringLiteral("file.new")).ok
+			|| !scratch.run(QStringLiteral("sheet.setFormat"), { { QStringLiteral("sheet"), qulonglong(scratch.context().sheet) }, { QStringLiteral("format"), QStringLiteral("none") } }).ok)
+			return;
+		PropertiesPanel panel(scratch);
+		panel.m_partFormWidth = 0;
+		panel.setFont(font());
+		int widest = 0;
+		int minimum = 0;
+		int x = 0;
+		for (const auto& [id, definition] : libraries.front().definitions())
+		{
+			if (definition.kind() != Definition::Kind::Part)
+				continue;
+			const CommandResult placed = scratch.run(QStringLiteral("edit.place"), { { QStringLiteral("definition"), id.toString(QUuid::WithoutBraces) },
+																					 { QStringLiteral("x"), x }, { QStringLiteral("y"), 0 } });
+			x += 40;
+			if (!placed.ok)
+				continue;
+			scratch.setSelection({ Id(placed.data.toULongLong()) });
+			panel.rebuild();
+			if (const QWidget* content = panel.m_scroll->widget())
+			{
+				widest = std::max(widest, content->sizeHint().width());
+				minimum = std::max(minimum, content->minimumSizeHint().width());
+			}
+		}
+		m_partFormWidth = widest;
+		m_partFormMinimum = minimum;
+	}
+
+	void PropertiesPanel::changeEvent(QEvent* event)
+	{
+		QWidget::changeEvent(event);
+		if (event->type() == QEvent::LanguageChange || event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+		{
+			m_partFormWidth = -1;
+			updateGeometry();
+		}
 	}
 
 	void PropertiesPanel::scheduleRebuild()
@@ -344,6 +513,7 @@ namespace CircuitSimulator
 		QWidget* content = new QWidget();
 		QFormLayout* form = new QFormLayout(content);
 		form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+		form->setRowWrapPolicy(QFormLayout::WrapLongRows);	// a narrow panel puts a long row's field under its label
 		build(form);
 		m_scroll->setWidget(content);
 
@@ -405,6 +575,10 @@ namespace CircuitSimulator
 			buildInstance(form, *block, *instance);
 		else if (block->wire(selection.front()))
 			m_title->setText(tr("Wire"));
+		else if (const Label* label = block->label(selection.front()))
+			buildLabel(form, *label);
+		else if (const Graphic* graphic = block->graphic(selection.front()))
+			buildGraphic(form, *graphic);
 		else
 			buildNothingSelected(form);
 	}
@@ -417,26 +591,330 @@ namespace CircuitSimulator
 
 		const Definition* block = context.project.definition(context.block);
 		const Sheet* sheet = block ? block->sheet(context.sheet) : nullptr;
+		const bool editable = sheet && sheet->kind == Sheet::Kind::Schematic;
+		const qulonglong sheetId = qulonglong(context.sheet);
 		QLineEdit* name = new QLineEdit(sheet ? sheet->name : QString(), parent);
 		name->setObjectName("properties.sheet.name");
-		name->setReadOnly(true);
+		name->setReadOnly(!editable);
+		connect(name, &QLineEdit::editingFinished, this, [this, name, sheetId]() {
+			const Definition* now = m_session.context().project.definition(m_session.context().block);
+			const Sheet* shown = now ? now->sheet(Id(sheetId)) : nullptr;
+			if (shown && name->text().trimmed() != shown->name)
+				edit(QStringLiteral("sheet.rename"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("name"), name->text() } });
+		});
 		form->addRow(tr("Name"), name);
+		addEditor(name);
+		if (!sheet)
+			return;
 
-		form->addRow(sectionLabel(tr("Project"), parent));
-		const std::pair<const char*, QString> fields[] = { { "title", tr("Title") }, { "author", tr("Author") } };
-		for (const auto& [key, label] : fields)
+		// Paper and frame (D-045 Q3): one built-in frame; `none` has none.
+		QComboBox* format = new QComboBox(parent);
+		format->setObjectName("properties.sheet.format");
+		ProjectSettingsDialog::fillSheetFormats(format, sheet->format);
+		format->setEnabled(editable);
+		connect(format, &QComboBox::currentIndexChanged, this, [this, format, sheetId]() {
+			edit(QStringLiteral("sheet.setFormat"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("format"), format->currentData() } });
+		});
+		form->addRow(tr("Sheet format"), format);
+		addEditor(format);
+		QLabel* frame = new QLabel(sheet->format == QLatin1String("none") ? tr("None") : tr("ISO 5457 frame with ISO 7200 title block"), parent);
+		frame->setObjectName("properties.sheet.frame");
+		frame->setWordWrap(true);
+		form->addRow(tr("Frame"), frame);
+
+		// The sheet's title-block fields: its aspects and its custom fields.
+		const std::pair<const char*, const char*> aspects[] = {
+			{ "function", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Function (=)") },
+			{ "location", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Mounting location (+)") } };
+		for (const auto& [key, caption] : aspects)
 		{
 			const QString argument = QString::fromLatin1(key);
-			const ProjectProperties& properties = context.project.properties;
-			QLineEdit* field = new QLineEdit(argument == QLatin1String("title") ? properties.title : properties.author, parent);
+			const bool function = argument == QLatin1String("function");
+			QLineEdit* field = new QLineEdit(function ? sheet->function : sheet->location, parent);
+			field->setObjectName(QStringLiteral("properties.sheet.") + argument);
+			field->setReadOnly(!editable);
+			connect(field, &QLineEdit::editingFinished, this, [this, field, argument, function, sheetId]() {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Sheet* shown = now ? now->sheet(Id(sheetId)) : nullptr;
+				if (shown && field->text() != (function ? shown->function : shown->location))
+					edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { argument, field->text() } });
+			});
+			form->addRow(ProjectPropertiesDialog::caption(caption), field);
+			addEditor(field);
+		}
+		if (editable)
+			addFieldRows(form, sheet->fields, QStringLiteral("properties.sheet.field"), [this, sheetId](const QVariantList& fields) {
+				edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("fields"), fields } });
+			});
+
+		// The project's title-block properties (H2), one command per change.
+		form->addRow(sectionLabel(tr("Project"), parent));
+		const ProjectProperties& properties = context.project.properties;
+		for (const auto& [key, caption] : ProjectPropertiesDialog::titleBlockProperties())
+		{
+			const QString argument = QString::fromLatin1(key);
+			QLineEdit* field = new QLineEdit(ProjectPropertiesDialog::propertyText(properties, argument), parent);
 			field->setObjectName(QStringLiteral("properties.project.") + argument);
 			connect(field, &QLineEdit::editingFinished, this, [this, field, argument]() {
-				const ProjectProperties& now = m_session.context().project.properties;
-				if (field->text() != (argument == QLatin1String("title") ? now.title : now.author))
+				if (field->text() != ProjectPropertiesDialog::propertyText(m_session.context().project.properties, argument))
 					edit(QStringLiteral("project.setProperties"), { { argument, field->text() } });
 			});
-			form->addRow(label, field);
+			form->addRow(ProjectPropertiesDialog::caption(caption), field);
 			addEditor(field);
+		}
+		QLabel* date = new QLabel(properties.modified.isValid() ? properties.modified.toLocalTime().date().toString(Qt::ISODate) : tr("not saved yet"), parent);
+		date->setObjectName("properties.project.date");
+		form->addRow(ProjectPropertiesDialog::caption(QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Date")), date);
+		addFieldRows(form, properties.fields, QStringLiteral("properties.project.field"), [this](const QVariantList& fields) {
+			edit(QStringLiteral("project.setProperties"), { { QStringLiteral("fields"), fields } });
+		});
+
+		// The dialogs, when the window registered them.
+		QHBoxLayout* dialogs = new QHBoxLayout;
+		const std::pair<const char*, QString> buttons[] = { { "dialog.projectProperties", tr("Project Properties...") },
+															 { "dialog.projectSettings", tr("Project Settings...") } };
+		for (const auto& [command, text] : buttons)
+		{
+			const QString id = QString::fromLatin1(command);
+			if (!m_session.registry().info(id))
+				continue;
+			QPushButton* button = new QPushButton(text, parent);
+			button->setObjectName(QStringLiteral("properties.") + id);
+			connect(button, &QPushButton::clicked, this, [this, id]() {
+				if (m_hub)
+					m_hub->run(id);
+				else
+					m_session.run(id);
+			});
+			dialogs->addWidget(button);
+			addEditor(button);
+		}
+		dialogs->addStretch(1);
+		form->addRow(dialogs);
+	}
+
+	void PropertiesPanel::addFieldRows(QFormLayout* form, const std::map<QString, QString>& fields, const QString& prefix,
+									   const std::function<void(const QVariantList&)>& commit)
+	{
+		QWidget* parent = form->parentWidget();
+		// The records of sheet.setFields / project.setProperties `fields` (replace all).
+		const auto records = [](const std::map<QString, QString>& map) {
+			QVariantList list;
+			for (const auto& [key, text] : map)
+				list.append(QVariantMap{ { QStringLiteral("key"), key }, { QStringLiteral("text"), text } });
+			return list;
+		};
+		for (const auto& [key, text] : fields)
+		{
+			QWidget* row = new QWidget(parent);
+			QHBoxLayout* layout = new QHBoxLayout(row);
+			layout->setContentsMargins(0, 0, 0, 0);
+			QLineEdit* field = new QLineEdit(text, row);
+			field->setObjectName(prefix + QLatin1Char('.') + key);
+			connect(field, &QLineEdit::editingFinished, this, [field, fields, key = key, commit, records]() {
+				if (field->text() == fields.at(key))
+					return;
+				std::map<QString, QString> changed = fields;
+				changed[key] = field->text();
+				commit(records(changed));
+			});
+			QPushButton* remove = new QPushButton(tr("Remove"), row);
+			remove->setObjectName(prefix + QLatin1Char('.') + key + QStringLiteral(".remove"));
+			connect(remove, &QPushButton::clicked, this, [fields, key = key, commit, records]() {
+				std::map<QString, QString> changed = fields;
+				changed.erase(key);
+				commit(records(changed));
+			});
+			layout->addWidget(field, 1);
+			layout->addWidget(remove);
+			form->addRow(mnemonicSafe(key), row);
+			addEditor(field);
+			addEditor(remove);
+		}
+		// A new field: its name, then its text in the field that appears.
+		QLineEdit* added = new QLineEdit(parent);
+		added->setObjectName(prefix + QStringLiteral(".new"));
+		added->setPlaceholderText(tr("Name of a new field"));
+		connect(added, &QLineEdit::editingFinished, this, [this, added, fields, prefix, commit, records]() {
+			const QString key = added->text().trimmed();
+			if (key.isEmpty())
+				return;
+			if (fields.count(key))
+			{
+				refuse(tr("There is a field \"%1\" already.").arg(key));
+				return;
+			}
+			std::map<QString, QString> changed = fields;
+			changed[key] = QString();
+			m_focusAfterRebuild = prefix + QLatin1Char('.') + key;
+			commit(records(changed));
+		});
+		form->addRow(tr("Custom field"), added);
+		addEditor(added);
+	}
+
+	void PropertiesPanel::buildLabel(QFormLayout* form, const Label& label)
+	{
+		QWidget* parent = form->parentWidget();
+		const QString kind = label.kind == Label::Kind::Net			  ? tr("Net label")
+							 : label.kind == Label::Kind::PageReference ? tr("Page reference")
+							 : label.kind == Label::Kind::Potential	  ? tr("Potential")
+																	  : tr("Unsupported label");
+		m_title->setText(kind + QStringLiteral(" ") + label.name);
+		const qulonglong id = qulonglong(label.id());
+		QLineEdit* name = new QLineEdit(label.name, parent);
+		name->setObjectName("properties.label.name");
+		name->setReadOnly(label.kind == Label::Kind::Unknown);
+		connect(name, &QLineEdit::editingFinished, this, [this, name, id]() {
+			const Definition* block = m_session.context().project.definition(m_session.context().block);
+			const Label* now = block ? block->label(Id(id)) : nullptr;
+			if (now && name->text() != now->name)
+				edit(QStringLiteral("edit.renameLabel"), { { QStringLiteral("label"), id }, { QStringLiteral("name"), name->text() } });
+		});
+		form->addRow(tr("Name"), name);
+		addEditor(name);
+		// Kind and rotation (T-116), one edit.setLabel each; an unsupported label keeps its kind.
+		QComboBox* kindCombo = new QComboBox(parent);
+		kindCombo->setObjectName("properties.label.kind");
+		kindCombo->addItem(tr("Net label"), QStringLiteral("net"));
+		kindCombo->addItem(tr("Page reference"), QStringLiteral("pageReference"));
+		kindCombo->addItem(tr("Potential"), QStringLiteral("potential"));
+		if (label.kind == Label::Kind::Unknown)
+		{
+			kindCombo->addItem(kind, QString());
+			kindCombo->setCurrentIndex(kindCombo->count() - 1);
+			kindCombo->setEnabled(false);
+		}
+		else
+			kindCombo->setCurrentIndex(label.kind == Label::Kind::Net ? 0 : label.kind == Label::Kind::PageReference ? 1 : 2);
+		connect(kindCombo, &QComboBox::currentIndexChanged, this, [this, kindCombo, id]() {
+			edit(QStringLiteral("edit.setLabel"), { { QStringLiteral("label"), id }, { QStringLiteral("kind"), kindCombo->currentData() } });
+		});
+		form->addRow(tr("Kind"), kindCombo);
+		if (label.kind != Label::Kind::Unknown)
+			addEditor(kindCombo);
+		QComboBox* rotation = new QComboBox(parent);
+		rotation->setObjectName("properties.label.rotation");
+		for (const int degrees : { 0, 90, 180, 270 })
+			rotation->addItem(QStringLiteral("%1°").arg(degrees), degrees);
+		rotation->setCurrentIndex(std::max(0, rotation->findData(label.rotation)));
+		rotation->setEnabled(label.kind != Label::Kind::Unknown);
+		connect(rotation, &QComboBox::currentIndexChanged, this, [this, rotation, id]() {
+			edit(QStringLiteral("edit.setLabel"), { { QStringLiteral("label"), id }, { QStringLiteral("rotation"), rotation->currentData() } });
+		});
+		form->addRow(tr("Rotation"), rotation);
+		if (label.kind != Label::Kind::Unknown)
+			addEditor(rotation);
+		QLabel* position = new QLabel(QStringLiteral("%1, %2").arg(label.position.x()).arg(label.position.y()), parent);
+		position->setObjectName("properties.label.position");
+		form->addRow(tr("Position"), position);
+	}
+
+	void PropertiesPanel::buildGraphic(QFormLayout* form, const Graphic& graphic)
+	{
+		QWidget* parent = form->parentWidget();
+		const SymbolShape& shape = graphic.shape;
+		using Type = SymbolShape::Type;
+		const std::pair<Type, QString> names[] = { { Type::Line, tr("Line") },	   { Type::Polyline, tr("Polyline") }, { Type::Rect, tr("Rectangle") },
+												   { Type::Circle, tr("Circle") }, { Type::Arc, tr("Arc") },			{ Type::Text, tr("Text") },
+												   { Type::Group, tr("Group") },	   { Type::Image, tr("Image") } };
+		QString title = tr("Unsupported graphic");
+		for (const auto& [type, name] : names)
+			if (type == shape.type)
+				title = name;
+		m_title->setText(title);
+		if (shape.type == Type::Group || shape.type == Type::Unknown)
+			return;
+		const qulonglong id = qulonglong(graphic.id());
+		// One edit.setGraphic per change: the shape as now with `change` applied.
+		const auto commit = [this, id](const std::function<void(SymbolShape&)>& change) {
+			const Definition* block = m_session.context().project.definition(m_session.context().block);
+			const Graphic* now = block ? block->graphic(Id(id)) : nullptr;
+			if (!now)
+				return;
+			SymbolShape changed = now->shape;
+			change(changed);
+			edit(QStringLiteral("edit.setGraphic"), { { QStringLiteral("graphic"), id }, { QStringLiteral("shape"), writeShapeJson(changed).toVariantMap() } });
+		};
+		if (shape.type == Type::Image)
+		{
+			QLabel* image = new QLabel(shape.resource, parent);
+			image->setObjectName("properties.graphic.image");
+			form->addRow(tr("Image"), image);
+			return;
+		}
+		if (shape.type == Type::Text)
+		{
+			QLineEdit* text = new QLineEdit(shape.text, parent);
+			text->setObjectName("properties.graphic.text");
+			connect(text, &QLineEdit::editingFinished, this, [text, commit, before = shape.text]() {
+				if (text->text() != before)
+					commit([&text](SymbolShape& changed) { changed.text = text->text(); });
+			});
+			form->addRow(tr("Text"), text);
+			addEditor(text);
+			QDoubleSpinBox* size = new QDoubleSpinBox(parent);
+			size->setObjectName("properties.graphic.size");
+			size->setRange(0, 50);
+			size->setDecimals(2);
+			size->setSingleStep(0.5);
+			size->setSpecialValueText(tr("Default"));
+			size->setValue(shape.size);
+			connect(size, &QDoubleSpinBox::editingFinished, this, [size, commit, before = size->value()]() {
+				if (size->value() != before)
+					commit([&size](SymbolShape& changed) { changed.size = size->value(); });
+			});
+			form->addRow(tr("Text height"), size);
+			addEditor(size);
+			QCheckBox* bold = new QCheckBox(tr("Bold"), parent);
+			bold->setObjectName("properties.graphic.bold");
+			bold->setChecked(shape.bold);
+			connect(bold, &QCheckBox::toggled, this, [commit](bool on) { commit([on](SymbolShape& changed) { changed.bold = on; }); });
+			form->addRow(QString(), bold);
+			addEditor(bold);
+		}
+
+		// Colours are theme tokens (05 section 7), so the drawing follows the theme.
+		const auto tokenCombo = [&](const char* name, const QString& current, const std::vector<std::pair<QString, QString>>& tokens, QString SymbolShape::*member) {
+			QComboBox* combo = new QComboBox(parent);
+			combo->setObjectName(QStringLiteral("properties.graphic.") + QString::fromLatin1(name));
+			for (const auto& [token, text] : tokens)
+				combo->addItem(text, token);
+			if (combo->findData(current) < 0)
+				combo->addItem(current, current);
+			combo->setCurrentIndex(combo->findData(current));
+			connect(combo, &QComboBox::currentIndexChanged, this, [combo, commit, member]() {
+				const QString token = combo->currentData().toString();
+				commit([&token, member](SymbolShape& changed) { changed.*member = token; });
+			});
+			addEditor(combo);
+			return combo;
+		};
+		form->addRow(shape.type == Type::Text ? tr("Colour") : tr("Line"),
+					 tokenCombo("stroke", shape.stroke,
+								{ { QString(), tr("None") }, { QStringLiteral("ink"), tr("Ink") }, { QStringLiteral("label"), tr("Text colour") },
+								  { QStringLiteral("warn"), tr("Warning colour") }, { QStringLiteral("hl"), tr("Highlight colour") } },
+								&SymbolShape::stroke));
+		if (shape.type == Type::Polyline || shape.type == Type::Rect || shape.type == Type::Circle)
+			form->addRow(tr("Fill"), tokenCombo("fill", shape.fill,
+												{ { QString(), tr("None") }, { QStringLiteral("fill"), tr("Body colour") }, { QStringLiteral("bg"), tr("Paper colour") },
+												  { QStringLiteral("ink"), tr("Ink") }, { QStringLiteral("warn"), tr("Warning colour") } },
+												&SymbolShape::fill));
+		if (shape.type != Type::Text)
+		{
+			QDoubleSpinBox* width = new QDoubleSpinBox(parent);
+			width->setObjectName("properties.graphic.width");
+			width->setRange(0, 5);
+			width->setDecimals(2);
+			width->setSingleStep(0.05);
+			width->setSpecialValueText(tr("Default"));
+			width->setValue(shape.width);
+			connect(width, &QDoubleSpinBox::editingFinished, this, [width, commit, before = width->value()]() {
+				if (width->value() != before)
+					commit([&width](SymbolShape& changed) { changed.width = width->value(); });
+			});
+			form->addRow(tr("Line width"), width);
+			addEditor(width);
 		}
 	}
 
@@ -485,6 +963,23 @@ namespace CircuitSimulator
 			addEditor(combo);
 			m_tagField = combo;
 		}
+		else if (device && isStripTerminal(project, *definition))
+		{
+			// A terminal (T-164): its device is the strip; another tag moves this terminal to that strip (edit.setStrip).
+			QLineEdit* strip = new QLineEdit(device->tag, parent);
+			strip->setObjectName("properties.strip");
+			strip->setToolTip(tr("Tag of the terminal strip; another tag moves the terminal to that strip"));
+			connect(strip, &QLineEdit::editingFinished, this, [this, strip, id]() {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Instance* current = now ? now->instance(id) : nullptr;
+				const Device* on = current ? now->device(current->device()) : nullptr;
+				if (on && strip->text().trimmed() != on->tag)
+					edit(QStringLiteral("edit.setStrip"), { { "instance", QVariantList{ qulonglong(id) } }, { "strip", strip->text() } });
+			});
+			form->addRow(tr("Strip"), strip);
+			addEditor(strip);
+			m_tagField = strip;
+		}
 		else if (device)
 		{
 			QLineEdit* tag = new QLineEdit(device->tag, parent);
@@ -500,8 +995,33 @@ namespace CircuitSimulator
 			addEditor(tag);
 			m_tagField = tag;
 		}
+		if (device)
+			addDeviceRows(form, block, instance, *device);
+		addCrossReferenceRows(form, block, instance);
 
 		bool header = false;
+		// Contacts (T-162, D-058): a part with contact variants (a pushbutton or switch) shows its pole count; a change
+		// runs edit.setContacts, which swaps the instance to the variant with that many contacts.
+		if (const std::vector<ContactVariant> variants = contactVariants(project, m_session.context().libraries, *definition); !variants.empty())
+		{
+			form->addRow(sectionLabel(tr("Parameters"), parent));
+			header = true;
+			QSpinBox* contacts = new QSpinBox(parent);
+			contacts->setObjectName(QStringLiteral("properties.contacts"));
+			contacts->setRange(variants.front().contacts, variants.back().contacts);
+			contacts->setValue(contactCount(project, *definition));
+			contacts->setKeyboardTracking(false);
+			contacts->setToolTip(tr("Contacts of this part, side by side in one symbol; they switch together"));
+			connect(contacts, &QSpinBox::valueChanged, this, [this, id](int count) {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Instance* current = now ? now->instance(id) : nullptr;
+				const Definition* part = current ? m_session.context().project.definition(current->definition) : nullptr;
+				if (part && count != contactCount(m_session.context().project, *part))
+					edit(QStringLiteral("edit.setContacts"), { { "instance", QVariantList{ qulonglong(id) } }, { "contacts", count } });
+			});
+			form->addRow(tr("Contacts"), contacts);
+			addEditor(contacts);
+		}
 		std::optional<Preview> preview;
 		for (const ParameterDecl& parameter : definition->parameters)
 		{
@@ -517,7 +1037,8 @@ namespace CircuitSimulator
 		addOrphanRows(form, *definition, instance);
 		addActionRows(form, block, { &instance }, lang);
 
-		if (const std::vector<PinDecl> pins = pinsOf(project, *definition); !pins.empty())
+		// Terminals of a port or fan-out only when one is set by hand, so it can be cleared.
+		if (const std::vector<PinDecl> pins = pinsOf(project, *definition); !pins.empty() && (hasTerminals(*definition) || !instance.terminalOverrides().empty()))
 		{
 			form->addRow(sectionLabel(tr("Terminals"), parent));
 			for (const PinDecl& pin : pins)
@@ -535,15 +1056,16 @@ namespace CircuitSimulator
 						edit(QStringLiteral("edit.setTerminal"),
 											  { { "instance", qulonglong(ref.instance) }, { "pin", qulonglong(ref.pin) }, { "designation", text } });
 				});
-				form->addRow(pin.name, terminal);
+				form->addRow(mnemonicSafe(pin.name), terminal);
 				addEditor(terminal);
 			}
 		}
 
-		if (!follower && device)
+		std::vector<const Instance*> linked = device ? instancesOf(block, device->id()) : std::vector<const Instance*>();
+		linked.erase(std::remove(linked.begin(), linked.end(), &instance), linked.end());
+		// Linked parts of a driver (its contacts); of another part only when something shares its device (T-141).
+		if (!follower && device && (isDriver(*definition) || !linked.empty()))
 		{
-			std::vector<const Instance*> linked = instancesOf(block, device->id());
-			linked.erase(std::remove(linked.begin(), linked.end(), &instance), linked.end());
 			QWidget* chips = new QWidget(parent);
 			QGridLayout* grid = new QGridLayout(chips);
 			grid->setContentsMargins(0, 0, 0, 0);
@@ -555,7 +1077,7 @@ namespace CircuitSimulator
 					for (const PinDecl& pin : pinsOf(project, *part))
 						if (const QString text = block.terminal(project, { other->id(), pin.id() }); !text.isEmpty())
 							terminals.append(text);
-				QPushButton* chip = new QPushButton(terminals.isEmpty() ? QStringLiteral("#%1").arg(other->id()) : terminals.join(QLatin1Char('-')), chips);
+				QPushButton* chip = new QPushButton(mnemonicSafe(terminals.isEmpty() ? QStringLiteral("#%1").arg(other->id()) : terminals.join(QLatin1Char('-'))), chips);
 				chip->setObjectName(QStringLiteral("properties.linked.%1").arg(other->id()));
 				if (const Definition* part = project.definition(other->definition))
 					chip->setToolTip(localized(part->name, lang));
@@ -571,6 +1093,187 @@ namespace CircuitSimulator
 
 		if (m_session.context().simulating())
 			buildLive(form, block, instance);
+	}
+
+	void PropertiesPanel::addDeviceRows(QFormLayout* form, const Definition& block, const Instance& instance, const Device& device)
+	{
+		const Project& project = m_session.context().project;
+		QWidget* parent = form->parentWidget();
+		const Id deviceId = device.id();
+		form->addRow(sectionLabel(tr("Device"), parent));
+		const Id sheetId = sheetOf(block, instance.id());
+		const Sheet* sheet = block.sheet(sheetId);
+		QLabel* designation = new QLabel(deviceDesignation(project, block.id(), sheetId, deviceId), parent);
+		designation->setObjectName("properties.device.designation");
+		designation->setTextInteractionFlags(Qt::TextSelectableByMouse);
+		form->addRow(tr("Designation"), designation);
+
+		// The device now (a rebuild may be pending while a field commits).
+		const auto current = [this, deviceId]() -> const Device* {
+			const Definition* now = m_session.context().project.definition(m_session.context().block);
+			return now ? now->device(deviceId) : nullptr;
+		};
+
+		// Aspects (D-045 Q1): empty takes the sheet's, shown as the placeholder.
+		const std::pair<const char*, const char*> aspects[] = {
+			{ "function", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Function (=)") },
+			{ "location", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Mounting location (+)") } };
+		for (const auto& [key, caption] : aspects)
+		{
+			const QString argument = QString::fromLatin1(key);
+			const bool function = argument == QLatin1String("function");
+			QLineEdit* field = new QLineEdit(function ? device.function : device.location, parent);
+			field->setObjectName(QStringLiteral("properties.device.") + argument);
+			const QString inherited = sheet ? (function ? sheet->function : sheet->location) : QString();
+			field->setPlaceholderText(inherited.isEmpty() ? tr("as the sheet (none)") : tr("as the sheet (%1)").arg(inherited));
+			connect(field, &QLineEdit::editingFinished, this, [this, field, argument, function, deviceId, current]() {
+				const Device* now = current();
+				if (now && field->text() != (function ? now->function : now->location))
+					edit(QStringLiteral("device.setAspects"), { { QStringLiteral("device"), qulonglong(deviceId) }, { argument, field->text() } });
+			});
+			form->addRow(ProjectPropertiesDialog::caption(caption), field);
+			addEditor(field);
+		}
+
+		// Article data (C1, H1), one device.setArticle per change.
+		const std::pair<const char*, QString> texts[] = { { "manufacturer", tr("Manufacturer") },
+														   { "orderNumber", tr("Order number") },
+														   { "description", tr("Description") } };
+		const auto articleText = [](const DeviceArticle& article, const QString& key) {
+			return key == QLatin1String("manufacturer") ? article.manufacturer : key == QLatin1String("orderNumber") ? article.orderNumber : article.description;
+		};
+		for (const auto& [key, caption] : texts)
+		{
+			const QString argument = QString::fromLatin1(key);
+			QLineEdit* field = new QLineEdit(articleText(device.article, argument), parent);
+			field->setObjectName(QStringLiteral("properties.device.") + argument);
+			connect(field, &QLineEdit::editingFinished, this, [this, field, argument, deviceId, current, articleText]() {
+				const Device* now = current();
+				if (now && field->text() != articleText(now->article, argument))
+					edit(QStringLiteral("device.setArticle"), { { QStringLiteral("device"), qulonglong(deviceId) }, { argument, field->text() } });
+			});
+			form->addRow(caption, field);
+			addEditor(field);
+		}
+
+		// Contacts: those the article offers (0 = not stated) and those placed, per kind as erc.tooManyContacts counts.
+		// Only for a device with contacts (T-141); a stored count of another device stays, unshown.
+		if (!takesContacts(project, block, deviceId))
+			return;
+		const ContactUse used = contactsUsed(project, block, deviceId);
+		struct ContactKind
+		{
+			const char* key;		// object names and the erc.tooManyContacts kind
+			const char* argument;	// of device.setArticle
+			QString name;
+			int used;
+			int offered;
+		};
+		const ContactKind kinds[] = { { "no", "contactsNo", tr("NO"), used.no, device.article.contacts.no },
+									  { "nc", "contactsNc", tr("NC"), used.nc, device.article.contacts.nc },
+									  { "main", "contactsMain", tr("main"), used.main, device.article.contacts.main } };
+		QWidget* offeredRow = new QWidget(parent);
+		QHBoxLayout* offeredLayout = new QHBoxLayout(offeredRow);
+		offeredLayout->setContentsMargins(0, 0, 0, 0);
+		QWidget* usedRow = new QWidget(parent);
+		QHBoxLayout* usedLayout = new QHBoxLayout(usedRow);
+		usedLayout->setContentsMargins(0, 0, 0, 0);
+		bool anyUsed = false;
+		for (const ContactKind& kind : kinds)
+		{
+			const QString key = QString::fromLatin1(kind.key);
+			const QString argument = QString::fromLatin1(kind.argument);
+			QSpinBox* offered = new QSpinBox(offeredRow);
+			offered->setObjectName(QStringLiteral("properties.device.offered.") + key);
+			offered->setRange(0, DeviceContacts::maxCount);
+			offered->setPrefix(kind.name + QStringLiteral(": "));
+			offered->setSpecialValueText(kind.name + QStringLiteral(": -"));
+			offered->setToolTip(tr("Contacts of this kind the article offers; - = not stated"));
+			offered->setValue(kind.offered);
+			connect(offered, &QSpinBox::editingFinished, this, [this, offered, argument, deviceId, before = kind.offered]() {
+				if (offered->value() != before)
+					edit(QStringLiteral("device.setArticle"), { { QStringLiteral("device"), qulonglong(deviceId) }, { argument, offered->value() } });
+			});
+			offeredLayout->addWidget(offered);
+			addEditor(offered);
+
+			if (kind.used == 0 && kind.offered == 0)
+				continue;
+			anyUsed = true;
+			QLabel* usage = new QLabel(kind.offered > 0 ? tr("%1 %2 of %3").arg(kind.used).arg(kind.name).arg(kind.offered)
+													   : tr("%1 %2").arg(kind.used).arg(kind.name),
+									   usedRow);
+			usage->setObjectName(QStringLiteral("properties.device.used.") + key);
+			const bool over = kind.offered > 0 && kind.used > kind.offered;
+			usage->setProperty("over", over);
+			if (over)
+			{
+				usage->setStyleSheet(QString::fromLatin1(kOverStyle));
+				Diagnostic finding;
+				finding.severity = Diagnostic::Severity::Warning;
+				finding.source = Diagnostic::Source::Erc;
+				finding.code = QStringLiteral("erc.tooManyContacts");
+				finding.arguments = QStringList{ device.tag, key, QString::number(kind.used), QString::number(kind.offered) };
+				usage->setToolTip(MessagesPanel::messageText(finding, false));
+			}
+			usedLayout->addWidget(usage);
+		}
+		if (!anyUsed)
+			usedLayout->addWidget(new QLabel(tr("none"), usedRow));
+		usedLayout->addStretch(1);
+		form->addRow(tr("Contacts offered"), offeredRow);
+		form->addRow(tr("Contacts used"), usedRow);
+	}
+
+	void PropertiesPanel::addCrossReferenceRows(QFormLayout* form, const Definition& block, const Instance& instance)
+	{
+		// Only where a text is drawn (T-111): a driver's mirror needs contacts, a follower's "/1.3" a driver.
+		const std::shared_ptr<const CrossReferences> references = crossReferences(m_session.context().project, block);
+		const DeviceCrossReference* device = references ? references->deviceOfInstance(instance.id()) : nullptr;
+		if (!device)
+			return;
+		const Id id = instance.id();
+		const bool driver = std::any_of(device->drivers.begin(), device->drivers.end(), [id](const CrossReferenceDriver& d) { return d.instance == id; });
+		if (driver ? device->contacts.empty() : device->drivers.empty())
+			return;
+		QWidget* parent = form->parentWidget();
+		const QString key = QStringLiteral("xref");
+		const auto found = instance.texts.find(key);
+		const InstanceText text = found != instance.texts.end() ? found->second : InstanceText();
+		form->addRow(sectionLabel(driver ? tr("Contact mirror") : tr("Cross-reference"), parent));
+
+		QCheckBox* hidden = new QCheckBox(tr("Hidden"), parent);
+		hidden->setObjectName("properties.xref.hidden");
+		hidden->setChecked(text.hidden);
+		connect(hidden, &QCheckBox::toggled, this, [this, id, key](bool on) {
+			edit(QStringLiteral("edit.setInstanceText"), { { QStringLiteral("instance"), qulonglong(id) }, { QStringLiteral("key"), key }, { QStringLiteral("hidden"), on } });
+		});
+		form->addRow(QString(), hidden);
+		addEditor(hidden);
+
+		QWidget* offsetRow = new QWidget(parent);
+		QHBoxLayout* offsetLayout = new QHBoxLayout(offsetRow);
+		offsetLayout->setContentsMargins(0, 0, 0, 0);
+		const std::pair<const char*, double> axes[] = { { "x", text.offset.x() }, { "y", text.offset.y() } };
+		for (const auto& [axis, value] : axes)
+		{
+			const QString argument = QString::fromLatin1(axis);
+			QDoubleSpinBox* offset = new QDoubleSpinBox(offsetRow);
+			offset->setObjectName(QStringLiteral("properties.xref.") + argument);
+			offset->setRange(-kMaxTextOffset, kMaxTextOffset);
+			offset->setDecimals(2);
+			offset->setSingleStep(0.5);
+			offset->setPrefix(argument + QStringLiteral(": "));
+			offset->setValue(value);
+			connect(offset, &QDoubleSpinBox::editingFinished, this, [this, offset, id, key, argument, before = value]() {
+				if (offset->value() != before)
+					edit(QStringLiteral("edit.setInstanceText"),
+						 { { QStringLiteral("instance"), qulonglong(id) }, { QStringLiteral("key"), key }, { argument, offset->value() } });
+			});
+			offsetLayout->addWidget(offset);
+			addEditor(offset);
+		}
+		form->addRow(tr("Offset (grid)"), offsetRow);
 	}
 
 	void PropertiesPanel::buildShared(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances)
@@ -643,6 +1346,64 @@ namespace CircuitSimulator
 					commitParameter(ids, key, state == Qt::Checked);
 			});
 			editor = box;
+		}
+		else if (parameter.format == kColourFormat)
+		{
+			// A colour (T-163): the presets with a swatch, the value when it is none of them, and "Other colour..." that
+			// opens a colour dialog. Each choice is one edit.setParameter.
+			QComboBox* combo = new QComboBox(parent);
+			const auto swatch = [](const QString& colour) {
+				QPixmap pixmap(16, 16);
+				pixmap.fill(QColor(colour));
+				QPainter painter(&pixmap);
+				painter.setPen(QColor(0, 0, 0, 110));
+				painter.drawRect(0, 0, 15, 15);
+				return QIcon(pixmap);
+			};
+			const QString* text = std::get_if<QString>(&value);
+			const QString current = text ? text->trimmed().toLower() : QString();
+			int index = -1;
+			for (const ParameterChoice& choice : parameter.choices)
+			{
+				const QString* preset = std::get_if<QString>(&choice.value);
+				if (!preset || !isColourValue(*preset))
+					continue;
+				const QString label = localized(choice.label, lang);
+				combo->addItem(swatch(*preset), label.isEmpty() ? *preset : label, *preset);
+				if (!mixed && preset->toLower() == current)
+					index = combo->count() - 1;
+			}
+			if (!mixed && index < 0 && isColourValue(current))
+			{
+				combo->addItem(swatch(current), current, current);
+				index = combo->count() - 1;
+			}
+			combo->addItem(tr("Other colour..."));	// no data: opens the dialog
+			if (mixed)
+				combo->setPlaceholderText(tr("mixed"));
+			combo->setCurrentIndex(index);
+			connect(combo, &QComboBox::currentIndexChanged, this, [this, combo, ids, key, index, current](int chosen) {
+				if (chosen < 0)
+					return;
+				const QVariant data = combo->itemData(chosen);
+				if (data.isValid())
+				{
+					commitParameter(ids, key, data);
+					return;
+				}
+				const QPointer<QComboBox> guard = combo;
+				QColorDialog dialog(isColourValue(current) ? QColor(current) : QColor(Qt::white), this);
+				dialog.setObjectName(QStringLiteral("properties.colourDialog"));
+				const bool accepted = dialog.exec() == QDialog::Accepted;
+				if (guard)
+				{
+					const QSignalBlocker quiet(guard.data());
+					guard->setCurrentIndex(index);
+				}
+				if (accepted)
+					commitParameter(ids, key, dialog.selectedColor().name());
+			});
+			editor = combo;
 		}
 		else if (!parameter.choices.empty())
 		{
@@ -763,7 +1524,7 @@ namespace CircuitSimulator
 		const QString label = localized(parameter.label, lang);
 		if (!problem)
 		{
-			form->addRow(label.isEmpty() ? parameter.key : label, editor);
+			form->addRow(mnemonicSafe(label.isEmpty() ? parameter.key : label), editor);
 			return;
 		}
 		QWidget* field = new QWidget(parent);
@@ -776,7 +1537,7 @@ namespace CircuitSimulator
 			top->addWidget(resolved);
 		rows->addLayout(top);
 		rows->addWidget(problem);
-		form->addRow(label.isEmpty() ? parameter.key : label, field);
+		form->addRow(mnemonicSafe(label.isEmpty() ? parameter.key : label), field);
 	}
 
 	void PropertiesPanel::addOrphanRows(QFormLayout* form, const Definition& definition, const Instance& instance)
@@ -805,7 +1566,7 @@ namespace CircuitSimulator
 			});
 			layout->addWidget(shown, 1);
 			layout->addWidget(remove);
-			form->addRow(key, row);
+			form->addRow(mnemonicSafe(key), row);
 			addEditor(remove);
 		}
 	}
@@ -848,7 +1609,7 @@ namespace CircuitSimulator
 				form->addRow(sectionLabel(tr("Actions"), parent));
 			header = true;
 			const QString label = localized(action.label, lang);
-			form->addRow(label.isEmpty() ? action.key : label, actionEditor(parent, block, ids, action.key, mixed ? ActionBinding() : *binding, mixed, overridden));
+			form->addRow(mnemonicSafe(label.isEmpty() ? action.key : label), actionEditor(parent, block, ids, action.key, mixed ? ActionBinding() : *binding, mixed, overridden));
 		}
 	}
 
@@ -1099,7 +1860,8 @@ namespace CircuitSimulator
 			return text;
 		};
 		const QString& behaviour = definition->behaviour;
-		if (behaviour == Keys::kContact || behaviour == Keys::kCoil || behaviour == Keys::kLoad || behaviour == Keys::kMotor3)
+		if (behaviour == Keys::kContact || behaviour == Keys::kCoil || behaviour == Keys::kLoad || behaviour == Keys::kMotor3
+			|| behaviour == Keys::kSelector)
 			m_live->state = addText("state", tr("State"));
 		if (behaviour == Keys::kCoil || behaviour == Keys::kLoad || behaviour == Keys::kMotor3)
 			m_live->voltage = addText("voltage", tr("Voltage"));
@@ -1115,7 +1877,7 @@ namespace CircuitSimulator
 		const auto addEntry = [&](SignalRef ref, const QString& name, const QString& label, bool potential) {
 			QLabel* value = new QLabel(parent);
 			value->setObjectName(name);
-			form->addRow(label, value);
+			form->addRow(mnemonicSafe(label), value);	// a signal or pin name (I-026)
 			ref.path = m_live->path;
 			m_live->entries.push_back({ ref, value, potential });
 		};
@@ -1201,6 +1963,13 @@ namespace CircuitSimulator
 
 		if (behaviour == Keys::kContact)
 			setText(live.state, flag(Keys::kClosed) ? tr("closed") : tr("open"));
+		else if (behaviour == Keys::kSelector)
+		{
+			// T-164: position 0, I, II, ...
+			const long long position = std::llround(number(Keys::kPosition));
+			const QString roman[] = { QStringLiteral("0"), QStringLiteral("I"), QStringLiteral("II"), QStringLiteral("III"), QStringLiteral("IV") };
+			setText(live.state, tr("position %1").arg(position >= 0 && position < 5 ? roman[position] : QString::number(position)));
+		}
 		else if (behaviour == Keys::kCoil || behaviour == Keys::kLoad)
 		{
 			const bool on = flag(Keys::kOn);
@@ -1271,8 +2040,15 @@ namespace CircuitSimulator
 		if (result.ok)
 		{
 			refuse(QString());
+			// An info note of a successful edit (edit.unusualTag, T-102).
+			QStringList notes;
+			for (const Diagnostic& diagnostic : result.diagnostics)
+				if (diagnostic.severity == Diagnostic::Severity::Info)
+					notes.append(MessagesPanel::messageText(diagnostic, false));
+			note(notes.join(QLatin1Char('\n')));
 			return true;
 		}
+		note(QString());
 		refuse(messageOf(result));
 		scheduleRebuild();	// the fields return to the model's values
 		return false;
@@ -1282,6 +2058,12 @@ namespace CircuitSimulator
 	{
 		m_message->setText(message);
 		m_message->setVisible(!message.isEmpty());
+	}
+
+	void PropertiesPanel::note(const QString& message)
+	{
+		m_note->setText(message);
+		m_note->setVisible(!message.isEmpty());
 	}
 
 	QString PropertiesPanel::messageOf(const CommandResult& result) const

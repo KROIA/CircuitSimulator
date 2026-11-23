@@ -1,7 +1,7 @@
 // @file TST_findBar.h
-// @brief The find bar (T-087) on the nested example with a coil K1 added to the root and to "Delayed light" (A1, A2):
-// Ctrl+F (view.find) opens it, "K1" lists the root hit and both nested ones, the second row opens Delayed light at A1
-// and selects and pulses its K1, Enter in the text field jumps to the current row, Esc closes the bar; a hit in a
+// @brief The find bar (T-087) on the nested example with a coil Q1 added to the root and to "Delayed light" (A1, A2):
+// Ctrl+F (view.find) opens it, "Q1" lists the root hit and both nested ones, the second row opens Delayed light at A1
+// and selects and pulses its Q1, Enter in the text field jumps to the current row, Esc closes the bar; a hit in a
 // locked block (T-085) carries the lock marker and its jump shows edit.locked in the Messages panel. Unthreaded, no
 // sleeps.
 #pragma once
@@ -11,6 +11,7 @@
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QLineEdit>
 #include <QListWidget>
@@ -54,11 +55,12 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using namespace FindBarTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/nested.csim")));
 		const Project& project = session.context().project;
 		const QUuid root = project.root;
@@ -67,7 +69,7 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("view.open"), { { "path", "A1" } }).ok);
 		const CommandResult placed = session.run(QStringLiteral("edit.place"), coil);
 		TEST_ASSERT(placed.ok);
-		const Id lightK1 = Id(placed.data.toULongLong());
+		const Id lightQ1 = Id(placed.data.toULongLong());
 		const Definition* rootBlock = project.definition(root);
 		TEST_ASSERT(rootBlock != nullptr);
 		if (!rootBlock)
@@ -97,29 +99,29 @@ private:
 		TEST_ASSERT(UnitTest::Gui::triggerAction(findAction));
 		TEST_ASSERT(UnitTest::Gui::waitFor([bar]() { return bar->isVisible(); }));
 
-		// The root hit, then Delayed light's K1 at A1 and at A2.
-		TEST_ASSERT(UnitTest::Gui::clearAndType(text, QStringLiteral("K1")));
+		// The root hit, then Delayed light's Q1 at A1 and at A2.
+		TEST_ASSERT(UnitTest::Gui::clearAndType(text, QStringLiteral("Q1")));
 		const QString rootName = localized(rootBlock->name, uiLanguage());
 		const QString lightName = localized(project.definition(light)->name, uiLanguage());
-		TEST_COMPARE(rowTexts(*list), QStringList({ QStringLiteral("K1 (%1)").arg(rootName), QStringLiteral("A1/K1 (%1)").arg(lightName),
-													   QStringLiteral("A2/K1 (%1)").arg(lightName) }));
+		TEST_COMPARE(rowTexts(*list), QStringList({ QStringLiteral("Q1 (%1)").arg(rootName), QStringLiteral("A1/Q1 (%1)").arg(lightName),
+													   QStringLiteral("A2/Q1 (%1)").arg(lightName) }));
 		if (list->count() != 3)
 			return;
 		TEST_ASSERT(!list->item(1)->data(FindBar::kLockedRole).toBool());
 
-		// A double click on the second row opens A1 -> K1, selected and pulsed.
+		// A double click on the second row opens A1 -> Q1, selected and pulsed.
 		list->scrollToItem(list->item(1));
 		TEST_ASSERT(UnitTest::Gui::doubleClickCell(list, 1));
 		TEST_ASSERT(UnitTest::Gui::waitFor([&window, &light, a1]() { return at(window.sheetView(), light, { a1 }); }));
 		TEST_ASSERT(session.context().block == light && session.context().instancePath == InstancePath{ a1 });
-		TEST_ASSERT(session.context().selection == std::vector<Id>{ lightK1 });
-		TEST_COMPARE(window.sheetView().attention(), lightK1);
+		TEST_ASSERT(session.context().selection == std::vector<Id>{ lightQ1 });
+		TEST_COMPARE(window.sheetView().attention(), lightQ1);
 
 		// Enter in the text field jumps to the current row: A2.
 		list->setCurrentRow(2);
 		TEST_ASSERT(UnitTest::Gui::keyClick(text, Qt::Key_Return));
 		TEST_ASSERT(UnitTest::Gui::waitFor([&window, &light, a2]() { return at(window.sheetView(), light, { a2 }); }));
-		TEST_COMPARE(window.sheetView().attention(), lightK1);
+		TEST_COMPARE(window.sheetView().attention(), lightQ1);
 
 		// Esc closes the bar.
 		TEST_ASSERT(UnitTest::Gui::keyClick(text, Qt::Key_Escape));
@@ -130,7 +132,7 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("block.lock"), { { "definition", "Delayed light" } }).ok);
 		TEST_ASSERT(UnitTest::Gui::triggerAction(findAction));
 		TEST_ASSERT(UnitTest::Gui::waitFor([bar]() { return bar->isVisible(); }));
-		TEST_COMPARE(text->text(), QStringLiteral("K1"));
+		TEST_COMPARE(text->text(), QStringLiteral("Q1"));
 		TEST_COMPARE(list->count(), 3);
 		if (list->count() != 3)
 			return;

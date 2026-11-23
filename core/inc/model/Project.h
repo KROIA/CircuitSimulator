@@ -4,22 +4,64 @@
 
 #include "model/Definition.h"
 #include <QDateTime>
+#include <tuple>
 
 namespace CircuitSimulator
 {
-	// Properties of the project (01, title block). Empty values are not written (04 section 2).
+	// Properties of the project (01, title block H2). Empty values are not written (04 section 2).
 	struct ProjectProperties
 	{
 		QString title;
 		QString author;
 		QDateTime modified;	// UTC, whole seconds; set by file.save (not by the writer), invalid = never saved
+		// Title-block fields (T-095, D-045 Q3).
+		QString company;
+		QString customer;
+		QString drawingNumber;
+		QString documentRevision;
+		QString plant;
+		QString location;
+		QString checkedBy;
+		std::map<QString, QString> fields;	// custom title-block fields: key -> text
 		QJsonObject extra;	// unknown keys (T-022)
 
 		bool operator==(const ProjectProperties& other) const
 		{
-			return title == other.title && author == other.author && modified == other.modified && extra == other.extra;
+			return std::tie(title, author, modified, company, customer, drawingNumber, documentRevision, plant, location, checkedBy, fields, extra)
+				== std::tie(other.title, other.author, other.modified, other.company, other.customer, other.drawingNumber, other.documentRevision,
+							other.plant, other.location, other.checkedBy, other.fields, other.extra);
 		}
 		bool operator!=(const ProjectProperties& other) const { return !(*this == other); }
+	};
+
+	// When a device designation shows the aspects (D-045 Q1, deviceDesignation()).
+	enum class TagAspects
+	{
+		Auto,	// only the device's own aspects that differ from the sheet's
+		Always,	// the device's aspects, else the sheet's
+		Never	// the tag only
+	};
+
+	// How device tags are shown (settings `tags`, T-095).
+	struct TagScheme
+	{
+		bool prefixSign = true;					// tags shown with the IEC 81346 prefix sign: -Q1
+		TagAspects aspects = TagAspects::Auto;
+		QJsonObject extra;						// unknown keys (T-022)
+
+		bool operator==(const TagScheme& other) const
+		{
+			return prefixSign == other.prefixSign && aspects == other.aspects && extra == other.extra;
+		}
+	};
+
+	// Severity an ERC finding is reported with (settings `erc`, D-045 gap defaults); Off drops it.
+	enum class ErcSeverity
+	{
+		Off,
+		Info,
+		Warning,
+		Error
 	};
 
 	// Project settings that travel with the file (A16). Defaults as in the web app and 04 section 2; a setting at its
@@ -32,7 +74,9 @@ namespace CircuitSimulator
 		QString symbolStandard = QStringLiteral("IEC");	// key of Definition::symbols; not empty
 		double gridMm = 2.5;							// grid pitch on paper, 0 < gridMm <= maxGridMm
 		double simulationStepMs = 1.0;					// fixed simulation step (sim.start default), 0 < step <= maxSimulationStepMs
-		bool tagPrefixSign = true;						// tags shown with the IEC 81346 prefix sign: -Q1
+		TagScheme tags;
+		QString defaultSheetFormat = QStringLiteral("A3-landscape");	// format of a new sheet, isSheetFormat()
+		std::map<QString, ErcSeverity> erc;				// diagnostic code -> severity override; empty = the codes' own
 		QJsonObject extra;								// unknown keys (T-022)
 
 		static bool validGridMm(double value) { return value > 0 && value <= maxGridMm; }	// false for NaN
@@ -40,8 +84,8 @@ namespace CircuitSimulator
 
 		bool operator==(const ProjectSettings& other) const
 		{
-			return symbolStandard == other.symbolStandard && gridMm == other.gridMm && simulationStepMs == other.simulationStepMs
-				   && tagPrefixSign == other.tagPrefixSign && extra == other.extra;
+			return std::tie(symbolStandard, gridMm, simulationStepMs, tags, defaultSheetFormat, erc, extra)
+				== std::tie(other.symbolStandard, other.gridMm, other.simulationStepMs, other.tags, other.defaultSheetFormat, other.erc, other.extra);
 		}
 		bool operator!=(const ProjectSettings& other) const { return !(*this == other); }
 	};

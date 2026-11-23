@@ -1,6 +1,7 @@
 // @file MessagesPanel.cpp
 // @brief MessagesPanel: diagnostics table, message texts, location texts, source filter and jump to the location.
 #include "ui/MessagesPanel.h"
+#include "edit/PartOperations.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QApplication>
@@ -63,14 +64,25 @@ namespace CircuitSimulator
 			{ "file.readFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Could not read %1: %2") },
 			{ "file.writeFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Could not write %1: %2") },
 			{ "file.backupFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Could not create the backup %1; nothing was saved.") },
+			{ "file.printFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Could not print on %1.") },
+			{ "file.olderFormatOverwrite",
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has the older file format %2; saving over it needs a confirmation, or save as a new file.") },
 			{ "edit.unknownElement", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The element %1 does not exist.") },
 			{ "edit.unknownDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The definition %1 is missing.") },
 			{ "edit.noElements", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Nothing is selected.") },
 			{ "edit.notBound", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The selection has no bound contact.") },
 			{ "edit.notBindable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Select one coil or contact to bind.") },
+			{ "edit.noLinkedContacts", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Select one pushbutton or switch with linked contacts.") },
+			{ "edit.notLinkable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Select one pushbutton or switch to link contacts to.") },
+			{ "edit.noContactVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 contacts.") },
+			{ "edit.contactWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Contact %1:%2 is wired; remove its wires before removing the contact.") },
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },
 			{ "edit.badParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This value does not fit the parameter %1.") },
+			{ "edit.badColour", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 is no colour for %1; enter it as #rrggbb.") },
+			{ "edit.notTerminal", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is no terminal of a terminal strip.") },
+			{ "edit.badStrip", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Enter the tag of a terminal strip, for example X1.") },
+			{ "edit.stripTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is a device that is not a terminal strip.") },
 			// M3 (T-086). The formula errors, a bus mismatch with a single conductor, edit.deviceSplit, edit.busTypeInUse
 			// and edit.definitionInUse are in messageText().
 			{ "compile.unknownVariable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Parameter %2: the formula %4 reads %3, which the enclosing block does not have.") },
@@ -79,6 +91,16 @@ namespace CircuitSimulator
 			{ "compile.mixedDomains", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Mixed domains on one net: %1 (%2) and %3 (%4).") },
 			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
 			{ "erc.orphanedParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 keeps a value for the parameter %2, which its definition no longer declares.") },
+			// Full ERC (T-108). tooManyContacts: %2 is the contact kind as in the article (no, nc, main).
+			{ "erc.terminalCollision", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 shows the terminal %2 on more than one pin.") },
+			{ "erc.tooManyContacts", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 has %3 contacts of kind %2, but its article offers only %4.") },
+			{ "erc.coilWithoutContacts", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The coil of %1 switches no contacts.") },
+			{ "erc.unusedDevice", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 is not used by any part.") },
+			{ "erc.unconnectedLabel", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Label %1 is not connected.") },
+			{ "erc.singleNetLabel", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Net label %1 is the only one with this name.") },
+			{ "erc.unpairedPageReference", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Page reference %1 has no partner with the same name.") },
+			{ "erc.namedNetsJoined", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The nets %1 and %2 are connected.") },
+			{ "erc.outsideFrame", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Lies outside the frame of sheet %1 (at %2, %3).") },
 			{ "edit.badFormula", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The formula %2 for %1 has a syntax error at position %3.") },
 			{ "edit.badParameterKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a valid parameter key: start with a letter, then letters, digits or _.") },
 			{ "edit.duplicateParameterKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The parameter key %1 is used twice.") },
@@ -88,6 +110,7 @@ namespace CircuitSimulator
 			{ "edit.portSelected", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The selection contains a port; a port cannot go into a new block.") },
 			{ "edit.noPortDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "No port part is available, neither in the project nor in a library.") },
 			{ "edit.noFreePlacement", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "No free place was found for the new parts.") },
+			{ "edit.labelKindClash", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Potential %1 would join the net label or page reference %1 in %3; the block was not dissolved.") },	// I-023
 			{ "edit.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %1 does not exist.") },
 			{ "edit.busTypeNameTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type name %1 is already taken.") },
 			{ "edit.readOnlyDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 comes from the library %3 and is read-only; make a local copy to change it.") },
@@ -101,23 +124,36 @@ namespace CircuitSimulator
 			{ "edit.lastSheet", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The last sheet of a block cannot be deleted.") },
 			{ "edit.notEditable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 cannot be changed on the instance.") },
 			{ "edit.notMovable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The element %1 cannot be moved.") },
+			{ "edit.outsideFrame", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Nothing can be placed outside the frame of sheet %1 (at %2, %3).") },
 			{ "edit.pinPositionTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Another pin is already at %1 %2.") },
 			{ "edit.recursiveDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A block may not contain itself.") },
 			{ "edit.refused", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 was refused.") },
 			{ "edit.resourceIdTaken", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The resource name %1 is already taken.") },
 			{ "edit.unknownKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a parameter or action of this part.") },
 			{ "edit.unknownResource", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The image %1 does not exist.") },
+			{ "edit.badSymbol", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The symbol is not valid at %1.") },
+			{ "edit.badPinCount", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A part with the behaviour %1 cannot have %2 pins (allowed: %3).") },
+			{ "edit.behaviourParameter", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The behaviour %2 has no parameter %1 of this kind.") },
+			{ "edit.behaviourAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The behaviour %2 has no action %1, or it is listed twice.") },
+			{ "edit.unknownBehaviour", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "There is no behaviour %1 a part can be built on.") },
+			{ "edit.notPart", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a part.") },
+			{ "edit.badDrives", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is neither a signal of the behaviour nor an action of the part, so it cannot drive the device.") },
 			{ "edit.unsupportedSheet", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The sheet %1 is of the unknown kind \"%2\" and cannot be edited.") },
 			{ "edit.wireNotOrthogonal", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The wire segment from (%1, %2) to (%3, %4) is neither horizontal nor vertical.") },
 			{ "edit.wireTooShort", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A wire needs at least two points.") },
-			{ "edit.wireVertexOnPin", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Point %2 of wire %1 sits on a pin; move the part instead.") },
 			{ "edit.badWireVertex", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Wire %1 has no point %2.") },
+			{ "edit.badLabelName", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A label needs a name.") },	// T-099
+			{ "edit.badShape", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The graphic is not valid (at \"%1\").") },
+			{ "edit.unsupportedLabel", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The label %1 is of the unknown kind \"%2\" and cannot be edited.") },
+			{ "edit.unusualTag", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The device tag %1 does not follow IEC 81346-2 (one to three class letters and a number, e.g. Q1).") },	// T-102
+			{ "edit.duplicateTag", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The device tag %1 would be used twice in one block; nothing was replaced.") },	// T-102
 			{ "file.noPath", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The project has no file name yet; use Save As.") },
 			{ "file.notImage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an image.") },
 			{ "file.tooLarge", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is too large (the limit is %2).") },
 			{ "library.foreignDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The definition comes from the library %2; it can only be exported from there.") },
 			{ "library.launchFailed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The library %1 could not be opened in a new window.") },	// T-083
 			{ "library.projectFile", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is the open project; choose another file as the library.") },
+			{ "library.unreadable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The library %1 could not be read: %2") },	// T-097
 			{ "library.upToDate", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 is up to date: its library offers no newer revision.") },	// T-084
 			{ "query.noValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no value.") },
 			{ "sim.notAnAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an action.") },
@@ -344,7 +380,7 @@ namespace CircuitSimulator
 				return false;
 		}
 		m_session.setSelection({ jump->element });
-		view->centreOn(jump->element);
+		view->bringIntoView(jump->elements);
 		view->attend(jump->element);
 		view->setFocus();
 		return true;
@@ -355,7 +391,10 @@ namespace CircuitSimulator
 		if (row < 0 || std::size_t(row) >= m_shown.size() || !m_view)
 			return false;
 		const std::optional<Jump> jump = jumpOf(*m_shown[std::size_t(row)]);
-		return jump && shows(m_view, *jump) && m_view->attend(jump->element);
+		if (!jump || !shows(m_view, *jump))
+			return false;
+		m_view->bringIntoView(jump->elements);	// T-135
+		return m_view->attend(jump->element);
 	}
 
 	MessagesPanel::Category MessagesPanel::categoryOf(Diagnostic::Source source)
@@ -411,6 +450,15 @@ namespace CircuitSimulator
 		// The number of uses picks the plural form.
 		else if (diagnostic.code == QLatin1String("edit.busTypeInUse"))
 			text = tr("The bus type is still used in %n place(s).", nullptr, diagnostic.arguments.value(1).toInt());
+		// The allowed pin counts come in English (diagnostic arguments are language-neutral) and are shown in the UI
+		// language (I-024).
+		else if (diagnostic.code == QLatin1String("edit.badPinCount") && diagnostic.arguments.size() >= 3)
+		{
+			QStringList arguments = diagnostic.arguments;
+			if (const std::optional<PinRule> rule = PinRule::fromText(arguments[2]))
+				arguments[2] = rule->text();
+			text = filled(tr("A part with the behaviour %1 cannot have %2 pins (allowed: %3)."), arguments);
+		}
 		else if (diagnostic.code == QLatin1String("edit.definitionInUse"))
 			text = tr("The definition is still placed %n time(s).", nullptr, diagnostic.arguments.value(1).toInt());
 		else
@@ -510,6 +558,7 @@ namespace CircuitSimulator
 		const Id shownSheet = m_view ? m_view->sheet() : context.sheet;
 		const InstancePath shownPath = m_view ? m_view->instancePath() : context.instancePath;
 		std::optional<Jump> best;
+		InstancePath bestInner;
 		for (const Diagnostic::Location& location : diagnostic.locations)
 		{
 			const Definition* block = project.definition(location.definition);
@@ -564,8 +613,19 @@ namespace CircuitSimulator
 				if (!jump.exact && block->id() == shownBlock)
 					jump.path = shownPath;
 				best = jump;
+				bestInner = inner;
 				break;
 			}
+		}
+		if (best)
+		{
+			// The area to bring into view (T-135): the element and the message's other elements of that block at the
+			// same path (bringIntoView skips those not on the jump's sheet).
+			best->elements.push_back(best->element);
+			for (const Diagnostic::Location& location : diagnostic.locations)
+				if (location.definition == best->block && location.element != 0 && location.element != best->element
+					&& blockPathOf(diagnostic, location) == bestInner)
+					best->elements.push_back(location.element);
 		}
 		return best;
 	}

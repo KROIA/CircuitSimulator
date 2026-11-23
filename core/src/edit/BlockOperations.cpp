@@ -7,8 +7,12 @@
 #include "edit/BlockOperations.h"
 #include "edit/Operations.h"
 #include "model/Keys.h"
+#include "model/SheetFormat.h"
+#include "model/Wires.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -23,7 +27,15 @@ namespace CircuitSimulator
 	{
 		using Points = std::vector<QPoint>;
 
-		constexpr int kSearchRadius = 4;	// grid steps the search for a free position moves away from the first choice
+		constexpr int kSearchRadius = 4;	// grid steps the search for a position moves away from the first choice
+		constexpr int kFreeRadius = 12;		// the same for a free position (I-031)
+		constexpr int kFreeTries = 48;		// free positions tried at most before the plain search
+		constexpr double kClearance = 0.05;	// a route keeps out of a part's box shrunk by this
+		constexpr int kBodyMinSide = 4;		// a generated block's body: the smallest side (as the automatic layout)
+		constexpr int kBodyPitch = 2;		// grid steps between its pins
+		constexpr double kTitleGlyph = 0.35;	// grid steps per character of its bold title, an estimate
+		constexpr double kTitleMargin = 0.25;	// grid steps between the title and the body edge
+		constexpr double kBodyGap = 0.25;	// grid steps a free body keeps from parts and their texts
 
 		// p lies on the segment a-b (end points included), as in the model's connectivity (rule 1).
 		bool onSegment(const QPoint& p, const QPoint& a, const QPoint& b)
@@ -65,6 +77,59 @@ namespace CircuitSimulator
 			return definition && definition->kind() == Definition::Kind::Part && definition->behaviour == Keys::kPort;
 		}
 
+		// A label of a known kind: its point connects and its name joins (Definition::nets).
+		bool connects(const Label& label)
+		{
+			return label.kind != Label::Kind::Unknown;
+		}
+
+		// Every point of a shape, its children included, moved by `offset`.
+		void shiftShape(SymbolShape& shape, const QPoint& offset)
+		{
+			const QPointF by(offset);
+			for (QPointF& point : shape.points)
+				point += by;
+			shape.position += by;
+			shape.pivot += by;
+			for (SymbolShape& child : shape.shapes)
+				shiftShape(child, offset);
+		}
+
+		// Lets the image shapes of `shape` show resources of `target` as pasteFragment does: a resource of `from` is
+		// reused when `target` has one of that id with the same type and bytes, else copied (under the lowest free
+		// "image<n>" when the id is taken). `mapped` holds the ids already handled (resource of `from` -> of `target`).
+		void carryImages(SymbolShape& shape, const Definition& from, Definition& target, std::map<QString, QString>& mapped)
+		{
+			if (shape.type == SymbolShape::Type::Image && !shape.resource.isEmpty())
+			{
+				auto known = mapped.find(shape.resource);
+				if (known == mapped.end())
+				{
+					QString id = shape.resource;
+					const auto source = std::find_if(from.resources.begin(), from.resources.end(), [&id](const Resource& r) { return r.id == id; });
+					if (source != from.resources.end())
+					{
+						const auto inTarget = [&target](const QString& candidate) {
+							return std::find_if(target.resources.begin(), target.resources.end(), [&candidate](const Resource& r) { return r.id == candidate; });
+						};
+						const auto same = inTarget(id);
+						if (same == target.resources.end() || same->type != source->type || same->data != source->data)
+						{
+							for (int number = 1; inTarget(id) != target.resources.end(); ++number)
+								id = QStringLiteral("image%1").arg(number);
+							Resource copy = *source;
+							copy.id = id;
+							target.resources.push_back(copy);
+						}
+					}
+					known = mapped.emplace(shape.resource, id).first;
+				}
+				shape.resource = known->second;
+			}
+			for (SymbolShape& child : shape.shapes)
+				carryImages(child, from, target, mapped);
+		}
+
 		// The pins of the instances of a sheet with their grid points.
 		std::vector<std::pair<PinRef, QPoint>> sheetPins(const Project& project, const Sheet& sheet)
 		{
@@ -76,7 +141,8 @@ namespace CircuitSimulator
 			return pins;
 		}
 
-		// The nets of one sheet of `block`.
+		// The nets of one sheet of `block`: each net of the block cut down to the pins, wires and labels of that sheet (a
+		// net that labels join across sheets keeps only its part here).
 		std::vector<Net> sheetNets(const Project& project, const Definition& block, Id sheet)
 		{
 			std::set<Id> here;
@@ -86,22 +152,34 @@ namespace CircuitSimulator
 					here.insert(instance.id());
 				for (const Wire& wire : s->wires())
 					here.insert(wire.id());
+				for (const Label& label : s->labels())
+					here.insert(label.id());
 			}
 			std::vector<Net> result;
-			for (Net& net : block.nets(project))
+			for (const Net& net : block.nets(project))
 			{
-				const Id first = !net.pins.empty() ? net.pins.front().instance : !net.wires.empty() ? net.wires.front() : 0;
-				if (here.count(first))
-					result.push_back(std::move(net));
+				Net part;
+				for (const PinRef& pin : net.pins)
+					if (here.count(pin.instance))
+						part.pins.push_back(pin);
+				for (Id wire : net.wires)
+					if (here.count(wire))
+						part.wires.push_back(wire);
+				for (Id label : net.labels)
+					if (here.count(label))
+						part.labels.push_back(label);
+				if (!part.pins.empty() || !part.wires.empty() || !part.labels.empty())
+					result.push_back(std::move(part));
 			}
 			return result;
 		}
 
-		// The net each pin and wire is meant to belong to (an index); items without one are not checked.
+		// The net each pin, wire and label is meant to belong to (an index); items without one are not checked.
 		struct Groups
 		{
 			std::map<PinRef, int> pins;
 			std::map<Id, int> wires;
+			std::map<Id, int> labels;
 		};
 
 		// No net of the sheet joins items of two groups; with `complete`, the items of each group are also one net.
@@ -117,6 +195,9 @@ namespace CircuitSimulator
 						found.insert(it->second);
 				for (Id wire : nets[n].wires)
 					if (const auto it = groups.wires.find(wire); it != groups.wires.end())
+						found.insert(it->second);
+				for (Id label : nets[n].labels)
+					if (const auto it = groups.labels.find(label); it != groups.labels.end())
 						found.insert(it->second);
 				if (found.size() > 1)
 					return false;
@@ -201,15 +282,17 @@ namespace CircuitSimulator
 			return points;
 		}
 
-		// Adds the first route from `from` to a point of `targets` that keeps the groups; the new wire gets `group`.
-		// Returns its id, 0 when none does.
+		// Adds the first route from `from` to a point of `targets` that keeps the groups and that `allowed` takes (when
+		// given); the new wire gets `group`. Returns its id, 0 when none does.
 		Id addRoute(const Project& project, Definition& block, Id sheet, Groups& groups, int group, const QPoint& from, const Points& targets,
-					const QPoint& leave)
+					const QPoint& leave, const std::function<bool(const Points&)>& allowed = {})
 		{
 			for (const QPoint& to : targets)
 			{
 				for (const Points& route : routes(from, to, leave))
 				{
+					if (allowed && !allowed(route))
+						continue;
 					Wire wire;
 					wire.points = route;
 					const Id id = block.addWire(sheet, wire);
@@ -223,13 +306,16 @@ namespace CircuitSimulator
 			return 0;
 		}
 
-		// Shortens the wires `trimmed` of a sheet at loose ends (touching no pin and no other wire) back to the last point
-		// something touches; a wire with nothing left goes. Repeats until no listed wire has a loose end.
+		// Shortens the wires `trimmed` of a sheet at loose ends (touching no pin, label or other wire) back to the last
+		// point something touches; a wire with nothing left goes. Repeats until no listed wire has a loose end.
 		void trimLooseEnds(const Project& project, Definition& block, Id sheet, const std::set<Id>& trimmed)
 		{
-			std::vector<QPoint> pins;
+			std::vector<QPoint> pins;	// pin and label points
 			for (const auto& pin : sheetPins(project, *block.sheet(sheet)))
 				pins.push_back(pin.second);
+			for (const Label& label : std::as_const(block).sheet(sheet)->labels())
+				if (connects(label))
+					pins.push_back(label.position);
 			for (bool changed = true; changed;)
 			{
 				changed = false;
@@ -315,8 +401,10 @@ namespace CircuitSimulator
 			QPoint topLeft() const { return QPoint(left, top); }
 		};
 
-		// The instance origins, pin points and wire points of the listed elements of a sheet (all for an empty filter).
-		Extent extentOf(const Project& project, const Sheet& sheet, const std::set<Id>* instances, const std::set<Id>* wires)
+		// The instance origins, pin points, wire points and label points of the listed elements of a sheet (all for an
+		// empty filter). Graphics do not count.
+		Extent extentOf(const Project& project, const Sheet& sheet, const std::set<Id>* instances, const std::set<Id>* wires,
+						const std::set<Id>* labels)
 		{
 			Extent extent;
 			for (const Instance& instance : sheet.instances())
@@ -332,6 +420,36 @@ namespace CircuitSimulator
 				if (!wires || wires->count(wire.id()))
 					for (const QPoint& p : wire.points)
 						extent.unite(p);
+			for (const Label& label : sheet.labels())
+				if (connects(label) && (!labels || labels->count(label.id())))
+					extent.unite(label.position);
+			return extent;
+		}
+
+		// The grid points (rounded down) of a shape and its children: its points, a circle's or arc's box, a text's anchor.
+		void uniteShape(Extent& extent, const SymbolShape& shape)
+		{
+			const auto add = [&extent](const QPointF& p) { extent.unite(QPoint(int(std::floor(p.x())), int(std::floor(p.y())))); };
+			for (const QPointF& p : shape.points)
+				add(p);
+			if (shape.type == SymbolShape::Type::Circle || shape.type == SymbolShape::Type::Arc)
+			{
+				add(shape.position - QPointF(shape.radius, shape.radius));
+				add(shape.position + QPointF(shape.radius, shape.radius));
+			}
+			else if (shape.type == SymbolShape::Type::Text)
+				add(shape.position);
+			for (const SymbolShape& child : shape.shapes)
+				uniteShape(extent, child);
+		}
+
+		// The extent of the listed graphics of a sheet (all for an empty filter); used where nothing else counts (I-023).
+		Extent graphicsExtentOf(const Sheet& sheet, const std::set<Id>* graphics)
+		{
+			Extent extent;
+			for (const Graphic& graphic : sheet.graphics())
+				if (!graphics || graphics->count(graphic.id()))
+					uniteShape(extent, graphic.shape);
 			return extent;
 		}
 
@@ -424,10 +542,145 @@ namespace CircuitSimulator
 			std::vector<std::size_t> pieces;		// outer pieces (nets of the rest of the sheet) on it
 			Points points;							// where inner and outer items touch, sorted
 			PinSide side = PinSide::Left;
+			QPointF away;							// where the outer wires at the cut run to (sum of unit vectors)
 			double along = 0;						// centre of the cut along the side
 			QString name;
 			Id port = 0;							// port instance id in the new block
+			std::vector<Id> labels;					// labels going into the block whose name labels outside still use
 		};
+
+		// A point of a part's own frame on the sheet, as Instance::pinPosition turns and mirrors it.
+		QPointF toSheet(const Instance& instance, QPointF p)
+		{
+			if (instance.mirrored)
+				p.setX(-p.x());
+			for (int turns = ((instance.rotation / 90) % 4 + 4) % 4; turns > 0; --turns)
+				p = QPointF(-p.y(), p.x());
+			return p + QPointF(instance.position);
+		}
+
+		// The box of a part or block on the sheet (I-031): the bounds of its symbol in `standard` (else IEC), else a
+		// block's body, turned and mirrored with it, with its origin and pin points.
+		QRectF partBox(const Project& project, const Instance& instance, const QString& standard)
+		{
+			double left = instance.position.x();
+			double right = left;
+			double top = instance.position.y();
+			double bottom = top;
+			const auto unite = [&](const QPointF& p) {
+				left = std::min(left, p.x());
+				right = std::max(right, p.x());
+				top = std::min(top, p.y());
+				bottom = std::max(bottom, p.y());
+			};
+			if (const Definition* definition = project.definition(instance.definition))
+			{
+				QRectF local;
+				auto symbol = definition->symbols.find(standard);
+				if (symbol == definition->symbols.end())
+					symbol = definition->symbols.find(QStringLiteral("IEC"));
+				if (symbol != definition->symbols.end())
+					local = symbol->second.bounds;
+				else if (definition->kind() == Definition::Kind::Block)
+					local = QRectF(QPointF(0, 0), QSizeF(blockSize(project, *definition)));
+				if (!local.isNull())
+					for (const QPointF& corner : { local.topLeft(), local.topRight(), local.bottomLeft(), local.bottomRight() })
+						unite(toSheet(instance, corner));
+				for (const PinDecl& pin : pinsOf(project, *definition))
+					unite(QPointF(instance.pinPosition(pin)));
+			}
+			return QRectF(QPointF(left, top), QPointF(right, bottom));
+		}
+
+		// The segment a-b (by its box: wires are orthogonal) meets the closed rectangle `r`.
+		bool segmentMeets(const QPoint& a, const QPoint& b, const QRectF& r)
+		{
+			return std::max(a.x(), b.x()) >= r.left() && std::min(a.x(), b.x()) <= r.right() && std::max(a.y(), b.y()) >= r.top()
+				&& std::min(a.y(), b.y()) <= r.bottom();
+		}
+
+		bool wireMeets(const Points& points, const QRectF& r)
+		{
+			if (points.size() == 1)
+				return segmentMeets(points.front(), points.front(), r);
+			for (std::size_t k = 1; k < points.size(); ++k)
+				if (segmentMeets(points[k - 1], points[k], r))
+					return true;
+			return false;
+		}
+
+		// The segments of a wire's points (one point: a segment of length 0).
+		std::vector<std::pair<QPoint, QPoint>> segmentsOf(const Points& points)
+		{
+			std::vector<std::pair<QPoint, QPoint>> segments;
+			if (points.size() == 1)
+				segments.push_back({ points.front(), points.front() });
+			for (std::size_t k = 1; k < points.size(); ++k)
+				segments.push_back({ points[k - 1], points[k] });
+			return segments;
+		}
+
+		// The route meets the wire anywhere but at the route's end (where it joins its net): it would cross or run along
+		// it (I-031). Wires are orthogonal, so the common part of two segments' boxes is their common points.
+		bool routeCrosses(const Points& route, const Points& wire)
+		{
+			if (route.empty())
+				return false;
+			for (const auto& [a, b] : segmentsOf(route))
+				for (const auto& [c, d] : segmentsOf(wire))
+				{
+					const int left = std::max(std::min(a.x(), b.x()), std::min(c.x(), d.x()));
+					const int right = std::min(std::max(a.x(), b.x()), std::max(c.x(), d.x()));
+					const int top = std::max(std::min(a.y(), b.y()), std::min(c.y(), d.y()));
+					const int bottom = std::min(std::max(a.y(), b.y()), std::max(c.y(), d.y()));
+					if (left > right || top > bottom)
+						continue;
+					if (left == right && top == bottom && QPoint(left, top) == route.back())
+						continue;
+					return true;
+				}
+			return false;
+		}
+
+		// Moves the content of a new block's sheet so that the centre of its frame points (framePoints) sits at the
+		// centre of the drawing area above the title block, or of the whole drawing area when it does not fit there, on
+		// the grid (I-033). A sheet without paper stays as it is.
+		void centreOnSheet(const Project& project, Definition& block, Id sheet)
+		{
+			const Sheet& content = *std::as_const(block).sheet(sheet);
+			const SheetLayout layout = sheetLayout(content.format, project.settings.gridMm);
+			std::optional<QRectF> area = areaAboveTitleBlock(layout);
+			std::vector<Id> elements;
+			for (const Instance& instance : content.instances())
+				elements.push_back(instance.id());
+			for (const Wire& wire : content.wires())
+				elements.push_back(wire.id());
+			for (const Label& label : content.labels())
+				elements.push_back(label.id());
+			for (const Graphic& graphic : content.graphics())
+				elements.push_back(graphic.id());
+			const std::optional<QRectF> box = framePointBounds(project, content, elements);
+			if (!area || !box)
+				return;
+			if (box->height() > area->height())
+				area = drawingArea(layout);
+			const QPointF by = area->center() - box->center();
+			const QPoint offset(int(std::lround(by.x())), int(std::lround(by.y())));
+			if (offset.isNull())
+				return;
+			for (Id id : elements)
+			{
+				if (Instance* instance = block.instance(id))
+					instance->position += offset;
+				else if (Wire* wire = block.wire(id))
+					for (QPoint& point : wire->points)
+						point += offset;
+				else if (Label* label = block.label(id))
+					label->position += offset;
+				else if (Graphic* graphic = block.graphic(id))
+					shiftShape(graphic->shape, offset);
+			}
+		}
 
 		QString portNameOf(const QString& tag, const QString& pin)
 		{
@@ -439,7 +692,7 @@ namespace CircuitSimulator
 	}
 
 	Id createBlockFromSelection(Transaction& transaction, const QUuid& block, const std::vector<Id>& elements, const QString& name,
-								const std::vector<Project>& libraries)
+								const std::vector<Project>& libraries, const std::vector<QRectF>& keepClear)
 	{
 		const Project& project = transaction.project();
 		const Definition* source = project.definition(block);
@@ -458,13 +711,13 @@ namespace CircuitSimulator
 		Id sheet = 0;
 		std::set<Id> instances;
 		std::set<Id> wires;
+		std::set<Id> labels;
+		std::set<Id> graphics;
 		for (Id id : elements)
 		{
-			const auto holder = std::find_if(source->sheets().begin(), source->sheets().end(), [id](const Sheet& s) {
-				return std::any_of(s.instances().begin(), s.instances().end(), [id](const Instance& i) { return i.id() == id; })
-					|| std::any_of(s.wires().begin(), s.wires().end(), [id](const Wire& w) { return w.id() == id; });
-			});
-			if (id == 0 || holder == source->sheets().end())
+			const Sheet* holder = id == 0 ? nullptr : source->sheetOf(id);
+			const Label* label = source->label(id);
+			if (!holder || (label && !connects(*label)))
 			{
 				transaction.refuse(QStringLiteral("edit.notMovable"), { QString::number(id) });
 				return 0;
@@ -475,7 +728,14 @@ namespace CircuitSimulator
 				return 0;
 			}
 			sheet = holder->id();
-			(source->instance(id) ? instances : wires).insert(id);
+			if (source->instance(id))
+				instances.insert(id);
+			else if (source->wire(id))
+				wires.insert(id);
+			else if (label)
+				labels.insert(id);
+			else
+				graphics.insert(id);
 		}
 		for (Id id : instances)
 		{
@@ -511,32 +771,65 @@ namespace CircuitSimulator
 				before.pins[pin] = int(n);
 			for (Id wire : nets[n].wires)
 				before.wires[wire] = int(n);
+			for (Id label : nets[n].labels)
+				before.labels[label] = int(n);
 		}
 		std::vector<bool> inner(nets.size(), false);
 		for (std::size_t n = 0; n < nets.size(); ++n)
 			inner[n] = std::any_of(nets[n].pins.begin(), nets[n].pins.end(), [&](const PinRef& p) { return instances.count(p.instance) != 0; })
-				|| std::any_of(nets[n].wires.begin(), nets[n].wires.end(), [&](Id w) { return wires.count(w) != 0; });
+				|| std::any_of(nets[n].wires.begin(), nets[n].wires.end(), [&](Id w) { return wires.count(w) != 0; })
+				|| std::any_of(nets[n].labels.begin(), nets[n].labels.end(), [&](Id l) { return labels.count(l) != 0; });
 
-		// The rest of the sheet: its pieces of a cut net that have no pin move into the block too.
+		// The rest of the sheet: its pieces of a cut net that have no pin and touch the selection (wires and the labels
+		// on them) move into the block too. A pin-less piece that joins only by name (e.g. a lone label elsewhere on the
+		// sheet) stays outside, as the user did not select it (I-023); the name then cuts the net below.
+		const Sheet& content = *source->sheet(sheet);
+		std::map<PinRef, QPoint> pinPoint;
+		for (const auto& [pin, point] : sheetPins(project, content))
+			pinPoint[pin] = point;
+		std::vector<Item> selectedItems;
+		for (const auto& [pin, point] : pinPoint)
+			if (instances.count(pin.instance))
+				selectedItems.push_back(Item{ nullptr, point, 0 });
+		for (Id wire : wires)
+			selectedItems.push_back(Item{ &source->wire(wire)->points, QPoint(), wire });
+		for (Id label : labels)
+			selectedItems.push_back(Item{ nullptr, source->label(label)->position, 0 });
 		Definition rest = *source;
-		for (Id id : instances)
-			rest.remove(id);
-		for (Id id : wires)
-			rest.remove(id);
+		for (const std::set<Id>* moved : { &instances, &wires, &labels, &graphics })
+			for (Id id : *moved)
+				rest.remove(id);
 		std::vector<Net> pieces = sheetNets(project, rest, sheet);
 		std::map<int, Cut> cuts;
 		for (std::size_t k = 0; k < pieces.size(); ++k)
 		{
 			const Net& piece = pieces[k];
-			const int n = !piece.pins.empty() ? before.pins.at(piece.pins.front()) : before.wires.at(piece.wires.front());
+			const int n = !piece.pins.empty()	 ? before.pins.at(piece.pins.front())
+						  : !piece.wires.empty() ? before.wires.at(piece.wires.front())
+												 : before.labels.at(piece.labels.front());
 			if (!inner[std::size_t(n)])
 				continue;
 			if (piece.pins.empty())
 			{
+				std::set<std::pair<int, int>> found;
+				for (Id wire : piece.wires)
+					for (const Item& item : selectedItems)
+						touches(item, Item{ &source->wire(wire)->points, QPoint(), wire }, found);
+				for (Id label : piece.labels)
+					for (const Item& item : selectedItems)
+						touches(item, Item{ nullptr, source->label(label)->position, 0 }, found);
+				if (found.empty())
+					continue;	// joined by name only
+
 				for (Id wire : piece.wires)
 				{
 					wires.insert(wire);
 					rest.remove(wire);
+				}
+				for (Id label : piece.labels)
+				{
+					labels.insert(label);
+					rest.remove(label);
 				}
 				continue;
 			}
@@ -544,11 +837,23 @@ namespace CircuitSimulator
 			cuts[n].pieces.push_back(k);
 		}
 
+		// A label going into the block whose name a label of the block still uses (on any sheet) cut its net by that
+		// name: the net gets a port at the label's point, and outside a label of the same name and kind on the block pin.
+		std::set<QString> stayingNames;
+		for (const Sheet& s : rest.sheets())
+			for (const Label& l : s.labels())
+				if (connects(l))
+					stayingNames.insert(l.name.trimmed());
+		for (Id id : labels)
+		{
+			if (!stayingNames.count(source->label(id)->name.trimmed()))
+				continue;
+			const int n = before.labels.at(id);
+			cuts[n].net = n;
+			cuts[n].labels.push_back(id);
+		}
+
 		// Where the cut nets touch the selection; the wires outside that ran to it are trimmed later.
-		const Sheet& content = *source->sheet(sheet);
-		std::map<PinRef, QPoint> pinPoint;
-		for (const auto& [pin, point] : sheetPins(project, content))
-			pinPoint[pin] = point;
 		std::set<Id> touchedOutside;
 		for (auto& [n, cut] : cuts)
 		{
@@ -558,21 +863,42 @@ namespace CircuitSimulator
 				(instances.count(pin.instance) ? insideItems : outsideItems).push_back(Item{ nullptr, pinPoint[pin], 0 });
 			for (Id wire : nets[std::size_t(n)].wires)
 				(wires.count(wire) ? insideItems : outsideItems).push_back(Item{ &source->wire(wire)->points, QPoint(), wire });
+			for (Id label : nets[std::size_t(n)].labels)
+				(labels.count(label) ? insideItems : outsideItems).push_back(Item{ nullptr, source->label(label)->position, 0 });
 			std::set<std::pair<int, int>> found;
+			for (Id label : cut.labels)
+				found.insert({ source->label(label)->position.x(), source->label(label)->position.y() });
 			for (const Item& outside : outsideItems)
 			{
 				std::set<std::pair<int, int>> mine;
 				for (const Item& item : insideItems)
 					touches(item, outside, mine);
 				if (!mine.empty() && outside.wire)
+				{
 					touchedOutside.insert(outside.wireId);
+					// The way the wire leaves the selection: towards its point farthest from where it touches.
+					for (const auto& [x, y] : mine)
+					{
+						const QPoint at(x, y);
+						const QPoint tip = *std::max_element(outside.wire->begin(), outside.wire->end(), [&at](const QPoint& a, const QPoint& b) {
+							return (a - at).manhattanLength() < (b - at).manhattanLength();
+						});
+						const QPointF d(tip - at);
+						const double length = std::hypot(d.x(), d.y());
+						if (length > 0)
+							cut.away += d / length;
+					}
+				}
 				found.insert(mine.begin(), mine.end());
 			}
 			for (const auto& [x, y] : found)
 				cut.points.push_back(QPoint(x, y));
 		}
 
-		const Extent box = extentOf(project, content, &instances, &wires);
+		// The selection's top-left corner; graphics count only when nothing else is selected (I-023).
+		Extent box = extentOf(project, content, &instances, &wires, &labels);
+		if (box.empty)
+			box = graphicsExtentOf(content, &graphics);
 		for (auto& [n, cut] : cuts)
 		{
 			if (cut.points.empty())	// cannot happen for a connected net; keep the side defined
@@ -588,13 +914,32 @@ namespace CircuitSimulator
 			y /= double(cut.points.size());
 			const std::pair<double, PinSide> distances[] = { { y - box.top, PinSide::Top }, { box.bottom - y, PinSide::Bottom },
 															 { x - box.left, PinSide::Left }, { box.right - x, PinSide::Right } };
-			const auto nearest = std::min_element(std::begin(distances), std::end(distances),
-												  [](const auto& a, const auto& b) { return a.first < b.first; });
-			cut.side = nearest->second;
+			// The nearest side (top, bottom, left, right first); among equally near ones (a corner, a selection one part
+			// wide) the first the outer wires at the cut do not run back from, else the one they leave by most (I-031).
+			const double least = std::min_element(std::begin(distances), std::end(distances), [](const auto& a, const auto& b) { return a.first < b.first; })->first;
+			double best = -std::numeric_limits<double>::infinity();
+			for (const auto& [distance, side] : distances)
+			{
+				if (distance > least + 1e-9)
+					continue;
+				const QPoint out = outward(side);
+				const double score = out.x() * cut.away.x() + out.y() * cut.away.y();
+				if (score >= -1e-9)
+				{
+					cut.side = side;
+					break;
+				}
+				if (score > best + 1e-9)
+				{
+					best = score;
+					cut.side = side;
+				}
+			}
 			cut.along = cut.side == PinSide::Left || cut.side == PinSide::Right ? y : x;
 		}
 
-		// Ports: one per cut net, ordered by side and along it; names from the outer terminals, else the inner ones.
+		// Ports: one per cut net, ordered by side and along it; named after the label that cut it by name, else after
+		// the outer terminals, else the inner ones.
 		std::vector<Cut*> order;
 		for (auto& entry : cuts)
 			order.push_back(&entry.second);
@@ -606,8 +951,19 @@ namespace CircuitSimulator
 			std::vector<PinRef> innerPins;
 			for (const PinRef& pin : nets[std::size_t(cut->net)].pins)
 				(instances.count(pin.instance) ? innerPins : outerPins).push_back(pin);
+			for (Id label : cut->labels)
+			{
+				const QString candidate = portNameOf(QString(), source->label(label)->name);
+				if (!candidate.isEmpty() && !takenNames.count(candidate.toCaseFolded()))
+				{
+					cut->name = candidate;
+					break;
+				}
+			}
 			for (const std::vector<PinRef>* list : { &outerPins, &innerPins })
 			{
+				if (!cut->name.isEmpty())
+					break;
 				for (const PinRef& pin : *list)
 				{
 					const Instance* i = source->instance(pin.instance);
@@ -664,12 +1020,11 @@ namespace CircuitSimulator
 		created.name = { { QStringLiteral("en"), name } };
 		created.tagLetter = QStringLiteral("A");
 		const Id inside = created.addSheet(QStringLiteral("Main"));
+		created.sheet(inside)->format = project.settings.defaultSheetFormat;	// D-046
 		std::map<Id, Id> deviceMap;
 		for (Id device : devices)
 		{
-			const Device* d = source->device(device);
-			deviceMap[device] = created.addDevice(d->tag);
-			created.device(deviceMap[device])->extra = d->extra;
+			deviceMap[device] = created.addDevice(*source->device(device));	// with aspects, article and extras
 		}
 		Groups innerGroups;
 		Definition unbound = *source;
@@ -686,6 +1041,17 @@ namespace CircuitSimulator
 		}
 		for (Id id : wires)
 			innerGroups.wires[created.addWire(inside, *source->wire(id))] = before.wires.at(id);
+		for (Id id : labels)
+			innerGroups.labels[created.addLabel(inside, *source->label(id))] = before.labels.at(id);
+		std::map<QString, QString> images;	// resources the graphics take along
+		for (const Graphic& graphic : content.graphics())	// in drawing order
+		{
+			if (!graphics.count(graphic.id()))
+				continue;
+			Graphic copy = graphic;
+			carryImages(copy.shape, *source, created, images);
+			created.addGraphic(inside, copy);
+		}
 		std::set<Id> copied;
 		for (Cut* cut : order)
 		{
@@ -752,6 +1118,17 @@ namespace CircuitSimulator
 				placement.offset = perSide[cut->side];
 				created.appearance.pins[cut->port] = placement;
 			}
+			// The body (I-030): one pitch taller than the automatic layout when a left or right pin would sit on its
+			// middle row, where the title goes, and wider when the title needs it (an estimate of its bold glyphs).
+			const int across = std::max(perSide[PinSide::Left], perSide[PinSide::Right]) / 2;
+			const int along = std::max(perSide[PinSide::Top], perSide[PinSide::Bottom]) / 2;
+			const int automaticHeight = std::max(kBodyMinSide, kBodyPitch * across + kBodyPitch);
+			const int automaticWidth = std::max(kBodyMinSide, kBodyPitch * along + kBodyPitch);
+			const bool pinOnMiddle = across > 0 && (automaticHeight / 2) % kBodyPitch == 0 && automaticHeight / 2 <= kBodyPitch * across;
+			const int titleWidth = int(std::ceil(kTitleGlyph * name.size() + 2 * kTitleMargin));
+			const QSize size(titleWidth > automaticWidth ? titleWidth + titleWidth % 2 : 0, pinOnMiddle ? automaticHeight + kBodyPitch : 0);
+			if (!size.isNull())
+				created.appearance.size = size;
 		}
 		trimLooseEnds(project, created, inside, copied);
 		if (!keepsGroups(project, created, inside, innerGroups, true))
@@ -770,17 +1147,24 @@ namespace CircuitSimulator
 			if (!keepsGroups(project, created, inside, innerGroups, true))
 				return giveUp({});
 		}
+		centreOnSheet(project, created, inside);	// I-033
+		normalizeWires(project, created, inside);	// segment form (T-129)
 		if (!transaction.addDefinition(created))
 			return giveUp({});
 		const Definition& placedBlock = *project.definition(created.id());
 		const std::vector<PinDecl> blockPins = pinsOf(project, placedBlock);
 
-		// The sheet without the elements and their devices.
+		// The sheet without the elements, their devices and the resources only the moved graphics showed.
 		Definition base = rest;
 		for (const auto& [device, unused] : deviceMap)
 		{
 			CS_UNUSED(unused);
 			base.remove(device);
+		}
+		for (const auto& [resource, unused] : images)
+		{
+			CS_UNUSED(unused);
+			dropUnusedResource(base, resource);
 		}
 		const QString tag = freeTag(base, created.tagLetter);
 		Groups outerGroups;
@@ -790,13 +1174,92 @@ namespace CircuitSimulator
 		for (const auto& [wire, n] : before.wires)
 			if (!wires.count(wire))
 				outerGroups.wires[wire] = n;
+		for (const auto& [label, n] : before.labels)
+			if (!labels.count(label))
+				outerGroups.labels[label] = n;
 
-		for (const QPoint& shift : shifts(kSearchRadius))
+		// Where the block goes (I-031). First a free place: the body with its pins clear of the parts, their texts and
+		// the labels that stay, the body clear of every wire of the result, the routes to its pins clear of the body and of other parts
+		// (a route may end at a part's pin), all inside the drawing area; tried from the selection's top-left corner
+		// (so block.dissolve puts the content back where it was) outwards ring by ring, at most kFreeTries of them.
+		// Else, as before, any place near that corner where the pins and joining wires touch only their own net.
+		const QSize body = blockSize(project, placedBlock);
+		const Sheet& outer = *std::as_const(base).sheet(sheet);
+		std::vector<QRectF> partBoxes;
+		for (const Instance& instance : outer.instances())
+			partBoxes.push_back(partBox(project, instance, project.settings.symbolStandard));
+		const std::vector<QRectF>& textBoxes = keepClear;	// their tags, fields and cross-reference texts, as drawn
+		std::vector<const Points*> fixedWires;	// those that stay as they are
+		for (const Wire& wire : outer.wires())
+			if (!touchedOutside.count(wire.id()))
+				fixedWires.push_back(&wire.points);
+		const std::optional<QRectF> area = drawingArea(project, block, sheet);
+		const auto bodyAt = [&body](const QPoint& origin) { return QRectF(QPointF(origin), QSizeF(body)); };
+		// The interiors overlap; unlike QRectF::intersects, a box of no width (a pin's lead) counts. Touching does not.
+		const auto overlaps = [](const QRectF& a, const QRectF& b) {
+			return a.left() < b.right() && b.left() < a.right() && a.top() < b.bottom() && b.top() < a.bottom();
+		};
+		// The body with a gap around it, and the lead of each pin from the pin to the body edge.
+		const auto shapesAt = [&](const QPoint& origin) {
+			const QRectF bodyRect = bodyAt(origin);
+			std::vector<QRectF> shapes{ bodyRect.adjusted(-kBodyGap, -kBodyGap, kBodyGap, kBodyGap) };
+			Instance probe;
+			probe.definition = created.id();
+			probe.position = origin;
+			for (const PinDecl& pin : blockPins)
+			{
+				const QPointF at(probe.pinPosition(pin));
+				const QPointF edge(std::clamp(at.x(), bodyRect.left(), bodyRect.right()), std::clamp(at.y(), bodyRect.top(), bodyRect.bottom()));
+				shapes.push_back(QRectF(at, edge).normalized());
+			}
+			return shapes;
+		};
+		const auto isFree = [&](const QPoint& origin) {
+			const QRectF bodyRect = bodyAt(origin);
+			const std::vector<QRectF> shapes = shapesAt(origin);
+			const auto meets = [&](const QRectF& b) {
+				return std::any_of(shapes.begin(), shapes.end(), [&](const QRectF& s) { return overlaps(s, b); });
+			};
+			if (area && std::any_of(shapes.begin(), shapes.end(), [&](const QRectF& s) { return !area->contains(s.topLeft()) || !area->contains(s.bottomRight()); }))
+				return false;
+			if (std::any_of(partBoxes.begin(), partBoxes.end(), meets) || std::any_of(textBoxes.begin(), textBoxes.end(), meets))
+				return false;
+			if (std::any_of(outer.labels().begin(), outer.labels().end(), [&](const Label& l) { return meets(QRectF(QPointF(l.position), QSizeF())); }))
+				return false;
+			return std::none_of(fixedWires.begin(), fixedWires.end(), [&bodyRect](const Points* w) { return wireMeets(*w, bodyRect); });
+		};
+		std::vector<std::pair<QPoint, bool>> candidates;	// origin, free
+		for (const QPoint& shift : shifts(kFreeRadius))
 		{
+			if (int(candidates.size()) == kFreeTries)
+				break;
+			if (isFree(box.topLeft() + shift))
+				candidates.push_back({ box.topLeft() + shift, true });
+		}
+		for (const QPoint& shift : shifts(kSearchRadius))
+			candidates.push_back({ box.topLeft() + shift, false });
+
+		for (const auto& [origin, clear] : candidates)
+		{
+			const QRectF bodyRect = bodyAt(origin);
+			const auto allowed = [&, clear = clear](const Points& route) {
+				if (!clear)
+					return true;
+				if (area && std::any_of(route.begin(), route.end(), [&](const QPoint& p) { return !area->contains(QPointF(p)); }))
+					return false;
+				if (wireMeets(route, bodyRect))
+					return false;
+				if (std::any_of(fixedWires.begin(), fixedWires.end(), [&route](const Points* w) { return routeCrosses(route, *w); }))
+					return false;
+				for (const QRectF& b : partBoxes)
+					if (!b.contains(QPointF(route.back())) && wireMeets(route, b.adjusted(kClearance, kClearance, -kClearance, -kClearance)))
+						return false;
+				return true;
+			};
 			Definition scratch = base;
 			Instance placed;
 			placed.definition = created.id();
-			placed.position = box.topLeft() + shift;
+			placed.position = origin;
 			const Id x = scratch.addInstance(sheet, placed);
 			scratch.setDevice(x, scratch.addDevice(tag));
 			Groups groups = outerGroups;
@@ -830,7 +1293,7 @@ namespace CircuitSimulator
 					Points targets = touchedLines.empty() ? Points() : targetsNear(from, {}, touchedLines);
 					const Points all = targetsNear(from, points, lines);
 					targets.insert(targets.end(), all.begin(), all.end());
-					if (addRoute(project, scratch, sheet, groups, cut->net, from, targets, outward(cut->side)) == 0)
+					if (addRoute(project, scratch, sheet, groups, cut->net, from, targets, outward(cut->side), allowed) == 0)
 					{
 						fits = false;
 						break;
@@ -841,9 +1304,30 @@ namespace CircuitSimulator
 			}
 			if (!fits)
 				continue;
+			// The names the labels inside cut by: a label of each on the block pin.
+			for (const Cut* cut : order)
+			{
+				const auto pin = std::find_if(blockPins.begin(), blockPins.end(), [cut](const PinDecl& p) { return p.id() == cut->port; });
+				std::set<QString> named;
+				for (Id id : cut->labels)
+				{
+					Label copy = *source->label(id);
+					if (!named.insert(copy.name.trimmed()).second)
+						continue;
+					copy.position = placed.pinPosition(*pin);
+					groups.labels[scratch.addLabel(sheet, copy)] = cut->net;
+				}
+			}
 			trimLooseEnds(project, scratch, sheet, touchedOutside);
 			if (!keepsGroups(project, scratch, sheet, groups, true))
 				continue;
+			if (clear)
+			{
+				const std::vector<Wire>& result = std::as_const(scratch).sheet(sheet)->wires();
+				if (std::any_of(result.begin(), result.end(), [&bodyRect](const Wire& w) { return wireMeets(w.points, bodyRect); }))
+					continue;
+			}
+			normalizeWires(project, scratch, sheet);	// segment form (T-129)
 			*transaction.edit(block) = scratch;
 			return x;
 		}
@@ -880,7 +1364,7 @@ namespace CircuitSimulator
 		const Sheet* content = nullptr;
 		for (const Sheet& s : definition->sheets())
 		{
-			if (s.instances().empty() && s.wires().empty())
+			if (s.instances().empty() && s.wires().empty() && s.labels().empty() && s.graphics().empty())
 				continue;
 			if (content)
 			{
@@ -944,19 +1428,110 @@ namespace CircuitSimulator
 				}
 			}
 		}
-		// A side is open when its net has nothing but the block's pins or the ports.
+		// A side is open when its net has nothing but the block's pins or the ports (no wire, no label).
 		const auto outerOpen = [&](int n) {
 			const Net& net = outerNets[std::size_t(n)];
-			return net.wires.empty() && std::all_of(net.pins.begin(), net.pins.end(), [instance](const PinRef& p) { return p.instance == instance; });
+			return net.wires.empty() && net.labels.empty()
+				&& std::all_of(net.pins.begin(), net.pins.end(), [instance](const PinRef& p) { return p.instance == instance; });
 		};
 		const auto innerOpen = [&](int n) {
 			const Net& net = innerNets[std::size_t(n)];
-			return net.wires.empty() && std::all_of(net.pins.begin(), net.pins.end(), [&ports](const PinRef& p) { return ports.count(p.instance) != 0; });
+			return net.wires.empty() && net.labels.empty()
+				&& std::all_of(net.pins.begin(), net.pins.end(), [&ports](const PinRef& p) { return ports.count(p.instance) != 0; });
 		};
+
+		// Inner label names (labels are local to their block, 01 rule 6). A name the outer block does not use keeps
+		// itself. A potential keeps its name too (compile joins it across the tree anyway); its nets join the outer net
+		// that carries the name here. A net label or page reference keeps its name when the outer label of that name sits
+		// on this sheet on the net its inner nets join through the ports anyway; otherwise it is renamed like a clashing
+		// tag: the name without its trailing digits plus the lowest number no label inside or outside uses.
+		std::map<QString, QString> renamed;
+		if (content)
+		{
+			Definition outside = *source;
+			outside.remove(instance);
+			std::set<QString> outerNames;
+			std::set<QString> outerPotentials;
+			for (const Sheet& s : outside.sheets())
+				for (const Label& l : s.labels())
+					if (connects(l))
+					{
+						outerNames.insert(l.name.trimmed());
+						if (l.kind == Label::Kind::Potential)
+							outerPotentials.insert(l.name.trimmed());
+					}
+			std::map<QString, int> outerNetOfName;	// on this sheet
+			for (std::size_t n = 0; n < outerNets.size(); ++n)
+				for (Id id : outerNets[n].labels)
+					if (connects(*source->label(id)))
+						outerNetOfName[source->label(id)->name.trimmed()] = int(n);
+			std::set<QString> innerNames;
+			std::set<QString> potentials;
+			std::map<QString, std::set<int>> innerNetsOfName;
+			for (std::size_t n = 0; n < innerNets.size(); ++n)
+			{
+				for (Id id : innerNets[n].labels)
+				{
+					const Label& l = *definition->label(id);
+					if (!connects(l))
+						continue;
+					innerNames.insert(l.name.trimmed());
+					innerNetsOfName[l.name.trimmed()].insert(int(n));
+					if (l.kind == Label::Kind::Potential)
+						potentials.insert(l.name.trimmed());
+				}
+			}
+			// A potential whose name the outer block uses only for net labels or page references would make that local
+			// net part of the global potential (I-023): refused, unless that net joins the potential's net through the
+			// ports already. A rename is no way out, it would change the meaning of the potential.
+			for (const QString& name : potentials)
+			{
+				if (!outerNames.count(name) || outerPotentials.count(name))
+					continue;
+				const auto here = outerNetOfName.find(name);
+				const std::set<int>& nets = innerNetsOfName[name];
+				if (here != outerNetOfName.end()
+					&& std::any_of(nets.begin(), nets.end(), [&](int n) { return find(int(outerNets.size()) + n) == find(here->second); }))
+					continue;
+				const QString parentName = localized(source->name, QStringLiteral("en"));
+				transaction.refuse(QStringLiteral("edit.labelKindClash"),
+								   { name, block.toString(QUuid::WithoutBraces), parentName.isEmpty() ? block.toString(QUuid::WithoutBraces) : parentName });
+				return {};
+			}
+			for (const QString& name : potentials)
+				if (const auto here = outerNetOfName.find(name); here != outerNetOfName.end())
+					for (int n : innerNetsOfName[name])
+						parent[std::size_t(find(int(outerNets.size()) + n))] = find(here->second);
+			std::set<QString> taken = outerNames;
+			taken.insert(innerNames.begin(), innerNames.end());
+			for (const QString& name : innerNames)
+			{
+				if (!outerNames.count(name) || potentials.count(name))
+					continue;
+				const auto here = outerNetOfName.find(name);
+				const std::set<int>& nets = innerNetsOfName[name];
+				if (here != outerNetOfName.end()
+					&& std::all_of(nets.begin(), nets.end(), [&](int n) { return find(int(outerNets.size()) + n) == find(here->second); }))
+					continue;
+				qsizetype letters = name.size();
+				while (letters > 0 && name[letters - 1].isDigit())
+					--letters;
+				for (int number = 1;; ++number)
+				{
+					const QString candidate = name.left(letters) + QString::number(number);
+					if (taken.insert(candidate).second)
+					{
+						renamed[name] = candidate;
+						break;
+					}
+				}
+			}
+		}
 
 		// The content's top-left corner goes to the instance's position.
 		std::set<Id> contentInstances;
 		std::set<Id> contentWires;
+		std::set<Id> contentLabels;
 		if (content)
 		{
 			for (const Instance& i : content->instances())
@@ -964,8 +1539,12 @@ namespace CircuitSimulator
 					contentInstances.insert(i.id());
 			for (const Wire& w : content->wires())
 				contentWires.insert(w.id());
+			for (const Label& l : content->labels())
+				contentLabels.insert(l.id());
 		}
-		const Extent inside = content ? extentOf(project, *content, &contentInstances, &contentWires) : Extent();
+		Extent inside = content ? extentOf(project, *content, &contentInstances, &contentWires, &contentLabels) : Extent();
+		if (inside.empty && content)
+			inside = graphicsExtentOf(*content, nullptr);	// graphics only: their corner, as block.fromSelection placed it (I-023)
 		const QPoint first = inside.empty ? QPoint() : outer.position - inside.topLeft();
 		Definition rest = *source;
 		rest.remove(instance);
@@ -978,7 +1557,7 @@ namespace CircuitSimulator
 			if (!used)
 				rest.remove(outer.device());
 		}
-		const Extent around = extentOf(project, *rest.sheet(sheet), nullptr, nullptr);
+		const Extent around = extentOf(project, *rest.sheet(sheet), nullptr, nullptr, nullptr);
 		std::vector<QPoint> offsets;
 		for (const QPoint& shift : shifts(kSearchRadius))
 			offsets.push_back(first + shift);
@@ -1008,15 +1587,19 @@ namespace CircuitSimulator
 					outerGroups.pins[pin] = find(int(n));
 			for (Id wire : outerNets[n].wires)
 				outerGroups.wires[wire] = find(int(n));
+			for (Id label : outerNets[n].labels)
+				outerGroups.labels[label] = find(int(n));
 		}
 		std::map<PinRef, int> innerPinGroups;
-		std::map<Id, int> innerWireGroups;
+		std::map<Id, int> innerWireGroups;	// wires and labels
 		for (std::size_t n = 0; n < innerNets.size(); ++n)
 		{
 			for (const PinRef& pin : innerNets[n].pins)
 				innerPinGroups[pin] = find(int(outerNets.size() + n));
 			for (Id wire : innerNets[n].wires)
 				innerWireGroups[wire] = find(int(outerNets.size() + n));
+			for (Id label : innerNets[n].labels)
+				innerWireGroups[label] = find(int(outerNets.size() + n));
 		}
 
 		for (const QPoint& offset : offsets)
@@ -1035,11 +1618,11 @@ namespace CircuitSimulator
 						--letters;
 					tag = freeTag(scratch, tag.left(letters));
 				}
-				deviceMap[device] = scratch.addDevice(tag);
-				scratch.device(deviceMap[device])->extra = d->extra;
+				Device copy = *d;	// aspects, article and extras travel along (T-095)
+				copy.tag = tag;
+				deviceMap[device] = scratch.addDevice(copy);
 			}
 			std::vector<Id> added;
-			std::vector<Id> addedWires;
 			std::map<Id, Id> instanceMap;
 			for (Id id : contentInstances)
 			{
@@ -1061,7 +1644,17 @@ namespace CircuitSimulator
 					p += offset;
 				const Id now = scratch.addWire(sheet, copy);
 				groups.wires[now] = innerWireGroups[id];
-				addedWires.push_back(now);
+			}
+			std::vector<Id> others;	// labels, then graphics
+			for (Id id : contentLabels)
+			{
+				Label copy = *definition->label(id);
+				copy.position += offset;
+				if (const auto name = renamed.find(copy.name.trimmed()); name != renamed.end())
+					copy.name = name->second;
+				const Id now = scratch.addLabel(sheet, copy);
+				groups.labels[now] = innerWireGroups[id];
+				others.push_back(now);
 			}
 			if (!keepsGroups(project, scratch, sheet, groups, false))
 				continue;
@@ -1080,6 +1673,8 @@ namespace CircuitSimulator
 							if (const Definition* d = project.definition(i->definition))
 								if (const std::optional<PinDecl> decl = pinOf(project, *d, pin.pin))
 									points.push_back(i->pinPosition(*decl));
+				for (Id label : innerNets[std::size_t(join.innerNet)].labels)
+					points.push_back(definition->label(label)->position + offset);
 				for (Id wire : innerNets[std::size_t(join.innerNet)].wires)
 				{
 					Points line = definition->wire(wire)->points;
@@ -1097,12 +1692,34 @@ namespace CircuitSimulator
 					fits = false;
 					break;
 				}
-				addedWires.push_back(route);
 			}
 			if (!fits || !keepsGroups(project, scratch, sheet, groups, true))
 				continue;
+			// The graphics in their drawing order, their images shown from resources of the outer block.
+			std::map<QString, QString> images;
+			if (content)
+			{
+				for (const Graphic& graphic : content->graphics())
+				{
+					Graphic copy = graphic;
+					shiftShape(copy.shape, offset);
+					carryImages(copy.shape, *definition, scratch, images);
+					others.push_back(scratch.addGraphic(sheet, copy));
+				}
+			}
+			// Segment form (T-129): the new wires are the segments the sheet did not have before.
+			normalizeWires(project, scratch, sheet);
+			std::set<Id> old;
+			for (const Wire& wire : source->sheet(sheet)->wires())
+				old.insert(wire.id());
+			std::vector<Id> newWires;
+			for (const Wire& wire : std::as_const(scratch).sheet(sheet)->wires())
+				if (!old.count(wire.id()))
+					newWires.push_back(wire.id());
+			std::sort(newWires.begin(), newWires.end());
 			*transaction.edit(block) = scratch;
-			added.insert(added.end(), addedWires.begin(), addedWires.end());
+			added.insert(added.end(), newWires.begin(), newWires.end());
+			added.insert(added.end(), others.begin(), others.end());
 			return added;
 		}
 		transaction.refuse(QStringLiteral("edit.noFreePlacement"), { QString::number(instance) });

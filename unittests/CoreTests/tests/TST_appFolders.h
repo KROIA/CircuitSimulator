@@ -1,6 +1,10 @@
 // @file TST_appFolders.h
 // @brief Tests of the T-057 portable mode: with the `portable` marker next to the executable, the settings, the
-// autosaves and the other data folders are the executable's folder; without it, the user folders.
+// autosaves and the other data folders are the executable's folder; without it, the user folders. T-147: the user
+// data folder's order (choice in Settings, portable `Data`, registry, Documents), its creation, the test override and
+// the registry value (a test-only key; the real HKCU\Software\CircuitSimulator key is never written). T-168: a
+// missing `<data>/Examples` is filled from the shared templates, else from the built-in examples; an existing one is
+// left alone; portable mode is not touched (temporary folders only: never the real ProgramData or Documents).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -8,7 +12,11 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QSettings>
 #include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QUuid>
 
 namespace AppFoldersTestHelpers
 {
@@ -39,6 +47,79 @@ namespace AppFoldersTestHelpers
 		DefaultAutosaveFolder() { CircuitSimulator::Autosave::setDirectory(QString()); }
 		~DefaultAutosaveFolder() { CircuitSimulator::Autosave::setDirectory(previous); }
 	};
+
+	// Sets the user data choice, the override and the registry key for one test; all back to empty afterwards.
+	struct UserDataState
+	{
+		UserDataState(const QString& choice, const QString& forced, const QString& registryKey)
+		{
+			CircuitSimulator::AppFolders::setUserDataChoice(choice);
+			CircuitSimulator::AppFolders::setUserDataOverride(forced);
+			CircuitSimulator::AppFolders::setRegistryKey(registryKey);
+		}
+		~UserDataState()
+		{
+			CircuitSimulator::AppFolders::setUserDataChoice(QString());
+			CircuitSimulator::AppFolders::setUserDataOverride(QString());
+			CircuitSimulator::AppFolders::setRegistryKey(QString());
+		}
+	};
+
+	// Sets the data folder override and the shared examples override for one test; both back to empty afterwards.
+	struct ExamplesState
+	{
+		ExamplesState(const QString& data, const QString& shared)
+		{
+			CircuitSimulator::AppFolders::setUserDataOverride(data);
+			CircuitSimulator::AppFolders::setSharedExamplesOverride(shared);
+		}
+		~ExamplesState()
+		{
+			CircuitSimulator::AppFolders::setUserDataOverride(QString());
+			CircuitSimulator::AppFolders::setSharedExamplesOverride(QString());
+		}
+	};
+
+	inline bool writeFile(const QString& path, const QByteArray& content)
+	{
+		QFile file(path);
+		return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+	}
+	inline QByteArray readFile(const QString& path)
+	{
+		QFile file(path);
+		return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+	}
+	inline QStringList csimFiles(const QString& folder)
+	{
+		return QDir(folder).entryList({ QStringLiteral("*.csim") }, QDir::Files, QDir::Name);
+	}
+
+	// A registry key below HKCU\Software only for this test run (never the application's own key).
+	inline QString testRegistryLeaf()
+	{
+		static const QString leaf = QStringLiteral("CircuitSimulatorTest-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+		return leaf;
+	}
+	inline QString testRegistryKey()
+	{
+		return QStringLiteral("HKEY_CURRENT_USER\\Software\\") + testRegistryLeaf();
+	}
+	inline bool testRegistryKeyExists()
+	{
+		QSettings software(QStringLiteral("HKEY_CURRENT_USER\\Software"), QSettings::NativeFormat);
+		return software.childGroups().contains(testRegistryLeaf());
+	}
+	// Removes the test key when the test ends, also after a failed check.
+	struct TestRegistryKeyRemover
+	{
+		~TestRegistryKeyRemover()
+		{
+			QSettings software(QStringLiteral("HKEY_CURRENT_USER\\Software"), QSettings::NativeFormat);
+			software.remove(testRegistryLeaf());
+			software.sync();
+		}
+	};
 }
 
 class TST_appFolders : public UnitTest::Test
@@ -50,6 +131,16 @@ public:
 	{
 		ADD_TEST(TST_appFolders::portableUsesExecutableFolder);
 		ADD_TEST(TST_appFolders::userFoldersWithoutMarker);
+		ADD_TEST(TST_appFolders::userDataResolutionOrder);
+		ADD_TEST(TST_appFolders::userDataChoiceAndOverrideAreCreated);
+		ADD_TEST(TST_appFolders::userDataPortableFolder);
+		ADD_TEST(TST_appFolders::userDataDefaultWithoutSources);
+		ADD_TEST(TST_appFolders::userDataRegistryValue);
+		ADD_TEST(TST_appFolders::sharedExamplesDirectoryDefault);
+		ADD_TEST(TST_appFolders::examplesFromSharedTemplates);
+		ADD_TEST(TST_appFolders::examplesFromBuiltIn);
+		ADD_TEST(TST_appFolders::existingExamplesLeftAlone);
+		ADD_TEST(TST_appFolders::examplesPortableUnchanged);
 	}
 
 private:
@@ -85,6 +176,279 @@ private:
 		TEST_COMPARE(AppFolders::dataDirectory(), QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
 		TEST_COMPARE(Autosave::directory(),
 					 QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("autosave")));
+	}
+
+	// T-147: the first set source wins: choice, portable, registry, Documents; paths are cleaned.
+	TEST_FUNCTION(userDataResolutionOrder)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		AppFolders::UserDataSources sources;
+		TEST_ASSERT(AppFolders::resolveUserDataDirectory(sources).isEmpty());
+		sources.documents = QStringLiteral("C:/Users/x/Documents/CircuitSimulator");
+		TEST_COMPARE(AppFolders::resolveUserDataDirectory(sources), QStringLiteral("C:/Users/x/Documents/CircuitSimulator"));
+		sources.registry = QStringLiteral("D:\\Shared\\Circuits\\");
+		TEST_COMPARE(AppFolders::resolveUserDataDirectory(sources), QStringLiteral("D:/Shared/Circuits"));
+		sources.portable = QStringLiteral("E:/CircuitSim/Data");
+		TEST_COMPARE(AppFolders::resolveUserDataDirectory(sources), QStringLiteral("E:/CircuitSim/Data"));
+		sources.choice = QStringLiteral("  F:/Mine  ");
+		TEST_COMPARE(AppFolders::resolveUserDataDirectory(sources), QStringLiteral("F:/Mine"));
+		sources.portable.clear();
+		sources.registry = QStringLiteral("   ");	// blank counts as not set
+		TEST_COMPARE(AppFolders::resolveUserDataDirectory(sources), QStringLiteral("F:/Mine"));
+		sources.choice.clear();
+		TEST_COMPARE(AppFolders::resolveUserDataDirectory(sources), QStringLiteral("C:/Users/x/Documents/CircuitSimulator"));
+	}
+
+	// The user's choice is used and created; the test override beats it; examplesDirectory is `<data>/Examples`.
+	TEST_FUNCTION(userDataChoiceAndOverrideAreCreated)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString choice = QDir::cleanPath(QDir(temp.path()).filePath(QStringLiteral("choice/nested")));
+		const QString forced = QDir::cleanPath(QDir(temp.path()).filePath(QStringLiteral("override")));
+		UserDataState state(QDir::toNativeSeparators(choice), QString(), testRegistryKey());
+		TEST_COMPARE(AppFolders::userDataChoice(), choice);
+		TEST_ASSERT(!QFileInfo::exists(choice));
+		TEST_COMPARE(AppFolders::userDataDirectory(), choice);
+		TEST_ASSERT(QFileInfo(choice).isDir());
+		TEST_COMPARE(AppFolders::examplesDirectory(), QDir(choice).filePath(QStringLiteral("Examples")));
+		TEST_ASSERT(!QFileInfo::exists(AppFolders::examplesDirectory()));	// not created
+
+		AppFolders::setUserDataOverride(forced);
+		TEST_COMPARE(AppFolders::userDataDirectory(), forced);
+		TEST_ASSERT(QFileInfo(forced).isDir());
+		TEST_COMPARE(AppFolders::userDataChoice(), choice);	// the override does not change the choice
+		AppFolders::setUserDataOverride(QString());
+		TEST_COMPARE(AppFolders::userDataDirectory(), choice);
+	}
+
+	// Portable (marker next to the executable), no choice: `<executable folder>/Data`, created; a choice beats it.
+	TEST_FUNCTION(userDataPortableFolder)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		const QString data = QDir::cleanPath(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("Data")));
+		const bool existed = QFileInfo::exists(data);
+		{
+			UserDataState state(QString(), QString(), testRegistryKey());
+			PortableMarker marker;
+			TEST_ASSERT(AppFolders::isPortable());
+			TEST_COMPARE(QDir::cleanPath(AppFolders::userDataSources().portable), data);
+			TEST_COMPARE(AppFolders::defaultUserDataDirectory(), data);
+			TEST_COMPARE(AppFolders::userDataDirectory(), data);
+			TEST_ASSERT(QFileInfo(data).isDir());
+
+			QTemporaryDir temp;
+			TEST_ASSERT(temp.isValid());
+			AppFolders::setUserDataChoice(temp.path());
+			TEST_COMPARE(AppFolders::userDataDirectory(), QDir::cleanPath(temp.path()));
+			TEST_COMPARE(AppFolders::defaultUserDataDirectory(), data);	// without the choice
+		}
+		if (!existed)
+			QDir().rmdir(data);	// only the empty folder this test made
+	}
+
+	// No choice, not portable, no registry value: `<Documents>/CircuitSimulator` (only computed: the test creates
+	// nothing in the real Documents folder).
+	TEST_FUNCTION(userDataDefaultWithoutSources)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;	// a marker someone put there on purpose
+		UserDataState state(QString(), QString(), testRegistryKey());
+		const AppFolders::UserDataSources sources = AppFolders::userDataSources();
+		TEST_ASSERT(sources.choice.isEmpty() && sources.portable.isEmpty() && sources.registry.isEmpty());
+		const QString expected = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(QStringLiteral("CircuitSimulator"));
+		TEST_COMPARE(sources.documents, expected);
+		TEST_COMPARE(AppFolders::defaultUserDataDirectory(), QDir::cleanPath(expected));
+	}
+
+	// The installer's registry value, read from a test-only key: used after the choice and the portable folder, before
+	// Documents. Reading a missing key does not create it. The test key is removed afterwards.
+	TEST_FUNCTION(userDataRegistryValue)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		TEST_COMPARE(AppFolders::registryKey(), QStringLiteral("HKEY_CURRENT_USER\\Software\\CircuitSimulator"));
+		TEST_COMPARE(AppFolders::registryValueName(), QStringLiteral("DataFolder"));
+#ifdef Q_OS_WIN
+		if (AppFolders::isPortable())
+			return;
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString folder = QDir::cleanPath(temp.path());
+		UserDataState state(QString(), QString(), testRegistryKey());
+		TestRegistryKeyRemover remover;
+		TEST_COMPARE(AppFolders::registryKey(), testRegistryKey());
+		TEST_ASSERT(AppFolders::registryDataFolder().isEmpty());
+		TEST_ASSERT_M(!testRegistryKeyExists(), "reading a missing key must not create it");
+		{
+			QSettings key(testRegistryKey(), QSettings::NativeFormat);
+			key.setValue(AppFolders::registryValueName(), QDir::toNativeSeparators(folder));
+			key.sync();
+		}
+		TEST_COMPARE(AppFolders::registryDataFolder(), QDir::toNativeSeparators(folder));
+		TEST_COMPARE(AppFolders::userDataSources().registry, QDir::toNativeSeparators(folder));
+		TEST_COMPARE(AppFolders::userDataDirectory(), folder);
+		AppFolders::setUserDataChoice(QDir(folder).filePath(QStringLiteral("mine")));
+		TEST_COMPARE(AppFolders::userDataDirectory(), QDir(folder).filePath(QStringLiteral("mine")));	// the choice first
+
+		{
+			QSettings software(QStringLiteral("HKEY_CURRENT_USER\\Software"), QSettings::NativeFormat);
+			software.remove(testRegistryLeaf());
+			software.sync();
+		}
+		TEST_ASSERT(!testRegistryKeyExists());
+#endif
+	}
+
+	// T-168: the shared templates are `%ProgramData%/CircuitSimulator/Examples` (only computed, nothing is read or
+	// created there); the override replaces them.
+	TEST_FUNCTION(sharedExamplesDirectoryDefault)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+#ifdef Q_OS_WIN
+		const QString programData = qEnvironmentVariable("ProgramData");
+		if (!programData.isEmpty())
+			TEST_COMPARE(AppFolders::sharedExamplesDirectory(),
+						 QDir(QDir::cleanPath(QDir::fromNativeSeparators(programData))).filePath(QStringLiteral("CircuitSimulator/Examples")));
+#endif
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		ExamplesState state(QString(), QDir::toNativeSeparators(temp.path()));
+		TEST_COMPARE(AppFolders::sharedExamplesDirectory(), QDir::cleanPath(temp.path()));
+	}
+
+	// First start: the missing Examples folder is made and gets the templates' *.csim files (writable copies, also of a
+	// read-only template); other files of the template folder are not copied.
+	TEST_FUNCTION(examplesFromSharedTemplates)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;	// a marker someone put there on purpose
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString data = QDir(temp.path()).filePath(QStringLiteral("data"));
+		const QString shared = QDir(temp.path()).filePath(QStringLiteral("shared"));
+		const QString readOnly = QDir(shared).filePath(QStringLiteral("beta.csim"));
+		TEST_ASSERT(QDir().mkpath(shared));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("alpha.csim")), "alpha"));
+		TEST_ASSERT(writeFile(readOnly, "beta"));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("notes.txt")), "notes"));
+		TEST_ASSERT(QFile::setPermissions(readOnly, QFileDevice::ReadOwner | QFileDevice::ReadUser));
+		ExamplesState state(data, shared);
+
+		const QString examples = AppFolders::examplesDirectory();
+		TEST_COMPARE(examples, QDir(data).filePath(QStringLiteral("Examples")));
+		TEST_ASSERT(!QFileInfo::exists(examples));
+		const int copied = AppFolders::provideExamples();
+		QFile::setPermissions(readOnly, QFileDevice::ReadOwner | QFileDevice::WriteOwner);	// so QTemporaryDir removes it
+		TEST_COMPARE(copied, 2);
+		TEST_ASSERT(QFileInfo(examples).isDir());
+		TEST_COMPARE(csimFiles(examples), (QStringList{ QStringLiteral("alpha.csim"), QStringLiteral("beta.csim") }));
+		TEST_ASSERT(!QFileInfo::exists(QDir(examples).filePath(QStringLiteral("notes.txt"))));
+		TEST_COMPARE(readFile(QDir(examples).filePath(QStringLiteral("beta.csim"))), QByteArray("beta"));
+		TEST_ASSERT(QFileInfo(QDir(examples).filePath(QStringLiteral("beta.csim"))).isWritable());
+		TEST_COMPARE(AppFolders::provideExamples(), 0);	// the next start: the folder exists
+	}
+
+	// No templates (a missing folder, or one without *.csim files): the built-in examples, as writable copies.
+	TEST_FUNCTION(examplesFromBuiltIn)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;
+		const QStringList builtIn = csimFiles(QStringLiteral(":/examples"));
+		TEST_ASSERT(builtIn.contains(QStringLiteral("latch.csim")));
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		{
+			ExamplesState state(QDir(temp.path()).filePath(QStringLiteral("first")), QDir(temp.path()).filePath(QStringLiteral("missing")));
+			TEST_COMPARE(AppFolders::provideExamples(), static_cast<int>(builtIn.size()));
+			const QString examples = AppFolders::examplesDirectory();
+			TEST_COMPARE(csimFiles(examples), builtIn);
+			const QString latch = QDir(examples).filePath(QStringLiteral("latch.csim"));
+			TEST_COMPARE(readFile(latch), readFile(QStringLiteral(":/examples/latch.csim")));
+			TEST_ASSERT(QFileInfo(latch).isWritable());
+		}
+		{
+			const QString empty = QDir(temp.path()).filePath(QStringLiteral("empty"));
+			TEST_ASSERT(QDir().mkpath(empty));
+			TEST_ASSERT(writeFile(QDir(empty).filePath(QStringLiteral("readme.txt")), "no projects"));
+			ExamplesState state(QDir(temp.path()).filePath(QStringLiteral("second")), empty);
+			TEST_COMPARE(AppFolders::provideExamples(), static_cast<int>(builtIn.size()));
+			TEST_COMPARE(csimFiles(AppFolders::examplesDirectory()), builtIn);
+		}
+	}
+
+	// An existing Examples folder is not touched: an edited example is not overwritten, a deleted one does not come
+	// back, also when the folder is empty.
+	TEST_FUNCTION(existingExamplesLeftAlone)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString data = QDir(temp.path()).filePath(QStringLiteral("data"));
+		const QString shared = QDir(temp.path()).filePath(QStringLiteral("shared"));
+		const QString examples = QDir(data).filePath(QStringLiteral("Examples"));
+		TEST_ASSERT(QDir().mkpath(shared) && QDir().mkpath(examples));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("alpha.csim")), "template alpha"));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("beta.csim")), "template beta"));
+		TEST_ASSERT(writeFile(QDir(examples).filePath(QStringLiteral("alpha.csim")), "edited by the user"));
+		ExamplesState state(data, shared);
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_COMPARE(readFile(QDir(examples).filePath(QStringLiteral("alpha.csim"))), QByteArray("edited by the user"));
+		TEST_COMPARE(csimFiles(examples), QStringList{ QStringLiteral("alpha.csim") });
+
+		TEST_ASSERT(QFile::remove(QDir(examples).filePath(QStringLiteral("alpha.csim"))));
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_ASSERT(csimFiles(examples).isEmpty());
+	}
+
+	// Portable mode (marker next to the executable): nothing is copied, the Examples folder is not made.
+	TEST_FUNCTION(examplesPortableUnchanged)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString shared = QDir(temp.path()).filePath(QStringLiteral("shared"));
+		TEST_ASSERT(QDir().mkpath(shared));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("alpha.csim")), "alpha"));
+		ExamplesState state(QDir(temp.path()).filePath(QStringLiteral("data")), shared);
+		PortableMarker marker;
+		TEST_ASSERT(AppFolders::isPortable());
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_ASSERT(!QFileInfo::exists(AppFolders::examplesDirectory()));
 	}
 };
 

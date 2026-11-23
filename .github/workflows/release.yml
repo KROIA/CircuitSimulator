@@ -1,0 +1,151 @@
+# Release (T-148, D-057): builds Circuit Simulator for Windows and attaches the installer and the portable zip to the
+# GitHub release of a tag.
+#
+#   git tag v0.3.0 && git push origin v0.3.0      -> release "v0.3.0" with CircuitSim-Setup-0.3.0.exe and
+#                                                    CircuitSim-0.3.0.zip (the tag must be v<LIBRARY_VERSION>)
+#   Actions > Release > Run workflow               -> dry run: the same build, the files are only uploaded as
+#                                                    workflow artifacts, no release is made
+#
+# KNOWN BLOCKER (2026-11-20): a fresh fetch of the user's libraries at `main` does not build. QtLLM fetches ScriptHost
+# `main`, whose ScriptUiWindows.cpp uses the deprecated Qt::Desktop; C4996 is an error in this project (see
+# .claude/LibraryFeatureRequests/ScriptHost.md). The step "Pin the user's libraries" therefore clones every library of
+# github.com/KROIA at the commit the local builds use into build/dependencies/cache/<name>-src before the configure;
+# the dependency template (cmake/utility.cmake, downloadStandardLibrary) then uses those folders instead of fetching
+# `main`. Update a commit below to take a newer library; set it to '' to fetch `main` again (once ScriptHost is fixed).
+# Commits taken from the local cache build/dependencies/cache/*-src on 2026-11-20 (each was origin/main when fetched).
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PRESET: x64-Release
+  # The Qt the project is built with locally (C:/Qt/6.12.0/msvc2022_64). The base package has every module needed:
+  # Core, Gui, Widgets, PrintSupport (qtbase), Svg (qtsvg), Qml (qtdeclarative, for ScriptHost), translations.
+  QT_VERSION: '6.12.0'
+  # Pinned library commits ('' = fetch `main`).
+  PIN_QTLLM: e20756ad45d7301183918a113cd5b6d64b37bff3
+  PIN_SCRIPTHOST: 2dd60896d9fab27778115a30ed6e9fccfa619fc0
+  PIN_APPSETTINGS: 436a4d7bbda81b530759c7756344e9af3c40c415
+  PIN_COMMANDLINEPARSER: d2212b62107ae746232c58dd19b56f7517573efb
+  PIN_CRASHREPORT: 5fedae40fdebb8aa0592554a1684a321e4413fe2
+  PIN_LOGGER: 6a434371ba563bb7f554c4eb45c3c7388d6992d5
+  PIN_RIBBONWIDGET: 2642b634b91d6a047c6bb151acfd421e21875a3b
+  PIN_UNITTEST: 8916d7a51a130d9d6bb2f487bc61e1d804f903aa
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path CMakeLists.txt -Pattern 'set\(LIBRARY_VERSION "([^"]+)"'
+          if (-not $match) { Write-Output "::error::LIBRARY_VERSION not found in CMakeLists.txt"; exit 1 }
+          $version = $match.Matches[0].Groups[1].Value
+          "VERSION=$version" >> $env:GITHUB_ENV
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            Write-Output "::error::Tag $env:GITHUB_REF_NAME does not match LIBRARY_VERSION $version in CMakeLists.txt. Tag v$version, or change LIBRARY_VERSION and tag again."
+            exit 1
+          }
+          Write-Output "Circuit Simulator $version"
+
+      - name: MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # Installed to C:\Qt\<version>\msvc2022_64, where cmake/QtLocator.cmake looks by default (QT_INSTALL_BASE C:/Qt,
+      # the newest 6.x and msvc* folder), so build.bat needs no Qt setting. The sources of the deployed modules go to
+      # C:\Qt\<version>\Src: make_portable copies their third-party licence texts into licenses\Qt.
+      - name: Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          dir: 'C:\'
+          aqtversion: '>=3.2.1'
+          source: true
+          src-archives: qtbase qtsvg qtdeclarative qttranslations
+          cache: true
+
+      - name: Pin the user's libraries
+        shell: pwsh
+        run: |
+          $cache = 'build/dependencies/cache'
+          $libraries = [ordered]@{
+            qtllm = @('https://github.com/KROIA/QtLLM.git', $env:PIN_QTLLM)
+            scripthost = @('https://github.com/KROIA/ScriptHost.git', $env:PIN_SCRIPTHOST)
+            appsettings = @('https://github.com/KROIA/AppSettings.git', $env:PIN_APPSETTINGS)
+            commandlineparser = @('https://github.com/KROIA/CommandLineParser.git', $env:PIN_COMMANDLINEPARSER)
+            crashreport = @('https://github.com/KROIA/CrashReport.git', $env:PIN_CRASHREPORT)
+            logger = @('https://github.com/KROIA/Logger.git', $env:PIN_LOGGER)
+            ribbonwidget = @('https://github.com/KROIA/RibbonWidget.git', $env:PIN_RIBBONWIDGET)
+            unittest = @('https://github.com/KROIA/UnitTest.git', $env:PIN_UNITTEST)
+          }
+          foreach ($name in $libraries.Keys) {
+            $url, $commit = $libraries[$name]
+            if (-not $commit) { Write-Output "${name}: not pinned, fetched at main"; continue }
+            $dir = "$cache/$name-src"
+            git clone --quiet $url $dir
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            git -C $dir checkout --quiet $commit
+            if ($LASTEXITCODE -ne 0) { Write-Output "::error::${name} has no commit $commit"; exit 1 }
+            Write-Output "${name}: $commit"
+          }
+
+      - name: Build (Release)
+        shell: cmd
+        run: build.bat %PRESET%
+
+      # CoreTests are headless. GuiTests are skipped: they drive real widgets and need an interactive desktop session
+      # with a visible window; they run on the developer's PC before a release.
+      - name: CoreTests
+        shell: cmd
+        working-directory: build/Release
+        run: .\CoreTests.exe
+
+      # Inno Setup 6 is preinstalled on the windows-2022 image; on an image without it, it is installed with
+      # Chocolatey. make_installer.bat finds it in Program Files (x86).
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (Test-Path $iscc) { Write-Output "Inno Setup: $iscc"; exit 0 }
+          choco install innosetup -y --no-progress
+          if (-not (Test-Path $iscc)) { Write-Output "::error::Inno Setup 6 not found after choco install"; exit 1 }
+
+      # Builds the portable folder and its zip (make_portable.bat) and the installer.
+      - name: Installer and portable zip
+        shell: cmd
+        run: tools\make_installer.bat %PRESET%
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-${{ env.VERSION }}
+          path: |
+            build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe
+            build/portable/${{ env.PRESET }}/CircuitSim-${{ env.VERSION }}.zip
+          if-no-files-found: error
+
+      - name: GitHub release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Circuit Simulator ${{ env.VERSION }}
+          files: |
+            build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe
+            build/portable/${{ env.PRESET }}/CircuitSim-${{ env.VERSION }}.zip
+          fail_on_unmatched_files: true

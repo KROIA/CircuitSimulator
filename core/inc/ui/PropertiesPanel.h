@@ -1,13 +1,15 @@
 // @file PropertiesPanel.h
 // @brief Content of the Properties panel (06-ui-layout section 3, `dock.properties`): the selected element's tag or
 // device binding, parameters by exposure, action bindings, terminals, linked contacts and live values; the shared
-// parameters and actions of several selected parts (B4); sheet and project properties when nothing is selected.
+// parameters and actions of several selected parts (B4); a selected label or sheet graphic (T-114); sheet and project
+// properties when nothing is selected.
 #pragma once
 
 #include "commands/ProjectSession.h"
 #include "ui/ActionHub.h"
 #include <QPointer>
 #include <QWidget>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -29,12 +31,49 @@ namespace CircuitSimulator
 	//     a list of sources (mouse, key, device; hold or
 	//     toggle), add, remove, reset to the default
 	//   terminal designation override (empty = automatic)       edit.setTerminal
-	//   project title and author (nothing selected)             project.setProperties
+	//   nothing selected (T-114): the sheet's name               sheet.rename
+	//     its format (paper and frame, D-045 Q3)                sheet.setFormat
+	//     its function and location aspects, custom fields      sheet.setFields
+	//     the project's title-block properties (H2), custom     project.setProperties
+	//     fields (`fields` replaced whole)
+	//   a label: its name                                       edit.renameLabel
+	//     its kind and rotation (T-116)                         edit.setLabel
+	//   a sheet graphic: text, text height, bold (text), line   edit.setGraphic (the whole shape)
+	//     colour, fill (polyline, rectangle, circle) and line
+	//     width as theme tokens
+	//   device (T-116; a part bound to a device, driver or       device.setAspects
+	//     follower): its function and location aspects
+	//     its article: manufacturer, order number, description  device.setArticle
+	//     and the contacts it offers (NO, NC, main; 0 = not
+	//     stated)
+	//   cross-reference text (T-116; a driver with a contact    edit.setInstanceText {key xref}
+	//     mirror or a follower with a "/1.3" text): hidden,
+	//     offset x and y in grid units
 	//   orphaned value (one part selected; a key its part no     block.removeParameterValue
 	//     longer declares): listed with a Remove button
 	// Number entry goes through parseQuantity with the parameter's unit (SI prefixes, decimal comma or point); a value
 	// outside the declared range is refused here. A refused edit shows its reason in `properties.message` and the
-	// field returns to the model's value.
+	// field returns to the model's value. An edit that succeeds with an info note (edit.unusualTag of edit.setTag, T-102)
+	// shows the note in `properties.note` until the next edit or selection change.
+	// Device section (T-116): the device's designation as drawn (deviceDesignation on the part's sheet), its aspects
+	// (empty = the sheet's, shown as the placeholder), its article and the contacts used against those offered, per
+	// kind as erc.tooManyContacts counts them (a contact part with more than 2 pins: one main contact per pole, else NO
+	// or NC by normallyOpen): "2 NO of 3", "1 NC" (not stated). A kind with more placed than offered is drawn in the
+	// warning colour, its tooltip the erc.tooManyContacts message.
+	// Groups per part (T-141), derived from the part's data, so an authored part gets them by the same rules:
+	//   Tag            a part with a device that follows nothing (it has a tag letter or drives)
+	//   Bound to       a follower (isFollower)
+	//   Device         a part bound to a device
+	//   Contacts offered / used  only when the device has contacts: one of its parts is a driver (isDriver: coil,
+	//                  timer) or a follower (aux or main contact). Not for a source, lamp, motor or transformer, and
+	//                  not for a pushbutton or switch (T-162, D-058: its contacts are its contact count and the linked
+	//                  ones); a count stored on such a device stays in the file, unshown, and ERC ignores it.
+	//   Contact mirror / Cross-reference  only where the text is drawn (a driver with contacts, a follower with a driver)
+	//   Parameters     the definition's parameters that are not hidden
+	//   Actions        the definition's editable actions
+	//   Terminals      the pins, except those of a block port or bus fan-out (connection points, named by the port or
+	//                  bus member); shown there only when a designation is set by hand, so it can be cleared
+	//   Linked         a driver (its contacts), or another part with a device that something else shares
 	// Formulas (T-078; number and integer parameters): an entry starting with '=' is a formula. It is syntax-checked
 	// while typing (FormulaExpression::parse), the error shown under the field; a formula that does not parse is
 	// refused here (no command; the reason in `properties.message`, the entry stays). With one part selected, a formula
@@ -59,6 +98,7 @@ namespace CircuitSimulator
 	//   properties                       this panel
 	//   properties.title                 heading: part name, "Sheet", "Wire", or the selection count
 	//   properties.message               reason of the last refused edit; empty otherwise
+	//   properties.note                  info note of the last successful edit (edit.unusualTag); hidden otherwise
 	//   properties.tag                   QLineEdit, device tag
 	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
 	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit
@@ -76,6 +116,15 @@ namespace CircuitSimulator
 	//   properties.action.<key>.mixed    QLabel, the selected parts have different bindings
 	//   properties.action.<key>.clash    QLabel, warning: a key is also a command shortcut
 	//   properties.action.<key>.shared   QLabel, info: other instances use the same key
+	//   properties.device.designation    QLabel, the device designation as drawn, e.g. "=A1+S2-Q1"
+	//   properties.device.function       QLineEdit, the device's function aspect (without '=')
+	//   properties.device.location       QLineEdit, the device's location aspect (without '+')
+	//   properties.device.manufacturer, properties.device.orderNumber, properties.device.description  QLineEdit
+	//   properties.device.offered.<no|nc|main>  QSpinBox, the contacts the article offers (0 = not stated)
+	//   properties.device.used.<no|nc|main>     QLabel, the contacts used ("2 NO of 3"); property "over" true and the
+	//                                    warning colour when more are placed than offered; only kinds placed or stated
+	//   properties.xref.hidden           QCheckBox, hides the cross-reference text of the part
+	//   properties.xref.x, properties.xref.y  QDoubleSpinBox, its offset in grid units
 	//   properties.terminal.<pin name>   QLineEdit, the pin's designation
 	//   properties.linked.<instance id>  QPushButton chip of an instance bound to the same device; a click selects it
 	//   properties.live.text.state       QLabel, the state in words (simulation only; Contact, Coil, Load, Motor3)
@@ -84,9 +133,35 @@ namespace CircuitSimulator
 	//   properties.live.text.warning     QLabel, the active runtime warnings of the part; its row is hidden without one
 	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
 	//   properties.live.pin.<pin name>   QLabel, live potential of a pin (simulation only)
-	//   properties.sheet.name            QLineEdit (read-only), name of the current sheet
-	//   properties.project.title         QLineEdit, project title
-	//   properties.project.author        QLineEdit, project author
+	//   properties.sheet.name            QLineEdit, name of the current sheet (read-only on a sheet of an unknown kind)
+	//   properties.sheet.format          QComboBox, item data the format (none, A0-portrait .. A4-landscape)
+	//   properties.sheet.frame           QLabel, the frame and title block the format draws, or "None"
+	//   properties.sheet.function        QLineEdit, the sheet's function aspect (without '=')
+	//   properties.sheet.location        QLineEdit, the sheet's location aspect (without '+')
+	//   properties.sheet.field.<key>     QLineEdit, custom title-block field of the sheet; `.remove` QPushButton
+	//   properties.sheet.field.new       QLineEdit, the name of a new sheet field (Return adds it, empty)
+	//   properties.project.<key>         QLineEdit, title-block property (ProjectPropertiesDialog::titleBlockProperties:
+	//                                    title, drawingNumber, documentRevision, company, customer, plant, location,
+	//                                    author, checkedBy); captions as in the title block
+	//   properties.project.date          QLabel, date of the last save
+	//   properties.project.field.<key>   QLineEdit, custom title-block field of the project; `.remove` QPushButton
+	//   properties.project.field.new     QLineEdit, the name of a new project field
+	//   properties.dialog.projectProperties, properties.dialog.projectSettings  QPushButton, open the dialog (when
+	//                                    the window registered it)
+	//   properties.label.name            QLineEdit, the selected label's name
+	//   properties.label.kind            QComboBox, item data net, pageReference or potential (disabled for an
+	//                                    unsupported label)
+	//   properties.label.rotation        QComboBox, item data 0, 90, 180 or 270 (where the text goes)
+	//   properties.label.position        QLabel, its grid point "x, y"
+	//   properties.graphic.text          QLineEdit, a text graphic's text
+	//   properties.graphic.size          QDoubleSpinBox, its text height in grid units (0 = default)
+	//   properties.graphic.bold          QCheckBox
+	//   properties.graphic.stroke        QComboBox, item data the stroke token ("" = none)
+	//   properties.graphic.fill          QComboBox, item data the fill token (polyline, rectangle, circle)
+	//   properties.graphic.width         QDoubleSpinBox, line width in grid units (0 = default; not for texts)
+	//   properties.graphic.image         QLabel, an image's resource id
+	// Title-block fields drawn in the title block: the project properties and the sheet's aspects; custom fields are
+	// stored and listed here, drawn later by the title-block designer.
 	class CIRCUIT_SIMULATOR_API PropertiesPanel : public QWidget
 	{
 		Q_OBJECT
@@ -102,6 +177,19 @@ namespace CircuitSimulator
 		// Shortcut clashes are checked against the hub's actions (their current shortcuts; the form is rebuilt when a
 		// shortcut setting changes, AppSettingsStore::shortcutChanged); without a hub against the registry's default shortcuts.
 		void setActionHub(ActionHub* hub);
+		// Width (the dock's default, T-140): the widest of the shown form and partFormWidth(), plus the margins and a
+		// vertical scroll bar, so labels and fields show side by side without horizontal scrolling. In a window it is
+		// at most 40 % of the window's width, but never less than the widest of those forms needs with its long rows
+		// wrapped (the form wraps a row whose label and field do not fit beside each other: the field goes under the
+		// label), so nothing scrolls sideways either way.
+		QSize sizeHint() const override;
+		// The widest size hint of the forms of the standard library's parts (the session's first library), each placed
+		// alone in a scratch project and selected, in the UI language and this panel's font; 0 without a library.
+		// Measured once, again after a language, font or style change.
+		int partFormWidth() const;
+
+	protected:
+		void changeEvent(QEvent* event) override;
 
 	private:
 		struct Live;
@@ -110,7 +198,17 @@ namespace CircuitSimulator
 		void scheduleRebuild();
 		void build(QFormLayout* form);
 		void buildNothingSelected(QFormLayout* form);
+		// Custom title-block fields: a line per field with Remove, then a line for the name of a new one. `commit` gets
+		// the records {key, text} of all fields after a change.
+		void addFieldRows(QFormLayout* form, const std::map<QString, QString>& fields, const QString& prefix,
+						  const std::function<void(const QVariantList&)>& commit);
+		void buildLabel(QFormLayout* form, const Label& label);
+		void buildGraphic(QFormLayout* form, const Graphic& graphic);
 		void buildInstance(QFormLayout* form, const Definition& block, const Instance& instance);
+		// The device section (T-116) of a part bound to `device`.
+		void addDeviceRows(QFormLayout* form, const Definition& block, const Instance& instance, const Device& device);
+		// The cross-reference text of a driver or follower (T-116): hidden and offset (Instance::texts["xref"]).
+		void addCrossReferenceRows(QFormLayout* form, const Definition& block, const Instance& instance);
 		// Several instances (all with a definition): their shared parameters and actions.
 		void buildShared(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances);
 		// `preview`: the resolved values of the one shown instance; nullptr for several.
@@ -132,6 +230,8 @@ namespace CircuitSimulator
 		// Runs a command; on failure shows its reason and rebuilds (the fields return to the model).
 		bool edit(const QString& id, const QVariantMap& arguments);
 		void refuse(const QString& message);
+		// The info note of a successful edit; empty hides it.
+		void note(const QString& message);
 		// The refusal text: MessagesPanel::messageText of the first diagnostic.
 		QString messageOf(const CommandResult& result) const;
 		// Parses and checks a typed number of `parameter`, then sets it; refuses a bad entry.
@@ -142,6 +242,8 @@ namespace CircuitSimulator
 		void commitBinding(const std::vector<Id>& instances, const QString& key, const std::optional<ActionBinding>& binding);
 		// The editor list: disabled while simulating.
 		void addEditor(QWidget* editor);
+		// Measures m_partFormWidth and m_partFormMinimum when they are not yet (partFormWidth).
+		void measurePartForms() const;
 
 		// An added source not yet set (a key row waiting for its key), for the action `key` of the shown parts.
 		struct PendingSource
@@ -156,6 +258,7 @@ namespace CircuitSimulator
 		QString m_focusAfterRebuild;	// object name of the field to focus after the next rebuild
 		QLabel* m_title = nullptr;
 		QLabel* m_message = nullptr;
+		QLabel* m_note = nullptr;
 		QScrollArea* m_scroll = nullptr;
 		QPointer<QWidget> m_tagField;	// tag edit or bound-to combo of the shown element
 		std::vector<QPointer<QWidget>> m_editors;
@@ -163,5 +266,7 @@ namespace CircuitSimulator
 		std::shared_ptr<const Frame> m_frame;	// latest frame while simulating
 		bool m_liveWaitsForFrame = false;	// simulating, a part shown, no frame yet
 		bool m_rebuildPending = false;
+		mutable int m_partFormWidth = -1;	// partFormWidth(); -1 until measured
+		mutable int m_partFormMinimum = 0;	// the widest minimum size hint of those forms (long rows wrapped)
 	};
 }

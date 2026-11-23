@@ -11,6 +11,7 @@
 #include "TST_navigation.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QDockWidget>
 #include <QLineEdit>
@@ -144,8 +145,8 @@ private:
 		TEST_ASSERT(editor != nullptr);
 		if (editor)
 			TEST_COMPARE(editor->objectName(), QStringLiteral("appearanceEditor.") + BlockRibbonTestHelpers::idText(ids.light));
-		QDockWidget* tab = window.findChild<QDockWidget*>(QStringLiteral("appearanceTab.") + BlockRibbonTestHelpers::idText(ids.light));
-		TEST_ASSERT(tab && window.sheetArea().tabifiedDockWidgets(tab).size() >= 1);
+		TEST_ASSERT(editor && window.centreArea().groupOf(editor) != nullptr);	// T-126: a tab in the view's group
+		TEST_ASSERT(editor && window.centreArea().groupOf(editor) == window.centreArea().groupOf(&view));
 
 		TEST_ASSERT(view.openParent());
 		TEST_ASSERT(!tabVisible("ribbon.tab.block"));
@@ -166,6 +167,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BlockRibbonTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		NavigationTestHelpers::Fixture ids;
@@ -211,6 +213,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BlockRibbonTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		NavigationTestHelpers::Fixture ids;
@@ -238,6 +241,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace BlockRibbonTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir folder;
 		TEST_ASSERT(folder.isValid());

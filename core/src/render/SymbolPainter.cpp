@@ -1,13 +1,20 @@
 // @file SymbolPainter.cpp
 // @brief Draws symbols with their animation values, and upright texts in the schematic font; builds the symbol of a
-// block from its appearance and decodes its image.
+// block from its appearance; decodes resource images once per content; lays out labels (T-109).
 #include "SymbolPainter.h"
 #include "model/Keys.h"
+#include "render/SheetRenderer.h"
+#include <QBrush>
+#include <QFontMetricsF>
+#include <QGuiApplication>
+#include <QHash>
 #include <QPainterPath>
 #include <QSvgRenderer>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <mutex>
+#include <optional>
 
 namespace CircuitSimulator
 {
@@ -73,19 +80,19 @@ namespace CircuitSimulator
 				return !flag || *flag;
 			}
 
-			QColor colourOf(const Theme& theme, const SymbolValue& value)
+			QColor colourOf(const SymbolContext& context, const SymbolValue& value)
 			{
 				const QString* token = std::get_if<QString>(&value);
-				return token ? theme.token(*token) : QColor();
+				return token ? tokenColour(context, *token) : QColor();
 			}
 
 			// The colour of a token value on its way from `previous`; "none" fades as the other colour, transparent.
-			QColor blend(const Theme& theme, const AnimatedValue& value)
+			QColor blend(const SymbolContext& context, const AnimatedValue& value)
 			{
-				QColor to = colourOf(theme, value.value);
+				QColor to = colourOf(context, value.value);
 				if (value.mix >= 1.0)
 					return to;
-				QColor from = colourOf(theme, value.previous);
+				QColor from = colourOf(context, value.previous);
 				if (!from.isValid() && !to.isValid())
 					return QColor();
 				if (!from.isValid())
@@ -149,6 +156,7 @@ namespace CircuitSimulator
 				}
 				case SymbolShape::Type::Text:
 				case SymbolShape::Type::Group:
+				case SymbolShape::Type::Image:
 				case SymbolShape::Type::Unknown:
 					break;
 				}
@@ -193,6 +201,7 @@ namespace CircuitSimulator
 					double rotation = 0.0;
 					QPointF scale(1, 1);
 					double dashOffset = 0.0;
+					double glow = 0.0;
 					std::optional<QColor> stroke;
 					std::optional<QColor> fill;
 					const bool group = shape.type == SymbolShape::Type::Group;
@@ -224,6 +233,9 @@ namespace CircuitSimulator
 						case SymbolRule::Target::DashOffset:
 							dashOffset = numberOf(value->value, 0.0);
 							break;
+						case SymbolRule::Target::Glow:
+							glow = std::clamp(numberOf(value->value, 0.0), 0.0, 1.0);
+							break;
 						case SymbolRule::Target::Stroke:
 						case SymbolRule::Target::Fill:
 						{
@@ -231,7 +243,7 @@ namespace CircuitSimulator
 							const QString* token = std::get_if<QString>(&value->value);
 							if (group && value->mix >= 1.0 && token && token->isEmpty())
 								break;
-							(rule.target == SymbolRule::Target::Stroke ? stroke : fill) = blend(m_theme, *value);
+							(rule.target == SymbolRule::Target::Stroke ? stroke : fill) = blend(m_context, *value);
 							break;
 						}
 						}
@@ -266,17 +278,51 @@ namespace CircuitSimulator
 					}
 					else
 					{
-						const QColor strokeColour = stroke ? *stroke : inherited.stroke ? *inherited.stroke : m_theme.token(shape.stroke);
-						const QColor fillColour = fill ? *fill : inherited.fill ? *inherited.fill : m_theme.token(shape.fill);
+						const QColor strokeColour = stroke ? *stroke : inherited.stroke ? *inherited.stroke : tokenColour(m_context, shape.stroke);
+						const QColor fillColour = fill ? *fill : inherited.fill ? *inherited.fill : tokenColour(m_context, shape.fill);
 						if (shape.type == SymbolShape::Type::Text)
-							drawText(shape, mapped, strokeColour);
+						{
+							if (m_context.texts)
+								drawText(shape, mapped, strokeColour);
+						}
+						else if (shape.type == SymbolShape::Type::Image)
+							drawImage(shape, mapped);
 						else
+						{
+							if (glow > 0.0)
+								drawGlow(shape, mapped, glow);
 							drawOutline(shape, mapped, strokeColour, fillColour, dashOffset, !stroke && !inherited.stroke);
+						}
 					}
 					m_painter.setOpacity(previousOpacity);
 				}
 
 			private:
+				// A soft halo around a circle (T-163): a radial gradient from the circle's edge out to kGlowReach times
+				// its radius in the part colour, `strength` (0..1) scaling its opacity. Other shapes get none.
+				void drawGlow(const SymbolShape& shape, const QTransform& transform, double strength)
+				{
+					if (shape.type != SymbolShape::Type::Circle || shape.radius <= 0.0)
+						return;
+					const QPointF centre = transform.map(shape.position);
+					const double radius = QLineF(centre, transform.map(shape.position + QPointF(shape.radius, 0.0))).length();
+					const double reach = radius * kGlowReach;
+					QColor colour = m_context.partColour.isValid() ? m_context.partColour : m_theme.lamp;
+					QRadialGradient gradient(centre, reach);
+					const double edge = radius / reach;
+					colour.setAlphaF(float(0.75 * strength));
+					gradient.setColorAt(0.0, colour);
+					gradient.setColorAt(edge, colour);
+					colour.setAlphaF(float(0.3 * strength));
+					gradient.setColorAt(edge + (1.0 - edge) * 0.35, colour);
+					colour.setAlphaF(0.0f);
+					gradient.setColorAt(1.0, colour);
+					m_painter.setPen(Qt::NoPen);
+					m_painter.setBrush(gradient);
+					m_painter.drawEllipse(centre, reach, reach);
+					m_painter.setBrush(Qt::NoBrush);
+				}
+
 				void drawOutline(const SymbolShape& shape, const QTransform& transform, const QColor& strokeColour, const QColor& fillColour,
 								 double dashOffset, bool mayConduct)
 				{
@@ -339,17 +385,40 @@ namespace CircuitSimulator
 					TextAnchor anchor = orientAnchor(shape.anchor, m_context.quarterTurns, m_context.mirrored);
 					if (shape.angle != 0.0)
 					{
-						angle = std::fmod((m_context.mirrored ? -shape.angle : shape.angle) + 90.0 * m_context.quarterTurns, 360.0);
-						if (angle < 0)
-							angle += 360.0;
-						if (angle > 90.0 && angle <= 270.0)
-							angle -= 180.0;
-						else if (angle > 270.0)
-							angle -= 360.0;
+						angle = uprightAngle((m_context.mirrored ? -shape.angle : shape.angle) + 90.0 * m_context.quarterTurns);
 						anchor = shape.anchor;
 					}
 					drawUprightText(m_painter, *m_context.fonts, m_context.base, at, shape.text, anchor,
 									shape.size > 0 ? shape.size : kShapeTextSize, shape.bold ? QFont::Bold : QFont::Normal, colour, angle);
+				}
+
+				// The resource fitted into the corners; a dashed `warn` box with diagonals when it is missing or broken.
+				void drawImage(const SymbolShape& shape, const QTransform& transform)
+				{
+					if (shape.points.size() < 2)
+						return;
+					const QRectF area = transform.map(QPolygonF({ shape.points[0], shape.points[1] })).boundingRect();
+					const Resource* resource = nullptr;
+					if (m_context.resources)
+						for (const Resource& candidate : *m_context.resources)
+							if (candidate.id == shape.resource)
+							{
+								resource = &candidate;
+								break;
+							}
+					const QImage image = resource ? resourceImage(*resource) : QImage();
+					if (!image.isNull())
+					{
+						drawImageFitted(m_painter, image, area);
+						return;
+					}
+					QPen pen = linePen(m_theme.warn, kPixel);
+					pen.setStyle(Qt::DashLine);
+					m_painter.setPen(pen);
+					m_painter.setBrush(Qt::NoBrush);
+					m_painter.drawRect(area);
+					m_painter.drawLine(area.topLeft(), area.bottomRight());
+					m_painter.drawLine(area.topRight(), area.bottomLeft());
 				}
 
 				QPainter& m_painter;
@@ -358,6 +427,39 @@ namespace CircuitSimulator
 				std::vector<std::pair<QPointF, Stroke>> m_live;	// the pins, then the ends of every line coloured so far
 				std::size_t m_rule = 0;
 			};
+		}
+
+		QColor tokenColour(const SymbolContext& context, const QString& token)
+		{
+			if (token == QLatin1String(kTintToken) || token == QLatin1String(kTintLitToken))
+			{
+				// The colour laid over the paper (the "fill" token) at the tint's strength, as an opaque colour: it looks
+				// like a semi-transparent fill but paints the same into a cached layer as directly.
+				const QColor colour = context.partColour.isValid() ? context.partColour : context.theme->lamp;
+				const QColor paper = context.theme->token(QStringLiteral("fill"));
+				const double alpha = token == QLatin1String(kTintToken) ? kTintAlpha : kTintLitAlpha;
+				const auto mix = [alpha](int under, int over) { return int(std::lround(under + (over - under) * alpha)); };
+				return paper.isValid() ? QColor(mix(paper.red(), colour.red()), mix(paper.green(), colour.green()), mix(paper.blue(), colour.blue())) : colour;
+			}
+			return context.theme->token(token);
+		}
+
+		QColor partColour(const Definition* definition, const Instance* instance)
+		{
+			if (!definition)
+				return QColor();
+			for (const ParameterDecl& parameter : definition->parameters)
+			{
+				if (parameter.format != kColourFormat)
+					continue;
+				const ParameterValue* value = &parameter.defaultValue;
+				if (instance)
+					if (const auto own = instance->parameters.find(parameter.key); own != instance->parameters.end())
+						value = &own->second;
+				const QString* text = std::get_if<QString>(value);
+				return text && isColourValue(*text) ? QColor(*text) : QColor();
+			}
+			return QColor();
 		}
 
 		QPen linePen(const QColor& colour, double width)
@@ -426,6 +528,160 @@ namespace CircuitSimulator
 			painter.setBrush(Qt::NoBrush);
 		}
 
+		void drawShape(QPainter& painter, const SymbolShape& shape, const SymbolContext& context)
+		{
+			SymbolDrawer drawer(painter, context);
+			drawer.draw(shape, QTransform(), Inherited());
+			painter.setBrush(Qt::NoBrush);
+		}
+
+		QPainterPath shapeOutline(const SymbolShape& shape)
+		{
+			return outline(shape);
+		}
+
+		double uprightAngle(double angle)
+		{
+			double upright = std::fmod(angle, 360.0);
+			if (upright < 0)
+				upright += 360.0;
+			if (upright > 90.0 && upright <= 270.0)
+				upright -= 180.0;
+			else if (upright > 270.0)
+				upright -= 360.0;
+			return upright;
+		}
+
+		QRectF uprightTextBox(const QPointF& at, const QString& text, TextAnchor anchor, double size, QFont::Weight weight, double angle)
+		{
+			// Measured in the pixels drawUprightText lays the text out in; kept per text, size and weight (labels are
+			// measured every frame).
+			const int pixels = std::max(1, int(std::lround(size / kPixel)));
+			QSizeF extent;
+			if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
+			{
+				static std::mutex mutex;
+				static std::map<QString, QSizeF> measured;
+				constexpr std::size_t kMeasuredSize = 4096;
+				const QString key = QString::number(pixels) + QLatin1Char('/') + QString::number(int(weight)) + QLatin1Char('/') + text;
+				const std::lock_guard<std::mutex> lock(mutex);
+				const auto found = measured.find(key);
+				if (found != measured.end())
+					extent = found->second;
+				else
+				{
+					QFont font(Theme::fontFamily());
+					font.setPixelSize(pixels);
+					font.setWeight(weight);
+					const QFontMetricsF metrics(font);
+					extent = QSizeF(metrics.horizontalAdvance(text) * kPixel, metrics.height() * kPixel);
+					if (measured.size() >= kMeasuredSize)
+						measured.clear();
+					measured.emplace(key, extent);
+				}
+			}
+			else
+				extent = QSizeF(0.6 * size * double(text.size()), 1.2 * size);
+			const QPoint v = anchorVector(anchor);
+			const double w = extent.width();
+			const double h = extent.height();
+			const QRectF box(v.x() < 0 ? 0.0 : v.x() > 0 ? -w : -w / 2, v.y() < 0 ? 0.0 : v.y() > 0 ? -h : -h / 2, w, h);
+			QTransform transform;
+			transform.translate(at.x(), at.y());
+			transform.rotate(angle);
+			return transform.mapRect(box);
+		}
+
+		namespace
+		{
+			// Label geometry, grid units.
+			constexpr double kLabelPad = 0.2;		// the text from the ends of a net label's line and a flag's body
+			constexpr double kNetLift = 0.1;		// a net label's text above its line
+			constexpr double kFlagHalf = 0.45;		// half the height of a page reference's flag
+			constexpr double kFlagTip = 0.45;		// the length of its tip
+			constexpr double kArrowLength = 0.4;	// the arrow tip from a page reference's point to its flag (I-017)
+			constexpr double kArrowHalf = 0.2;		// half its base
+			constexpr double kStub = 0.6;			// a potential's stub
+			constexpr double kBarHalf = 0.5;		// half its bar
+			constexpr double kUnknownHalf = 0.4;	// half the square of a label of an unknown kind
+		}
+
+		LabelLook labelLook(const Label& label)
+		{
+			static const QPointF kDirections[4] = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } };
+			const int turns = ((label.rotation / 90) % 4 + 4) % 4;
+			const QPointF p(label.position);
+			const QPointF d = kDirections[turns];			// where the text goes
+			const QPointF across(-d.y(), d.x());
+			const bool vertical = turns % 2 == 1;
+			const QPointF reading = vertical ? QPointF(0, 1) : QPointF(1, 0);	// the text's direction on the sheet
+			const QPointF up = vertical ? QPointF(1, 0) : QPointF(0, -1);		// the text's top
+
+			LabelLook look;
+			look.angle = vertical ? 90.0 : 0.0;
+			look.text = label.kind == Label::Kind::Unknown ? QStringLiteral("?") : label.name;
+			const double width = uprightTextBox(QPointF(), look.text, TextAnchor::Left, kLabelTextSize, kLabelWeight).width();
+			switch (label.kind)
+			{
+			case Label::Kind::Net:
+			{
+				const double length = width + 2 * kLabelPad;
+				look.line << p << p + d * length;
+				look.textAt = p + d * (length / 2) + up * kNetLift;
+				look.anchor = TextAnchor::Bottom;
+				break;
+			}
+			case Label::Kind::PageReference:
+			{
+				// The arrow tip from the point (the wire end) into the flag, the flag beyond it. The name stays level (I-017):
+				// a vertical flag is as wide as the name and as long as its line height.
+				look.arrow << p + across * kArrowHalf << p + d * kArrowLength << p - across * kArrowHalf;
+				const QPointF base = p + d * kArrowLength;
+				double body = width + 2 * kLabelPad;
+				double half = kFlagHalf;
+				if (vertical)
+				{
+					const double height = uprightTextBox(QPointF(), look.text, TextAnchor::Left, kLabelTextSize, kLabelWeight).height();
+					body = height + kLabelPad;
+					half = std::max(kFlagHalf, width / 2 + kLabelPad);
+					look.angle = 0.0;
+				}
+				look.line << base + across * half << base + d * body + across * half << base + d * (body + kFlagTip) << base + d * body - across * half
+						  << base - across * half;
+				look.closed = true;
+				look.textAt = base + d * (body / 2);
+				look.anchor = TextAnchor::Center;
+				break;
+			}
+			case Label::Kind::Potential:
+				look.line << p << p + d * kStub;
+				look.bar = QLineF(p + d * kStub + across * kBarHalf, p + d * kStub - across * kBarHalf);
+				look.textAt = p + d * (kStub + kLabelPad);
+				look.anchor = QPointF::dotProduct(d, reading) > 0 ? TextAnchor::Left : TextAnchor::Right;
+				break;
+			case Label::Kind::Unknown:
+				look.line << p + QPointF(-kUnknownHalf, -kUnknownHalf) << p + QPointF(kUnknownHalf, -kUnknownHalf) << p + QPointF(kUnknownHalf, kUnknownHalf)
+						  << p + QPointF(-kUnknownHalf, kUnknownHalf);
+				look.closed = true;
+				look.textAt = p;
+				look.anchor = TextAnchor::Center;
+				look.angle = 0.0;
+				break;
+			}
+			look.bounds = look.line.boundingRect() | QRectF(p, QSizeF(0.001, 0.001));	// a QRectF without size unites as nothing
+			if (!look.arrow.isEmpty())
+				look.bounds |= look.arrow.boundingRect();
+			if (!look.bar.isNull())
+				look.bounds |= QRectF(look.bar.p1(), look.bar.p2()).normalized().adjusted(-0.001, -0.001, 0.001, 0.001);
+			look.bounds |= uprightTextBox(look.textAt, look.text, look.anchor, kLabelTextSize, kLabelWeight, look.angle);
+			return look;
+		}
+
+		double labelReach(const Label& label)
+		{
+			return 2.0 + kStub + kFlagTip + kArrowLength + kLabelTextSize * double(label.name.size());
+		}
+
 		QPointF leadEnd(const Symbol& symbol, const QPointF& pin)
 		{
 			for (const SymbolShape& shape : symbol.shapes)
@@ -489,9 +745,14 @@ namespace CircuitSimulator
 				return topPins ? kNameInset + kTerminalSize + 0.15 : kNameInset;
 			}
 
+			bool isSvg(const Resource& resource)
+			{
+				return resource.type.contains(QLatin1String("svg")) || resource.id.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive);
+			}
+
 			QImage decoded(const Resource& resource)
 			{
-				if (resource.type.contains(QLatin1String("svg")) || resource.id.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive))
+				if (isSvg(resource))
 				{
 					QSvgRenderer svg(resource.data);
 					if (!svg.isValid() || svg.defaultSize().isEmpty())
@@ -505,6 +766,55 @@ namespace CircuitSimulator
 					return image;
 				}
 				return QImage::fromData(resource.data);
+			}
+		}
+
+		namespace
+		{
+			// The height of a block title's centre (I-030): the middle of the body when the title clears the names of
+			// the pins there, else the height nearest to the middle where it clears the names of the left and right pins
+			// and stays between the names along the top and bottom edges; the middle when there is none.
+			double titleCentre(const std::vector<PinDecl>& pins, double w, double h, const QString& title)
+			{
+				constexpr double kGap = 0.05;	// the title clear of the names, not touching them
+				const double half = uprightTextBox(QPointF(), title, TextAnchor::Center, kLabelSize, QFont::Bold).height() / 2 + kGap;
+				std::vector<std::pair<double, double>> blocked;	// open ranges of centres where the title meets a side name
+				double top = 0;
+				double bottom = 0;
+				for (const PinDecl& pin : pins)
+				{
+					if (pin.name.isEmpty())
+						continue;
+					const double name = uprightTextBox(QPointF(), pin.name, TextAnchor::Center, kTerminalSize, QFont::Normal).height();
+					const double y = pin.position.y();
+					if (pin.position.x() < 0 || pin.position.x() > w)
+						blocked.push_back({ y - name / 2 - half, y + name / 2 + half });
+					else if (pin.position.y() < 0)
+						top = std::max(top, kNameInset + name);
+					else
+						bottom = std::max(bottom, kNameInset + name);
+				}
+				const double low = top + half;
+				const double high = h - bottom - half;
+				std::vector<double> candidates{ h / 2 };
+				for (const auto& [from, to] : blocked)
+				{
+					candidates.push_back(from);
+					candidates.push_back(to);
+				}
+				candidates.push_back(low);
+				candidates.push_back(high);
+				std::optional<double> best;
+				for (const double y : candidates)
+				{
+					if (y < low - 1e-9 || y > high + 1e-9)
+						continue;
+					if (std::any_of(blocked.begin(), blocked.end(), [y](const auto& range) { return y > range.first + 1e-9 && y < range.second - 1e-9; }))
+						continue;
+					if (!best || std::abs(y - h / 2) < std::abs(*best - h / 2) - 1e-9)
+						best = y;
+				}
+				return best.value_or(h / 2);
 			}
 		}
 
@@ -564,7 +874,7 @@ namespace CircuitSimulator
 			if (title.isEmpty())
 				title = localized(block.name, language);
 			if (block.appearance.image.isEmpty())
-				symbol.shapes.push_back(textShape(title, QPointF(w / 2, h / 2), TextAnchor::Center, kLabelSize, true));
+				symbol.shapes.push_back(textShape(title, QPointF(w / 2, titleCentre(pins, w, h, title)), TextAnchor::Center, kLabelSize, true));
 			else
 				symbol.shapes.push_back(textShape(title, QPointF(w / 2, titleTop(topPins)), TextAnchor::Top, kLabelSize, true));
 
@@ -642,34 +952,9 @@ namespace CircuitSimulator
 				return QImage();
 			const auto found = std::find_if(block.resources.begin(), block.resources.end(),
 											[&block](const Resource& resource) { return resource.id == block.appearance.image; });
-			if (found == block.resources.end() || found->data.isEmpty())
+			if (found == block.resources.end())
 				return QImage();
-
-			// The cache holds a copy of each decoded data, so a shared buffer it holds is never freed or written
-			// while cached: the same address and size means the same bytes.
-			struct Entry
-			{
-				QByteArray data;
-				QString type;
-				QImage image;
-			};
-			constexpr std::size_t kCacheSize = 16;
-			static std::mutex mutex;
-			static std::vector<Entry> cache;	// most recently used first
-			const std::lock_guard<std::mutex> lock(mutex);
-			const auto hit = std::find_if(cache.begin(), cache.end(), [&found](const Entry& entry) {
-				return entry.type == found->type && entry.data.size() == found->data.size()
-					&& (entry.data.constData() == found->data.constData() || entry.data == found->data);
-			});
-			if (hit != cache.end())
-			{
-				std::rotate(cache.begin(), hit, hit + 1);
-				return cache.front().image;
-			}
-			cache.insert(cache.begin(), Entry{ found->data, found->type, decoded(*found) });
-			if (cache.size() > kCacheSize)
-				cache.pop_back();
-			return cache.front().image;
+			return resourceImage(*found);
 		}
 
 		void drawImageFitted(QPainter& painter, const QImage& image, const QRectF& area)
@@ -683,5 +968,54 @@ namespace CircuitSimulator
 			painter.drawImage(target, image);
 			painter.restore();
 		}
+	}
+
+	namespace
+	{
+		std::atomic<std::size_t> g_decodedImages{ 0 };
+	}
+
+	QImage resourceImage(const Resource& resource)
+	{
+		if (resource.data.isEmpty())
+			return QImage();
+		// The cache holds a copy of each decoded data, so a shared buffer it holds is never freed or written while
+		// cached: the same address and size means the same bytes, without hashing. Another buffer is looked up by its
+		// hash and compared byte for byte (an undo or a paste can copy the bytes).
+		struct Entry
+		{
+			QByteArray data;
+			size_t hash = 0;
+			bool svg = false;
+			QImage image;
+		};
+		constexpr std::size_t kCacheSize = 32;
+		static std::mutex mutex;
+		static std::vector<Entry> cache;	// most recently used first
+		const bool svg = Painting::isSvg(resource);
+		const std::lock_guard<std::mutex> lock(mutex);
+		auto hit = std::find_if(cache.begin(), cache.end(), [&](const Entry& entry) {
+			return entry.svg == svg && entry.data.size() == resource.data.size() && entry.data.constData() == resource.data.constData();
+		});
+		const size_t hash = hit == cache.end() ? qHash(resource.data) : hit->hash;
+		if (hit == cache.end())
+			hit = std::find_if(cache.begin(), cache.end(), [&](const Entry& entry) {
+				return entry.svg == svg && entry.hash == hash && entry.data.size() == resource.data.size() && entry.data == resource.data;
+			});
+		if (hit != cache.end())
+		{
+			std::rotate(cache.begin(), hit, hit + 1);
+			return cache.front().image;
+		}
+		++g_decodedImages;
+		cache.insert(cache.begin(), Entry{ resource.data, hash, svg, Painting::decoded(resource) });
+		if (cache.size() > kCacheSize)
+			cache.pop_back();
+		return cache.front().image;
+	}
+
+	std::size_t decodedImageCount()
+	{
+		return g_decodedImages.load();
 	}
 }

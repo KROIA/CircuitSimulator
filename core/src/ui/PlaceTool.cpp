@@ -3,6 +3,7 @@
 // Insert tab.
 #include "ui/PlaceTool.h"
 #include "ui/AppSettingsStore.h"
+#include "model/SheetFormat.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
@@ -57,19 +58,41 @@ namespace CircuitSimulator
 			{ "2a000b75-15d1-56ee-8396-ded8e8cd261c", "3" },	// Pushbutton NC
 			{ "bdd1aa7c-137c-518e-b17d-21b73daf42ed", "4" },	// Switch NO
 			{ "88e1b01f-f84b-5280-be7b-db0183fbe504", "5" },	// Switch NC
+			{ "744f9c94-0195-500c-871c-a737d388f030", "" },		// Position switch NO (T-164)
+			{ "42e64d71-cce3-576c-a720-0a6bfb926aab", "" },		// Position switch NC
+			{ "ff3631ee-30de-5134-9231-ba7f2c95f8e0", "" },		// Selector switch 0-I-II
 			{ "fc8faa10-c7b8-58e7-84ba-8a8474c8dec3", "Q" },	// Main switch 3-pole
 			{ "1410d0ad-08bc-54da-8118-09f866f5b249", "6" },	// Contactor / relay coil
+			{ "b15eef73-2555-50d4-baba-d04c7acce62d", "K" },	// Main contacts 3-pole
 			{ "0851a98f-c79d-5ff2-881b-035d11a1f750", "7" },	// Aux contact NO
 			{ "f318a0dd-2d56-5007-ae2b-c5bc2a3a8a3c", "8" },	// Aux contact NC
-			{ "b15eef73-2555-50d4-baba-d04c7acce62d", "K" },	// Main contacts 3-pole
 			{ "f415e688-4179-578d-88d0-9e22a1376eae", "9" },	// Timer on-delay
 			{ "7e1600ed-9992-55f5-90c0-1c4b8afb030c", "0" },	// Timer off-delay
 			{ "76be6b17-8096-53d4-bd53-6a2a5777b27a", "L" },	// Lamp
-			{ "bec06456-8384-5d27-a455-ed51c254350a", "M" },	// Motor DC / 1~
+			{ "91c0ba4d-c637-5a98-bcc5-fb1a9ce108f7", "" },		// Horn / buzzer (T-164)
+			{ "bec06456-8384-5d27-a455-ed51c254350a", "A" },	// Motor DC / 1~ (A for "Antrieb": M moves the selection, T-137)
 			{ "e5cfa0ec-cd41-5d40-a2e9-9b1d889a97eb", "" },		// Motor 3~ (U V W)
 			{ "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e", "D" },	// Motor 3~ Y/Delta (6 terminals)
+			{ "57a968b8-7f6a-5fc8-873a-39d329807a17", "" },		// Terminal (T-164)
+			{ "acd6f143-29cd-57b3-8d41-555ee742058c", "" },		// Socket outlet 1/N/PE
 		};
-		const char* const kCategoryOrder[] = { "sources", "transformers", "manualControls", "contactorsTimers", "loads" };
+		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
+		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
+		struct CategoryName
+		{
+			const char* key;
+			const char* name;
+			const char* german;
+		};
+		const CategoryName kCategories[] = {
+			{ "sources", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Sources"), "Quellen" },
+			{ "manualControls", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Switches and pushbuttons"), "Schalter und Taster" },
+			{ "contactorsTimers", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Contactors and relays"), "Schütze und Relais" },
+			{ "loads", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Loads"), "Verbraucher" },
+			{ "transformers", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Transformers"), "Transformatoren" },
+			{ "terminals", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Terminals and sockets"), "Klemmen und Steckdosen" },
+			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
+		};
 
 		int rankOf(const QUuid& id)
 		{
@@ -80,9 +103,14 @@ namespace CircuitSimulator
 
 		int categoryRankOf(const QString& category)
 		{
-			const auto found = std::find_if(std::begin(kCategoryOrder), std::end(kCategoryOrder),
-											[&category](const char* key) { return category == QLatin1String(key); });
-			return int(found - std::begin(kCategoryOrder));
+			const auto found = std::find_if(std::begin(kCategories), std::end(kCategories),
+											[&category](const CategoryName& known) { return category == QLatin1String(known.key); });
+			return int(found - std::begin(kCategories));
+		}
+
+		QString translatedName(const char* name, const QString& language)
+		{
+			return language == QLatin1String("en") ? QString::fromLatin1(name) : QCoreApplication::translate("CircuitSimulator::PlaceTool", name);
 		}
 	}
 
@@ -145,7 +173,26 @@ namespace CircuitSimulator
 		const QPoint mouse = view.mapFromGlobal(QCursor::pos());
 		m_visible = view.rect().contains(mouse);
 		if (m_visible)
-			m_position = rounded(view.toGrid(mouse));
+			moveGhost(view, rounded(view.toGrid(mouse)));
+	}
+
+	bool PlaceTool::moveGhost(const SheetView& view, const QPoint& position)
+	{
+		bool outside = false;
+		const Definition* block = m_ghost.definition(m_ghostBlock);
+		const Sheet* sheet = block ? block->sheet(m_ghostSheet) : nullptr;
+		if (sheet && view.project())
+			if (const std::optional<QRectF> area = drawingArea(*view.project(), view.block(), view.sheet()))
+			{
+				std::vector<QPointF> points = framePoints(m_ghost, *sheet, m_ghostInstance);
+				for (QPointF& point : points)
+					point += QPointF(position);
+				outside = overshoot(*area, points) > 0;
+			}
+		const bool changed = position != m_position || outside != m_outside;
+		m_position = position;
+		m_outside = outside;
+		return changed;
 	}
 
 	void PlaceTool::deactivate(SheetView& view)
@@ -174,7 +221,7 @@ namespace CircuitSimulator
 		if (event->button() != Qt::LeftButton)
 			return false;
 		event->accept();
-		m_position = rounded(view.toGrid(event->position()));
+		moveGhost(view, rounded(view.toGrid(event->position())));
 		m_visible = true;
 		const CommandResult result = m_hub.run(QStringLiteral("edit.place"), { { "definition", m_definition.toString(QUuid::WithoutBraces) },
 																			   { "x", m_position.x() },
@@ -190,11 +237,12 @@ namespace CircuitSimulator
 	{
 		if (!active())
 			return false;
-		const QPoint position = rounded(view.toGrid(event->position()));
-		if (position != m_position || !m_visible)
+		const bool wasOutside = m_outside;
+		if (moveGhost(view, rounded(view.toGrid(event->position()))) || !m_visible)
 		{
-			m_position = position;
 			m_visible = true;
+			if (m_outside != wasOutside)
+				view.toolStateChanged();	// the hint tells that a click here is refused
 			view.update();
 		}
 		event->accept();
@@ -236,6 +284,7 @@ namespace CircuitSimulator
 		m_rotation = (m_rotation + 90) % 360;
 		if (const Definition* definition = m_ghost.definition(m_definition))
 			buildGhost(Definition(*definition));
+		moveGhost(view, m_position);	// the turned ghost may reach outside the frame
 		view.toolStateChanged();
 		view.update();
 		return true;
@@ -270,6 +319,8 @@ namespace CircuitSimulator
 
 	QString PlaceTool::statusHint() const
 	{
+		if (m_visible && m_outside)
+			return QCoreApplication::translate("CircuitSimulator::PlaceTool", "Outside the frame: %1 cannot be placed here. Move into the drawing area; R rotates, Esc stops").arg(m_name);
 		return QCoreApplication::translate("CircuitSimulator::PlaceTool", "Placing %1 (turned %2 degrees): click to place, R to rotate, Esc to stop").arg(m_name).arg(m_rotation);
 	}
 
@@ -289,7 +340,7 @@ namespace CircuitSimulator
 	{
 		std::vector<const Definition*> parts;
 		for (const auto& entry : project.definitions())
-			if (entry.second.kind() == Definition::Kind::Part)
+			if (entry.second.kind() == Definition::Kind::Part && entry.second.variantOf.isNull())
 				parts.push_back(&entry.second);
 		const QString shown = uiLanguage();
 		std::stable_sort(parts.begin(), parts.end(), [&shown](const Definition* a, const Definition* b) {
@@ -297,6 +348,20 @@ namespace CircuitSimulator
 				   < std::make_tuple(categoryRankOf(b->category), b->category, rankOf(b->id()), localized(b->name, shown));
 		});
 		return parts;
+	}
+
+	QString PlaceTool::categoryName(const Definition& part, const QString& language)
+	{
+		const QString key = part.kind() == Definition::Kind::Block ? QStringLiteral("blocks") : part.category;
+		const int rank = categoryRankOf(key);
+		if (rank < int(std::size(kCategories)))
+			return language == QLatin1String("de") ? QString::fromUtf8(kCategories[rank].german) : translatedName(kCategories[rank].name, language);
+		const QString name = localized(part.categoryName, language);
+		if (!name.isEmpty())
+			return name;
+		if (!part.category.isEmpty())
+			return part.category;
+		return translatedName(QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Other"), language);
 	}
 
 	QIcon PlaceTool::partIcon(const Definition& part, Theme::Kind theme, int pixels, const Project* source)
@@ -331,14 +396,14 @@ namespace CircuitSimulator
 		for (const Definition* part : parts)
 		{
 			const QString id = part->id().toString(QUuid::WithoutBraces);
-			QAction* action = new QAction(partIcon(*part, theme), localized(part->name, shown), parent);
+			QAction* action = new QAction(partIcon(*part, theme), mnemonicSafe(localized(part->name, shown)), parent);
 			action->setObjectName(QStringLiteral("tool.place.") + id);
 			action->setShortcut(settings.partShortcut(part->id()));
 			QObject::connect(&settings, &AppSettingsStore::partShortcutChanged, action, [action, partId = part->id()](const QUuid& changed, const QKeySequence& sequence) {
 				if (changed == partId)
 					action->setShortcut(sequence);
 			});
-			action->setToolTip(QCoreApplication::translate("CircuitSimulator::PlaceTool", "Place: %1").arg(action->text()));
+			action->setToolTip(QCoreApplication::translate("CircuitSimulator::PlaceTool", "Place: %1").arg(localized(part->name, shown)));
 			action->setStatusTip(action->toolTip());
 			QObject::connect(action, &QAction::triggered, &hub, [&hub, id]() { hub.run(QStringLiteral("tool.place"), { { "definition", id } }); });
 			if (place)
@@ -346,7 +411,7 @@ namespace CircuitSimulator
 				action->setEnabled(place->isEnabled());
 				QObject::connect(place, &QAction::changed, action, [action, place]() { action->setEnabled(place->isEnabled()); });
 			}
-			actions.push_back({ localized(part->categoryName, shown), action });
+			actions.push_back({ categoryName(*part, shown), action });
 		}
 		return actions;
 	}

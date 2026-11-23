@@ -199,7 +199,7 @@ private:
 		const Id sheet = block->sheets().front().id();
 		const Id coil = instanceAt(*block, sheet, { 8, 17 });		// K1
 		const Id s2 = instanceAt(*block, sheet, { 8, 12 });
-		const Id topRail = wireBetween(*block, sheet, { 2, 4 }, { 30, 4 });
+		const Id topRail = wireBetween(*block, sheet, { 8, 4 }, { 18, 4 });	// the rail's segment between its junctions at x 8 and 18 (T-129)
 		const Id coilLead = wireBetween(*block, sheet, { 8, 14 }, { 8, 15 });
 		TEST_ASSERT(coil != 0 && s2 != 0 && topRail != 0 && coilLead != 0);
 

@@ -1,6 +1,8 @@
 // @file Runtime.cpp
 // @brief Simulation step (03 section 4), stimuli, electrical engine (section 3), runtime diagnostics (section 7), frames.
 #include "simulation/Behaviour.h"
+#include <Eigen/SparseCholesky>
+#include <Eigen/SparseCore>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -58,13 +60,21 @@ namespace CircuitSimulator
 	// All mutable state of a Simulation (03 section 1: no globals, a snapshot is a copy of this).
 	struct SimulationState
 	{
-		// What one element of the last rebuild connects; elements are numbered like in the solver.
+		// One element of the last rebuild: the wire segments (in RuntimeModel::segments order), then what the parts
+		// stamped. Ideal connections (wire segments, closed contacts) are no solver elements: they join their nodes
+		// into one solver node, and their currents are derived after the solve (deriveConnectionCurrents()).
 		struct ElementInfo
 		{
+			enum class Kind { Connection, Resistance, VoltageSource, Transformer, Tie };
+
+			Kind kind = Kind::Connection;
 			int component = -1;					// -1: wire segment
 			std::array<int, 4> pins = { -1, -1, -1, -1 };	// pin index at a, b, secondaryA, secondaryB; -1 none
-			int a = NetworkSolver::reference;	// solver nodes, for the label spreading
-			int b = NetworkSolver::reference;
+			// Runtime nodes at a, b, secondaryA, secondaryB: RuntimeModel::nodes, then the internal nodes of this
+			// rebuild; NetworkSolver::reference for the reference or none.
+			std::array<int, 4> nodes = { NetworkSolver::reference, NetworkSolver::reference, NetworkSolver::reference, NetworkSolver::reference };
+			double value = 0;					// ohm, DC volt, ratio; a connection: its conductance in the current split
+			NetworkSolver::Complex ac;			// voltage source only
 			double ratio = 0;					// transformer only
 			bool connection = false;			// wire segment or closed contact
 		};
@@ -90,8 +100,11 @@ namespace CircuitSimulator
 		std::shared_ptr<const ElectricalSolution> solution = std::make_shared<ElectricalSolution>();
 		std::vector<ElementInfo> elements;
 		NetworkSolver net;										// kept across rebuilds: same stamps, no new pattern analysis
-		NetworkSolver* solver = nullptr;						// only during a rebuild
-		std::vector<std::pair<int, QString>> labelRequests;		// solver node, label; only during a rebuild
+		std::vector<int> solverOwner;							// per solver element: the element it stands for
+		std::vector<int> wireNet;								// per RuntimeModel node: its net through the wire segments
+		int wireNets = 0;										// solver nodes 0 .. wireNets - 1, fixed for the model
+		int internalNodes = 0;									// of the current rebuild
+		std::vector<std::pair<int, QString>> labelRequests;		// runtime node, label; only during a rebuild
 
 		// Diagnostics.
 		std::map<std::pair<int, QString>, Diagnostic> active;	// (component, code)
@@ -102,7 +115,8 @@ namespace CircuitSimulator
 
 		double now() const { return double(steps) * dt; }
 
-		// Solver node of a terminal of a component (ElectricalNetwork).
+		// Runtime node of a terminal of a component (ElectricalNetwork): a model node, the reference, or an
+		// internal node (numbered after the model nodes).
 		int node(int component, int terminal) const
 		{
 			if (terminal >= 0)
@@ -110,24 +124,209 @@ namespace CircuitSimulator
 			return terminal == ElectricalNetwork::ground ? NetworkSolver::reference : -2 - terminal;
 		}
 
-		int record(int element, int component, std::initializer_list<int> terminals, double ratio = 0, bool connection = false)
+		// Adds an element stamped by `component`; returns its element number.
+		int record(int component, ElementInfo::Kind kind, std::initializer_list<int> terminals, double value = 0,
+				   NetworkSolver::Complex ac = {})
 		{
 			ElementInfo info;
+			info.kind = kind;
 			info.component = component;
-			info.ratio = ratio;
-			info.connection = connection;
-			int k = 0;
+			info.value = value;
+			info.ac = ac;
+			info.ratio = kind == ElementInfo::Kind::Transformer ? value : 0;
+			info.connection = kind == ElementInfo::Kind::Connection;
+			std::size_t k = 0;
 			for (int terminal : terminals)
 			{
-				info.pins[std::size_t(k)] = terminal >= 0 ? terminal : -1;
-				if (k == 0)
-					info.a = node(component, terminal);
-				else if (k == 1)
-					info.b = node(component, terminal);
+				info.pins[k] = terminal >= 0 ? terminal : -1;
+				info.nodes[k] = node(component, terminal);
 				++k;
 			}
 			elements.push_back(info);
-			return element;
+			return int(elements.size()) - 1;
+		}
+
+		// The wire nets: runtime nodes joined by wire segments, numbered in the order of their lowest node. Fixed
+		// for the model.
+		void findWireNets()
+		{
+			std::vector<int> parent(model->nodes.size());
+			std::iota(parent.begin(), parent.end(), 0);
+			auto find = [&parent](int x)
+			{
+				while (parent[std::size_t(x)] != x)
+					x = parent[std::size_t(x)] = parent[std::size_t(parent[std::size_t(x)])];
+				return x;
+			};
+			for (const RuntimeModel::WireSegment& segment : model->segments)
+			{
+				const int a = find(segment.a);
+				const int b = find(segment.b);
+				parent[std::size_t(std::max(a, b))] = std::min(a, b);
+			}
+			wireNet.assign(model->nodes.size(), -1);
+			wireNets = 0;
+			for (std::size_t n = 0; n < model->nodes.size(); ++n)
+			{
+				const int root = find(int(n));
+				wireNet[n] = root == int(n) ? wireNets++ : wireNet[std::size_t(root)];
+			}
+		}
+
+		// Currents of the ideal connections (wire segments, closed contacts), derived from the currents of the solved
+		// elements. Per net, the current the elements draw at each point is spread over the net's connections as the
+		// flow through equal conductances (a drawn wire segment and a contact 1 each; the pieces of a split segment
+		// 1 / share, so in series they make up the drawn segment): the minimum-norm solution of KCL and the split
+		// the former 10 mohm wires gave, without any absolute resistance. Tree nets are peeled leaf by leaf; what
+		// remains (the loops) is a small Laplacian solve. DC and the AC phasor alike.
+		void deriveConnectionCurrents(std::vector<NetworkSolver::Value>& currents, std::size_t nodeCount) const
+		{
+			CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
+			// What has to leave each node through its connections: minus the current into the elements there.
+			std::vector<NetworkSolver::Value> excess(nodeCount);
+			std::vector<int> edges;
+			std::vector<int> degree(nodeCount, 0);
+			for (std::size_t e = 0; e < elements.size(); ++e)
+			{
+				const ElementInfo& info = elements[e];
+				if (info.connection)
+				{
+					currents[e] = {};
+					if (info.nodes[0] >= 0 && info.nodes[1] >= 0 && info.nodes[0] != info.nodes[1])
+					{
+						edges.push_back(int(e));
+						++degree[std::size_t(info.nodes[0])];
+						++degree[std::size_t(info.nodes[1])];
+					}
+					continue;
+				}
+				const double share[] = { 1, -1, -info.ratio, info.ratio };
+				for (std::size_t k = 0; k < info.nodes.size(); ++k)
+				{
+					if (info.nodes[k] < 0)
+						continue;
+					NetworkSolver::Value& out = excess[std::size_t(info.nodes[k])];
+					out.dc -= share[k] * currents[e].dc;
+					out.ac -= share[k] * currents[e].ac;
+				}
+			}
+			if (edges.empty())
+				return;
+
+			// Incidence lists (CSR).
+			std::vector<int> first(nodeCount + 1, 0);
+			for (std::size_t n = 0; n < nodeCount; ++n)
+				first[n + 1] = first[n] + degree[n];
+			std::vector<int> incident(static_cast<std::size_t>(first[nodeCount]));
+			{
+				std::vector<int> fill(first.begin(), first.end() - 1);
+				for (int e : edges)
+					for (std::size_t k = 0; k < 2; ++k)
+						incident[std::size_t(fill[std::size_t(elements[std::size_t(e)].nodes[k])]++)] = e;
+			}
+
+			// Peel the leaves: a node with one connection left sends its excess through it.
+			std::vector<char> done(elements.size(), 0);
+			std::vector<int> leaves;
+			for (std::size_t n = 0; n < nodeCount; ++n)
+				if (degree[n] == 1)
+					leaves.push_back(int(n));
+			while (!leaves.empty())
+			{
+				const int u = leaves.back();
+				leaves.pop_back();
+				if (degree[std::size_t(u)] != 1)
+					continue;
+				int edge = -1;
+				for (int i = first[std::size_t(u)]; i < first[std::size_t(u) + 1] && edge < 0; ++i)
+					if (!done[std::size_t(incident[std::size_t(i)])])
+						edge = incident[std::size_t(i)];
+				const ElementInfo& info = elements[std::size_t(edge)];
+				const bool forward = info.nodes[0] == u;
+				const int v = forward ? info.nodes[1] : info.nodes[0];
+				NetworkSolver::Value& from = excess[std::size_t(u)];
+				const double sign = forward ? 1 : -1;
+				currents[std::size_t(edge)] = { sign * from.dc, sign * from.ac };
+				excess[std::size_t(v)].dc += from.dc;
+				excess[std::size_t(v)].ac += from.ac;
+				from = {};
+				done[std::size_t(edge)] = 1;
+				--degree[std::size_t(u)];
+				if (--degree[std::size_t(v)] == 1)
+					leaves.push_back(v);
+			}
+
+			// The loops left: per connected part, L phi = excess with its root node held at 0; flow = g (phi_a - phi_b).
+			std::vector<int> loopEdges;
+			for (int e : edges)
+				if (!done[std::size_t(e)])
+					loopEdges.push_back(e);
+			if (loopEdges.empty())
+				return;
+			std::vector<int> parent(nodeCount);
+			std::iota(parent.begin(), parent.end(), 0);
+			auto find = [&parent](int x)
+			{
+				while (parent[std::size_t(x)] != x)
+					x = parent[std::size_t(x)] = parent[std::size_t(parent[std::size_t(x)])];
+				return x;
+			};
+			for (int e : loopEdges)
+			{
+				const int a = find(elements[std::size_t(e)].nodes[0]);
+				const int b = find(elements[std::size_t(e)].nodes[1]);
+				parent[std::size_t(std::max(a, b))] = std::min(a, b);
+			}
+			std::vector<int> unknown(nodeCount, -1);	// -1: not in a loop, or held at 0 (the root of its part)
+			int unknowns = 0;
+			for (int e : loopEdges)
+				for (std::size_t k = 0; k < 2; ++k)
+				{
+					const int n = elements[std::size_t(e)].nodes[k];
+					if (unknown[std::size_t(n)] < 0 && find(n) != n)
+						unknown[std::size_t(n)] = unknowns++;
+				}
+			std::vector<Eigen::Triplet<double>> laplacian;
+			for (int e : loopEdges)
+			{
+				const ElementInfo& info = elements[std::size_t(e)];
+				const int a = unknown[std::size_t(info.nodes[0])];
+				const int b = unknown[std::size_t(info.nodes[1])];
+				if (a >= 0)
+					laplacian.emplace_back(a, a, info.value);
+				if (b >= 0)
+					laplacian.emplace_back(b, b, info.value);
+				if (a >= 0 && b >= 0)
+				{
+					laplacian.emplace_back(a, b, -info.value);
+					laplacian.emplace_back(b, a, -info.value);
+				}
+			}
+			Eigen::SparseMatrix<double> matrix(unknowns, unknowns);
+			matrix.setFromTriplets(laplacian.begin(), laplacian.end());
+			Eigen::MatrixXd rhs(unknowns, 3);
+			for (std::size_t n = 0; n < nodeCount; ++n)
+				if (unknown[n] >= 0)
+				{
+					rhs(unknown[n], 0) = excess[n].dc;
+					rhs(unknown[n], 1) = excess[n].ac.real();
+					rhs(unknown[n], 2) = excess[n].ac.imag();
+				}
+			const Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt(matrix);
+			const Eigen::MatrixXd phi = ldlt.solve(rhs);
+			auto at = [&](int node, Eigen::Index column)
+			{
+				const int k = unknown[std::size_t(node)];
+				return k < 0 ? 0.0 : phi(k, column);
+			};
+			for (int e : loopEdges)
+			{
+				const ElementInfo& info = elements[std::size_t(e)];
+				const int a = info.nodes[0];
+				const int b = info.nodes[1];
+				currents[std::size_t(e)].dc = info.value * (at(a, 0) - at(b, 0));
+				currents[std::size_t(e)].ac = info.value * NetworkSolver::Complex(at(a, 1) - at(b, 1), at(a, 2) - at(b, 2));
+			}
 		}
 
 		Diagnostic::Location componentLocation(int component) const
@@ -223,20 +422,17 @@ namespace CircuitSimulator
 			++solves;
 			dirty = false;
 			CS_SIM_PROFILING_NONSCOPED_BLOCK("stamp", CS_COLOR_STAGE_3);
-			net.clear();
-			solver = &net;
 			elements.clear();
 			labelRequests.clear();
-			for (std::size_t n = 0; n < model->nodes.size(); ++n)
-				net.addNode();
+			internalNodes = 0;
 			for (const RuntimeModel::WireSegment& segment : model->segments)
 			{
 				ElementInfo info;
-				info.a = segment.a;
-				info.b = segment.b;
+				info.nodes[0] = segment.a;
+				info.nodes[1] = segment.b;
+				info.value = segment.share > 0 ? 1 / segment.share : 1;
 				info.connection = true;
 				elements.push_back(info);
-				net.addResistance(segment.a, segment.b, ElectricalNetwork::wireResistance * segment.share);
 			}
 			for (std::size_t c = 0; c < electricalParts.size(); ++c)
 			{
@@ -245,17 +441,150 @@ namespace CircuitSimulator
 				ElectricalNetwork stampInto(*this, int(c));
 				electricalParts[c]->stamp(stampInto);
 			}
-			solver = nullptr;
+			const std::size_t modelNodes = model->nodes.size();
+			const std::size_t runtimeNodes = modelNodes + std::size_t(internalNodes);
+
+			// One solver node per net: the wire nets (fixed), joined by the closed contacts to the lowest of them.
+			// The matrix keeps its size when a contact switches (a joined net's node is left unused), so a
+			// switching pattern settles and is not analysed again.
+			std::vector<int> joined(static_cast<std::size_t>(wireNets));
+			std::iota(joined.begin(), joined.end(), 0);
+			auto findNet = [&joined](int x)
+			{
+				while (joined[std::size_t(x)] != x)
+					x = joined[std::size_t(x)] = joined[std::size_t(joined[std::size_t(x)])];
+				return x;
+			};
+			for (const ElementInfo& info : elements)
+				if (info.connection && info.component >= 0 && info.nodes[0] >= 0 && std::size_t(info.nodes[0]) < modelNodes && info.nodes[1] >= 0
+					&& std::size_t(info.nodes[1]) < modelNodes)
+				{
+					const int a = findNet(wireNet[std::size_t(info.nodes[0])]);
+					const int b = findNet(wireNet[std::size_t(info.nodes[1])]);
+					joined[std::size_t(std::max(a, b))] = std::min(a, b);
+				}
+			const int solverNodes = wireNets + internalNodes;
+			auto solverNode = [&](int node)
+			{
+				if (node < 0)
+					return NetworkSolver::reference;
+				return std::size_t(node) < modelNodes ? findNet(wireNet[std::size_t(node)]) : wireNets + node - int(modelNodes);
+			};
+
+			// A voltage source or a transformer secondary in a loop of ideal sources and connections has no finite
+			// solution. Every such source of a connected part that holds a loop (as many sources as nodes) gets the
+			// fault resistance in series: a short then draws voltage / faultResistance, and ideal parallel sources
+			// share their load.
+			std::vector<int> sourceRoot(std::size_t(solverNodes) + 1);	// the last entry is the reference
+			std::iota(sourceRoot.begin(), sourceRoot.end(), 0);
+			auto findSource = [&sourceRoot, solverNodes](int node)
+			{
+				int x = node < 0 ? solverNodes : node;
+				while (sourceRoot[std::size_t(x)] != x)
+					x = sourceRoot[std::size_t(x)] = sourceRoot[std::size_t(sourceRoot[std::size_t(x)])];
+				return x;
+			};
+			auto sourceEnds = [&](const ElementInfo& info)
+			{
+				const bool transformer = info.kind == ElementInfo::Kind::Transformer;
+				return std::make_pair(solverNode(info.nodes[transformer ? 2 : 0]), solverNode(info.nodes[transformer ? 3 : 1]));
+			};
+			auto isSource = [](const ElementInfo& info)
+			{
+				return info.kind == ElementInfo::Kind::VoltageSource || info.kind == ElementInfo::Kind::Transformer;
+			};
+			std::vector<int> sourceEdges(sourceRoot.size(), 0);
+			std::vector<int> sourceVertices(sourceRoot.size(), 0);
+			std::vector<char> touched(sourceRoot.size(), 0);
+			bool anySource = false;
+			for (const ElementInfo& info : elements)
+				if (isSource(info))
+				{
+					anySource = true;
+					const std::pair<int, int> ends = sourceEnds(info);
+					touched[std::size_t(ends.first < 0 ? solverNodes : ends.first)] = 1;
+					touched[std::size_t(ends.second < 0 ? solverNodes : ends.second)] = 1;
+					sourceRoot[std::size_t(findSource(ends.first))] = findSource(ends.second);
+				}
+			std::vector<char> faulted(sourceRoot.size(), 0);
+			if (anySource)
+			{
+				for (const ElementInfo& info : elements)
+					if (isSource(info))
+						++sourceEdges[std::size_t(findSource(sourceEnds(info).first))];
+				for (std::size_t n = 0; n < touched.size(); ++n)
+					if (touched[n])
+						++sourceVertices[std::size_t(findSource(int(n)))];
+				for (std::size_t n = 0; n < sourceRoot.size(); ++n)
+					faulted[n] = sourceEdges[n] > 0 && sourceEdges[n] >= sourceVertices[n];
+			}
+
+			// Into the solver: everything but the connections.
+			net.clear();
+			solverOwner.clear();
+			for (int n = 0; n < solverNodes; ++n)
+				net.addNode();
+			for (std::size_t e = 0; e < elements.size(); ++e)
+			{
+				const ElementInfo& info = elements[e];
+				const int a = solverNode(info.nodes[0]);
+				const int b = solverNode(info.nodes[1]);
+				const bool fault = isSource(info) && faulted[std::size_t(findSource(sourceEnds(info).first))];
+				switch (info.kind)
+				{
+				case ElementInfo::Kind::Connection:
+					continue;
+				case ElementInfo::Kind::Resistance:
+					net.addResistance(a, b, info.value);
+					break;
+				case ElementInfo::Kind::Tie:
+					net.addTie(a);
+					break;
+				case ElementInfo::Kind::VoltageSource:
+					if (fault)
+					{
+						const int inner = net.addNode();
+						solverOwner.push_back(int(e));
+						net.addResistance(a, inner, ElectricalNetwork::faultResistance);
+						net.addVoltageSource(inner, b, info.value, info.ac);
+					}
+					else
+						net.addVoltageSource(a, b, info.value, info.ac);
+					break;
+				case ElementInfo::Kind::Transformer:
+				{
+					const int secondaryA = solverNode(info.nodes[2]);
+					const int secondaryB = solverNode(info.nodes[3]);
+					if (fault)
+					{
+						const int inner = net.addNode();
+						solverOwner.push_back(int(e));
+						net.addResistance(secondaryA, inner, ElectricalNetwork::faultResistance);
+						net.addTransformer(a, b, inner, secondaryB, info.ratio);
+					}
+					else
+						net.addTransformer(a, b, secondaryA, secondaryB, info.ratio);
+					break;
+				}
+				}
+				solverOwner.push_back(int(e));
+			}
 			CS_SIM_PROFILING_END_BLOCK;
 			const NetworkSolver::Result result = net.solve();
 			CS_SIM_PROFILING_NONSCOPED_BLOCK("labels and pin currents", CS_COLOR_STAGE_3);
 
 			auto next = std::make_shared<ElectricalSolution>();
-			next->nodes = result.nodes;
-			next->currents = result.currents;
+			next->solverNodes = int(result.nodes.size());
+			next->nodes.resize(runtimeNodes);
+			for (std::size_t n = 0; n < runtimeNodes; ++n)
+				next->nodes[n] = result.nodes[std::size_t(solverNode(int(n)))];
+			next->currents.resize(elements.size());
+			for (std::size_t s = 0; s < solverOwner.size(); ++s)
+				next->currents[std::size_t(solverOwner[s])] = result.currents[s];	// a fault resistance comes first, its source overwrites it
+			deriveConnectionCurrents(next->currents, runtimeNodes);
 
 			// Labels spread through wires and closed contacts (web app solveAll()); the last request on a net wins.
-			std::vector<int> parent(result.nodes.size());
+			std::vector<int> parent(runtimeNodes);
 			std::iota(parent.begin(), parent.end(), 0);
 			auto find = [&parent](int x)
 			{
@@ -264,13 +593,13 @@ namespace CircuitSimulator
 				return x;
 			};
 			for (const ElementInfo& info : elements)
-				if (info.connection && info.a >= 0 && info.b >= 0)
-					parent[std::size_t(find(info.a))] = find(info.b);
+				if (info.connection && info.nodes[0] >= 0 && info.nodes[1] >= 0)
+					parent[std::size_t(find(info.nodes[0]))] = find(info.nodes[1]);
 			std::map<int, QString> netLabels;
 			for (const auto& [node, name] : labelRequests)
 				if (node >= 0)
 					netLabels[find(node)] = name;
-			next->labels.resize(result.nodes.size());
+			next->labels.resize(runtimeNodes);
 			for (std::size_t n = 0; n < next->labels.size(); ++n)
 			{
 				const auto it = netLabels.find(find(int(n)));
@@ -293,8 +622,8 @@ namespace CircuitSimulator
 					if (info.pins[k] < 0)
 						continue;
 					NetworkSolver::Value& into = next->pinCurrents[std::size_t(info.component)][std::size_t(info.pins[k])];
-					into.dc += share[k] * result.currents[e].dc;
-					into.ac += share[k] * result.currents[e].ac;
+					into.dc += share[k] * next->currents[e].dc;
+					into.ac += share[k] * next->currents[e].ac;
 				}
 			}
 			solution = next;
@@ -302,14 +631,17 @@ namespace CircuitSimulator
 
 			if (!result.singularElements.empty())
 			{
-				std::vector<Diagnostic::Location> locations;
+				std::set<int> failing;
 				for (int element : result.singularElements)
+					failing.insert(solverOwner[std::size_t(element)]);
+				std::vector<Diagnostic::Location> locations;
+				for (int element : failing)
 					locations.push_back(elementLocation(element));
 				event(diagnostic(Diagnostic::Severity::Error, QStringLiteral("runtime.singular"), {}, locations));
 			}
 			if (!result.converged)
 				event(diagnostic(Diagnostic::Severity::Error, QStringLiteral("runtime.noConvergence"), {},
-								 { elementLocation(result.mostMovedElement) }));
+								 { elementLocation(solverOwner[std::size_t(result.mostMovedElement)]) }));
 		}
 	};
 
@@ -317,38 +649,32 @@ namespace CircuitSimulator
 
 	int ElectricalNetwork::resistance(int a, int b, double ohm)
 	{
-		const int element = m_state.solver->addResistance(m_state.node(m_component, a), m_state.node(m_component, b), ohm);
-		return m_state.record(element, m_component, { a, b });
+		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Resistance, { a, b }, ohm);
 	}
 
 	int ElectricalNetwork::connection(int a, int b)
 	{
-		const int element = m_state.solver->addResistance(m_state.node(m_component, a), m_state.node(m_component, b), wireResistance);
-		return m_state.record(element, m_component, { a, b }, 0, true);
+		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Connection, { a, b }, 1);
 	}
 
 	int ElectricalNetwork::voltageSource(int plus, int minus, double dc, NetworkSolver::Complex ac)
 	{
-		const int element = m_state.solver->addVoltageSource(m_state.node(m_component, plus), m_state.node(m_component, minus), dc, ac);
-		return m_state.record(element, m_component, { plus, minus });
+		return m_state.record(m_component, SimulationState::ElementInfo::Kind::VoltageSource, { plus, minus }, dc, ac);
 	}
 
 	int ElectricalNetwork::transformer(int a, int b, int secondaryA, int secondaryB, double ratio)
 	{
-		const int element = m_state.solver->addTransformer(m_state.node(m_component, a), m_state.node(m_component, b),
-														   m_state.node(m_component, secondaryA), m_state.node(m_component, secondaryB), ratio);
-		return m_state.record(element, m_component, { a, b, secondaryA, secondaryB }, ratio);
+		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Transformer, { a, b, secondaryA, secondaryB }, ratio);
 	}
 
 	int ElectricalNetwork::tie(int terminal)
 	{
-		const int element = m_state.solver->addTie(m_state.node(m_component, terminal));
-		return m_state.record(element, m_component, { terminal, ground });
+		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Tie, { terminal, ground });
 	}
 
 	int ElectricalNetwork::internalNode()
 	{
-		return -2 - m_state.solver->addNode();
+		return -2 - (int(m_state.model->nodes.size()) + m_state.internalNodes++);
 	}
 
 	void ElectricalNetwork::label(int terminal, const QString& name)
@@ -505,6 +831,7 @@ namespace CircuitSimulator
 		SimulationState& s = *m_state;
 		s.model = std::move(model);
 		s.dt = step;
+		s.findWireNets();
 		const std::size_t componentCount = s.model->components.size();
 		for (const RuntimeModel::Component& component : s.model->components)
 		{

@@ -7,11 +7,15 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QDockWidget>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QApplication>
 #include <QLabel>
+#include <QStatusBar>
+#include <QStatusTipEvent>
 #include <QTableWidget>
 #include <QToolButton>
 #include <filesystem>
@@ -59,6 +63,7 @@ public:
 		: Test("TST_messagesPanel")
 	{
 		ADD_TEST(TST_messagesPanel::statusBarFields);
+		ADD_TEST(TST_messagesPanel::temporaryMessageHidesHint);
 		ADD_TEST(TST_messagesPanel::unboundContactJumps);
 		ADD_TEST(TST_messagesPanel::danglingWireNamesNetAndPulses);
 		ADD_TEST(TST_messagesPanel::shortCircuitShowsErrorState);
@@ -75,7 +80,7 @@ private:
 		using namespace MessagesPanelTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		for (const char* name : { "statusBar.hint", "statusBar.position", "statusBar.zoom", "statusBar.mode", "statusBar.time", "statusBar.short" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QLabel>(name) != nullptr, std::string("status-bar field ") + name);
 		TEST_ASSERT(UnitTest::Gui::find<QToolButton>("statusBar.counts") != nullptr);
@@ -101,14 +106,53 @@ private:
 		TEST_COMPARE(hint->text(), QStringLiteral("hint text"));
 	}
 
-	// An unbound contact gives an ERC row; activating it selects the contact and centres the view on it.
-	TEST_FUNCTION(unboundContactJumps)
+	// I-027: a temporary message and the tool hint never show together: the hint hides while a message shows (also
+	// one shown before the window, as the start message is, and a hovered button's status tip) and comes back when the
+	// message is cleared.
+	TEST_FUNCTION(temporaryMessageHidesHint)
 	{
 		TEST_START;
 		using namespace MessagesPanelTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		QStatusBar* bar = window.statusBar();
+		bar->showMessage(QStringLiteral("before the window shows"));	// the window is not visible yet
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		QLabel* hint = UnitTest::Gui::find<QLabel>("statusBar.hint");
+		TEST_ASSERT(hint != nullptr);
+		if (!hint)
+			return;
+		window.status().setToolHint(QStringLiteral("hint text"));
+		TEST_ASSERT(!bar->currentMessage().isEmpty());
+		TEST_ASSERT(!hint->isVisible());
+		bar->clearMessage();
+		TEST_ASSERT(hint->isVisible());
+		TEST_COMPARE(hint->text(), QStringLiteral("hint text"));
+
+		// While shown: showMessage hides it, and so does a status tip (QMainWindow shows it as a temporary message).
+		bar->showMessage(QStringLiteral("message"));
+		TEST_ASSERT(!hint->isVisible());
+		bar->clearMessage();
+		TEST_ASSERT(hint->isVisible());
+		QStatusTipEvent tip(QStringLiteral("status tip of a button"));
+		QApplication::sendEvent(&window, &tip);
+		TEST_COMPARE(bar->currentMessage(), QStringLiteral("status tip of a button"));
+		TEST_ASSERT(!hint->isVisible());
+		QStatusTipEvent leave{ QString() };
+		QApplication::sendEvent(&window, &leave);
+		TEST_ASSERT(bar->currentMessage().isEmpty());
+		TEST_ASSERT(hint->isVisible());
+	}
+
+	// An unbound contact gives an ERC row; activating it selects the contact and brings it into view (T-135).
+	TEST_FUNCTION(unboundContactJumps)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		const CommandResult placed = window.session().run(QStringLiteral("edit.place"), { { "definition", "Aux contact NO" }, { "x", 60 }, { "y", 30 } });
 		TEST_ASSERT(placed.ok);
@@ -129,11 +173,11 @@ private:
 		window.session().setSelection({});
 		TEST_ASSERT(UnitTest::Gui::doubleClickCell(table(), row, 1));
 		TEST_ASSERT(UnitTest::Gui::waitFor([&window, contact]() { return window.session().context().selection == std::vector<Id>{ contact }; }));
-		const std::optional<QPointF> at = window.sheetView().viewportPosition(contact);
-		const QPointF centre = QPointF(window.sheetView().width(), window.sheetView().height()) / 2;
-		TEST_ASSERT(at.has_value());
-		if (at)
-			TEST_ASSERT_M((*at - centre).manhattanLength() < 1.0, "the view is centred on the contact");
+		// T-135: the contact is inside the view (it moves only when the contact was not fully visible).
+		const SheetView& view = window.sheetView();
+		const QRectF shown(view.origin(), QSizeF(view.width(), view.height()) / view.pixelsPerGrid());
+		const QRectF area = view.elementArea({ contact });
+		TEST_ASSERT_M(!area.isNull() && shown.adjusted(-1e-6, -1e-6, 1e-6, 1e-6).contains(area), "the contact is inside the view");
 	}
 
 	// I-009: the star-delta example's N rail ends unconnected (as in the web app). The message names its net, not the
@@ -142,9 +186,10 @@ private:
 	{
 		TEST_START;
 		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		window.session().setThreaded(false);
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/stardelta.csim")));
 		constexpr Id kNRail = 31;
@@ -172,7 +217,7 @@ private:
 		using namespace MessagesPanelTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		TEST_ASSERT(window.session().run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 2, 8 }, QVariantList{ 2, 12 } } } }).ok);
 		QLabel* indicator = UnitTest::Gui::find<QLabel>("statusBar.short");
@@ -195,9 +240,10 @@ private:
 	{
 		TEST_START;
 		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		QToolButton* counts = UnitTest::Gui::find<QToolButton>("statusBar.counts");
 		TEST_ASSERT(window.status().warnings() == 0 && window.status().errors() == 0);
@@ -232,9 +278,10 @@ private:
 	{
 		TEST_START;
 		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		TEST_ASSERT(window.session().run(QStringLiteral("edit.place"), { { "definition", "Aux contact NO" }, { "x", 60 }, { "y", 30 } }).ok);
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("erc.run"))));
@@ -284,7 +331,7 @@ private:
 
 		MainWindow window;
 		window.session().setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(path));
 		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.messages");
 		TEST_ASSERT(dock->isHidden());
@@ -313,8 +360,8 @@ private:
 		MainWindow window;
 		std::set<std::string> notCodes = {
 			"edit.copyImage",									// the clipboard image's id (Clipboard.cpp)
-			"file.example", "file.openRecent",					// ribbon entries
-			"library.list", "library.search", "library.tree",	// LibraryPanel object names
+			"file.openExample", "file.openRecent",				// ribbon entries
+			"library.menu",										// the component browser's context menu
 		};
 		for (const CommandInfo& info : window.session().registry().all())
 			notCodes.insert(info.id.toStdString());

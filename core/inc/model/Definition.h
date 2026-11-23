@@ -21,6 +21,9 @@
 // Lock (T-085, 04 section 8, A17): a locked block's body (its sheets, devices and id counter) is written to the file as
 // one compressed base64 blob (`protected`); everything else stays readable. Compile sees the full body. Opening its
 // sheets is refused (edit.locked); block.lock and block.unlock change the flag.
+// Sheet content (T-099, D-045 Q7/Q9): besides instances and wires a sheet holds labels (net label, page reference,
+// potential; their point connects like a pin, same names join across the block's sheets in nets()) and graphics (one
+// symbol shape each, image included; drawing order = list order). Both are numbered from the definition's counter.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -123,8 +126,29 @@ namespace CircuitSimulator
 		std::vector<ParameterChoice> choices;	// suggested values; other values stay allowed
 		std::optional<ParameterType> type;		// nullopt = from the default value (parameterType())
 		bool tunable = false;					// may change while the simulation runs (A9; live formulas, M5)
+		// How a text value is edited and read (T-163): empty = plain text; "colour" = a colour "#rrggbb" that symbols
+		// read through the colour tokens "tint" and "tintLit" (02 section 7; the first colour parameter of the part) and
+		// Properties edits with presets from the choices. Older readers keep it as an unknown key and see a text parameter.
+		QString format;
 		QJsonObject extra;						// unknown keys (T-022)
 	};
+
+	// ParameterDecl::format of a colour parameter (T-163).
+	inline const QString kColourFormat = QStringLiteral("colour");
+
+	// `text` is a value of a colour parameter: "#rrggbb", hex digits in either case.
+	inline bool isColourValue(const QString& text)
+	{
+		if (text.size() != 7 || text.front() != QLatin1Char('#'))
+			return false;
+		for (qsizetype k = 1; k < text.size(); ++k)
+		{
+			const char16_t c = text[k].unicode();
+			if (!((c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f') || (c >= u'A' && c <= u'F')))
+				return false;
+		}
+		return true;
+	}
 
 	// The type of `parameter`: its own, else from its default value (bool: Boolean, number or formula: Number,
 	// text: Text).
@@ -242,15 +266,74 @@ namespace CircuitSimulator
 		QJsonObject extra;	// unknown keys (T-022)
 	};
 
+	// The contacts an article offers (C1): the contact mirror and erc.tooManyContacts compare them with the placed
+	// ones. 0 = not stated.
+	struct DeviceContacts
+	{
+		int no = 0;			// normally open auxiliary contacts
+		int nc = 0;			// normally closed auxiliary contacts
+		int main = 0;		// main (power) contacts
+		QJsonObject extra;	// unknown keys (T-022)
+
+		static constexpr int maxCount = 999;
+
+		bool empty() const { return no == 0 && nc == 0 && main == 0 && extra.isEmpty(); }
+	};
+
+	// Article data of a device (C1, H1): what the BOM lists. Empty texts and counts of 0 are not written.
+	struct DeviceArticle
+	{
+		QString manufacturer;
+		QString orderNumber;
+		QString description;
+		DeviceContacts contacts;
+		QJsonObject extra;	// unknown keys (T-022)
+
+		bool empty() const { return manufacturer.isEmpty() && orderNumber.isEmpty() && description.isEmpty() && contacts.empty() && extra.isEmpty(); }
+	};
+
 	// Holds the tag. Coil and contacts of one relay are instances bound to the same device (rule 3).
 	struct Device : Element
 	{
 		QString tag;
+		// IEC 81346 aspects (D-045 Q1) without their sign: function `=` and location `+`. Empty = the sheet's.
+		QString function;
+		QString location;
+		DeviceArticle article;
 	};
 
 	struct Wire : Element
 	{
 		std::vector<QPoint> points;	// polyline on the grid
+	};
+
+	// A named connection point on a sheet (01 Label, B3; T-099). Its point connects like a pin (rule 1): to a pin, a
+	// wire point or the inside of a wire segment there. Labels of a known kind with the same name join their nets
+	// within the block definition, across its sheets (Definition::nets(); D-045 Q9). The name is trimmed and
+	// case-sensitive; edits refuse an empty one (edit.badLabelName).
+	struct Label : Element
+	{
+		enum class Kind
+		{
+			Net,			// net label: joins the same-name nets of the block
+			PageReference,	// page reference: the same, drawn as a sheet-to-sheet arrow; ERC wants a partner (T-108)
+			Potential,		// global potential (PE, N, L1..L3): joins across the instance tree in compile (T-103)
+			Unknown			// kind this app does not know: `raw` is kept, the label connects nothing and stays put
+		};
+
+		QString name;
+		Kind kind = Kind::Net;
+		QPoint position;	// grid point that connects
+		int rotation = 0;	// degrees clockwise: 0, 90, 180, 270 (where the text goes)
+		QJsonObject raw;	// Unknown only: the label's JSON object as read, without its id
+	};
+
+	// Static drawing on a sheet (B7, D-045 Q7; T-099): one symbol shape (line, polyline, rect, circle, arc, text, group,
+	// image) in sheet grid units. No electrical meaning, no animation (rules are kept, not evaluated). The sheet's list
+	// is the drawing order (first = bottom).
+	struct Graphic : Element
+	{
+		SymbolShape shape;
 	};
 
 	class Instance : public Element
@@ -298,17 +381,25 @@ namespace CircuitSimulator
 		QString name;
 		Kind kind = Kind::Schematic;
 		QJsonObject raw;	// Kind::Unknown only: the sheet's JSON object as read
+		QString format = QStringLiteral("none");	// paper (D-045 Q3), isSheetFormat(); `none` = no paper, no frame
+		QString function;					// IEC 81346 aspects of the sheet without their sign (`=`, `+`); its devices
+		QString location;					// inherit them
+		std::map<QString, QString> fields;	// custom title-block fields of the sheet: key -> text
 
 		// The `kind` text of an unknown sheet, as in the file; empty for a schematic.
 		QString unknownKind() const { return kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
 
 		const std::vector<Instance>& instances() const { return m_instances; }
 		const std::vector<Wire>& wires() const { return m_wires; }
+		const std::vector<Label>& labels() const { return m_labels; }
+		const std::vector<Graphic>& graphics() const { return m_graphics; }	// drawing order
 
 	private:
 		friend class Definition;
 		std::vector<Instance> m_instances;
 		std::vector<Wire> m_wires;
+		std::vector<Label> m_labels;
+		std::vector<Graphic> m_graphics;
 	};
 
 	// A note on one revision of a definition (04 section 6), shown by the update dialog.
@@ -341,11 +432,13 @@ namespace CircuitSimulator
 		bool operator==(const PinRef& other) const { return instance == other.instance && pin == other.pin; }
 	};
 
-	// Pins and wires joined by the drawing of one sheet. Derived, never stored (rule 2).
+	// Pins, wires and labels joined by the drawing of a block: by geometry on each sheet, and by label names across its
+	// sheets (T-099). Derived, never stored (rule 2).
 	struct Net
 	{
 		std::vector<PinRef> pins;
 		std::vector<Id> wires;
+		std::vector<Id> labels;
 	};
 
 	// A part (C++ behaviour, pins) or a block (sheets, devices). Refuses changes that break a hard invariant (rule 9).
@@ -385,6 +478,10 @@ namespace CircuitSimulator
 		std::vector<ChangeNote> changeNotes;	// at most one per revision; written sorted by revision
 		DefinitionOrigin origin;				// empty = authored here
 		bool locked = false;	// block only (T-085): body protected in the file, its sheets cannot be opened
+		// Part only (T-162, D-058): this part is a contact variant of the part `variantOf` (the same contact with more
+		// poles side by side, one symbol); null = none. A variant is not listed in the browser or the Insert tab; the
+		// contact count of an instance swaps between the variants (edit.setContacts, edit/PartOperations.h).
+		QUuid variantOf;
 
 		// The `kind` text of an unknown definition, as in the file; empty for a part or block.
 		QString unknownKind() const { return m_kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
@@ -426,13 +523,26 @@ namespace CircuitSimulator
 		// The add functions return the new id, or 0 when the change is refused.
 		// `id` 0 takes the next number; any other id must not be in use in this definition.
 		Id addPin(const PinDecl& pin, Id id = 0);			// part only
+		// Replaces the pins of a part (T-106) with `pins` in that order: (id, pin) where id names one of its pins (that
+		// pin keeps its id) or is 0 (a new pin, numbered from the counter in list order). Pins left out are removed.
+		// Refused (false, nothing changed) for a block or unknown kind, an id that is no pin of the part or one listed
+		// twice.
+		bool setPins(const std::vector<std::pair<Id, PinDecl>>& pins);
 		Id addSheet(const QString& name, Id id = 0);		// block only
 		Id addDevice(const QString& tag, Id id = 0);		// block only
+		Id addDevice(const Device& device, Id id = 0);		// block only; a copy of everything but the id
 		Id addWire(Id sheet, const Wire& wire, Id id = 0);
 		// addWire and addInstance are refused on a sheet of an unknown kind.
 		// Refused when the instance carries a device that is not in this block.
 		Id addInstance(Id sheet, const Instance& instance, Id id = 0);
-		// Removes a sheet (with its content), an instance, a wire, or a device no instance is bound to.
+		// A label or graphic on a sheet (T-099); refused on a sheet of an unknown kind like addWire. A graphic goes on top
+		// (the end of the drawing order).
+		Id addLabel(Id sheet, const Label& label, Id id = 0);
+		Id addGraphic(Id sheet, const Graphic& graphic, Id id = 0);
+		// Puts the graphics of `sheet` into the drawing order `order` (first = bottom). Refused unless `order` lists
+		// every graphic of the sheet once.
+		bool setGraphicOrder(Id sheet, const std::vector<Id>& order);
+		// Removes a sheet (with its content), an instance, a wire, a label, a graphic, or a device no instance is bound to.
 		bool remove(Id id);
 		// Binds an instance to a device of this block; device 0 unbinds.
 		bool setDevice(Id instance, Id device);
@@ -448,14 +558,23 @@ namespace CircuitSimulator
 		const Device* device(Id id) const;
 		const Instance* instance(Id id) const;
 		const Wire* wire(Id id) const;
+		const Label* label(Id id) const;
+		const Graphic* graphic(Id id) const;
 		Sheet* sheet(Id id);
 		Device* device(Id id);
 		Instance* instance(Id id);
 		Wire* wire(Id id);
+		Label* label(Id id);
+		Graphic* graphic(Id id);
+		// The sheet holding the instance, wire, label or graphic `element`; nullptr when none does.
+		const Sheet* sheetOf(Id element) const;
 
-		// Connectivity (rule 1): the nets of every sheet, by union-find over pins and wires.
-		// Pins and wire points connect on the same grid point; a point inside a segment connects (T-junction);
-		// segments that only cross do not. Instances of missing definitions have no pins.
+		// Connectivity (rule 1): the nets of the block, by union-find over pins, wires and labels.
+		// On each sheet, pins, wire points and label points connect on the same grid point; a point inside a segment
+		// connects (T-junction); segments that only cross do not. Instances of missing definitions have no pins.
+		// Across the block's sheets, labels of a known kind with the same name join (T-099, D-045 Q9): net labels, page
+		// references and potentials share one name space here; potentials join across the instance tree in
+		// compile (Compile.cpp, 03 section 2d). Nets come in the order of their first item: sheet by sheet, pins, then wires, then labels.
 		std::vector<Net> nets(const Project& project) const;
 
 		// Terminal designations (02 section 6) of the pins of every instance bound to `device`.
@@ -505,6 +624,17 @@ namespace CircuitSimulator
 	// block shows (D-042).
 	CIRCUIT_SIMULATOR_API QString freePortName(const Project& project, const Definition& block, const QString& direction);
 
+	// Whether something of `definition` shows the resource `resource`: the appearance image, an image shape of a symbol
+	// (groups included) or an image graphic of a sheet (T-099).
+	CIRCUIT_SIMULATOR_API bool usesResource(const Definition& definition, const QString& resource);
+	// The resources the image shapes of `shape` show: itself and those inside groups, in drawing order.
+	CIRCUIT_SIMULATOR_API std::vector<QString> imageResources(const SymbolShape& shape);
+	// Removes the resource `resource` of `definition` unless something still shows it (usesResource).
+	CIRCUIT_SIMULATOR_API void dropUnusedResource(Definition& definition, const QString& resource);
+
+	// A paper format name of a sheet (D-045 Q3): `none`, or A0 to A4 with `-portrait` or `-landscape`, e.g. "A3-landscape".
+	CIRCUIT_SIMULATOR_API bool isSheetFormat(const QString& name);
+
 	// Field-wise equality of the model entities, all in one place (a transaction drops definitions it did not change).
 	// Every field counts, the id counter and the order of the lists included.
 	inline bool operator==(const ParameterChoice& a, const ParameterChoice& b)
@@ -513,8 +643,8 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const ParameterDecl& a, const ParameterDecl& b)
 	{
-		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.type, a.tunable, a.extra)
-			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.type, b.tunable, b.extra);
+		return std::tie(a.key, a.defaultValue, a.exposure, a.label, a.unit, a.minimum, a.maximum, a.choices, a.type, a.tunable, a.format, a.extra)
+			== std::tie(b.key, b.defaultValue, b.exposure, b.label, b.unit, b.minimum, b.maximum, b.choices, b.type, b.tunable, b.format, b.extra);
 	}
 	inline bool operator==(const ActionSource& a, const ActionSource& b)
 	{
@@ -543,9 +673,18 @@ namespace CircuitSimulator
 	{
 		return std::tie(a.id, a.type, a.data, a.extra) == std::tie(b.id, b.type, b.data, b.extra);
 	}
+	inline bool operator==(const DeviceContacts& a, const DeviceContacts& b)
+	{
+		return std::tie(a.no, a.nc, a.main, a.extra) == std::tie(b.no, b.nc, b.main, b.extra);
+	}
+	inline bool operator==(const DeviceArticle& a, const DeviceArticle& b)
+	{
+		return std::tie(a.manufacturer, a.orderNumber, a.description, a.contacts, a.extra)
+			== std::tie(b.manufacturer, b.orderNumber, b.description, b.contacts, b.extra);
+	}
 	inline bool operator==(const Device& a, const Device& b)
 	{
-		return a.id() == b.id() && a.tag == b.tag && a.extra == b.extra;
+		return a.id() == b.id() && std::tie(a.tag, a.function, a.location, a.article, a.extra) == std::tie(b.tag, b.function, b.location, b.article, b.extra);
 	}
 	inline bool operator==(const Wire& a, const Wire& b)
 	{
@@ -557,10 +696,19 @@ namespace CircuitSimulator
 			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra)
 				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra);
 	}
+	inline bool operator==(const Label& a, const Label& b)
+	{
+		return a.id() == b.id() && std::tie(a.name, a.kind, a.position, a.rotation, a.raw, a.extra) == std::tie(b.name, b.kind, b.position, b.rotation, b.raw, b.extra);
+	}
+	inline bool operator==(const Graphic& a, const Graphic& b)
+	{
+		return a.id() == b.id() && a.shape == b.shape && a.extra == b.extra;
+	}
 	inline bool operator==(const Sheet& a, const Sheet& b)
 	{
 		return a.id() == b.id() && a.name == b.name && a.kind == b.kind && a.raw == b.raw && a.instances() == b.instances() && a.wires() == b.wires()
-			&& a.extra == b.extra;
+			&& a.labels() == b.labels() && a.graphics() == b.graphics()
+			&& std::tie(a.format, a.function, a.location, a.fields, a.extra) == std::tie(b.format, b.function, b.location, b.fields, b.extra);
 	}
 	inline bool operator==(const ChangeNote& a, const ChangeNote& b)
 	{
@@ -575,8 +723,8 @@ namespace CircuitSimulator
 		return a.id() == b.id() && a.kind() == b.kind() && a.nextId() == b.nextId() && a.pins() == b.pins() && a.sheets() == b.sheets()
 			&& a.devices() == b.devices()
 			&& std::tie(a.name, a.parameters, a.actions, a.tagLetter, a.behaviour, a.drives, a.category, a.categoryName, a.description,
-						   a.symbols, a.appearance, a.resources, a.extra, a.raw, a.revision, a.changeNotes, a.origin, a.locked)
+						   a.symbols, a.appearance, a.resources, a.extra, a.raw, a.revision, a.changeNotes, a.origin, a.locked, a.variantOf)
 				   == std::tie(b.name, b.parameters, b.actions, b.tagLetter, b.behaviour, b.drives, b.category, b.categoryName, b.description,
-							   b.symbols, b.appearance, b.resources, b.extra, b.raw, b.revision, b.changeNotes, b.origin, b.locked);
+							   b.symbols, b.appearance, b.resources, b.extra, b.raw, b.revision, b.changeNotes, b.origin, b.locked, b.variantOf);
 	}
 }

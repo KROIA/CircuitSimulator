@@ -12,9 +12,10 @@
 #include "TST_nestedSlice.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QComboBox>
-#include <QDockWidget>
+#include <QTabWidget>
 #include <QLabel>
 #include <QToolButton>
 
@@ -41,7 +42,7 @@ namespace NavigationTestHelpers
 		using namespace NestedSliceUiTestHelpers;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		if (!UnitTest::Gui::showAndWait(&window))
+		if (!ForeignInputGuardTestHelpers::showExposed(window))
 			return false;
 		if (!session.run(QStringLiteral("file.open"), { { "path", fixturePath() }, { "untitled", true } }).ok)
 			return false;
@@ -75,8 +76,11 @@ namespace NavigationTestHelpers
 
 	inline QString tabTitle(const SheetView& view)
 	{
-		const QDockWidget* dock = qobject_cast<const QDockWidget*>(view.parentWidget());
-		return dock ? dock->windowTitle() : QString();
+		// T-126: the view is a page of a tab group (a QTabWidget, the page's parent is its stack).
+		for (const QWidget* parent = view.parentWidget(); parent; parent = parent->parentWidget())
+			if (const QTabWidget* group = qobject_cast<const QTabWidget*>(parent))
+				return group->tabText(group->indexOf(const_cast<SheetView*>(&view)));
+		return QString();
 	}
 
 	inline bool at(const SheetView& view, const QUuid& block, const InstancePath& path)
@@ -114,13 +118,14 @@ public:
 
 private:
 	// Edit mode: a double click on A1, then on A3, pushes the view into the shared definitions; the breadcrumb shows
-	// "Main ▸ A1 Light ▸ A3 Stage", its level buttons pop out; a rename shows in the breadcrumb and the tab title.
+	// "Main › A1 (Light) › A3 (Stage)", its level buttons pop out; a rename shows in the breadcrumb and the tab title.
 	TEST_FUNCTION(editPushAndBreadcrumb)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -141,8 +146,8 @@ private:
 		const QString lightName = localized(project.definition(ids.light)->name, uiLanguage());
 		const QString stageName = localized(project.definition(ids.stage)->name, uiLanguage());
 		const QString rootName = localized(project.definition(ids.root)->name, uiLanguage());
-		const QString separator = QStringLiteral(" ") + QChar(0x25B8) + QStringLiteral(" ");
-		TEST_COMPARE(view->breadcrumbText(), rootName + separator + QStringLiteral("A1 ") + lightName + separator + QStringLiteral("A3 ") + stageName);
+		const QString separator = QStringLiteral(" ") + QChar(0x203A) + QStringLiteral(" ");
+		TEST_COMPARE(view->breadcrumbText(), rootName + separator + QStringLiteral("A1 (") + lightName + QStringLiteral(")") + separator + QStringLiteral("A3 (") + stageName + QStringLiteral(")"));
 		QWidget* breadcrumb = UnitTest::Gui::find<QWidget>("sheetView.1.breadcrumb");
 		TEST_ASSERT(breadcrumb != nullptr && breadcrumb->isVisible());
 		TEST_ASSERT_M(tabTitle(*view).contains(QStringLiteral("A1/A3")), tabTitle(*view).toStdString());
@@ -153,7 +158,7 @@ private:
 		// A rename shows at once.
 		TEST_ASSERT(session.run(QStringLiteral("block.rename"), { { "definition", ids.stage.toString(QUuid::WithoutBraces) }, { "name", QStringLiteral("Lamp stage") } }).ok);
 		QApplication::processEvents();
-		TEST_ASSERT_M(view->breadcrumbText().endsWith(QStringLiteral("A3 Lamp stage")), view->breadcrumbText().toStdString());
+		TEST_ASSERT_M(view->breadcrumbText().endsWith(QStringLiteral("A3 (Lamp stage)")), view->breadcrumbText().toStdString());
 		TEST_ASSERT_M(tabTitle(*view).contains(QStringLiteral("Lamp stage")), tabTitle(*view).toStdString());
 		TEST_ASSERT(at(*view, ids.stage, (InstancePath{ ids.a1, ids.a3 })));
 
@@ -188,6 +193,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -257,6 +263,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -299,6 +306,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -400,6 +408,7 @@ private:
 		using namespace CircuitSimulator;
 		using namespace NavigationTestHelpers;
 		using NestedSliceUiTestHelpers::viewFlag;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;

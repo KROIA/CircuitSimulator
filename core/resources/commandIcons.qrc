@@ -2,9 +2,13 @@
     <qresource prefix="/">
         <file>icons/commands/block.lock.svg</file>
         <file>icons/commands/block.new.svg</file>
+        <file>icons/commands/bus.types.svg</file>
         <file>icons/commands/dialog.blockAppearance.svg</file>
         <file>icons/commands/dialog.blockParameters.svg</file>
+        <file>icons/commands/dialog.export.svg</file>
+        <file>icons/commands/dialog.exportReports.svg</file>
         <file>icons/commands/dialog.projectSettings.svg</file>
+        <file>icons/commands/dialog.renumber.svg</file>
         <file>icons/commands/dialog.settings.svg</file>
         <file>icons/commands/edit.addWire.svg</file>
         <file>icons/commands/edit.copy.svg</file>
@@ -22,9 +26,13 @@
         <file>icons/commands/erc.run.svg</file>
         <file>icons/commands/file.close.svg</file>
         <file>icons/commands/file.example.svg</file>
+        <file>icons/commands/file.exportPdf.svg</file>
+        <file>icons/commands/file.exportPng.svg</file>
+        <file>icons/commands/file.exportSvg.svg</file>
         <file>icons/commands/file.new.svg</file>
         <file>icons/commands/file.open.svg</file>
         <file>icons/commands/file.openRecent.svg</file>
+        <file>icons/commands/file.print.svg</file>
         <file>icons/commands/file.save.svg</file>
         <file>icons/commands/file.saveAs.svg</file>
         <file>icons/commands/generic.svg</file>
@@ -44,12 +52,29 @@
         <file>icons/commands/tool.bind.svg</file>
         <file>icons/commands/tool.select.svg</file>
         <file>icons/commands/tool.wire.svg</file>
+        <file>icons/commands/tool.netLabel.svg</file>
+        <file>icons/commands/tool.pageReference.svg</file>
+        <file>icons/commands/tool.potential.svg</file>
+        <file>icons/commands/tool.line.svg</file>
+        <file>icons/commands/tool.polyline.svg</file>
+        <file>icons/commands/tool.rect.svg</file>
+        <file>icons/commands/tool.circle.svg</file>
+        <file>icons/commands/tool.arc.svg</file>
+        <file>icons/commands/tool.text.svg</file>
+        <file>icons/commands/tool.image.svg</file>
         <file>icons/commands/view.fit.svg</file>
+        <file>icons/commands/view.fitPage.svg</file>
         <file>icons/commands/view.find.svg</file>
         <file>icons/commands/view.split.svg</file>
+        <file>icons/commands/view.splitDown.svg</file>
         <file>icons/commands/view.closeTab.svg</file>
         <file>icons/commands/view.panel.library.svg</file>
         <file>icons/commands/view.panel.messages.svg</file>
+        <file>icons/commands/view.panel.pages.svg</file>
+        <file>icons/commands/view.previousPage.svg</file>
+        <file>icons/commands/view.nextPage.svg</file>
+        <file>icons/commands/view.firstPage.svg</file>
+        <file>icons/commands/view.lastPage.svg</file>
         <file>icons/commands/view.panel.project.svg</file>
         <file>icons/commands/view.panel.properties.svg</file>
         <file>icons/commands/view.toggleFlow.svg</file>

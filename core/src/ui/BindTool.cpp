@@ -75,6 +75,7 @@ namespace CircuitSimulator
 	{
 		CS_UNUSED(view);
 		m_source = 0;
+		m_sticky = false;
 		m_mouse.reset();
 	}
 
@@ -118,7 +119,7 @@ namespace CircuitSimulator
 		bool bound = follower->device() == device;	// already on it: nothing to do
 		if (!bound)
 			bound = m_hub.run(QStringLiteral("edit.bindDevice"), { { "instance", qulonglong(follower->id()) }, { "device", qulonglong(device) } }).ok;
-		if (bound && !(fromDriver && event->modifiers().testFlag(Qt::ShiftModifier)))
+		if (bound && !(fromDriver && (m_sticky || event->modifiers().testFlag(Qt::ShiftModifier))))
 		{
 			leave();
 			return true;
@@ -219,6 +220,9 @@ namespace CircuitSimulator
 		if (source && bindRole(m_hub.session().context().project, *source) == BindRole::Driver)
 		{
 			const Device* device = block()->device(source->device());
+			if (m_sticky)
+				return QCoreApplication::translate("CircuitSimulator::BindTool", "Linking contacts to %1: click each contact; Esc, right-click or a click on empty space ends")
+					.arg(device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(source->device()));
 			return QCoreApplication::translate("CircuitSimulator::BindTool", "Binding %1: click a contact, Shift+click to bind several; Esc or right-click cancels")
 				.arg(device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(source->device()));
 		}

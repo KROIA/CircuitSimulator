@@ -31,7 +31,8 @@ namespace CircuitSimulator
 		};
 
 		// A grid point of a sheet where pins or wire points sit. Nodes are points, not nets: the wire segments
-		// between them are elements (03 section 3), as in the web app's buildTopo().
+		// between them are elements (03 section 3), as in the web app's buildTopo(). The engine solves one node per
+		// net (ideal wires, D-053) and gives every point its net's potential.
 		// On a bus net (T-080) every point has one node per member of the bus type, `member` 0, 1, ... in member
 		// order; member 0 keeps the point's place in the numbering, the others follow the block's point nodes.
 		struct Node
@@ -63,7 +64,7 @@ namespace CircuitSimulator
 			int b = 0;					// node at `to`
 			QPoint from;
 			QPoint to;
-			double share = 1;			// part of the drawn segment's wire resistance (its length share), so a split keeps the total
+			double share = 1;			// its length share of the drawn segment: weight 1 / share in the current split, so a split keeps the total
 			int member = 0;				// on a bus net: one segment per member (between that member's nodes); else 0
 		};
 
@@ -120,6 +121,13 @@ namespace CircuitSimulator
 	// of the member with that name at its bus pin. A Port with a bus merges every member, inner with outer. A
 	// single-conductor net must join pins of one domain (a Port's domain: its domain parameter; a member pin's: the
 	// member's); the bus net's member nodes have the members' domains, so a fan-out joins like domains only.
+	// Labels (T-103, D-045 Q9). A label of a known kind is a point node like a pin (a label inside a wire segment
+	// splits it). Labels with the same trimmed, case-sensitive name join their nets across the sheets of the block
+	// (net labels, page references and potentials share one name space, as in Definition::nets()); the joined net is
+	// one net for the bus and domain checks above, and on a bus net it joins member by member. A potential also joins
+	// the same-name potential of the same domain (its net's pins' domain; electrical without pins) anywhere in the
+	// instance tree; on bus nets only with the same bus type, member by member. The joins use the node merge (the
+	// lowest node stays, the others become aliases), so the numbering stays deterministic.
 	// Each block definition is checked once, so its findings are reported once, located by (definition, element):
 	//   errors (source Compile, block the start):
 	//     compile.missingDefinition     definition id         at the instance (or at the missing root, element 0)
@@ -128,7 +136,10 @@ namespace CircuitSimulator
 	//     compile.recursiveDefinition   definition id         at the instance that closes the cycle
 	//     compile.busMismatch           pin, bus, pin, bus    a bus net touching two bus types, or a bus and a single-
 	//                                                         conductor pin (its bus empty); once per net, at both
-	//                                                         instances. A pin is "X1:L1" ("#7:bus" when untagged)
+	//                                                         instances. A pin is "X1:L1" ("#7:bus" when untagged).
+	//                                                         Also a potential name on two bus types, or on a bus and
+	//                                                         a single-conductor net: once per name, at both labels
+	//                                                         (pin = "A1/A2:PE", "PE" on the root; bus side first)
 	//     compile.mixedDomains          pin, domain, pin, domain  a net joining two domains; once per net, at both
 	//                                                         instances (a stale fan-out pin: at the fan-out twice)
 	//     compile.unknownBusType        pin, bus type text    a bus pin whose bus type the project does not have
@@ -144,7 +155,36 @@ namespace CircuitSimulator
 	//     erc.deviceWithoutDriver       tag                   warning, at the device
 	//     erc.duplicateTag              tag                   error, at every device with the tag (case-insensitive, D-037)
 	//     erc.multipleDrivers           tag                   error, at the device and at every instance driving it
+	//   Full ERC (T-108), each also once per block definition:
+	//     erc.terminalCollision         tag, terminal         error, at the device and every instance showing it: two
+	//                                                         pins of one device with the same manual designation
+	//                                                         (override or pin default; 02 section 6)
+	//     erc.tooManyContacts           tag, kind, placed, offered  warning, at the device: more placed contacts of
+	//                                                         kind no / nc / main than the device's article states (a
+	//                                                         count of 0 is not stated). A contact part with more
+	//                                                         than 2 pins counts one main contact per pole, else one
+	//                                                         NO or NC (normallyOpen)
+	//     erc.coilWithoutContacts       tag                   info, at the device and its coils: a device driven by a
+	//                                                         coil (Coil behaviour) with no contact part bound to it
+	//     erc.unusedDevice              tag                   info, at the device: no instance is bound to it
+	//     erc.unconnectedLabel          name                  warning, at the label: no pin and no wire at its point
+	//     erc.singleNetLabel            name                  info, at a net label whose name no other label of the
+	//                                                         block has (it joins nothing)
+	//     erc.unpairedPageReference     name                  warning, at a page reference with no other page
+	//                                                         reference of the same name in the block (D-045 Q9)
+	//     erc.namedNetsJoined           name, name            warning, once per net carrying labels of two or more
+	//                                                         names, at the first label of each name (first two named)
+	//     erc.outsideFrame              sheet, x, y           warning, at an instance (origin or pin), wire, label or
+	//                                                         graphic with a point outside the frame of a sheet with
+	//                                                         paper (zoneOf().inside false); once per element, at its
+	//                                                         first such point; `none` sheets never
+	// The project's ERC severity overrides apply to the findings (applyErcSettings()).
 	CIRCUIT_SIMULATOR_API CompileResult compile(const Project& project, const QUuid& root);
+
+	// ERC severity overrides (settings `erc`, D-045): an ERC finding (source Erc) whose code the settings name gets
+	// that severity; `off` drops it. Other sources keep theirs. An ERC finding never blocks the start, whatever its
+	// severity (D1): only compile errors do.
+	CIRCUIT_SIMULATOR_API void applyErcSettings(const ProjectSettings& settings, std::vector<Diagnostic>& diagnostics);
 
 	// Parameter resolution (03 section 2 step 2, 02 section 3, T-072). The walk down from `root` resolves every
 	// declared parameter of every instance to a literal:

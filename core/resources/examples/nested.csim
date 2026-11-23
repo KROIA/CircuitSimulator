@@ -31,9 +31,18 @@
             "behaviour": "Contact",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                }
+            ],
             "description": {
                 "de": "Hilfskontakt Schliesser; an eine Spule binden.",
                 "en": "Auxiliary normally open contact; bind it to a coil."
@@ -76,6 +85,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -125,7 +135,7 @@
                     "texts": [
                         {
                             "anchor": "left",
-                            "at": "1.5,0",
+                            "at": "0.5,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -172,7 +182,7 @@
                 "de": "Zwei verzögerte Lichter (verschachtelte Blöcke)",
                 "en": "Two delayed lights (nested blocks)"
             },
-            "nextId": 20,
+            "nextId": 24,
             "parameters": [
             ],
             "sheets": [
@@ -261,11 +271,11 @@
                     "wires": [
                         {
                             "id": 12,
-                            "points": "2,8 2,4 32,4"
+                            "points": "2,8 2,4"
                         },
                         {
                             "id": 13,
-                            "points": "2,12 2,26 32,26"
+                            "points": "2,12 2,26"
                         },
                         {
                             "id": 14,
@@ -290,6 +300,22 @@
                         {
                             "id": 19,
                             "points": "32,20 32,26"
+                        },
+                        {
+                            "id": 20,
+                            "points": "2,4 12,4"
+                        },
+                        {
+                            "id": 21,
+                            "points": "2,26 12,26"
+                        },
+                        {
+                            "id": 22,
+                            "points": "12,4 32,4"
+                        },
+                        {
+                            "id": 23,
+                            "points": "12,26 32,26"
                         }
                     ]
                 }
@@ -305,6 +331,15 @@
                 "de": "Blöcke",
                 "en": "Blocks"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
+                        "en": "Port name beside the symbol instead of inside it, no longer covered."
+                    }
+                }
+            ],
             "description": {
                 "de": "Bidirektionaler Anschluss eines Blocks: wird ein Anschluss unten am Blocksymbol.",
                 "en": "Bidirectional connection of a block: becomes a pin at the bottom of the block symbol."
@@ -439,6 +474,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -461,7 +497,8 @@
                     ],
                     "texts": [
                         {
-                            "at": "0.5,0",
+                            "anchor": "left",
+                            "at": "2.25,0",
                             "key": "name",
                             "text": "{name}"
                         }
@@ -685,7 +722,7 @@
                 "de": "Zeitstufe",
                 "en": "Timer stage"
             },
-            "nextId": 13,
+            "nextId": 16,
             "parameters": [
                 {
                     "choices": [
@@ -791,7 +828,7 @@
                     "wires": [
                         {
                             "id": 8,
-                            "points": "4,4 18,4"
+                            "points": "4,4 10,4"
                         },
                         {
                             "id": 9,
@@ -803,11 +840,23 @@
                         },
                         {
                             "id": 11,
-                            "points": "18,12 18,16 22,16"
+                            "points": "18,12 18,16"
                         },
                         {
                             "id": 12,
-                            "points": "10,12 10,20 22,20"
+                            "points": "10,12 10,20"
+                        },
+                        {
+                            "id": 13,
+                            "points": "18,16 22,16"
+                        },
+                        {
+                            "id": 14,
+                            "points": "10,20 22,20"
+                        },
+                        {
+                            "id": 15,
+                            "points": "10,4 18,4"
                         }
                     ]
                 }
@@ -823,9 +872,18 @@
                 "de": "Verbraucher",
                 "en": "Loads"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Farbe als Eigenschaft (Rot, Grün, Gelb, Weiss, Blau, Orange): der Kreis ist in der Farbe getönt und leuchtet in der Simulation mit einem Schein.",
+                        "en": "Colour as a property (red, green, yellow, white, blue, orange): the circle is tinted in that colour and lights with a glow in the simulation."
+                    }
+                }
+            ],
             "description": {
-                "de": "Meldeleuchte; leuchtet bei ihrer Bemessungsspannung.",
-                "en": "Indicator lamp; lights at its rated voltage."
+                "de": "Meldeleuchte; leuchtet bei ihrer Bemessungsspannung in ihrer Farbe.",
+                "en": "Indicator lamp; lights in its colour at its rated voltage."
             },
             "drives": "",
             "id": "76be6b17-8096-53d4-bd53-6a2a5777b27a",
@@ -891,6 +949,61 @@
                     },
                     "min": 0.1,
                     "unit": "W"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Rot",
+                                "en": "Red"
+                            },
+                            "value": "#e03131"
+                        },
+                        {
+                            "label": {
+                                "de": "Grün",
+                                "en": "Green"
+                            },
+                            "value": "#2f9e44"
+                        },
+                        {
+                            "label": {
+                                "de": "Gelb",
+                                "en": "Yellow"
+                            },
+                            "value": "#fcc419"
+                        },
+                        {
+                            "label": {
+                                "de": "Weiss",
+                                "en": "White"
+                            },
+                            "value": "#f8f9fa"
+                        },
+                        {
+                            "label": {
+                                "de": "Blau",
+                                "en": "Blue"
+                            },
+                            "value": "#1c7ed6"
+                        },
+                        {
+                            "label": {
+                                "de": "Orange",
+                                "en": "Orange"
+                            },
+                            "value": "#f76707"
+                        }
+                    ],
+                    "default": "#fcc419",
+                    "exposure": "editable",
+                    "format": "colour",
+                    "key": "colour",
+                    "label": {
+                        "de": "Farbe",
+                        "en": "Colour"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -909,6 +1022,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -928,20 +1042,40 @@
                         },
                         {
                             "center": "0,0",
-                            "fill": "fill",
+                            "fill": "tint",
                             "radius": 0.65,
                             "rules": [
                                 {
                                     "kind": "state",
                                     "states": [
                                         {
-                                            "value": "lamp",
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": "tintLit",
                                             "when": {
                                                 "signal": "on"
                                             }
                                         }
                                     ],
                                     "target": "fill"
+                                },
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": 1,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "glow"
                                 }
                             ],
                             "type": "circle"
@@ -976,6 +1110,15 @@
                 "de": "Blöcke",
                 "en": "Blocks"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
+                        "en": "Port name beside the symbol instead of inside it, no longer covered."
+                    }
+                }
+            ],
             "description": {
                 "de": "Ausgang eines Blocks: wird ein Anschluss rechts am Blocksymbol.",
                 "en": "Output of a block: becomes a pin on the right of the block symbol."
@@ -1110,6 +1253,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1132,7 +1276,8 @@
                     ],
                     "texts": [
                         {
-                            "at": "0.2,0",
+                            "anchor": "left",
+                            "at": "2.25,0",
                             "key": "name",
                             "text": "{name}"
                         }
@@ -1181,7 +1326,7 @@
                 "de": "Verzögertes Licht",
                 "en": "Delayed light"
             },
-            "nextId": 12,
+            "nextId": 15,
             "parameters": [
                 {
                     "choices": [
@@ -1271,7 +1416,7 @@
                     "wires": [
                         {
                             "id": 8,
-                            "points": "4,4 10,4 10,7"
+                            "points": "4,4 10,4"
                         },
                         {
                             "id": 9,
@@ -1279,11 +1424,23 @@
                         },
                         {
                             "id": 10,
-                            "points": "10,21 10,24 20,24"
+                            "points": "10,21 10,24"
                         },
                         {
                             "id": 11,
                             "points": "16,15 16,24"
+                        },
+                        {
+                            "id": 12,
+                            "points": "10,4 10,7"
+                        },
+                        {
+                            "id": 13,
+                            "points": "10,24 16,24"
+                        },
+                        {
+                            "id": 14,
+                            "points": "16,24 20,24"
                         }
                     ]
                 }
@@ -1299,6 +1456,15 @@
                 "de": "Blöcke",
                 "en": "Blocks"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
+                        "en": "Port name beside the symbol instead of inside it, no longer covered."
+                    }
+                }
+            ],
             "description": {
                 "de": "Eingang eines Blocks: wird ein Anschluss links am Blocksymbol.",
                 "en": "Input of a block: becomes a pin on the left of the block symbol."
@@ -1433,6 +1599,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1455,7 +1622,8 @@
                     ],
                     "texts": [
                         {
-                            "at": "-0.6,0",
+                            "anchor": "right",
+                            "at": "-2.25,0",
                             "key": "name",
                             "text": "{name}"
                         }
@@ -1496,9 +1664,25 @@
             "behaviour": "Contact",
             "category": "manualControls",
             "categoryName": {
-                "de": "Befehlsgeräte",
-                "en": "Manual controls"
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
+                        "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
+                    }
+                }
+            ],
             "description": {
                 "de": "Rastender Schalter mit Schliesser; jeder Klick schaltet um.",
                 "en": "Latching switch with a normally open contact; each click toggles it."
@@ -1516,7 +1700,7 @@
                     "choices": [
                     ],
                     "default": true,
-                    "exposure": "readOnly",
+                    "exposure": "hidden",
                     "key": "normallyOpen",
                     "label": {
                         "de": "Schliesser",
@@ -1541,6 +1725,7 @@
                     "y": 2
                 }
             ],
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1626,7 +1811,7 @@
                     "texts": [
                         {
                             "anchor": "left",
-                            "at": "1.5,0",
+                            "at": "0.5,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -1641,8 +1826,8 @@
             "behaviour": "Coil",
             "category": "contactorsTimers",
             "categoryName": {
-                "de": "Schütze & Zeitrelais",
-                "en": "Contactors & timers"
+                "de": "Schütze und Relais",
+                "en": "Contactors and relays"
             },
             "description": {
                 "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",
@@ -1938,7 +2123,7 @@
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "root": "1c0190f5-1e28-5f26-a308-c1b90834f6cb",
     "writtenBy": "0.2.0"
 }

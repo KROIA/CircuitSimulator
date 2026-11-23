@@ -4,7 +4,8 @@
 #include "ui/LibraryTools.h"
 #include "file/ProjectFile.h"
 #include "ui/AppSettingsStore.h"
-#include "ui/LibraryPanel.h"
+#include "ui/FileWorkflow.h"
+#include "ui/ComponentBrowser.h"
 #include "ui/UpdateFromLibraryDialog.h"
 #include <QCoreApplication>
 #include <QFileDialog>
@@ -49,7 +50,7 @@ namespace CircuitSimulator
 				Project library;
 				Diagnostic problem;
 				if (!loadLibrary(file, library, problem))
-					return refused(problem);
+					return refused(ComponentBrowser::unreadableLibrary(file, problem));	// T-097
 				if (!m_launcher(QCoreApplication::applicationFilePath(), { file }))
 					return refused({ Diagnostic::Severity::Error, QStringLiteral("library.launchFailed"), { file }, {}, Diagnostic::Source::Command });
 				return CommandResult();
@@ -59,7 +60,18 @@ namespace CircuitSimulator
 			const QUuid definition = exportDefinition();
 			if (definition.isNull())
 				return;
-			const QString file = askFile(true);
+			QString file = askFile(true);
+			// T-101: an existing library file of an older format asks before it is written in the current one.
+			while (!file.isEmpty())
+			{
+				const int older = FileWorkflow::olderFormatOf(file);
+				if (older == 0)
+					break;
+				const FileWorkflow::OlderFormatChoice choice = FileWorkflow::askOlderFormatSave(m_window, file, older);
+				if (choice == FileWorkflow::OlderFormatChoice::SaveNew)
+					break;
+				file = choice == FileWorkflow::OlderFormatChoice::SaveAs ? askFile(true) : QString();
+			}
 			if (!file.isEmpty())
 				m_hub.run(QStringLiteral("library.export"), { { "definition", definition.toString(QUuid::WithoutBraces) }, { "file", file } });
 		});
@@ -88,7 +100,7 @@ namespace CircuitSimulator
 	{
 		ProjectSession& session = m_hub.session();
 		if (!onOpen || !AppSettingsStore::instance().libraryFolders().isEmpty())
-			if (LibraryPanel* panel = m_window ? m_window->findChild<LibraryPanel*>() : nullptr)
+			if (ComponentBrowser* panel = m_window ? m_window->findChild<ComponentBrowser*>() : nullptr)
 				panel->reloadLibraries();
 		const CommandResult query = session.run(QStringLiteral("query.outdatedDefinitions"));
 		if (!query.ok)

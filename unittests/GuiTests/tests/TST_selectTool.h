@@ -7,6 +7,9 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
+#include "KeyRouting.h"
+#include "tests/ExampleHelpers.h"
 #include <QAction>
 #include <QApplication>
 #include <QImage>
@@ -118,6 +121,10 @@ public:
 		ADD_TEST(TST_selectTool::contextMenuItems);
 		ADD_TEST(TST_selectTool::dragPreviewShowsTheResult);
 		ADD_TEST(TST_selectTool::dragWireCorner);
+		ADD_TEST(TST_selectTool::noHoverMarkAfterOpening);
+		ADD_TEST(TST_selectTool::uOnceAfterClickingAWire);
+		ADD_TEST(TST_selectTool::rightDragSelectsWithoutMenu);
+		ADD_TEST(TST_selectTool::rightClickStillOpensMenu);
 	}
 
 private:
@@ -127,7 +134,7 @@ private:
 		using namespace SelectToolTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		TEST_ASSERT(selectTool(window) != nullptr);
 		TEST_ASSERT(window.actionHub().action(QStringLiteral("tool.select"))->isEnabled());
@@ -152,9 +159,10 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const Id k1 = elementOf(window, QStringLiteral("K1"));
@@ -198,9 +206,10 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 
@@ -236,9 +245,10 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const Id s1 = elementOf(window, QStringLiteral("S1"));
@@ -281,9 +291,10 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const Id k1 = elementOf(window, QStringLiteral("K1"));
@@ -308,9 +319,10 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const Id k1 = elementOf(window, QStringLiteral("K1"));
@@ -339,9 +351,10 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		SelectTool* tool = selectTool(window);
@@ -355,21 +368,21 @@ private:
 		// (T-043); duplicate and copy come with the clipboard (T-055).
 		std::unique_ptr<QMenu> part(tool->contextMenu(view, positionOf(window, QStringLiteral("K1"))));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
-		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "-",
+		TEST_COMPARE(menuItems(*part), (QStringList{ "tool.bind", "edit.unbind", "-", "edit.moveSelection", "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "-",
 													 "block.fromSelection", "block.dissolve", "-", "edit.delete" }));
 		TEST_ASSERT(hub.action(QStringLiteral("tool.bind"))->isEnabled());
 		TEST_ASSERT(!hub.action(QStringLiteral("edit.unbind"))->isEnabled());
-		for (const char* id : { "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "block.fromSelection", "edit.delete" })
+		for (const char* id : { "edit.moveSelection", "edit.rotate", "edit.mirror", "edit.duplicate", "edit.copy", "block.fromSelection", "edit.delete" })
 			TEST_ASSERT_M(hub.action(QString::fromLatin1(id))->isEnabled(), std::string(id) + " enabled");
 		TEST_ASSERT(!hub.action(QStringLiteral("block.dissolve"))->isEnabled());	// K1 is a part (T-076)
 		TEST_COMPARE(part->objectName(), QString::fromLatin1(SelectTool::kMenuName));
 
-		// On a wire: delete only.
+		// On a wire: select the connection (T-129), highlight the net (T-132) and delete.
 		const std::optional<QPointF> wire = view.viewportPosition(Id(21));
 		TEST_ASSERT(wire.has_value());
 		std::unique_ptr<QMenu> wireMenu(tool->contextMenu(view, *wire));
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ 21 });
-		TEST_COMPARE(menuItems(*wireMenu), QStringList{ "edit.delete" });
+		TEST_COMPARE(menuItems(*wireMenu), (QStringList{ "edit.selectConnection", "view.highlightNet", "-", "edit.delete" }));
 
 		// On empty space: the selection is cleared, the cursor is the grid point; paste (T-055, disabled without a
 		// fragment on the clipboard), draw wire (T-042) and fit.
@@ -401,9 +414,10 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// T-098: the real mouse and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const Id s1 = elementOf(window, QStringLiteral("S1"));
@@ -421,6 +435,10 @@ private:
 
 		SelectTool* tool = selectTool(window);
 		TEST_ASSERT(tool != nullptr && tool->previewBlock() == nullptr);
+		// The view paints the keyboard cursor while it has the focus, which goes with the window's activation: without
+		// the focus both grabs below are alike whatever happens to the activation in between (T-098).
+		view.setFocusPolicy(Qt::NoFocus);
+		view.clearFocus();
 		bool previewed = false;
 		bool unchanged = false;
 		std::vector<Sheet> previewSheets;
@@ -432,10 +450,14 @@ private:
 			std::vector<QPoint> moved = between;
 			for (QPoint& p : moved)
 				p += offset;
-			const Wire* upper = preview->wire(24);	// the rail to S1's upper pin: its pin end follows
+			// The wire from the rail to S1's upper pin follows the pin; in segment form (T-129) its bend along the
+			// rail joins the rail, so the piece that reaches the pin is looked up by its end.
+			const std::vector<Wire>& wires = preview->sheets().front().wires();
+			const bool upper = std::any_of(wires.begin(), wires.end(), [&offset](const Wire& w) {
+				return w.points.front() == QPoint(8, 5) + offset || w.points.back() == QPoint(8, 5) + offset;
+			});
 			previewed = preview->instance(s1)->position == s1Before + offset && preview->instance(s2)->position == s2Before + offset
-						&& preview->wire(25)->points == moved && upper && upper->points.front() == QPoint(8, 4)
-						&& upper->points.back() == QPoint(8, 5) + offset;
+						&& preview->wire(25) && preview->wire(25)->points == moved && upper;
 			unchanged = instancePosition(window, s1) == s1Before && instancePosition(window, s2) == s2Before
 						&& window.session().undoStack().count() == 0;
 			previewSheets = preview->sheets();
@@ -457,14 +479,28 @@ private:
 	{
 		TEST_START;
 		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const QVariantList points{ QVariantList{ 34, 2 }, QVariantList{ 38, 2 }, QVariantList{ 38, 6 } };
 		const Id wire = Id(window.session().run(QStringLiteral("edit.addWire"), { { "points", points } }).data.toULongLong());
 		TEST_ASSERT(wire != 0);
+		// The chain is two segments (T-129): `wire` (34, 2)-(38, 2) and `second` (38, 2)-(38, 6); the corner is an end of
+		// both, so the hit test may name either.
+		Id second = 0;
+		for (const Wire& w : root(window)->sheets().front().wires())
+			if (w.points == std::vector<QPoint>{ { 38, 2 }, { 38, 6 } })
+				second = w.id();
+		TEST_ASSERT(second != 0);
+		const auto isCorner = [wire, second](const std::optional<WireVertexHit>& hit, const QPoint& at, const Definition& block) {
+			if (!hit || hit->position != at || (hit->wire != wire && hit->wire != second))
+				return false;
+			const Wire* w = block.wire(hit->wire);
+			return w && hit->index >= 0 && hit->index < int(w->points.size()) && w->points[std::size_t(hit->index)] == at;
+		};
 		view.fit();
 		SelectTool* tool = selectTool(window);
 		TEST_ASSERT(tool != nullptr);
@@ -479,28 +515,52 @@ private:
 		const QImage plain = view.grab().toImage();
 		mouse(view, QEvent::MouseMove, corner + QPointF(2, -1), Qt::NoButton, Qt::NoButton);
 		const std::optional<WireVertexHit> hovered = tool->hoveredVertex();
-		TEST_ASSERT(hovered && hovered->wire == wire && hovered->index == 1 && hovered->position == QPoint(38, 2));
+		TEST_ASSERT(isCorner(hovered, QPoint(38, 2), *root(window)));
 		TEST_ASSERT(view.grab().toImage() != plain);
+		// I-029: the mark goes when the mouse leaves the view (no stale hover square at a junction); it comes back on
+		// the next move over the corner.
+		QEvent leave(QEvent::Leave);
+		ForeignInputGuardTestHelpers::ForeignInputGuard::sendCrossing(view, leave);
+		TEST_ASSERT(!tool->hoveredVertex().has_value());
+		mouse(view, QEvent::MouseMove, corner + QPointF(2, -1), Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(isCorner(tool->hoveredVertex(), QPoint(38, 2), *root(window)));
+		// A fit without the mouse over the view drops it too (the same zoom again, so `corner` stays).
+		view.fit();
+		TEST_ASSERT(!tool->hoveredVertex().has_value());
+		TEST_ASSERT(view.toViewport(QPointF(38, 2)) == corner);
+		mouse(view, QEvent::MouseMove, corner + QPointF(2, -1), Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(isCorner(tool->hoveredVertex(), QPoint(38, 2), *root(window)));
 
-		// Drag the corner to (40, 4): both ends get a bend.
-		const std::vector<QPoint> expected{ { 34, 2 }, { 34, 4 }, { 40, 4 }, { 40, 6 }, { 38, 6 } };
+		// Drag the corner to (40, 4): both segments keep their direction, their far ends get a bend.
+		const std::vector<std::vector<QPoint>> expected{ { { 34, 2 }, { 34, 4 } }, { { 34, 4 }, { 40, 4 } }, { { 40, 4 }, { 40, 6 } }, { { 40, 6 }, { 38, 6 } } };
+		const auto drawn = [&expected](const Definition& block) {
+			return std::all_of(expected.begin(), expected.end(), [&block](const std::vector<QPoint>& segment) {
+				const std::vector<Wire>& wires = block.sheets().front().wires();
+				return std::any_of(wires.begin(), wires.end(), [&segment](const Wire& w) {
+					return w.points == segment || w.points == std::vector<QPoint>{ segment[1], segment[0] };
+				});
+			});
+		};
 		bool previewed = false;
 		dragWith(view, corner, corner + QPointF(2, 2) * view.pixelsPerGrid(), Qt::NoModifier, [&]() {
 			const Definition* preview = tool->previewBlock();
-			previewed = tool->draggingVertex() && preview && preview->wire(wire)->points == expected
-						&& root(window)->wire(wire)->points.size() == 3 && window.session().undoStack().count() == steps;
+			previewed = tool->draggingVertex() && preview && drawn(*preview) && root(window)->wire(wire)->points.size() == 2
+						&& window.session().undoStack().count() == steps;
 		});
 		TEST_ASSERT(previewed);
-		TEST_ASSERT(root(window)->wire(wire)->points == expected);
+		TEST_ASSERT(drawn(*root(window)));
+		TEST_ASSERT(root(window)->wire(wire)->points == (std::vector<QPoint>{ { 34, 4 }, { 40, 4 } }));
 		TEST_COMPARE(window.session().undoStack().count(), steps + 1);
 		TEST_COMPARE(window.session().undoStack().text(steps), QString("edit.moveWireVertex"));
-		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ wire });
+		const std::vector<Id>& selection = window.session().context().selection;
+		TEST_ASSERT(selection.size() == 1 && (selection.front() == wire || selection.front() == second));
 		const std::optional<WireVertexHit> selected = tool->selectedVertex();
-		TEST_ASSERT(selected && selected->wire == wire && selected->index == 2 && selected->position == QPoint(40, 4));
+		TEST_ASSERT(isCorner(selected, QPoint(40, 4), *root(window)) && selected->wire == selection.front());
 
 		// Undo gives the L back; Esc clears the selection and with it the selected vertex.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("edit.undo"))));
-		TEST_ASSERT(root(window)->wire(wire)->points == (std::vector<QPoint>{ { 34, 2 }, { 38, 2 }, { 38, 6 } }));
+		TEST_ASSERT(root(window)->wire(wire)->points == (std::vector<QPoint>{ { 34, 2 }, { 38, 2 } }));
+		TEST_ASSERT(root(window)->wire(second)->points == (std::vector<QPoint>{ { 38, 2 }, { 38, 6 } }));
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_ASSERT(!tool->selectedVertex().has_value());
 
@@ -512,6 +572,188 @@ private:
 			mouse(view, QEvent::MouseMove, *pinEnd, Qt::NoButton, Qt::NoButton);
 			TEST_ASSERT(!tool->hoveredVertex().has_value());
 		}
+	}
+
+	// I-029: an opened project shows no hover mark on any sheet. The select tool, set on a view not laid out yet, takes
+	// the keyboard cursor's move at a tiny zoom, where a vertex is in reach; the fit at the view's size drops that mark.
+	TEST_FUNCTION(noHoverMarkAfterOpening)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		window.session().setThreaded(false);
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta-doc")));
+		const Project& project = window.session().context().project;
+		const Definition* root = project.definition(project.root);
+		TEST_ASSERT(root != nullptr && root->sheets().size() == 3);
+		if (!root)
+			return;
+		std::vector<Id> sheets;
+		for (const Sheet& sheet : root->sheets())
+			sheets.push_back(sheet.id());
+		for (Id sheet : sheets)
+		{
+			SheetView* view = window.showLocation(project.root, sheet);
+			TEST_ASSERT(view != nullptr);
+			if (!view)
+				continue;
+			TEST_ASSERT(UnitTest::Gui::waitFor([&window, view, sheet]() {
+				QApplication::processEvents();
+				return &window.sheetView() == view && view->sheet() == sheet && view->width() > 100;
+			}, 5000));
+			view->fit();
+			QApplication::processEvents();
+			const SelectTool* tool = dynamic_cast<const SelectTool*>(&view->tool());
+			TEST_ASSERT(tool != nullptr);
+			TEST_ASSERT_M(tool && !tool->hoveredVertex().has_value(), QStringLiteral("hover mark on sheet %1").arg(sheet).toStdString());
+		}
+	}
+
+	// I-037 (I-034): a click on a wire segment, then U pressed once through Qt's shortcut map: the whole net on the
+	// sheet is selected at once, from every segment of the latch the click hits alone; among them the rail segment
+	// between two junctions (its own connection) and segments of runs with corners between a pin and a junction (before
+	// I-037 the first U selected that run only, the second the net).
+	TEST_FUNCTION(uOnceAfterClickingAWire)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Definition* block = root(window);
+		const Project& project = window.session().context().project;
+		int tested = 0;
+		int runs = 0;		// segments of a run with corners, shorter than the net
+		bool rail = false;	// the rail segment (8, 4)-(18, 4) between two junctions
+		for (const Wire& wire : block->sheet(view.sheet())->wires())
+		{
+			if (wire.points.size() != 2)
+				continue;
+			UnitTest::Gui::keyClick(&view, Qt::Key_Escape);	// nothing selected
+			const QPointF middle = QPointF(wire.points[0] + wire.points[1]) / 2.0;
+			TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.toViewport(middle).toPoint()));
+			if (window.session().context().selection != std::vector<Id>{ wire.id() })
+				continue;	// a part or a text lies there
+			std::vector<Id> net = sheetNetWires(project, *block, wire.id());
+			const std::vector<Id> connection = connectedSegments(project, *block, wire.id());
+			KeyRoutingTestHelpers::realKeyClick(window, view, Qt::Key_U);
+			TEST_ASSERT_M(window.session().context().selection == net, QStringLiteral("wire %1").arg(wire.id()).toStdString());
+			++tested;
+			runs += connection.size() > 1 && connection.size() < net.size() ? 1 : 0;
+			rail = rail || (std::min(wire.points[0].x(), wire.points[1].x()) == 8 && std::max(wire.points[0].x(), wire.points[1].x()) == 18
+							&& wire.points[0].y() == 4 && wire.points[1].y() == 4 && net.size() > 3);
+		}
+		TEST_ASSERT(tested > 5 && runs > 0 && rail);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+	}
+
+	// T-154: a right-button drag around S1 and S2 selects both like Shift+drag and opens no menu; with Ctrl it adds G1.
+	TEST_FUNCTION(rightDragSelectsWithoutMenu)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const auto frameOf = [&](std::initializer_list<const char*> tags, std::set<Id>& ids) {
+			QRectF frame;
+			for (const char* tag : tags)
+			{
+				const Id id = elementOf(window, QString::fromLatin1(tag));
+				ids.insert(id);
+				if (id != 0)
+					frame |= instanceBounds(window.session().context().project, *root(window)->instance(id));
+			}
+			return frame.adjusted(-0.3, -0.3, 0.3, 0.3);
+		};
+		const auto rightDrag = [&](const QRectF& frame, Qt::KeyboardModifiers modifiers) {
+			const QPointF from = view.toViewport(frame.topLeft());
+			const QPointF to = view.toViewport(frame.bottomRight());
+			bool banding = false;
+			mouse(view, QEvent::MouseButtonPress, from, Qt::RightButton, Qt::RightButton, modifiers);
+			for (int step = 1; step <= 8; ++step)
+				mouse(view, QEvent::MouseMove, from + (to - from) * step / 8, Qt::NoButton, Qt::RightButton, modifiers);
+			banding = selectTool(window) && selectTool(window)->banding();
+			mouse(view, QEvent::MouseButtonRelease, to, Qt::RightButton, Qt::NoButton, modifiers);
+			QApplication::processEvents();
+			return banding;
+		};
+		const auto closePopup = []() {
+			QWidget* popup = QApplication::activePopupWidget();
+			if (popup)
+				popup->close();
+			return popup == nullptr;
+		};
+
+		std::set<Id> expected;
+		const QRectF frame = frameOf({ "S1", "S2" }, expected);
+		TEST_ASSERT(expected.size() == 2 && !expected.count(0));
+		TEST_ASSERT(rightDrag(frame, Qt::NoModifier));
+		TEST_ASSERT(closePopup());	// no context menu after the drag
+		TEST_ASSERT(selectedInstances(window) == expected);
+		TEST_ASSERT(selectTool(window) && !selectTool(window)->banding());
+
+		// Ctrl adds: a frame around G1 keeps the two.
+		const QRectF g1Frame = frameOf({ "G1" }, expected);
+		TEST_ASSERT(rightDrag(g1Frame, Qt::ControlModifier));
+		TEST_ASSERT(closePopup());
+		TEST_ASSERT(selectedInstances(window) == expected);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+
+		// Esc during a right drag cancels it: nothing selected changes and no menu opens.
+		const std::vector<Id> before = window.session().context().selection;
+		const QPointF from = emptyPoint(window);
+		mouse(view, QEvent::MouseButtonPress, from, Qt::RightButton, Qt::RightButton);
+		mouse(view, QEvent::MouseMove, from + QPointF(40, 40), Qt::NoButton, Qt::RightButton);
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
+		mouse(view, QEvent::MouseButtonRelease, from + QPointF(40, 40), Qt::RightButton, Qt::NoButton);
+		QApplication::processEvents();
+		TEST_ASSERT(closePopup());
+		TEST_ASSERT(window.session().context().selection == before);
+
+		// A left drag on empty space still pans.
+		const QPointF origin = view.origin();
+		TEST_ASSERT(UnitTest::Gui::drag(&view, emptyPoint(window).toPoint(), (emptyPoint(window) + QPointF(60, 30)).toPoint()));
+		TEST_ASSERT(view.origin() != origin);
+		TEST_ASSERT(window.session().context().selection == before);
+	}
+
+	// T-154: a right click without moving still opens the context menu (the test closes it).
+	TEST_FUNCTION(rightClickStillOpensMenu)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		bool shown = false;
+		UnitTest::Gui::onNextWindowOfClass(QStringLiteral("QMenu"), [&shown](QWidget* menu) {
+			shown = menu->objectName() == QLatin1String(SelectTool::kMenuName);
+			menu->close();
+		});
+		const QPointF at = positionOf(window, QStringLiteral("K1"));
+		mouse(view, QEvent::MouseButtonPress, at, Qt::RightButton, Qt::RightButton);
+		mouse(view, QEvent::MouseMove, at + QPointF(1, 1), Qt::NoButton, Qt::RightButton);	// below the drag distance
+		mouse(view, QEvent::MouseButtonRelease, at + QPointF(1, 1), Qt::RightButton, Qt::NoButton);
+		TEST_ASSERT(UnitTest::Gui::waitFor([&shown]() { return shown; }));
+		if (QWidget* popup = QApplication::activePopupWidget())
+			popup->close();
+		QApplication::processEvents();
+		TEST_ASSERT(QApplication::activePopupWidget() == nullptr);
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
 	}
 };
 

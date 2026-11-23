@@ -10,8 +10,10 @@
 #include "TST_commandFrontEnd.h"
 #include "TST_navigation.h"
 #include "TST_projectNavigator.h"
+#include "TST_selectTool.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QMenu>
 #include <QStatusBar>
@@ -44,6 +46,7 @@ public:
 		ADD_TEST(TST_blockLockUi::doubleClickShowsMessage);
 		ADD_TEST(TST_blockLockUi::ribbonToggle);
 		ADD_TEST(TST_blockLockUi::unlockFromProjectPanel);
+		ADD_TEST(TST_blockLockUi::lockFromSheetMenu);
 	}
 
 private:
@@ -56,6 +59,7 @@ private:
 		using namespace NavigationTestHelpers;
 		using namespace BlockLockUiTestHelpers;
 		using NestedSliceUiTestHelpers::doubleClickOn;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		Fixture ids;
@@ -207,6 +211,61 @@ private:
 		TEST_ASSERT(UnitTest::Gui::triggerAction(lockEntry));
 		TEST_ASSERT(project.definition(ids.light)->locked);
 		TEST_COMPARE(session.undoStack().count(), steps + 3);
+	}
+
+	// T-096: the sheet's context menu on the block instance A1 offers Lock (sheet.menu.lock, right after Dissolve
+	// Block), which locks Light in one step; then it offers Unlock (sheet.menu.unlock), which unlocks it. A part's menu
+	// has neither.
+	TEST_FUNCTION(lockFromSheetMenu)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace NavigationTestHelpers;
+		using SelectToolTestHelpers::menuItems;
+
+		MainWindow window;
+		Fixture ids;
+		TEST_ASSERT(openFixture(window, ids));
+		ProjectSession& session = window.session();
+		const Project& project = session.context().project;
+		SheetView& view = window.sheetView();
+		SelectTool* select = SelectToolTestHelpers::selectTool(window);
+		const std::optional<QPointF> a1 = view.viewportPosition(QStringLiteral("A1"));
+		TEST_ASSERT(select != nullptr && a1.has_value());
+		if (!select || !a1)
+			return;
+		const int steps = session.undoStack().count();
+
+		std::unique_ptr<QMenu> menu(select->contextMenu(view, *a1));
+		TEST_ASSERT(session.context().selection == std::vector<Id>{ ids.a1 });
+		const QStringList items = menuItems(*menu);
+		TEST_ASSERT_M(items.indexOf("sheet.menu.lock") == items.indexOf("block.dissolve") + 1, items.join(' ').toStdString());
+		TEST_ASSERT(!items.contains("sheet.menu.unlock"));
+		QAction* lock = menu->findChild<QAction*>(QStringLiteral("sheet.menu.lock"));
+		TEST_ASSERT(lock && lock->isEnabled());
+		if (!lock)
+			return;
+		TEST_ASSERT(UnitTest::Gui::triggerAction(lock));
+		TEST_ASSERT(project.definition(ids.light)->locked && !project.definition(ids.stage)->locked);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_ASSERT(at(view, ids.root, {}));
+
+		menu.reset(select->contextMenu(view, *a1));
+		TEST_ASSERT(!menuItems(*menu).contains("sheet.menu.lock"));
+		QAction* unlock = menu->findChild<QAction*>(QStringLiteral("sheet.menu.unlock"));
+		TEST_ASSERT(unlock && unlock->isEnabled());
+		if (!unlock)
+			return;
+		TEST_ASSERT(UnitTest::Gui::triggerAction(unlock));
+		TEST_ASSERT(!project.definition(ids.light)->locked);
+		TEST_COMPARE(session.undoStack().count(), steps + 2);
+
+		// A part (the switch S1 of the root): no Lock entry.
+		if (const std::optional<QPointF> s1 = view.viewportPosition(QStringLiteral("S1")))
+		{
+			menu.reset(select->contextMenu(view, *s1));
+			TEST_ASSERT(!menuItems(*menu).contains("sheet.menu.lock") && !menuItems(*menu).contains("sheet.menu.unlock"));
+		}
 	}
 };
 

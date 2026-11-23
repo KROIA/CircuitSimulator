@@ -1,12 +1,14 @@
 // @file TST_bindTool.h
 // @brief The bind tool (T-043): B on a coil, Shift+click binds several contacts; a contact binds to a coil; renaming
 // the device renames every bound contact's label; Esc, right click and a click on empty space return to select; the
-// orange status bar; tool.bind and edit.unbind follow the selection. Latch example, unthreaded; no sleeps.
+// orange status bar; tool.bind and edit.unbind follow the selection. Latch example, unthreaded; no sleeps; synthetic
+// input inside ForeignInputGuard, the window exposed before the first event (I-020).
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include "tests/TST_selectTool.h"
 #include "tests/TST_wireAndPlaceTools.h"
 #include <QAction>
@@ -121,9 +123,10 @@ private:
 	{
 		TEST_START;
 		using namespace BindToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// I-020: the real mouse, keys and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(SelectToolTestHelpers::openLatch(window));
 		const Latch latch = latchIds(window);
 		TEST_ASSERT(latch.k1 != 0 && latch.contacts[0] != 0 && latch.contacts[2] != 0);
@@ -174,9 +177,10 @@ private:
 	{
 		TEST_START;
 		using namespace BindToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// I-020: the real mouse, keys and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(SelectToolTestHelpers::openLatch(window));
 		const Latch latch = latchIds(window);
 
@@ -202,15 +206,17 @@ private:
 	{
 		TEST_START;
 		using namespace BindToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// I-020: the real mouse, keys and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(SelectToolTestHelpers::openLatch(window));
 		const Latch latch = latchIds(window);
 		TEST_ASSERT(rebindK1Contacts(window, latch));
 		TEST_ASSERT(UnitTest::Gui::keyClick(&window.sheetView(), Qt::Key_Escape));
 
-		// One rename of the device: the coil and every contact bound by the tool show the new tag.
+		// One rename of the device: the coil and every contact bound by the tool show the new tag (as the designation
+		// with the prefix sign, T-111).
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "K1" }, { "tag", "K9" } }).ok);
 		const CommandContext& context = window.session().context();
 		const Definition* block = context.project.definition(context.block);
@@ -218,8 +224,8 @@ private:
 		if (!block)
 			return;
 		for (Id id : { latch.k1, latch.contacts[0], latch.contacts[1], latch.contacts[2] })
-			TEST_COMPARE(instanceText(context.project, *block, *block->instance(id), QStringLiteral("{tag}")), QString("K9"));
-		TEST_COMPARE(instanceText(context.project, *block, *block->instance(latch.timerContact), QStringLiteral("{tag}")), QString("T1"));
+			TEST_COMPARE(instanceText(context.project, *block, *block->instance(id), QStringLiteral("{tag}")), QString("-K9"));
+		TEST_COMPARE(instanceText(context.project, *block, *block->instance(latch.timerContact), QStringLiteral("{tag}")), QString("-T1"));
 		// The notation follows: K9 names the coil.
 		TEST_ASSERT(window.sheetView().viewportPosition(QStringLiteral("K9")).has_value());
 	}
@@ -228,9 +234,10 @@ private:
 	{
 		TEST_START;
 		using namespace BindToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;	// I-020: the real mouse, keys and activation stay out
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(SelectToolTestHelpers::openLatch(window));
 		const Latch latch = latchIds(window);
 		SheetView& view = window.sheetView();
@@ -259,9 +266,10 @@ private:
 		TEST_START;
 		using namespace BindToolTestHelpers;
 		using SelectToolTestHelpers::menuItems;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(SelectToolTestHelpers::openLatch(window));
 		const Latch latch = latchIds(window);
 		ActionHub& hub = window.actionHub();

@@ -50,7 +50,7 @@ namespace LibraryUpdateTestHelpers
 		setup.second = Id(session.run(QStringLiteral("edit.place"), { { "definition", setup.block }, { "x", 30 }, { "y", 10 } }).data.toULongLong());
 		return setup.first != 0 && setup.second != 0
 			&& session.run(QStringLiteral("edit.setParameter"), { { "instance", qulonglong(setup.first) }, { "key", "delay" }, { "value", 5.0 } }).ok
-			&& session.run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 0, 0 }, QVariantList{ 0, 6 } } } }).ok;
+			&& session.run(QStringLiteral("edit.addWire"), { { "points", QVariantList{ QVariantList{ 60, 40 }, QVariantList{ 60, 46 } } } }).ok;
 	}
 
 	// Revision 2 of the block in the library file: delay removed, a supply part placed (added to the library with its
@@ -94,6 +94,7 @@ public:
 	{
 		ADD_TEST(TST_libraryUpdate::updateKeepsInstancesWiresAndValues);
 		ADD_TEST(TST_libraryUpdate::refusalsAndUpToDate);
+		ADD_TEST(TST_libraryUpdate::prunesUnplacedOldDependencies);
 	}
 
 private:
@@ -206,6 +207,82 @@ private:
 		TEST_ASSERT_M(named.ok, firstCode(named).toStdString());
 		TEST_COMPARE(session.undoStack().count(), steps + 1);
 		TEST_ASSERT(session.context().project.definition(QUuid(setup.block))->revision == 2);
+	}
+
+	// T-096: "Lamp Unit" revision 1 places two blocks of its library, Helper A and Helper B; the root also places Helper
+	// B. Revision 2 places neither: the update removes Helper A (nothing places it any more) and keeps Helper B and the
+	// lamp; undo restores the bytes, Helper A included.
+	TEST_FUNCTION(prunesUnplacedOldDependencies)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace CommandTestHelpers;
+
+		QTemporaryDir dir;
+		TEST_ASSERT(dir.isValid());
+		const QString file = dir.path() + QStringLiteral("/units.csim");
+		QString unit;
+		QString helperA;
+		QString helperB;
+		{
+			ProjectSession author;
+			unit = LibraryCommandsTestHelpers::authorBlock(author);
+			helperA = author.run(QStringLiteral("block.new"), { { "name", "Helper A" } }).data.toString();
+			helperB = author.run(QStringLiteral("block.new"), { { "name", "Helper B" } }).data.toString();
+			TEST_ASSERT(!unit.isEmpty() && !helperA.isEmpty() && !helperB.isEmpty());
+			TEST_ASSERT(author.run(QStringLiteral("view.open"), { { "definition", unit } }).ok);
+			TEST_ASSERT(author.run(QStringLiteral("edit.place"), { { "definition", helperA }, { "x", 20 }, { "y", 4 } }).ok);
+			TEST_ASSERT(author.run(QStringLiteral("edit.place"), { { "definition", helperB }, { "x", 30 }, { "y", 4 } }).ok);
+			const CommandResult exported = author.run(QStringLiteral("library.export"), { { "definition", unit }, { "file", file } });
+			TEST_ASSERT_M(exported.ok, firstCode(exported).toStdString());
+		}
+		Project library;
+		Diagnostic error;
+		TEST_ASSERT(loadLibrary(file, library, error));
+
+		ProjectSession session;
+		session.addLibrary(LibraryCommandsTestHelpers::standardLibrary());
+		session.addLibrary(library);
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", unit }, { "x", 10 }, { "y", 10 } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.place"), { { "definition", helperB }, { "x", 30 }, { "y", 10 } }).ok);
+		const Project& project = session.context().project;
+		const Definition* embeddedA = project.definition(QUuid(helperA));
+		TEST_ASSERT(embeddedA && embeddedA->origin.library == library.id && project.definition(QUuid(helperB)));
+
+		// Revision 2: the helpers' instances removed.
+		Project bumped = library;
+		Definition* block = bumped.definition(QUuid(unit));
+		TEST_ASSERT(block && !block->sheets().empty());
+		if (!block || block->sheets().empty())
+			return;
+		std::vector<Id> helpers;
+		for (const Instance& instance : block->sheets().front().instances())
+			if (instance.definition == QUuid(helperA) || instance.definition == QUuid(helperB))
+				helpers.push_back(instance.id());
+		TEST_COMPARE(helpers.size(), std::size_t(2));
+		for (const Id id : helpers)
+			TEST_ASSERT(block->remove(id));
+		block->revision = 2;
+		TEST_ASSERT(saveProject(file, bumped, error, false) && loadLibrary(file, bumped, error));
+		session.setLibraries({ LibraryCommandsTestHelpers::standardLibrary(), bumped });
+
+		const QByteArray before = writeProject(project);
+		const int steps = session.undoStack().count();
+		const CommandResult updated = session.run(QStringLiteral("library.update"));
+		TEST_ASSERT_M(updated.ok, firstCode(updated).toStdString());
+		TEST_COMPARE(updated.data.toStringList(), QStringList{ unit });
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_ASSERT(project.definition(QUuid(unit)) && project.definition(QUuid(unit))->revision == 2);
+		TEST_ASSERT(project.definition(QUuid(helperA)) == nullptr);
+		TEST_ASSERT(project.definition(QUuid(helperB)) != nullptr);
+		TEST_ASSERT(project.definition(LibraryTestHelpers::stableId("lamp")) != nullptr);
+
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(writeProject(project) == before);
+		TEST_ASSERT(project.definition(QUuid(helperA)) != nullptr);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_ASSERT(project.definition(QUuid(helperA)) == nullptr);
 	}
 };
 

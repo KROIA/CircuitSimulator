@@ -1,5 +1,5 @@
 // @file Behaviours.cpp
-// @brief The behaviours (02 section 1): Source, Earth, Transformer, Contact, Coil, Load, Motor3; the behaviour table
+// @brief The behaviours (02 section 1): Source, Earth, Transformer, Contact, Coil, Load, Motor3, Selector, Terminal; the behaviour table
 // and the factory. Thresholds and constants follow the web app's step().
 #include "simulation/Behaviour.h"
 #include "model/Keys.h"
@@ -67,7 +67,7 @@ namespace CircuitSimulator
 		// A resistance of rated voltage^2 / power between pins 0 and 1 (lamp, DC motor, coil).
 		double ratedResistance(double rated, double power)
 		{
-			return std::max(rated * rated / power, ElectricalNetwork::wireResistance);
+			return std::max(rated * rated / power, ElectricalNetwork::minimumResistance);
 		}
 
 		// Over-current protection of a source or a transformer secondary (D3): a current above `shortCircuitLimit` for
@@ -301,6 +301,67 @@ namespace CircuitSimulator
 			bool m_closed;
 		};
 
+		// Selector switch 0-I-II (T-164): pins pairwise, one pole per pair (two poles); positions 0 (all open), 1 (pole 1
+		// closed), 2 (pole 2 closed). It latches: a rising `switchManual` steps to the next position (after the last back
+		// to 0), a rising select0 / select1 / select2 selects that position. Like a contact it switches in applyActions().
+		class Selector : public Behaviour, public ElectricalPart
+		{
+		public:
+			explicit Selector(const RuntimeModel::Component& component)
+				: m_poles(int(component.pins.size() / 2))
+			{}
+
+			void applyActions(StepContext& ctx) override
+			{
+				int position = m_position;
+				const bool now[4] = { ctx.action(Keys::kSwitchManual), ctx.action(Keys::kSelect0), ctx.action(Keys::kSelect1), ctx.action(Keys::kSelect2) };
+				for (int slot = 0; slot < 4; ++slot)
+				{
+					const bool rising = now[slot] && !m_pressed[slot];
+					m_pressed[slot] = now[slot];
+					if (!rising)
+						continue;
+					if (slot == 0)
+						position = (position + 1) % (m_poles + 1);
+					else if (slot - 1 <= m_poles)
+						position = slot - 1;
+				}
+				if (position != m_position)
+				{
+					m_position = position;
+					ctx.markDirty();
+				}
+			}
+
+			void stamp(ElectricalNetwork& net) override
+			{
+				if (m_position > 0 && m_position <= m_poles)
+					net.connection(2 * (m_position - 1), 2 * (m_position - 1) + 1);
+			}
+
+			void update(StepContext& ctx) override
+			{
+				ctx.setSignal(Keys::kPosition, double(m_position));
+			}
+
+		private:
+			int m_poles;
+			int m_position = 0;
+			bool m_pressed[4] = {};	// switchManual, select0, select1, select2: the value of the last step
+		};
+
+		// Terminal of a terminal strip, socket outlet (T-164): each pin is a connection point and nothing more. The
+		// wires on a pin meet there, so a terminal passes its net through; it adds no element.
+		class Terminal : public Behaviour, public ElectricalPart
+		{
+		public:
+			explicit Terminal(const RuntimeModel::Component&) {}
+
+			void stamp(ElectricalNetwork&) override {}
+
+			void update(StepContext&) override {}
+		};
+
 		// Contactor, relay or timer coil (A1 A2), a resistance of rated voltage^2 / power.
 		//   on:       energised; from pullInThreshold x rated voltage until it falls below dropOutThreshold x rated.
 		//   armature: follows `on` after pullInDelay / dropOutDelay (D2), on top of the one-step rule.
@@ -514,6 +575,8 @@ namespace CircuitSimulator
 				{ Keys::kCoil, { { Keys::kOn, Keys::kOutput, Keys::kProgress }, &make<Coil> } },
 				{ Keys::kLoad, { { Keys::kOn, Keys::kWarning }, &make<Load> } },
 				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning }, &make<Motor3> } },
+				{ Keys::kSelector, { { Keys::kPosition }, &make<Selector> } },
+				{ Keys::kTerminal, { {}, &make<Terminal> } },
 				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).
 				{ Keys::kPort, { {}, nullptr } },
 				// A fan-out neither: compile merges its member pins with the bus net's member nodes (T-080).

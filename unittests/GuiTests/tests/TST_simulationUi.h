@@ -10,13 +10,17 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "KeyRouting.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
+#include <QHelpEvent>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QTabWidget>
 #include <QToolButton>
+#include <QToolTip>
 
 namespace SimulationUiTestHelpers
 {
@@ -71,7 +75,7 @@ namespace SimulationUiTestHelpers
 	inline bool openLatch(MainWindow& window)
 	{
 		window.session().setThreaded(false);
-		return UnitTest::Gui::showAndWait(&window) && window.openProject(QStringLiteral(":/examples/latch.csim"));
+		return ForeignInputGuardTestHelpers::showExposed(window) && window.openProject(QStringLiteral(":/examples/latch.csim"));
 	}
 
 	// Removes the self-hold (aux contact #10 with its wires 26 and 28): K1 is on only while S2 is closed.
@@ -127,6 +131,7 @@ public:
 		ADD_TEST(TST_simulationUi::reboundStopKeepsActionKey);
 		ADD_TEST(TST_simulationUi::singleStep);
 		ADD_TEST(TST_simulationUi::inspectAndHover);
+		ADD_TEST(TST_simulationUi::probeToolTip);
 		ADD_TEST(TST_simulationUi::resetTrippedSource);
 		ADD_TEST(TST_simulationUi::speedMenu);
 	}
@@ -137,6 +142,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -173,6 +179,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -202,6 +209,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -250,6 +258,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -273,6 +282,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -305,6 +315,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -335,6 +346,7 @@ private:
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
@@ -373,11 +385,61 @@ private:
 		TEST_ASSERT(tool->toolTip(view, *h1).isEmpty());	// edit mode: no tooltip
 	}
 
+	// I-036: in simulation mode a tool tip event over a pin shows the probe text in a QToolTip; after a fit and a press
+	// on S2 (the latch holds), as a user hovers a pin. The tip is shown without the system's slide or fade effect.
+	TEST_FUNCTION(probeToolTip)
+	{
+		TEST_START;
+		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+		const ForeignInputGuardTestHelpers::InstantToolTips instant;
+
+		MainWindow window;
+		ProjectSession& session = window.session();
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		QCoreApplication::processEvents();
+		view.fit();
+		QCoreApplication::processEvents();
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(advance(session, 0.01));
+		const std::optional<QPointF> s2 = view.viewportPosition(QStringLiteral("S2"));
+		TEST_ASSERT(s2.has_value());
+		if (!s2)
+			return;
+		mouse(view, QEvent::MouseButtonPress, *s2, Qt::LeftButton, Qt::NoModifier);
+		TEST_ASSERT(advance(session, 0.2));
+		mouse(view, QEvent::MouseButtonRelease, *s2, Qt::NoButton, Qt::NoModifier);
+		TEST_ASSERT(advance(session, 1.0));
+		TEST_ASSERT(flag(session, QStringLiteral("K1.on")));
+		const std::optional<QPointF> a1 = view.viewportPosition(QStringLiteral("K1"), QStringLiteral("A1"));
+		TEST_ASSERT(a1.has_value());
+		if (!a1)
+			return;
+		const QPoint local = a1->toPoint();
+		mouse(view, QEvent::MouseMove, QPointF(local), Qt::NoButton, Qt::NoModifier);
+		QHelpEvent help(QEvent::ToolTip, local, view.mapToGlobal(local));
+		QApplication::sendEvent(&view, &help);
+		for (int k = 0; k < 10; ++k)
+			QCoreApplication::processEvents();
+		const QLabel* tip = nullptr;
+		for (QWidget* widget : QApplication::topLevelWidgets())
+			if (widget->inherits("QTipLabel") && widget->isVisible())
+				tip = qobject_cast<const QLabel*>(widget);
+		TEST_ASSERT_M(tip != nullptr, "the probe tool tip shows");
+		if (tip)
+			TEST_ASSERT_M(tip->text().contains(QStringLiteral("K1.A1")) && tip->text().contains(QStringLiteral(" V")), tip->text().toStdString());
+		QToolTip::hideText();
+		QCoreApplication::processEvents();
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+	}
+
 	// A short across the rails trips G1; a click on it sends `reset`.
 	TEST_FUNCTION(resetTrippedSource)
 	{
 		TEST_START;
 		using namespace SimulationUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();

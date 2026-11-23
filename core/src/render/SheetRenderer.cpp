@@ -1,23 +1,32 @@
 // @file SheetRenderer.cpp
-// @brief The sheet renderer: paper and grid, wires (bus nets thick) and junction dots, symbols (blocks without one from
+// @brief The sheet renderer: paper and grid, frame and title block, sheet graphics and images, wires (bus nets thick)
+// and junction dots, labels, symbols (blocks without one from
 // their appearance, fan-outs from their pins, stand-in boxes for other parts without one), text fields, tags and
 // terminal designations, simulation overlays and bus mismatch markers; and symbol thumbnails.
 #include "render/SheetRenderer.h"
 #include "model/Binding.h"
+#include "model/Designation.h"
 #include "model/Keys.h"
 #include "render/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
+#include "CrossReferenceLayout.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
 #include <QBuffer>
 #include <QCoreApplication>
+#include <QFontMetricsF>
+#include <QGuiApplication>
+#include <QLineF>
 #include <QLocale>
+#include <QPaintEngine>
 #include <QPainter>
 #include <QPolygonF>
 #include <QSvgGenerator>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <mutex>
 #include <numeric>
@@ -34,27 +43,52 @@ namespace CircuitSimulator
 		constexpr double kJunctionRadius = 4 * kPixel;
 		constexpr double kGridDot = 1.6 * kPixel;
 		constexpr double kGridDotMajor = 3 * kPixel;
-		constexpr double kTagGap = 6 * kPixel;
 		constexpr double kTerminalAlong = 11 * kPixel;	// terminal designation: along the lead from the pin
 		constexpr double kTerminalAside = 6 * kPixel;	// and beside it
 		constexpr double kSelectedWire = 4 * kPixel;	// selected wire width
 		constexpr int kBackdropAlpha = 0x2a;			// selection backdrop, as the web app's colour + '2a'
+		constexpr QPointF kPartBackdrop(8 * kPixel, 4 * kPixel);	// a selected part's backdrop beyond its box (T-160)
 		constexpr double kOverCurrentWidth = 6 * kPixel;	// the mark over an over-current segment
 		constexpr double kOverCurrentAlpha = 0.6;
 		constexpr double kWarningInset = 4 * kPixel;		// the warning sign: its centre from the top-right corner of the part
 		constexpr double kWarningSize = 14 * kPixel;		// its side
 		constexpr double kLinkWidth = 1.5 * kPixel;			// dashed link line from a selected coil to its contacts
 
-		// The label of a contact without a device (web app drawComp()).
-		QString unboundText()
+		// The head of a contact mirror column (T-111) in `box`, with the painter's pen: a make contact (NO), a break
+		// contact with its seat (NC), a main contact as a make contact with the arc of a main pole.
+		void drawContactGlyph(QPainter& painter, const QRectF& box, CrossReferenceContact::Kind kind)
 		{
-			return QCoreApplication::translate("CircuitSimulator::SheetRenderer", "unbound");
+			const double x = box.center().x();
+			const double top = box.top();
+			const double bottom = box.bottom();
+			const double stub = box.height() / 4;
+			painter.drawLine(QPointF(x, top), QPointF(x, top + stub));
+			painter.drawLine(QPointF(x, bottom), QPointF(x, bottom - stub));
+			if (kind == CrossReferenceContact::Kind::NormallyClosed)
+			{
+				painter.drawLine(QPointF(x, top + stub), QPointF(x + box.width() / 3, top + stub));
+				painter.drawLine(QPointF(x, bottom - stub), QPointF(x + box.width() * 0.42, top + stub * 0.7));
+				return;
+			}
+			painter.drawLine(QPointF(x, bottom - stub), QPointF(x - box.width() * 0.38, top + stub * 1.2));
+			if (kind == CrossReferenceContact::Kind::Main)
+			{
+				const double radius = box.width() / 8;
+				painter.drawArc(QRectF(x - radius, top + stub - radius, 2 * radius, 2 * radius), 180 * 16, 180 * 16);
+			}
 		}
 
 		// The backdrop of an instance: its box grown by 4 px across and 2 px along, rounded.
 		QRectF backdropOf(const QRectF& box)
 		{
 			return box.adjusted(-4 * kPixel, -2 * kPixel, 4 * kPixel, 2 * kPixel);
+		}
+
+		// A selected part's backdrop (T-160): twice the margin of a label's, so the band around a block's filled body
+		// (and around any part) reads clearly at normal zoom.
+		QRectF partBackdropOf(const QRectF& box)
+		{
+			return box.adjusted(-kPartBackdrop.x(), -kPartBackdrop.y(), kPartBackdrop.x(), kPartBackdrop.y());
 		}
 
 		using GridKey = std::pair<int, int>;
@@ -78,6 +112,9 @@ namespace CircuitSimulator
 			{
 				int degree = 0;
 				bool end = false;	// a segment end
+				bool wired = false;	// a wire touches it: a segment end, or a segment runs through
+				int labels = 0;		// net labels and potentials (T-109)
+				int pageReferences = 0;	// page references (I-017)
 			};
 			std::unordered_map<quint64, Point> points;
 			for (const Wire& wire : sheet.wires())
@@ -87,14 +124,20 @@ namespace CircuitSimulator
 						Point& point = points[packed(p)];
 						++point.degree;
 						point.end = true;
+						point.wired = true;
 					}
 			for (const Instance& instance : sheet.instances())
 				if (const Definition* definition = project.definition(instance.definition))
 					for (const PinDecl& pin : pinsOf(project, *definition))
 						++points[packed(instance.pinPosition(pin))].degree;
+			for (const Label& label : sheet.labels())
+				if (label.kind == Label::Kind::PageReference)
+					++points[packed(label.position)].pageReferences;
+				else if (label.kind != Label::Kind::Unknown)
+					++points[packed(label.position)].labels;
 
-			// A segment end inside another segment: the segment's inner grid points (the lattice points strictly between
-			// its ends, the same points as the web app's onSeg()).
+			// A segment end or a label inside another segment: the segment's inner grid points (the lattice points
+			// strictly between its ends, the same points as the web app's onSeg()). The segment counts 2 there.
 			for (const Wire& wire : sheet.wires())
 				for (std::size_t i = 1; i < wire.points.size(); ++i)
 				{
@@ -107,14 +150,20 @@ namespace CircuitSimulator
 					for (int j = 1; j < steps; ++j)
 					{
 						const auto found = points.find(packed(a + step * j));
-						if (found != points.end() && found->second.end)
+						if (found != points.end() && (found->second.end || found->second.labels > 0 || found->second.pageReferences > 0))
+						{
 							found->second.degree += 2;
+							found->second.wired = true;
+						}
 					}
 				}
 
+			// A net label or potential carries its net on like a wire where a wire touches it (2), else it counts like a
+			// pin (1). A page reference ends the wire on this sheet (its arrow tip shows where): it counts 1, so a wire
+			// end with one draws no dot, a corner or a segment through it does (I-017).
 			std::vector<QPoint> dots;
 			for (const auto& [key, point] : points)
-				if (point.degree >= 3)
+				if (point.degree + point.labels * (point.wired ? 2 : 1) + point.pageReferences >= 3)
 					dots.emplace_back(int(qint32(quint32(key >> 32))), int(qint32(quint32(key & 0xffffffffu))));
 			std::sort(dots.begin(), dots.end(), [](const QPoint& l, const QPoint& r)
 					  { return l.x() < r.x() || (l.x() == r.x() && l.y() < r.y()); });
@@ -249,13 +298,468 @@ namespace CircuitSimulator
 			return std::abs(current.dc) + std::abs(current.ac) > Overlay::kFlowMinCurrent;
 		}
 
-		// An instance drawn from its symbol; its texts come in layer 6.
-		struct Placed
+		// Dots as stamps (I-018 flow dots, I-024 junction dots). QPainter strokes each point of a wide pen through the
+		// stroker and the rasterizer, about 5 us a dot (15 ms for the 2900 flow dots of a documented sheet at fit zoom),
+		// and fills an antialiased ellipse not much faster. On a raster device under a plain, uniform scale and
+		// translation, the dot's coverage is drawn once per sub-pixel phase (kStampPhases per device pixel in x and y)
+		// into a small mask, in white with the same pen or brush and scale; a colour turns a mask into a stamp by
+		// multiplying the premultiplied colour with its coverage, as the raster engine blends a solid fill. Each dot
+		// copies the stamp of its phase 1:1 to its device pixel; it sits at most 1 / (2 kStampPhases) pixel off the drawn
+		// dot. Masks are kept per shape, size and scale (a zoom step draws a new set, about 0.3 ms), stamps per mask set
+		// and colour, coloured on first use of a phase. False when the painter does not qualify (print, PDF, SVG, a
+		// turned view, a dot over kMaxStampDiameter pixels): the caller draws the dots.
+		constexpr int kStampPhases = 8;
+		constexpr double kMaxStampDiameter = 48;	// device pixels
+		constexpr std::size_t kMaskSets = 6;
+		constexpr std::size_t kColourSets = 32;
+		std::atomic<bool> flowDotStampsOn{ true };
+		std::atomic<bool> junctionDotStampsOn{ true };
+
+		// A flow dot is a point of a round-capped pen, a junction dot a filled disc; `size` across (grid units).
+		enum class DotShape
 		{
-			const Instance* instance;
-			const Definition* definition;
-			const Symbol* symbol;
+			Point,
+			Disc
 		};
+
+		struct StampedDot
+		{
+			QPointF at;		// sheet coordinates
+			QRgb colour;	// not premultiplied
+		};
+
+		// One channel of Qt's BYTE_MUL: `value` * `alpha` / 255, rounded as the raster engine does.
+		inline uint byteMul(uint value, uint alpha)
+		{
+			const uint t = value * alpha;
+			return (t + (t >> 8) + 0x80) >> 8;
+		}
+
+		bool drawDotStamps(QPainter& painter, DotShape shape, double size, const std::vector<StampedDot>& dots)
+		{
+			const QPaintEngine* engine = painter.paintEngine();
+			const QTransform device = painter.deviceTransform();
+			const double scale = device.m11();
+			if (!engine || engine->type() != QPaintEngine::Raster || device.type() > QTransform::TxScale || device.m22() != scale || scale <= 0
+				|| size * scale > kMaxStampDiameter)
+				return false;
+			if (dots.empty())
+				return true;
+
+			struct Masks
+			{
+				DotShape shape = DotShape::Point;
+				double size = 0;
+				double scale = 0;
+				int half = 0;				// the centre pixel, with room for the antialiasing
+				std::vector<QImage> masks;	// row-major by phase: y * kStampPhases + x; white, alpha = coverage
+			};
+			struct Stamps
+			{
+				std::shared_ptr<const Masks> masks;
+				QRgb colour = 0;
+				std::vector<QImage> stamps;	// as `masks`; null until a dot needs the phase
+			};
+			static std::mutex mutex;
+			static std::vector<std::shared_ptr<const Masks>> maskCache;	// most recently used first
+			static std::vector<Stamps> stampCache;						// most recently used first
+			const std::lock_guard<std::mutex> lock(mutex);
+			auto masksFound = std::find_if(maskCache.begin(), maskCache.end(), [&](const std::shared_ptr<const Masks>& set)
+										   { return set->shape == shape && set->size == size && set->scale == scale; });
+			if (masksFound == maskCache.end())
+			{
+				CS_RENDER_PROFILING_BLOCK("dot stamp masks", CS_COLOR_STAGE_4);
+				auto set = std::make_shared<Masks>();
+				set->shape = shape;
+				set->size = size;
+				set->scale = scale;
+				set->half = int(std::ceil(size * scale / 2)) + 2;
+				const int side = 2 * set->half + 1;
+				set->masks.reserve(kStampPhases * kStampPhases);
+				for (int y = 0; y < kStampPhases; ++y)
+					for (int x = 0; x < kStampPhases; ++x)
+					{
+						QImage mask(side, side, QImage::Format_ARGB32_Premultiplied);
+						mask.fill(Qt::transparent);
+						QPainter drawn(&mask);
+						drawn.setRenderHint(QPainter::Antialiasing);
+						drawn.translate(set->half + double(x) / kStampPhases, set->half + double(y) / kStampPhases);
+						drawn.scale(scale, scale);
+						if (shape == DotShape::Point)
+						{
+							QPen pen(Qt::white, size);
+							pen.setCapStyle(Qt::RoundCap);
+							drawn.setPen(pen);
+							drawn.drawPoint(QPointF(0, 0));
+						}
+						else
+						{
+							drawn.setPen(Qt::NoPen);
+							drawn.setBrush(Qt::white);
+							drawn.drawEllipse(QPointF(0, 0), size / 2, size / 2);
+						}
+						drawn.end();
+						set->masks.push_back(std::move(mask));
+					}
+				maskCache.insert(maskCache.begin(), std::move(set));
+				if (maskCache.size() > kMaskSets)
+					maskCache.pop_back();
+			}
+			else
+				std::rotate(maskCache.begin(), masksFound, masksFound + 1);
+			const std::shared_ptr<const Masks> masks = maskCache.front();
+			const int half = masks->half;
+
+			// The stamps of `colour`, most recently used first; `last` saves the search while the colour stays.
+			Stamps* last = nullptr;
+			const auto stampsOf = [&](QRgb colour) -> Stamps&
+			{
+				if (last && last->colour == colour)
+					return *last;
+				auto found = std::find_if(stampCache.begin(), stampCache.end(),
+										  [&](const Stamps& set) { return set.masks == masks && set.colour == colour; });
+				if (found == stampCache.end())
+				{
+					stampCache.insert(stampCache.begin(), Stamps{ masks, colour, std::vector<QImage>(kStampPhases * kStampPhases) });
+					if (stampCache.size() > kColourSets)
+						stampCache.pop_back();
+				}
+				else
+					std::rotate(stampCache.begin(), found, found + 1);
+				last = &stampCache.front();
+				return *last;
+			};
+
+			// Device pixels 1:1: undo the device pixel ratio the painter puts under its world transform.
+			painter.save();
+			painter.setWorldTransform((painter.worldTransform().inverted() * device).inverted());
+			for (const StampedDot& dot : dots)
+			{
+				const QPointF at = device.map(dot.at);
+				int x = int(std::floor(at.x()));
+				int y = int(std::floor(at.y()));
+				int phaseX = int(std::lround((at.x() - x) * kStampPhases));
+				int phaseY = int(std::lround((at.y() - y) * kStampPhases));
+				if (phaseX == kStampPhases)
+				{
+					phaseX = 0;
+					++x;
+				}
+				if (phaseY == kStampPhases)
+				{
+					phaseY = 0;
+					++y;
+				}
+				const std::size_t phase = std::size_t(phaseY * kStampPhases + phaseX);
+				Stamps& stamps = stampsOf(dot.colour);
+				QImage& stamp = stamps.stamps[phase];
+				if (stamp.isNull())
+				{
+					const QImage& mask = masks->masks[phase];
+					stamp = QImage(mask.size(), QImage::Format_ARGB32_Premultiplied);
+					const QRgb colour = qPremultiply(dot.colour);
+					for (int row = 0; row < mask.height(); ++row)
+					{
+						const QRgb* from = reinterpret_cast<const QRgb*>(mask.constScanLine(row));
+						QRgb* to = reinterpret_cast<QRgb*>(stamp.scanLine(row));
+						for (int column = 0; column < mask.width(); ++column)
+						{
+							const uint coverage = qAlpha(from[column]);
+							to[column] = qRgba(int(byteMul(uint(qRed(colour)), coverage)), int(byteMul(uint(qGreen(colour)), coverage)),
+											   int(byteMul(uint(qBlue(colour)), coverage)), int(byteMul(uint(qAlpha(colour)), coverage)));
+						}
+					}
+				}
+				painter.drawImage(QPoint(x - half, y - half), stamp);
+			}
+			painter.restore();
+			return true;
+		}
+
+		// Keys of the layer-6 texts (I-018): an instance's texts by its id and a part number; a cross-reference text by
+		// its index in the CrossReferenceLayout (the layout is part of the StaticLayerCache key).
+		constexpr quint64 kTagText = 1;				// stand-in tag
+		constexpr quint64 kUnboundText = 2;			// stand-in "unbound"
+		constexpr quint64 kUnknownText = 3;			// placeholder "?"
+		constexpr quint64 kPinNameText = 4;			// bench pin name
+		constexpr quint64 kSymbolTagText = 5;		// the tag of a symbol without a {tag} field
+		constexpr quint64 kFieldText = 0x100;		// + the field's index
+		constexpr quint64 kTerminalText = 0x8000;	// + the pin's index
+
+		quint64 textKey(Id instance, quint64 part)
+		{
+			return (quint64(instance) << 20) | part;
+		}
+
+		quint64 referenceTextKey(std::size_t index)
+		{
+			return (quint64(1) << 63) | quint64(index);
+		}
+
+		// True when a text template may show a signal (any name instanceText() does not fill from the tag, a port's
+		// pin name or a parameter): its text changes with the frame.
+		bool liveTemplate(const Project& project, const Definition& block, const Instance& instance, const Definition* definition, const QString& text)
+		{
+			bool live = false;
+			filled(text, [&](const QString& name)
+				   {
+					   const bool fixed = name == QLatin1String("tag")
+						   || (name == Keys::kName && definition && definition->kind() == Definition::Kind::Part && definition->behaviour == Keys::kPort
+							   && pinOf(project, block, instance.id()))
+						   || instance.parameters.count(name) != 0 || (definition && definition->parameter(name));
+					   live = live || !fixed;
+					   return QString();
+				   });
+			return live;
+		}
+
+	}
+
+	namespace Painting
+	{
+		// What paintDynamic() draws before the texts of layer 6 (stage 0) and, after them, before the cross-reference texts
+		// (stage 1: labels and contact mirrors), in sheet coordinates (I-018): boxes, boxes with the exact region inside
+		// (a stroked or filled outline), or everywhere. Kept in a grid of cells; independent of the view, so the
+		// caller grows the box it asks for by the antialiasing reach of both sides.
+		class Occupancy
+		{
+		public:
+			void add(const QRectF& box, int stage = 0, QPainterPath region = QPainterPath())
+			{
+				if (box.isNull())
+					return;
+				const std::uint32_t index = std::uint32_t(m_entries.size());
+				m_entries.push_back({ box, std::move(region), stage });
+				forCells(box, [&](quint64 cell) { m_cells[cell].push_back(index); });
+			}
+
+			void addEverywhere()
+			{
+				m_everywhere = true;
+			}
+
+			// True when something of a stage up to `stage` touches `box`.
+			bool hits(const QRectF& box, int stage = 0) const
+			{
+				if (m_everywhere)
+					return true;
+				bool hit = false;
+				forCells(box, [&](quint64 cell)
+						 {
+							 const auto found = m_cells.find(cell);
+							 if (hit || found == m_cells.end())
+								 return;
+							 for (const std::uint32_t index : found->second)
+							 {
+								 const Entry& entry = m_entries[index];
+								 if (entry.stage <= stage && entry.box.intersects(box) && (entry.region.isEmpty() || entry.region.intersects(box)))
+								 {
+									 hit = true;
+									 return;
+								 }
+							 }
+						 });
+				return hit;
+			}
+
+		private:
+			static constexpr double kCell = 2.0;	// grid units
+
+			struct Entry
+			{
+				QRectF box;
+				QPainterPath region;	// empty: the whole box
+				int stage = 0;
+			};
+
+			template <typename Visit>
+			static void forCells(const QRectF& box, Visit visit)
+			{
+				const int left = int(std::floor(box.left() / kCell));
+				const int right = int(std::floor(box.right() / kCell));
+				const int top = int(std::floor(box.top() / kCell));
+				const int bottom = int(std::floor(box.bottom() / kCell));
+				for (int x = left; x <= right; ++x)
+					for (int y = top; y <= bottom; ++y)
+						visit((quint64(quint32(x)) << 32) | quint32(y));
+			}
+
+			std::vector<Entry> m_entries;
+			std::unordered_map<quint64, std::vector<std::uint32_t>> m_cells;
+			bool m_everywhere = false;
+		};
+	}
+
+	namespace
+	{
+		// Where a symbol shape may draw while its rules run (I-018), in symbol coordinates: the outline grown by half the
+		// line width, an image's corners, a text's box (texts stay upright, so their sheet box is turned back into the
+		// symbol); widened by every offset and scale its state rules can reach and, with a rotation rule, to the circle
+		// around the pivot. A proportional or rate rule on the offset or scale may go anywhere: `unbounded`.
+		struct Reach
+		{
+			QRectF box;
+			double textExtent = 0.0;	// the largest text box diagonal inside: an upright text moves but does not turn or scale
+			bool unbounded = false;
+		};
+
+		// The orientation of an instance: symbol to sheet without the move (as the painter draws symbols).
+		QTransform orientationOf(int turns, bool mirrored)
+		{
+			QTransform orientation;
+			orientation.rotate(90.0 * turns);
+			if (mirrored)
+				orientation.scale(-1, 1);
+			return orientation;
+		}
+
+		// The values a rule on `target` can take: the drawn value and those of its states; nullopt when not bounded.
+		std::optional<std::vector<QPointF>> pointsOf(const SymbolShape& shape, SymbolRule::Target target, const QPointF& drawn)
+		{
+			std::vector<QPointF> points{ drawn };
+			for (const SymbolRule& rule : shape.rules)
+			{
+				if (rule.target != target)
+					continue;
+				if (rule.kind != SymbolRule::Kind::State)
+					return std::nullopt;
+				for (const SymbolState& state : rule.states)
+					if (const QPointF* point = std::get_if<QPointF>(&state.value))
+						points.push_back(*point);
+			}
+			return points;
+		}
+
+		Reach shapeReach(const SymbolShape& shape, int turns, bool mirrored)
+		{
+			Reach reach;
+			switch (shape.type)
+			{
+			case SymbolShape::Type::Group:
+				for (const SymbolShape& child : shape.shapes)
+				{
+					const Reach inner = shapeReach(child, turns, mirrored);
+					reach.box |= inner.box;
+					reach.textExtent = std::max(reach.textExtent, inner.textExtent);
+					reach.unbounded = reach.unbounded || inner.unbounded;
+				}
+				break;
+			case SymbolShape::Type::Text:
+			{
+				// The anchor and angle as SymbolDrawer::drawText() turns them; measured at the origin, turned back.
+				double angle = 0.0;
+				TextAnchor anchor = orientAnchor(shape.anchor, turns, mirrored);
+				if (shape.angle != 0.0)
+				{
+					angle = uprightAngle((mirrored ? -shape.angle : shape.angle) + 90.0 * turns);
+					anchor = shape.anchor;
+				}
+				const double size = shape.size > 0 ? shape.size : kShapeTextSize;
+				const double grow = kPixel;
+				const QRectF box = uprightTextBox(QPointF(), shape.text, anchor, size, shape.bold ? QFont::Bold : QFont::Normal, angle)
+									   .adjusted(-grow, -grow, grow, grow);
+				reach.box = orientationOf(turns, mirrored).inverted().mapRect(box).translated(shape.position);
+				reach.textExtent = std::hypot(box.width(), box.height());
+				break;
+			}
+			case SymbolShape::Type::Image:
+				if (shape.points.size() >= 2)
+					reach.box = QRectF(shape.points[0], shape.points[1]).normalized().adjusted(-kPixel, -kPixel, kPixel, kPixel);
+				break;
+			case SymbolShape::Type::Unknown:
+				break;
+			default:
+			{
+				const double half = (shape.width > 0 ? shape.width : kLineWidth) / 2;
+				reach.box = shapeOutline(shape).boundingRect().adjusted(-half, -half, half, half);
+				// The glow of a lit circle (T-163) reaches kGlowReach radii from its centre.
+				if (shape.type == SymbolShape::Type::Circle
+					&& std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Glow; }))
+				{
+					const double glow = shape.radius * kGlowReach + kPixel;
+					reach.box |= QRectF(shape.position - QPointF(glow, glow), QSizeF(2 * glow, 2 * glow));
+				}
+				break;
+			}
+			}
+			if (shape.rules.empty() || reach.box.isNull() || reach.unbounded)
+				return reach;
+
+			// As SymbolDrawer::draw(): scaled and turned around the pivot, then moved.
+			const QPointF pivot = shape.type == SymbolShape::Type::Group ? shape.pivot : QPointF();
+			const std::optional<std::vector<QPointF>> scales = pointsOf(shape, SymbolRule::Target::Scale, QPointF(1, 1));
+			const std::optional<std::vector<QPointF>> offsets = pointsOf(shape, SymbolRule::Target::Offset, QPointF());
+			if (!scales || !offsets)
+			{
+				reach.unbounded = true;
+				return reach;
+			}
+			QRectF scaled;
+			for (const QPointF& scale : *scales)
+			{
+				QTransform around;
+				around.translate(pivot.x(), pivot.y());
+				around.scale(scale.x(), scale.y());
+				around.translate(-pivot.x(), -pivot.y());
+				scaled |= around.mapRect(reach.box);
+			}
+			if (scales->size() > 1)
+				scaled.adjust(-reach.textExtent, -reach.textExtent, reach.textExtent, reach.textExtent);
+			if (std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Rotation; }))
+			{
+				double radius = 0;
+				for (const QPointF& corner : { scaled.topLeft(), scaled.topRight(), scaled.bottomLeft(), scaled.bottomRight() })
+					radius = std::max(radius, std::hypot(corner.x() - pivot.x(), corner.y() - pivot.y()));
+				radius += reach.textExtent;
+				scaled = QRectF(pivot - QPointF(radius, radius), QSizeF(2 * radius, 2 * radius));
+			}
+			reach.box = QRectF();
+			for (const QPointF& offset : *offsets)
+				reach.box |= scaled.translated(offset);
+			return reach;
+		}
+
+		// The shapes of a symbol of `instance` into `occupied`, one entry per shape (groups without rules split into their
+		// shapes): a shape without rules by its stroked outline (and its fill), one with rules by its reach (shapeReach());
+		// false when one may go anywhere.
+		bool addShapeReach(Occupancy& occupied, const SymbolShape& shape, const Instance& instance, const Theme& theme)
+		{
+			if (shape.type == SymbolShape::Type::Group && shape.rules.empty())
+			{
+				for (const SymbolShape& child : shape.shapes)
+					if (!addShapeReach(occupied, child, instance, theme))
+						return false;
+				return true;
+			}
+			const int turns = quarterTurns(instance);
+			const QTransform placement = orientationOf(turns, instance.mirrored) * QTransform::fromTranslate(instance.position.x(), instance.position.y());
+			const bool outlined = shape.type == SymbolShape::Type::Line || shape.type == SymbolShape::Type::Polyline
+				|| shape.type == SymbolShape::Type::Rect || shape.type == SymbolShape::Type::Circle || shape.type == SymbolShape::Type::Arc;
+			if (shape.rules.empty() && outlined)
+			{
+				// As SymbolDrawer draws it: a round-capped, round-joined stroke, the fill of a closed shape.
+				const QPainterPath outline = placement.map(shapeOutline(shape));
+				if (outline.isEmpty())
+					return true;
+				QPainterPathStroker stroker;
+				stroker.setWidth(shape.width > 0 ? shape.width : kLineWidth);
+				stroker.setCapStyle(Qt::RoundCap);
+				stroker.setJoinStyle(Qt::RoundJoin);
+				QPainterPath region = stroker.createStroke(outline);
+				const bool closed = shape.type == SymbolShape::Type::Rect || shape.type == SymbolShape::Type::Circle
+					|| (shape.type == SymbolShape::Type::Polyline && shape.closed);
+				if (closed && theme.token(shape.fill).isValid())
+					region = region.united(outline);
+				occupied.add(region.boundingRect(), 0, std::move(region));
+				return true;
+			}
+			const Reach reach = shapeReach(shape, turns, instance.mirrored);
+			if (reach.unbounded)
+				return false;
+			if (!reach.box.isNull())
+				occupied.add(placement.mapRect(reach.box));
+			return true;
+		}
 
 		// A block without a symbol of its own, drawn from its appearance (T-067): the symbol built once per paint.
 		struct BlockLook
@@ -264,6 +768,572 @@ namespace CircuitSimulator
 			QImage image;
 			QRectF imageArea;	// symbol coordinates
 		};
+
+		// Layer 2 (T-104), sizes in mm on the paper (sheetLayout() divides by gridMm).
+		constexpr double kFrameLineMm = 0.5;		// frame and title block outline
+		constexpr double kThinLineMm = 0.25;		// zone ticks and title block cells
+		constexpr double kTickMm = 5.0;				// zone tick: from the frame outwards
+		constexpr double kZoneLabelOffsetMm = 5.0;	// zone label centre: from the frame outwards (middle of the 10 mm margin)
+		constexpr double kZoneLabelMm = 3.5;		// zone label height
+		constexpr double kCaptionMm = 1.8;			// title block caption height
+		constexpr double kCellInsetMm = 1.0;		// caption and value from the cell edges
+		constexpr double kTitleBlockRefWidthMm = 180.0;	// the cell table's width (SheetFormatMm::kTitleBlockWidth)
+		constexpr double kTitleBlockRefHeightMm = 40.0;
+
+		// One cell of the ISO 7200-like title block: its rectangle in mm in the 180 x 40 mm block (scaled to the
+		// block's actual width), the titleBlockFields() key it shows, its caption and the value's text height.
+		struct TitleCell
+		{
+			double x;
+			double y;
+			double width;
+			double height;
+			const char* key;
+			const char* caption;
+			double valueMm;
+			bool bold;
+		};
+
+		// Left: the parties and the plant; middle: the title, block and sheet name, the sheet's aspects; right: the
+		// document identity and the page in the document (T-166: "page", set by setDocumentPage(), not a
+		// titleBlockFields() key).
+		constexpr TitleCell kTitleCells[] = {
+			{ 0, 0, 50, 10, "company", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Company"), 2.5, false },
+			{ 0, 10, 50, 10, "customer", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Customer"), 2.5, false },
+			{ 0, 20, 50, 10, "plant", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Plant"), 2.5, false },
+			{ 0, 30, 50, 10, "location", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Location"), 2.5, false },
+			{ 50, 0, 80, 20, "title", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Title"), 5.0, true },
+			{ 50, 20, 40, 10, "definition", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Block"), 2.5, false },
+			{ 90, 20, 40, 10, "sheetName", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Sheet name"), 2.5, false },
+			{ 50, 30, 40, 10, "sheetFunction", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Function (=)"), 2.5, false },
+			{ 90, 30, 40, 10, "sheetLocation", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Mounting location (+)"), 2.5, false },
+			{ 130, 0, 50, 10, "drawingNumber", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Drawing number"), 2.5, true },
+			{ 130, 10, 20, 10, "documentRevision", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Revision"), 2.5, false },
+			{ 150, 10, 30, 10, "date", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Date"), 2.5, false },
+			{ 130, 20, 25, 10, "author", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Author"), 2.5, false },
+			{ 155, 20, 25, 10, "checkedBy", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Checked by"), 2.5, false },
+			{ 130, 30, 50, 10, "page", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Page"), 3.5, true },
+		};
+
+		// The rectangle of `cell` in grid units in the title block `block`.
+		QRectF cellRect(const TitleCell& cell, const QRectF& block)
+		{
+			const double sx = block.width() / kTitleBlockRefWidthMm;
+			const double sy = block.height() / kTitleBlockRefHeightMm;
+			return QRectF(block.left() + cell.x * sx, block.top() + cell.y * sy, cell.width * sx, cell.height * sy);
+		}
+
+		QPen framePen(const QColor& colour, double width)
+		{
+			return QPen(colour, width, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin);
+		}
+
+		// The value texts of one title block, ready to draw: titleBlockFields() and the page text laid out into
+		// kTitleCells, elided to their cells. Kept per block, sheet and block stamp; the project properties, the block's
+		// name, the language, the page text and the layout are compared too, because they do not renew the stamp.
+		struct TitleText
+		{
+			QPointF at;		// bottom-left, grid units
+			QString text;
+			double size = 0;	// grid units
+			bool bold = false;
+		};
+
+		struct TitleEntry
+		{
+			QUuid block;
+			Id sheet = 0;
+			quint64 stamp = 0;
+			ProjectProperties properties;
+			LocalizedText name;
+			QString language;
+			QString page;
+			QRectF titleBlock;
+			double gridMm = 0;
+			std::shared_ptr<const std::vector<TitleText>> texts;
+		};
+		constexpr std::size_t kTitleCacheSize = 8;	// as the junction dots: a few open sheets
+
+		std::shared_ptr<const std::vector<TitleText>> titleTexts(const Project& project, const Definition& block, Id sheet,
+																   const SheetLayout& layout, const QString& language, const QString& page, Fonts& fonts)
+		{
+			CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
+			const auto matches = [&](const TitleEntry& entry)
+			{
+				return entry.block == block.id() && entry.sheet == sheet && entry.stamp == block.stamp() && entry.gridMm == layout.gridMm
+					&& entry.titleBlock == layout.titleBlock && entry.language == language && entry.page == page && entry.name == block.name
+					&& entry.properties == project.properties;
+			};
+			static std::mutex mutex;
+			static std::vector<TitleEntry> cache;	// most recently used first
+			const std::lock_guard<std::mutex> lock(mutex);
+			const auto hit = std::find_if(cache.begin(), cache.end(), matches);
+			if (hit != cache.end())
+			{
+				std::rotate(cache.begin(), hit, hit + 1);
+				return cache.front().texts;
+			}
+
+			std::map<QString, QString> fields = titleBlockFields(project, block.id(), sheet, language);
+			fields[QStringLiteral("page")] = page;
+			const double mm = 1.0 / layout.gridMm;
+			auto texts = std::make_shared<std::vector<TitleText>>();
+			for (const TitleCell& cell : kTitleCells)
+			{
+				const auto field = fields.find(QLatin1String(cell.key));
+				if (field == fields.end() || field->second.isEmpty())
+					continue;
+				const QRectF rect = cellRect(cell, layout.titleBlock);
+				TitleText text;
+				text.size = cell.valueMm * mm;
+				text.bold = cell.bold;
+				text.at = QPointF(rect.left() + kCellInsetMm * mm, rect.bottom() - kCellInsetMm * mm);
+				// Elided in the pixels drawUprightText lays the text out in.
+				const int pixels = std::max(1, int(std::lround(text.size / kPixel)));
+				const QFontMetricsF metrics(fonts.get(pixels, text.bold ? QFont::Bold : QFont::Normal));
+				text.text = metrics.elidedText(field->second, Qt::ElideRight, (rect.width() - 2 * kCellInsetMm * mm) / kPixel);
+				texts->push_back(std::move(text));
+			}
+			cache.erase(std::remove_if(cache.begin(), cache.end(),
+									   [&](const TitleEntry& entry) { return entry.block == block.id() && entry.sheet == sheet; }),
+						cache.end());
+			cache.insert(cache.begin(), TitleEntry{ block.id(), sheet, block.stamp(), project.properties, block.name, language, page,
+													layout.titleBlock, layout.gridMm, texts });
+			if (cache.size() > kTitleCacheSize)
+				cache.pop_back();
+			return texts;
+		}
+	}
+
+	// A layer-6 text as drawUprightText() takes it; `key` names it for the StaticLayerCache (I-018), `live` when it may
+	// show a signal value.
+	struct SheetRenderer::LayerText
+	{
+		quint64 key = 0;
+		QPointF at;
+		QString text;
+		TextAnchor anchor = TextAnchor::Left;
+		double size = 0.0;
+		QFont::Weight weight = QFont::Normal;
+		QColor colour;
+		double angle = 0.0;
+		bool live = false;
+	};
+
+	// A text the StaticLayerCache may bake (I-024): `stage` 0 for layer 6, 1 for a cross-reference text (Occupancy).
+	struct SheetRenderer::BakeText
+	{
+		LayerText text;
+		QRectF box;	// uprightTextBox()
+		int stage = 0;
+	};
+
+	namespace Painting
+	{
+		QString unboundText()
+		{
+			return QCoreApplication::translate("CircuitSimulator::SheetRenderer", "unbound");
+		}
+
+		const Symbol* drawnSymbol(const Project& project, const Definition* definition, const QString& standard, const QString& language,
+								  double busWidth, std::map<QUuid, Symbol>& generated)
+		{
+			if (!definition)
+				return nullptr;
+			if (const Symbol* symbol = symbolOf(*definition, standard))
+				return symbol;
+			if (definition->kind() != Definition::Kind::Block && !isFanOut(*definition))
+				return nullptr;
+			auto found = generated.find(definition->id());
+			if (found == generated.end())
+			{
+				const std::vector<PinDecl> pins = pinsOf(project, *definition);
+				found = generated
+							.emplace(definition->id(), definition->kind() == Definition::Kind::Block
+														   ? blockSymbol(*definition, pins, blockSize(project, *definition), language)
+														   : fanOutSymbol(pins, busWidth))
+							.first;
+			}
+			return &found->second;
+		}
+	}
+
+	std::vector<SheetRenderer::LayerText> SheetRenderer::layerTexts(const QRectF& margin, const CrossReferenceLayout* references) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
+		std::vector<LayerText> out;
+		const Sheet* sheet = m_block.sheet(m_sheet);
+		if (!sheet)
+			return out;
+		// The designation drawn for an instance's device ("-Q1", "=A1+S2-Q1"); empty without a device, tag or aspect.
+		const QString noDesignation;
+		const auto designationOf = [references, &noDesignation](Id instance) -> const QString& {
+			if (!references)
+				return noDesignation;
+			const auto found = references->designations.find(instance);
+			return found != references->designations.end() ? found->second : noDesignation;
+		};
+
+		// Stand-ins: the tag right of the box (or "unbound"), "?" on a placeholder, the bench's pin name left of it; in
+		// that order over all stand-ins.
+		struct Placed
+		{
+			const Instance* instance;
+			const Definition* definition;
+			const Symbol* symbol;
+		};
+		std::vector<Placed> placed;
+		std::vector<LayerText> tags;
+		std::vector<LayerText> unbound;
+		std::vector<LayerText> unknown;
+		std::vector<LayerText> pinNames;
+		std::map<QUuid, Symbol> generated;
+		for (const Instance& instance : sheet->instances())
+		{
+			const QRectF box = instanceBounds(m_project, instance, m_standard);
+			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
+				continue;
+			const Definition* definition = m_project.definition(instance.definition);
+			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated))
+			{
+				placed.push_back({ &instance, definition, symbol });
+				continue;
+			}
+			const QPointF tagAt(box.right() + kTagGap, box.center().y());
+			if (m_textsVisible && m_block.device(instance.device()))
+			{
+				if (const QString& designation = designationOf(instance.id()); !designation.isEmpty())
+					tags.push_back({ textKey(instance.id(), kTagText), tagAt, designation, TextAnchor::Left, kLabelSize, QFont::DemiBold, m_theme.label });
+			}
+			else if (m_textsVisible && isUnboundFollower(m_project, instance))
+				unbound.push_back({ textKey(instance.id(), kUnboundText), tagAt, unboundText(), TextAnchor::Left, kLabelSize, QFont::DemiBold, m_theme.warn });
+			if (m_textsVisible && (!definition || definition->kind() == Definition::Kind::Unknown))
+				unknown.push_back({ textKey(instance.id(), kUnknownText), box.center(), QStringLiteral("?"), TextAnchor::Center, kLabelSize, QFont::DemiBold,
+									m_theme.warn });
+			if (m_benchSymbols && definition)
+				if (const std::vector<PinDecl> pins = pinsOf(m_project, *definition); !pins.empty())
+					pinNames.push_back({ textKey(instance.id(), kPinNameText), QPointF(box.left() - kTagGap, box.top()), pins.front().name, TextAnchor::Right,
+										 kTerminalSize, QFont::Normal, m_theme.label });
+		}
+		for (std::vector<LayerText>* part : { &tags, &unbound, &unknown, &pinNames })
+			std::move(part->begin(), part->end(), std::back_inserter(out));
+
+		// Symbols: text fields, the tag when no field shows it, terminal designations beside the leads; none below the
+		// text zoom, like the stand-in tags (T-059: laid out at sub-pixel size they cost most of a zoomed-out frame).
+		if (!m_textsVisible)
+			return out;
+		std::map<Id, std::map<PinRef, QString>> deviceTerminals;
+		for (const Placed& part : placed)
+		{
+			const Instance& instance = *part.instance;
+			const int turns = quarterTurns(instance);
+			const QString& designation = designationOf(instance.id());
+			const bool unboundContact = isUnboundFollower(m_project, instance);	// "unbound" in `warn` where the tag goes
+
+			bool tagShown = false;
+			for (std::size_t k = 0; k < part.symbol->texts.size(); ++k)
+			{
+				const SymbolText& field = part.symbol->texts[k];
+				const bool tagField = field.text.contains(QLatin1String("{tag}"));
+				tagShown = tagShown || tagField;
+				if (labelHidden(instance, field.key))
+					continue;
+				// The offset is in the part's frame (D-055): it turns and mirrors with the part.
+				const QPointF offset = labelOffset(instance, field.key);
+				const bool markUnbound = unboundContact && tagField;
+				LayerText text{ textKey(instance.id(), kFieldText + k),
+								Geometry::toSheet(instance, field.position + offset),
+								markUnbound ? unboundText()
+											: instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath, &designation).trimmed(),
+								orientAnchor(field.anchor, turns, instance.mirrored),
+								field.size > 0 ? field.size : kLabelSize,
+								QFont::DemiBold,
+								markUnbound ? m_theme.warn : m_theme.label };
+				text.live = !markUnbound && liveTemplate(m_project, m_block, instance, part.definition, field.text);
+				out.push_back(std::move(text));
+			}
+			if (!tagShown && (!designation.isEmpty() || unboundContact) && !labelHidden(instance, QStringLiteral("tag")))
+				out.push_back({ textKey(instance.id(), kSymbolTagText),
+								Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0) + labelOffset(instance, QStringLiteral("tag"))),
+								unboundContact ? unboundText() : designation, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
+								QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label });
+
+			// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
+			// aligned away from the lead.
+			const std::vector<PinDecl> pins = pinsOf(m_project, *part.definition);
+			for (std::size_t k = 0; k < pins.size(); ++k)
+			{
+				const PinDecl& pin = pins[k];
+				QString name;
+				if (instance.device() != 0)
+				{
+					auto terminals = deviceTerminals.find(instance.device());
+					if (terminals == deviceTerminals.end())
+						terminals = deviceTerminals.emplace(instance.device(), m_block.terminals(m_project, instance.device())).first;
+					const auto it = terminals->second.find({ instance.id(), pin.id() });
+					if (it != terminals->second.end())
+						name = it->second;
+				}
+				else
+					name = m_block.terminal(m_project, { instance.id(), pin.id() });
+				if (name.isEmpty())
+					continue;
+				const QPointF at(pin.position);
+				const QPointF along = leadDirection(*part.symbol, at);
+				const QPointF aside(-std::abs(along.y()), -std::abs(along.x()));
+				const double side = (Geometry::toSheet(instance, aside) - QPointF(instance.position)).x();
+				const TextAnchor anchor = side < -0.3 ? TextAnchor::Right : side > 0.3 ? TextAnchor::Left : TextAnchor::Center;
+				out.push_back({ textKey(instance.id(), kTerminalText + k), Geometry::toSheet(instance, at + along * kTerminalAlong + aside * kTerminalAside),
+								name, anchor, kTerminalSize, QFont::Normal, m_theme.label });
+			}
+		}
+		return out;
+	}
+
+	std::shared_ptr<const Occupancy> SheetRenderer::occupancy() const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		auto occupied = std::make_shared<Occupancy>();
+		const Sheet* sheet = m_block.sheet(m_sheet);
+		if (!sheet)
+			return occupied;
+		const auto grown = [](const QRectF& box, double by) { return box.adjusted(-by, -by, by, by); };
+
+		// Stage 0, wherever it is (a symbol off the view may turn into it): selection backdrops and link lines, wires
+		// (a selected one wider), junction dots, symbols, block images and stand-ins.
+		const auto selected = [this](Id id) { return std::find(m_selection.begin(), m_selection.end(), id) != m_selection.end(); };
+		for (const Instance& instance : sheet->instances())
+			if (selected(instance.id()))
+				occupied->add(partBackdropOf(instanceBounds(m_project, instance, m_standard)));
+		for (const Label& label : sheet->labels())
+			if (selected(label.id()))
+				occupied->add(backdropOf(labelBounds(label)));
+		for (const Graphic& graphic : sheet->graphics())
+			if (selected(graphic.id()))
+				occupied->add(backdropOf(graphicBounds(graphic)));
+		if (m_selection.size() == 1)
+			if (const Instance* source = m_block.instance(m_selection.front()))
+				for (Id id : linkedInstances(m_project, m_block, source->id()))
+					for (const Instance& linked : sheet->instances())
+						if (linked.id() == id)
+						{
+							occupied->add(backdropOf(instanceBounds(m_project, linked, m_standard)));
+							occupied->add(grown(QRectF(QPointF(source->position), QPointF(linked.position)).normalized(), kLinkWidth / 2));
+						}
+		if (m_textsVisible)
+			for (const LabelLink& link : labelLinks(m_project, m_block, m_sheet, m_selection, m_standard))
+			{
+				occupied->add(backdropOf(link.box));
+				occupied->add(grown(QRectF(link.line.p1(), link.line.p2()).normalized(), kLinkWidth / 2));
+			}
+		const std::shared_ptr<const BusNets> buses = busNets(m_project, m_block);
+		for (const Wire& wire : sheet->wires())
+		{
+			const bool bus = buses->isBusWire(wire.id());
+			const double width = selected(wire.id()) ? (bus ? m_theme.busWidth + kSelectedWire - kLineWidth : kSelectedWire) : bus ? m_theme.busWidth : kLineWidth;
+			const double half = std::max(width, bus ? m_theme.busWidth : kLineWidth) / 2;
+			for (std::size_t i = 1; i < wire.points.size(); ++i)
+				occupied->add(grown(QRectF(QPointF(wire.points[i - 1]), QPointF(wire.points[i])).normalized(), half));
+		}
+		const double dotRadius = std::max(kJunctionRadius, m_theme.busWidth);
+		for (const QPoint& dot : *junctionDots(m_project, m_block, m_sheet))
+			occupied->add(QRectF(QPointF(dot) - QPointF(dotRadius, dotRadius), QSizeF(2 * dotRadius, 2 * dotRadius)));
+		std::map<QUuid, Symbol> generated;
+		for (const Instance& instance : sheet->instances())
+		{
+			const Definition* definition = m_project.definition(instance.definition);
+			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
+			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated))
+			{
+				for (const SymbolShape& shape : symbol->shapes)
+					if (!addShapeReach(*occupied, shape, instance, m_theme))
+					{
+						occupied->addEverywhere();	// a shape that may go anywhere: nothing is baked
+						return occupied;
+					}
+				if (definition->kind() == Definition::Kind::Block && !symbolOf(*definition, m_standard))
+				{
+					const QRectF area = blockImageArea(pins, blockSize(m_project, *definition));
+					occupied->add(QRectF(Geometry::toSheet(instance, area.topLeft()), Geometry::toSheet(instance, area.bottomRight())).normalized());
+				}
+				continue;
+			}
+			// A stand-in: the box, its strokes and the leads to the pins.
+			QRectF box = instanceBounds(m_project, instance, m_standard);
+			for (const PinDecl& pin : pins)
+				box |= QRectF(QPointF(instance.pinPosition(pin)), QSizeF(0, 0));
+			occupied->add(grown(box, kLineWidth / 2));
+		}
+
+		// Stage 1: labels (their texts too) and the contact mirrors, drawn between the layer-6 and the cross-reference
+		// texts.
+		for (const Label& label : sheet->labels())
+		{
+			const LabelLook look = labelLook(label);
+			occupied->add(grown(look.bounds | labelBounds(label), kLineWidth), 1);
+			occupied->add(uprightTextBox(look.textAt, look.text, look.anchor, kLabelTextSize, kLabelWeight, look.angle), 1);
+		}
+		if (const std::shared_ptr<const CrossReferenceLayout> references = crossReferenceLayout(m_project, m_block, m_sheet, m_standard))
+			for (const ContactMirrorLook& mirror : references->mirrors)
+			{
+				for (const QLineF& line : mirror.lines)
+					occupied->add(grown(QRectF(line.p1(), line.p2()).normalized(), kPixel / 2), 1);
+				for (const auto& glyph : mirror.glyphs)
+					occupied->add(grown(glyph.first, kPixel), 1);
+			}
+		return occupied;
+	}
+
+	std::vector<SheetRenderer::BakeText> SheetRenderer::sheetTexts() const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		std::vector<BakeText> texts;
+		// Text boxes are measured with the fonts only in a GUI application.
+		if (!m_block.sheet(m_sheet) || !qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
+			return texts;
+		const std::shared_ptr<const CrossReferenceLayout> references =
+			m_textsVisible ? crossReferenceLayout(m_project, m_block, m_sheet, m_standard) : nullptr;
+		const QRectF everywhere(-1e9, -1e9, 2e9, 2e9);
+		for (LayerText& text : layerTexts(everywhere, references.get()))
+		{
+			const QRectF box = uprightTextBox(text.at, text.text, text.anchor, text.size, text.weight, text.angle);
+			texts.push_back({ std::move(text), box, 0 });
+		}
+		if (references)
+			for (std::size_t i = 0; i < references->texts.size(); ++i)
+			{
+				const CrossReferenceText& text = references->texts[i];
+				texts.push_back({ LayerText{ referenceTextKey(i), text.at, text.text, text.anchor, kCrossReferenceTextSize, QFont::Normal, m_theme.label },
+								  uprightTextBox(text.at, text.text, text.anchor, kCrossReferenceTextSize, QFont::Normal), 1 });
+			}
+		return texts;
+	}
+
+	std::vector<std::size_t> SheetRenderer::bakeable(const std::vector<BakeText>& texts, const Occupancy& occupied, double reach)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		std::vector<std::size_t> chosen;
+		// A text is baked when it is fixed and free; one that is not is drawn later, so it occupies its box for the texts
+		// after it.
+		Occupancy later;
+		for (std::size_t i = 0; i < texts.size(); ++i)
+		{
+			const BakeText& text = texts[i];
+			const QRectF test = text.box.adjusted(-reach, -reach, reach, reach);
+			if (text.text.live || occupied.hits(test, text.stage) || later.hits(test))
+				later.add(text.box);
+			else
+				chosen.push_back(i);
+		}
+		return chosen;
+	}
+
+	void SheetRenderer::bakeTexts(QPainter& painter, const std::vector<BakeText>& texts, const std::vector<std::size_t>& chosen, const QRectF& area,
+								  double grow) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing);
+		const QTransform base = painter.worldTransform();
+		Fonts fonts;
+		for (const std::size_t index : chosen)
+		{
+			const BakeText& baked = texts[index];
+			if (!area.intersects(baked.box.adjusted(-grow, -grow, grow, grow)))
+				continue;
+			const LayerText& text = baked.text;
+			drawUprightText(painter, fonts, base, text.at, text.text, text.anchor, text.size, text.weight, text.colour, text.angle);
+		}
+		painter.restore();
+	}
+
+	void SheetRenderer::paintPage(QPainter& painter, const QRectF& visible, const SheetLayout& layout) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		if (!visible.intersects(layout.paper))
+			return;
+		const double mm = 1.0 / layout.gridMm;	// grid units per mm
+		const QRectF& frame = layout.frame;
+		const QRectF& block = layout.titleBlock;
+		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// pens reach past the geometry
+
+		// Zone ticks at the inner zone borders, from the frame outwards.
+		QVector<QLineF> ticks;
+		ticks.reserve(2 * (kZoneColumns - 1 + kZoneRows - 1));
+		for (int column = 2; column <= kZoneColumns; ++column)
+		{
+			const double x = zoneRect(layout, column, 0).left();
+			ticks.append(QLineF(x, frame.top(), x, frame.top() - kTickMm * mm));
+			ticks.append(QLineF(x, frame.bottom(), x, frame.bottom() + kTickMm * mm));
+		}
+		for (int row = 1; row < kZoneRows; ++row)
+		{
+			const double y = zoneRect(layout, 1, row).top();
+			ticks.append(QLineF(frame.left(), y, frame.left() - kTickMm * mm, y));
+			ticks.append(QLineF(frame.right(), y, frame.right() + kTickMm * mm, y));
+		}
+		painter.setBrush(Qt::NoBrush);
+		painter.setPen(framePen(m_theme.ink, kThinLineMm * mm));
+		painter.drawLines(ticks);
+
+		// The title block on the paper colour (no grid dots behind its texts), its cells thin, its outline and the
+		// frame thick.
+		const bool blockVisible = margin.intersects(block);
+		if (blockVisible)
+		{
+			painter.fillRect(block, m_theme.bg);
+			for (const TitleCell& cell : kTitleCells)
+				painter.drawRect(cellRect(cell, block));
+		}
+		painter.setPen(framePen(m_theme.ink, kFrameLineMm * mm));
+		painter.drawRect(frame);
+		if (blockVisible)
+			painter.drawRect(block);
+
+		if (!m_textsVisible)
+			return;
+		const QTransform base = painter.worldTransform();
+		Fonts fonts;
+		// Zone labels: column numbers above and below the frame, row letters left and right of it.
+		const double offset = kZoneLabelOffsetMm * mm;
+		const double labelSize = kZoneLabelMm * mm;
+		const auto label = [&](const QPointF& at, const QString& text)
+		{
+			if (margin.contains(at))
+				drawUprightText(painter, fonts, base, at, text, TextAnchor::Center, labelSize, QFont::Normal, m_theme.ink);
+		};
+		for (int column = 1; column <= kZoneColumns; ++column)
+		{
+			const QString text = QString::number(column);
+			const double x = zoneRect(layout, column, 0).center().x();
+			label(QPointF(x, frame.top() - offset), text);
+			label(QPointF(x, frame.bottom() + offset), text);
+		}
+		for (int row = 0; row < kZoneRows; ++row)
+		{
+			Zone zone;
+			zone.row = row;
+			const QString text(zone.rowLetter());
+			const double y = zoneRect(layout, 1, row).center().y();
+			label(QPointF(frame.left() - offset, y), text);
+			label(QPointF(frame.right() + offset, y), text);
+		}
+
+		if (!blockVisible)
+			return;
+		// Captions top-left in each cell, values bottom-left.
+		const double inset = kCellInsetMm * mm;
+		for (const TitleCell& cell : kTitleCells)
+		{
+			const QRectF rect = cellRect(cell, block);
+			drawUprightText(painter, fonts, base, rect.topLeft() + QPointF(inset, inset * 0.6),
+							QCoreApplication::translate("CircuitSimulator::SheetRenderer", cell.caption), TextAnchor::TopLeft, kCaptionMm * mm,
+							QFont::Normal, m_theme.label);
+		}
+		const QString page = m_pageCount > 0 ? pageNumberText(m_pageNumber, m_pageCount) : QString();
+		for (const TitleText& text : *titleTexts(m_project, m_block, m_sheet, layout, m_language, page, fonts))
+			drawUprightText(painter, fonts, base, text.at, text.text, TextAnchor::BottomLeft, text.size, text.bold ? QFont::Bold : QFont::Normal,
+							m_theme.ink);
 	}
 
 	double SheetRenderer::wireWidth(Id wire) const
@@ -274,6 +1344,11 @@ namespace CircuitSimulator
 	QString defaultLanguage()
 	{
 		return QLocale().language() == QLocale::German ? QStringLiteral("de") : QStringLiteral("en");
+	}
+
+	QString pageNumberText(int number, int count)
+	{
+		return QCoreApplication::translate("CircuitSimulator::PageRenderer", "Page %1 of %2").arg(number).arg(count);
 	}
 
 	SheetRenderer::SheetRenderer(const Project& project, const Definition& block, Id sheet, const Theme& theme)
@@ -292,18 +1367,43 @@ namespace CircuitSimulator
 	void SheetRenderer::paint(QPainter& painter, const QRectF& visible) const
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		paintStatic(painter, visible);
+		paintDynamic(painter, visible);
+	}
+
+	void SheetRenderer::paintStatic(QPainter& painter, const QRectF& visible) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		painter.save();
 		painter.setRenderHint(QPainter::Antialiasing);
 
 		// Layer 1: paper and grid, every 5th dot stronger.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("paper and grid", CS_COLOR_STAGE_2);
-		painter.fillRect(visible, m_theme.bg);
-		if (m_theme.showGrid && m_gridVisible)
+		// Page mode: the paper of a sheet with a format on the desk, the grid only where a whole dot fits on the paper.
+		const Sheet* shown = m_pageMode ? m_block.sheet(m_sheet) : nullptr;
+		const SheetLayout layout = shown ? sheetLayout(shown->format, m_project.settings.gridMm) : SheetLayout();
+		bool gridShown = m_theme.showGrid && m_gridVisible;
+		int x0 = int(std::floor(visible.left()));
+		int x1 = int(std::ceil(visible.right()));
+		int y0 = int(std::floor(visible.top()));
+		int y1 = int(std::ceil(visible.bottom()));
+		if (layout.hasPaper())
 		{
-			const int x0 = int(std::floor(visible.left()));
-			const int x1 = int(std::ceil(visible.right()));
-			const int y0 = int(std::floor(visible.top()));
-			const int y1 = int(std::ceil(visible.bottom()));
+			painter.fillRect(visible, m_theme.desk);
+			const QRectF paper = visible.intersected(layout.paper);
+			gridShown = gridShown && !paper.isEmpty();
+			if (!paper.isEmpty())
+				painter.fillRect(paper, m_theme.bg);
+			const QRectF dotArea = layout.paper.adjusted(kGridDotMajor / 2, kGridDotMajor / 2, -kGridDotMajor / 2, -kGridDotMajor / 2);
+			x0 = std::max(x0, int(std::ceil(dotArea.left())));
+			x1 = std::min(x1, int(std::floor(dotArea.right())));
+			y0 = std::max(y0, int(std::ceil(dotArea.top())));
+			y1 = std::min(y1, int(std::floor(dotArea.bottom())));
+		}
+		else
+			painter.fillRect(visible, m_theme.bg);
+		if (gridShown)
+		{
 			for (int x = x0; x <= x1; ++x)
 				for (int y = y0; y <= y1; ++y)
 				{
@@ -313,16 +1413,51 @@ namespace CircuitSimulator
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 
+		// Layer 2: frame, zones and title block (T-104).
+		if (layout.hasPaper())
+			paintPage(painter, visible, layout);
+
+		// Layer 3: sheet graphics (T-109) in list order, with the symbol shape code: no rules evaluated (no animation),
+		// images from the block's resources, text shapes only above the text zoom.
+		const Sheet* sheet = m_block.sheet(m_sheet);
+		if (sheet && !sheet->graphics().empty())
+		{
+			CS_RENDER_PROFILING_BLOCK("graphics", CS_COLOR_STAGE_2);
+			const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// pens reach past the geometry
+			Fonts fonts;
+			SymbolContext context;
+			context.theme = &m_theme;
+			context.fonts = &fonts;
+			context.base = painter.worldTransform();
+			context.resources = &m_block.resources;
+			context.texts = m_textsVisible;
+			for (const Graphic& graphic : sheet->graphics())
+				if (margin.intersects(graphicBounds(graphic).adjusted(-0.001, -0.001, 0.001, 0.001)))
+					drawShape(painter, graphic.shape, context);
+		}
+		painter.restore();
+	}
+
+	void SheetRenderer::paintDynamic(QPainter& painter, const QRectF& visible) const
+	{
+		paintDynamic(painter, visible, nullptr);
+	}
+
+	void SheetRenderer::paintDynamic(QPainter& painter, const QRectF& visible, const std::unordered_set<quint64>* baked) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const Sheet* sheet = m_block.sheet(m_sheet);
 		if (!sheet)
-		{
-			painter.restore();
 			return;
-		}
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing);
 		const Potentials potentials(m_theme, m_frame, m_blockPath, m_sheet);
 		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// leads, dots and pens reach past the geometry
+		const QTransform base = painter.worldTransform();
+		Fonts fonts;
 
-		// Selection backdrops behind wires and symbols: the box grown by 4 px across and 2 px along, rounded.
+		// Selection backdrops behind symbols: the box grown by 8 px left and right and 4 px above and below (T-160),
+		// rounded; labels and graphics get theirs around their boxes, grown by 4 and 2 px (T-109).
 		const auto selected = [this](Id id) { return std::find(m_selection.begin(), m_selection.end(), id) != m_selection.end(); };
 		if (!m_selection.empty())
 		{
@@ -332,7 +1467,13 @@ namespace CircuitSimulator
 			painter.setBrush(backdrop);
 			for (const Instance& instance : sheet->instances())
 				if (selected(instance.id()))
-					painter.drawRoundedRect(backdropOf(instanceBounds(m_project, instance, m_standard)), 8 * kPixel, 8 * kPixel);
+					painter.drawRoundedRect(partBackdropOf(instanceBounds(m_project, instance, m_standard)), 8 * kPixel, 8 * kPixel);
+			for (const Label& label : sheet->labels())
+				if (selected(label.id()))
+					painter.drawRoundedRect(backdropOf(labelBounds(label)), 8 * kPixel, 8 * kPixel);
+			for (const Graphic& graphic : sheet->graphics())
+				if (selected(graphic.id()))
+					painter.drawRoundedRect(backdropOf(graphicBounds(graphic)), 8 * kPixel, 8 * kPixel);
 			painter.setBrush(Qt::NoBrush);
 		}
 		// One selected coil or contact (T-043): its linked parts on this sheet get a backdrop in `hl` and a dashed line
@@ -359,10 +1500,29 @@ namespace CircuitSimulator
 					painter.drawLine(QPointF(source->position), QPointF(linked->position));
 				}
 			}
+		// The selected part's contact mirror or "/1.3" text and its moved texts (T-133, T-134): the same backdrop and dashed
+		// line, so it is clear which part a text belongs to. Texts are drawn only above the text zoom, their links too.
+		if (m_textsVisible && m_selection.size() == 1)
+		{
+			QColor backdrop = m_theme.hl;
+			backdrop.setAlpha(kBackdropAlpha);
+			QPen dashed(m_theme.hl, kLinkWidth);
+			dashed.setDashPattern({ 6 * kPixel / kLinkWidth, 5 * kPixel / kLinkWidth });
+			for (const LabelLink& link : labelLinks(m_project, m_block, m_sheet, m_selection, m_standard))
+			{
+				painter.setPen(Qt::NoPen);
+				painter.setBrush(backdrop);
+				painter.drawRoundedRect(backdropOf(link.box), 8 * kPixel, 8 * kPixel);
+				painter.setBrush(Qt::NoBrush);
+				painter.setPen(dashed);
+				painter.drawLine(link.line);
+			}
+		}
 
 		// Layer 4: wires, coloured by the potential of their first point, a bus net's thick (T-081), and junction dots.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("wires", CS_COLOR_STAGE_2);
 		const std::shared_ptr<const BusNets> buses = busNets(m_project, m_block);
+		std::vector<const Wire*> busWiresInView;	// in view; their junction dots are drawn scaled to the bus width
 		for (const Wire& wire : sheet->wires())
 		{
 			if (wire.points.size() < 2 || !margin.intersects(boundsOf(wire.points).adjusted(0, 0, 0.001, 0.001)))
@@ -371,6 +1531,8 @@ namespace CircuitSimulator
 			for (const QPoint& p : wire.points)
 				line << QPointF(p);
 			const bool bus = buses->isBusWire(wire.id());
+			if (bus)
+				busWiresInView.push_back(&wire);
 			stroked(painter, potentials.at(wire.points.front()), m_theme, [&painter, &line]() { painter.drawPolyline(line); },
 					bus ? m_theme.busWidth : kLineWidth);
 			if (selected(wire.id()))
@@ -382,10 +1544,28 @@ namespace CircuitSimulator
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 
-		// Junction dots, cached per sheet edit; only those in view (the dots are sorted by x).
+		// Junction dots, cached per sheet edit; only those in view (the dots are sorted by x). A dot on a bus wire
+		// (T-097) is scaled to the bus: its radius is the theme's busWidth (twice the bus line across; the plain dot's
+		// 4 px when that is larger), so it still stands out on the thick line.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("junction dots", CS_COLOR_STAGE_2);
 		const std::shared_ptr<const std::vector<QPoint>> dots = junctionDots(m_project, m_block, m_sheet);
-		painter.setPen(Qt::NoPen);
+		const auto onBus = [&busWiresInView](const QPoint& dot) {
+			for (const Wire* wire : busWiresInView)
+				for (std::size_t i = 1; i < wire->points.size(); ++i)
+				{
+					const QPoint a = wire->points[i - 1];
+					const QPoint b = wire->points[i];
+					const qint64 cross = qint64(b.x() - a.x()) * (dot.y() - a.y()) - qint64(b.y() - a.y()) * (dot.x() - a.x());
+					if (cross == 0 && dot.x() >= std::min(a.x(), b.x()) && dot.x() <= std::max(a.x(), b.x()) && dot.y() >= std::min(a.y(), b.y())
+						&& dot.y() <= std::max(a.y(), b.y()))
+						return true;
+				}
+			return false;
+		};
+		// On a raster device they are copied from stamps (I-024, drawDotStamps()), the plain and the bus dots apart.
+		const double busRadius = std::max(kJunctionRadius, m_theme.busWidth);
+		std::vector<StampedDot> plainDots;
+		std::vector<StampedDot> busDots;
 		const auto first = std::lower_bound(dots->begin(), dots->end(), margin.left(),
 											[](const QPoint& dot, double left) { return dot.x() < left; });
 		for (auto it = first; it != dots->end() && it->x() <= margin.right(); ++it)
@@ -397,8 +1577,19 @@ namespace CircuitSimulator
 			QColor colour = style.colour;
 			if (style.alpha < 1.0)
 				colour.setAlphaF(float(colour.alphaF() * style.alpha));
-			painter.setBrush(colour);
-			painter.drawEllipse(centre, kJunctionRadius, kJunctionRadius);
+			(busWiresInView.empty() || !onBus(*it) ? plainDots : busDots).push_back({ centre, colour.rgba() });
+		}
+		painter.setPen(Qt::NoPen);
+		for (const auto& [group, radius] : { std::pair<const std::vector<StampedDot>*, double>(&plainDots, kJunctionRadius),
+											 std::pair<const std::vector<StampedDot>*, double>(&busDots, busRadius) })
+		{
+			if (junctionDotStampsOn.load(std::memory_order_relaxed) && drawDotStamps(painter, DotShape::Disc, 2 * radius, *group))
+				continue;
+			for (const StampedDot& dot : *group)
+			{
+				painter.setBrush(QColor::fromRgba(dot.colour));
+				painter.drawEllipse(dot.at, radius, radius);
+			}
 		}
 		painter.setBrush(Qt::NoBrush);
 		CS_RENDER_PROFILING_END_BLOCK;
@@ -414,8 +1605,6 @@ namespace CircuitSimulator
 			settled->update(m_project, m_block, m_blockPath, *m_frame, m_standard);
 			animation = settled.get();
 		}
-		const QTransform base = painter.worldTransform();
-		Fonts fonts;
 
 		// Layer 7 input gathered with the symbols: the parts with an active runtime condition, the leads carrying current.
 		const RuntimeModel* model = m_frame ? m_frame->model.get() : nullptr;
@@ -440,16 +1629,15 @@ namespace CircuitSimulator
 			return &electrical->pinCurrents[std::size_t(component)];
 		};
 
+		// Cross-reference texts and designations (T-111), laid out once per content (crossReferenceLayout()); none below
+		// the text zoom.
+		const std::shared_ptr<const CrossReferenceLayout> references =
+			m_textsVisible ? crossReferenceLayout(m_project, m_block, m_sheet, m_standard) : nullptr;
 		// Layer 5: symbols; blocks without one from their appearance; parts without one as a stand-in box from the pin
 		// extents with a lead to every pin.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
 		std::map<QUuid, BlockLook> blockLooks;
 		std::map<QUuid, Symbol> fanOutLooks;	// fan-outs without a symbol of their own (T-081)
-		std::vector<Placed> placed;
-		std::vector<std::pair<QRectF, QString>> tags;
-		std::vector<std::pair<QRectF, QString>> pinNames;	// bench symbols only
-		std::vector<QRectF> unbound;						// stand-ins of contacts without a device
-		std::vector<QRectF> unknown;						// placeholders: missing definition or unknown kind (T-061)
 		for (const Instance& instance : sheet->instances())
 		{
 			const Definition* definition = m_project.definition(instance.definition);
@@ -495,6 +1683,8 @@ namespace CircuitSimulator
 				context.animation = animation;
 				context.path = &m_blockPath;
 				context.instance = instance.id();
+				context.resources = definition ? &definition->resources : nullptr;
+				context.partColour = partColour(definition, &instance);
 				if (m_frame)
 					for (const PinDecl& pin : pins)
 						context.leads.emplace_back(QPointF(pin.position), potentials.at(instance.pinPosition(pin)));
@@ -521,7 +1711,6 @@ namespace CircuitSimulator
 						if (carries((*currents)[k]) && end != start)
 							flow.push_back({ start, end, (*currents)[k] });
 					}
-				placed.push_back({ &instance, definition, symbol });
 				continue;
 			}
 
@@ -554,10 +1743,7 @@ namespace CircuitSimulator
 			const bool placeholder = !definition || definition->kind() == Definition::Kind::Unknown;
 			QPen outline = linePen(placeholder ? m_theme.warn : m_theme.ink);
 			if (placeholder)
-			{
 				outline.setStyle(Qt::DashLine);
-				unknown.push_back(box);
-			}
 			painter.setPen(outline);
 			painter.setBrush(on ? m_theme.on : m_theme.fill);
 			painter.drawRect(box);
@@ -572,99 +1758,91 @@ namespace CircuitSimulator
 				painter.drawLine(QPointF(box.left(), centre.y()), QPointF(box.right(), centre.y()));
 				painter.drawLine(QPointF(centre.x() - dx, box.top()), QPointF(centre.x() - dx, box.top() + dy));
 				painter.drawLine(QPointF(centre.x() + dx, box.bottom()), QPointF(centre.x() + dx, box.bottom() - dy));
-				if (!pins.empty())
-					pinNames.emplace_back(box, pins.front().name);
 			}
-
-			if (const Device* device = m_textsVisible ? m_block.device(instance.device()) : nullptr)
-			{
-				if (!device->tag.isEmpty())
-					tags.emplace_back(box, device->tag);
-			}
-			else if (m_textsVisible && isUnboundFollower(m_project, instance))
-				unbound.push_back(box);
 		}
 		painter.setBrush(Qt::NoBrush);
 		CS_RENDER_PROFILING_END_BLOCK;
 
-		// Layer 6: texts, upright. Stand-ins: the tag right of the box (and the bench's pin name left of it).
+		// Layer 6: texts, upright (layerTexts()): stand-in tags, symbol text fields, tags and terminal designations; those
+		// a StaticLayerCache has in its image already (`baked`, I-018) are left out.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("texts", CS_COLOR_STAGE_2);
-		for (const auto& [box, tag] : tags)
-			drawUprightText(painter, fonts, base, QPointF(box.right() + kTagGap, box.center().y()), tag, TextAnchor::Left, kLabelSize,
-							QFont::DemiBold, m_theme.label);
-		for (const QRectF& box : unbound)
-			drawUprightText(painter, fonts, base, QPointF(box.right() + kTagGap, box.center().y()), unboundText(), TextAnchor::Left, kLabelSize,
-							QFont::DemiBold, m_theme.warn);
-		for (const QRectF& box : unknown)
-			if (m_textsVisible)
-				drawUprightText(painter, fonts, base, box.center(), QStringLiteral("?"), TextAnchor::Center, kLabelSize, QFont::DemiBold, m_theme.warn);
-		for (const auto& [box, name] : pinNames)
-			drawUprightText(painter, fonts, base, QPointF(box.left() - kTagGap, box.top()), name, TextAnchor::Right, kTerminalSize,
-							QFont::Normal, m_theme.label);
+		for (const LayerText& text : layerTexts(margin, references.get()))
+			if (!baked || baked->count(text.key) == 0)
+				drawUprightText(painter, fonts, base, text.at, text.text, text.anchor, text.size, text.weight, text.colour, text.angle);
 
-		// Symbols: text fields, the tag when no field shows it, terminal designations beside the leads; none below the
-		// text zoom, like the stand-in tags (T-059: laid out at sub-pixel size they cost most of a zoomed-out frame).
-		if (m_textsVisible)
+		// Labels (T-109), per kind (labelLook()): the line, flag or bar in the net's stroke (ink in edit mode), a page
+		// reference's flag on the paper colour with its arrow tip filled in the net's colour (I-017); an unknown kind
+		// dashed in `warn`. Texts only above the text zoom.
+		for (const Label& label : sheet->labels())
 		{
-			std::map<Id, std::map<PinRef, QString>> deviceTerminals;
-			for (const Placed& part : placed)
+			const double reach = labelReach(label);
+			if (!margin.adjusted(-reach, -reach, reach, reach).contains(QPointF(label.position)))
+				continue;
+			const LabelLook look = labelLook(label);
+			const bool known = label.kind != Label::Kind::Unknown;
+			if (!margin.intersects(look.bounds))
+				continue;
+			if (known)
 			{
-				const Instance& instance = *part.instance;
-				const int turns = quarterTurns(instance);
-				const Device* device = m_block.device(instance.device());
-				const bool unboundContact = isUnboundFollower(m_project, instance);	// "unbound" in `warn` where the tag goes
-
-				bool tagShown = false;
-				for (const SymbolText& field : part.symbol->texts)
+				if (look.closed)
 				{
-					const bool tagField = field.text.contains(QLatin1String("{tag}"));
-					tagShown = tagShown || tagField;
-					QPointF offset;
-					const auto placement = instance.texts.find(field.key);
-					if (placement != instance.texts.end())
-					{
-						if (placement->second.hidden)
-							continue;
-						offset = placement->second.offset;
-					}
-					const bool markUnbound = unboundContact && tagField;
-					const QString text = markUnbound ? unboundText() : instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath).trimmed();
-					drawUprightText(painter, fonts, base, Geometry::toSheet(instance, field.position) + offset, text,
-									orientAnchor(field.anchor, turns, instance.mirrored), field.size > 0 ? field.size : kLabelSize,
-									QFont::DemiBold, markUnbound ? m_theme.warn : m_theme.label);
+					painter.setPen(Qt::NoPen);
+					painter.setBrush(m_theme.bg);
+					painter.drawPolygon(look.line);
+					painter.setBrush(Qt::NoBrush);
 				}
-				if (!tagShown && ((device && !device->tag.isEmpty()) || unboundContact))
-					drawUprightText(painter, fonts, base, Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0)),
-									unboundContact ? unboundText() : device->tag, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
-									QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label);
-
-				// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
-				// aligned away from the lead.
-				for (const PinDecl& pin : pinsOf(m_project, *part.definition))
+				if (!look.arrow.isEmpty())
 				{
-					QString name;
-					if (instance.device() != 0)
-					{
-						auto terminals = deviceTerminals.find(instance.device());
-						if (terminals == deviceTerminals.end())
-							terminals = deviceTerminals.emplace(instance.device(), m_block.terminals(m_project, instance.device())).first;
-						const auto it = terminals->second.find({ instance.id(), pin.id() });
-						if (it != terminals->second.end())
-							name = it->second;
-					}
+					// The arrow tip, filled in the net's colour (the PE dashes stay on the lines).
+					const Stroke style = potentials.at(label.position);
+					QColor colour = style.colour;
+					if (style.alpha < 1.0)
+						colour.setAlphaF(float(colour.alphaF() * style.alpha));
+					painter.setPen(Qt::NoPen);
+					painter.setBrush(colour);
+					painter.drawPolygon(look.arrow);
+					painter.setBrush(Qt::NoBrush);
+				}
+				stroked(painter, potentials.at(label.position), m_theme, [&painter, &look]() {
+					if (look.closed)
+						painter.drawPolygon(look.line);
 					else
-						name = m_block.terminal(m_project, { instance.id(), pin.id() });
-					if (name.isEmpty())
-						continue;
-					const QPointF at(pin.position);
-					const QPointF along = leadDirection(*part.symbol, at);
-					const QPointF aside(-std::abs(along.y()), -std::abs(along.x()));
-					const double side = (Geometry::toSheet(instance, aside) - QPointF(instance.position)).x();
-					const TextAnchor anchor = side < -0.3 ? TextAnchor::Right : side > 0.3 ? TextAnchor::Left : TextAnchor::Center;
-					drawUprightText(painter, fonts, base, Geometry::toSheet(instance, at + along * kTerminalAlong + aside * kTerminalAside), name,
-									anchor, kTerminalSize, QFont::Normal, m_theme.label);
-				}
+						painter.drawPolyline(look.line);
+					if (!look.bar.isNull())
+						painter.drawLine(look.bar);
+				});
 			}
+			else
+			{
+				QPen dashed = linePen(m_theme.warn, kPixel);
+				dashed.setStyle(Qt::DashLine);
+				painter.setPen(dashed);
+				painter.drawPolygon(look.line);
+			}
+			if (m_textsVisible)
+				drawUprightText(painter, fonts, base, look.textAt, look.text, look.anchor, kLabelTextSize, kLabelWeight, known ? m_theme.label : m_theme.warn,
+								look.angle);
+		}
+
+		// Cross-references (T-111): the contact mirror under each driver (heads with contact glyphs, lines, rows
+		// "1.5 13-14"), "/1.3" beside each follower, the partners "/2.1" beyond each page reference.
+		if (references)
+		{
+			CS_RENDER_PROFILING_BLOCK("cross-references", CS_COLOR_STAGE_3);
+			painter.setPen(linePen(m_theme.label, kPixel));
+			for (const ContactMirrorLook& mirror : references->mirrors)
+			{
+				if (!margin.intersects(mirror.bounds))
+					continue;
+				for (const QLineF& line : mirror.lines)
+					painter.drawLine(line);
+				for (const auto& [box, kind] : mirror.glyphs)
+					drawContactGlyph(painter, box, kind);
+			}
+			for (std::size_t i = 0; i < references->texts.size(); ++i)
+				if (const CrossReferenceText& text = references->texts[i];
+					margin.intersects(text.box) && (!baked || baked->count(referenceTextKey(i)) == 0))
+					drawUprightText(painter, fonts, base, text.at, text.text, text.anchor, kCrossReferenceTextSize, QFont::Normal, m_theme.label);
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
 
@@ -717,8 +1895,20 @@ namespace CircuitSimulator
 				}
 				QPen pen(m_theme.flow, 2 * Overlay::kFlowRadius);
 				pen.setCapStyle(Qt::RoundCap);
-				painter.setPen(pen);
-				painter.drawPoints(flowDots.data(), int(flowDots.size()));
+				CS_RENDER_PROFILING_BLOCK("flow dots draw", CS_COLOR_STAGE_3);
+				std::vector<StampedDot> stamped;
+				if (flowDotStampsOn.load(std::memory_order_relaxed))
+				{
+					stamped.reserve(flowDots.size());
+					const QRgb colour = m_theme.flow.rgba();
+					for (const QPointF& dot : flowDots)
+						stamped.push_back({ dot, colour });
+				}
+				if (!flowDotStampsOn.load(std::memory_order_relaxed) || !drawDotStamps(painter, DotShape::Point, pen.widthF(), stamped))
+				{
+					painter.setPen(pen);
+					painter.drawPoints(flowDots.data(), int(flowDots.size()));
+				}
 			}
 		}
 		// The web app's warning sign as a filled triangle with a "!" in the paper colour (a glyph may fall back to a colour
@@ -747,6 +1937,256 @@ namespace CircuitSimulator
 		CS_RENDER_PROFILING_END_BLOCK;
 
 		painter.restore();
+	}
+
+	bool StaticLayerCache::Key::sameContent(const Key& other) const
+	{
+		return project == other.project && block == other.block && stamp == other.stamp && sheet == other.sheet && theme == other.theme
+			&& language == other.language && revisions == other.revisions && standard == other.standard && selection == other.selection
+			&& references == other.references;
+	}
+
+	bool StaticLayerCache::Key::sameTexts(const Key& other) const
+	{
+		return sameContent(other) && texts == other.texts && tags == other.tags && benchSymbols == other.benchSymbols && unbound == other.unbound
+			&& blockName == other.blockName;
+	}
+
+	bool StaticLayerCache::Key::sameButTransform(const Key& other) const
+	{
+		return project == other.project && block == other.block && stamp == other.stamp && sheet == other.sheet && gridMm == other.gridMm
+			&& theme == other.theme && grid == other.grid && texts == other.texts && pageMode == other.pageMode && pageNumber == other.pageNumber
+			&& pageCount == other.pageCount && pixels == other.pixels
+			&& devicePixelRatio == other.devicePixelRatio && language == other.language && blockName == other.blockName
+			&& properties == other.properties && revisions == other.revisions && tags == other.tags && standard == other.standard
+			&& selection == other.selection && benchSymbols == other.benchSymbols && unbound == other.unbound && references == other.references;
+	}
+
+	bool StaticLayerCache::Key::operator==(const Key& other) const
+	{
+		return transform == other.transform && sameButTransform(other);
+	}
+
+	namespace
+	{
+		// The world transform of an image whose top-left is the device pixel `offset` of a view under `transform` at
+		// `ratio`: its device pixels are the view's, moved by `offset`.
+		QTransform offsetTransform(const QTransform& transform, const QPoint& offset, qreal ratio)
+		{
+			return offset.isNull() ? transform : transform * QTransform::fromTranslate(-offset.x() / ratio, -offset.y() / ratio);
+		}
+
+		// Two device pixels of antialiasing in grid units, the reach baked texts keep (I-018); 0 when the view is not a
+		// plain, uniform scale (nothing is baked then).
+		double bakeReach(const QTransform& transform, qreal ratio)
+		{
+			const QTransform device = transform * QTransform::fromScale(ratio, ratio);
+			if (device.type() > QTransform::TxScale || device.m11() != device.m22() || device.m11() <= 0)
+				return 0;
+			return 2.0 / device.m11();
+		}
+
+		// Copies the pixels `rect` of `from` (its top-left at the pixel `origin` of `to`) into `to`, both 32-bit.
+		void copyPixels(const QImage& from, const QPoint& origin, QImage& to, const QRect& rect)
+		{
+			const std::size_t bytes = std::size_t(rect.width()) * 4;
+			for (int y = rect.top(); y <= rect.bottom(); ++y)
+				std::memcpy(to.scanLine(y) + qsizetype(rect.left()) * 4, from.constScanLine(y - origin.y()) + qsizetype(rect.left() - origin.x()) * 4,
+							bytes);
+		}
+	}
+
+	void StaticLayerCache::drawStatic(const SheetRenderer& renderer, const Key& key, QImage& image, const QPoint& offset) const
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		const qreal ratio = key.devicePixelRatio;
+		const QTransform transform = offsetTransform(key.transform, offset, ratio);
+		const QSizeF logical = QSizeF(image.size()) / ratio;
+		image.setDevicePixelRatio(ratio);
+		image.fill(Qt::transparent);
+		QPainter painter(&image);
+		painter.setWorldTransform(transform);
+		// The whole image and a pixel more around it, so that the fills cover every pixel of it whatever rounding the
+		// inverted transform has: an opaque image blends like painting directly.
+		const QTransform inverted = transform.inverted();
+		renderer.paintStatic(painter, inverted.mapRect(QRectF(QPointF(-1, -1), logical + QSizeF(2, 2))));
+		if (!m_chosen.empty())
+			renderer.bakeTexts(painter, *m_texts, m_chosen, inverted.mapRect(QRectF(QPointF(0, 0), logical)), kBakeGrow * m_chosenReach);
+		painter.end();
+		image.setDevicePixelRatio(1);
+	}
+
+	void StaticLayerCache::scroll(const SheetRenderer& renderer, const Key& key, const QPoint& shift)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		// Move the pixels: the new pixel (x, y) is the old (x - shift.x, y - shift.y).
+		const int width = m_image.width();
+		const int height = m_image.height();
+		const std::size_t bytes = std::size_t(width - std::abs(shift.x())) * 4;
+		const qsizetype to = qsizetype(std::max(0, shift.x())) * 4;
+		const qsizetype from = qsizetype(std::max(0, -shift.x())) * 4;
+		const auto moveRow = [&](int y) { std::memmove(m_image.scanLine(y) + to, m_image.constScanLine(y - shift.y()) + from, bytes); };
+		if (shift.y() > 0)
+			for (int y = height - 1; y >= shift.y(); --y)
+				moveRow(y);
+		else
+			for (int y = 0; y < height + shift.y(); ++y)
+				moveRow(y);
+
+		// The exposed strips and kScrollMargin pixels beside them (drawn close to the old image's edge), each drawn into
+		// an image of its own with kScrollMargin pixels more on its inner side, so that none of the copied pixels lies
+		// near an edge the whole image does not have.
+		const QRect whole(0, 0, width, height);
+		std::vector<QRect> strips;
+		if (shift.x() > 0)
+			strips.emplace_back(0, 0, shift.x() + kScrollMargin, height);
+		else if (shift.x() < 0)
+			strips.emplace_back(width + shift.x() - kScrollMargin, 0, kScrollMargin - shift.x(), height);
+		if (shift.y() > 0)
+			strips.emplace_back(0, 0, width, shift.y() + kScrollMargin);
+		else if (shift.y() < 0)
+			strips.emplace_back(0, height + shift.y() - kScrollMargin, width, kScrollMargin - shift.y());
+		for (const QRect& strip : strips)
+		{
+			const QRect drawn = strip.adjusted(-kScrollMargin, -kScrollMargin, kScrollMargin, kScrollMargin) & whole;
+			QImage part(drawn.size(), QImage::Format_ARGB32_Premultiplied);
+			drawStatic(renderer, key, part, drawn.topLeft());
+			copyPixels(part, drawn.topLeft(), m_image, strip & whole);
+		}
+	}
+
+	void StaticLayerCache::paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const QPaintDevice* device = painter.device();
+		const QTransform transform = painter.worldTransform();
+		if (!device || !transform.isInvertible())
+		{
+			renderer.paint(painter, visible);
+			return;
+		}
+		const qreal ratio = device->devicePixelRatioF();
+		// The device in logical pixels: a widget measures itself so, an image or pixmap in device pixels.
+		QSizeF logical(device->width(), device->height());
+		if (device->devType() == QInternal::Image || device->devType() == QInternal::Pixmap)
+			logical /= ratio;
+		Key key{ &renderer.m_project,
+				 renderer.m_block.id(),
+				 renderer.m_block.stamp(),
+				 renderer.m_sheet,
+				 renderer.m_block.name,
+				 renderer.m_project.properties,
+				 renderer.m_project.settings.gridMm,
+				 &renderer.m_theme,
+				 renderer.m_gridVisible,
+				 renderer.m_textsVisible,
+				 renderer.m_pageMode,
+				 renderer.m_pageNumber,
+				 renderer.m_pageCount,
+				 renderer.m_language,
+				 transform,
+				 QSize(int(std::lround(logical.width() * ratio)), int(std::lround(logical.height() * ratio))),
+				 ratio };
+		key.revisions.reserve(renderer.m_project.definitions().size() + 1);
+		key.revisions.push_back(renderer.m_block.stamp());
+		for (const auto& entry : renderer.m_project.definitions())
+			key.revisions.push_back(entry.second.stamp());
+		key.tags = renderer.m_project.settings.tags;
+		key.standard = renderer.m_standard;
+		key.selection = renderer.m_selection;
+		key.benchSymbols = renderer.m_benchSymbols;
+		key.unbound = unboundText();
+		if (renderer.m_textsVisible)
+			key.references = crossReferenceLayout(renderer.m_project, renderer.m_block, renderer.m_sheet, renderer.m_standard);
+		if (m_image.isNull() || !(key == m_key))
+		{
+			CS_RENDER_PROFILING_BLOCK("draw static layers", CS_COLOR_STAGE_2);
+			// The texts to bake: what they must not touch and the sheet's texts per content, the choice per zoom.
+			if (!m_occupied || !key.sameContent(m_occupiedKey))
+			{
+				m_occupied = renderer.occupancy();
+				m_occupiedKey = key;
+				m_chosenReach = -1;
+			}
+			if (!m_texts || !key.sameTexts(m_textsKey))
+			{
+				m_texts = std::make_shared<const std::vector<SheetRenderer::BakeText>>(renderer.sheetTexts());
+				m_textsKey = key;
+				m_chosenReach = -1;
+			}
+			const double reach = bakeReach(transform, ratio);
+			if (reach != m_chosenReach)
+			{
+				m_chosen = reach > 0 ? SheetRenderer::bakeable(*m_texts, *m_occupied, reach) : std::vector<std::size_t>();
+				m_chosenReach = reach;
+			}
+
+			// A scroll by whole device pixels shifts the image; anything else draws it whole.
+			QPoint shift;
+			bool scrolled = false;
+			if (!m_image.isNull() && m_image.size() == key.pixels && key.sameButTransform(m_key) && transform.type() <= QTransform::TxScale
+				&& m_key.transform.type() <= QTransform::TxScale && transform.m11() == m_key.transform.m11() && transform.m22() == m_key.transform.m22())
+			{
+				const double dx = (transform.dx() - m_key.transform.dx()) * ratio;
+				const double dy = (transform.dy() - m_key.transform.dy()) * ratio;
+				shift = QPoint(int(std::lround(dx)), int(std::lround(dy)));
+				scrolled = std::abs(dx - shift.x()) < 1e-6 && std::abs(dy - shift.y()) < 1e-6 && !shift.isNull()
+					&& 2 * std::abs(shift.x()) < key.pixels.width() && 2 * std::abs(shift.y()) < key.pixels.height();
+			}
+			if (scrolled)
+			{
+				scroll(renderer, key, shift);
+				++m_scrolls;
+			}
+			else
+			{
+				if (m_image.size() != key.pixels)
+					m_image = QImage(key.pixels, QImage::Format_ARGB32_Premultiplied);
+				drawStatic(renderer, key, m_image, QPoint());
+				++m_renders;
+			}
+			// The texts in the image: the chosen ones drawStatic() draws for the whole image.
+			m_baked.clear();
+			const QRectF area = transform.inverted().mapRect(QRectF(QPointF(0, 0), QSizeF(key.pixels) / ratio));
+			const double grow = kBakeGrow * m_chosenReach;
+			for (const std::size_t index : m_chosen)
+			{
+				const SheetRenderer::BakeText& text = (*m_texts)[index];
+				if (area.intersects(text.box.adjusted(-grow, -grow, grow, grow)))
+					m_baked.insert(text.text.key);
+			}
+			m_key = std::move(key);
+		}
+		// Copied pixel for pixel: the image at ratio 1 under the inverse of the device's ratio is the unscaled blit (an
+		// image at a fractional ratio goes through the scaling path and may come out a hair off).
+		painter.save();
+		painter.setWorldTransform(QTransform::fromScale(1 / ratio, 1 / ratio));
+		painter.drawImage(QPointF(0, 0), m_image);
+		painter.restore();
+		renderer.paintDynamic(painter, visible, &m_baked);
+	}
+
+	void StaticLayerCache::clear()
+	{
+		m_image = QImage();
+		m_key = Key();
+		m_baked.clear();
+		m_occupied.reset();
+		m_occupiedKey = Key();
+		m_texts.reset();
+		m_textsKey = Key();
+		m_chosen.clear();
+		m_chosenReach = -1;
+	}
+
+	void setFlowDotStampsEnabled(bool on)
+	{
+		flowDotStampsOn = on;
+	}
+
+	void setJunctionDotStampsEnabled(bool on)
+	{
+		junctionDotStampsOn = on;
 	}
 
 	std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block, Id sheet)
@@ -785,15 +2225,21 @@ namespace CircuitSimulator
 	}
 
 	QString instanceText(const Project& project, const Definition& block, const Instance& instance, const QString& text, const Frame* frame,
-						 const InstancePath& blockPath)
+						 const InstancePath& blockPath, const QString* tag)
 	{
 		const Definition* definition = project.definition(instance.definition);
 		const auto lookup = [&](const QString& name) -> QString
 		{
 			if (name == QLatin1String("tag"))
 			{
+				if (tag)
+					return *tag;
 				const Device* device = block.device(instance.device());
-				return device ? device->tag : QString();
+				if (!device)
+					return QString();
+				// The designation reads the block from the project; a block outside it (a preview) shows its tag.
+				const Sheet* sheet = project.definition(block.id()) ? block.sheetOf(instance.id()) : nullptr;
+				return sheet ? deviceDesignation(project, block.id(), sheet->id(), device->id()) : device->tag;
 			}
 			// A port shows the name of the block pin it makes, a default name (IN1, ...) included (T-067).
 			if (name == Keys::kName && definition && definition->kind() == Definition::Kind::Part && definition->behaviour == Keys::kPort)
@@ -819,7 +2265,7 @@ namespace CircuitSimulator
 		return filled(text, lookup);
 	}
 
-	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid)
+	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const QSize size = (area.size() * pixelsPerGrid).toSize();
@@ -831,11 +2277,13 @@ namespace CircuitSimulator
 		QPainter painter(&image);
 		painter.scale(pixelsPerGrid, pixelsPerGrid);
 		painter.translate(-area.topLeft());
-		SheetRenderer(project, block, sheet, theme).paint(painter, area);
+		SheetRenderer renderer(project, block, sheet, theme);
+		renderer.setPageMode(pageMode);
+		renderer.paint(painter, area);
 		return image;
 	}
 
-	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid)
+	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const QSize size = (area.size() * pixelsPerGrid).toSize();
@@ -852,7 +2300,9 @@ namespace CircuitSimulator
 		painter.fillRect(QRectF(QPointF(0, 0), QSizeF(size)), theme.bg);
 		painter.scale(pixelsPerGrid, pixelsPerGrid);
 		painter.translate(-area.topLeft());
-		SheetRenderer(project, block, sheet, theme).paint(painter, area);
+		SheetRenderer renderer(project, block, sheet, theme);
+		renderer.setPageMode(pageMode);
+		renderer.paint(painter, area);
 		painter.end();
 		return buffer.data();
 	}
@@ -912,6 +2362,8 @@ namespace CircuitSimulator
 			context.theme = &theme;
 			context.fonts = &fonts;
 			context.base = painter.worldTransform();
+			context.resources = &definition.resources;
+			context.partColour = partColour(&definition, nullptr);
 			drawSymbol(painter, *symbol, context);
 			drawImageFitted(painter, picture, blockImageArea(pins, blockSize(project, definition)));
 		}

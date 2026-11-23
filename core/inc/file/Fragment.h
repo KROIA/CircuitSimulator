@@ -16,11 +16,12 @@ namespace CircuitSimulator
 	inline const char* const kFragmentMimeType = "application/x-circuitsimulator+json";
 
 	// A fragment is a project without an id whose root block (a new UUID) has one sheet. The sheet holds copies of the
-	// copied instances and wires with their ids, extras and device bindings; the root block holds the devices they are
-	// bound to; the project holds every definition they place (blocks with the definitions they use). Unknown keys
-	// (`extra`) travel with the copies. Instances of a definition the project lacks stay placeholders.
+	// copied instances, wires, labels and graphics (in drawing order) with their ids, extras and device bindings; the root
+	// block holds the devices they are bound to and the resources the graphics' images show (T-099); the project holds
+	// every definition they place (blocks with the definitions they use). Unknown keys (`extra`) travel with the copies.
+	// Instances of a definition the project lacks stay placeholders.
 
-	// The fragment of `elements` (instances and wires of any sheet of `block`; other ids are left out). Empty
+	// The fragment of `elements` (instances, wires, labels and graphics of any sheet of `block`; other ids are left out). Empty
 	// (null root) when `block` is not a block of the project or none of the elements is found.
 	CIRCUIT_SIMULATOR_API Project makeFragment(const Project& project, const QUuid& block, const std::vector<Id>& elements);
 	// makeFragment written as JSON text (writeProject); empty when the fragment is empty.
@@ -30,7 +31,8 @@ namespace CircuitSimulator
 
 	// The sheet of the fragment's root block that holds its content; nullptr for a project that is no fragment.
 	CIRCUIT_SIMULATOR_API const Sheet* fragmentSheet(const Project& fragment);
-	// The top-left corner of the fragment: the smallest x and y of its instance origins and wire points. Paste puts it
+	// The top-left corner of the fragment: the smallest x and y of its instance origins, wire points, label points and
+	// graphic points (shape points and the centres and positions of circles, arcs and texts, rounded down). Paste puts it
 	// at the target point. nullopt for an empty fragment.
 	CIRCUIT_SIMULATOR_API std::optional<QPoint> fragmentAnchor(const Project& fragment);
 }

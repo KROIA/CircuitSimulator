@@ -52,6 +52,7 @@ public:
 		ADD_TEST(TST_commands::cliSample);
 		ADD_TEST(TST_commands::notationArgumentsAndRefusals);
 		ADD_TEST(TST_commands::valueTextRoundsNoise);
+		ADD_TEST(TST_commands::diagnosticLineLocations);
 	}
 
 private:
@@ -67,12 +68,12 @@ private:
 		for (const CommandInfo& info : registry.all())
 			ids.append(info.id);
 		// Stable names: the GUI, ScriptHost and the LLM bind to them.
-		TEST_COMPARE(ids.join(' '), QString("block.dissolve block.fromSelection block.lock block.new block.removeParameterValue block.rename block.setAppearance block.setImage block.setParameters block.unlock bus.define bus.delete bus.edit definition.delete definition.makeLocal "
-											"edit.addWire edit.bindDevice edit.copy edit.cut edit.delete edit.duplicate edit.mirror edit.move edit.moveWireVertex edit.paste edit.place edit.rotate edit.setActionBinding edit.setParameter "
-											"edit.setTag edit.setTerminal edit.unbind erc.run file.close file.new file.open file.save file.saveAs file.updateDefinitions library.export library.update project.setProperties "
+		TEST_COMPARE(ids.join(' '), QString("block.dissolve block.fromSelection block.lock block.new block.removeParameterValue block.rename block.setAppearance block.setImage block.setParameters block.unlock bus.define bus.delete bus.edit definition.delete definition.makeLocal definition.setActions definition.setInfo definition.setParameters definition.setSymbol device.renumber device.setArticle device.setAspects "
+											"edit.addGraphic edit.addWire edit.bindDevice edit.copy edit.cut edit.delete edit.duplicate edit.mirror edit.move edit.moveWireVertex edit.paste edit.place edit.placeLabel edit.renameLabel edit.replace edit.rotate edit.selectConnection edit.setActionBinding edit.setContacts edit.setGraphic edit.setGraphicOrder edit.setInstanceText edit.setLabel edit.setParameter edit.setStrip "
+											"edit.setTag edit.setTerminal edit.unbind edit.unlinkContacts erc.run file.close file.exportPdf file.exportPng file.exportSvg file.new file.open file.save file.saveAs file.updateDefinitions library.export library.update part.new part.setPins project.setProperties "
 											"project.setSettings "
-											"query.definitions query.devices query.diagnostics query.find query.libraryDefinitions query.outdatedDefinitions query.parameters query.parts query.project query.sheets query.signal query.speed query.whereUsed "
-											"sheet.add sheet.delete sheet.rename sim.advance sim.input sim.pause sim.saveRecording sim.speed sim.start "
+											"query.behaviours query.bom query.crossReferences query.definitions query.devices query.diagnostics query.find query.libraryDefinitions query.outdatedDefinitions query.parameters query.parts query.project query.sheets query.signal query.speed query.whereUsed query.wireList report.export "
+											"sheet.add sheet.delete sheet.rename sheet.setFields sheet.setFormat sim.advance sim.input sim.pause sim.saveRecording sim.speed sim.start "
 											"sim.step sim.stop view.open"));
 		TEST_ASSERT(!registry.add({ QStringLiteral("file.open"), {}, {}, CommandFlag::EditMode }, {}, [](CommandContext&, const QVariantMap&) { return CommandResult(); }));
 		TEST_ASSERT(registry.info(QStringLiteral("query.signal")) && (registry.info(QStringLiteral("query.signal"))->flags & CommandFlag::Query));
@@ -271,6 +272,47 @@ private:
 		TEST_COMPARE(valueText(SignalValue(24.0)), QString("24"));
 		TEST_COMPARE(valueText(SignalValue(0.123456789)), QString("0.123457"));
 		TEST_COMPARE(valueText(SignalValue(true)), QString("true"));
+	}
+
+	// diagnosticLine (T-096): a location is the holding block instance's path and the element; a compile or ERC path
+	// ends with the element, which is not repeated; element 0 is left out unless nothing else is there.
+	TEST_FUNCTION(diagnosticLineLocations)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		struct Row
+		{
+			Diagnostic::Source source;
+			Id element;
+			std::vector<Id> path;
+			const char* expected;
+		};
+		const Row rows[] = {
+			{ Diagnostic::Source::Erc, 9, { 9 }, "warning erc.x at #9" },
+			{ Diagnostic::Source::Erc, 9, { 4, 7, 9 }, "warning erc.x at 4/7/#9" },
+			{ Diagnostic::Source::Compile, 9, {}, "warning erc.x at #9" },
+			{ Diagnostic::Source::Compile, 0, { 4, 7 }, "warning erc.x at 4/7" },
+			{ Diagnostic::Source::Erc, 0, {}, "warning erc.x at #0" },
+			{ Diagnostic::Source::Runtime, 9, { 4, 7 }, "warning erc.x at 4/7/#9 t=0.000" },
+			{ Diagnostic::Source::Runtime, 7, { 4, 7 }, "warning erc.x at 4/7/#7 t=0.000" },	// a runtime path holds the block only
+		};
+		for (const Row& row : rows)
+		{
+			Diagnostic diagnostic;
+			diagnostic.severity = Diagnostic::Severity::Warning;
+			diagnostic.code = QStringLiteral("erc.x");
+			diagnostic.source = row.source;
+			diagnostic.locations.push_back({ QUuid(), row.element, row.path });
+			TEST_COMPARE(diagnosticLine(diagnostic), QString(row.expected));
+		}
+		Diagnostic two;
+		two.code = QStringLiteral("compile.y");
+		two.source = Diagnostic::Source::Compile;
+		two.arguments = QStringList{ "a", "b" };
+		two.locations.push_back({ QUuid(), 3, { 1, 3 } });
+		two.locations.push_back({ QUuid(), 5, { 5 } });
+		TEST_COMPARE(diagnosticLine(two), QString("error compile.y (a, b) at 1/#3 #5"));
 	}
 
 	TEST_FUNCTION(cliSample)

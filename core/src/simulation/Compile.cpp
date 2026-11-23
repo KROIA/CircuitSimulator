@@ -1,12 +1,16 @@
 // @file Compile.cpp
-// @brief Compile step: instance tree walk, per-instance parameter resolution, point nodes and wire segments per definition, bus nets, port and fan-out node merge, ERC, lookup tables.
+// @brief Compile step: instance tree walk, per-instance parameter resolution, point nodes and wire segments per definition, bus nets, port and fan-out node merge, ERC with severity overrides, lookup tables.
 #include "simulation/Compile.h"
 #include "model/Bus.h"
 #include "model/Keys.h"
+#include "model/SheetFormat.h"
+#include <QHash>
+#include <QSet>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <numeric>
+#include <optional>
 #include <set>
 
 namespace CircuitSimulator
@@ -174,6 +178,7 @@ namespace CircuitSimulator
 					m_diagnostics->push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, code, arguments, where));
 			}
 
+		public:
 			// The path in tag notation: "A1/T1", "#7" for an instance without a tag.
 			QString pathText(const InstancePath& path) const
 			{
@@ -189,6 +194,7 @@ namespace CircuitSimulator
 				return parts.join(QLatin1Char('/'));
 			}
 
+		private:
 			const Project& m_project;
 			QUuid m_root;
 			std::vector<Diagnostic>* m_diagnostics;
@@ -202,12 +208,56 @@ namespace CircuitSimulator
 			std::vector<RuntimeModel::WireSegment> segments;
 			std::map<int, std::vector<int>> busMembers;	// a point of a bus net (its member-0 node) -> its node per member
 			std::map<Id, std::vector<QString>> openBlockPins;	// a block instance -> the names of its unconnected pins (check())
+			// Every label of a known kind, sheets and labels in id order (a label point connects like a pin).
+			struct LabelPoint
+			{
+				Id sheet = 0;
+				Id label = 0;
+				Label::Kind kind = Label::Kind::Net;
+				QString name;		// trimmed
+				int node = -1;
+			};
+			std::vector<LabelPoint> labels;
+			// Node pairs joined by same-name labels across the block's sheets (T-103), each label's node with the node
+			// of the first label of its name; after busNets() also member by member on a bus net. Applied per
+			// instance by visit() through the node merge.
+			std::vector<std::pair<int, int>> joins;
+
+			// A global potential of the block: the first potential label of each name (the others are joined to it).
+			struct Potential
+			{
+				QString name;		// trimmed
+				Id label = 0;
+				int node = -1;		// member-0 node
+				QString domain;		// of its net (busNets()): its pins' domain, electrical when it has no pins
+				const BusType* bus = nullptr;	// its net's bus type; null on a single-conductor net
+			};
+			std::vector<Potential> potentials;
 
 			// The nodes of the point whose member-0 node is `node`: one per member on a bus net, else `node` alone.
 			std::vector<int> membersOf(int node) const
 			{
 				const auto it = busMembers.find(node);
 				return it == busMembers.end() ? std::vector<int>{ node } : it->second;
+			}
+
+			// Union-find roots over the nodes: joined by wire segments and by label joins.
+			std::vector<std::size_t> netRoots() const
+			{
+				std::vector<std::size_t> netOf(nodes.size());
+				std::iota(netOf.begin(), netOf.end(), std::size_t(0));
+				const auto root = [&netOf](std::size_t node) {
+					while (netOf[node] != node)
+						node = netOf[node] = netOf[netOf[node]];
+					return node;
+				};
+				for (const RuntimeModel::WireSegment& segment : segments)
+					netOf[root(std::size_t(segment.a))] = root(std::size_t(segment.b));
+				for (const auto& [a, b] : joins)
+					netOf[root(std::size_t(a))] = root(std::size_t(b));
+				for (std::size_t node = 0; node < netOf.size(); ++node)
+					netOf[node] = root(node);
+				return netOf;
 			}
 		};
 
@@ -239,6 +289,29 @@ namespace CircuitSimulator
 			if (busPin == pins.end())
 				return { nullptr, nullptr };
 			return { &*busPin, findBusType(project, busPin->busType) };
+		}
+
+		// A contact part's normallyOpen: the instance's value, else the default; true when not a boolean (as
+		// Definition::terminals() numbers it).
+		bool normallyOpen(const Definition& part, const Instance& instance)
+		{
+			const auto own = instance.parameters.find(Keys::kNormallyOpen);
+			const ParameterDecl* decl = part.parameter(Keys::kNormallyOpen);
+			const ParameterValue* value = own != instance.parameters.end() ? &own->second : decl ? &decl->defaultValue : nullptr;
+			return !value || !std::holds_alternative<bool>(*value) || std::get<bool>(*value);
+		}
+
+		// The points that place a sheet graphic: its points, the position of a circle, arc or text, and a group's
+		// shapes' points.
+		std::vector<QPointF> shapePoints(const SymbolShape& shape)
+		{
+			std::vector<QPointF> points = shape.points;
+			if (shape.type == SymbolShape::Type::Circle || shape.type == SymbolShape::Type::Arc || shape.type == SymbolShape::Type::Text)
+				points.push_back(shape.position);
+			for (const SymbolShape& child : shape.shapes)
+				for (const QPointF& point : shapePoints(child))
+					points.push_back(point);
+			return points;
 		}
 
 		class Compiler
@@ -288,6 +361,10 @@ namespace CircuitSimulator
 					m_model.deviceIndex[{ path, device->id() }] = int(m_model.devices.size());
 					m_model.devices.push_back({ path, device->id(), device->tag });
 				}
+				for (const auto& [a, b] : topology.joins)
+					m_merges.emplace_back(a + offset, b + offset);
+				for (const Topology::Potential& potential : topology.potentials)
+					joinPotential(block, path, topology, potential, offset);
 
 				m_open.insert(block.id());
 				for (const Instance* instance : instancesById(block))
@@ -371,6 +448,62 @@ namespace CircuitSimulator
 				m_open.erase(block.id());
 			}
 
+			// A global potential joins the same-name potential of the same domain anywhere in the instance tree (D-045
+			// Q9), looked up by name: its node with the first node of that name and domain in walk order. On a bus net
+			// it joins member by member, and only potentials on bus nets of the same bus type join; a name on two bus
+			// types, or on a bus and a single conductor, is compile.busMismatch, once per name.
+			void joinPotential(const Definition& block, const InstancePath& path, const Topology& topology, const Topology::Potential& potential, int offset)
+			{
+				std::vector<int> nodes = topology.membersOf(potential.node);
+				for (int& node : nodes)
+					node += offset;
+				InstancePath where = path;
+				where.push_back(potential.label);
+				const Diagnostic::Location at{ block.id(), potential.label, where };
+				const QString text = path.empty() ? potential.name : m_parameters.pathText(path) + QLatin1Char(':') + potential.name;
+
+				const auto known = m_potentials.find(potential.name);
+				if (known == m_potentials.end())
+				{
+					GlobalPotential& added = m_potentials[potential.name];
+					added.bus = potential.bus;
+					added.text = text;
+					added.at = at;
+					if (potential.bus)
+						added.members = nodes;
+					else
+						added.byDomain.insert(potential.domain, nodes.front());
+					return;
+				}
+				GlobalPotential& first = *known;
+				if (first.bus != potential.bus)
+				{
+					if (!first.mismatch)
+					{
+						first.mismatch = true;
+						// The bus side first, so a single conductor is the second pin with an empty bus.
+						const bool firstIsBus = first.bus != nullptr;
+						const QStringList arguments = firstIsBus
+							? QStringList{ first.text, first.bus->name, text, potential.bus ? potential.bus->name : QString() }
+							: QStringList{ text, potential.bus->name, first.text, QString() };
+						m_diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.busMismatch"), arguments,
+														{ first.at, at }));
+					}
+					return;
+				}
+				if (potential.bus)
+				{
+					for (std::size_t k = 0; k < nodes.size() && k < first.members.size(); ++k)
+						m_merges.emplace_back(nodes[k], first.members[k]);
+					return;
+				}
+				const auto domain = first.byDomain.constFind(potential.domain);
+				if (domain == first.byDomain.constEnd())
+					first.byDomain.insert(potential.domain, nodes.front());
+				else
+					m_merges.emplace_back(nodes.front(), *domain);
+			}
+
 			// Computed and checked once per definition, so each finding is reported once. `path`: where the walk meets
 			// the definition first; the bus and domain findings carry it.
 			const Topology& topologyOf(const Definition& block, const InstancePath& path)
@@ -382,12 +515,23 @@ namespace CircuitSimulator
 				Topology& topology = m_topologies[block.id()];
 				const std::vector<const Instance*> instances = instancesById(block);
 
-				// Nodes: every distinct grid point of a pin or wire point, per sheet in point order.
+				// Labels of a known kind with the same trimmed, case-sensitive name join across the block's sheets, as in
+				// Definition::nets() (net labels, page references and potentials share one name space; D-045 Q9). Joined
+				// through a name hash: each label's node with the node of the first label of its name (sheets and labels
+				// in id order, so the joins are deterministic).
+				QHash<QString, int> firstOfName;
+				QSet<QString> potentialNames;
+
+				// Nodes: every distinct grid point of a pin, wire point or label, per sheet in point order.
 				for (const Sheet* sheet : byId(block.sheets()))
 				{
 					std::map<std::pair<int, int>, int> nodeAt;
 					auto key = [](const QPoint& point) { return std::make_pair(point.x(), point.y()); };
 					const std::vector<const Wire*> wires = byId(sheet->wires());
+					std::vector<const Label*> labels;
+					for (const Label* label : byId(sheet->labels()))
+						if (label->kind != Label::Kind::Unknown)
+							labels.push_back(label);	// an unknown kind connects nothing
 					for (const Instance& instance : sheet->instances())
 						if (const Definition* part = m_project.definition(instance.definition))
 							for (const PinDecl& pin : pinsOf(m_project, *part))
@@ -395,6 +539,8 @@ namespace CircuitSimulator
 					for (const Wire* wire : wires)
 						for (const QPoint& point : wire->points)
 							nodeAt.emplace(key(point), -1);
+					for (const Label* label : labels)
+						nodeAt.emplace(key(label->position), -1);
 					for (auto& [point, node] : nodeAt)
 					{
 						node = int(topology.nodes.size());
@@ -404,6 +550,22 @@ namespace CircuitSimulator
 						if (const Definition* part = m_project.definition(instance.definition))
 							for (const PinDecl& pin : pinsOf(m_project, *part))
 								topology.pinNodes[{ instance.id(), pin.id() }] = nodeAt.at(key(instance.pinPosition(pin)));
+					for (const Label* label : labels)
+					{
+						const int node = nodeAt.at(key(label->position));
+						const QString name = label->name.trimmed();
+						topology.labels.push_back({ sheet->id(), label->id(), label->kind, name, node });
+						const auto first = firstOfName.constFind(name);
+						if (first == firstOfName.constEnd())
+							firstOfName.insert(name, node);
+						else if (*first != node)
+							topology.joins.emplace_back(node, *first);
+						if (label->kind == Label::Kind::Potential && !potentialNames.contains(name))
+						{
+							potentialNames.insert(name);
+							topology.potentials.push_back({ name, label->id(), node, {}, nullptr });
+						}
+					}
 
 					// Segments: each polyline segment split at every node on it (T-junction); crossings share no node.
 					// Nodes are grid points, so the nodes on a segment are its lattice points found in nodeAt, in
@@ -445,17 +607,12 @@ namespace CircuitSimulator
 
 			// The domain and bus of the pins of each net, checked (the rule is at compile() in Compile.h); then every
 			// point of a bus net gets one node per member and every segment of it one segment per member.
+			// A net spans the block's sheets where labels join it (T-103), so a label on a bus net joins it member by
+			// member, and the domain and bus checks see the whole joined net.
 			void busNets(const Definition& block, Topology& topology, const InstancePath& path)
 			{
-				std::vector<std::size_t> netOf(topology.nodes.size());
-				std::iota(netOf.begin(), netOf.end(), std::size_t(0));
-				const auto root = [&](std::size_t node) {
-					while (netOf[node] != node)
-						node = netOf[node] = netOf[netOf[node]];
-					return node;
-				};
-				for (const RuntimeModel::WireSegment& segment : topology.segments)
-					netOf[root(std::size_t(segment.a))] = root(std::size_t(segment.b));
+				const std::vector<std::size_t> netOf = topology.netRoots();
+				const auto root = [&netOf](std::size_t node) { return netOf[node]; };
 
 				const auto at = [&](Id instance) {
 					InstancePath where = path;
@@ -590,6 +747,27 @@ namespace CircuitSimulator
 						topology.segments.push_back(copy);
 					}
 				}
+
+				// A label join on a bus net joins every member with the same-name member (one bus type per net, so
+				// member k with member k).
+				const std::size_t joined = topology.joins.size();
+				for (std::size_t j = 0; j < joined; ++j)
+				{
+					const std::vector<int> a = topology.membersOf(topology.joins[j].first);
+					const std::vector<int> b = topology.membersOf(topology.joins[j].second);
+					for (std::size_t k = 1; k < a.size() && k < b.size(); ++k)
+						topology.joins.emplace_back(a[k], b[k]);
+				}
+
+				// The domain and bus of each potential's net, for the join across the instance tree (visit()).
+				for (Topology::Potential& potential : topology.potentials)
+				{
+					const std::size_t net = root(std::size_t(potential.node));
+					const auto bus = busOf.find(net);
+					potential.bus = bus == busOf.end() ? nullptr : bus->second;
+					const auto pins = pinsOfNet.find(net);
+					potential.domain = pins == pinsOfNet.end() ? domainOf({}) : pins->second.front().domain;
+				}
 			}
 
 			void check(const Definition& block, const std::vector<const Instance*>& instances, Topology& topology)
@@ -600,6 +778,9 @@ namespace CircuitSimulator
 				std::vector<int> segmentsAt(topology.nodes.size(), 0);
 				for (const auto& entry : topology.pinNodes)
 					++pinsAt[std::size_t(entry.second)];
+				const std::vector<int> partPinsAt = pinsAt;	// pins only, without the labels
+				for (const Topology::LabelPoint& label : topology.labels)
+					++pinsAt[std::size_t(label.node)];	// a label point connects like a pin: a pin or wire end on it is connected
 				for (const RuntimeModel::WireSegment& segment : topology.segments)
 				{
 					++segmentsAt[std::size_t(segment.a)];
@@ -661,17 +842,10 @@ namespace CircuitSimulator
 					const RuntimeModel::Node& at = topology.nodes[node];
 					nodeAt.emplace(std::make_tuple(at.sheet, at.point.x(), at.point.y()), node);
 				}
-				// The net of each node (nodes joined by segments) and its name for the messages (I-009): a pin of a
-				// source, transformer or earth on the net ("X1:N"), else its first pin; empty for a net without pins.
-				std::vector<std::size_t> netOf(topology.nodes.size());
-				std::iota(netOf.begin(), netOf.end(), std::size_t(0));
-				const auto root = [&](std::size_t node) {
-					while (netOf[node] != node)
-						node = netOf[node] = netOf[netOf[node]];
-					return node;
-				};
-				for (const RuntimeModel::WireSegment& segment : topology.segments)
-					netOf[root(std::size_t(segment.a))] = root(std::size_t(segment.b));
+				// The net of each node (nodes joined by segments and labels) and its name for the messages (I-009): a pin
+				// of a source, transformer or earth on the net ("X1:N"), else its first pin; empty for a net without pins.
+				const std::vector<std::size_t> netOf = topology.netRoots();
+				const auto root = [&netOf](std::size_t node) { return netOf[node]; };
 				std::map<std::size_t, std::pair<bool, QString>> netNames;	// net root -> (named by a source, name)
 				for (const auto& [pin, node] : topology.pinNodes)
 				{
@@ -738,6 +912,194 @@ namespace CircuitSimulator
 					if (entry.second.size() > 1)
 						m_diagnostics.push_back(finding(Source::Erc, Severity::Error, QStringLiteral("erc.duplicateTag"),
 														{ block.device(entry.second.front().element)->tag }, entry.second));
+
+				checkDevices(block, instances);
+				checkLabels(block, topology, netOf, partPinsAt, segmentsAt);
+				checkFrame(block);
+			}
+
+			// Device rules (T-108; 02 sections 5 and 6, C1), per block definition.
+			void checkDevices(const Definition& block, const std::vector<const Instance*>& instances)
+			{
+				using Severity = Diagnostic::Severity;
+				using Source = Diagnostic::Source;
+				enum ContactKind
+				{
+					NormallyOpen,
+					NormallyClosed,
+					Main,
+					ContactKinds
+				};
+				struct Designation
+				{
+					int pins = 0;
+					std::vector<Id> instances;
+				};
+				struct Bound
+				{
+					bool hasContact = false;
+					bool manual = false;	// driven by a pushbutton or switch: no article contact counts (T-162)
+					std::vector<Id> coils;
+					int contacts[ContactKinds] = { 0, 0, 0 };	// placed NO and NC contacts, main poles
+					std::map<QString, Designation> designations;	// manual designation (override or pin default) -> its pins
+				};
+				std::map<Id, Bound> bound;
+				for (const Instance* instance : instances)
+				{
+					if (instance->device() == 0)
+						continue;
+					Bound& entry = bound[instance->device()];
+					const Definition* part = m_project.definition(instance->definition);
+					if (!part)
+						continue;
+					const std::vector<PinDecl> pins = pinsOf(m_project, *part);
+					// Only manual designations can collide: automatic numbers skip the taken ones (Definition::terminals()).
+					for (const PinDecl& pin : pins)
+					{
+						const auto over = instance->terminalOverrides().find(pin.id());
+						const QString& manual = over != instance->terminalOverrides().end() ? over->second : pin.designation;
+						if (manual.isEmpty())
+							continue;
+						Designation& designation = entry.designations[manual];
+						++designation.pins;
+						if (designation.instances.empty() || designation.instances.back() != instance->id())
+							designation.instances.push_back(instance->id());
+					}
+					if (part->kind() != Definition::Kind::Part)
+						continue;
+					if (part->behaviour == Keys::kCoil && !part->drives.isEmpty())
+						entry.coils.push_back(instance->id());
+					entry.manual = entry.manual || part->drives == Keys::kSwitchManual;
+					if (part->behaviour == Keys::kContact)
+					{
+						// A multi-pole contact counts as main contacts, one per pole; a single pole as NO or NC.
+						entry.hasContact = true;
+						if (pins.size() > 2)
+							entry.contacts[Main] += int(pins.size() / 2);
+						else
+							++entry.contacts[normallyOpen(*part, *instance) ? NormallyOpen : NormallyClosed];
+					}
+				}
+
+				for (const Device* device : byId(block.devices()))
+				{
+					const Diagnostic::Location at{ block.id(), device->id(), {} };
+					const auto found = bound.find(device->id());
+					if (found == bound.end())
+					{
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Info, QStringLiteral("erc.unusedDevice"), { device->tag }, { at }));
+						continue;
+					}
+					const Bound& entry = found->second;
+					for (const auto& [text, designation] : entry.designations)
+					{
+						if (designation.pins < 2)
+							continue;
+						std::vector<Diagnostic::Location> where = { at };
+						for (const Id instance : designation.instances)
+							where.push_back({ block.id(), instance, {} });
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Error, QStringLiteral("erc.terminalCollision"), { device->tag, text }, std::move(where)));
+					}
+					if (!entry.coils.empty() && !entry.hasContact)
+					{
+						std::vector<Diagnostic::Location> where = { at };
+						for (const Id coil : entry.coils)
+							where.push_back({ block.id(), coil, {} });
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Info, QStringLiteral("erc.coilWithoutContacts"), { device->tag }, std::move(where)));
+					}
+					// Only the counts the article states (0 = not stated); a pushbutton's or switch's device has none (T-162:
+					// its contact count is the part's, a stored count of an older file is ignored).
+					if (entry.manual)
+						continue;
+					const DeviceContacts& offered = device->article.contacts;
+					const std::pair<const char*, int> stated[ContactKinds] = { { "no", offered.no }, { "nc", offered.nc }, { "main", offered.main } };
+					for (int kind = 0; kind < ContactKinds; ++kind)
+						if (stated[kind].second > 0 && entry.contacts[kind] > stated[kind].second)
+							m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.tooManyContacts"),
+															{ device->tag, QString::fromLatin1(stated[kind].first), QString::number(entry.contacts[kind]),
+															  QString::number(stated[kind].second) },
+															{ at }));
+				}
+			}
+
+			// Label rules (T-108, D-045 Q9), per block definition. `netOf`: Topology::netRoots(); `partPinsAt`: the pins
+			// at each node, labels not counted.
+			void checkLabels(const Definition& block, const Topology& topology, const std::vector<std::size_t>& netOf, const std::vector<int>& partPinsAt,
+							 const std::vector<int>& segmentsAt)
+			{
+				using Severity = Diagnostic::Severity;
+				using Source = Diagnostic::Source;
+				QHash<QString, int> named;			// name -> labels with it (every known kind: one name space)
+				QHash<QString, int> pageReferences;	// name -> page references with it
+				for (const Topology::LabelPoint& label : topology.labels)
+				{
+					++named[label.name];
+					if (label.kind == Label::Kind::PageReference)
+						++pageReferences[label.name];
+				}
+				std::map<std::size_t, std::vector<const Topology::LabelPoint*>> namesOfNet;	// net root -> the first label of each name on it
+				for (const Topology::LabelPoint& label : topology.labels)
+				{
+					const std::vector<Diagnostic::Location> at = { { block.id(), label.label, {} } };
+					const std::size_t node = std::size_t(label.node);
+					if (partPinsAt[node] == 0 && segmentsAt[node] == 0)
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.unconnectedLabel"), { label.name }, at));
+					if (label.kind == Label::Kind::Net && named.value(label.name) == 1)
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Info, QStringLiteral("erc.singleNetLabel"), { label.name }, at));
+					if (label.kind == Label::Kind::PageReference && pageReferences.value(label.name) == 1)
+						m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.unpairedPageReference"), { label.name }, at));
+					std::vector<const Topology::LabelPoint*>& names = namesOfNet[netOf[node]];
+					if (std::none_of(names.begin(), names.end(), [&label](const Topology::LabelPoint* known) { return known->name == label.name; }))
+						names.push_back(&label);
+				}
+				// Two names on one net: once per net, at the first label of each name.
+				for (const auto& entry : namesOfNet)
+				{
+					const std::vector<const Topology::LabelPoint*>& names = entry.second;
+					if (names.size() < 2)
+						continue;
+					std::vector<Diagnostic::Location> where;
+					for (const Topology::LabelPoint* label : names)
+						where.push_back({ block.id(), label->label, {} });
+					m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.namedNetsJoined"), { names[0]->name, names[1]->name },
+													std::move(where)));
+				}
+			}
+
+			// Elements outside the frame of a sheet with paper (T-108, D-045 Q3): an instance (its origin or a pin), a wire
+			// point, a label or a graphic's points; once per element, at its first such point. `none` sheets have no frame.
+			void checkFrame(const Definition& block)
+			{
+				for (const Sheet* sheet : byId(block.sheets()))
+				{
+					const SheetLayout layout = sheetLayout(sheet->format, m_project.settings.gridMm);
+					if (!layout.hasPaper())
+						continue;
+					const auto reportOutside = [&](Id element, const std::vector<QPointF>& points) {
+						for (const QPointF& point : points)
+							if (!zoneOf(layout, point).inside)
+							{
+								m_diagnostics.push_back(finding(Diagnostic::Source::Erc, Diagnostic::Severity::Warning, QStringLiteral("erc.outsideFrame"),
+																{ sheet->name, QString::number(point.x()), QString::number(point.y()) },
+																{ { block.id(), element, {} } }));
+								return;
+							}
+					};
+					for (const Instance* instance : byId(sheet->instances()))
+					{
+						std::vector<QPointF> points = { QPointF(instance->position) };
+						if (const Definition* part = m_project.definition(instance->definition))
+							for (const PinDecl& pin : pinsOf(m_project, *part))
+								points.push_back(QPointF(instance->pinPosition(pin)));
+						reportOutside(instance->id(), points);
+					}
+					for (const Wire* wire : byId(sheet->wires()))
+						reportOutside(wire->id(), std::vector<QPointF>(wire->points.begin(), wire->points.end()));
+					for (const Label* label : byId(sheet->labels()))
+						reportOutside(label->id(), { QPointF(label->position) });
+					for (const Graphic* graphic : byId(sheet->graphics()))
+						reportOutside(graphic->id(), shapePoints(graphic->shape));
+				}
 			}
 
 			const Project& m_project;
@@ -747,6 +1109,18 @@ namespace CircuitSimulator
 			std::set<QUuid> m_open;	// blocks on the walk's current branch
 			std::vector<std::pair<int, int>> m_merges;
 			ParameterResolver m_parameters;
+
+			// The first occurrence of a potential name in walk order (joinPotential()).
+			struct GlobalPotential
+			{
+				const BusType* bus = nullptr;	// its bus type; null on a single-conductor net
+				std::vector<int> members;		// on a bus: the node per member
+				QHash<QString, int> byDomain;	// single conductor: domain -> node
+				QString text;					// "A1/A2:PE", "PE" on the root
+				Diagnostic::Location at;
+				bool mismatch = false;			// compile.busMismatch reported for this name
+			};
+			QHash<QString, GlobalPotential> m_potentials;
 		};
 
 		// The port and fan-out merge: each set of joined nodes becomes one node, its lowest (for a port the outermost
@@ -862,6 +1236,25 @@ namespace CircuitSimulator
 		return scope.values;
 	}
 
+	void applyErcSettings(const ProjectSettings& settings, std::vector<Diagnostic>& diagnostics)
+	{
+		if (settings.erc.empty())
+			return;
+		const auto severityOf = [&settings](const Diagnostic& diagnostic) -> std::optional<ErcSeverity> {
+			if (diagnostic.source != Diagnostic::Source::Erc)
+				return std::nullopt;
+			const auto found = settings.erc.find(diagnostic.code);
+			return found == settings.erc.end() ? std::nullopt : std::optional<ErcSeverity>(found->second);
+		};
+		diagnostics.erase(std::remove_if(diagnostics.begin(), diagnostics.end(),
+										 [&severityOf](const Diagnostic& diagnostic) { return severityOf(diagnostic) == ErcSeverity::Off; }),
+						  diagnostics.end());
+		for (Diagnostic& diagnostic : diagnostics)
+			if (const std::optional<ErcSeverity> severity = severityOf(diagnostic))
+				diagnostic.severity = *severity == ErcSeverity::Info ? Diagnostic::Severity::Info
+					: *severity == ErcSeverity::Warning ? Diagnostic::Severity::Warning : Diagnostic::Severity::Error;
+	}
+
 	CompileResult compile(const Project& project, const QUuid& root)
 	{
 		CS_COMPILE_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
@@ -925,6 +1318,8 @@ namespace CircuitSimulator
 			addSignal(ref);
 		}
 
+		applyErcSettings(project.settings, result.diagnostics);
+		// Only compile errors block the start; an ERC finding never does, whatever its severity (D1).
 		const bool blocked = std::any_of(result.diagnostics.begin(), result.diagnostics.end(), [](const Diagnostic& diagnostic)
 			{ return diagnostic.source == Diagnostic::Source::Compile && diagnostic.severity == Diagnostic::Severity::Error; });
 		if (!blocked)

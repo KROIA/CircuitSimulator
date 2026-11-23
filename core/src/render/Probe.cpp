@@ -3,6 +3,7 @@
 #include "render/Probe.h"
 #include "model/Bus.h"
 #include "render/BusNets.h"
+#include "Geometry.h"
 
 namespace CircuitSimulator
 {
@@ -53,9 +54,20 @@ namespace CircuitSimulator
 			return result;
 		}
 
-		const Id hit = elementAt(project, block, sheet, point, tolerance);
+		Id hit = elementAt(project, block, sheet, point, tolerance);
 		if (hit == 0)
 			return result;
+		// A label is drawn over the wire it sits on (I-016): the probe reads the wire under it, so a labelled wire end
+		// shows its net.
+		if (block.label(hit))
+			if (const Sheet* s = block.sheet(sheet))
+				for (auto it = s->wires().rbegin(); it != s->wires().rend() && block.label(hit); ++it)
+					for (std::size_t i = 1; i < it->points.size(); ++i)
+						if (Geometry::distance(point, Geometry::closestOnSegment(point, it->points[i - 1], it->points[i])) <= tolerance)
+						{
+							hit = it->id();
+							break;
+						}
 		if (block.instance(hit))
 		{
 			result.kind = ProbeResult::Kind::Part;
@@ -68,6 +80,8 @@ namespace CircuitSimulator
 			}
 			return result;
 		}
+		if (!block.wire(hit))
+			return result;	// a label or a graphic (T-109)
 		result.kind = ProbeResult::Kind::Wire;
 		result.wire = hit;
 		const int segment = model.segment(blockPath, hit, 0);	// member 0 on a bus net

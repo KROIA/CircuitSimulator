@@ -74,8 +74,8 @@ namespace ReferenceTestHelpers
 	inline Project starDeltaSwapped()
 	{
 		Project project = loadOrEmpty(kStarDeltaPath);
-		Wire* l1 = wireBetween(project, { 4, 6 }, { 18, 6 });
-		Wire* l2 = wireBetween(project, { 4, 8 }, { 20, 8 });
+		Wire* l1 = wireBetween(project, { 4, 6 }, { 8, 6 });	// the rails' first segments, up to K1's leads (T-129)
+		Wire* l2 = wireBetween(project, { 4, 8 }, { 10, 8 });
 		if (!l1 || !l2)
 			return Project();
 		l1->points.front() = QPoint(7, 6);
@@ -250,7 +250,8 @@ private:
 		for (const char* pin : { "H1.X1", "H1.X2", "G1.L+", "G1.M", "H1.X1.i" })
 		{
 			const double change = number(withStub, stub, pin) - number(reference, base, pin);
-			// The pieces of a split segment share its wire resistance (I-003), so the junction changes nothing.
+			// Wires are ideal (D-053; before: the pieces of a split segment shared its resistance, I-003), so the
+			// junction changes nothing.
 			TEST_ASSERT_M(std::abs(change) < 1e-6, std::string(pin) + " changed by " + std::to_string(change));
 		}
 		TEST_ASSERT(flag(withStub, stub, "H1.on"));
@@ -264,20 +265,23 @@ private:
 		Simulation joined(compiled(junctions));
 		joined.advance(0.005);
 		TEST_ASSERT(flag(joined, junctions, "H2.on"));
-		TEST_COMPARE_F(across(joined, junctions, "H2.X1", "H2.X2"), 24.0, 0.05);	// less the drop on 8 wire segments
+		TEST_COMPARE_F(across(joined, junctions, "H2.X1", "H2.X2"), 24.0, 0.05);	// ideal wires: no drop on the 8 wire segments
 		TEST_ASSERT(!flag(joined, junctions, "H3.on"));
 		TEST_ASSERT_M(across(joined, junctions, "H3.X1", "H3.X2") < 0.1, std::to_string(across(joined, junctions, "H3.X1", "H3.X2")));
 		TEST_COMPARE_F(number(joined, junctions, "H3.X1.i"), 0.0, 1e-6);
 
-		// A lamp and a coil without a single wire: compiled with ERC warnings only, off, no runtime finding.
+		// A lamp and a coil without a single wire: compiled with ERC warnings only (and the info that K9 switches no
+		// contacts, T-108), off, no runtime finding.
 		std::vector<PartAt> loose = lampOnSupply;
 		loose.insert(loose.end(), { { "lamp", 30, 10, "H9" }, { "coil", 36, 10, "K9" } });
 		const Project unconnected = buildCircuit(library, loose, rails);
 		const CompileResult result = compile(unconnected, unconnected.root);
 		TEST_ASSERT(result.model != nullptr);
-		bool onlyOpenPins = result.diagnostics.size() == 4;
+		bool onlyOpenPins = result.diagnostics.size() == 5;
 		for (const Diagnostic& d : result.diagnostics)
-			onlyOpenPins = onlyOpenPins && d.code == "erc.unconnectedPin" && d.severity == Diagnostic::Severity::Warning;
+			onlyOpenPins = onlyOpenPins
+				&& ((d.code == "erc.unconnectedPin" && d.severity == Diagnostic::Severity::Warning)
+					|| (d.code == "erc.coilWithoutContacts" && d.severity == Diagnostic::Severity::Info));
 		TEST_ASSERT(onlyOpenPins);
 		if (!result.model)
 			return;

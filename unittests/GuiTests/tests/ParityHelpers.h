@@ -6,6 +6,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest_Gui.h"
 #include "KeyRouting.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <QImage>
 #include <QMouseEvent>
@@ -22,7 +23,7 @@ namespace ParityTestHelpers
 	inline bool open(MainWindow& window, const QString& path)
 	{
 		window.session().setThreaded(false);
-		return UnitTest::Gui::showAndWait(&window) && window.openProject(path);
+		return ForeignInputGuardTestHelpers::showExposed(window) && window.openProject(path);
 	}
 
 	// The value of `notation` in the latest frame (invalid when there is none).

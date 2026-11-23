@@ -7,5 +7,7 @@
         <file>examples/nested.stim.json</file>
         <file>examples/stardelta.csim</file>
         <file>examples/stardelta.stim.json</file>
+        <file>examples/stardelta-doc.csim</file>
+        <file>examples/stardelta-doc.stim.json</file>
     </qresource>
 </RCC>

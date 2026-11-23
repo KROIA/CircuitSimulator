@@ -466,7 +466,7 @@
                 "de": "Verschachteltes Beispiel",
                 "en": "Nested slice"
             },
-            "nextId": 20,
+            "nextId": 30,
             "parameters": [
             ],
             "sheets": [
@@ -553,11 +553,11 @@
                     "wires": [
                         {
                             "id": 4,
-                            "points": "2,8 2,4 60,4"
+                            "points": "2,8 2,4"
                         },
                         {
                             "id": 5,
-                            "points": "2,12 2,40 60,40"
+                            "points": "2,12 2,40"
                         },
                         {
                             "id": 10,
@@ -565,11 +565,11 @@
                         },
                         {
                             "id": 11,
-                            "points": "15,10 15,24 19,24"
+                            "points": "15,10 15,24"
                         },
                         {
                             "id": 12,
-                            "points": "19,26 17,26 17,40"
+                            "points": "19,26 17,26"
                         },
                         {
                             "id": 17,
@@ -577,11 +577,51 @@
                         },
                         {
                             "id": 18,
-                            "points": "39,10 39,24 43,24"
+                            "points": "39,10 39,24"
                         },
                         {
                             "id": 19,
-                            "points": "43,26 41,26 41,40"
+                            "points": "43,26 41,26"
+                        },
+                        {
+                            "id": 20,
+                            "points": "2,4 15,4"
+                        },
+                        {
+                            "id": 21,
+                            "points": "2,40 17,40"
+                        },
+                        {
+                            "id": 22,
+                            "points": "15,24 19,24"
+                        },
+                        {
+                            "id": 23,
+                            "points": "17,26 17,40"
+                        },
+                        {
+                            "id": 24,
+                            "points": "39,24 43,24"
+                        },
+                        {
+                            "id": 25,
+                            "points": "41,26 41,40"
+                        },
+                        {
+                            "id": 26,
+                            "points": "15,4 39,4"
+                        },
+                        {
+                            "id": 27,
+                            "points": "39,4 60,4"
+                        },
+                        {
+                            "id": 28,
+                            "points": "17,40 41,40"
+                        },
+                        {
+                            "id": 29,
+                            "points": "41,40 60,40"
                         }
                     ]
                 }
@@ -608,7 +648,7 @@
                 "de": "Licht",
                 "en": "Light"
             },
-            "nextId": 8,
+            "nextId": 12,
             "parameters": [
             ],
             "sheets": [
@@ -667,11 +707,27 @@
                     "wires": [
                         {
                             "id": 6,
-                            "points": "2,8 6,8 6,12 9,12"
+                            "points": "2,8 6,8"
                         },
                         {
                             "id": 7,
-                            "points": "2,12 4,12 4,14 9,14"
+                            "points": "2,12 4,12"
+                        },
+                        {
+                            "id": 8,
+                            "points": "6,8 6,12"
+                        },
+                        {
+                            "id": 9,
+                            "points": "6,12 9,12"
+                        },
+                        {
+                            "id": 10,
+                            "points": "4,12 4,14"
+                        },
+                        {
+                            "id": 11,
+                            "points": "4,14 9,14"
                         }
                     ]
                 }
@@ -1295,7 +1351,7 @@
         }
     ],
     "format": "CircuitSimulator",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "id": "5b0c2f4e-7d1a-4c39-9a51-70a0b1c2d3e4",
     "properties": {
         "title": "Nested slice"

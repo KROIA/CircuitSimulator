@@ -7,6 +7,7 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QApplication>
 #include <cmath>
 
@@ -98,7 +99,7 @@ namespace MotorAnimationTestHelpers
 		session.setThreaded(false);
 		view.resize(900, 700);
 		view.setSession(&session);
-		if (!UnitTest::Gui::showAndWait(&view))
+		if (!ForeignInputGuardTestHelpers::showExposed(view))
 			return false;
 		if (!session.run(QStringLiteral("file.open"), { { "path", QStringLiteral(":/examples/stardelta.csim") } }).ok)
 			return false;
@@ -124,6 +125,8 @@ namespace MotorAnimationTestHelpers
 				return false;
 		}
 		view.fit();
+		view.setFocusPolicy(Qt::NoFocus);	// no keyboard cursor in the motor's pixels (I-025)
+		view.clearFocus();
 		QCoreApplication::processEvents();
 		return session.run(QStringLiteral("sim.start")).ok
 			&& session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "kind", "set" }, { "value", true }, { "time", 0.1 } }).ok
@@ -155,6 +158,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace MotorAnimationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		SheetView view(11);
@@ -192,6 +196,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace MotorAnimationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		SheetView view(12);
@@ -213,6 +218,7 @@ private:
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace MotorAnimationTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		SheetView view(13);

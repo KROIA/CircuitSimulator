@@ -10,8 +10,9 @@
 
 namespace CircuitSimulator
 {
-	// Format version this app reads and writes (04 section 4).
-	constexpr int kFormatVersion = 1;
+	// Format version this app writes (04 section 4). Older files are migrated on read, step by step (1->2, ...);
+	// newer ones are refused with file.newerVersion.
+	constexpr int kFormatVersion = 2;
 
 	// Limits of untrusted files (I6, 04 section 10) for embedded resources: the decoded bytes of one resource, and the
 	// width and height in pixels of an image (PNG, JPEG and GIF headers are read; other types have the byte cap only).
@@ -26,7 +27,8 @@ namespace CircuitSimulator
 	//   file.wrongFormat   position, found format name
 	//   file.newerVersion  position, found formatVersion, writtenBy
 	//   file.invalid       position (missing or wrong value, duplicate id, broken reference)
-	//   file.unsupported   position (formula as a choice value or condition, unknown enum value; a later milestone)
+	//   file.unsupported   position (formula as a choice value or condition, unknown enum value such as a sheet format,
+	//                      tag aspects mode or ERC severity; a later milestone)
 	//   file.tooLarge      position, the cap exceeded (a resource above kMaxResourceBytes or kMaxImagePixels, a
 	//                      protected body above kMaxProtectedBytes)
 	//   file.readFailed    path, system message
@@ -34,16 +36,30 @@ namespace CircuitSimulator
 	//   file.backupFailed  backup path (nothing was saved)
 
 	// Parses a project; on failure returns false, fills `error` and leaves `project` unchanged. A missing project id
-	// stays null, so the text round-trips; loadProject assigns one.
-	CIRCUIT_SIMULATOR_API bool readProject(const QByteArray& json, Project& project, Diagnostic& error);
+	// stays null, so the text round-trips; loadProject assigns one. A file of an older format version is migrated on
+	// its JSON first (04 section 4); `migratedFrom` (when given) gets that version on success, else 0. The wires of
+	// every schematic sheet are brought into segment form after reading (normalizeWires, T-129): a polyline is accepted
+	// and read as its segments.
+	CIRCUIT_SIMULATOR_API bool readProject(const QByteArray& json, Project& project, Diagnostic& error, int* migratedFrom = nullptr);
 	// Deterministic JSON text: sorted keys, elements sorted by id, same bytes for the same project.
 	CIRCUIT_SIMULATOR_API QByteArray writeProject(const Project& project);
 
+	// One symbol shape as the file stores it in a symbol or as a sheet graphic (04 section 2b; T-099). readShapeJson
+	// refuses like readProject (file.invalid, file.unsupported) with the JSON pointer inside `json` ("/points"); a shape
+	// of an unknown type reads as SymbolShape::Type::Unknown with its raw JSON.
+	CIRCUIT_SIMULATOR_API bool readShapeJson(const QJsonObject& json, SymbolShape& shape, Diagnostic& error);
+	CIRCUIT_SIMULATOR_API QJsonObject writeShapeJson(const SymbolShape& shape);
+	// One symbol (bounds, shapes, texts) as the file stores it under a standard of `symbols` (T-106); the shapes read
+	// as readShapeJson reads them. Refusals as readShapeJson, with the JSON pointer inside `json` ("/shapes/2/points").
+	CIRCUIT_SIMULATOR_API bool readSymbolJson(const QJsonObject& json, Symbol& symbol, Diagnostic& error);
+	CIRCUIT_SIMULATOR_API QJsonObject writeSymbolJson(const Symbol& symbol);
+
 	// readProject of the file; a project without an id gets a new one (it stays once the project is saved).
-	CIRCUIT_SIMULATOR_API bool loadProject(const QString& path, Project& project, Diagnostic& error);
+	CIRCUIT_SIMULATOR_API bool loadProject(const QString& path, Project& project, Diagnostic& error, int* migratedFrom = nullptr);
 	// A library is a project file used as a source of definitions (A10). Its id and title name it in the origin of
 	// every definition embedded from it, so they must be the same on every load and machine (T-082): readProject of
-	// the file, then a library without an id gets libraryIdOf(path) and one without a title the file's base name.
+	// the file (an older format is migrated in memory), then a library without an id gets libraryIdOf(path) and one
+	// without a title the file's base name.
 	// library.export writes both into the file.
 	CIRCUIT_SIMULATOR_API bool loadLibrary(const QString& path, Project& library, Diagnostic& error);
 	// The id of a library file that has none: UUID v5 of its complete base name (case-folded) under a fixed namespace,

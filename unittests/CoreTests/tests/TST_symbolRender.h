@@ -413,13 +413,13 @@ private:
 		const Definition& block = *project.definition(project.root);
 		const Instance& plain = *block.instance(ids.plain);
 		const Instance& turned = *block.instance(ids.turned);
-		TEST_COMPARE(instanceText(project, block, plain, "{tag}"), QString("K7"));
+		TEST_COMPARE(instanceText(project, block, plain, "{tag}"), QString("-K7"));	// the designation (T-111): prefix sign on
 		TEST_COMPARE(instanceText(project, block, plain, "{ratedVoltage} V"), QString("24 V"));
 		TEST_COMPARE(instanceText(project, block, turned, "{ratedVoltage} V"), QString("230 V"));
 		TEST_COMPARE(instanceText(project, block, plain, "{preset} s"), QString("0.5 s"));
 		TEST_COMPARE(instanceText(project, block, turned, "{tag}"), QString(""));
 		TEST_COMPARE(instanceText(project, block, plain, "x{unknown}y"), QString("xy"));
-		TEST_COMPARE(instanceText(project, block, plain, "{tag} {tag"), QString("K7 {tag"));
+		TEST_COMPARE(instanceText(project, block, plain, "{tag} {tag"), QString("-K7 {tag"));
 	}
 
 	TEST_FUNCTION(thumbnails)

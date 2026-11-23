@@ -2,12 +2,13 @@
 // @brief The wire and place tools (T-042): the latch drawn from scratch with the tools compiles to the example's nets;
 // the ghost turns with R (the view claims R from the window shortcut); Esc and right click return to select; a part
 // dropped on a wire splits it; the Insert tab and the part shortcuts; a wire completes on a pin or wire and goes on
-// from a click in free space (T-093). Synthetic input, no sleeps.
+// from a click in free space (T-093), one undo step per chain (T-129). Synthetic input, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
 #include <QImage>
@@ -78,6 +79,21 @@ namespace WireAndPlaceTestHelpers
 	}
 
 	// The instance of the root block at a grid point (0 = none).
+	// Whether the straight run a-b is drawn on the block's first sheet: wires are segments (T-129), and collinear
+	// pieces are merged, so the run lies inside one segment.
+	inline bool drawnRun(const Definition& block, const QPoint& a, const QPoint& b)
+	{
+		const auto inside = [](const QPoint& p, const QPoint& s, const QPoint& e) {
+			const QPoint d = e - s;
+			const QPoint v = p - s;
+			return d.x() * v.y() - d.y() * v.x() == 0 && v.x() * d.x() + v.y() * d.y() >= 0 && v.x() * d.x() + v.y() * d.y() <= d.x() * d.x() + d.y() * d.y();
+		};
+		for (const Wire& w : block.sheets().front().wires())
+			if (w.points.size() == 2 && inside(a, w.points[0], w.points[1]) && inside(b, w.points[0], w.points[1]))
+				return true;
+		return false;
+	}
+
 	inline Id instanceAt(MainWindow& window, const QPoint& position)
 	{
 		const Definition* block = root(window.session().context());
@@ -193,13 +209,14 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		QTemporaryDir dir;
 		TEST_ASSERT(dir.isValid());
 		const QString path = emptyProject(dir);
 		TEST_ASSERT(!path.isEmpty());
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		window.session().setThreaded(false);
 		TEST_ASSERT(window.openProject(path));
 		SheetView& view = window.sheetView();
@@ -215,7 +232,7 @@ private:
 			QPoint at;
 		} parts[] = {
 			{ kSupply, "1", { 2, 10 } },	   { kPushbuttonNc, "3", { 8, 7 } }, { kPushbuttonNo, "2", { 8, 12 } }, { kCoil, "6", { 8, 17 } },
-			{ kContactNo, "7", { 12, 12 } }, { kContactNo, "7", { 18, 8 } },	{ kMotor, "M", { 18, 15 } },	   { kContactNo, "7", { 24, 8 } },
+			{ kContactNo, "7", { 12, 12 } }, { kContactNo, "7", { 18, 8 } },	{ kMotor, "A", { 18, 15 } },	   { kContactNo, "7", { 24, 8 } },
 			{ kTimerOn, "9", { 24, 15 } },   { kContactNo, "7", { 30, 8 } },	{ kLamp, "L", { 30, 15 } },
 		};
 		int steps = 0;
@@ -238,8 +255,8 @@ private:
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));
 		TEST_ASSERT(toolOf<SelectTool>(window) != nullptr);
 
-		// Wires with the wire tool: each click after the first is one edit.addWire (one undo step); a click in free
-		// space is a corner the chain goes on from, the click on a pin at its end completes it (T-093). Two L-shaped
+		// Wires with the wire tool: a click in free space is a corner the chain goes on from, the click on a pin at its
+		// end completes it (T-093) and commits the whole chain as one edit.addWire (one undo step, T-129). Two L-shaped
 		// clicks put S2's pins on the corners.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("tool.wire"))));
 		WireTool* wire = toolOf<WireTool>(window);
@@ -274,19 +291,16 @@ private:
 				{
 					TEST_ASSERT(!wire->start().has_value());	// the last point lies on a pin or wire: complete
 				}
-				if (i > 0)
-					++steps;
+				if (i + 1 == chain.size())
+					++steps;	// the chain is committed when it completes
 				TEST_COMPARE(window.session().undoStack().count(), steps);
 			}
 			TEST_ASSERT(toolOf<WireTool>(window) == wire);	// finishing keeps the tool
 		}
-		// The L: three points, the corner where S2's pin is.
+		// The L: two segments, the corner where S2's pin is.
 		const Definition* block = root(context);
-		bool corner = false;
-		for (const Wire& drawn : block->sheets().front().wires())
-			corner = corner || drawn.points == std::vector<QPoint>{ { 12, 10 }, { 8, 10 }, { 8, 9 } };
-		TEST_ASSERT(corner);
-		// Undo takes back one click's wire.
+		TEST_ASSERT(drawnRun(*block, { 12, 10 }, { 8, 10 }) && drawnRun(*block, { 8, 10 }, { 8, 9 }));
+		// Undo takes back one chain.
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
 		TEST_COMPARE(window.session().undoStack().index(), steps - 1);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.redo")).ok);
@@ -294,8 +308,10 @@ private:
 		clickGrid(view, QPointF(5, 16), Qt::RightButton);
 		TEST_ASSERT(toolOf<SelectTool>(window) != nullptr);
 
-		// Tags and binding through the edit commands: the timer got K2, the lamp P1.
-		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "K2" }, { "tag", "T1" } }).ok);
+		// Tags and binding through the edit commands: the coil got Q1 (IEC 81346-2, T-102), the timer K1, the lamp P1;
+		// renamed to the example's K1, T1 and H1.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "K1" }, { "tag", "T1" } }).ok);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "Q1" }, { "tag", "K1" } }).ok);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.setTag"), { { "device", "P1" }, { "tag", "H1" } }).ok);
 		for (const QPoint& contact : { QPoint(12, 12), QPoint(18, 8), QPoint(24, 8) })
 			TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.bindDevice"), { { "instance", qulonglong(instanceAt(window, contact)) }, { "device", "K1" } }).ok);
@@ -319,9 +335,10 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		const Id k1 = instanceAt(window, { 8, 17 });
@@ -362,7 +379,7 @@ private:
 		TEST_ASSERT(placed != 0);
 		const Definition* block = root(window.session().context());
 		TEST_COMPARE(block->instance(placed)->rotation, 90);
-		TEST_COMPARE(block->device(block->instance(placed)->device())->tag, QString("K2"));	// the latch has K1 (the timer is T1)
+		TEST_COMPARE(block->device(block->instance(placed)->device())->tag, QString("Q1"));	// a new coil gets Q (T-102); the latch's K1 keeps its tag
 		TEST_COMPARE(window.session().undoStack().count(), 1);
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ placed });
 		TEST_COMPARE(window.session().undoStack().text(0), QString("edit.place"));
@@ -382,9 +399,10 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 
@@ -426,9 +444,10 @@ private:
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(!window.actionHub().action(QStringLiteral("tool.wire"))->isEnabled());	// nothing open
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
@@ -437,7 +456,7 @@ private:
 		TEST_ASSERT(wireAction->isEnabled());
 		TEST_COMPARE(wireAction->shortcut(), QKeySequence(Qt::Key_W));
 
-		// Wire tool: Esc while drawing finishes the wire, the next Esc returns to select.
+		// Wire tool: Esc while drawing discards the chain (T-129), the next Esc returns to select.
 		TEST_ASSERT(UnitTest::Gui::triggerAction(wireAction));
 		TEST_ASSERT(toolOf<WireTool>(window) != nullptr);
 		TEST_ASSERT(viewClaims(view, Qt::Key_Escape));
@@ -483,31 +502,42 @@ private:
 		using namespace WireAndPlaceTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		Project library;
 		Diagnostic problem;
 		TEST_ASSERT(loadProject(kLibrary, library, problem));
 
-		// One button per part of the standard library, named after its action, with a thumbnail icon.
+		// One action per part of the standard library with a thumbnail icon, and one component browser tile (T-127);
+		// only the ports keep a ribbon button (the Insert tab's Block group), named after the action.
 		std::size_t partCount = 0;
 		for (const auto& [id, definition] : library.definitions())
 		{
 			if (definition.kind() != Definition::Kind::Part)
 				continue;
+			const QString idText = id.toString(QUuid::WithoutBraces);
+			if (!definition.variantOf.isNull())	// a contact variant (T-162): reached through the Contacts property only
+			{
+				TEST_ASSERT_M(partAction(window, idText) == nullptr && window.componentBrowser().tile(idText) == nullptr, "variant " + idText.toStdString());
+				continue;
+			}
 			++partCount;
-			const QString name = QStringLiteral("ribbon.tool.place.") + id.toString(QUuid::WithoutBraces);
+			QAction* action = partAction(window, idText);
+			TEST_ASSERT_M(action != nullptr, "action " + idText.toStdString());
+			if (action)
+				TEST_ASSERT(!action->icon().isNull());
+			TEST_ASSERT_M(window.componentBrowser().tile(idText) != nullptr, "tile " + idText.toStdString());
+			const QString name = QStringLiteral("ribbon.tool.place.") + idText;
 			QToolButton* button = UnitTest::Gui::find<QToolButton>(name);
-			TEST_ASSERT_M(button != nullptr, "button " + name.toStdString());
+			TEST_COMPARE(button != nullptr, definition.behaviour == Keys::kPort);
 			if (!button)
 				continue;
-			TEST_ASSERT(button->defaultAction() != nullptr && QStringLiteral("ribbon.") + button->defaultAction()->objectName() == name);
-			TEST_ASSERT(!button->defaultAction()->icon().isNull());
+			TEST_ASSERT(button->defaultAction() == action);
 			QWidget* tab = button->parentWidget();
 			while (tab && !tab->objectName().startsWith(QLatin1String("ribbon.tab.")))
 				tab = tab->parentWidget();
 			TEST_ASSERT(tab && tab->objectName() == QLatin1String("ribbon.tab.insert"));
 		}
-		TEST_COMPARE(partCount, std::size_t(24));
+		TEST_COMPARE(partCount, std::size_t(30));
 		TEST_ASSERT(!partAction(window, kLamp)->isEnabled());	// nothing open
 
 		// The part shortcuts of D-039 Q5 (with the web app's D), unique and not taken by any command.
@@ -520,11 +550,11 @@ private:
 			keys.insert(key.toString());
 			TEST_COMPARE(partAction(window, id.toString(QUuid::WithoutBraces))->shortcut(), key);
 		}
-		TEST_COMPARE(keys, (std::set<QString>{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "G", "E", "T", "Q", "K", "L", "M", "D" }));
+		TEST_COMPARE(keys, (std::set<QString>{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "G", "E", "T", "Q", "K", "L", "A", "D" }));
 		for (QAction* action : window.actionHub().actions())
 			TEST_ASSERT_M(action->shortcut().isEmpty() || !keys.count(action->shortcut().toString()), "shortcut clash: " + action->objectName().toStdString());
 
-		// The button arms the place tool with its part.
+		// The action arms the place tool with its part.
 		TEST_ASSERT(openLatch(window));
 		QAction* lamp = partAction(window, kLamp);
 		TEST_ASSERT(lamp->isEnabled());
@@ -536,14 +566,16 @@ private:
 	// The status-bar hint field follows the active tool (SheetTool::statusHint, SheetView::toolStateChanged): the
 	// wire tool's hint when it starts, another one while a wire is drawn, the select tool's again after Esc.
 	// T-093: a click whose point lands on a pin or on a wire completes the wire (committed, the tool stops drawing it
-	// but stays active); a click in free space adds a corner and the wire goes on following the mouse.
+	// but stays active); a click in free space adds a corner and the wire goes on following the mouse. T-129: the chain
+	// is committed once, when it completes (one undo step per chain).
 	TEST_FUNCTION(wireCompletesOnConnection)
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		ProjectSession& session = window.session();
@@ -577,17 +609,17 @@ private:
 		TEST_COMPARE(session.undoStack().count(), ++steps);
 		TEST_ASSERT(toolOf<WireTool>(window) == wire);
 
-		// Free space: each click is a corner and the drawing goes on; the click on the last point finishes.
+		// Free space: each click is a corner and the drawing goes on; the click on the last point finishes and commits.
 		clickGrid(view, QPointF(46, 16));
 		clickGrid(view, QPointF(46, 20));
 		TEST_ASSERT(wire->start() == QPoint(46, 20));
-		TEST_COMPARE(session.undoStack().count(), ++steps);
+		TEST_COMPARE(session.undoStack().count(), steps);
 		clickGrid(view, QPointF(42, 22));
 		TEST_ASSERT(wire->start() == QPoint(42, 22));
-		TEST_COMPARE(session.undoStack().count(), ++steps);
+		TEST_COMPARE(session.undoStack().count(), steps);
 		clickGrid(view, QPointF(42, 22));
 		TEST_ASSERT(!wire->start().has_value());
-		TEST_COMPARE(session.undoStack().count(), steps);
+		TEST_COMPARE(session.undoStack().count(), ++steps);
 
 		// The end of an earlier wire counts too: from free space to (46, 16), where the last chain began.
 		clickGrid(view, QPointF(46, 12));
@@ -595,24 +627,24 @@ private:
 		TEST_ASSERT(!wire->start().has_value());
 		TEST_COMPARE(session.undoStack().count(), ++steps);
 
-		// The wires as committed: one piece per click after the first.
+		// The wires as committed: one piece per click after the first, stored as straight segments (T-129); the runs
+		// (46, 12)-(46, 16) and (46, 16)-(46, 20) are merged into one.
 		const Definition* block = root(session.context());
-		std::vector<std::vector<QPoint>> drawn;
-		for (const Wire& w : block->sheets().front().wires())
-			drawn.push_back(w.points);
 		for (const std::vector<QPoint>& piece : std::vector<std::vector<QPoint>>{
 				 { { 44, 6 }, { 40, 6 }, { 40, 8 } }, { { 20, 0 }, { 20, 4 } }, { { 46, 16 }, { 46, 20 } }, { { 46, 20 }, { 42, 20 }, { 42, 22 } },
 				 { { 46, 12 }, { 46, 16 } } })
-			TEST_ASSERT_M(std::find(drawn.begin(), drawn.end(), piece) != drawn.end(), "wire from " + std::to_string(piece.front().x()) + "," + std::to_string(piece.front().y()));
+			for (std::size_t i = 0; i + 1 < piece.size(); ++i)
+				TEST_ASSERT_M(drawnRun(*block, piece[i], piece[i + 1]), "wire from " + std::to_string(piece[i].x()) + "," + std::to_string(piece[i].y()));
 	}
 
 	TEST_FUNCTION(wireToolHintInStatusBar)
 	{
 		TEST_START;
 		using namespace WireAndPlaceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(openLatch(window));
 		SheetView& view = window.sheetView();
 		QLabel* hint = UnitTest::Gui::find<QLabel>("statusBar.hint");
@@ -637,7 +669,7 @@ private:
 		TEST_ASSERT(hint->text() != wireHint);
 		TEST_COMPARE(hint->text(), wire->statusHint());
 
-		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));	// finishes the wire
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));	// discards the chain
 		TEST_COMPARE(hint->text(), wireHint);
 		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Escape));	// back to select
 		TEST_ASSERT(toolOf<SelectTool>(window) != nullptr);

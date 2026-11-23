@@ -7,6 +7,8 @@
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
+#include "ForeignInputGuard.h"
+#include "tests/ExampleHelpers.h"
 #include <QApplication>
 #include <QLabel>
 #include <QMouseEvent>
@@ -76,19 +78,19 @@ private:
 	{
 		TEST_START;
 		using namespace LatchSliceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
-		for (const char* name : { "ribbon.file.open", "ribbon.file.example.latch", "ribbon.file.example.stardelta", "ribbon.file.example.nested", "ribbon.sim.start", "ribbon.sim.stop", "ribbon.sim.pause" })
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		for (const char* name : { "ribbon.file.open", "ribbon.file.openExample", "ribbon.sim.start", "ribbon.sim.stop", "ribbon.sim.pause" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(name) != nullptr, std::string("ribbon button ") + name);
 		QToolButton* start = UnitTest::Gui::find<QToolButton>("ribbon.sim.start");
 		TEST_ASSERT(!start->isEnabled());	// nothing open yet
 		QLabel* mode = UnitTest::Gui::find<QLabel>("statusBar.mode");
 		TEST_ASSERT(mode && !mode->text().isEmpty());
 
-		// The example button opens the example; the title shows the project's name.
-		TEST_ASSERT(selectRibbonTab("ribbon.tab.file"));
-		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.file.example.stardelta")));
+		// File > Open Example opens the example; the title shows the project's name.
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta")));
 		const Definition* root = window.session().context().project.definition(window.session().context().project.root);
 		TEST_ASSERT(root);
 		const QString title = window.windowTitle();
@@ -105,11 +107,12 @@ private:
 	{
 		TEST_START;
 		using namespace LatchSliceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		ProjectSession& session = window.session();
 		session.setThreaded(false);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/latch.csim")));
 		SheetView* view = UnitTest::Gui::find<SheetView>("sheetView.1");
 		TEST_ASSERT(view == &window.sheetView());
@@ -177,6 +180,7 @@ private:
 	{
 		TEST_START;
 		using namespace LatchSliceTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		ProjectSession session;
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", QStringLiteral(":/examples/latch.csim") } }).ok);
@@ -185,7 +189,7 @@ private:
 		view.setSession(&session);
 		OperateTool tool(session);
 		view.setTool(&tool);
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&view));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
 		const std::optional<QPointF> s2 = view.viewportPosition(QStringLiteral("S2"));
 		TEST_ASSERT(s2.has_value());
 
