@@ -182,12 +182,16 @@ namespace CircuitSimulator
 			motor.pins = { pin(QStringLiteral("U"), -2, -2), pin(QStringLiteral("V"), 0, -2), pin(QStringLiteral("W"), 2, -2), pin(QStringLiteral("PE"), 0, 2) };
 			infos.push_back(motor);
 
-			// MCB or motor protection switch (T-165): poles pairwise; switchManual (a click) switches it on or off.
+			// MCB or motor protection switch (T-165), fuse, RCD, overload relay (T-171): poles pairwise; switchManual (a click)
+			// switches it on or off.
 			BehaviourInfo protection{ Keys::kProtection, texts(u"Protective device", u"Schutzger\u00e4t"), {}, {}, {}, QStringLiteral("F"), Keys::kClosed, true };
 			protection.parameters = {
 				parameter(Keys::kKind, Keys::kMcb, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
 						  { choice(Keys::kMcb, texts(u"Miniature circuit breaker", u"Leitungsschutzschalter")),
-							choice(Keys::kMps, texts(u"Motor protection switch", u"Motorschutzschalter")) }),
+							choice(Keys::kMps, texts(u"Motor protection switch", u"Motorschutzschalter")),
+							choice(Keys::kFuse, texts(u"Fuse", u"Schmelzsicherung")),
+							choice(Keys::kRcd, texts(u"Residual current device", u"Fehlerstromschutzschalter")),
+							choice(Keys::kOverload, texts(u"Thermal overload relay", u"Motorschutzrelais")) }),
 				parameter(Keys::kRatedCurrent, 10.0, Exposure::Editable, texts(u"Rated current", u"Bemessungsstrom"), QStringLiteral("A"), 0.1),
 				parameter(Keys::kCurve, Keys::kCurveB, Exposure::Editable, texts(u"Tripping characteristic", u"Ausl\u00f6secharakteristik"), QString(),
 						  std::nullopt, std::nullopt, { choice(Keys::kCurveB, texts(u"B", u"B")), choice(Keys::kCurveC, texts(u"C", u"C")) }),
@@ -197,9 +201,15 @@ namespace CircuitSimulator
 				parameter(Keys::kMagneticTrip, 13.0, Exposure::Hidden,
 						  texts(u"Magnetic trip (multiple of the setting)", u"Magnetausl\u00f6sung (Vielfaches der Einstellung)"), QString(), 0.0),
 				parameter(Keys::kTripRatio, 1.13, Exposure::ReadOnly,
-						  texts(u"Thermal trip (multiple of the setting)", u"Thermische Ausl\u00f6sung (Vielfaches der Einstellung)"), QString(), 1.0) };
+						  texts(u"Thermal trip (multiple of the setting)", u"Thermische Ausl\u00f6sung (Vielfaches der Einstellung)"), QString(), 1.0),
+				parameter(Keys::kResidualCurrent, 0.03, Exposure::Hidden, texts(u"Rated residual current", u"Bemessungsfehlerstrom"), QStringLiteral("A"), 0.0),
+				parameter(Keys::kTripDelay, 0.02, Exposure::Hidden, texts(u"Residual current trip delay", u"Ausl\u00f6severz\u00f6gerung Fehlerstrom"),
+						  QStringLiteral("s"), 0.0) };
 			protection.actions = { action(Keys::kSwitchManual, { click }, false, Exposure::Editable,
-										  texts(u"Switch on and off by hand", u"Von Hand ein- und ausschalten")) };
+										  texts(u"Switch on and off by hand", u"Von Hand ein- und ausschalten")),
+								   action(Keys::kReplace, {}, false, Exposure::Editable, texts(u"Replace the fuse links", u"Sicherungseins\u00e4tze ersetzen")),
+								   action(Keys::kTest, {}, false, Exposure::Editable, texts(u"Test button", u"Pr\u00fcftaste")),
+								   action(Keys::kReset, {}, false, Exposure::Editable, texts(u"Reset", u"R\u00fccksetzen")) };
 			protection.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2) };
 			infos.push_back(protection);
 

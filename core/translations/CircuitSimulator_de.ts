@@ -1177,6 +1177,10 @@
         <translation>Motorüberlast: %1 A bei einem Bemessungsstrom von %2 A.</translation>
     </message>
     <message>
+        <source>Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.</source>
+        <translation>Sicherung durchgebrannt (%1 A bei einem Bemessungsstrom von %2 A): zum Wiedereinschalten ersetzen.</translation>
+    </message>
+    <message>
         <source>Short circuit: %1 A over the limit of %2 A; the source tripped.</source>
         <translation>Kurzschluss: %1 A über dem Grenzwert von %2 A; die Quelle hat ausgelöst.</translation>
     </message>
@@ -1674,6 +1678,14 @@
     <message>
         <source>Tripped by the magnetic release: %2 A at a setting of %3 A.</source>
         <translation>Vom magnetischen Auslöser ausgelöst: %2 A bei einer Einstellung von %3 A.</translation>
+    </message>
+    <message>
+        <source>Tripped by the residual current: %2 mA at a rated residual current of %3 mA.</source>
+        <translation>Vom Fehlerstrom ausgelöst: %2 mA bei einem Bemessungsfehlerstrom von %3 mA.</translation>
+    </message>
+    <message>
+        <source>Fuse blown: %2 A at a rated current of %3 A.</source>
+        <translation>Sicherung durchgebrannt: %2 A bei einem Bemessungsstrom von %3 A.</translation>
     </message>
     <message>
         <source>Tripped by the thermal release (overload): %2 A at a setting of %3 A.</source>

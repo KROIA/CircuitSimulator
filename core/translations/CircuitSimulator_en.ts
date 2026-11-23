@@ -1177,6 +1177,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Short circuit: %1 A over the limit of %2 A; the source tripped.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1673,6 +1677,14 @@
     </message>
     <message>
         <source>Tripped by the magnetic release: %2 A at a setting of %3 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tripped by the residual current: %2 mA at a rated residual current of %3 mA.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fuse blown: %2 A at a rated current of %3 A.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

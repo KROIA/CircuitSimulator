@@ -365,7 +365,7 @@ namespace CircuitSimulator
 				{ Keys::kCoil, { { Keys::kOn, Keys::kOutput, Keys::kProgress }, &make<Coil> } },
 				{ Keys::kLoad, { { Keys::kOn, Keys::kWarning }, &createLoad } },
 				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning, Keys::kCurrent }, &createMotor3 } },
-				{ Keys::kProtection, { { Keys::kClosed, Keys::kTripped, Keys::kCause, Keys::kThermal, Keys::kCurrent }, &createProtection } },
+				{ Keys::kProtection, { { Keys::kClosed, Keys::kTripped, Keys::kCause, Keys::kThermal, Keys::kCurrent, Keys::kResidual, Keys::kBlown }, &createProtection } },
 				{ Keys::kSelector, { { Keys::kPosition }, &make<Selector> } },
 				{ Keys::kTerminal, { {}, &make<Terminal> } },
 				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).

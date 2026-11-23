@@ -49,6 +49,7 @@ namespace CircuitSimulator
 			{ "compile.recursiveDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The block %1 contains itself.") },
 			{ "runtime.overvoltage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Overvoltage: %1 V at a rating of %2 V.") },
 			{ "runtime.motorOverload", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Motor overload: %1 A at a rated current of %2 A.") },
+			{ "runtime.fuseBlown", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.") },
 			{ "runtime.shortCircuit", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Short circuit: %1 A over the limit of %2 A; the source tripped.") },
 			{ "runtime.singular", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The circuit has no unique solution.") },
 			{ "runtime.noConvergence", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The solver did not converge.") },
@@ -432,11 +433,17 @@ namespace CircuitSimulator
 		// The number of live windings picks the plural form.
 		else if (diagnostic.code == QLatin1String("runtime.phaseMissing"))
 			text = tr("Phase loss: only %n winding(s) are live.", nullptr, diagnostic.arguments.value(0).toInt());
-		// cause, amperes, setting: the cause (thermal or magnetic release) picks the text (T-165).
+		// cause, amperes, setting: the cause (thermal or magnetic release, T-165; residual current or a blown fuse, T-171)
+		// picks the text. A residual current comes in milliamperes.
 		else if (diagnostic.code == QLatin1String("runtime.protectionTripped"))
 		{
-			if (diagnostic.arguments.value(0) == QLatin1String("magnetic"))
+			const QString cause = diagnostic.arguments.value(0);
+			if (cause == QLatin1String("magnetic"))
 				text = filled(tr("Tripped by the magnetic release: %2 A at a setting of %3 A."), diagnostic.arguments);
+			else if (cause == QLatin1String("residual"))
+				text = filled(tr("Tripped by the residual current: %2 mA at a rated residual current of %3 mA."), diagnostic.arguments);
+			else if (cause == QLatin1String("blown"))
+				text = filled(tr("Fuse blown: %2 A at a rated current of %3 A."), diagnostic.arguments);
 			else
 				text = filled(tr("Tripped by the thermal release (overload): %2 A at a setting of %3 A."), diagnostic.arguments);
 		}

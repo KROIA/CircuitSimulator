@@ -20,7 +20,7 @@ namespace CircuitSimulator
 		inline const QString kMotor3 = QStringLiteral("Motor3");
 		inline const QString kSelector = QStringLiteral("Selector");	// selector switch 0-I-II (T-164): pole k closed in position k
 		inline const QString kTerminal = QStringLiteral("Terminal");	// terminal, socket outlet (T-164): pins are connection points
-		inline const QString kProtection = QStringLiteral("Protection");	// MCB, motor protection switch (T-165): kind kMcb, kMps
+		inline const QString kProtection = QStringLiteral("Protection");	// MCB, motor protection switch (T-165), fuse, RCD, overload relay (T-171)
 		inline const QString kPort = QStringLiteral("Port");	// block port (01 rule 5): its instances are the block's pins
 		inline const QString kFanOut = QStringLiteral("FanOut");	// generated per bus type (T-079): bus pin and member pins
 
@@ -65,6 +65,12 @@ namespace CircuitSimulator
 		inline const QString kTripClass = QStringLiteral("tripClass");	// kMps: time constant 24 s x class
 		inline const QString kTripRatio = QStringLiteral("tripRatio");	// thermal trip at this multiple of the setting
 		inline const QString kMagneticTrip = QStringLiteral("magneticTrip");	// kMps: magnetic trip at this multiple of Ir
+		// Protection (T-171, D-060 Q1/Q3): kinds kFuse (gG fuse link), kRcd (residual current device), kOverload (thermal
+		// overload relay); the RCD trips at kResidualCurrent (A) held for kTripDelay.
+		inline const QString kFuse = QStringLiteral("fuse");
+		inline const QString kRcd = QStringLiteral("rcd");
+		inline const QString kOverload = QStringLiteral("overload");
+		inline const QString kResidualCurrent = QStringLiteral("residualCurrent");	// kRcd: rated residual current I delta n (A)
 		// Port: the pin's name, direction (kIn, kOut, kBidir), domain (kElectrical, ...) and bus type (empty = none).
 		inline const QString kName = QStringLiteral("name");
 		inline const QString kDirection = QStringLiteral("direction");
@@ -78,7 +84,9 @@ namespace CircuitSimulator
 		inline const QString kElectrical = QStringLiteral("electrical");
 
 		// Actions (02 section 4).
-		inline const QString kReset = QStringLiteral("reset");
+		inline const QString kReset = QStringLiteral("reset");	// also Protection kOverload: resets the relay after a trip
+		inline const QString kReplace = QStringLiteral("replace");	// Protection kFuse: new fuse links for the blown ones (T-171)
+		inline const QString kTest = QStringLiteral("test");	// Protection kRcd: the test button (T-171)
 		inline const QString kSwitch = QStringLiteral("switch");
 		inline const QString kSwitchManual = QStringLiteral("switchManual");
 		// Selector (T-164): select0, select1, select2 select that position on a rising edge; switchManual steps on.
@@ -100,8 +108,10 @@ namespace CircuitSimulator
 		inline const QString kPosition = QStringLiteral("position");	// Selector: 0, 1, 2, ...
 		inline const QString kCurrent = QStringLiteral("current");	// Motor3, Protection: largest line or pole current (A, RMS)
 		inline const QString kThermal = QStringLiteral("thermal");	// Protection: heat, 0..1 of the trip level; also a cause
-		inline const QString kCause = QStringLiteral("cause");	// Protection: kThermal, kMagnetic, or empty when not tripped
+		inline const QString kCause = QStringLiteral("cause");	// Protection: kThermal, kMagnetic, kResidual, kBlown, or empty
 		inline const QString kMagnetic = QStringLiteral("magnetic");
+		inline const QString kResidual = QStringLiteral("residual");	// Protection: residual current (A, RMS; kRcd); also a cause
+		inline const QString kBlown = QStringLiteral("blown");	// Protection: blown fuse links, bit k for pole k + 1 (kFuse); also a cause
 
 		// The one device command for now (02 section 5).
 		inline const QString kActuated = QStringLiteral("actuated");

@@ -1508,8 +1508,9 @@ private:
 		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-new-parts")));
 	}
 
-	// parts-protection.png: a new project with the protective devices of T-165 side by side: MCB 1-pole, 1+N and
-	// 3-pole and the motor protection switch 3-pole.
+	// parts-protection.png: a new project with the protective devices side by side: MCB 1-pole, 1+N and 3-pole and the
+	// motor protection switch 3-pole (T-165); below them the fuse 1-pole, the fuse switch-disconnector 3-pole, the RCDs
+	// 1+N and 3+N and the thermal overload relay (T-171).
 	TEST_FUNCTION(partsProtection)
 	{
 		DOC_SHOT_START;
@@ -1523,6 +1524,11 @@ private:
 			M4TestHelpers::place(session, QStringLiteral("MCB 1+N"), 35, 24),
 			M4TestHelpers::place(session, QStringLiteral("MCB 3-pole"), 46, 24),
 			M4TestHelpers::place(session, QStringLiteral("Motor protection switch 3-pole"), 59, 24),
+			M4TestHelpers::place(session, QStringLiteral("Fuse gG 1-pole"), 26, 34),
+			M4TestHelpers::place(session, QStringLiteral("Fuse switch-disconnector 3-pole"), 33, 34),
+			M4TestHelpers::place(session, QStringLiteral("RCD 2-pole (1+N)"), 47, 34),
+			M4TestHelpers::place(session, QStringLiteral("RCD 4-pole (3+N)"), 61, 34),
+			M4TestHelpers::place(session, QStringLiteral("Thermal overload relay"), 28, 44),
 		};
 		for (const Id id : parts)
 			TEST_ASSERT(id != 0);

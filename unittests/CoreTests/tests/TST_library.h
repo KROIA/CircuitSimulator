@@ -408,7 +408,7 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(52));	// 34 parts and 18 contact variants (T-162, T-164, T-165)
+		TEST_COMPARE(library.definitions().size(), std::size_t(57));	// 39 parts and 18 contact variants (T-162, T-164, T-165, T-171)
 		const QStringList behaviours = { Keys::kSource, Keys::kEarth, Keys::kTransformer, Keys::kContact, Keys::kCoil, Keys::kLoad, Keys::kMotor3, Keys::kPort,
 									 Keys::kSelector, Keys::kTerminal, Keys::kProtection };
 		for (const auto& entry : library.definitions())
@@ -514,6 +514,11 @@ private:
 			{ "mcb1n", "F" },
 			{ "mcb3", "F" },
 			{ "mps3", "Q" },		// a motor protection switch switches power: Q
+			{ "fuse1", "F" },		// T-171
+			{ "fuse3", "F" },
+			{ "rcd2", "F" },
+			{ "rcd4", "F" },
+			{ "olr3", "F" },
 			{ "port_in", "" },		// block ports have no device
 			{ "port_out", "" },
 			{ "port_bidir", "" },
@@ -611,7 +616,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(52));	// 34 parts and 18 contact variants (T-162, T-164, T-165)
+		TEST_COMPARE(library.definitions().size(), std::size_t(57));	// 39 parts and 18 contact variants (T-162, T-164, T-165, T-171)
 		std::string problems;
 		std::size_t rules = 0;
 		for (const auto& [id, part] : library.definitions())
