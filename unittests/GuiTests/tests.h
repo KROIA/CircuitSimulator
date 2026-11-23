@@ -79,3 +79,4 @@
 #include "tests/TST_pushbuttonContactsUi.h"
 #include "tests/TST_newPartsUi.h"
 #include "tests/TST_aboutDialog.h"
+#include "tests/TST_timeControlUi.h"

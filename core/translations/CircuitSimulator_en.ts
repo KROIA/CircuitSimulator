@@ -3333,11 +3333,107 @@
 <context>
     <name>CircuitSimulator::SimulationControls</name>
     <message>
+        <source>e.g. Q1.output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>true, false, a number or a choice text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For numbers: how far the value may be from the given one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tolerance:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As fast as possible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>as fast as possible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Speed %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Simulation speed (real-time factor): %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Until</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Until the time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Until a signal has a value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause When</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause the run on the step where the signal comes to have the value.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Any protection trip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 = %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2 %3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 tripped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On a protection trip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pauses on the step where a protection device or a source&apos;s breaker trips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Uncheck to remove the condition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Condition...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3403,6 +3499,10 @@
     </message>
     <message>
         <source>Edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulation (paused at condition: %1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4310,6 +4410,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Runs at the set speed to time `to`, or until `signal` matches `value`, then pauses. Threaded it returns at once; returns the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Until</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a Pause When condition: a run pauses on the step where `signal` comes to match `value`, or with `protectionTrip` where any protection trips. Kept across runs; returns its index.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause When</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the Pause When condition `index`, or all of them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Pause When</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4455,6 +4579,14 @@
     </message>
     <message>
         <source>Speed Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Pause When conditions (index, text, signal, value, tolerance or protectionTrip) and, while simulating, the one the last run paused at (hit: index, time, signal).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Pause When</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5539,6 +5671,10 @@
     </message>
     <message>
         <source>Highlight Net</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

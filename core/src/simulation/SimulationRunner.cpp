@@ -2,6 +2,7 @@
 // @brief SimulationRunner (03 section 8): one stepping loop, run by the worker thread or by the control calls.
 #include "simulation/SimulationRunner.h"
 #include "simulation/SignalNotation.h"
+#include "model/Keys.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -12,6 +13,71 @@
 
 namespace CircuitSimulator
 {
+	namespace
+	{
+		// The pause conditions of a runner with the values they watched after the last step. Only the thread that runs
+		// the loop evaluates a set; setPauseConditions replaces the whole set.
+		struct PauseSet
+		{
+			std::vector<SimulationRunner::PauseCondition> conditions;
+			std::vector<std::vector<int>> tripSlots;		// protectionTrip: the signalTable indices of the `tripped` signals
+			std::vector<std::vector<bool>> watched;		// per condition: the condition, or each `tripped` signal
+
+			PauseSet(std::vector<SimulationRunner::PauseCondition> list, const Frame& frame)
+				: conditions(std::move(list))
+			{
+				for (const SimulationRunner::PauseCondition& condition : conditions)
+				{
+					std::vector<int> tripped;
+					if (condition.protectionTrip && frame.model)
+						for (std::size_t k = 0; k < frame.model->signalTable.size(); ++k)
+						{
+							const SignalRef& ref = frame.model->signalTable[k];
+							if (ref.kind == SignalRef::Kind::Signal && ref.name == Keys::kTripped)
+								tripped.push_back(int(k));
+						}
+					tripSlots.push_back(std::move(tripped));
+				}
+				for (std::size_t c = 0; c < conditions.size(); ++c)
+					watched.push_back(values(c, frame));
+			}
+
+			std::vector<bool> values(std::size_t c, const Frame& frame) const
+			{
+				const SimulationRunner::PauseCondition& condition = conditions[c];
+				if (!condition.protectionTrip)
+					return { condition.condition && condition.condition(frame) };
+				std::vector<bool> result;
+				for (int slot : tripSlots[c])
+				{
+					const SignalValue* value = std::size_t(slot) < frame.signalValues.size() ? &frame.signalValues[std::size_t(slot)] : nullptr;
+					const bool* on = value ? std::get_if<bool>(value) : nullptr;
+					result.push_back(on && *on);
+				}
+				return result;
+			}
+
+			// Updates the watched values from `frame`; the first condition with a value that turned true is the hit.
+			std::optional<SimulationRunner::PauseHit> check(const Frame& frame)
+			{
+				std::optional<SimulationRunner::PauseHit> hit;
+				for (std::size_t c = 0; c < conditions.size(); ++c)
+				{
+					std::vector<bool> now = values(c, frame);
+					for (std::size_t k = 0; k < now.size() && !hit; ++k)
+						if (now[k] && !watched[c][k])
+						{
+							hit = SimulationRunner::PauseHit{ int(c), frame.time, {} };
+							if (conditions[c].protectionTrip && frame.model)
+								hit->signal = frame.model->signalTable[std::size_t(tripSlots[c][k])];
+						}
+					watched[c] = std::move(now);
+				}
+				return hit;
+			}
+		};
+	}
+
 	struct RunnerState
 	{
 		using Clock = std::chrono::steady_clock;
@@ -52,6 +118,8 @@ namespace CircuitSimulator
 		double reached = 0;
 		std::function<double()> wallClock;	// empty: the steady clock
 		std::vector<Stimulus> pending;
+		std::shared_ptr<PauseSet> pauses;	// null: none
+		std::optional<SimulationRunner::PauseHit> pauseHit;
 		std::shared_ptr<const Frame> frame;
 		SimulationRunner::Listener listener;
 		std::thread worker;
@@ -118,8 +186,9 @@ namespace CircuitSimulator
 			driving = false;
 		}
 
-		// `steps` steps, each taking the stimuli posted so far; the last one publishes a frame.
-		std::shared_ptr<const Frame> runSteps(int steps)
+		// `steps` steps, each taking the stimuli posted so far; the last one publishes a frame. With pause conditions
+		// every step publishes one and they are checked; one that turns true ends the batch there (`hit`).
+		std::shared_ptr<const Frame> runSteps(int steps, PauseSet* pauseSet, std::optional<SimulationRunner::PauseHit>& hit)
 		{
 			CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 			for (int k = 0; k < steps; ++k)
@@ -132,7 +201,14 @@ namespace CircuitSimulator
 				const std::lock_guard<std::mutex> guard(simulationMutex);
 				for (const Stimulus& stimulus : due)
 					simulation.post(stimulus);
-				if (k + 1 < steps)
+				if (pauseSet)
+				{
+					simulation.advance(dt);
+					hit = pauseSet->check(*simulation.frame());
+					if (hit)
+						return simulation.frame();
+				}
+				else if (k + 1 < steps)
 					simulation.step();
 				else
 					simulation.advance(dt);
@@ -187,16 +263,24 @@ namespace CircuitSimulator
 					measureSpeed(now);
 				const SimulationRunner::Condition check = single ? SimulationRunner::Condition() : condition;
 				const double until = single ? std::numeric_limits<double>::infinity() : untilTime;
+				const std::shared_ptr<PauseSet> pauseSet = pauses && !pauses->conditions.empty() ? pauses : nullptr;
 				busy = true;
 				lock.unlock();
 
-				const std::shared_ptr<const Frame> published = runSteps(steps);
+				std::optional<SimulationRunner::PauseHit> hit;
+				const std::shared_ptr<const Frame> published = runSteps(steps, pauseSet.get(), hit);
 				const bool reached = published->time >= until - dt / 2 || (check && check(*published));
 
 				lock.lock();
 				frame = published;
-				if (reached)
+				const bool paused = hit && pauseSet == pauses;	// not when the conditions were replaced meanwhile
+				if (reached || paused)
 					stopRun();
+				if (paused)
+				{
+					pauseHit = hit;
+					singleSteps = 0;
+				}
 				const SimulationRunner::Listener notify = listener;
 				lock.unlock();
 				if (notify)
@@ -258,21 +342,27 @@ namespace CircuitSimulator
 		s.control([&s] {
 			s.stopRun();
 			s.running = true;
+			s.pauseHit.reset();
 		});
 	}
 
 	void SimulationRunner::pause()
 	{
 		RunnerState& s = *m_state;
-		s.control([&s] { s.stopRun(); });
+		s.control([&s] {
+			s.stopRun();
+			s.pauseHit.reset();
+		});
 	}
 
 	void SimulationRunner::singleStep()
 	{
 		RunnerState& s = *m_state;
 		s.control([&s] {
-			if (!s.running)
-				++s.singleSteps;
+			if (s.running)
+				return;
+			++s.singleSteps;
+			s.pauseHit.reset();
 		});
 	}
 
@@ -318,7 +408,21 @@ namespace CircuitSimulator
 			s.running = true;
 			s.untilTime = time;
 			s.condition = std::move(condition);
+			s.pauseHit.reset();
 		});
+	}
+
+	void SimulationRunner::setPauseConditions(std::vector<PauseCondition> conditions)
+	{
+		const std::lock_guard<std::mutex> guard(m_state->mutex);
+		m_state->pauses = conditions.empty() ? nullptr : std::make_shared<PauseSet>(std::move(conditions), *m_state->frame);
+		m_state->pauseHit.reset();
+	}
+
+	std::optional<SimulationRunner::PauseHit> SimulationRunner::pauseHit() const
+	{
+		const std::lock_guard<std::mutex> guard(m_state->mutex);
+		return m_state->pauseHit;
 	}
 
 	bool SimulationRunner::wait(double seconds) const

@@ -18,7 +18,8 @@ namespace CircuitSimulator
 	//                       (showMessage, a hovered button's status tip) shows, also one shown before the window (I-027)
 	//   statusBar.position  the cursor in grid units, "x, y" (SheetView::cursorGridPositionChanged)
 	//   statusBar.zoom      "150 %" (SheetView::zoomChanged)
-	//   statusBar.mode      Edit / Simulation / Simulation (paused)
+	//   statusBar.mode      Edit / Simulation / Simulation (paused) / Simulation (paused at condition: Q1.output = true)
+	//                       (T-182: the Pause When condition the run paused at; follows every frame)
 	//   statusBar.time      while simulating: the simulation time, and while a run goes on the speed reached
 	//   statusBar.short     shown while a short circuit is active (a frame has over-current wire segments)
 	//   statusBar.warning   while simulating and a runtime warning is active (I-006, the web app's status line):
@@ -54,6 +55,7 @@ namespace CircuitSimulator
 
 	private:
 		void updateMode();
+		void updateModeText();
 		void showFrame(const std::shared_ptr<const Frame>& frame);
 		void setShortCircuit(bool active);
 		void showWarnings(const Frame* frame);

@@ -3333,12 +3333,108 @@
 <context>
     <name>CircuitSimulator::SimulationControls</name>
     <message>
+        <source>e.g. Q1.output</source>
+        <translation>z. B. Q1.output</translation>
+    </message>
+    <message>
+        <source>Signal:</source>
+        <translation>Signal:</translation>
+    </message>
+    <message>
+        <source>true, false, a number or a choice text</source>
+        <translation>true, false, eine Zahl oder ein Auswahltext</translation>
+    </message>
+    <message>
+        <source>Value:</source>
+        <translation>Wert:</translation>
+    </message>
+    <message>
+        <source>For numbers: how far the value may be from the given one</source>
+        <translation>Bei Zahlen: wie weit der Wert vom angegebenen abweichen darf</translation>
+    </message>
+    <message>
+        <source>Tolerance:</source>
+        <translation>Toleranz:</translation>
+    </message>
+    <message>
+        <source>As fast as possible</source>
+        <translation>So schnell wie möglich</translation>
+    </message>
+    <message>
+        <source>as fast as possible</source>
+        <translation>so schnell wie möglich</translation>
+    </message>
+    <message>
         <source>Speed %1</source>
         <translation>Geschwindigkeit %1</translation>
     </message>
     <message>
         <source>Simulation speed (real-time factor): %1</source>
         <translation>Simulationsgeschwindigkeit (Echtzeitfaktor): %1</translation>
+    </message>
+    <message>
+        <source>Run Until</source>
+        <translation>Ausführen bis</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Ausführen</translation>
+    </message>
+    <message>
+        <source>Until the time</source>
+        <translation>Bis zur Zeit</translation>
+    </message>
+    <message>
+        <source>Time:</source>
+        <translation>Zeit:</translation>
+    </message>
+    <message>
+        <source>Until a signal has a value</source>
+        <translation>Bis ein Signal einen Wert hat</translation>
+    </message>
+    <message>
+        <source>Pause When</source>
+        <translation>Anhalten bei</translation>
+    </message>
+    <message>
+        <source>Pause the run on the step where the signal comes to have the value.</source>
+        <translation>Hält die Simulation in dem Schritt an, in dem das Signal den Wert annimmt.</translation>
+    </message>
+    <message>
+        <source>Any protection trip</source>
+        <translation>Jede Schutzauslösung</translation>
+    </message>
+    <message>
+        <source>%1 = %2</source>
+        <translation>%1 = %2</translation>
+    </message>
+    <message>
+        <source>%1 (%2 %3)</source>
+        <translation>%1 (%2 %3)</translation>
+    </message>
+    <message>
+        <source>%1 tripped</source>
+        <translation>%1 ausgelöst</translation>
+    </message>
+    <message>
+        <source>On a protection trip</source>
+        <translation>Bei Schutzauslösung</translation>
+    </message>
+    <message>
+        <source>Pauses on the step where a protection device or a source&apos;s breaker trips</source>
+        <translation>Hält in dem Schritt an, in dem eine Schutzeinrichtung oder der Schutzschalter einer Quelle auslöst</translation>
+    </message>
+    <message>
+        <source>Uncheck to remove the condition</source>
+        <translation>Abhaken, um die Bedingung zu entfernen</translation>
+    </message>
+    <message>
+        <source>Add Condition...</source>
+        <translation>Bedingung hinzufügen...</translation>
+    </message>
+    <message>
+        <source>Clear All</source>
+        <translation>Alle entfernen</translation>
     </message>
     <message>
         <source>Save Recording</source>
@@ -3404,6 +3500,10 @@
     <message>
         <source>Edit</source>
         <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <source>Simulation (paused at condition: %1)</source>
+        <translation>Simulation (pausiert bei Bedingung: %1)</translation>
     </message>
     <message>
         <source>Simulation (paused)</source>
@@ -4310,6 +4410,30 @@
         <translation>Prüft den aktuellen Block oder das ganze Projekt: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
     </message>
     <message>
+        <source>Runs at the set speed to time `to`, or until `signal` matches `value`, then pauses. Threaded it returns at once; returns the time.</source>
+        <translation>Läuft mit der eingestellten Geschwindigkeit bis zur Zeit `to` oder bis `signal` den Wert `value` hat und pausiert dann. Im Thread kehrt der Befehl sofort zurück; liefert die Zeit.</translation>
+    </message>
+    <message>
+        <source>Run Until</source>
+        <translation>Ausführen bis</translation>
+    </message>
+    <message>
+        <source>Adds a Pause When condition: a run pauses on the step where `signal` comes to match `value`, or with `protectionTrip` where any protection trips. Kept across runs; returns its index.</source>
+        <translation>Fügt eine Anhalten-bei-Bedingung hinzu: Die Simulation pausiert in dem Schritt, in dem `signal` den Wert `value` annimmt, oder mit `protectionTrip` dort, wo eine Schutzeinrichtung auslöst. Bleibt über Simulationsläufe erhalten; liefert ihren Index.</translation>
+    </message>
+    <message>
+        <source>Pause When</source>
+        <translation>Anhalten bei</translation>
+    </message>
+    <message>
+        <source>Removes the Pause When condition `index`, or all of them.</source>
+        <translation>Entfernt die Anhalten-bei-Bedingung `index` oder alle.</translation>
+    </message>
+    <message>
+        <source>Clear Pause When</source>
+        <translation>Anhalten-bei-Bedingungen entfernen</translation>
+    </message>
+    <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
         <translation>ID des Projekts, das ältere Format, aus dem es geöffnet wurde (0 = aktuell), Eigenschaften und Einstellungen.</translation>
     </message>
@@ -4456,6 +4580,14 @@
     <message>
         <source>Speed Status</source>
         <translation>Geschwindigkeitsstatus</translation>
+    </message>
+    <message>
+        <source>The Pause When conditions (index, text, signal, value, tolerance or protectionTrip) and, while simulating, the one the last run paused at (hit: index, time, signal).</source>
+        <translation>Die Anhalten-bei-Bedingungen (index, text, signal, value, tolerance oder protectionTrip) und während der Simulation die, bei der der letzte Lauf pausiert hat (hit: index, time, signal).</translation>
+    </message>
+    <message>
+        <source>List Pause When</source>
+        <translation>Anhalten-bei-Bedingungen auflisten</translation>
     </message>
     <message>
         <source>The value of a signal in the latest frame.</source>
@@ -5540,6 +5672,10 @@
     <message>
         <source>Highlight Net</source>
         <translation>Netz hervorheben</translation>
+    </message>
+    <message>
+        <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>
+        <translation>Läuft mit der eingestellten Geschwindigkeit bis zu einer Zeit oder bis ein Signal einen Wert hat und pausiert dann.</translation>
     </message>
 </context>
 <context>

@@ -1,9 +1,11 @@
 // @file SimulationRunner.h
 // @brief The runner that owns a Simulation (03-simulation-engine, section 8): start, pause, single step, speed, run
-// until a time or a signal condition, on a worker thread or on the caller's thread with the same interface.
+// until a time or a signal condition, persistent pause conditions, on a worker thread or on the caller's thread with
+// the same interface.
 #pragma once
 
 #include "simulation/Runtime.h"
+#include "simulation/SignalNotation.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -55,6 +57,26 @@ namespace CircuitSimulator
 		// Runs, paced by the speed, until simulated `time` is reached or `condition` holds for a frame (checked
 		// after every step while set), then pauses.
 		void runUntil(double time, Condition condition = {});
+		// A persistent pause condition (Pause When, D7; T-182). While set it is checked after every step, single steps
+		// included, and a run pauses on the step where it turns true: one that already holds when it is set, or still
+		// holds after the pause, pauses again only after it turned false and true again.
+		struct PauseCondition
+		{
+			Condition condition;			// holds for a frame (signalCondition); unused with protectionTrip
+			bool protectionTrip = false;	// instead: any part signal named `tripped` turns true (a source's breaker,
+											// a protection device)
+		};
+		// Why the last run paused at a pause condition.
+		struct PauseHit
+		{
+			int condition = -1;	// index into the conditions of setPauseConditions
+			double time = 0;	// of the frame it paused at
+			SignalRef signal;	// protectionTrip: the `tripped` signal that turned true
+		};
+		// Replaces the pause conditions; their state starts from the latest frame. Thread-safe, also while running.
+		void setPauseConditions(std::vector<PauseCondition> conditions);
+		// The condition that paused the run last; cleared by start, runUntil, singleStep, pause and setPauseConditions.
+		std::optional<PauseHit> pauseHit() const;
 		// True when the runner is paused and idle; waits up to `seconds` for it. Always true unthreaded.
 		bool wait(double seconds) const;
 

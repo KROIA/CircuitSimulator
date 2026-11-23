@@ -997,9 +997,11 @@ namespace CircuitSimulator
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
 		RibbonButtonGroup* run = new RibbonButtonGroup(tr("Run"), m_simulationTab);
-		addButtons(run, { "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed" });
-		if (QToolButton* speed = m_ribbon->findChild<QToolButton*>(QStringLiteral("ribbon.sim.speed")))
-			speed->setPopupMode(QToolButton::InstantPopup);
+		addButtons(run, { "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "dialog.runUntil", "sim.pauseWhen" });	// T-182
+		// Looked up in the group: the tabs are not children of m_ribbon yet, so the speed button kept the split mode before.
+		for (const char* menu : { "ribbon.sim.speed", "ribbon.sim.pauseWhen" })
+			if (QToolButton* button = run->findChild<QToolButton*>(QString::fromLatin1(menu)))
+				button->setPopupMode(QToolButton::InstantPopup);
 		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording" });
 		addButtons(new RibbonButtonGroup(tr("Check"), m_simulationTab), { "erc.run" });
 		// The same overlay switches as in the View tab; the object names keep the tab apart.

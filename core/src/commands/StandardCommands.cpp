@@ -37,6 +37,7 @@
 #include <QStringList>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace CircuitSimulator
 {
@@ -294,6 +295,7 @@ namespace CircuitSimulator
 			context.runner.reset();
 			context.simulationRoot = QUuid();
 			context.findings.clear();
+			context.pauseWhen.clear();
 			context.selection.clear();
 			context.project = std::move(project);
 			context.path = path;
@@ -926,6 +928,38 @@ namespace CircuitSimulator
 						 });
 		}
 
+		// The Pause When list (T-182) as runner conditions: a signal that names nothing in the simulated block never holds.
+		void applyPauseWhen(CommandContext& context)
+		{
+			if (!context.runner)
+				return;
+			std::vector<SimulationRunner::PauseCondition> conditions;
+			for (const PauseWhen& entry : context.pauseWhen)
+			{
+				SimulationRunner::PauseCondition condition;
+				condition.protectionTrip = entry.protectionTrip;
+				if (!entry.protectionTrip)
+				{
+					condition.condition = signalCondition(context.project, context.simulationRoot, entry.signal, entry.value, entry.tolerance);
+					if (!condition.condition)
+						condition.condition = [](const Frame&) { return false; };
+				}
+				conditions.push_back(std::move(condition));
+			}
+			context.runner->setPauseConditions(std::move(conditions));
+		}
+
+		// "Q1.output = true", "M1.speed = 0.5 +- 0.01" (with the plus-minus sign), "protection trip".
+		QString pauseWhenText(const PauseWhen& entry)
+		{
+			if (entry.protectionTrip)
+				return QStringLiteral("protection trip");
+			QString text = entry.signal + QStringLiteral(" = ") + valueText(entry.value);
+			if (entry.tolerance > 0)
+				text += QStringLiteral(" ") + QChar(0x00B1) + QStringLiteral(" ") + QString::number(entry.tolerance);
+			return text;
+		}
+
 		void addSimulationCommands(CommandRegistry& registry)
 		{
 			registry.add({ QStringLiteral("erc.run"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Checks the current block, or the whole project: ERC findings and compile errors, one line each.")),
@@ -973,6 +1007,7 @@ namespace CircuitSimulator
 							 context.runner = std::make_unique<SimulationRunner>(compiled.model, threaded, stepMs / 1000.0);
 							 context.simulationRoot = root;
 							 context.findings = std::move(compiled.diagnostics);
+							 applyPauseWhen(context);
 							 if (threaded)
 							 {
 								 context.runner->setSpeed(args.value(QStringLiteral("speed"), 1.0).toDouble());
@@ -1034,7 +1069,7 @@ namespace CircuitSimulator
 			registry.add({ QStringLiteral("sim.pause"),
 						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Pauses the simulation (default), or with `paused` false runs it on at its speed; returns the time.")),
 						   { { QStringLiteral("paused"), Type::Bool, false, QStringLiteral("default true; false runs on (threaded only)") } },
-						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Pause")), {}, iconOf("sim.pause") },
+						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Pause")), QKeySequence(Qt::CTRL | Qt::Key_Space), iconOf("sim.pause") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 SimulationRunner& runner = *context.runner;
 							 if (args.value(QStringLiteral("paused"), true).toBool())
@@ -1052,7 +1087,7 @@ namespace CircuitSimulator
 
 			registry.add({ QStringLiteral("sim.step"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "While paused: `count` single steps, each publishing a frame; returns the time.")),
 						   { { QStringLiteral("count"), Type::Number, false, QStringLiteral("whole steps, default 1") } },
-						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Single Step")), {}, iconOf("sim.step") },
+						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Single Step")), QKeySequence(Qt::Key_F10), iconOf("sim.step") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 SimulationRunner& runner = *context.runner;
 							 const double count = args.value(QStringLiteral("count"), 1.0).toDouble();
@@ -1143,6 +1178,85 @@ namespace CircuitSimulator
 							 stimulus.kind = kind == QLatin1String("set") ? Stimulus::Kind::SetInput : Stimulus::Kind::ToggleInput;
 							 stimulus.value = args.value(QStringLiteral("value"), false).toBool();
 							 context.runner->post(stimulus);
+							 return success();
+						 });
+
+			// T-182: run until a time or a signal condition at the set speed (Run Until), and the Pause When list.
+			registry.add({ QStringLiteral("sim.runUntil"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Runs at the set speed to time `to`, or until `signal` matches `value`, then pauses. Threaded it returns at once; returns the time.")),
+						   { { QStringLiteral("to"), Type::Number, false, QStringLiteral("absolute time in s") },
+							 { QStringLiteral("signal"), Type::Text, false, QStringLiteral("notation: stop when it matches `value`") },
+							 { QStringLiteral("value"), Type::Value, false, {} }, { QStringLiteral("tolerance"), Type::Number, false, QStringLiteral("default 0") } },
+						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Run Until")), {}, {} },
+						 {}, [](CommandContext& context, const Args& args) {
+							 if (!args.contains(QStringLiteral("to")) && !args.contains(QStringLiteral("signal")))
+								 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.runUntil"), QStringLiteral("to") });
+							 const double target = args.value(QStringLiteral("to"), std::numeric_limits<double>::infinity()).toDouble();
+							 if (std::isnan(target))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.runUntil"), QStringLiteral("to") });
+							 SimulationRunner::Condition condition;
+							 if (args.contains(QStringLiteral("signal")))
+							 {
+								 if (!args.contains(QStringLiteral("value")))
+									 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.runUntil"), QStringLiteral("value") });
+								 std::vector<Diagnostic> problems;
+								 condition = signalCondition(context.project, context.simulationRoot, args.value(QStringLiteral("signal")).toString().trimmed(),
+															 *toSignalValue(args.value(QStringLiteral("value"))), args.value(QStringLiteral("tolerance"), 0.0).toDouble(), &problems);
+								 if (!condition)
+									 return failure(std::move(problems));
+							 }
+							 context.runner->runUntil(target, condition);
+							 return success(context.runner->frame()->time);
+						 });
+
+			registry.add({ QStringLiteral("sim.pauseWhen"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a Pause When condition: a run pauses on the step where `signal` comes to match `value`, or with `protectionTrip` where any protection trips. Kept across runs; returns its index.")),
+						   { { QStringLiteral("signal"), Type::Text, false, QStringLiteral("notation, e.g. Q1.output") },
+							 { QStringLiteral("value"), Type::Value, false, {} }, { QStringLiteral("tolerance"), Type::Number, false, QStringLiteral("default 0") },
+							 { QStringLiteral("protectionTrip"), Type::Bool, false, QStringLiteral("true: any `tripped` signal turning true, instead of a signal") } },
+						   kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Pause When")), {}, iconOf("sim.pauseWhen") },
+						 [](const CommandContext& context) { return !context.project.root.isNull(); },
+						 [](CommandContext& context, const Args& args) {
+							 PauseWhen entry;
+							 entry.protectionTrip = args.value(QStringLiteral("protectionTrip"), false).toBool();
+							 if (!entry.protectionTrip)
+							 {
+								 if (!args.contains(QStringLiteral("signal")))
+									 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.pauseWhen"), QStringLiteral("signal") });
+								 if (!args.contains(QStringLiteral("value")))
+									 return failure(QStringLiteral("command.missingArgument"), { QStringLiteral("sim.pauseWhen"), QStringLiteral("value") });
+								 entry.signal = args.value(QStringLiteral("signal")).toString().trimmed();
+								 entry.value = *toSignalValue(args.value(QStringLiteral("value")));
+								 entry.tolerance = args.value(QStringLiteral("tolerance"), 0.0).toDouble();
+								 if (!(entry.tolerance >= 0) || !std::isfinite(entry.tolerance))
+									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.pauseWhen"), QStringLiteral("tolerance") });
+								 const SignalLookup lookup = signalFromText(context.project, context.simulating() ? context.simulationRoot : context.project.root, entry.signal);
+								 if (!lookup.ok())
+									 return failure(lookup.diagnostics);
+							 }
+							 const auto known = std::find(context.pauseWhen.begin(), context.pauseWhen.end(), entry);
+							 if (known != context.pauseWhen.end())
+								 return success(int(known - context.pauseWhen.begin()));
+							 context.pauseWhen.push_back(entry);
+							 applyPauseWhen(context);
+							 return success(int(context.pauseWhen.size()) - 1);
+						 });
+
+			registry.add({ QStringLiteral("sim.clearPauseWhen"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Removes the Pause When condition `index`, or all of them.")),
+						   { { QStringLiteral("index"), Type::Number, false, QStringLiteral("as listed by query.pauseWhen; default: all") } },
+						   kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Clear Pause When")), {}, {} },
+						 {}, [](CommandContext& context, const Args& args) {
+							 if (args.contains(QStringLiteral("index")))
+							 {
+								 const double index = args.value(QStringLiteral("index")).toDouble();
+								 if (index < 0 || index != std::floor(index) || index >= double(context.pauseWhen.size()))
+									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.clearPauseWhen"), QStringLiteral("index") });
+								 context.pauseWhen.erase(context.pauseWhen.begin() + std::ptrdiff_t(index));
+							 }
+							 else
+								 context.pauseWhen.clear();
+							 applyPauseWhen(context);
 							 return success();
 						 });
 		}
@@ -1247,6 +1361,36 @@ namespace CircuitSimulator
 							 return success(QVariantMap{ { QStringLiteral("speed"), runner.speed() },
 														 { QStringLiteral("reached"), runner.speedReached() },
 														 { QStringLiteral("running"), runner.running() } });
+						 });
+
+			registry.add({ QStringLiteral("query.pauseWhen"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "The Pause When conditions (index, text, signal, value, tolerance or protectionTrip) and, while simulating, the one the last run paused at (hit: index, time, signal).")), {},
+						   query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "List Pause When")), {}, {} },
+						 {}, [](CommandContext& context, const Args&) {
+							 QVariantList conditions;
+							 for (std::size_t k = 0; k < context.pauseWhen.size(); ++k)
+							 {
+								 const PauseWhen& entry = context.pauseWhen[k];
+								 QVariantMap item{ { QStringLiteral("index"), int(k) }, { QStringLiteral("text"), pauseWhenText(entry) },
+												   { QStringLiteral("protectionTrip"), entry.protectionTrip } };
+								 if (!entry.protectionTrip)
+								 {
+									 item.insert(QStringLiteral("signal"), entry.signal);
+									 item.insert(QStringLiteral("value"), toVariant(entry.value));
+									 item.insert(QStringLiteral("tolerance"), entry.tolerance);
+								 }
+								 conditions.append(item);
+							 }
+							 QVariantMap result{ { QStringLiteral("conditions"), conditions } };
+							 const std::optional<SimulationRunner::PauseHit> hit = context.runner ? context.runner->pauseHit() : std::nullopt;
+							 if (hit)
+							 {
+								 QVariantMap at{ { QStringLiteral("index"), hit->condition }, { QStringLiteral("time"), hit->time } };
+								 if (!hit->signal.name.isEmpty())
+									 at.insert(QStringLiteral("signal"), signalToText(context.project, context.simulationRoot, hit->signal));
+								 result.insert(QStringLiteral("hit"), at);
+							 }
+							 return success(result);
 						 });
 
 			registry.add({ QStringLiteral("query.signal"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "The value of a signal in the latest frame.")),
