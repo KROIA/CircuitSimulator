@@ -1173,6 +1173,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Motor overload: %1 A at a rated current of %2 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Short circuit: %1 A over the limit of %2 A; the source tripped.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1664,6 +1668,14 @@
         </translation>
     </message>
     <message>
+        <source>Tripped by the magnetic release: %2 A at a setting of %3 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tripped by the thermal release (overload): %2 A at a setting of %3 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Parameter %2: the formula %3 divides by zero.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1912,6 +1924,10 @@
     </message>
     <message>
         <source>Terminals and sockets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Protection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

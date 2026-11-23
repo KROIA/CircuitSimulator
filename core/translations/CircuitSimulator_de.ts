@@ -1173,6 +1173,10 @@
         <translation>Überspannung: %1 V bei einer Bemessungsspannung von %2 V.</translation>
     </message>
     <message>
+        <source>Motor overload: %1 A at a rated current of %2 A.</source>
+        <translation>Motorüberlast: %1 A bei einem Bemessungsstrom von %2 A.</translation>
+    </message>
+    <message>
         <source>Short circuit: %1 A over the limit of %2 A; the source tripped.</source>
         <translation>Kurzschluss: %1 A über dem Grenzwert von %2 A; die Quelle hat ausgelöst.</translation>
     </message>
@@ -1664,6 +1668,14 @@
         </translation>
     </message>
     <message>
+        <source>Tripped by the magnetic release: %2 A at a setting of %3 A.</source>
+        <translation>Vom magnetischen Auslöser ausgelöst: %2 A bei einer Einstellung von %3 A.</translation>
+    </message>
+    <message>
+        <source>Tripped by the thermal release (overload): %2 A at a setting of %3 A.</source>
+        <translation>Vom thermischen Auslöser ausgelöst (Überlast): %2 A bei einer Einstellung von %3 A.</translation>
+    </message>
+    <message>
         <source>Parameter %2: the formula %3 divides by zero.</source>
         <translation>Parameter %2: die Formel %3 teilt durch null.</translation>
     </message>
@@ -1913,6 +1925,10 @@
     <message>
         <source>Terminals and sockets</source>
         <translation>Klemmen und Steckdosen</translation>
+    </message>
+    <message>
+        <source>Protection</source>
+        <translation>Schutzgeräte</translation>
     </message>
     <message>
         <source>Blocks</source>

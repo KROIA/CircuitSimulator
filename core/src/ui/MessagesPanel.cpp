@@ -48,6 +48,7 @@ namespace CircuitSimulator
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Unknown definition kind \"%1\": the part is kept, but this version cannot simulate it.") },
 			{ "compile.recursiveDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The block %1 contains itself.") },
 			{ "runtime.overvoltage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Overvoltage: %1 V at a rating of %2 V.") },
+			{ "runtime.motorOverload", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Motor overload: %1 A at a rated current of %2 A.") },
 			{ "runtime.shortCircuit", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Short circuit: %1 A over the limit of %2 A; the source tripped.") },
 			{ "runtime.singular", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The circuit has no unique solution.") },
 			{ "runtime.noConvergence", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The solver did not converge.") },
@@ -430,6 +431,14 @@ namespace CircuitSimulator
 		// The number of live windings picks the plural form.
 		else if (diagnostic.code == QLatin1String("runtime.phaseMissing"))
 			text = tr("Phase loss: only %n winding(s) are live.", nullptr, diagnostic.arguments.value(0).toInt());
+		// cause, amperes, setting: the cause (thermal or magnetic release) picks the text (T-165).
+		else if (diagnostic.code == QLatin1String("runtime.protectionTripped"))
+		{
+			if (diagnostic.arguments.value(0) == QLatin1String("magnetic"))
+				text = filled(tr("Tripped by the magnetic release: %2 A at a setting of %3 A."), diagnostic.arguments);
+			else
+				text = filled(tr("Tripped by the thermal release (overload): %2 A at a setting of %3 A."), diagnostic.arguments);
+		}
 		// where, key, entry, position, reason, token: the reason picks the text (T-072).
 		else if (diagnostic.code == QLatin1String("compile.formulaError"))
 		{
@@ -670,7 +679,7 @@ namespace CircuitSimulator
 
 	bool MessagesPanel::hasMessage(const QString& code)
 	{
-		static const char* const special[] = { "command.failed", "runtime.phaseMissing", "compile.formulaError", "edit.deviceSplit", "edit.busTypeInUse",
+		static const char* const special[] = { "command.failed", "runtime.phaseMissing", "runtime.protectionTripped", "compile.formulaError", "edit.deviceSplit", "edit.busTypeInUse",
 											   "edit.definitionInUse" };
 		return std::any_of(std::begin(special), std::end(special), [&code](const char* known) { return code == QLatin1String(known); })
 			|| std::any_of(std::begin(kMessages), std::end(kMessages), [&code](const MessageEntry& entry) { return code == QLatin1String(entry.code); });

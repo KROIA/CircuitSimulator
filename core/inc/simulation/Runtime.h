@@ -116,9 +116,12 @@ namespace CircuitSimulator
 	//   conditions (raised and cleared):
 	//     runtime.overvoltage     volts, rated volts         warning, at the load or coil
 	//     runtime.phaseMissing    live windings              warning, at the three-phase motor
+	//     runtime.motorOverload   amperes, rated amperes     warning, at the three-phase motor (above 1.05 x rated current)
 	//   events (stay in the log):
 	//     runtime.shortCircuit    amperes, limit amperes     error, at the source or transformer, then the over-current wires and contacts
 	//                                                        (a source looped by ideal connections draws voltage / faultResistance)
+	//     runtime.protectionTripped cause, amperes, setting  warning, at the MCB or motor protection switch (cause thermal
+	//                                                        or magnetic; amperes = largest pole current of the trip step)
 	//     runtime.singular        -                          error, at the elements of the failing equation
 	//     runtime.noConvergence   -                          error, at the element that moved most
 	class CIRCUIT_SIMULATOR_API Simulation

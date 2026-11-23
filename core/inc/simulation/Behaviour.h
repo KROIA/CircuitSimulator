@@ -79,6 +79,8 @@ namespace CircuitSimulator
 		// Runtime condition of this part: raised once, logged, active until cleared (03 section 7).
 		void raise(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
 		void clear(const QString& code);
+		// Runtime event of this part: logged once, never active (e.g. a protective device's trip).
+		void report(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
 		// Short-circuit event (D3): an error naming this part plus the wires and contacts that carry more than
 		// `limit`; those wire segments stay marked in the frames until clearShortCircuit().
 		void reportShortCircuit(double current, double limit);

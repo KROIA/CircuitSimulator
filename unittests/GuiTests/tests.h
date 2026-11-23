@@ -80,3 +80,4 @@
 #include "tests/TST_newPartsUi.h"
 #include "tests/TST_aboutDialog.h"
 #include "tests/TST_timeControlUi.h"
+#include "tests/TST_protectionUi.h"

@@ -150,7 +150,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(48));	// 30 parts and 18 contact variants (T-162, T-164)
+		TEST_COMPARE(library.definitions().size(), std::size_t(52));	// 34 parts and 18 contact variants (T-162, T-164, T-165)
 		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
 		const std::map<QString, std::vector<const char*>> categories = {
 			{ "sources", { "grid3", "grid1", "supply", "earth" } },
@@ -161,6 +161,7 @@ private:
 			{ "contactorsTimers", { "coil", "no", "nc", "main3", "ton", "tof" } },
 			{ "loads", { "lamp", "motor", "motor3", "motor3yd", "horn" } },
 			{ "terminals", { "terminal", "socket" } },
+			{ "protection", { "mcb1", "mcb1n", "mcb3", "mps3" } },
 			{ "blocks", { "port_in", "port_out", "port_bidir" } },
 		};
 		std::string problems;
@@ -199,7 +200,7 @@ private:
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
 			}
 		}
-		TEST_COMPARE(parts, std::size_t(48));
+		TEST_COMPARE(parts, std::size_t(52));
 		// The category names of T-161 (D-058).
 		TEST_COMPARE(localized(library.definition(stableId("pb_no"))->categoryName, "en"), QString("Switches and pushbuttons"));
 		TEST_COMPARE(localized(library.definition(stableId("coil"))->categoryName, "de"), QString("Schütze und Relais"));
@@ -260,7 +261,9 @@ private:
 		TEST_ASSERT(!missing.ok && !missing.diagnostics.empty() && missing.diagnostics.front().code == "file.readFailed");
 	}
 
-	// The examples embed copies of library parts (they were synced with file.updateDefinitions): each copy equals the library's.
+	// The examples embed copies of library parts (they were synced with file.updateDefinitions): each copy equals the library's,
+	// except a part the library has at a newer revision since (motor3yd with rated data, T-165), which
+	// file.updateDefinitions replaces.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
@@ -268,26 +271,36 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
+		const Project embedded = asInExamples(library);
 		CommandRegistry registry;
 		addStandardCommands(registry);
 		for (const QString& path : { kLatchPath, kStarDeltaPath })
 		{
 			const Project example = loadOrEmpty(path);
 			std::size_t parts = 0;
+			QStringList newer;
 			for (const auto& [id, definition] : example.definitions())
 			{
 				if (definition.kind() != Definition::Kind::Part)
 					continue;
 				++parts;
-				const Definition* original = library.definition(id);
+				const Definition* original = embedded.definition(id);
 				TEST_ASSERT_M(original && *original == definition, path.toStdString() + ": part " + id.toString().toStdString());
+				if (library.definition(id) && library.definition(id)->revision > definition.revision)
+					newer << id.toString(QUuid::WithoutBraces);
 			}
+			TEST_COMPARE(newer.size(), qsizetype(path == kStarDeltaPath ? 1 : 0));
 			TEST_ASSERT(parts > 0);
 
 			CommandContext context;
 			TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", path } }).ok);
 			const CommandResult update = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", kLibraryPath } });
-			TEST_ASSERT_M(update.ok && update.data.toStringList().isEmpty(), path.toStdString() + " not synced: " + update.data.toStringList().join(' ').toStdString());
+			QStringList replaced = update.data.toStringList();
+			for (QString& id : replaced)
+				id = QUuid::fromString(id).toString(QUuid::WithoutBraces);
+			replaced.sort();
+			newer.sort();
+			TEST_ASSERT_M(update.ok && replaced == newer, path.toStdString() + " not synced: " + replaced.join(' ').toStdString());
 		}
 	}
 };

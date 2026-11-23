@@ -184,7 +184,7 @@ private:
 			const bool contactsRow = definition.drives == QLatin1String("switchManual") && name.rfind("Main switch", 0) != 0;
 			TEST_ASSERT_M((form(panel).findChild<QSpinBox*>(QStringLiteral("properties.contacts")) != nullptr) == contactsRow, name);
 		}
-		TEST_COMPARE(parts, 48);	// 30 parts and the 18 contact variants of T-162 and T-164
+		TEST_COMPARE(parts, 52);	// 34 parts and the 18 contact variants of T-162 and T-164 (T-165: protective devices)
 
 		const Definition* supply = partNamed(library, QStringLiteral("DC supply"));
 		const Definition* coil = partNamed(library, QStringLiteral("Contactor / relay coil"));

@@ -20,6 +20,7 @@ namespace CircuitSimulator
 		inline const QString kMotor3 = QStringLiteral("Motor3");
 		inline const QString kSelector = QStringLiteral("Selector");	// selector switch 0-I-II (T-164): pole k closed in position k
 		inline const QString kTerminal = QStringLiteral("Terminal");	// terminal, socket outlet (T-164): pins are connection points
+		inline const QString kProtection = QStringLiteral("Protection");	// MCB, motor protection switch (T-165): kind kMcb, kMps
 		inline const QString kPort = QStringLiteral("Port");	// block port (01 rule 5): its instances are the block's pins
 		inline const QString kFanOut = QStringLiteral("FanOut");	// generated per bus type (T-079): bus pin and member pins
 
@@ -46,7 +47,24 @@ namespace CircuitSimulator
 		inline const QString kDropOutThreshold = QStringLiteral("dropOutThreshold");
 		inline const QString kPullInDelay = QStringLiteral("pullInDelay");
 		inline const QString kDropOutDelay = QStringLiteral("dropOutDelay");
-		inline const QString kWindingResistance = QStringLiteral("windingResistance");
+		inline const QString kWindingResistance = QStringLiteral("windingResistance");	// Motor3 without rated data (before T-165)
+		// Motor3 rated data (T-165, D-060 Q2): delta voltage and line current, star voltage, power (W), cos phi, load share.
+		inline const QString kStarVoltage = QStringLiteral("starVoltage");
+		inline const QString kRatedCurrent = QStringLiteral("ratedCurrent");	// also Protection kMcb: In
+		inline const QString kRatedPower = QStringLiteral("ratedPower");
+		inline const QString kCosPhi = QStringLiteral("cosPhi");
+		inline const QString kLoadFactor = QStringLiteral("load");
+		// Protection (T-165): kind kMcb or kMps; the trip model's constants (D-060 Q1).
+		inline const QString kMcb = QStringLiteral("mcb");
+		inline const QString kMps = QStringLiteral("mps");
+		inline const QString kCurrentSetting = QStringLiteral("currentSetting");	// kMps: Ir
+		inline const QString kCurve = QStringLiteral("curve");	// kMcb: kCurveB, kCurveC
+		inline const QString kCurveB = QStringLiteral("B");
+		inline const QString kCurveC = QStringLiteral("C");
+		inline const QString kTimeConstant = QStringLiteral("timeConstant");	// kMcb: s of the thermal release
+		inline const QString kTripClass = QStringLiteral("tripClass");	// kMps: time constant 24 s x class
+		inline const QString kTripRatio = QStringLiteral("tripRatio");	// thermal trip at this multiple of the setting
+		inline const QString kMagneticTrip = QStringLiteral("magneticTrip");	// kMps: magnetic trip at this multiple of Ir
 		// Port: the pin's name, direction (kIn, kOut, kBidir), domain (kElectrical, ...) and bus type (empty = none).
 		inline const QString kName = QStringLiteral("name");
 		inline const QString kDirection = QStringLiteral("direction");
@@ -80,6 +98,10 @@ namespace CircuitSimulator
 		inline const QString kStar = QStringLiteral("star");
 		inline const QString kDelta = QStringLiteral("delta");
 		inline const QString kPosition = QStringLiteral("position");	// Selector: 0, 1, 2, ...
+		inline const QString kCurrent = QStringLiteral("current");	// Motor3, Protection: largest line or pole current (A, RMS)
+		inline const QString kThermal = QStringLiteral("thermal");	// Protection: heat, 0..1 of the trip level; also a cause
+		inline const QString kCause = QStringLiteral("cause");	// Protection: kThermal, kMagnetic, or empty when not tripped
+		inline const QString kMagnetic = QStringLiteral("magnetic");
 
 		// The one device command for now (02 section 5).
 		inline const QString kActuated = QStringLiteral("actuated");

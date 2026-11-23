@@ -173,9 +173,35 @@ namespace CircuitSimulator
 
 			BehaviourInfo motor{ Keys::kMotor3, texts(u"Three-phase motor", u"Drehstrommotor"), {}, {}, {}, QStringLiteral("M"), QString(), true };
 			motor.parameters = { parameter(Keys::kWindingResistance, 320.0, Exposure::ReadOnly, texts(u"Winding resistance", u"Wicklungswiderstand"),
-										   QString::fromUtf16(u"\u03a9"), 0.0) };
+										   QString::fromUtf16(u"\u03a9"), 0.0),
+								 parameter(Keys::kRatedVoltage, 400.0, Exposure::Editable, texts(u"Rated voltage (delta)", u"Bemessungsspannung (Dreieck)"),
+										   QStringLiteral("V"), 0.1),
+								 parameter(Keys::kRatedCurrent, 2.2, Exposure::Editable, texts(u"Rated current", u"Bemessungsstrom"), QStringLiteral("A"), 0.01),
+								 parameter(Keys::kLoadFactor, 1.0, Exposure::Editable, texts(u"Load (share of rated load)", u"Last (Anteil der Bemessungslast)"),
+										   QString(), 0.0, 1.5) };
 			motor.pins = { pin(QStringLiteral("U"), -2, -2), pin(QStringLiteral("V"), 0, -2), pin(QStringLiteral("W"), 2, -2), pin(QStringLiteral("PE"), 0, 2) };
 			infos.push_back(motor);
+
+			// MCB or motor protection switch (T-165): poles pairwise; switchManual (a click) switches it on or off.
+			BehaviourInfo protection{ Keys::kProtection, texts(u"Protective device", u"Schutzger\u00e4t"), {}, {}, {}, QStringLiteral("F"), Keys::kClosed, true };
+			protection.parameters = {
+				parameter(Keys::kKind, Keys::kMcb, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kMcb, texts(u"Miniature circuit breaker", u"Leitungsschutzschalter")),
+							choice(Keys::kMps, texts(u"Motor protection switch", u"Motorschutzschalter")) }),
+				parameter(Keys::kRatedCurrent, 10.0, Exposure::Editable, texts(u"Rated current", u"Bemessungsstrom"), QStringLiteral("A"), 0.1),
+				parameter(Keys::kCurve, Keys::kCurveB, Exposure::Editable, texts(u"Tripping characteristic", u"Ausl\u00f6secharakteristik"), QString(),
+						  std::nullopt, std::nullopt, { choice(Keys::kCurveB, texts(u"B", u"B")), choice(Keys::kCurveC, texts(u"C", u"C")) }),
+				parameter(Keys::kTimeConstant, 156.0, Exposure::ReadOnly, texts(u"Thermal time constant", u"Thermische Zeitkonstante"), QStringLiteral("s"), 0.0),
+				parameter(Keys::kCurrentSetting, 1.0, Exposure::Hidden, texts(u"Current setting", u"Stromeinstellung"), QStringLiteral("A"), 0.0),
+				parameter(Keys::kTripClass, 10.0, Exposure::Hidden, texts(u"Trip class", u"Ausl\u00f6seklasse"), QString(), 0.0),
+				parameter(Keys::kMagneticTrip, 13.0, Exposure::Hidden,
+						  texts(u"Magnetic trip (multiple of the setting)", u"Magnetausl\u00f6sung (Vielfaches der Einstellung)"), QString(), 0.0),
+				parameter(Keys::kTripRatio, 1.13, Exposure::ReadOnly,
+						  texts(u"Thermal trip (multiple of the setting)", u"Thermische Ausl\u00f6sung (Vielfaches der Einstellung)"), QString(), 1.0) };
+			protection.actions = { action(Keys::kSwitchManual, { click }, false, Exposure::Editable,
+										  texts(u"Switch on and off by hand", u"Von Hand ein- und ausschalten")) };
+			protection.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2) };
+			infos.push_back(protection);
 
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
@@ -431,7 +457,7 @@ namespace CircuitSimulator
 		if (part.kind() != Definition::Kind::Part)
 			return std::nullopt;
 		const QString& behaviour = part.behaviour;
-		if (behaviour == Keys::kContact)
+		if (behaviour == Keys::kContact || behaviour == Keys::kProtection)
 			return PinRule{ {}, 2 };
 		if (behaviour == Keys::kCoil || behaviour == Keys::kLoad)
 			return PinRule{ { 2 }, 0 };

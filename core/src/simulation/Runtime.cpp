@@ -748,6 +748,11 @@ namespace CircuitSimulator
 		m_state.active.erase(it);
 	}
 
+	void StepContext::report(const QString& code, const QStringList& arguments, Diagnostic::Severity severity)
+	{
+		m_state.event(m_state.diagnostic(severity, code, arguments, { m_state.componentLocation(m_component) }));
+	}
+
 	void StepContext::reportShortCircuit(double current, double limit)
 	{
 		std::vector<Diagnostic::Location> locations = { m_state.componentLocation(m_component) };

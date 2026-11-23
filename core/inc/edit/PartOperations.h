@@ -52,7 +52,7 @@ namespace CircuitSimulator
 	// The behaviour `key`; nullptr when the list does not have it.
 	CIRCUIT_SIMULATOR_API const BehaviourInfo* behaviourInfo(const QString& key);
 
-	// The pin counts the behaviour of `part` works with (gap default of D-045): Contact even and at least 2 (pins
+	// The pin counts the behaviour of `part` works with (gap default of D-045): Contact and Protection even and at least 2 (pins
 	// pairwise, one pole each); Coil and Load 2; Motor3 3 or 4 (three windings in delta, PE optional) or 7 (six winding
 	// ends and PE, which the behaviour reads as six terminals); Source by the default of its `kind` parameter: dc 2,
 	// ac1 3, ac3 5; Transformer 4 or 7; Earth 1; Port and FanOut none. nullopt for a block or an unknown behaviour (no

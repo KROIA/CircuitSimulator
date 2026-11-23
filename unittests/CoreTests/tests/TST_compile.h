@@ -362,7 +362,8 @@ private:
 			TEST_ASSERT_M(readProject(writeProject(example), reloaded, error), describe(error));
 			TEST_ASSERT(dump(compile(reloaded, reloaded.root)) == first);
 		}
-		TEST_ASSERT(dump(compile(starDelta(library), stableId("example:stardelta"))) == dump(compile(loadOrEmpty(kStarDeltaPath), stableId("example:stardelta"))));
+		TEST_ASSERT(dump(compile(starDelta(asInExamples(library)), stableId("example:stardelta")))
+					== dump(compile(loadOrEmpty(kStarDeltaPath), stableId("example:stardelta"))));
 	}
 };
 

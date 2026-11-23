@@ -85,3 +85,4 @@
 #include "tests/TST_pushbuttonContacts.h"
 #include "tests/TST_newParts.h"
 #include "tests/TST_pauseWhen.h"
+#include "tests/TST_protection.h"

@@ -40,6 +40,26 @@ namespace LibraryTestHelpers
 		return project;
 	}
 
+	// The library as the examples embed it: a part an example holds at an older revision (motor3yd before its rated
+	// data, T-165) replaced by the example's copy, so latch(), starDelta() and nested() build the example files.
+	inline Project asInExamples(Project library)
+	{
+		for (const QString& path : { kLatchPath, kStarDeltaPath, kNestedPath })
+		{
+			const Project example = loadOrEmpty(path);
+			for (const auto& [id, embedded] : example.definitions())
+			{
+				const Definition* current = library.definition(id);
+				if (current && current->revision > embedded.revision)
+				{
+					library.removeDefinition(id);
+					library.addDefinition(embedded);
+				}
+			}
+		}
+		return library;
+	}
+
 	// One part as in the web app's build(): web-app type, grid position, device tag ("" = no device), instance parameters.
 	struct PartAt
 	{
@@ -388,9 +408,9 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(48));	// 30 parts and 18 contact variants (T-162, T-164)
+		TEST_COMPARE(library.definitions().size(), std::size_t(52));	// 34 parts and 18 contact variants (T-162, T-164, T-165)
 		const QStringList behaviours = { Keys::kSource, Keys::kEarth, Keys::kTransformer, Keys::kContact, Keys::kCoil, Keys::kLoad, Keys::kMotor3, Keys::kPort,
-									 Keys::kSelector, Keys::kTerminal };
+									 Keys::kSelector, Keys::kTerminal, Keys::kProtection };
 		for (const auto& entry : library.definitions())
 		{
 			const Definition& part = entry.second;
@@ -490,6 +510,10 @@ private:
 			{ "motor", "M" },		// M
 			{ "motor3", "M" },		// M
 			{ "motor3yd", "M" },	// M
+			{ "mcb1", "F" },		// protection (T-165)
+			{ "mcb1n", "F" },
+			{ "mcb3", "F" },
+			{ "mps3", "Q" },		// a motor protection switch switches power: Q
 			{ "port_in", "" },		// block ports have no device
 			{ "port_out", "" },
 			{ "port_bidir", "" },
@@ -517,7 +541,8 @@ private:
 		TEST_ASSERT_M(written == expected, firstDifference(written, expected));
 	}
 
-	// Each example loads with every definition present and is exactly what latch() and starDelta() build from the library.
+	// Each example loads with every definition present and is exactly what latch() and starDelta() build from the library
+	// (at the revisions the examples embed).
 	TEST_FUNCTION(examplesLoad)
 	{
 		TEST_START;
@@ -525,7 +550,7 @@ private:
 		using namespace FileTestHelpers;
 		using namespace LibraryTestHelpers;
 
-		const Project library = loadOrEmpty(kLibraryPath);
+		const Project library = asInExamples(loadOrEmpty(kLibraryPath));
 		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(library) }, { kStarDeltaPath, starDelta(library) },
 																		  { kNestedPath, nested(library) } };
 		for (const auto& [path, built] : examples)
@@ -586,7 +611,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(48));	// 30 parts and 18 contact variants (T-162, T-164)
+		TEST_COMPARE(library.definitions().size(), std::size_t(52));	// 34 parts and 18 contact variants (T-162, T-164, T-165)
 		std::string problems;
 		std::size_t rules = 0;
 		for (const auto& [id, part] : library.definitions())

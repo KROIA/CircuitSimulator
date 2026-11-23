@@ -176,7 +176,7 @@ private:
 		using namespace LabelCompileTestHelpers;
 
 		const Project single = loadOrEmpty(kStarDeltaPath);
-		const Project split = starDeltaSplit(loadOrEmpty(kLibraryPath));
+		const Project split = starDeltaSplit(asInExamples(loadOrEmpty(kLibraryPath)));	// the parts as the example has them
 		const CompileResult splitResult = compile(split, split.root);
 		TEST_ASSERT_M(splitResult.model && !BlockCompileTestHelpers::compileErrors(splitResult), CompileTestHelpers::codes(splitResult));
 		TEST_COMPARE(CompileTestHelpers::count(splitResult, "erc.danglingWireEnd"), CompileTestHelpers::count(compile(single, single.root), "erc.danglingWireEnd"));

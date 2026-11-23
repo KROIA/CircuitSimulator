@@ -1,127 +1,13 @@
 // @file Behaviours.cpp
-// @brief The behaviours (02 section 1): Source, Earth, Transformer, Contact, Coil, Load, Motor3, Selector, Terminal; the behaviour table
+// @brief The behaviours (02 section 1): Source, Earth, Transformer, Contact, Selector, Terminal, Coil; the behaviour table
 // and the factory. Thresholds and constants follow the web app's step().
-#include "simulation/Behaviour.h"
-#include "model/Keys.h"
-#include <array>
-#include <cmath>
+#include "BehaviourSupport.h"
 
 namespace CircuitSimulator
 {
 	namespace
 	{
-		const double kPi = std::acos(-1.0);
-		constexpr double kEpsilon = 1e-9;	// s, for comparing accumulated step times with delays
-		const QString kLabelL1 = QStringLiteral("L1");
-		const QString kLabelL2 = QStringLiteral("L2");
-		const QString kLabelL3 = QStringLiteral("L3");
-		const QString kLabelN = QStringLiteral("N");
-		const QString kLabelPE = QStringLiteral("PE");
-		const QString kLabelM = QStringLiteral("M");
-		const QString kOvervoltage = QStringLiteral("runtime.overvoltage");
-		const QString kPhaseMissing = QStringLiteral("runtime.phaseMissing");
-		constexpr double kOvervoltageThreshold = 1.25;	// x rated voltage (web app)
-
-		double number(const RuntimeModel::Component& component, const QString& key, double fallback)
-		{
-			const auto it = component.parameters.find(key);
-			const double* value = it == component.parameters.end() ? nullptr : std::get_if<double>(&it->second);
-			return value ? *value : fallback;
-		}
-
-		bool flag(const RuntimeModel::Component& component, const QString& key, bool fallback)
-		{
-			const auto it = component.parameters.find(key);
-			const bool* value = it == component.parameters.end() ? nullptr : std::get_if<bool>(&it->second);
-			return value ? *value : fallback;
-		}
-
-		QString text(const RuntimeModel::Component& component, const QString& key, const QString& fallback)
-		{
-			const auto it = component.parameters.find(key);
-			const QString* value = it == component.parameters.end() ? nullptr : std::get_if<QString>(&it->second);
-			return value ? *value : fallback;
-		}
-
-		// RMS voltage between two pins.
-		double voltage(const StepContext& ctx, int a, int b)
-		{
-			NetworkSolver::Value across = ctx.potential(a);
-			const NetworkSolver::Value other = ctx.potential(b);
-			across.dc -= other.dc;
-			across.ac -= other.ac;
-			return effective(across);
-		}
-
-		// The overvoltage condition of a load or coil (web app: on and above 1.25 x rated voltage).
-		bool overvoltage(StepContext& ctx, bool on, double volts, double rated)
-		{
-			const bool over = on && volts > kOvervoltageThreshold * rated;
-			if (over)
-				ctx.raise(kOvervoltage, { QString::number(std::round(volts)), QString::number(rated) });
-			else
-				ctx.clear(kOvervoltage);
-			return over;
-		}
-
-		// A resistance of rated voltage^2 / power between pins 0 and 1 (lamp, DC motor, coil).
-		double ratedResistance(double rated, double power)
-		{
-			return std::max(rated * rated / power, ElectricalNetwork::minimumResistance);
-		}
-
-		// Over-current protection of a source or a transformer secondary (D3): a current above `shortCircuitLimit` for
-		// `tripDelay` trips it; it stays off until a rising `reset`. Owners remove their sources while tripped.
-		class Breaker
-		{
-		public:
-			static constexpr double defaultTripDelay = 0.010;	// s (03 section 7)
-
-			explicit Breaker(const RuntimeModel::Component& component)
-				: m_limit(number(component, Keys::kShortCircuitLimit, 50))
-				, m_tripDelay(number(component, Keys::kTripDelay, defaultTripDelay))
-			{}
-
-			bool tripped() const { return m_tripped; }
-
-			void applyReset(StepContext& ctx)
-			{
-				const bool reset = ctx.action(Keys::kReset);
-				if (reset && !m_reset && m_tripped)
-				{
-					m_tripped = false;
-					m_overCurrentTime = 0;
-					ctx.clearShortCircuit();
-					ctx.markDirty();
-				}
-				m_reset = reset;
-			}
-
-			// `current`: the largest current of the owner this step.
-			void check(StepContext& ctx, double current)
-			{
-				if (!m_tripped && current > m_limit)
-				{
-					m_overCurrentTime += ctx.dt();
-					if (m_overCurrentTime >= m_tripDelay - kEpsilon)
-					{
-						m_tripped = true;
-						ctx.reportShortCircuit(current, m_limit);
-						ctx.markDirty();
-					}
-				}
-				else
-					m_overCurrentTime = 0;
-				ctx.setSignal(Keys::kTripped, m_tripped);
-			}
-
-		private:
-			double m_limit;
-			double m_tripDelay;
-			bool m_tripped = false;
-			bool m_reset = false;
-			double m_overCurrentTime = 0;
-		};
+		using namespace BehaviourSupport;
 
 		// DC supply (L+ M), mains 1~ (L N PE) or mains 3~ (L1 L2 L3 N PE).
 		class Source : public Behaviour, public ElectricalPart
@@ -456,102 +342,6 @@ namespace CircuitSimulator
 			double m_elapsed = 0;	// s counted by the timing
 		};
 
-		// Lamp, DC / 1~ motor: on from 0.7 x rated voltage; above 1.25 x it warns (overvoltage), as the web app.
-		class Load : public Behaviour, public ElectricalPart
-		{
-		public:
-			static constexpr double onThreshold = 0.7;
-
-			explicit Load(const RuntimeModel::Component& component)
-				: m_rated(number(component, Keys::kRatedVoltage, 0))
-				, m_power(number(component, Keys::kPower, 0))
-			{}
-
-			void stamp(ElectricalNetwork& net) override
-			{
-				net.resistance(0, 1, ratedResistance(m_rated, m_power));
-			}
-
-			void update(StepContext& ctx) override
-			{
-				const double volts = voltage(ctx, 0, 1);
-				const bool on = volts >= onThreshold * m_rated;
-				ctx.setSignal(Keys::kOn, on);
-				ctx.setSignal(Keys::kWarning, overvoltage(ctx, on, volts, m_rated));
-			}
-
-		private:
-			double m_rated;
-			double m_power;
-		};
-
-		// Three-phase motor, three windings of `windingResistance`, as the web app:
-		//   motor 3~ (U V W PE): windings U-V, V-W, W-U (delta inside);
-		//   motor 3~ Y/D (U1 V1 W1 U2 V2 W2 PE): windings U1-U2, V1-V2, W1-W2, star or delta by the wiring.
-		// The supply is judged by the line-to-line voltages at the line terminals (U V W, U1 V1 W1), whatever the
-		// winding connection: one is live above 150 V and at least 3/4 of the largest. An open line leaves its
-		// terminal between the other two (half the line voltage), so the motor is off with a phase-missing warning
-		// (I-002). On with all three live; one or two live is the warning. `speed` is +1 / -1 by the phase sequence
-		// (0 when off); `mode` is star below 300 V per winding, else delta (Y/D motor only, empty otherwise).
-		class Motor3 : public Behaviour, public ElectricalPart
-		{
-		public:
-			static constexpr double liveVoltage = 150;
-			static constexpr double deltaVoltage = 300;
-			static constexpr double balance = 0.75;
-
-			explicit Motor3(const RuntimeModel::Component& component)
-				: m_resistance(number(component, Keys::kWindingResistance, 320))
-				, m_sixTerminals(component.pins.size() >= 7)
-			{}
-
-			void stamp(ElectricalNetwork& net) override
-			{
-				for (const auto& [a, b] : windings())
-					net.resistance(a, b, m_resistance);
-			}
-
-			void update(StepContext& ctx) override
-			{
-				NetworkSolver::Complex line[3];
-				double largest = 0;
-				for (int k = 0; k < 3; ++k)
-				{
-					line[k] = ctx.potential(k).ac - ctx.potential((k + 1) % 3).ac;
-					largest = std::max(largest, std::abs(line[k]));
-				}
-				int live = 0;
-				for (const NetworkSolver::Complex& voltage : line)
-					live += std::abs(voltage) > liveVoltage && std::abs(voltage) >= balance * largest ? 1 : 0;
-				const bool on = live == 3;
-				const double cross = line[0].imag() * line[1].real() - line[0].real() * line[1].imag();
-				const double direction = cross < 0 ? -1.0 : 1.0;
-				const bool phaseMissing = live > 0 && live < 3;
-				double winding = 0;	// mean winding voltage
-				for (const auto& [a, b] : windings())
-					winding += std::abs(ctx.potential(a).ac - ctx.potential(b).ac) / 3;
-				ctx.setSignal(Keys::kOn, on);
-				ctx.setSignal(Keys::kSpeed, on ? direction : 0.0);
-				ctx.setSignal(Keys::kMode, on && m_sixTerminals ? (winding < deltaVoltage ? Keys::kStar : Keys::kDelta) : QString());
-				ctx.setSignal(Keys::kWarning, phaseMissing);
-				if (phaseMissing)
-					ctx.raise(kPhaseMissing, { QString::number(live) });
-				else
-					ctx.clear(kPhaseMissing);
-			}
-
-		private:
-			std::array<std::pair<int, int>, 3> windings() const
-			{
-				if (m_sixTerminals)
-					return { { { 0, 3 }, { 1, 4 }, { 2, 5 } } };
-				return { { { 0, 1 }, { 1, 2 }, { 2, 0 } } };
-			}
-
-			double m_resistance;
-			bool m_sixTerminals;
-		};
-
 		template <typename Type>
 		std::unique_ptr<Behaviour> make(const RuntimeModel::Component& component)
 		{
@@ -573,8 +363,9 @@ namespace CircuitSimulator
 				{ Keys::kTransformer, { { Keys::kTripped }, &make<Transformer> } },
 				{ Keys::kContact, { { Keys::kClosed }, &make<Contact> } },
 				{ Keys::kCoil, { { Keys::kOn, Keys::kOutput, Keys::kProgress }, &make<Coil> } },
-				{ Keys::kLoad, { { Keys::kOn, Keys::kWarning }, &make<Load> } },
-				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning }, &make<Motor3> } },
+				{ Keys::kLoad, { { Keys::kOn, Keys::kWarning }, &createLoad } },
+				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning, Keys::kCurrent }, &createMotor3 } },
+				{ Keys::kProtection, { { Keys::kClosed, Keys::kTripped, Keys::kCause, Keys::kThermal, Keys::kCurrent }, &createProtection } },
 				{ Keys::kSelector, { { Keys::kPosition }, &make<Selector> } },
 				{ Keys::kTerminal, { {}, &make<Terminal> } },
 				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).

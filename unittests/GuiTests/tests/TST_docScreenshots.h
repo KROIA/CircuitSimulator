@@ -554,6 +554,7 @@ public:
 		ADD_TEST(TST_docScreenshots::partsLinkedContacts);
 		ADD_TEST(TST_docScreenshots::partsLampColours);
 		ADD_TEST(TST_docScreenshots::partsNewParts);
+		ADD_TEST(TST_docScreenshots::partsProtection);
 	}
 
 private:
@@ -1505,6 +1506,32 @@ private:
 		session.setSelection({});
 		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-3, -3, 3, 3));
 		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-new-parts")));
+	}
+
+	// parts-protection.png: a new project with the protective devices of T-165 side by side: MCB 1-pole, 1+N and
+	// 3-pole and the motor protection switch 3-pole.
+	TEST_FUNCTION(partsProtection)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		ProjectSession& session = window.session();
+		std::vector<Id> parts{
+			M4TestHelpers::place(session, QStringLiteral("MCB 1-pole"), 26, 24),
+			M4TestHelpers::place(session, QStringLiteral("MCB 1+N"), 35, 24),
+			M4TestHelpers::place(session, QStringLiteral("MCB 3-pole"), 46, 24),
+			M4TestHelpers::place(session, QStringLiteral("Motor protection switch 3-pole"), 59, 24),
+		};
+		for (const Id id : parts)
+			TEST_ASSERT(id != 0);
+		const Definition* root = rootBlock(window);
+		if (!root || std::find(parts.begin(), parts.end(), Id(0)) != parts.end())
+			return;
+		session.setSelection({});
+		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-3, -3, 3, 3));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-protection")));
 	}
 #undef DOC_SHOT_START
 };
