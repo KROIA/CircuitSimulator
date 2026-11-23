@@ -25,6 +25,13 @@ namespace CircuitSimulator
 	//      the installer (Windows only);
 	//   4. `<Documents>/CircuitSimulator`.
 	// The folder is created when it is missing. Changing the choice does not move any file.
+	//
+	// The examples (T-168, D-059): projects stay per user. At start the app calls provideExamples(): when the user's
+	// `<data folder>/Examples` does not exist yet (a user's first start, or a new data folder), it is created and the
+	// example projects are copied into it from the shared templates an all-users install puts in
+	// `%ProgramData%/CircuitSimulator/Examples`, else from the built-in examples (:/examples). An existing Examples
+	// folder is left alone (an example the user deleted does not come back); existing files are never overwritten.
+	// Portable mode ships `Data/Examples` and is not touched.
 	class CIRCUIT_SIMULATOR_API AppFolders
 	{
 	public:
@@ -57,6 +64,14 @@ namespace CircuitSimulator
 		static QString defaultUserDataDirectory();
 		// `<user data folder>/Examples`; not created.
 		static QString examplesDirectory();
+		// The shared example templates of an all-users install: `%ProgramData%/CircuitSimulator/Examples` (Windows;
+		// empty elsewhere or without ProgramData). Not created.
+		static QString sharedExamplesDirectory();
+		// Tests: uses `folder` instead of the ProgramData folder (it need not exist); empty restores it.
+		static void setSharedExamplesOverride(const QString& folder);
+		// Fills a missing `<user data folder>/Examples` (see above); the number of files copied. Does nothing in
+		// portable mode or when the folder exists.
+		static int provideExamples();
 
 		// The user's choice (an absolute folder; empty = the default). Not saved here: AppSettingsStore keeps it.
 		static void setUserDataChoice(const QString& folder);

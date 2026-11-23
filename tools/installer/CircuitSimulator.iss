@@ -15,6 +15,12 @@
 ; choice there (for the user who runs the installer) and copies the example projects to <data folder>\Examples. The
 ; value, the data folder and the examples are kept on uninstall: they belong to the user.
 ;
+; Other users of an all-users install (T-168, D-059): the install also puts the example projects as read-only
+; templates in {commonappdata}\CircuitSimulator\Examples (%ProgramData%). When a user's <data folder>\Examples does not
+; exist yet, the app makes it at start and copies the templates into it (AppFolders::provideExamples). The templates
+; belong to the program and are removed on uninstall. A per-user install has no templates (the app falls back to its
+; built-in examples).
+;
 ; Silent install: /VERYSILENT /SUPPRESSMSGBOXES [/CURRENTUSER | /ALLUSERS] [/DIR="<program folder>"]
 ;   [/TASKS="desktopicon,assoc"] [/NOICONS] [/DATAFOLDER="<data folder>"]. /DATAFOLDER overrides the default of the
 ;   data folder page; /NOICONS leaves out the Start menu shortcut.
@@ -100,9 +106,13 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\portable,\Data"; Flags: 
 ; The example projects: the shipped files are replaced by this version's copies; other files in Examples are not
 ; touched. Kept on uninstall.
 Source: "{#SourceDir}\Data\Examples\*.csim"; DestDir: "{code:GetDataFolder}\Examples"; Flags: ignoreversion uninsneveruninstall
+; All users: the same files as read-only templates for the other users' first start (T-168). Removed on uninstall.
+Source: "{#SourceDir}\Data\Examples\*.csim"; DestDir: "{commonappdata}\CircuitSimulator\Examples"; Attribs: readonly; Flags: ignoreversion overwritereadonly uninsremovereadonly; Check: IsAdminInstallMode
 
 [Dirs]
 Name: "{code:GetDataFolder}"; Flags: uninsneveruninstall
+; Removed on uninstall when empty.
+Name: "{commonappdata}\CircuitSimulator"; Check: IsAdminInstallMode
 
 [Registry]
 ; The data folder of the app (AppFolders::registryDataFolder). Only this value is written; the other values and subkeys

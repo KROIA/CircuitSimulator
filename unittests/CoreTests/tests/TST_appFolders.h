@@ -2,7 +2,9 @@
 // @brief Tests of the T-057 portable mode: with the `portable` marker next to the executable, the settings, the
 // autosaves and the other data folders are the executable's folder; without it, the user folders. T-147: the user
 // data folder's order (choice in Settings, portable `Data`, registry, Documents), its creation, the test override and
-// the registry value (a test-only key; the real HKCU\Software\CircuitSimulator key is never written).
+// the registry value (a test-only key; the real HKCU\Software\CircuitSimulator key is never written). T-168: a
+// missing `<data>/Examples` is filled from the shared templates, else from the built-in examples; an existing one is
+// left alone; portable mode is not touched (temporary folders only: never the real ProgramData or Documents).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -63,6 +65,36 @@ namespace AppFoldersTestHelpers
 		}
 	};
 
+	// Sets the data folder override and the shared examples override for one test; both back to empty afterwards.
+	struct ExamplesState
+	{
+		ExamplesState(const QString& data, const QString& shared)
+		{
+			CircuitSimulator::AppFolders::setUserDataOverride(data);
+			CircuitSimulator::AppFolders::setSharedExamplesOverride(shared);
+		}
+		~ExamplesState()
+		{
+			CircuitSimulator::AppFolders::setUserDataOverride(QString());
+			CircuitSimulator::AppFolders::setSharedExamplesOverride(QString());
+		}
+	};
+
+	inline bool writeFile(const QString& path, const QByteArray& content)
+	{
+		QFile file(path);
+		return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+	}
+	inline QByteArray readFile(const QString& path)
+	{
+		QFile file(path);
+		return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+	}
+	inline QStringList csimFiles(const QString& folder)
+	{
+		return QDir(folder).entryList({ QStringLiteral("*.csim") }, QDir::Files, QDir::Name);
+	}
+
 	// A registry key below HKCU\Software only for this test run (never the application's own key).
 	inline QString testRegistryLeaf()
 	{
@@ -104,6 +136,11 @@ public:
 		ADD_TEST(TST_appFolders::userDataPortableFolder);
 		ADD_TEST(TST_appFolders::userDataDefaultWithoutSources);
 		ADD_TEST(TST_appFolders::userDataRegistryValue);
+		ADD_TEST(TST_appFolders::sharedExamplesDirectoryDefault);
+		ADD_TEST(TST_appFolders::examplesFromSharedTemplates);
+		ADD_TEST(TST_appFolders::examplesFromBuiltIn);
+		ADD_TEST(TST_appFolders::existingExamplesLeftAlone);
+		ADD_TEST(TST_appFolders::examplesPortableUnchanged);
 	}
 
 private:
@@ -276,6 +313,142 @@ private:
 		}
 		TEST_ASSERT(!testRegistryKeyExists());
 #endif
+	}
+
+	// T-168: the shared templates are `%ProgramData%/CircuitSimulator/Examples` (only computed, nothing is read or
+	// created there); the override replaces them.
+	TEST_FUNCTION(sharedExamplesDirectoryDefault)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+#ifdef Q_OS_WIN
+		const QString programData = qEnvironmentVariable("ProgramData");
+		if (!programData.isEmpty())
+			TEST_COMPARE(AppFolders::sharedExamplesDirectory(),
+						 QDir(QDir::cleanPath(QDir::fromNativeSeparators(programData))).filePath(QStringLiteral("CircuitSimulator/Examples")));
+#endif
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		ExamplesState state(QString(), QDir::toNativeSeparators(temp.path()));
+		TEST_COMPARE(AppFolders::sharedExamplesDirectory(), QDir::cleanPath(temp.path()));
+	}
+
+	// First start: the missing Examples folder is made and gets the templates' *.csim files (writable copies, also of a
+	// read-only template); other files of the template folder are not copied.
+	TEST_FUNCTION(examplesFromSharedTemplates)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;	// a marker someone put there on purpose
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString data = QDir(temp.path()).filePath(QStringLiteral("data"));
+		const QString shared = QDir(temp.path()).filePath(QStringLiteral("shared"));
+		const QString readOnly = QDir(shared).filePath(QStringLiteral("beta.csim"));
+		TEST_ASSERT(QDir().mkpath(shared));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("alpha.csim")), "alpha"));
+		TEST_ASSERT(writeFile(readOnly, "beta"));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("notes.txt")), "notes"));
+		TEST_ASSERT(QFile::setPermissions(readOnly, QFileDevice::ReadOwner | QFileDevice::ReadUser));
+		ExamplesState state(data, shared);
+
+		const QString examples = AppFolders::examplesDirectory();
+		TEST_COMPARE(examples, QDir(data).filePath(QStringLiteral("Examples")));
+		TEST_ASSERT(!QFileInfo::exists(examples));
+		const int copied = AppFolders::provideExamples();
+		QFile::setPermissions(readOnly, QFileDevice::ReadOwner | QFileDevice::WriteOwner);	// so QTemporaryDir removes it
+		TEST_COMPARE(copied, 2);
+		TEST_ASSERT(QFileInfo(examples).isDir());
+		TEST_COMPARE(csimFiles(examples), (QStringList{ QStringLiteral("alpha.csim"), QStringLiteral("beta.csim") }));
+		TEST_ASSERT(!QFileInfo::exists(QDir(examples).filePath(QStringLiteral("notes.txt"))));
+		TEST_COMPARE(readFile(QDir(examples).filePath(QStringLiteral("beta.csim"))), QByteArray("beta"));
+		TEST_ASSERT(QFileInfo(QDir(examples).filePath(QStringLiteral("beta.csim"))).isWritable());
+		TEST_COMPARE(AppFolders::provideExamples(), 0);	// the next start: the folder exists
+	}
+
+	// No templates (a missing folder, or one without *.csim files): the built-in examples, as writable copies.
+	TEST_FUNCTION(examplesFromBuiltIn)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;
+		const QStringList builtIn = csimFiles(QStringLiteral(":/examples"));
+		TEST_ASSERT(builtIn.contains(QStringLiteral("latch.csim")));
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		{
+			ExamplesState state(QDir(temp.path()).filePath(QStringLiteral("first")), QDir(temp.path()).filePath(QStringLiteral("missing")));
+			TEST_COMPARE(AppFolders::provideExamples(), static_cast<int>(builtIn.size()));
+			const QString examples = AppFolders::examplesDirectory();
+			TEST_COMPARE(csimFiles(examples), builtIn);
+			const QString latch = QDir(examples).filePath(QStringLiteral("latch.csim"));
+			TEST_COMPARE(readFile(latch), readFile(QStringLiteral(":/examples/latch.csim")));
+			TEST_ASSERT(QFileInfo(latch).isWritable());
+		}
+		{
+			const QString empty = QDir(temp.path()).filePath(QStringLiteral("empty"));
+			TEST_ASSERT(QDir().mkpath(empty));
+			TEST_ASSERT(writeFile(QDir(empty).filePath(QStringLiteral("readme.txt")), "no projects"));
+			ExamplesState state(QDir(temp.path()).filePath(QStringLiteral("second")), empty);
+			TEST_COMPARE(AppFolders::provideExamples(), static_cast<int>(builtIn.size()));
+			TEST_COMPARE(csimFiles(AppFolders::examplesDirectory()), builtIn);
+		}
+	}
+
+	// An existing Examples folder is not touched: an edited example is not overwritten, a deleted one does not come
+	// back, also when the folder is empty.
+	TEST_FUNCTION(existingExamplesLeftAlone)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString data = QDir(temp.path()).filePath(QStringLiteral("data"));
+		const QString shared = QDir(temp.path()).filePath(QStringLiteral("shared"));
+		const QString examples = QDir(data).filePath(QStringLiteral("Examples"));
+		TEST_ASSERT(QDir().mkpath(shared) && QDir().mkpath(examples));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("alpha.csim")), "template alpha"));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("beta.csim")), "template beta"));
+		TEST_ASSERT(writeFile(QDir(examples).filePath(QStringLiteral("alpha.csim")), "edited by the user"));
+		ExamplesState state(data, shared);
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_COMPARE(readFile(QDir(examples).filePath(QStringLiteral("alpha.csim"))), QByteArray("edited by the user"));
+		TEST_COMPARE(csimFiles(examples), QStringList{ QStringLiteral("alpha.csim") });
+
+		TEST_ASSERT(QFile::remove(QDir(examples).filePath(QStringLiteral("alpha.csim"))));
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_ASSERT(csimFiles(examples).isEmpty());
+	}
+
+	// Portable mode (marker next to the executable): nothing is copied, the Examples folder is not made.
+	TEST_FUNCTION(examplesPortableUnchanged)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString shared = QDir(temp.path()).filePath(QStringLiteral("shared"));
+		TEST_ASSERT(QDir().mkpath(shared));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("alpha.csim")), "alpha"));
+		ExamplesState state(QDir(temp.path()).filePath(QStringLiteral("data")), shared);
+		PortableMarker marker;
+		TEST_ASSERT(AppFolders::isPortable());
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_ASSERT(!QFileInfo::exists(AppFolders::examplesDirectory()));
 	}
 };
 

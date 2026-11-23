@@ -1,8 +1,9 @@
 // @file AppFolders.cpp
-// @brief AppFolders: portable marker next to the executable, else the user folders; the user data folder (T-147).
+// @brief AppFolders: portable marker next to the executable, else the user folders; the user data folder (T-147) and its examples (T-168).
 #include "file/AppFolders.h"
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QSettings>
 #include <QStandardPaths>
@@ -20,6 +21,12 @@ namespace CircuitSimulator
 		}
 
 		QString& userDataOverrideValue()
+		{
+			static QString value;
+			return value;
+		}
+
+		QString& sharedExamplesOverrideValue()
 		{
 			static QString value;
 			return value;
@@ -114,6 +121,52 @@ namespace CircuitSimulator
 	QString AppFolders::examplesDirectory()
 	{
 		return QDir(userDataDirectory()).filePath(QStringLiteral("Examples"));
+	}
+
+	QString AppFolders::sharedExamplesDirectory()
+	{
+		const QString forced = cleaned(sharedExamplesOverrideValue());
+		if (!forced.isEmpty())
+			return forced;
+#ifdef Q_OS_WIN
+		const QString programData = cleaned(qEnvironmentVariable("ProgramData"));
+		if (!programData.isEmpty())
+			return QDir(programData).filePath(QStringLiteral("CircuitSimulator/Examples"));
+#endif
+		return QString();
+	}
+
+	void AppFolders::setSharedExamplesOverride(const QString& folder)
+	{
+		sharedExamplesOverrideValue() = folder;
+	}
+
+	int AppFolders::provideExamples()
+	{
+		if (isPortable())
+			return 0;
+		const QString examples = examplesDirectory();
+		if (QFileInfo::exists(examples) || !QDir().mkpath(examples))
+			return 0;
+		const QStringList filter{ QStringLiteral("*.csim") };
+		const QDir::Filters files = QDir::Files | QDir::Readable;
+		QFileInfoList sources;
+		const QString shared = sharedExamplesDirectory();
+		if (!shared.isEmpty())
+			sources = QDir(shared).entryInfoList(filter, files, QDir::Name);
+		if (sources.isEmpty())
+			sources = QDir(QStringLiteral(":/examples")).entryInfoList(filter, files, QDir::Name);
+		int copied = 0;
+		for (const QFileInfo& source : sources)
+		{
+			const QString target = QDir(examples).filePath(source.fileName());
+			if (QFileInfo::exists(target) || !QFile::copy(source.absoluteFilePath(), target))
+				continue;
+			// The copy is the user's: writable (a resource and a read-only template are not).
+			QFile::setPermissions(target, QFile::permissions(target) | QFileDevice::WriteOwner | QFileDevice::WriteUser);
+			++copied;
+		}
+		return copied;
 	}
 
 	void AppFolders::setUserDataChoice(const QString& folder)
