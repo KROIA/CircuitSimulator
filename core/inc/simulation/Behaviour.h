@@ -70,6 +70,8 @@ namespace CircuitSimulator
 		double dt() const;
 		double time() const;					// start of the step
 		bool action(const QString& key) const;	// value of the action this step; false when the part has no such action
+		// Value of an analog action this step (T-180), within its range; 0 when the part has no such analog action.
+		double analog(const QString& key) const;
 		NetworkSolver::Value potential(int pin) const;
 		NetworkSolver::Value current(int element) const;	// of an element from stamp(); zero for -1
 		void setSignal(const QString& name, const SignalValue& value);
@@ -101,6 +103,15 @@ namespace CircuitSimulator
 		virtual void applyActions(StepContext&) {}
 		// Step 4: read the solution and the actions, advance the own state by dt, set the signals.
 		virtual void update(StepContext& ctx) = 0;
+		// Step 1, a SetParameter stimulus for a parameter the definition declares tunable (D8, T-180): takes the new
+		// value and returns true, or returns false when this behaviour cannot change `key` while running (the
+		// Simulation then logs sim.notTunable). A taken value marks the electrical engine dirty, so the step re-solves.
+		virtual bool setParameter(const QString& key, const LiteralValue& value)
+		{
+			CS_UNUSED(key);
+			CS_UNUSED(value);
+			return false;
+		}
 	};
 
 	// Behaviours with electrical pins.

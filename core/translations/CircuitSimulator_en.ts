@@ -1593,6 +1593,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The parameter %1 is not tunable: it cannot change while the simulation runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 needs a threaded simulation.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4442,6 +4446,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Operates an action of a part (`S1.switchManual`) at the next step, or at `time`: set or toggle a boolean action, set an analog one to a value or adjust it by steps.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes a tunable parameter of a part (`M1`, key `load`) while the simulation runs, at the next step or at `time`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change Parameter While Running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Runs at the set speed to time `to`, or until `signal` matches `value`, then pauses. Threaded it returns at once; returns the time.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4567,10 +4583,6 @@
     </message>
     <message>
         <source>Save Recording</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sets or toggles an action of a part (`S1.switchManual`) at the next step, or at `time`.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

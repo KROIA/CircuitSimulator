@@ -436,6 +436,19 @@ namespace CircuitSimulator
 					component.drives = definition->drives;
 					component.parameters = m_parameters.resolve(*definition, instance, block.id(), child, scope).values;
 					component.actions = resolvedActions(*definition, *instance);
+					for (const ActionDecl& decl : definition->actions)
+					{
+						if (decl.type != ActionType::Analog)
+							continue;
+						RuntimeModel::Component::Analog& analog = component.analog[decl.key];
+						analog.range = analogRange(decl);
+						const auto initial = instance->analogValues.find(decl.key);
+						analog.initial = analog.range.clamped(initial != instance->analogValues.end() ? initial->second : analog.range.minimum);
+					}
+					for (const ParameterDecl& decl : definition->parameters)
+						if (decl.tunable)
+							component.tunable.push_back(decl.key);
+					std::sort(component.tunable.begin(), component.tunable.end());
 					for (const PinDecl& pin : pinsOf(m_project, *definition))
 					{
 						component.pins.push_back(pin.id());

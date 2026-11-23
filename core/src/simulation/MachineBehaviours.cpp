@@ -67,11 +67,18 @@ namespace CircuitSimulator
 				: m_sixTerminals(component.pins.size() >= 7)
 				, m_ratedVoltage(number(component, Keys::kRatedVoltage, 400))
 				, m_ratedCurrent(number(component, Keys::kRatedCurrent, 0))
-				, m_resistance(m_ratedCurrent > 0
-								   ? std::max(m_ratedVoltage * std::sqrt(3.0) / m_ratedCurrent / std::max(number(component, Keys::kLoadFactor, 1), idleLoad),
-											  ElectricalNetwork::minimumResistance)
-								   : number(component, Keys::kWindingResistance, 320))
+				, m_resistance(m_ratedCurrent > 0 ? loadedResistance(number(component, Keys::kLoadFactor, 1)) : number(component, Keys::kWindingResistance, 320))
 			{}
+
+			// `load` is tunable (T-180) on a motor with rated data: the next solve stamps the new winding impedance.
+			bool setParameter(const QString& key, const LiteralValue& value) override
+			{
+				const double* share = std::get_if<double>(&value);
+				if (key != Keys::kLoadFactor || !share || m_ratedCurrent <= 0)
+					return false;
+				m_resistance = loadedResistance(*share);
+				return true;
+			}
 
 			void stamp(ElectricalNetwork& net) override
 			{
@@ -117,6 +124,12 @@ namespace CircuitSimulator
 			}
 
 		private:
+			// Winding |Z| at a load share (rated data only): ratedVoltage x sqrt 3 / ratedCurrent / max(load, idleLoad).
+			double loadedResistance(double load) const
+			{
+				return std::max(m_ratedVoltage * std::sqrt(3.0) / m_ratedCurrent / std::max(load, idleLoad), ElectricalNetwork::minimumResistance);
+			}
+
 			std::array<std::pair<int, int>, 3> windings() const
 			{
 				if (m_sixTerminals)

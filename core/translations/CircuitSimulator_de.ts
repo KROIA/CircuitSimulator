@@ -1593,6 +1593,10 @@
         <translation>%1 ist keine Aktion.</translation>
     </message>
     <message>
+        <source>The parameter %1 is not tunable: it cannot change while the simulation runs.</source>
+        <translation>Der Parameter %1 ist nicht einstellbar: Er kann sich während der Simulation nicht ändern.</translation>
+    </message>
+    <message>
         <source>%1 needs a threaded simulation.</source>
         <translation>%1 braucht eine Simulation in einem eigenen Thread.</translation>
     </message>
@@ -4442,6 +4446,18 @@
         <translation>Prüft den aktuellen Block oder das ganze Projekt: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
     </message>
     <message>
+        <source>Operates an action of a part (`S1.switchManual`) at the next step, or at `time`: set or toggle a boolean action, set an analog one to a value or adjust it by steps.</source>
+        <translation>Betätigt eine Aktion eines Bauteils (`S1.switchManual`) im nächsten Schritt oder zur Zeit `time`: setzt oder schaltet eine boolesche Aktion, setzt eine analoge auf einen Wert oder verstellt sie um Schritte.</translation>
+    </message>
+    <message>
+        <source>Changes a tunable parameter of a part (`M1`, key `load`) while the simulation runs, at the next step or at `time`.</source>
+        <translation>Ändert einen einstellbaren Parameter eines Bauteils (`M1`, Schlüssel `load`) während der Simulation, im nächsten Schritt oder zur Zeit `time`.</translation>
+    </message>
+    <message>
+        <source>Change Parameter While Running</source>
+        <translation>Parameter während der Simulation ändern</translation>
+    </message>
+    <message>
         <source>Runs at the set speed to time `to`, or until `signal` matches `value`, then pauses. Threaded it returns at once; returns the time.</source>
         <translation>Läuft mit der eingestellten Geschwindigkeit bis zur Zeit `to` oder bis `signal` den Wert `value` hat und pausiert dann. Im Thread kehrt der Befehl sofort zurück; liefert die Zeit.</translation>
     </message>
@@ -4568,10 +4584,6 @@
     <message>
         <source>Save Recording</source>
         <translation>Aufzeichnung speichern</translation>
-    </message>
-    <message>
-        <source>Sets or toggles an action of a part (`S1.switchManual`) at the next step, or at `time`.</source>
-        <translation>Setzt oder schaltet eine Aktion eines Bauteils (`S1.switchManual`) im nächsten Schritt oder zur Zeit `time`.</translation>
     </message>
     <message>
         <source>Operate Action</source>

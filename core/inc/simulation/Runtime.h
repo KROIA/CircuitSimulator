@@ -17,24 +17,32 @@ namespace CircuitSimulator
 	using SignalValue = LiteralValue;
 
 	// A timed input (03 section 5). Scripts and tests set the action by name: the input level is OR-ed into the
-	// action whatever its binding holds.
+	// action whatever its binding holds. An analog action (T-180) holds a number within its range: SetAnalog sets it,
+	// Adjust moves it by whole steps (a wheel notch or a key press each), both clamped to the range. SetParameter changes
+	// a tunable parameter (D8): applied only when the definition declares it tunable and the behaviour takes it, else
+	// the event sim.notTunable is logged and the stimulus is not.
 	struct Stimulus
 	{
 		enum class Kind
 		{
-			SetInput,		// press or release (`value`)
-			ToggleInput		// flip
+			SetInput,		// press or release (`value`); boolean actions
+			ToggleInput,	// flip; boolean actions
+			SetAnalog,		// analog action to `amount`
+			Adjust,			// analog action by `amount` steps (negative: down)
+			SetParameter	// tunable parameter `action` to `amount`
 		};
 
 		double time = 0.0;		// applied by the first step that starts at or after it
 		InstancePath target;	// the part
-		QString action;
+		QString action;			// the action key; SetParameter: the parameter key
 		Kind kind = Kind::SetInput;
 		bool value = false;		// SetInput only
+		double amount = 0.0;	// SetAnalog, Adjust, SetParameter
 
 		bool operator==(const Stimulus& other) const
 		{
-			return time == other.time && target == other.target && action == other.action && kind == other.kind && value == other.value;
+			return time == other.time && target == other.target && action == other.action && kind == other.kind && value == other.value
+				&& amount == other.amount;
 		}
 	};
 
@@ -131,6 +139,8 @@ namespace CircuitSimulator
 	//                                                        (a source looped by ideal connections draws voltage / faultResistance)
 	//     runtime.protectionTripped cause, amperes, setting  warning, at the MCB or motor protection switch (cause thermal
 	//                                                        or magnetic; amperes = largest pole current of the trip step)
+	//     sim.notTunable          parameter key              warning, at the part: a SetParameter stimulus for a parameter
+	//                                                        that is not tunable (not declared so, or the behaviour does not take it)
 	//     runtime.singular        -                          error, at the elements of the failing equation
 	//     runtime.noConvergence   -                          error, at the element that moved most
 	//     sim.traceTruncated      limit points               info, no location: the recording reached its limit and

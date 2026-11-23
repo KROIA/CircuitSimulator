@@ -1,0 +1,537 @@
+{
+    "definitions": [
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "label": {
+                        "de": "Zurücksetzen",
+                        "en": "Reset"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "category": "sources",
+            "categoryName": {
+                "de": "Quellen",
+                "en": "Sources"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Gleichspannungsquelle mit L+ und M (0 V); löst bei Kurzschluss aus.",
+                "en": "DC power supply with L+ and M (0 V); trips on a short circuit."
+            },
+            "drives": "",
+            "id": "4b09b051-b238-513a-9539-39ffd9d43662",
+            "kind": "part",
+            "name": {
+                "de": "Gleichspannungsquelle",
+                "en": "DC supply"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Gleichspannung",
+                                "en": "DC"
+                            },
+                            "value": "dc"
+                        },
+                        {
+                            "label": {
+                                "de": "Wechselspannung",
+                                "en": "AC single-phase"
+                            },
+                            "value": "ac1"
+                        },
+                        {
+                            "label": {
+                                "de": "Drehstrom",
+                                "en": "AC three-phase"
+                            },
+                            "value": "ac3"
+                        }
+                    ],
+                    "default": "dc",
+                    "exposure": "readOnly",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "voltage",
+                    "label": {
+                        "de": "Spannung",
+                        "en": "Voltage"
+                    },
+                    "min": 0.1,
+                    "tunable": true,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit",
+                    "label": {
+                        "de": "Kurzschlussstromgrenze",
+                        "en": "Short-circuit current limit"
+                    },
+                    "min": 0,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "tripDelay",
+                    "label": {
+                        "de": "Auslöseverzögerung",
+                        "en": "Trip delay"
+                    },
+                    "min": 0,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L+",
+                    "id": 1,
+                    "name": "L+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "M",
+                    "id": 2,
+                    "name": "M",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.2,
+                        "x": -1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.7,-0.2 0.7,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.45,-0.8 0.75,-0.8",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.6,-0.95 0.6,-0.65",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.35,0.2 0.35,0.2",
+                            "type": "line",
+                            "width": 0.2
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0.75",
+                            "key": "volt",
+                            "text": "{voltage} V DC"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "G"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        },
+                        {
+                            "key": "Up",
+                            "keyDown": "Down",
+                            "kind": "key",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "dim",
+                    "label": {
+                        "de": "Dimmer",
+                        "en": "Dimmer"
+                    },
+                    "max": 10,
+                    "min": 0,
+                    "required": false,
+                    "step": 0.5,
+                    "type": "analog",
+                    "unit": "V"
+                }
+            ],
+            "behaviour": "Load",
+            "category": "loads",
+            "categoryName": {
+                "de": "Verbraucher",
+                "en": "Loads"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Farbe als Eigenschaft (Rot, Grün, Gelb, Weiss, Blau, Orange): der Kreis ist in der Farbe getönt und leuchtet in der Simulation mit einem Schein.",
+                        "en": "Colour as a property (red, green, yellow, white, blue, orange): the circle is tinted in that colour and lights with a glow in the simulation."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Meldeleuchte; leuchtet bei ihrer Bemessungsspannung in ihrer Farbe.",
+                "en": "Indicator lamp; lights in its colour at its rated voltage."
+            },
+            "drives": "",
+            "id": "76be6b17-8096-53d4-bd53-6a2a5777b27a",
+            "kind": "part",
+            "name": {
+                "de": "Meldeleuchte",
+                "en": "Lamp"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 48
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 110
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 230
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 400
+                        }
+                    ],
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 3,
+                    "exposure": "readOnly",
+                    "key": "power",
+                    "label": {
+                        "de": "Leistung",
+                        "en": "Power"
+                    },
+                    "min": 0.1,
+                    "unit": "W"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Rot",
+                                "en": "Red"
+                            },
+                            "value": "#e03131"
+                        },
+                        {
+                            "label": {
+                                "de": "Grün",
+                                "en": "Green"
+                            },
+                            "value": "#2f9e44"
+                        },
+                        {
+                            "label": {
+                                "de": "Gelb",
+                                "en": "Yellow"
+                            },
+                            "value": "#fcc419"
+                        },
+                        {
+                            "label": {
+                                "de": "Weiss",
+                                "en": "White"
+                            },
+                            "value": "#f8f9fa"
+                        },
+                        {
+                            "label": {
+                                "de": "Blau",
+                                "en": "Blue"
+                            },
+                            "value": "#1c7ed6"
+                        },
+                        {
+                            "label": {
+                                "de": "Orange",
+                                "en": "Orange"
+                            },
+                            "value": "#f76707"
+                        }
+                    ],
+                    "default": "#fcc419",
+                    "exposure": "editable",
+                    "format": "colour",
+                    "key": "colour",
+                    "label": {
+                        "de": "Farbe",
+                        "en": "Colour"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "X1",
+                    "id": 1,
+                    "name": "X1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "X2",
+                    "id": 2,
+                    "name": "X2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2,
+                        "x": -1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.65",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.65",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "tint",
+                            "radius": 0.65,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": "tintLit",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                },
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": 1,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "glow"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "points": "-0.45,-0.45 0.45,0.45",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.45,-0.45 -0.45,0.45",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.3,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
+            "devices": [
+                {
+                    "id": 3,
+                    "tag": "G1"
+                },
+                {
+                    "id": 5,
+                    "tag": "H1"
+                }
+            ],
+            "id": "7a180000-0000-4000-8000-000000000180",
+            "kind": "block",
+            "name": {
+                "en": "Main"
+            },
+            "nextId": 8,
+            "parameters": [
+            ],
+            "sheets": [
+                {
+                    "id": 1,
+                    "instances": [
+                        {
+                            "actions": {
+                            },
+                            "definition": "4b09b051-b238-513a-9539-39ffd9d43662",
+                            "device": 3,
+                            "id": 2,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 2,
+                            "y": 10
+                        },
+                        {
+                            "actions": {
+                            },
+                            "analog": {
+                                "dim": 2.5
+                            },
+                            "definition": "76be6b17-8096-53d4-bd53-6a2a5777b27a",
+                            "device": 5,
+                            "id": 4,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 6,
+                            "y": 10
+                        }
+                    ],
+                    "name": "Main",
+                    "wires": [
+                        {
+                            "id": 6,
+                            "points": "2,8 6,8"
+                        },
+                        {
+                            "id": 7,
+                            "points": "2,12 6,12"
+                        }
+                    ]
+                }
+            ],
+            "tagLetter": ""
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 2,
+    "root": "7a180000-0000-4000-8000-000000000180",
+    "writtenBy": "0.4.0"
+}

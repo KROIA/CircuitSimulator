@@ -24,6 +24,16 @@ namespace CircuitSimulator
 				m_breaker.applyReset(ctx);
 			}
 
+			// `voltage` is tunable (T-180): the next solve stamps the new value.
+			bool setParameter(const QString& key, const LiteralValue& value) override
+			{
+				const double* volts = std::get_if<double>(&value);
+				if (key != Keys::kVoltage || !volts)
+					return false;
+				m_voltage = *volts;
+				return true;
+			}
+
 			void stamp(ElectricalNetwork& net) override
 			{
 				m_elements.clear();

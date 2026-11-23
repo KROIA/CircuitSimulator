@@ -88,3 +88,4 @@
 #include "tests/TST_pauseWhen.h"
 #include "tests/TST_protection.h"
 #include "tests/TST_fuseRcdOverload.h"
+#include "tests/TST_tunable.h"

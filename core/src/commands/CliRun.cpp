@@ -149,7 +149,12 @@ namespace CircuitSimulator
 		double end = options.time;
 		for (const QVariantMap& stimulus : stimuli)
 		{
-			if (!run(QStringLiteral("sim.input"), stimulus).ok)
+			// Kind `parameter` (T-180) is sim.setParameter {target, key, value, time}; the other kinds are sim.input.
+			QVariantMap arguments = stimulus;
+			const bool parameter = arguments.value(QStringLiteral("kind")).toString() == QLatin1String("parameter");
+			if (parameter)
+				arguments.remove(QStringLiteral("kind"));
+			if (!run(parameter ? QStringLiteral("sim.setParameter") : QStringLiteral("sim.input"), arguments).ok)
 				return finish(false);
 			end = std::max(end, stimulus.value(QStringLiteral("time"), 0.0).toDouble());
 		}

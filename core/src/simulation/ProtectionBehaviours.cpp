@@ -136,6 +136,18 @@ namespace CircuitSimulator
 				m_thermal.assign(std::size_t(m_mainPoles), ThermalTrip(timeConstant, number(component, Keys::kTripRatio, fuse ? 1.5 : 1.13)));
 			}
 
+			// The current setting Ir of the motor protection switch and the overload relay is a dial, so it is tunable
+			// (T-180); the heat keeps its share of the trip level, the next step compares with the new Ir. The rated
+			// current of an MCB or fuse and the I delta n of an RCD are fixed by the device: not tunable.
+			bool setParameter(const QString& key, const LiteralValue& value) override
+			{
+				const double* amps = std::get_if<double>(&value);
+				if (key != Keys::kCurrentSetting || !amps || !usesCurrentSetting())
+					return false;
+				m_setting = std::max(*amps, kEpsilon);
+				return true;
+			}
+
 			void applyActions(StepContext& ctx) override
 			{
 				const bool pressed = ctx.action(Keys::kSwitchManual);

@@ -88,6 +88,7 @@ namespace CircuitSimulator
 		std::vector<std::map<QString, int>> signalSlots;		// per component: signal or action name -> signalTable index
 		std::vector<int> commandSlots;							// per device: signalTable index of `actuated`
 		std::vector<std::map<QString, bool>> inputs;			// per component: input level per action
+		std::vector<std::map<QString, double>> analogValues;	// per component: value per analog action (T-180)
 		std::vector<SignalValue> signalValues;					// per signalTable entry; changed through setValue()
 		std::vector<char> changedFlags;							// per signalTable entry: listed in `changed`
 		std::vector<int> changed;								// signalTable entries set to a new value in this step
@@ -426,11 +427,40 @@ namespace CircuitSimulator
 			log.push_back({ LogEntry::Kind::Event, std::move(diagnostic) });
 		}
 
+		// Applies a due stimulus; false when it does not apply (it is not logged then). A SetInput or ToggleInput needs
+		// a boolean action, a SetAnalog or Adjust an analog one; a SetParameter a tunable parameter that the behaviour
+		// takes (else the event sim.notTunable).
 		bool applyStimulus(const Stimulus& stimulus)
 		{
 			const int component = model->component(stimulus.target);
-			if (component < 0 || !model->components[std::size_t(component)].actions.count(stimulus.action))
+			if (component < 0)
 				return false;
+			const RuntimeModel::Component& part = model->components[std::size_t(component)];
+			if (stimulus.kind == Stimulus::Kind::SetParameter)
+			{
+				Behaviour* behaviour = behaviours[std::size_t(component)].get();
+				const bool tunable = std::binary_search(part.tunable.begin(), part.tunable.end(), stimulus.action);
+				if (!tunable || !behaviour || !behaviour->setParameter(stimulus.action, LiteralValue(stimulus.amount)))
+				{
+					event(diagnostic(Diagnostic::Severity::Warning, QStringLiteral("sim.notTunable"), { stimulus.action }, { componentLocation(component) }));
+					return false;
+				}
+				dirty = true;
+				return true;
+			}
+			if (!part.actions.count(stimulus.action))
+				return false;
+			const auto analog = part.analog.find(stimulus.action);
+			const bool analogKind = stimulus.kind == Stimulus::Kind::SetAnalog || stimulus.kind == Stimulus::Kind::Adjust;
+			if (analogKind != (analog != part.analog.end()))
+				return false;
+			if (analogKind)
+			{
+				double& value = analogValues[std::size_t(component)][stimulus.action];
+				const AnalogRange& range = analog->second.range;
+				value = range.clamped(stimulus.kind == Stimulus::Kind::SetAnalog ? stimulus.amount : value + stimulus.amount * range.step);
+				return true;
+			}
 			bool& level = inputs[std::size_t(component)][stimulus.action];
 			level = stimulus.kind == Stimulus::Kind::ToggleInput ? !level : stimulus.value;
 			return true;
@@ -444,6 +474,14 @@ namespace CircuitSimulator
 				const RuntimeModel::Component& component = model->components[c];
 				for (const auto& [key, binding] : component.actions)
 				{
+					if (component.analog.count(key))
+					{
+						// Analog (T-180): the value the inputs left; a device source has no value to give yet.
+						const auto slot = signalSlots[c].find(key);
+						if (slot != signalSlots[c].end())
+							setValue(slot->second, analogValues[c][key]);
+						continue;
+					}
 					const auto input = inputs[c].find(key);
 					bool on = input != inputs[c].end() && input->second;
 					if (component.device >= 0)
@@ -762,6 +800,13 @@ namespace CircuitSimulator
 			&& truthy(m_state.signalValues[std::size_t(it->second)]);
 	}
 
+	double StepContext::analog(const QString& key) const
+	{
+		const std::map<QString, double>& values = m_state.analogValues[std::size_t(m_component)];
+		const auto it = values.find(key);
+		return it != values.end() ? it->second : 0.0;
+	}
+
 	NetworkSolver::Value StepContext::potential(int pin) const
 	{
 		const int node = m_state.node(m_component, pin);
@@ -920,6 +965,10 @@ namespace CircuitSimulator
 		}
 		s.signalSlots.resize(componentCount);
 		s.inputs.resize(componentCount);
+		s.analogValues.resize(componentCount);
+		for (std::size_t c = 0; c < componentCount; ++c)
+			for (const auto& [key, analog] : s.model->components[c].analog)
+				s.analogValues[c][key] = analog.initial;
 		s.commandSlots.assign(s.model->devices.size(), -1);
 		s.commands.assign(s.model->devices.size(), false);
 		s.signalValues.assign(s.model->signalTable.size(), SignalValue(false));

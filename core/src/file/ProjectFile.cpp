@@ -55,6 +55,11 @@
 // loads unmodified.
 // Contact variants (T-162, D-058, additive in version 2): a part's `variantOf` (the base part's id) is optional when read
 // and written only when set; a value that is no UUID is file.invalid.
+// Analog actions (T-180, D-060 Q11, additive in version 2): an action's `type` (written only when `analog`), `min`, `max`,
+// `step` (each only when set) and `unit` (only when not empty); a key source's `keyDown` (only when set: the key that
+// lowers an analog action, `key` raises it); an instance's `analog` {action: starting value} (only when there is one).
+// An analog action's sources keep the kinds mouse (the wheel) and key (a key pair), so a reader before T-180 loads the
+// file and keeps the new keys as unknown keys.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -98,6 +103,9 @@ namespace CircuitSimulator
 			{ "mouse", ActionSource::Kind::Mouse },
 			{ "key", ActionSource::Kind::Key },
 			{ "device", ActionSource::Kind::Device } };
+		const std::pair<const char*, ActionType> kActionTypes[] = {
+			{ "boolean", ActionType::Boolean },
+			{ "analog", ActionType::Analog } };
 		const std::pair<const char*, ActionSource::Mode> kModes[] = {
 			{ "hold", ActionSource::Mode::Hold },
 			{ "toggle", ActionSource::Mode::Toggle } };
@@ -498,7 +506,10 @@ namespace CircuitSimulator
 				ActionSource source;
 				source.kind = item["kind"].oneOf(kSourceKinds);
 				if (source.kind == ActionSource::Kind::Key)
+				{
 					source.key = item["key"].string();
+					source.keyDown = readOptionalString(item["keyDown"]);
+				}
 				if (source.kind != ActionSource::Kind::Device)
 					source.mode = item["mode"].oneOf(kModes);
 				source.extra = extrasOf(item);
@@ -772,6 +783,9 @@ namespace CircuitSimulator
 			const Node actions = node["actions"];
 			for (const QString& key : actions.object().keys())
 				instance.actions[key] = readBinding(actions[key]);
+			const Node analog = node["analog"];
+			for (const QString& key : analog.present() ? analog.object().keys() : QStringList())
+				instance.analogValues[key] = analog[key].number();
 			const Node terminals = node["terminals"];
 			std::map<Id, QString> overrides;
 			for (const QString& pin : terminals.object().keys())
@@ -1069,6 +1083,12 @@ namespace CircuitSimulator
 				const Node item = actions[k];
 				ActionDecl decl{ item["key"].string(), readBinding(item["default"]), item["required"].boolean(),
 								 item["exposure"].oneOf(kExposures), readOptionalText(item["label"]) };
+				if (item["type"].present())
+					decl.type = item["type"].oneOf(kActionTypes);
+				decl.minimum = readOptionalNumber(item["min"]);
+				decl.maximum = readOptionalNumber(item["max"]);
+				decl.step = readOptionalNumber(item["step"]);
+				decl.unit = readOptionalString(item["unit"]);
 				decl.extra = extrasOf(item);
 				definition.actions.push_back(decl);
 			}
@@ -1266,6 +1286,8 @@ namespace CircuitSimulator
 				object["kind"] = nameOf(kSourceKinds, source.kind);
 				if (source.kind == ActionSource::Kind::Key)
 					object["key"] = source.key;
+				if (source.kind == ActionSource::Kind::Key && !source.keyDown.isEmpty())
+					object["keyDown"] = source.keyDown;
 				if (source.kind != ActionSource::Kind::Device)
 					object["mode"] = nameOf(kModes, source.mode);
 				array.append(withExtras(object, source.extra));
@@ -1482,6 +1504,13 @@ namespace CircuitSimulator
 			for (const auto& [key, binding] : instance.actions)
 				actions[key] = writeBinding(binding);
 			object["actions"] = actions;
+			if (!instance.analogValues.empty())	// absent in files without analog starting values (T-180)
+			{
+				QJsonObject analog;
+				for (const auto& [key, value] : instance.analogValues)
+					analog[key] = value;
+				object["analog"] = analog;
+			}
 			QJsonObject terminals;
 			for (const auto& [pin, designation] : instance.terminalOverrides())
 				terminals[QString::number(pin)] = designation;
@@ -1667,10 +1696,22 @@ namespace CircuitSimulator
 			object["parameters"] = parameters;
 			QJsonArray actions;
 			for (const ActionDecl& decl : definition.actions)
-				actions.append(withExtras({ { "key", decl.key }, { "default", writeBinding(decl.defaultBinding) },
-											{ "required", decl.required }, { "exposure", nameOf(kExposures, decl.exposure) },
-											{ "label", writeText(decl.label) } },
-										  decl.extra));
+			{
+				QJsonObject action{ { "key", decl.key }, { "default", writeBinding(decl.defaultBinding) },
+									{ "required", decl.required }, { "exposure", nameOf(kExposures, decl.exposure) },
+									{ "label", writeText(decl.label) } };
+				if (decl.type != ActionType::Boolean)
+					action["type"] = nameOf(kActionTypes, decl.type);
+				if (decl.minimum)
+					action["min"] = *decl.minimum;
+				if (decl.maximum)
+					action["max"] = *decl.maximum;
+				if (decl.step)
+					action["step"] = *decl.step;
+				if (!decl.unit.isEmpty())
+					action["unit"] = decl.unit;
+				actions.append(withExtras(action, decl.extra));
+			}
 			object["actions"] = actions;
 
 			if (definition.kind() == Definition::Kind::Part)

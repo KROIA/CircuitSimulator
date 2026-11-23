@@ -159,6 +159,7 @@ namespace CircuitSimulator
 			{ "library.upToDate", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 is up to date: its library offers no newer revision.") },	// T-084
 			{ "query.noValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no value.") },
 			{ "sim.notAnAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an action.") },
+			{ "sim.notTunable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The parameter %1 is not tunable: it cannot change while the simulation runs.") },	// T-180
 			{ "sim.notThreaded", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 needs a threaded simulation.") },
 			{ "sim.running", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not possible while the simulation runs.") },
 			{ "sim.timeout", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 timed out.") },

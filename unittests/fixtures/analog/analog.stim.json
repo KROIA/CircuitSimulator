@@ -1,0 +1,17 @@
+{
+    "stimuli": [
+        { "time": 0.1, "kind": "parameter", "target": "G1", "key": "voltage", "value": 12 },
+        { "time": 0.2, "target": "H1.dim", "kind": "analog", "value": 4 },
+        { "time": 0.3, "target": "H1.dim", "kind": "adjust", "steps": 3 },
+        { "time": 0.4, "target": "H1.dim", "kind": "adjust", "steps": -100 }
+    ],
+    "expectations": [
+        { "time": 0.05, "signal": "H1.X1", "value": 24, "tolerance": 1e-6 },
+        { "time": 0.05, "signal": "H1.dim", "value": 2.5 },
+        { "time": 0.15, "signal": "H1.X1", "value": 12, "tolerance": 1e-6 },
+        { "time": 0.15, "signal": "H1.dim", "value": 2.5 },
+        { "time": 0.25, "signal": "H1.dim", "value": 4 },
+        { "time": 0.35, "signal": "H1.dim", "value": 5.5 },
+        { "time": 0.45, "signal": "H1.dim", "value": 0 }
+    ]
+}

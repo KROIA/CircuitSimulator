@@ -25,6 +25,15 @@ namespace CircuitSimulator
 			QString drives;				// signal or action that drives the device; empty = drives nothing
 			std::map<QString, LiteralValue> parameters;	// every declared parameter, resolved (resolvedParameters); a failed one is absent
 			std::map<QString, ActionBinding> actions;		// every declared action: instance binding (editable only), else default
+			// The analog actions among them (T-180): range and step, and the starting value (the instance's, else the
+			// minimum; clamped to the range).
+			struct Analog
+			{
+				AnalogRange range;
+				double initial = 0;
+			};
+			std::map<QString, Analog> analog;
+			std::vector<QString> tunable;	// the parameters declared tunable (D8, T-180), sorted
 			std::vector<Id> pins;		// pin ids in declared order
 			std::vector<int> nodes;		// node of each pin, same order
 			int device = -1;			// index into devices

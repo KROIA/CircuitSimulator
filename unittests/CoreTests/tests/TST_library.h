@@ -41,7 +41,8 @@ namespace LibraryTestHelpers
 	}
 
 	// The library as the examples embed it: a part an example holds at an older revision (motor3yd before its rated
-	// data, T-165) replaced by the example's copy, so latch(), starDelta() and nested() build the example files.
+	// data, T-165; the parts made tunable, T-180) replaced by the example's copy, so latch(), starDelta() and nested()
+	// build the example files.
 	inline Project asInExamples(Project library)
 	{
 		for (const QString& path : { kLatchPath, kStarDeltaPath, kNestedPath })

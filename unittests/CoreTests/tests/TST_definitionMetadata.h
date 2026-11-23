@@ -262,8 +262,8 @@ private:
 	}
 
 	// The examples embed copies of library parts (they were synced with file.updateDefinitions): each copy equals the library's,
-	// except a part the library has at a newer revision since (motor3yd with rated data, T-165), which
-	// file.updateDefinitions replaces.
+	// except a part the library has at a newer revision since (motor3yd with rated data, T-165; the sources and the motor
+	// made tunable, T-180), which file.updateDefinitions replaces.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
@@ -289,7 +289,7 @@ private:
 				if (library.definition(id) && library.definition(id)->revision > definition.revision)
 					newer << id.toString(QUuid::WithoutBraces);
 			}
-			TEST_COMPARE(newer.size(), qsizetype(path == kStarDeltaPath ? 1 : 0));
+			TEST_COMPARE(newer.size(), qsizetype(path == kStarDeltaPath ? 3 : 1));
 			TEST_ASSERT(parts > 0);
 
 			CommandContext context;

@@ -2046,6 +2046,15 @@
                 "de": "Quellen",
                 "en": "Sources"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                }
+            ],
             "description": {
                 "de": "Gleichspannungsquelle mit L+ und M (0 V); löst bei Kurzschluss aus.",
                 "en": "DC power supply with L+ and M (0 V); trips on a short circuit."
@@ -2103,6 +2112,7 @@
                         "en": "Voltage"
                     },
                     "min": 0.1,
+                    "tunable": true,
                     "unit": "V"
                 },
                 {
@@ -2148,6 +2158,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4046,6 +4057,13 @@
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
                 }
             ],
             "description": {
@@ -4105,6 +4123,7 @@
                         "en": "Voltage"
                     },
                     "min": 0.1,
+                    "tunable": true,
                     "unit": "V"
                 },
                 {
@@ -4157,7 +4176,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -5396,6 +5415,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Einstellstrom Ir lässt sich während der Simulation ändern.",
+                        "en": "The current setting Ir can be changed while the simulation runs."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current."
@@ -5433,6 +5461,7 @@
                     },
                     "max": 2.5,
                     "min": 1,
+                    "tunable": true,
                     "unit": "A"
                 },
                 {
@@ -5534,6 +5563,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -6527,6 +6557,13 @@
                         "de": "Bemessungsdaten (400 V Dreieck, 2,2 A, 1,1 kW, cos φ 0,85) und Belastung statt Wicklungswiderstand; neues Signal current (Leiterstrom).",
                         "en": "Rated data (400 V delta, 2.2 A, 1.1 kW, cos φ 0.85) and load instead of the winding resistance; new signal current (line current)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Die Last lässt sich während der Simulation ändern.",
+                        "en": "The load can be changed while the simulation runs."
+                    }
                 }
             ],
             "description": {
@@ -6620,6 +6657,7 @@
                     },
                     "max": 1.5,
                     "min": 0,
+                    "tunable": true,
                     "unit": ""
                 }
             ],
@@ -6674,7 +6712,7 @@
                     "y": 0
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -9242,6 +9280,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Einstellstrom Ir lässt sich während der Simulation ändern.",
+                        "en": "The current setting Ir can be changed while the simulation runs."
+                    }
+                }
+            ],
             "description": {
                 "de": "Motorschutzschalter mit einstellbarem Bemessungsstrom Ir (Stromeinstellung). Ein Klick schaltet ihn ein oder aus. Er löst thermisch nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und magnetisch sofort ab 13 × Ir; solange er heiss ist, lässt er sich nicht wieder einschalten.",
                 "en": "Motor protection switch with an adjustable current setting Ir. A click switches it on or off. It trips thermally to trip class 10 (7.2 × Ir after about 6 s) and magnetically at once from 13 × Ir; while it is hot, it cannot be switched on again."
@@ -9279,6 +9326,7 @@
                     },
                     "max": 2.5,
                     "min": 1.6,
+                    "tunable": true,
                     "unit": "A"
                 },
                 {
@@ -9365,6 +9413,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -12730,6 +12779,13 @@
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
                 }
             ],
             "description": {
@@ -12789,6 +12845,7 @@
                         "en": "Voltage"
                     },
                     "min": 0.1,
+                    "tunable": true,
                     "unit": "V"
                 },
                 {
@@ -12855,7 +12912,7 @@
                     "y": 4
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -14261,6 +14318,13 @@
                         "de": "Bemessungsdaten (400 V Dreieck, 2,2 A, 1,1 kW, cos φ 0,85) und Belastung statt Wicklungswiderstand; neues Signal current (Leiterstrom).",
                         "en": "Rated data (400 V delta, 2.2 A, 1.1 kW, cos φ 0.85) and load instead of the winding resistance; new signal current (line current)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Die Last lässt sich während der Simulation ändern.",
+                        "en": "The load can be changed while the simulation runs."
+                    }
                 }
             ],
             "description": {
@@ -14354,6 +14418,7 @@
                     },
                     "max": 1.5,
                     "min": 0,
+                    "tunable": true,
                     "unit": ""
                 }
             ],
@@ -14387,7 +14452,7 @@
                     "y": 0
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
