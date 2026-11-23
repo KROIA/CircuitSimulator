@@ -3092,8 +3092,12 @@
         <translation>Text verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
     </message>
     <message>
-        <source>Release to select what lies inside the frame; Esc cancels</source>
-        <translation>Loslassen wählt aus, was im Rahmen liegt; Esc bricht ab</translation>
+        <source>Crossing (dragged to the left): release to select everything the frame touches; Esc cancels</source>
+        <translation>Kreuzend (nach links gezogen): Loslassen wählt alles aus, was der Rahmen berührt; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels</source>
+        <translation>Fenster (nach rechts gezogen): Loslassen wählt aus, was ganz im Rahmen liegt; Esc bricht ab</translation>
     </message>
     <message>
         <source>Page reference %1: Ctrl+click goes to its counterpart, Back returns</source>
@@ -4029,6 +4033,14 @@
 </context>
 <context>
     <name>CircuitSimulator::SymbolSelectTool</name>
+    <message>
+        <source>Crossing (dragged to the left): release to select everything the frame touches; Esc cancels</source>
+        <translation>Kreuzend (nach links gezogen): Loslassen wählt alles aus, was der Rahmen berührt; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels</source>
+        <translation>Fenster (nach rechts gezogen): Loslassen wählt aus, was ganz im Rahmen liegt; Esc bricht ab</translation>
+    </message>
     <message>
         <source>Select: click or drag a box; drag to move, drag a corner to resize; double-click a text to edit it; Delete removes</source>
         <translation>Auswählen: klicken oder einen Rahmen ziehen; ziehen verschiebt, eine Ecke ziehen ändert die Größe; Doppelklick auf einen Text bearbeitet ihn; Entf löscht</translation>

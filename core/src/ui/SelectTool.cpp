@@ -3,7 +3,7 @@
 // preview of the result, wire grips and dragging a wire point (one edit.moveWireVertex), double click or U for
 // edit.selectConnection, pan on empty space, the context menu (with Lock or Unlock on a block instance, T-096) and the
 // edit keys; right-button drag selects an area (T-154), frames on movable texts (T-155), Ctrl+click on a page reference
-// goes to its counterpart (T-156).
+// goes to its counterpart (T-156); a band dragged to the right is a window, to the left a crossing (T-170).
 #include "ui/SelectTool.h"
 #include "edit/Operations.h"
 #include "edit/Transaction.h"
@@ -34,6 +34,7 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kBandAlpha = 0x2a;			// rubber band fill, as the selection backdrop
+		constexpr int kCrossingHueShift = 74;		// a crossing band's tint: `sel` (blue, hue 214) turned to green (T-170)
 		constexpr double kOverlayPenPixels = 1.5;	// preview and rubber band outline
 		constexpr double kVertexHitPixels = 6;		// a wire vertex is hit this near (at least 0.3 grid)
 		constexpr double kVertexMarkPixels = 7;		// side of the square marking a wire vertex
@@ -698,7 +699,7 @@ namespace CircuitSimulator
 		const Definition* block = nullptr;
 		std::vector<Id> ids;
 		if (shownSheet(view, &block))
-			ids = elementsIn(*view.project(), *block, view.sheet(), QRectF(m_pressGrid, m_currentGrid).normalized());
+			ids = elementsIn(*view.project(), *block, view.sheet(), QRectF(m_pressGrid, m_currentGrid).normalized(), bandMode());
 		if (m_additive)
 		{
 			std::vector<Id> merged = selection();
@@ -987,12 +988,27 @@ namespace CircuitSimulator
 			}
 		}
 		else
-		{
-			QColor fill = theme.sel;
-			fill.setAlpha(kBandAlpha);
-			painter.setBrush(fill);
-			painter.drawRect(QRectF(m_pressGrid, m_currentGrid).normalized());
-		}
+			paintArea(painter, theme, m_pressGrid, m_currentGrid, 1 / view.pixelsPerGrid());
+		painter.restore();
+	}
+
+	QColor SelectTool::areaFill(const Theme& theme, AreaSelection mode)
+	{
+		QColor fill = theme.sel;
+		if (mode == AreaSelection::Crossing)	// the selection blue turned to green (KiCad's crossing tint)
+			fill = QColor::fromHsv((fill.hsvHue() + 360 - kCrossingHueShift) % 360, fill.hsvSaturation(), fill.value());
+		fill.setAlpha(kBandAlpha);
+		return fill;
+	}
+
+	void SelectTool::paintArea(QPainter& painter, const Theme& theme, const QPointF& from, const QPointF& to, double pixel)
+	{
+		const AreaSelection mode = areaSelectionOf(from, to);
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing);
+		painter.setPen(QPen(theme.sel, kOverlayPenPixels * pixel, mode == AreaSelection::Crossing ? Qt::DashLine : Qt::SolidLine));
+		painter.setBrush(areaFill(theme, mode));
+		painter.drawRect(QRectF(from, to).normalized());
 		painter.restore();
 	}
 
@@ -1054,7 +1070,9 @@ namespace CircuitSimulator
 					.arg(m_currentGrid.y() - m_pressGrid.y(), 0, 'f', 2);
 			break;
 		case State::Band:
-			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Release to select what lies inside the frame; Esc cancels");
+			if (bandMode() == AreaSelection::Crossing)
+				return QCoreApplication::translate("CircuitSimulator::SelectTool", "Crossing (dragged to the left): release to select everything the frame touches; Esc cancels");
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels");
 		default:
 			break;
 		}

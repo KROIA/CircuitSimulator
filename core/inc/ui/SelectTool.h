@@ -12,6 +12,7 @@
 #include "ui/CrossReferenceNavigation.h"
 #include "ui/MoveMode.h"
 #include "ui/SheetTool.h"
+#include <QColor>
 #include <QMetaObject>
 #include <QPoint>
 #include <QPointF>
@@ -28,6 +29,7 @@ namespace CircuitSimulator
 {
 	class Project;
 	class Transaction;
+	struct Theme;
 
 	// Left button, edit mode only (in simulation mode it takes nothing):
 	// - press on an element (instance or wire) not selected: it becomes the selection; on one already selected the
@@ -56,7 +58,11 @@ namespace CircuitSimulator
 	//   texts are not hit.
 	// - press on empty space: a drag pans the sheet (the web app's behaviour); a click without moving clears the
 	//   selection (with Ctrl it keeps it).
-	// - Shift+press anywhere: rubber band; the release selects what lies wholly inside (HitTest elementsIn).
+	// - Shift+press anywhere: rubber band; the release selects what it takes (HitTest elementsIn). As in KiCad (T-170)
+	//   the horizontal direction decides (areaSelectionOf): dragged left to right it is a window (what lies wholly
+	//   inside: a part's body and pins, not its movable texts), right to left a crossing (also what it touches: a
+	//   part's body, a pin or a movable text, a wire segment, a label or a graphic's stroke). The vertical direction
+	//   does not matter. paintArea draws a window solid, a crossing dashed with another tint.
 	//   Ctrl+Shift adds to the selection. A Shift+click without moving acts as a click.
 	// - double click on a part (instance): it becomes the only selection and the view reports it
 	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field). On a
@@ -158,8 +164,15 @@ namespace CircuitSimulator
 		// A move is being dragged (past the drag distance and not cancelled) and its grid offset.
 		bool dragging() const { return m_state == State::Drag; }
 		QPoint dragOffset() const { return m_offset; }
-		// A rubber band is being drawn (Shift+drag or a right-button drag).
+		// A rubber band is being drawn (Shift+drag or a right-button drag), and how it selects (T-170).
 		bool banding() const { return m_state == State::Band && m_moved; }
+		AreaSelection bandMode() const { return areaSelectionOf(m_pressGrid, m_currentGrid); }
+
+		// Draws a rubber band from `from` to `to` (grid units; `pixel` = one pixel in them) as both select tools show it
+		// (T-170): a window with a solid `sel` outline and a `sel` tint, a crossing with a dashed outline and a green
+		// tint (areaFill).
+		static void paintArea(QPainter& painter, const Theme& theme, const QPointF& from, const QPointF& to, double pixel);
+		static QColor areaFill(const Theme& theme, AreaSelection mode);
 		// A part's text is being dragged (T-134), and the offset (part frame) the release will set.
 		bool draggingLabel() const { return m_state == State::LabelDrag; }
 		QPointF labelOffset() const { return m_labelOffset; }

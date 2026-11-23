@@ -1,7 +1,8 @@
 // @file TST_symbolEditor.h
 // @brief The symbol editor (T-118): a circle, a text and a pin pair drawn on the canvas of a new part, one undo step
 // each; the Library offers Edit Copy for a library part and opens the copy; the Symbol ribbon tab shows only while the
-// editor has the focus. MainWindow with a new project, unthreaded; synthetic input in a ForeignInputGuard, no sleeps.
+// editor has the focus; the select tool's band is a window dragged to the right, a crossing dragged to the left (T-170).
+// MainWindow with a new project, unthreaded; synthetic input in a ForeignInputGuard, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -14,6 +15,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QToolButton>
+#include <algorithm>
 #include <memory>
 
 namespace SymbolEditorTestHelpers
@@ -95,6 +97,7 @@ public:
 		ADD_TEST(TST_symbolEditor::circleTextPinsThenUndo);
 		ADD_TEST(TST_symbolEditor::libraryEditCopy);
 		ADD_TEST(TST_symbolEditor::ribbonTabFollowsFocus);
+		ADD_TEST(TST_symbolEditor::bandWindowAndCrossing);
 	}
 
 private:
@@ -291,6 +294,53 @@ private:
 		focus(window, editor->canvas());
 		TEST_ASSERT(symbolTabShown(window));
 		TEST_ASSERT(window.symbolEditors().active() == editor);
+	}
+
+	// T-170: on the canvas a band dragged from left to right selects a circle only when it lies wholly inside, one
+	// dragged from right to left also when it only touches it (as on the sheet).
+	TEST_FUNCTION(bandWindowAndCrossing)
+	{
+		TEST_START;
+		using namespace SymbolEditorTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(newProject(window));
+		const QUuid part = newContact(window, QStringLiteral("Band contact"));
+		TEST_ASSERT(!part.isNull());
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.symbolEditor"), { { "definition", part.toString(QUuid::WithoutBraces) } }).ok);
+		SymbolEditor* editor = window.symbolEditors().editor(part);
+		TEST_ASSERT(editor != nullptr);
+		if (!editor)
+			return;
+		SheetView& canvas = editor->canvas();
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("symbol.circle")).ok);
+		dragGrid(canvas, QPointF(14, 14), QPointF(15, 14));
+		TEST_ASSERT(!editor->draft().symbol.shapes.empty() && editor->draft().symbol.shapes.back().type == SymbolShape::Type::Circle);
+		if (editor->draft().symbol.shapes.empty())
+			return;
+		const SymbolItem circle{ SymbolItem::Kind::Shape, editor->draft().symbol.shapes.size() - 1 };
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("symbol.select")).ok);
+		const auto selected = [&]() {
+			const std::vector<SymbolItem>& items = editor->selection();
+			return std::find(items.begin(), items.end(), circle) != items.end();
+		};
+
+		// The left half of the circle: a window misses it, a crossing takes it (from bottom right to top left).
+		dragGrid(canvas, QPointF(12.5, 12.5), QPointF(14, 15.5));
+		TEST_ASSERT(!selected());
+		dragGrid(canvas, QPointF(14, 15.5), QPointF(12.5, 12.5));
+		TEST_ASSERT(selected());
+		// Wholly inside: a window takes it (from bottom left to top right).
+		clickGrid(canvas, QPointF(20, 20));
+		TEST_ASSERT(!selected());
+		dragGrid(canvas, QPointF(12.5, 15.5), QPointF(15.5, 12.5));
+		TEST_ASSERT(selected());
+		// A crossing inside the circle that touches no line takes nothing (an unfilled circle is its outline).
+		clickGrid(canvas, QPointF(20, 20));
+		dragGrid(canvas, QPointF(14.4, 14.4), QPointF(13.6, 13.6));
+		TEST_ASSERT(!selected());
 	}
 };
 

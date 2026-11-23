@@ -44,6 +44,24 @@ namespace CircuitSimulator
 			}
 		}
 
+		// Whether a shape is drawn filled (a filled rect, circle or closed polyline).
+		bool filled(const SymbolShape& shape)
+		{
+			return !shape.fill.isEmpty()
+				&& (shape.type == SymbolShape::Type::Rect || shape.type == SymbolShape::Type::Circle
+					|| (shape.type == SymbolShape::Type::Polyline && shape.closed));
+		}
+
+		// The area a shape's line covers, widened by `extra` grid.
+		QPainterPath stroke(const SymbolShape& shape, const QPainterPath& path, double extra)
+		{
+			QPainterPathStroker stroker;
+			stroker.setWidth((shape.width > 0 ? shape.width : Painting::kLineWidth) + extra);
+			stroker.setCapStyle(Qt::RoundCap);
+			stroker.setJoinStyle(Qt::RoundJoin);
+			return stroker.createStroke(path);
+		}
+
 		// Whether `point` hits a shape (elementAt()).
 		bool hitsShape(const SymbolShape& shape, const QPointF& point, double tolerance)
 		{
@@ -61,16 +79,43 @@ namespace CircuitSimulator
 				const QPainterPath path = Painting::shapeOutline(shape);
 				if (path.isEmpty())
 					return false;
-				const bool filled = !shape.fill.isEmpty()
-					&& (shape.type == SymbolShape::Type::Rect || shape.type == SymbolShape::Type::Circle
-						|| (shape.type == SymbolShape::Type::Polyline && shape.closed));
-				if (filled && path.contains(point))
+				if (filled(shape) && path.contains(point))
 					return true;
-				QPainterPathStroker stroker;
-				stroker.setWidth((shape.width > 0 ? shape.width : Painting::kLineWidth) + 2 * tolerance);
-				stroker.setCapStyle(Qt::RoundCap);
-				stroker.setJoinStyle(Qt::RoundJoin);
-				return stroker.createStroke(path).contains(point);
+				return stroke(shape, path, 2 * tolerance).contains(point);
+			}
+			}
+		}
+
+		// Whether the closed boxes `a` and `b` share a point (an edge touching counts; a box may have no width or height).
+		bool touches(const QRectF& a, const QRectF& b)
+		{
+			return a.left() <= b.right() && b.left() <= a.right() && a.top() <= b.bottom() && b.top() <= a.bottom();
+		}
+
+		// Whether `rect` touches a shape (elementsIn() crossing, T-170): its stroke, the inside of a filled shape, the
+		// box of a text or an image.
+		bool shapeTouches(const SymbolShape& shape, const QRectF& rect)
+		{
+			switch (shape.type)
+			{
+			case SymbolShape::Type::Text:
+			case SymbolShape::Type::Image:
+			{
+				const QRectF box = shapeBounds(shape);
+				return !box.isNull() && touches(box, rect);
+			}
+			case SymbolShape::Type::Group:
+				return std::any_of(shape.shapes.begin(), shape.shapes.end(), [&](const SymbolShape& child) { return shapeTouches(child, rect); });
+			case SymbolShape::Type::Unknown:
+				return false;
+			default:
+			{
+				const QPainterPath path = Painting::shapeOutline(shape);
+				if (path.isEmpty())
+					return false;
+				if (filled(shape) && path.intersects(rect))
+					return true;
+				return stroke(shape, path, 0).intersects(rect);
 			}
 			}
 		}
@@ -300,33 +345,102 @@ namespace CircuitSimulator
 		return 0;
 	}
 
-	std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect, const QString& standard)
+	AreaSelection areaSelectionOf(const QPointF& from, const QPointF& to)
+	{
+		return to.x() < from.x() ? AreaSelection::Crossing : AreaSelection::Window;
+	}
+
+	bool segmentTouchesRect(const QPointF& a, const QPointF& b, const QRectF& rect)
+	{
+		// Liang-Barsky: clip the segment's parameter range [0, 1] by each side of the closed rectangle.
+		const QRectF r = rect.normalized();
+		const QPointF d = b - a;
+		const double p[4] = { -d.x(), d.x(), -d.y(), d.y() };
+		const double q[4] = { a.x() - r.left(), r.right() - a.x(), a.y() - r.top(), r.bottom() - a.y() };
+		double t0 = 0;
+		double t1 = 1;
+		for (int side = 0; side < 4; ++side)
+		{
+			if (p[side] == 0)
+			{
+				if (q[side] < 0)
+					return false;	// parallel to this side and outside it
+				continue;
+			}
+			const double t = q[side] / p[side];
+			if (p[side] < 0)
+				t0 = std::max(t0, t);
+			else
+				t1 = std::min(t1, t);
+			if (t0 > t1)
+				return false;
+		}
+		return true;
+	}
+
+	std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect, AreaSelection mode,
+							   const QString& standard)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		std::vector<Id> found;
 		const Sheet* s = block.sheet(sheet);
 		if (!s)
 			return found;
+		const bool crossing = mode == AreaSelection::Crossing;
+		std::vector<InstanceLabel> texts;
+		if (crossing)
+			texts = instanceLabels(project, block, sheet, standard);
 		for (const Instance& instance : s->instances())
 		{
-			bool inside = rect.contains(instanceBounds(project, instance, standard));
+			const QRectF box = instanceBounds(project, instance, standard);
+			bool inside = rect.contains(box);
+			bool touched = crossing && touches(box, rect);
 			if (const Definition* definition = project.definition(instance.definition))
 				for (const PinDecl& pin : pinsOf(project, *definition))
-					inside = inside && rect.contains(QPointF(instance.pinPosition(pin)));
-			if (inside)
+				{
+					const bool in = rect.contains(QPointF(instance.pinPosition(pin)));
+					inside = inside && in;
+					touched = touched || (crossing && in);
+				}
+			if (crossing && !touched)
+				touched = std::any_of(texts.begin(), texts.end(), [&](const InstanceLabel& text) {
+					return text.instance == instance.id() && !text.box.isNull() && touches(text.box, rect);
+				});
+			if (inside || touched)
 				found.push_back(instance.id());
 		}
 		for (const Wire& wire : s->wires())
-			if (!wire.points.empty()
-				&& std::all_of(wire.points.begin(), wire.points.end(), [&rect](const QPoint& p) { return rect.contains(QPointF(p)); }))
+		{
+			if (wire.points.empty())
+				continue;
+			bool taken = std::all_of(wire.points.begin(), wire.points.end(), [&rect](const QPoint& p) { return rect.contains(QPointF(p)); });
+			for (std::size_t i = 1; crossing && !taken && i < wire.points.size(); ++i)
+				taken = segmentTouchesRect(wire.points[i - 1], wire.points[i], rect);
+			if (taken)
 				found.push_back(wire.id());
+		}
+		std::shared_ptr<const Painting::CrossReferenceLayout> references;
+		if (crossing)
+			references = Painting::crossReferenceLayout(project, block, sheet, standard);
 		for (const Label& label : s->labels())
-			if (rect.contains(labelBounds(label)))
+		{
+			const QRectF box = labelBounds(label);
+			bool taken = rect.contains(box);
+			if (crossing && !taken)
+				taken = touches(box, rect)
+					|| std::any_of(references->texts.begin(), references->texts.end(), [&](const Painting::CrossReferenceText& text) {
+						   return text.kind == Painting::CrossReferenceText::Kind::Partner && text.source == label.id() && touches(text.box, rect);
+					   });
+			if (taken)
 				found.push_back(label.id());
+		}
 		for (const Graphic& graphic : s->graphics())
 		{
 			const QRectF box = graphicBounds(graphic);
-			if (!box.isNull() && rect.contains(box.topLeft()) && rect.contains(box.bottomRight()))	// a level line has no height
+			if (box.isNull())
+				continue;
+			if ((rect.contains(box.topLeft()) && rect.contains(box.bottomRight()))	// a level line has no height
+				|| (crossing && shapeTouches(graphic.shape, rect)))
 				found.push_back(graphic.id());
 		}
 		return found;

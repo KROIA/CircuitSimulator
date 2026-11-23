@@ -7,6 +7,7 @@
 
 #include "edit/SymbolEdits.h"
 #include "model/Project.h"
+#include "render/HitTest.h"
 #include "render/Theme.h"
 #include "ui/SheetTool.h"
 #include <QImage>
@@ -92,8 +93,9 @@ namespace CircuitSimulator
 		std::vector<Id> graphicsOf(const SymbolItem& item) const;
 		// The topmost element at `point` (grid) within `tolerance`; nullopt when there is none.
 		std::optional<SymbolItem> itemAt(const QPointF& point, double tolerance) const;
-		// The elements whose graphics all lie inside `rect`, each once, sorted.
-		std::vector<SymbolItem> itemsIn(const QRectF& rect) const;
+		// The elements `rect` selects, each once, sorted: a window those whose graphics all lie inside it, a crossing
+		// (T-170) also those with a graphic it touches (HitTest elementsIn).
+		std::vector<SymbolItem> itemsIn(const QRectF& rect, AreaSelection mode = AreaSelection::Window) const;
 		// The box of the elements' graphics as drawn (HitTest graphicBounds); null when none draws.
 		QRectF boundsOf(const std::vector<SymbolItem>& items) const;
 

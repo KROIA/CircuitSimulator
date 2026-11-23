@@ -3092,7 +3092,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Release to select what lies inside the frame; Esc cancels</source>
+        <source>Crossing (dragged to the left): release to select everything the frame touches; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4029,6 +4033,14 @@
 </context>
 <context>
     <name>CircuitSimulator::SymbolSelectTool</name>
+    <message>
+        <source>Crossing (dragged to the left): release to select everything the frame touches; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Select: click or drag a box; drag to move, drag a corner to resize; double-click a text to edit it; Delete removes</source>
         <translation type="unfinished"></translation>

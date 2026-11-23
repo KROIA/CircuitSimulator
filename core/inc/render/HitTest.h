@@ -154,9 +154,30 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API Id elementAt(const Project& project, const Definition& block, Id sheet, const QPointF& point,
 									   double tolerance = 0.3, const QString& standard = QStringLiteral("IEC"));
 
-	// Instances whose box and pins, wires whose points, and labels and graphics whose boxes lie wholly inside `rect`;
-	// instances first, then wires, labels and graphics, each in sheet order.
+	// How an area selects (T-170, as KiCad): a window takes what lies wholly inside it, a crossing also what it touches.
+	enum class AreaSelection
+	{
+		Window,
+		Crossing
+	};
+
+	// The kind of an area dragged from `from` to `to` (T-170, KiCad's rule): left to right (or straight up or down) a
+	// window, right to left a crossing. The vertical direction does not matter.
+	CIRCUIT_SIMULATOR_API AreaSelection areaSelectionOf(const QPointF& from, const QPointF& to);
+
+	// Whether the segment from `a` to `b` touches the closed rectangle `rect`: an end inside, or the segment crossing it
+	// (a true segment test, not the segment's box; T-170).
+	CIRCUIT_SIMULATOR_API bool segmentTouchesRect(const QPointF& a, const QPointF& b, const QRectF& rect);
+
+	// The elements `rect` selects; instances first, then wires, labels and graphics, each in sheet order.
+	// Window: instances whose box (instanceBounds) and pins, wires whose points, labels and graphics whose boxes lie wholly
+	// inside; a part's movable texts (instanceLabels) do not count.
+	// Crossing (T-170): in addition everything `rect` touches: an instance whose box, a pin or one of its movable texts
+	// (tag, fields, contact mirror, "/1.3") it touches; a wire with a segment that touches it (segmentTouchesRect); a
+	// label whose box or page-reference text ("/2.1") it touches; a graphic whose stroke it touches (a filled shape also
+	// inside; a text or an image its box). The rectangle is closed: touching an edge counts.
 	CIRCUIT_SIMULATOR_API std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect,
+													 AreaSelection mode = AreaSelection::Window,
 													 const QString& standard = QStringLiteral("IEC"));
 
 	// The pin nearest to `point` within `maxDistance`; nullopt when there is none.

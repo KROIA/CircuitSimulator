@@ -1,7 +1,7 @@
 // @file TST_selectTool.h
 // @brief The select and move tool (T-041): drag K1 and undo, rubber band, Ctrl+click, Esc, Del, the context menu and
-// the selection highlight; the drag preview drawn as the result and dragging a wire corner (T-093). MainWindow with the
-// latch example, unthreaded; synthetic input, no sleeps.
+// the selection highlight; the drag preview drawn as the result and dragging a wire corner (T-093); window and crossing
+// areas by drag direction (T-170). MainWindow with the latch example, unthreaded; synthetic input, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -125,6 +125,7 @@ public:
 		ADD_TEST(TST_selectTool::uOnceAfterClickingAWire);
 		ADD_TEST(TST_selectTool::rightDragSelectsWithoutMenu);
 		ADD_TEST(TST_selectTool::rightClickStillOpensMenu);
+		ADD_TEST(TST_selectTool::windowAndCrossingByDirection);
 	}
 
 private:
@@ -754,6 +755,134 @@ private:
 		QApplication::processEvents();
 		TEST_ASSERT(QApplication::activePopupWidget() == nullptr);
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+	}
+
+	// T-170 (KiCad): a right drag from left to right is a window (only what lies wholly inside), from right to left a
+	// crossing (also what it touches); up or down does not matter. S1 wholly inside is taken by both; K1 half inside
+	// and a wire segment passing through the frame with both ends outside only by a crossing. Ctrl adds in both modes,
+	// Shift+left drag follows the same rule; no menu opens; the tints of the two differ in both themes.
+	TEST_FUNCTION(windowAndCrossingByDirection)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		const Project& project = window.session().context().project;
+		const auto rightDrag = [&](const QPointF& fromGrid, const QPointF& toGrid, Qt::KeyboardModifiers modifiers, AreaSelection& mode, QString& hint) {
+			const QPointF from = view.toViewport(fromGrid);
+			const QPointF to = view.toViewport(toGrid);
+			mouse(view, QEvent::MouseButtonPress, from, Qt::RightButton, Qt::RightButton, modifiers);
+			for (int step = 1; step <= 8; ++step)
+				mouse(view, QEvent::MouseMove, from + (to - from) * step / 8, Qt::NoButton, Qt::RightButton, modifiers);
+			const bool banding = selectTool(window) && selectTool(window)->banding();
+			if (banding)
+			{
+				mode = selectTool(window)->bandMode();
+				hint = selectTool(window)->statusHint();
+			}
+			mouse(view, QEvent::MouseButtonRelease, to, Qt::RightButton, Qt::NoButton, modifiers);
+			QApplication::processEvents();
+			QWidget* popup = QApplication::activePopupWidget();
+			if (popup)
+				popup->close();
+			return banding && popup == nullptr;	// no context menu after the drag
+		};
+		const auto selected = [&](Id id) {
+			const std::vector<Id>& ids = window.session().context().selection;
+			return std::find(ids.begin(), ids.end(), id) != ids.end();
+		};
+		AreaSelection mode = AreaSelection::Window;
+		QString windowHint;
+		QString crossingHint;
+		QString hint;
+
+		// S1 wholly inside: both directions take it; bottom right to top left is a crossing.
+		const Id s1 = elementOf(window, QStringLiteral("S1"));
+		TEST_ASSERT(s1 != 0);
+		if (s1 == 0)
+			return;
+		const QRectF s1Frame = instanceBounds(project, *root(window)->instance(s1)).adjusted(-0.3, -0.3, 0.3, 0.3);
+		TEST_ASSERT(rightDrag(s1Frame.topLeft(), s1Frame.bottomRight(), Qt::NoModifier, mode, windowHint));
+		TEST_ASSERT(mode == AreaSelection::Window);
+		TEST_ASSERT(selected(s1));
+		TEST_ASSERT(rightDrag(s1Frame.bottomRight(), s1Frame.topLeft(), Qt::NoModifier, mode, crossingHint));
+		TEST_ASSERT(mode == AreaSelection::Crossing);
+		TEST_ASSERT(selected(s1));
+		TEST_ASSERT(!windowHint.isEmpty() && !crossingHint.isEmpty() && windowHint != crossingHint);
+
+		// K1 half inside: dragged from bottom left to top right (a window: only x counts) it is not taken, dragged from
+		// top right to bottom left (a crossing) it is.
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		TEST_ASSERT(k1 != 0);
+		if (k1 == 0)
+			return;
+		const QRectF k1Box = instanceBounds(project, *root(window)->instance(k1));
+		const QRectF half(QPointF(k1Box.left() - 0.5, k1Box.top() - 0.3), QPointF(k1Box.center().x(), k1Box.bottom() + 0.3));
+		TEST_ASSERT(rightDrag(half.bottomLeft(), half.topRight(), Qt::NoModifier, mode, hint));
+		TEST_ASSERT(mode == AreaSelection::Window && hint == windowHint);
+		TEST_ASSERT(!selected(k1));
+		TEST_ASSERT(rightDrag(half.topRight(), half.bottomLeft(), Qt::NoModifier, mode, hint));
+		TEST_ASSERT(mode == AreaSelection::Crossing && hint == crossingHint);
+		TEST_ASSERT(selected(k1));
+
+		// A wire segment through a small frame, both ends outside it, nothing else touched.
+		const Sheet* sheet = root(window)->sheet(view.sheet());
+		TEST_ASSERT(sheet != nullptr);
+		if (!sheet)
+			return;
+		const double halfSide = std::max(0.5, (QApplication::startDragDistance() + 4) / view.pixelsPerGrid());
+		Id wire = 0;
+		QRectF onWire;
+		for (const Wire& candidate : sheet->wires())
+		{
+			if (candidate.points.size() != 2)
+				continue;
+			const QPointF middle = (QPointF(candidate.points[0]) + QPointF(candidate.points[1])) / 2;
+			const QRectF frame(middle - QPointF(halfSide, halfSide), middle + QPointF(halfSide, halfSide));
+			if (frame.contains(QPointF(candidate.points[0])) || frame.contains(QPointF(candidate.points[1])))
+				continue;
+			if (elementsIn(project, *root(window), view.sheet(), frame, AreaSelection::Crossing) == std::vector<Id>{ candidate.id() })
+			{
+				wire = candidate.id();
+				onWire = frame;
+				break;
+			}
+		}
+		TEST_ASSERT(wire != 0);
+		if (wire == 0)
+			return;
+		TEST_ASSERT(rightDrag(onWire.topLeft(), onWire.bottomRight(), Qt::NoModifier, mode, hint));
+		TEST_ASSERT(window.session().context().selection.empty());
+		TEST_ASSERT(rightDrag(onWire.bottomRight(), onWire.topLeft(), Qt::NoModifier, mode, hint));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ wire });
+
+		// Ctrl adds in both modes: a window around S1, then a crossing over K1's half keep the wire.
+		TEST_ASSERT(rightDrag(s1Frame.topLeft(), s1Frame.bottomRight(), Qt::ControlModifier, mode, hint));
+		TEST_ASSERT(selected(wire) && selected(s1) && !selected(k1));
+		TEST_ASSERT(rightDrag(half.topRight(), half.bottomLeft(), Qt::ControlModifier, mode, hint));
+		TEST_ASSERT(selected(wire) && selected(s1) && selected(k1));
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+
+		// Shift+left drag follows the same rule.
+		dragWith(view, view.toViewport(half.topLeft()), view.toViewport(half.bottomRight()), Qt::ShiftModifier);
+		TEST_ASSERT(!selected(k1));
+		dragWith(view, view.toViewport(half.bottomRight()), view.toViewport(half.topLeft()), Qt::ShiftModifier);
+		TEST_ASSERT(selected(k1));
+
+		// The tints differ in both themes: a window's is the selection colour, a crossing's greener.
+		for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light })
+		{
+			const Theme& theme = Theme::get(kind);
+			const QColor windowFill = SelectTool::areaFill(theme, AreaSelection::Window);
+			const QColor crossingFill = SelectTool::areaFill(theme, AreaSelection::Crossing);
+			TEST_ASSERT(windowFill.rgb() == theme.sel.rgb());
+			TEST_ASSERT(crossingFill.rgb() != windowFill.rgb() && crossingFill.alpha() == windowFill.alpha());
+			TEST_ASSERT(crossingFill.green() > crossingFill.blue());
+		}
 	}
 };
 
