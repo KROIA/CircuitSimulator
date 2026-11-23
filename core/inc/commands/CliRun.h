@@ -15,6 +15,10 @@ namespace CircuitSimulator
 		QString stimuli;		// stimulus file (file or resource); empty = none
 		double time = 0.0;		// run at least to this time; the run also reaches the last stimulus and expectation
 		QStringList watch;		// signals printed at the end, in notation
+		// Trace export (T-172): the recorded traces of the `watch` signals over the whole run are written to this CSV
+		// (trace.exportCsv, a row at every change); potentials and pin currents among them are added as traces
+		// (trace.add) before the run starts. Empty = none.
+		QString trace;
 		// Report export (T-105): with a kind (bom, wireList, all) the run opens the project, runs report.export to
 		// `reportFile` and stops; there is no simulation.
 		QString reportKind;
@@ -38,6 +42,7 @@ namespace CircuitSimulator
 	//   expect <time> <signal> <expected>: pass | FAIL got <actual>
 	//   time <end time>
 	//   signal <notation> <value>
+	//   trace <signals> signals <rows> rows <file> (with `trace`)
 	//   <diagnostic line> (ERC findings, then the runtime log prefixed event / raised / cleared)
 	//   <diagnostic line> of a command that failed, e.g. "error file.readFailed (...)", then the result
 	//   report <kind> <rows> rows <file> (report export only)

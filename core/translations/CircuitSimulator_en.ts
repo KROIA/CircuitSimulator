@@ -1601,6 +1601,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The signal recording reached its limit of %1 points; from now on its oldest points are dropped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The action %1 has no name a recording can use.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5691,6 +5695,46 @@
     </message>
     <message>
         <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records a potential or a pin current from now on; signals, actions and device commands are always recorded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Trace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stops recording a potential or a pin current that was added as a trace.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Trace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The recorded traces: signal, number of points and whether it was added as a trace.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Traces</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The recorded changes of a signal (time, value) from `from` to `to`, with the value at `from`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal Trace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes recorded traces as CSV: a time column and one column per signal, every `step` seconds or at every change.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Traces</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

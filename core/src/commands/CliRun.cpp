@@ -141,6 +141,11 @@ namespace CircuitSimulator
 
 		if (!run(QStringLiteral("sim.start"), {}).ok)
 			return finish(false);
+		// Potentials and pin currents are recorded only when added (T-172); signals are recorded anyway.
+		if (!options.trace.isEmpty())
+			for (const QString& notation : options.watch)
+				if (!run(QStringLiteral("trace.add"), { { QStringLiteral("signal"), notation } }).ok)
+					return finish(false);
 		double end = options.time;
 		for (const QVariantMap& stimulus : stimuli)
 		{
@@ -174,6 +179,14 @@ namespace CircuitSimulator
 			if (value)
 				out << "signal " << notation << ' ' << valueText(*value) << '\n';
 			passed = passed && value.has_value();
+		}
+		if (!options.trace.isEmpty())
+		{
+			const CommandResult exported = run(QStringLiteral("trace.exportCsv"), { { QStringLiteral("file"), options.trace },
+																					{ QStringLiteral("signals"), options.watch.join(QLatin1Char(',')) } });
+			if (exported.ok)
+				out << "trace " << options.watch.size() << " signals " << exported.data.toInt() << " rows " << options.trace << '\n';
+			passed = passed && exported.ok;
 		}
 		for (const QString& line : run(QStringLiteral("query.diagnostics"), {}).data.toStringList())
 			out << line << '\n';

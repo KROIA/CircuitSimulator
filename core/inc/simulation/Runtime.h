@@ -5,6 +5,7 @@
 
 #include "simulation/Compile.h"
 #include "simulation/NetworkSolver.h"
+#include "simulation/Recorder.h"
 #include <memory>
 #include <optional>
 
@@ -102,6 +103,14 @@ namespace CircuitSimulator
 		std::vector<int> overCurrentSegments;	// wire segments marked by a short circuit, sorted
 		std::vector<Diagnostic> active;			// raised runtime conditions
 		RuntimeLog log;							// everything raised, cleared or reported so far
+		// The recording (03 section 6, D-060 Q5; T-172), shared with the simulation without copying: one trace per
+		// RuntimeModel::signalTable entry from the start of the run, then one per added trace (Simulation::addTrace).
+		// A point at time t holds the value the frame at t shows.
+		std::vector<Trace> traces;
+		std::vector<SignalRef> addedTraces;		// the potentials and pin currents of the added traces, in order
+
+		// The trace of `ref`: its signal-table entry, or an added potential or pin current; nullptr when not recorded.
+		const Trace* trace(const SignalRef& ref) const;
 
 		// Value of a signal; a potential or a pin current reads as a number (volt, ampere): the signed DC value
 		// without an AC part, otherwise the RMS of both. nullopt when the reference names nothing in the model.
@@ -124,6 +133,12 @@ namespace CircuitSimulator
 	//                                                        or magnetic; amperes = largest pole current of the trip step)
 	//     runtime.singular        -                          error, at the elements of the failing equation
 	//     runtime.noConvergence   -                          error, at the element that moved most
+	//     sim.traceTruncated      limit points               info, no location: the recording reached its limit and
+	//                                                        drops its oldest points from now on (once per simulation)
+	// Recording (T-172, D-060 Q5): every signal-table entry (behaviour signals, action values, device commands) is
+	// recorded from the start, one point per change (exact), appended at the end of each step and stamped with the
+	// time after it; added potentials and pin currents are sampled every step and stored on a relative change above
+	// 1e-9. At most TraceRecorder::defaultLimit points over all traces (TraceRecorder::enforceLimit()).
 	class CIRCUIT_SIMULATOR_API Simulation
 	{
 	public:
@@ -148,6 +163,16 @@ namespace CircuitSimulator
 		const std::vector<Stimulus>& stimulusLog() const;
 		// Solves of the electrical engine so far.
 		int solveCount() const;
+
+		// Records a potential or a pin current (SignalRef::Kind Potential or Current) from now on, starting with its value
+		// now; publishes a frame that has it. A signal-table entry is recorded anyway: true and nothing changes. False
+		// when `ref` names nothing in the model.
+		bool addTrace(const SignalRef& ref);
+		// Stops an added trace and publishes a frame without it; false when `ref` is not an added trace.
+		bool removeTrace(const SignalRef& ref);
+		std::vector<SignalRef> addedTraces() const;
+		// The cap on the recorded points (default TraceRecorder::defaultLimit); for tests.
+		void setTraceLimit(std::size_t points);
 
 	private:
 		void publish();

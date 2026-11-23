@@ -88,7 +88,9 @@ namespace CircuitSimulator
 		std::vector<std::map<QString, int>> signalSlots;		// per component: signal or action name -> signalTable index
 		std::vector<int> commandSlots;							// per device: signalTable index of `actuated`
 		std::vector<std::map<QString, bool>> inputs;			// per component: input level per action
-		std::vector<SignalValue> signalValues;					// per signalTable entry
+		std::vector<SignalValue> signalValues;					// per signalTable entry; changed through setValue()
+		std::vector<char> changedFlags;							// per signalTable entry: listed in `changed`
+		std::vector<int> changed;								// signalTable entries set to a new value in this step
 		std::vector<bool> commands;								// per device, committed (visible from the next step)
 
 		std::deque<Stimulus> queue;
@@ -113,7 +115,65 @@ namespace CircuitSimulator
 
 		std::shared_ptr<const Frame> frame;
 
+		// Recording (T-172): the signalTable entries, then the added traces.
+		struct AddedTrace
+		{
+			SignalRef ref;
+			int component = -1;
+			std::size_t pin = 0;	// index into the component's pins
+		};
+		static constexpr double addedTolerance = 1e-9;	// relative change that records an added trace
+		TraceRecorder recorder;
+		std::vector<AddedTrace> added;
+
 		double now() const { return double(steps) * dt; }
+
+		void setValue(int slot, const SignalValue& value)
+		{
+			SignalValue& held = signalValues[std::size_t(slot)];
+			if (held == value)
+				return;
+			held = value;
+			if (!changedFlags[std::size_t(slot)])
+			{
+				changedFlags[std::size_t(slot)] = 1;
+				changed.push_back(slot);
+			}
+		}
+
+		// The reading of an added trace in the current solution (as Frame::value).
+		double addedValue(const AddedTrace& trace) const
+		{
+			NetworkSolver::Value value;
+			if (trace.ref.kind == SignalRef::Kind::Potential)
+			{
+				const std::size_t node = std::size_t(model->components[std::size_t(trace.component)].nodes[trace.pin]);
+				if (node < solution->nodes.size())
+					value = solution->nodes[node];
+			}
+			else if (std::size_t(trace.component) < solution->pinCurrents.size())
+				value = solution->pinCurrents[std::size_t(trace.component)][trace.pin];
+			return reading(value);
+		}
+
+		// Step 6: the changed signals and the added traces at the time after the step, then the cap.
+		void recordStep()
+		{
+			CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+			const double time = now();
+			for (int slot : changed)
+			{
+				changedFlags[std::size_t(slot)] = 0;
+				recorder.record(std::size_t(slot), time, signalValues[std::size_t(slot)]);
+			}
+			changed.clear();
+			const std::size_t first = model->signalTable.size();
+			for (std::size_t k = 0; k < added.size(); ++k)
+				recorder.record(first + k, time, SignalValue(addedValue(added[k])), addedTolerance);
+			const bool truncated = recorder.truncated();
+			if (recorder.enforceLimit() && !truncated)
+				event(diagnostic(Diagnostic::Severity::Info, QStringLiteral("sim.traceTruncated"), { QString::number(recorder.limit()) }, {}));
+		}
 
 		// Runtime node of a terminal of a component (ElectricalNetwork): a model node, the reference, or an
 		// internal node (numbered after the model nodes).
@@ -391,7 +451,7 @@ namespace CircuitSimulator
 							on = on || (source.kind == ActionSource::Kind::Device && commands[std::size_t(component.device)]);
 					const auto slot = signalSlots[c].find(key);
 					if (slot != signalSlots[c].end())
-						signalValues[std::size_t(slot->second)] = on;
+						setValue(slot->second, on);
 				}
 			}
 		}
@@ -412,7 +472,7 @@ namespace CircuitSimulator
 			commands = next;
 			for (std::size_t d = 0; d < commands.size(); ++d)
 				if (commandSlots[d] >= 0)
-					signalValues[std::size_t(commandSlots[d])] = bool(commands[d]);
+					setValue(commandSlots[d], bool(commands[d]));
 		}
 
 		// Step 3: rebuild the elements (wire segments first, so a segment's index is its element number) and solve.
@@ -719,7 +779,7 @@ namespace CircuitSimulator
 		const std::map<QString, int>& named = m_state.signalSlots[std::size_t(m_component)];
 		const auto it = named.find(name);
 		if (it != named.end())
-			m_state.signalValues[std::size_t(it->second)] = value;
+			m_state.setValue(it->second, value);
 	}
 
 	void StepContext::markDirty()
@@ -821,6 +881,21 @@ namespace CircuitSimulator
 		return signalValues[std::size_t(slot)];
 	}
 
+	const Trace* Frame::trace(const SignalRef& ref) const
+	{
+		if (!model)
+			return nullptr;
+		const std::size_t signalCount = model->signalTable.size();
+		if (ref.kind == SignalRef::Kind::Potential || ref.kind == SignalRef::Kind::Current)
+		{
+			const auto found = std::find(addedTraces.begin(), addedTraces.end(), ref);
+			const std::size_t index = signalCount + std::size_t(found - addedTraces.begin());
+			return found != addedTraces.end() && index < traces.size() ? &traces[index] : nullptr;
+		}
+		const int slot = model->signal(ref);
+		return slot >= 0 && std::size_t(slot) < traces.size() ? &traces[std::size_t(slot)] : nullptr;
+	}
+
 	std::optional<SignalValue> Frame::value(const Project& project, const QUuid& root, const QString& notation) const
 	{
 		const SignalLookup lookup = signalFromText(project, root, notation);
@@ -848,6 +923,9 @@ namespace CircuitSimulator
 		s.commandSlots.assign(s.model->devices.size(), -1);
 		s.commands.assign(s.model->devices.size(), false);
 		s.signalValues.assign(s.model->signalTable.size(), SignalValue(false));
+		s.changedFlags.assign(s.model->signalTable.size(), 0);
+		for (std::size_t i = 0; i < s.model->signalTable.size(); ++i)
+			s.recorder.record(s.recorder.addTrace(), 0.0, s.signalValues[i]);	// the values the first frame shows
 		for (std::size_t i = 0; i < s.model->signalTable.size(); ++i)
 		{
 			const SignalRef& ref = s.model->signalTable[i];
@@ -920,10 +998,13 @@ namespace CircuitSimulator
 			s.behaviours[c]->update(ctx);
 		}
 
-		// 5. Device commands, visible from the next step (one-step rule). 6. Time.
+		// 5. Device commands, visible from the next step (one-step rule).
 		s.commitCommands();
 		CS_SIM_PROFILING_END_BLOCK;
+
+		// 6. Time, and the recording at the time the next frame shows.
 		++s.steps;
+		s.recordStep();
 	}
 
 	void Simulation::advance(double seconds)
@@ -954,6 +1035,53 @@ namespace CircuitSimulator
 		return m_state->solves;
 	}
 
+	bool Simulation::addTrace(const SignalRef& ref)
+	{
+		SimulationState& s = *m_state;
+		if (ref.kind != SignalRef::Kind::Potential && ref.kind != SignalRef::Kind::Current)
+			return s.model->signal(ref) >= 0;
+		if (std::any_of(s.added.begin(), s.added.end(), [&ref](const SimulationState::AddedTrace& trace) { return trace.ref == ref; }))
+			return true;
+		InstancePath path = ref.path;
+		path.push_back(ref.instance);
+		const int component = s.model->component(path);
+		if (component < 0)
+			return false;
+		const std::vector<Id>& pins = s.model->components[std::size_t(component)].pins;
+		const auto pin = std::find(pins.begin(), pins.end(), ref.pin);
+		if (pin == pins.end())
+			return false;
+		s.added.push_back({ ref, component, std::size_t(pin - pins.begin()) });
+		s.recorder.record(s.recorder.addTrace(), s.now(), SignalValue(s.addedValue(s.added.back())));
+		publish();
+		return true;
+	}
+
+	bool Simulation::removeTrace(const SignalRef& ref)
+	{
+		SimulationState& s = *m_state;
+		const auto found = std::find_if(s.added.begin(), s.added.end(), [&ref](const SimulationState::AddedTrace& trace) { return trace.ref == ref; });
+		if (found == s.added.end())
+			return false;
+		s.recorder.removeTrace(s.model->signalTable.size() + std::size_t(found - s.added.begin()));
+		s.added.erase(found);
+		publish();
+		return true;
+	}
+
+	std::vector<SignalRef> Simulation::addedTraces() const
+	{
+		std::vector<SignalRef> refs;
+		for (const SimulationState::AddedTrace& trace : m_state->added)
+			refs.push_back(trace.ref);
+		return refs;
+	}
+
+	void Simulation::setTraceLimit(std::size_t points)
+	{
+		m_state->recorder.setLimit(points);
+	}
+
 	void Simulation::publish()
 	{
 		CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
@@ -970,6 +1098,11 @@ namespace CircuitSimulator
 		for (const auto& entry : s.active)
 			published->active.push_back(entry.second);
 		published->log = s.log.view();
+		published->traces.reserve(s.recorder.traceCount());
+		for (std::size_t k = 0; k < s.recorder.traceCount(); ++k)
+			published->traces.push_back(s.recorder.trace(k));
+		for (const SimulationState::AddedTrace& trace : s.added)
+			published->addedTraces.push_back(trace.ref);
 		m_state->frame = published;
 	}
 }

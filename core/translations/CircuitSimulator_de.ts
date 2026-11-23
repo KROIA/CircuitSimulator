@@ -1601,6 +1601,10 @@
         <translation>%1: Zeitüberschreitung.</translation>
     </message>
     <message>
+        <source>The signal recording reached its limit of %1 points; from now on its oldest points are dropped.</source>
+        <translation>Die Signalaufzeichnung hat ihre Grenze von %1 Punkten erreicht; ab jetzt werden ihre ältesten Punkte verworfen.</translation>
+    </message>
+    <message>
         <source>The action %1 has no name a recording can use.</source>
         <translation>Die Aktion %1 hat keinen Namen, den eine Aufzeichnung verwenden kann.</translation>
     </message>
@@ -5692,6 +5696,46 @@
     <message>
         <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>
         <translation>Läuft mit der eingestellten Geschwindigkeit bis zu einer Zeit oder bis ein Signal einen Wert hat und pausiert dann.</translation>
+    </message>
+    <message>
+        <source>Records a potential or a pin current from now on; signals, actions and device commands are always recorded.</source>
+        <translation>Zeichnet ab jetzt ein Potenzial oder einen Anschlussstrom auf; Signale, Aktionen und Gerätebefehle werden immer aufgezeichnet.</translation>
+    </message>
+    <message>
+        <source>Add Trace</source>
+        <translation>Spur hinzufügen</translation>
+    </message>
+    <message>
+        <source>Stops recording a potential or a pin current that was added as a trace.</source>
+        <translation>Beendet die Aufzeichnung eines als Spur hinzugefügten Potenzials oder Anschlussstroms.</translation>
+    </message>
+    <message>
+        <source>Remove Trace</source>
+        <translation>Spur entfernen</translation>
+    </message>
+    <message>
+        <source>The recorded traces: signal, number of points and whether it was added as a trace.</source>
+        <translation>Die aufgezeichneten Spuren: Signal, Anzahl Punkte und ob es als Spur hinzugefügt wurde.</translation>
+    </message>
+    <message>
+        <source>List Traces</source>
+        <translation>Spuren auflisten</translation>
+    </message>
+    <message>
+        <source>The recorded changes of a signal (time, value) from `from` to `to`, with the value at `from`.</source>
+        <translation>Die aufgezeichneten Änderungen eines Signals (Zeit, Wert) von `from` bis `to`, mit dem Wert bei `from`.</translation>
+    </message>
+    <message>
+        <source>Signal Trace</source>
+        <translation>Signalverlauf</translation>
+    </message>
+    <message>
+        <source>Writes recorded traces as CSV: a time column and one column per signal, every `step` seconds or at every change.</source>
+        <translation>Schreibt aufgezeichnete Spuren als CSV: eine Zeitspalte und eine Spalte pro Signal, alle `step` Sekunden oder bei jeder Änderung.</translation>
+    </message>
+    <message>
+        <source>Export Traces</source>
+        <translation>Spuren exportieren</translation>
     </message>
 </context>
 <context>

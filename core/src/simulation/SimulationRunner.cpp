@@ -217,6 +217,24 @@ namespace CircuitSimulator
 			return simulation.frame();
 		}
 
+		// Adds or removes a trace between two steps; an idle runner takes the frame the simulation published for it
+		// (a running batch publishes a newer one at its end).
+		template<typename Change>
+		bool changeTraces(Change change)
+		{
+			bool changed = false;
+			std::shared_ptr<const Frame> published;
+			{
+				const std::lock_guard<std::mutex> guard(simulationMutex);
+				changed = change(simulation);
+				published = simulation.frame();
+			}
+			const std::lock_guard<std::mutex> guard(mutex);
+			if (!busy)
+				frame = published;
+			return changed;
+		}
+
 		// The worker runs it until quit; a control call runs it until there is nothing to do.
 		void loop(bool untilQuit)
 		{
@@ -447,6 +465,16 @@ namespace CircuitSimulator
 	{
 		const std::lock_guard<std::mutex> guard(m_state->simulationMutex);
 		return m_state->simulation.stimulusLog();
+	}
+
+	bool SimulationRunner::addTrace(const SignalRef& ref)
+	{
+		return m_state->changeTraces([&ref](Simulation& simulation) { return simulation.addTrace(ref); });
+	}
+
+	bool SimulationRunner::removeTrace(const SignalRef& ref)
+	{
+		return m_state->changeTraces([&ref](Simulation& simulation) { return simulation.removeTrace(ref); });
 	}
 
 	void SimulationRunner::setListener(Listener listener)

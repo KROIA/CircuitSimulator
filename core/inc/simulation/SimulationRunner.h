@@ -87,6 +87,10 @@ namespace CircuitSimulator
 		std::shared_ptr<const Frame> frame() const;
 		// Thread-safe copy of the applied stimuli (the recording).
 		std::vector<Stimulus> stimulusLog() const;
+		// Thread-safe, also while running: Simulation::addTrace and removeTrace (T-172). The latest frame has the change
+		// at once (while a batch runs, from its end).
+		bool addTrace(const SignalRef& ref);
+		bool removeTrace(const SignalRef& ref);
 
 		// "Frame published": called after every published frame on the thread that runs the simulation (the
 		// worker when threaded), with no lock held, so it may call the runner. A GUI forwards it to its own thread.

@@ -7,7 +7,8 @@
 // busNets() and block.fromSelection (T-089); `--profile` writes an easy_profiler capture of any run (profile build only).
 // `--doc` generates the ladder as an M4 document (T-122: A3 sheets with frame, title block, labels, cross-references
 // and graphics) for --bench, --bench-render and `--bench-doc`, which times crossReferences, query.bom and PDF export.
-// The generated circuits are in BenchGenerators.h.
+// The generated circuits are in BenchGenerators.h. `--trace <file.csv>` writes the recorded traces of the `--signals` (T-172);
+// `--help` prints the usage.
 #include "BenchGenerators.h"
 #include "CircuitSimulator.h"
 #include "CommandLineParser.h"
@@ -46,6 +47,19 @@ namespace
 	{
 		return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 	}
+
+	const char* const kUsage =
+		"Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--trace <file.csv>] [--profile <out.prof>]\n"
+		"       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
+		"       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
+		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
+		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--profile <out.prof>]\n"
+		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
+		"       CircuitSimCli --bench-doc (--project <file> | --generate <rungs>) [--repeat <n>] [--profile <out.prof>]\n"
+		"       (--bench --generate <rungs> --doc: the ladder as a documented project)\n"
+		"       CircuitSimCli --version | --help\n"
+		"  --trace <file.csv>: the recorded values of the --signals over the whole run, a row at every change (time column,\n"
+		"  one column per signal, decimal point); potentials (Q1.13) and pin currents (Q1.13.i) are recorded on request.\n";
 
 	// Median, min and max of `values` (sorted in place) as "median (min - max)" with two decimals.
 	QString spread(std::vector<double>& values)
@@ -449,6 +463,11 @@ int main(int argc, char* argv[])
 																			 : std::make_unique<QCoreApplication>(argc, argv);
 	CircuitSimulator::initResources();
 
+	if (arguments.hasArgument("help"))
+	{
+		std::cout << kUsage;
+		return 0;
+	}
 	if (arguments.hasArgument("version"))
 	{
 		std::cout << CircuitSimulator::LibraryInfo::name << " " << CircuitSimulator::LibraryInfo::version.toString() << "\n";
@@ -462,6 +481,7 @@ int main(int argc, char* argv[])
 	const QString watch = value(arguments, "signals");
 	if (!watch.isEmpty())
 		options.watch = watch.split(',');
+	options.trace = value(arguments, "trace");
 	// --export-report <kind> <file> takes two values; the parser keeps one per argument, so they are read here (T-105).
 	const QStringList words = QCoreApplication::arguments();
 	const qsizetype report = words.indexOf(QStringLiteral("--export-report"));
@@ -487,15 +507,7 @@ int main(int argc, char* argv[])
 	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0)) || ((renderRun || editRun || docRun) && rungs > 0);
 	if (options.project.isEmpty() && !generatedRun)
 	{
-		std::cerr << "Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--profile <out.prof>]\n"
-					 "       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
-					 "       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
-					 "       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
-					 "       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--profile <out.prof>]\n"
-					 "       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
-					 "       CircuitSimCli --bench-doc (--project <file> | --generate <rungs>) [--repeat <n>] [--profile <out.prof>]\n"
-					 "       (--bench --generate <rungs> --doc: the ladder as a documented project)\n"
-					 "       CircuitSimCli --version\n";
+		std::cerr << kUsage;
 		return 1;
 	}
 
