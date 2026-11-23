@@ -1,10 +1,13 @@
 // @file AboutDialog.cpp
-// @brief AboutDialog: the template's info widget and the licence list; the full notices are in the portable
-// folder's `licenses` (T-057).
+// @brief AboutDialog: the template's info widget, the licence list and the MIT licence text of Circuit Simulator
+// (T-169); the full third-party notices are in the portable folder's `licenses` (T-057).
 #include "ui/AboutDialog.h"
 #include "CircuitSimulator_info.h"
 #include <QDialogButtonBox>
+#include <QFile>
+#include <QFontDatabase>
 #include <QLabel>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -33,7 +36,7 @@ namespace CircuitSimulator
 		licences->setWordWrap(true);
 		licences->setTextFormat(Qt::RichText);
 		licences->setText(tr("<p><b>Licences</b></p>"
-							 "<p>Circuit Simulator: free for personal and school use.</p>"
+							 "<p>Circuit Simulator: free software under the MIT licence, Copyright (c) 2026 Alex Krieg.</p>"
 							 "<p>Qt 6 (The Qt Company): GNU LGPL version 3, used as shared libraries.</p>"
 							 "<p>Noto Sans font (Google): SIL Open Font License 1.1, see licenses/NotoSans-OFL.txt.</p>"
 							 "<p>Eigen: Mozilla Public License 2.0.</p>"
@@ -46,10 +49,36 @@ namespace CircuitSimulator
 							   "in the <i>licenses</i> folder next to the program (start with licenses/README.txt).</p>"));
 		layout->addWidget(licences);
 
+		QPushButton* showLicence = new QPushButton(tr("Show the MIT licence of Circuit Simulator"), this);
+		showLicence->setObjectName("dialog.about.showLicence");
+		showLicence->setCheckable(true);
+		layout->addWidget(showLicence, 0, Qt::AlignLeft);
+		QPlainTextEdit* licenceView = new QPlainTextEdit(licenceText(), this);
+		licenceView->setObjectName("dialog.about.licenceText");
+		licenceView->setReadOnly(true);
+		licenceView->setLineWrapMode(QPlainTextEdit::NoWrap);
+		licenceView->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+		licenceView->setMinimumHeight(licenceView->fontMetrics().lineSpacing() * 12);
+		licenceView->setVisible(false);
+		layout->addWidget(licenceView, 1);
+		connect(showLicence, &QPushButton::toggled, this, [this, showLicence, licenceView](bool shown) {
+			licenceView->setVisible(shown);
+			showLicence->setText(shown ? tr("Hide the licence text") : tr("Show the MIT licence of Circuit Simulator"));
+			adjustSize();
+		});
+
 		QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
 		QPushButton* close = buttons->button(QDialogButtonBox::Close);
 		close->setObjectName("dialog.about.ok");
 		connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::accept);
 		layout->addWidget(buttons);
+	}
+
+	QString AboutDialog::licenceText()
+	{
+		QFile file(QStringLiteral(":/LICENSE"));
+		if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+			return QStringLiteral("MIT License\n\nCopyright (c) 2026 Alex Krieg");
+		return QString::fromUtf8(file.readAll());
 	}
 }

@@ -2,8 +2,9 @@
 ; Inno Setup 6 script of the Circuit Simulator installer (T-148, D-057).
 ;
 ; Built from the finished portable folder (tools\make_portable.bat): it installs everything in it except the
-; `portable` marker and the `Data` folder. Run through tools\make_installer.bat, which builds the portable folder,
-; reads the version from LIBRARY_VERSION in CMakeLists.txt and calls ISCC:
+; `portable` marker and the `Data` folder; its LICENSE.txt (MIT) is the licence page of the wizard. Run through
+; tools\make_installer.bat, which builds the portable folder, reads the version from LIBRARY_VERSION in CMakeLists.txt
+; and calls ISCC:
 ;   ISCC /DAppVersion=0.3.0 /DSourceDir=<portable folder> /DOutputDir=<folder> tools\installer\CircuitSimulator.iss
 ; Output: CircuitSim-Setup-<version>.exe.
 ;
@@ -37,6 +38,9 @@
 #if !FileExists(SourceDir + "\CircuitSim.exe")
   #error The portable folder is missing or incomplete (no CircuitSim.exe). Run tools\make_portable.bat first.
 #endif
+#if !FileExists(SourceDir + "\LICENSE.txt")
+  #error The portable folder has no LICENSE.txt (the licence page). Check that LICENSE exists and run tools\make_portable.bat again.
+#endif
 
 #define AppName "Circuit Simulator"
 #define AppExe "CircuitSim.exe"
@@ -65,9 +69,9 @@ UsedUserAreasWarning=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-#if FileExists(RootDir + "\LICENSE")
-LicenseFile={#RootDir}\LICENSE
-#endif
+; The licence page (T-169): the MIT licence as shipped in the portable folder (LICENSE.txt, a copy of the repository's
+; LICENSE); the wizard shows it in English and German with the standard texts of Default.isl / German.isl.
+LicenseFile={#SourceDir}\LICENSE.txt
 SetupIconFile={#RootDir}\apps\CircuitSim\AppIcon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName} {#AppVersion}

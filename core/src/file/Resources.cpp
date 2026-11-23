@@ -3,15 +3,16 @@
 #include "file/Resources.h"
 #include <QtGlobal>
 
-static void initStandardLibrary()
+static void initBuiltInResources()
 {
 	Q_INIT_RESOURCE(standardLibrary);
+	Q_INIT_RESOURCE(licence);
 }
 
 namespace CircuitSimulator
 {
 	void initResources()
 	{
-		initStandardLibrary();
+		initBuiltInResources();
 	}
 }

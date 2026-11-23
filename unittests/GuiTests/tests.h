@@ -78,3 +78,4 @@
 #include "tests/TST_docAnimations.h"
 #include "tests/TST_pushbuttonContactsUi.h"
 #include "tests/TST_newPartsUi.h"
+#include "tests/TST_aboutDialog.h"

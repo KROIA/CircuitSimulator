@@ -3,8 +3,10 @@
 #   build/portable/<preset>/CircuitSim-<version>/   and   build/portable/<preset>/CircuitSim-<version>.zip
 # Content: CircuitSim.exe, CircuitSimCli.exe, the non-Qt DLLs they load from the build folder, the Qt runtime
 # (windeployqt: qwindows, the modern Windows style, the SVG image format and icon engine, Qt translations de/en),
-# the MSVC runtime (app-local), the `portable` marker, `Data/Examples/` with the example projects (T-146) and
-# `licenses/` with README.txt (every component with its version or commit and licence) and the licence texts.
+# the MSVC runtime (app-local), the `portable` marker, `Data/Examples/` with the example projects (T-146),
+# `LICENSE.txt` (the MIT licence of Circuit Simulator, a copy of the repository's LICENSE; T-169; the installer shows it
+# as its licence page) and `licenses/` with README.txt (every component with its version or commit and licence) and
+# the licence texts.
 #
 # Run through tools/make_portable.bat (it sets up the Visual Studio environment and builds the apps first):
 #   cmake -DPRESET=x64-Release -P tools/make_portable.cmake
@@ -202,11 +204,22 @@ function(add_row component version licence files)
     set(TABLE_ROWS "${TABLE_ROWS}${_row}\n" PARENT_SCOPE)
 endfunction()
 
-# Circuit Simulator itself, the font and the runtimes
+# Circuit Simulator itself (MIT licence, T-169: LICENSE.txt at the root of the folder and in CircuitSimulator.txt),
+# the font and the runtimes
+if(EXISTS "${SOURCE_DIR}/LICENSE")
+    configure_file("${SOURCE_DIR}/LICENSE" "${OUT}/LICENSE.txt" COPYONLY)
+    file(READ "${SOURCE_DIR}/LICENSE" APP_LICENCE)
+    set(_app_licence_files "CircuitSimulator.txt" "../LICENSE.txt")
+else()
+    message(WARNING "${SOURCE_DIR}/LICENSE not found: LICENSE.txt is missing (the installer needs it).")
+    list(APPEND MISSING_LICENCES "Circuit Simulator (LICENSE not found)")
+    set(APP_LICENCE "The licence text (LICENSE) was missing when this folder was built.")
+    set(_app_licence_files "CircuitSimulator.txt")
+endif()
 configure_file("${TEMPLATE_DIR}/CircuitSimulator.txt.in" "${LICENSES}/CircuitSimulator.txt" @ONLY)
 file(COPY "${SOURCE_DIR}/licenses/NotoSans-OFL.txt" "${TEMPLATE_DIR}/MSVC-Runtime.txt" DESTINATION "${LICENSES}")
 add_row("Circuit Simulator ${APP_VERSION} (Alex Krieg)" "commit ${APP_COMMIT}"
-        "free for personal and school use" "CircuitSimulator.txt")
+        "MIT" "${_app_licence_files}")
 add_row("Noto Sans font, Regular and Bold (Noto Project Authors; built into the program)" "fonts of core/resources/fonts"
         "SIL Open Font License 1.1" "NotoSans-OFL.txt")
 

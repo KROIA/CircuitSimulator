@@ -1,7 +1,8 @@
 Circuit Simulator - licences and third-party notices
 ====================================================
 
-Circuit Simulator is free for personal and school use. See CircuitSimulator.txt.
+Circuit Simulator is free software under the MIT licence. See CircuitSimulator.txt
+(and LICENSE.txt in the program folder).
 
 This folder lists every component that ships with the program, its version
 (for libraries fetched from git: the exact commit) and its licence. The

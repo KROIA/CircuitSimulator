@@ -39,7 +39,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&lt;p&gt;&lt;b&gt;Licences&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Circuit Simulator: free for personal and school use.&lt;/p&gt;&lt;p&gt;Qt 6 (The Qt Company): GNU LGPL version 3, used as shared libraries.&lt;/p&gt;&lt;p&gt;Noto Sans font (Google): SIL Open Font License 1.1, see licenses/NotoSans-OFL.txt.&lt;/p&gt;&lt;p&gt;Eigen: Mozilla Public License 2.0.&lt;/p&gt;&lt;p&gt;OpenXLSX: BSD 3-Clause licence.&lt;/p&gt;&lt;p&gt;RibbonWidget, AppSettings, Logger, CrashReport, CommandLineParser, QtLLM (Alex Krieg).&lt;/p&gt;&lt;p&gt;easy_profiler, pugixml: MIT licence. Boost.Nowide: Boost Software License 1.0. miniz: MIT licence.&lt;/p&gt;&lt;p&gt;The command icons are part of Circuit Simulator.&lt;/p&gt;</source>
+        <source>&lt;p&gt;&lt;b&gt;Licences&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Circuit Simulator: free software under the MIT licence, Copyright (c) 2026 Alex Krieg.&lt;/p&gt;&lt;p&gt;Qt 6 (The Qt Company): GNU LGPL version 3, used as shared libraries.&lt;/p&gt;&lt;p&gt;Noto Sans font (Google): SIL Open Font License 1.1, see licenses/NotoSans-OFL.txt.&lt;/p&gt;&lt;p&gt;Eigen: Mozilla Public License 2.0.&lt;/p&gt;&lt;p&gt;OpenXLSX: BSD 3-Clause licence.&lt;/p&gt;&lt;p&gt;RibbonWidget, AppSettings, Logger, CrashReport, CommandLineParser, QtLLM (Alex Krieg).&lt;/p&gt;&lt;p&gt;easy_profiler, pugixml: MIT licence. Boost.Nowide: Boost Software License 1.0. miniz: MIT licence.&lt;/p&gt;&lt;p&gt;The command icons are part of Circuit Simulator.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the MIT licence of Circuit Simulator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide the licence text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
