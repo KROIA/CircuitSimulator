@@ -1321,6 +1321,13 @@ private:
 		const Id p3 = instanceOf(*root, QStringLiteral("P3"));
 		TEST_ASSERT(s1 && s0 && p2 && p3);
 		TEST_ASSERT(startSimulation(window));
+		// T-174: the protective devices F1 and Q0 start open; a click each switches them on.
+		for (const bool down : { true, false })
+		{
+			for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+				TEST_ASSERT(window.session().run(QStringLiteral("sim.input"), { { "target", target }, { "value", down } }).ok);
+			TEST_ASSERT(LatchSliceTestHelpers::advance(window.session(), 0.01));
+		}
 		TEST_ASSERT(LatchSliceTestHelpers::advance(window.session(), 0.05));
 		TEST_ASSERT(flag(window, QStringLiteral("P1.on")) && !flag(window, QStringLiteral("M1.on")));
 		TEST_ASSERT(tap(window, *control, s1));
@@ -1375,6 +1382,13 @@ private:
 		const int idleLamp = inkIn(*view, lampBox, light.lamp, 60);	// 60: the lit fill is the lamp colour at 90 % over the paper (T-163)
 
 		TEST_ASSERT(startSimulation(window));
+		// T-174: the protective devices F1 and Q0 start open; a click each switches them on.
+		for (const bool down : { true, false })
+		{
+			for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+				TEST_ASSERT(window.session().run(QStringLiteral("sim.input"), { { "target", target }, { "value", down } }).ok);
+			TEST_ASSERT(LatchSliceTestHelpers::advance(window.session(), 0.01));
+		}
 		TEST_ASSERT(LatchSliceTestHelpers::advance(window.session(), 0.1));
 		TEST_ASSERT(LatchSliceTestHelpers::advance(window.session(), 0.1));	// a second frame: the lit fill fades in on simulation time (T-163)
 		TEST_ASSERT(waitUntil([&]() { return inkIn(*view, lampBox, light.lamp, 60) > idleLamp + 5; }));	// P1 lit: dynamic layer

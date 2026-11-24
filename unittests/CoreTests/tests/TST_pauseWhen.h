@@ -16,10 +16,13 @@ namespace PauseWhenTestHelpers
 
 	const QString kStarDeltaDocPath = QStringLiteral(":/examples/stardelta-doc.csim");
 
-	// S1 pressed from 0.1 to 0.2 s (Q1 pulls in and holds), S0 from 1.1 to 1.2 s (stop), S1 again from 1.5 to 1.6 s.
+	// F1 and Q0 switched on at 0 s (T-174: protective devices start open), S1 pressed from 0.1 to 0.2 s (Q1 pulls in
+	// and holds), S0 from 1.1 to 1.2 s (stop), S1 again from 1.5 to 1.6 s.
 	inline std::vector<Stimulus> starDeltaStimuli(const Project& project)
 	{
-		return { timed(project, "S1.switchManual", true, 0.1), timed(project, "S1.switchManual", false, 0.2),
+		return { timed(project, "F1.switchManual", true, 0.0), timed(project, "Q0.switchManual", true, 0.0),
+				 timed(project, "F1.switchManual", false, 0.01), timed(project, "Q0.switchManual", false, 0.01),
+				 timed(project, "S1.switchManual", true, 0.1), timed(project, "S1.switchManual", false, 0.2),
 				 timed(project, "S0.switchManual", true, 1.1), timed(project, "S0.switchManual", false, 1.2),
 				 timed(project, "S1.switchManual", true, 1.5), timed(project, "S1.switchManual", false, 1.6) };
 	}

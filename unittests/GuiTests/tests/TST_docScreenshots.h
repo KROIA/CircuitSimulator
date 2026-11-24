@@ -534,6 +534,7 @@ public:
 		ADD_TEST(TST_docScreenshots::simulationProbe);
 		ADD_TEST(TST_docScreenshots::starDelta);
 		ADD_TEST(TST_docScreenshots::simulationScope);
+		ADD_TEST(TST_docScreenshots::starDeltaProtection);
 		ADD_TEST(TST_docScreenshots::docSheetFrame);
 		ADD_TEST(TST_docScreenshots::docContactMirror);
 		ADD_TEST(TST_docScreenshots::docSheetProperties);
@@ -875,6 +876,47 @@ private:
 		fitView(view);
 		TEST_ASSERT(saveWindow(window, QStringLiteral("simulation-scope")));
 		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// stardelta-protection-scope.png (T-174): the documentation example's Power sheet after the overload trip of Q0;
+	// the Scope panel below with the eight saved lanes (window All): star, delta and Q0.tripped about 200 s after
+	// M1.load was raised to 1.5.
+	TEST_FUNCTION(starDeltaProtection)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView* view = M4TestHelpers::showSheet(window, QStringLiteral("Power"));
+		TEST_ASSERT(view != nullptr);
+		if (!view)
+			return;
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.scope"), { { "visible", true } }).ok);
+		QDockWidget* scopeDock = dock(window, QStringLiteral("scope"));
+		TEST_ASSERT(scopeDock && scopeDock->isVisible());
+		if (scopeDock)
+			window.resizeDocks({ scopeDock }, { 330 }, Qt::Vertical);
+		TEST_ASSERT(startSimulation(window));
+		ProjectSession& session = window.session();
+		for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+		{
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok);
+			TEST_ASSERT(advance(window, 0.01));
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true } }).ok);
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false } }).ok);
+		TEST_ASSERT(advance(window, 3.9));
+		TEST_ASSERT(session.run(QStringLiteral("sim.setParameter"), { { "target", "M1" }, { "key", "load" }, { "value", 1.5 } }).ok);
+		TEST_ASSERT(advance(window, 211.0));
+		TEST_ASSERT(session.run(QStringLiteral("query.signal"), { { "signal", "Q0.tripped" } }).data.toBool());
+		window.scopePanel().refresh();
+		settle(10);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("stardelta-protection-scope")));
+		session.run(QStringLiteral("sim.stop"));
 	}
 
 	// doc-sheet-frame.png: the documentation example's Power sheet, Fit Page.

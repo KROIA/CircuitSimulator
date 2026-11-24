@@ -1,0 +1,70 @@
+{
+    "definitions": [
+        {
+            "actions": [
+            ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
+            "devices": [
+            ],
+            "id": "7a174000-0000-4000-8000-000000000174",
+            "kind": "block",
+            "name": {
+                "en": "Main"
+            },
+            "nextId": 2,
+            "parameters": [
+            ],
+            "sheets": [
+                {
+                    "id": 1,
+                    "instances": [
+                    ],
+                    "name": "Main",
+                    "wires": [
+                    ]
+                }
+            ],
+            "tagLetter": ""
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 2,
+    "root": "7a174000-0000-4000-8000-000000000174",
+    "scope": {
+        "traces": [
+            {
+                "instance": 12,
+                "name": "output"
+            },
+            {
+                "device": 3,
+                "kind": "command",
+                "name": "actuated"
+            },
+            {
+                "instance": 12,
+                "kind": "potential",
+                "pin": 2
+            },
+            {
+                "instance": 9,
+                "kind": "current",
+                "path": [
+                    5,
+                    7
+                ],
+                "pin": 1,
+                "plugin": "kept"
+            }
+        ],
+        "window": 60,
+        "zoom": {
+            "kept": true
+        }
+    },
+    "writtenBy": "0.4.0"
+}

@@ -1,0 +1,32 @@
+{
+    "stimuli": [
+        { "time": 0.0, "target": "F1.switchManual", "kind": "set", "value": true },
+        { "time": 0.0, "target": "Q0.switchManual", "kind": "set", "value": true },
+        { "time": 0.01, "target": "F1.switchManual", "kind": "set", "value": false },
+        { "time": 0.01, "target": "Q0.switchManual", "kind": "set", "value": false },
+        { "time": 0.1, "target": "S1.switchManual", "kind": "set", "value": true },
+        { "time": 0.2, "target": "S1.switchManual", "kind": "set", "value": false },
+        { "time": 4.0, "kind": "parameter", "target": "M1", "key": "load", "value": 1.5 }
+    ],
+    "expectations": [
+        { "time": 0.3, "signal": "M1.mode", "value": "star" },
+        { "time": 3.9, "signal": "M1.mode", "value": "delta" },
+        { "time": 3.9, "signal": "M1.current", "value": 21.5, "tolerance": 0.01 },
+        { "time": 3.9, "signal": "Q0.closed", "value": true },
+        { "time": 4.1, "signal": "M1.current", "value": 32.25, "tolerance": 0.01 },
+        { "time": 195.0, "signal": "Q0.closed", "value": true },
+        { "time": 195.0, "signal": "Q0.tripped", "value": false },
+        { "time": 195.0, "signal": "Q3.output", "value": true },
+        { "time": 195.0, "signal": "P4.on", "value": false },
+        { "time": 215.0, "signal": "Q0.tripped", "value": true },
+        { "time": 215.0, "signal": "Q0.cause", "value": "thermal" },
+        { "time": 215.0, "signal": "Q0.closed", "value": false },
+        { "time": 215.0, "signal": "M1.on", "value": false },
+        { "time": 215.0, "signal": "Q1.output", "value": false },
+        { "time": 215.0, "signal": "Q3.output", "value": false },
+        { "time": 215.0, "signal": "K1.output", "value": false },
+        { "time": 215.0, "signal": "P4.on", "value": true },
+        { "time": 215.0, "signal": "P1.on", "value": true },
+        { "time": 215.0, "signal": "F1.closed", "value": true }
+    ]
+}

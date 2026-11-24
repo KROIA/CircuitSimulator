@@ -9,5 +9,6 @@
         <file>examples/stardelta.stim.json</file>
         <file>examples/stardelta-doc.csim</file>
         <file>examples/stardelta-doc.stim.json</file>
+        <file>examples/stardelta-doc-trip.stim.json</file>
     </qresource>
 </RCC>

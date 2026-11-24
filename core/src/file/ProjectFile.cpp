@@ -60,6 +60,10 @@
 // lowers an analog action, `key` raises it); an instance's `analog` {action: starting value} (only when there is one).
 // An analog action's sources keep the kinds mouse (the wheel) and key (a key pair), so a reader before T-180 loads the
 // file and keeps the new keys as unknown keys.
+// Saved Scope (T-174, additive in version 2): the top-level `scope` {traces: [{kind (only when not signal), path (only
+// when not empty), device, instance, pin (each only when not 0), name (only when not empty)}], window (s, only when not
+// 10; 0 = all)} is optional when read and written only when not at its default, so files without it keep their bytes.
+// A trace without the ids its kind needs, or a negative window, is file.invalid; an unknown kind file.unsupported.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -171,6 +175,12 @@ namespace CircuitSimulator
 			{ "info", ErcSeverity::Info },
 			{ "warning", ErcSeverity::Warning },
 			{ "error", ErcSeverity::Error } };
+
+		const std::pair<const char*, ScopeTrace::Kind> kTraceKinds[] = {
+			{ "signal", ScopeTrace::Kind::Signal },
+			{ "command", ScopeTrace::Kind::Command },
+			{ "potential", ScopeTrace::Kind::Potential },
+			{ "current", ScopeTrace::Kind::Current } };
 
 		const QString kSchematic = QStringLiteral("schematic");
 
@@ -461,6 +471,54 @@ namespace CircuitSimulator
 				busTypes.push_back(bus);
 			}
 			return busTypes;
+		}
+
+		// The saved Scope (T-174): `traces` (lanes by ids: kind signal (default) needs instance and name, command device
+		// and name, potential and current instance and pin; `path` the block instances) and `window` (s, >= 0, 0 = all).
+		// The ids are not looked up: a lane whose part is gone is kept and skipped by the Scope panel.
+		ProjectScope readScope(const Node& node)
+		{
+			ProjectScope scope;
+			if (!node.present())
+				return scope;
+			node.object();
+			if (const Node traces = node["traces"]; traces.present())
+			{
+				for (qsizetype k = 0; k < traces.size(); ++k)
+				{
+					const Node item = traces[k];
+					item.object();
+					ScopeTrace trace;
+					if (item["kind"].present())
+						trace.kind = item["kind"].oneOf(kTraceKinds);
+					if (const Node path = item["path"]; path.present())
+						for (qsizetype p = 0; p < path.size(); ++p)
+							trace.path.push_back(path[p].id());
+					if (item["device"].present())
+						trace.device = item["device"].id();
+					if (item["instance"].present())
+						trace.instance = item["instance"].id();
+					if (item["pin"].present())
+						trace.pin = item["pin"].id();
+					trace.name = readOptionalString(item["name"]);
+					const bool command = trace.kind == ScopeTrace::Kind::Command;
+					const bool pin = trace.kind == ScopeTrace::Kind::Potential || trace.kind == ScopeTrace::Kind::Current;
+					if (command ? trace.device == 0 : trace.instance == 0)
+						refuse("file.invalid", item[command ? "device" : "instance"].path);
+					if (pin ? trace.pin == 0 : trace.name.isEmpty())
+						refuse("file.invalid", item[pin ? "pin" : "name"].path);
+					trace.extra = extrasOf(item);
+					scope.traces.push_back(trace);
+				}
+			}
+			if (node["window"].present())
+			{
+				scope.window = node["window"].number();
+				if (!(scope.window >= 0) || !std::isfinite(scope.window))
+					refuse("file.invalid", node["window"].path);
+			}
+			scope.extra = extrasOf(node);
+			return scope;
 		}
 
 		LocalizedText readText(const Node& node)
@@ -1888,6 +1946,7 @@ namespace CircuitSimulator
 			loaded.properties = readProperties(root["properties"]);
 			loaded.settings = readSettings(root["settings"]);
 			loaded.busTypes = readBusTypes(root["busTypes"]);
+			loaded.scope = readScope(root["scope"]);
 			const Node definitions = root["definitions"];
 			for (qsizetype k = 0; k < definitions.size(); ++k)
 				if (!loaded.addDefinition(readDefinition(definitions[k])))
@@ -1994,6 +2053,38 @@ namespace CircuitSimulator
 		}
 		if (!busTypes.isEmpty())
 			root["busTypes"] = busTypes;
+
+		QJsonObject scope;
+		QJsonArray traces;
+		for (const ScopeTrace& trace : project.scope.traces)
+		{
+			QJsonObject item;
+			if (trace.kind != ScopeTrace::Kind::Signal)
+				item["kind"] = nameOf(kTraceKinds, trace.kind);
+			if (!trace.path.empty())
+			{
+				QJsonArray path;
+				for (const Id id : trace.path)
+					path.append(qint64(id));
+				item["path"] = path;
+			}
+			if (trace.device != 0)
+				item["device"] = qint64(trace.device);
+			if (trace.instance != 0)
+				item["instance"] = qint64(trace.instance);
+			if (trace.pin != 0)
+				item["pin"] = qint64(trace.pin);
+			if (!trace.name.isEmpty())
+				item["name"] = trace.name;
+			traces.append(withExtras(item, trace.extra));
+		}
+		if (!traces.isEmpty())
+			scope["traces"] = traces;
+		if (project.scope.window != ProjectScope::defaultWindow)
+			scope["window"] = project.scope.window;
+		scope = withExtras(scope, project.scope.extra);
+		if (!scope.isEmpty())
+			root["scope"] = scope;
 
 		QJsonArray definitions;
 		for (const auto& entry : project.definitions())	// std::map: sorted by id

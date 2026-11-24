@@ -28,7 +28,10 @@ namespace CircuitSimulator
 	class ScopeDiagram;
 
 	// The lanes are signals in notation (03 section 6), resolved in the simulated block (the root while editing). They
-	// belong to the session (saving them in the project is T-174): kept across runs, cleared when another project opens.
+	// are kept across runs. They and the time window are saved with the project (Project::scope by ids, T-174): every
+	// change writes them into the session's project (no undo step, the document does not become modified; the next save
+	// writes them), and file.open, file.new and file.close put the new project's lanes and window in place of the old
+	// ones (a saved lane whose part is gone is skipped). Restoring lanes does not show the dock.
 	// While a run goes on the panel shows the latest frame's traces; after it stops, the last frame stays until the next
 	// run starts. A potential or pin current lane is recorded from the moment it is added (trace.add; at the start of a
 	// later run), a signal over the whole run (D-060 Q5).
@@ -129,6 +132,10 @@ namespace CircuitSimulator
 		};
 
 		void registerCommands();
+		// The lanes and window of the session's project (Project::scope), the cursors cleared.
+		void restoreSaved();
+		// Writes the lanes (by ids, resolved in the project's root) and the window into the session's project.
+		void storeSaved();
 		void readFrame(const std::shared_ptr<const Frame>& frame);
 		// The lanes' references in the root of a new run; adds the potentials and currents as traces.
 		void resolveLanes();
@@ -169,6 +176,7 @@ namespace CircuitSimulator
 		QScrollBar* m_scroll = nullptr;
 		QTimer* m_timer = nullptr;
 		bool m_updatingScroll = false;
+		bool m_restoring = false;	// restoreSaved runs: nothing is written back
 	};
 
 	// The diagram widget of the Scope panel: the cached image, the cursors and the hover line over it, the mouse.

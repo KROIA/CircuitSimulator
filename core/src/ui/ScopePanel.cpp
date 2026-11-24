@@ -76,6 +76,41 @@ namespace CircuitSimulator
 			return ref.kind == SignalRef::Kind::Potential || ref.kind == SignalRef::Kind::Current;
 		}
 
+		// A saved lane (Project::scope, T-174) and the reference it stands for: the same ids.
+		const std::pair<ScopeTrace::Kind, SignalRef::Kind> kTraceKinds[] = {
+			{ ScopeTrace::Kind::Signal, SignalRef::Kind::Signal },
+			{ ScopeTrace::Kind::Command, SignalRef::Kind::Command },
+			{ ScopeTrace::Kind::Potential, SignalRef::Kind::Potential },
+			{ ScopeTrace::Kind::Current, SignalRef::Kind::Current } };
+
+		SignalRef refOf(const ScopeTrace& trace)
+		{
+			SignalRef ref;
+			ref.path = trace.path;
+			for (const auto& [saved, kind] : kTraceKinds)
+				if (saved == trace.kind)
+					ref.kind = kind;
+			ref.device = trace.device;
+			ref.instance = trace.instance;
+			ref.pin = trace.pin;
+			ref.name = trace.name;
+			return ref;
+		}
+
+		ScopeTrace traceOf(const SignalRef& ref)
+		{
+			ScopeTrace trace;
+			trace.path = ref.path;
+			for (const auto& [saved, kind] : kTraceKinds)
+				if (kind == ref.kind)
+					trace.kind = saved;
+			trace.device = ref.device;
+			trace.instance = ref.instance;
+			trace.pin = ref.pin;
+			trace.name = ref.name;
+			return trace;
+		}
+
 		// A Properties live row as a source of a signal: its notation, the menu's session, and the drag.
 		class SignalSource : public QObject
 		{
@@ -263,16 +298,57 @@ namespace CircuitSimulator
 		ProjectSession& session = m_hub.session();
 		connect(&session, &ProjectSession::framePublished, this, [this](const std::shared_ptr<const Frame>& frame) { readFrame(frame); });
 		connect(&session, &ProjectSession::commandFinished, this, [this](const QString& id, bool ok) {
-			// Another project: the lanes named its parts.
+			// Another project: the lanes named its parts; its own saved lanes come instead (T-174).
 			if (ok && (id == QLatin1String("file.open") || id == QLatin1String("file.new") || id == QLatin1String("file.close")))
 			{
-				clear();
 				m_frame.reset();
 				m_model.reset();
-				scheduleRender();
+				restoreSaved();
 			}
 		});
+		restoreSaved();
+	}
+
+	void ScopePanel::restoreSaved()
+	{
+		const CommandContext& context = m_hub.session().context();
+		const ProjectScope saved = context.project.scope;
+		m_restoring = true;
+		m_lanes.clear();
+		m_cursors[0].reset();
+		m_cursors[1].reset();
+		for (const ScopeTrace& trace : saved.traces)
+		{
+			const SignalRef ref = refOf(trace);
+			const QString text = context.project.root.isNull() ? QString() : signalToText(context.project, context.project.root, ref);
+			if (text.isEmpty() || std::any_of(m_lanes.begin(), m_lanes.end(), [&ref](const Lane& lane) { return lane.ref == ref; }))
+				continue;	// its part is gone (or a duplicate): skipped, and dropped at the next change
+			m_lanes.push_back({ text, ref });
+		}
+		setTimeWindow(saved.window);
 		lanesChanged();
+		m_restoring = false;
+	}
+
+	void ScopePanel::storeSaved()
+	{
+		if (m_restoring)
+			return;
+		ProjectSession& session = m_hub.session();
+		const Project& project = session.context().project;
+		if (project.root.isNull())
+			return;
+		ProjectScope scope = project.scope;	// keeps unknown keys
+		scope.traces.clear();
+		for (const Lane& lane : m_lanes)
+		{
+			// By the project's root, also while a block runs standalone (the lane's ref is then relative to that block).
+			const SignalLookup lookup = signalFromText(project, project.root, lane.notation);
+			if (lookup.ok())
+				scope.traces.push_back(traceOf(lookup.ref));
+		}
+		scope.window = m_window;
+		session.setScope(scope);
 	}
 
 	ScopePanel::~ScopePanel() = default;
@@ -414,6 +490,7 @@ namespace CircuitSimulator
 		const int index = m_windowBox->findData(width);
 		if (index >= 0 && index != m_windowBox->currentIndex())
 			m_windowBox->setCurrentIndex(index);
+		storeSaved();
 		scheduleRender();
 	}
 
@@ -551,6 +628,7 @@ namespace CircuitSimulator
 
 	void ScopePanel::lanesChanged()
 	{
+		storeSaved();
 		updateTable();
 		m_hub.refresh();	// scope.clear and scope.export follow the lanes
 		scheduleRender();

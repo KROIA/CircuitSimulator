@@ -116,6 +116,52 @@ namespace CircuitSimulator
 		}
 	};
 
+	// One lane of the saved Scope (T-174): a signal by ids, not by notation (03 section 6: bindings store ids, so a
+	// rename keeps them). The fields are those of SignalRef (simulation/SignalNotation.h): a signal or action value
+	// `name` of the part `instance`, the command `name` of `device`, the potential or current of `pin` of `instance`.
+	struct ScopeTrace
+	{
+		enum class Kind
+		{
+			Signal,
+			Command,
+			Potential,
+			Current
+		};
+
+		std::vector<Id> path;	// block instances from the root; empty = inside the root
+		Kind kind = Kind::Signal;
+		Id device = 0;
+		Id instance = 0;
+		Id pin = 0;
+		QString name;
+		QJsonObject extra;	// unknown keys (T-022)
+
+		bool operator==(const ScopeTrace& other) const
+		{
+			return std::tie(path, kind, device, instance, pin, name, extra)
+				== std::tie(other.path, other.kind, other.device, other.instance, other.pin, other.name, other.extra);
+		}
+	};
+
+	// The Scope panel's lanes and time window as saved with the project (T-174, optional key `scope`). Written only
+	// when not at its default (no lanes, 10 s window).
+	struct ProjectScope
+	{
+		static constexpr double defaultWindow = 10.0;
+
+		std::vector<ScopeTrace> traces;	// in lane order
+		double window = defaultWindow;	// shown time in s; 0 = all
+		QJsonObject extra;				// unknown keys (T-022)
+
+		bool isDefault() const { return traces.empty() && window == defaultWindow && extra.isEmpty(); }
+		bool operator==(const ProjectScope& other) const
+		{
+			return traces == other.traces && window == other.window && extra == other.extra;
+		}
+		bool operator!=(const ProjectScope& other) const { return !(*this == other); }
+	};
+
 	class Project
 	{
 	public:
@@ -123,6 +169,7 @@ namespace CircuitSimulator
 		QUuid root;	// the top-level block definition
 		ProjectProperties properties;
 		ProjectSettings settings;
+		ProjectScope scope;	// saved Scope lanes (T-174); not an undo step, the Scope panel keeps it current
 		std::vector<BusType> busTypes;	// ids unique; the file writes them sorted by id (T-079)
 		QJsonObject extra;	// unknown top-level keys (T-022)
 

@@ -2,7 +2,8 @@
 // @brief The Scope panel (T-173): Q1.output added from the operate tool's menu and K1.output from a Properties live row
 // show as two lanes in dock.scope; after the star-delta start the cursors, set by clicks that snap to the edges, read
 // Δt = 3.0 s within one step; the lane list moves and removes; scope.export writes the SVG; scope.clear and another
-// project empty it. Unthreaded runs; no dialog opens (the export names its file).
+// project empty it. T-174: the example opens with its eight saved lanes, which scope.clear removes first; F1 and Q0
+// are switched on before S1. Unthreaded runs; no dialog opens (the export names its file).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -86,6 +87,10 @@ private:
 		ScopePanel& scope = window.scopePanel();
 		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.scope");
 		TEST_ASSERT(dock != nullptr && !dock->isVisible());
+		TEST_COMPARE(scope.signalNames().size(), 8);	// the example's saved lanes (T-174)
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("scope.clear")).ok);
+		TEST_ASSERT(scope.signalNames().isEmpty());
+		scope.setTimeWindow(10.0);	// the example saves "All"; this test reads a 10 s window
 		TEST_ASSERT(window.actionHub().action(QStringLiteral("view.panel.scope")) != nullptr);
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("ribbon.view.panel.scope") != nullptr || UnitTest::Gui::find<QWidget>("ribbon.scope.clear") != nullptr);
 
@@ -150,7 +155,15 @@ private:
 		TEST_COMPARE(session.run(QStringLiteral("scope.add"), { { "signal", "k1.output" } }).data.toString(), QString("K1.output"));	// once
 		TEST_COMPARE(scope.signalNames().size(), 2);
 
-		// S1 starts the star-delta sequence; K1's on-delay closes 3 s after Q1.
+		// F1 and Q0 switched on, S1 starts the star-delta sequence; K1's on-delay closes 3 s after Q1.
+		// (The run is at 0 s: the inputs apply now, the advance to 0.02 s takes the clicks.)
+		for (const bool down : { true, false })
+		{
+			for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+				TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", down } }).ok);
+			TEST_ASSERT(session.run(QStringLiteral("sim.advance"), { { "seconds", 0.01 } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("query.signal"), { { "signal", "Q0.closed" } }).data.toBool());
 		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true }, { "time", 0.1 } }).ok);
 		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false }, { "time", 0.2 } }).ok);
 		TEST_ASSERT(session.run(QStringLiteral("sim.advance"), { { "to", 3.5 } }).ok);
