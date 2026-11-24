@@ -1,0 +1,202 @@
+// @file ScopePanel.h
+// @brief The Scope panel (06-ui-layout section 3 dock.scope, D-060 Q6; T-173): recorded signals over time as a timing
+// diagram (render/TraceRenderer.h), with a time window, follow-live, two cursors and the exports.
+#pragma once
+
+#include "CircuitSimulator_base.h"
+#include "render/TraceRenderer.h"
+#include "ui/ActionHub.h"
+#include <QPointer>
+#include <QWidget>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
+
+class QCheckBox;
+class QComboBox;
+class QLabel;
+class QMenu;
+class QScrollArea;
+class QScrollBar;
+class QTimer;
+class QToolButton;
+class QTreeWidget;
+
+namespace CircuitSimulator
+{
+	class ScopeDiagram;
+
+	// The lanes are signals in notation (03 section 6), resolved in the simulated block (the root while editing). They
+	// belong to the session (saving them in the project is T-174): kept across runs, cleared when another project opens.
+	// While a run goes on the panel shows the latest frame's traces; after it stops, the last frame stays until the next
+	// run starts. A potential or pin current lane is recorded from the moment it is added (trace.add; at the start of a
+	// later run), a signal over the whole run (D-060 Q5).
+	// Layout: a tool row, then the lane table on the left and the diagram on the right, the time scroll bar below it.
+	//   scope.window       QComboBox: the shown time, 1 s, 5 s, 10 s (default), 60 s or All (from 0 to now)
+	//   scope.follow       QCheckBox "Follow": the window ends at the latest time; scrolling turns it off
+	//   scope.readout      QLabel: the cursor times and their distance, "1: 0.116 s   2: 3.116 s   Δt = 3 s"
+	//   scope.hover        QLabel: the time and the value of the lane under the mouse
+	//   scope.exportButton, scope.clearButton  QToolButtons of scope.export and scope.clear
+	//   scope.lanes        QTreeWidget: per lane the signal and its values at cursor 1 and cursor 2; Delete removes
+	//   scope.lanes.up, scope.lanes.down, scope.lanes.remove   QToolButtons for the current lane
+	//   scope.diagram      the diagram (in a vertical scroll area): left click sets cursor 1, Shift+click cursor 2,
+	//                      dragging moves it; a click snaps to the nearest change of a lane within 6 px. The wheel
+	//                      scrolls the time. Right click: Clear Cursors, Remove Lane. Drops of a signal (kMimeType,
+	//                      the notation as text) add it.
+	//   scope.scroll       QScrollBar: the window's start while not showing all
+	// Repaint (D-038): the diagram is drawn into a cached image at most once per 1/60 s (a frame, a lane, the window,
+	// the size or the theme changed) and only while the panel is visible; cursors and the hover line are drawn over it.
+	// Commands (the session's registry, edit and simulation mode):
+	//   scope.add {signal} -> notation    adds a lane (once); the panel's dock shows (signalAdded)
+	//   scope.remove {signal}             removes a lane (command.badArgument when there is none)
+	//   scope.clear                       removes every lane and the cursors (enabled with lanes)
+	//   scope.export {file?}              writes the shown lanes, window and cursors by the file's suffix: .svg, .png
+	//                                     (the Print theme) or .csv (timingCsv); without `file` the ribbon asks for one
+	//                                     (test hook setFilePrompt). Enabled with lanes; command.badArgument (scope.export,
+	//                                     file) for another suffix; file.writeFailed.
+	class CIRCUIT_SIMULATOR_API ScopePanel : public QWidget
+	{
+		Q_OBJECT
+	public:
+		static constexpr const char* kMimeType = "application/x-circuitsim-signal";
+		static constexpr int kRepaintInterval = 16;	// ms, at most one diagram render per frame (60 Hz)
+		static constexpr double kSnapPixels = 6.0;
+
+		explicit ScopePanel(ActionHub& hub, QWidget* parent = nullptr);
+		~ScopePanel() override;
+
+		// The lanes' notations in order.
+		QStringList signalNames() const;
+		// Adds a lane; false with the lookup's diagnostics when the notation names nothing.
+		bool addSignal(const QString& notation, std::vector<Diagnostic>* problems = nullptr);
+		bool removeSignal(const QString& notation);
+		// Moves lane `from` to index `to`.
+		void moveLane(int from, int to);
+		void clear();
+
+		// The window width in s; 0 = all.
+		double timeWindow() const { return m_window; }
+		void setTimeWindow(double seconds);
+		bool follow() const { return m_follow; }
+		void setFollow(bool on);
+		// The time shown now (the latest frame's lanes): from, to, end and the cursors.
+		TimingView view() const;
+
+		// Cursor 0 or 1; nullopt clears it.
+		std::optional<double> cursor(int index) const;
+		void setCursor(int index, std::optional<double> time);
+		// The time of a click at diagram x: snapped to a lane's change within kSnapPixels.
+		double snappedTime(double x) const;
+		// cursor 2 - cursor 1; nullopt unless both are set.
+		std::optional<double> delta() const;
+
+		// Writes the export by the suffix (see scope.export).
+		bool exportTo(const QString& path, Diagnostic& error) const;
+		using FilePrompt = std::function<QString(const QString& suggested)>;
+		void setFilePrompt(FilePrompt prompt) { m_prompt = std::move(prompt); }
+
+		void setTheme(Theme::Kind kind);
+		// Renders the diagram now (normally at most every kRepaintInterval ms).
+		void refresh();
+		// How often the diagram was rendered into its cache (for the repaint budget tests).
+		int renderCount() const { return m_renders; }
+		ScopeDiagram& diagram() const { return *m_diagram; }
+		const TraceRenderer* renderer() const { return m_renderer.get(); }
+		const TraceRenderer::Layout& layout() const { return m_layout; }
+
+		// Makes `source` (a live value row of the Properties panel) a source of `notation`: its context menu offers
+		// "Add to Scope" (signalMenu) and dragging it carries the notation (kMimeType).
+		static void makeSignalSource(QWidget* source, ProjectSession& session, const QString& notation);
+		// The menu makeSignalSource gives `source` (the caller owns it): the entry "scope.menu.add"; nullptr when
+		// `source` is none.
+		static QMenu* signalMenu(QWidget* source);
+
+	signals:
+		// scope.add added a lane (or found it): the dock shows.
+		void signalAdded(const QString& notation);
+
+	protected:
+		void showEvent(QShowEvent* event) override;
+		bool eventFilter(QObject* watched, QEvent* event) override;
+
+	private:
+		friend class ScopeDiagram;
+		struct Lane
+		{
+			QString notation;
+			SignalRef ref;
+		};
+
+		void registerCommands();
+		void readFrame(const std::shared_ptr<const Frame>& frame);
+		// The lanes' references in the root of a new run; adds the potentials and currents as traces.
+		void resolveLanes();
+		void lanesChanged();
+		// Marks the diagram for a render within kRepaintInterval.
+		void scheduleRender();
+		void render();
+		void updateTable();
+		void updateReadout();
+		void updateScrollBar();
+		void showHover(double x, double y);
+		QMenu* diagramMenu(const QPointF& position);
+		std::vector<TimingLane> timingLanes() const;
+		double endTime() const;
+
+		ActionHub& m_hub;
+		std::vector<Lane> m_lanes;
+		std::shared_ptr<const Frame> m_frame;	// the latest frame shown; kept after the run stops
+		std::shared_ptr<const RuntimeModel> m_model;	// the run the lanes are resolved for
+		double m_window = 10.0;
+		bool m_follow = true;
+		double m_from = 0.0;	// the window's start while not following
+		std::optional<double> m_cursors[2];
+		Theme::Kind m_theme = Theme::Kind::Dark;
+		std::unique_ptr<TraceRenderer> m_renderer;
+		TraceRenderer::Layout m_layout;
+		int m_renders = 0;
+		bool m_dirty = true;
+		FilePrompt m_prompt;
+
+		QComboBox* m_windowBox = nullptr;
+		QCheckBox* m_followBox = nullptr;
+		QLabel* m_readout = nullptr;
+		QLabel* m_hover = nullptr;
+		QTreeWidget* m_table = nullptr;
+		QScrollArea* m_scrollArea = nullptr;
+		ScopeDiagram* m_diagram = nullptr;
+		QScrollBar* m_scroll = nullptr;
+		QTimer* m_timer = nullptr;
+		bool m_updatingScroll = false;
+	};
+
+	// The diagram widget of the Scope panel: the cached image, the cursors and the hover line over it, the mouse.
+	class CIRCUIT_SIMULATOR_API ScopeDiagram : public QWidget
+	{
+		Q_OBJECT
+	public:
+		explicit ScopeDiagram(ScopePanel& panel);
+
+		const QImage& image() const { return m_image; }
+
+	protected:
+		void paintEvent(QPaintEvent* event) override;
+		void resizeEvent(QResizeEvent* event) override;
+		void mousePressEvent(QMouseEvent* event) override;
+		void mouseMoveEvent(QMouseEvent* event) override;
+		void mouseReleaseEvent(QMouseEvent* event) override;
+		void leaveEvent(QEvent* event) override;
+		void wheelEvent(QWheelEvent* event) override;
+		void contextMenuEvent(QContextMenuEvent* event) override;
+		void dragEnterEvent(QDragEnterEvent* event) override;
+		void dropEvent(QDropEvent* event) override;
+
+	private:
+		friend class ScopePanel;
+		ScopePanel& m_panel;
+		QImage m_image;		// the cache: the diagram without cursors
+		int m_dragging = -1;	// the cursor being dragged
+		std::optional<double> m_hoverX;
+	};
+}

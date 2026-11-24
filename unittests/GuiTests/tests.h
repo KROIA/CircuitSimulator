@@ -82,3 +82,4 @@
 #include "tests/TST_timeControlUi.h"
 #include "tests/TST_protectionUi.h"
 #include "tests/TST_fuseRcdUi.h"
+#include "tests/TST_scopeUi.h"

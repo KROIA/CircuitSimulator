@@ -15,6 +15,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "ui/ScopePanel.h"
 // The helpers of the other suites (tests.h includes this file last): ExampleHelpers, M3/M4 helpers, latch slice,
 // label drag, devices UI, output UI, settings, symbol editor (pages), library (update) UI, component browser.
 #include <QApplication>
@@ -532,6 +533,7 @@ public:
 		ADD_TEST(TST_docScreenshots::simulationFlow);
 		ADD_TEST(TST_docScreenshots::simulationProbe);
 		ADD_TEST(TST_docScreenshots::starDelta);
+		ADD_TEST(TST_docScreenshots::simulationScope);
 		ADD_TEST(TST_docScreenshots::docSheetFrame);
 		ADD_TEST(TST_docScreenshots::docContactMirror);
 		ADD_TEST(TST_docScreenshots::docSheetProperties);
@@ -828,6 +830,50 @@ private:
 		TEST_ASSERT(flag(window, QStringLiteral("K3.on")) && !flag(window, QStringLiteral("K2.on")));
 		fitView(view);
 		TEST_ASSERT(saveWindow(window, QStringLiteral("stardelta-delta")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// simulation-scope.png (T-173): the star-delta example after S1 and the change to delta, the Scope panel below the
+	// sheet with K1, K2, K3, T1 and M1.mode, cursor 1 on K1 pulling in and cursor 2 on K3 (Δt about 3 s).
+	TEST_FUNCTION(simulationScope)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta")));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView& view = window.sheetView();
+		TEST_ASSERT(startSimulation(window));
+		for (const char* signal : { "K1.output", "K2.output", "K3.output", "T1.output", "M1.mode" })
+			TEST_ASSERT(window.session().run(QStringLiteral("scope.add"), { { "signal", QString::fromLatin1(signal) } }).ok);
+		QDockWidget* scopeDock = dock(window, QStringLiteral("scope"));
+		TEST_ASSERT(scopeDock && scopeDock->isVisible());
+		if (scopeDock)
+			window.resizeDocks({ scopeDock }, { 260 }, Qt::Vertical);
+		settle();
+		fitView(view);
+		TEST_ASSERT(tap(window, view, anyTagged(window, QStringLiteral("S1"))));
+		TEST_ASSERT(advance(window, 4.0));
+		ScopePanel& scope = window.scopePanel();
+		scope.setTimeWindow(5.0);
+		const std::shared_ptr<const Frame> frame = window.session().context().runner->frame();
+		const Project& project = window.session().context().project;
+		for (int cursor = 0; cursor < 2; ++cursor)
+		{
+			const Trace* trace = frame->trace(signalFromText(project, project.root, cursor == 0 ? QStringLiteral("K1.output") : QStringLiteral("K3.output")).ref);
+			if (trace)
+				for (const TracePoint& point : *trace)
+					if (point.value == LiteralValue(true))
+					{
+						scope.setCursor(cursor, point.time);
+						break;
+					}
+		}
+		TEST_ASSERT(scope.delta().has_value());
+		scope.refresh();
+		settle();
+		fitView(view);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("simulation-scope")));
 		window.session().run(QStringLiteral("sim.stop"));
 	}
 

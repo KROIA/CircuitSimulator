@@ -5,6 +5,7 @@
 #include "ui/AppSettingsStore.h"
 #include "ui/MessagesPanel.h"
 #include "ui/ProjectNavigator.h"
+#include "ui/ScopePanel.h"
 #include "ui/SettingsDialogs.h"
 #include "edit/Operations.h"
 #include "file/ProjectFile.h"
@@ -1880,6 +1881,11 @@ namespace CircuitSimulator
 			form->addRow(mnemonicSafe(label), value);	// a signal or pin name (I-026)
 			ref.path = m_live->path;
 			m_live->entries.push_back({ ref, value, potential });
+			// T-173: the row's context menu adds the signal to the Scope panel; dragging it carries the notation there.
+			const QString notation = signalToText(project, m_session.context().simulationRoot, ref);
+			ScopePanel::makeSignalSource(value, m_session, notation);
+			if (QWidget* rowLabel = form->labelForField(value))
+				ScopePanel::makeSignalSource(rowLabel, m_session, notation);
 		};
 		if (const QStringList* signalNames = behaviourSignals(definition->behaviour))
 			for (const QString& signal : *signalNames)

@@ -13,6 +13,8 @@
 #include <map>
 #include <optional>
 
+class QMenu;
+
 namespace CircuitSimulator
 {
 	// Mouse (left button, on a part of the shown block instance): every action whose binding (the instance's, else the
@@ -38,6 +40,9 @@ namespace CircuitSimulator
 	// (PageReferenceJumps: another sheet is one history step, the partner comes into view and pulses; the selection is
 	// cleared, simulation mode selects parts only). It operates nothing and releases no locked action. The status
 	// hint names the page reference under the mouse; the cursor is the pointing hand anyway.
+	// Right click on a part (T-173) selects it and opens its menu (contextMenu): "Add to Scope" with the part's signals
+	// (the behaviour's, compile's behaviourSignals), each running scope.add {signal} with its notation; "All Signals"
+	// adds them all. Nothing operates, and a right click elsewhere opens no menu.
 	// In edit mode, and on a view that shows no instance of the simulated tree (livePath is nullopt), it takes nothing.
 	class CIRCUIT_SIMULATOR_API OperateTool : public SheetTool
 	{
@@ -64,6 +69,10 @@ namespace CircuitSimulator
 		Id hoveredPageReference() const { return m_pageReference; }
 		// The tooltip text of a probe result in `project` (root block); empty for kind None.
 		static QString probeText(const ProbeResult& probe, const Project& project, const Definition& block);
+		// The menu of the part at `viewport` (see above; the caller owns it); nullptr when there is no part with signals
+		// there or the view shows nothing simulated. Object names: the menu "operate.contextMenu", the submenu
+		// "operate.menu.scope", its entries "operate.menu.scope.<signal>" and "operate.menu.scope.all".
+		QMenu* contextMenu(SheetView& view, const QPointF& viewport);
 
 	private:
 		// A key source of the running model: its sim.input target and mode.
@@ -85,6 +94,7 @@ namespace CircuitSimulator
 		std::map<int, QStringList> m_keysHeld;	// Qt key -> hold targets it set true
 		bool m_panning = false;
 		QPointF m_panFrom;
+		bool m_menuPress = false;	// a right press on the view: the release opens the part's menu
 		Id m_pageReference = 0;		// the page reference with a partner under the mouse (T-158)
 		PageReferenceJumps m_jumps;	// the Ctrl+click jumps
 	};

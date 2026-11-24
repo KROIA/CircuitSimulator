@@ -19,6 +19,7 @@
 #include "ui/MouseNavigation.h"
 #include "ui/OutputTools.h"
 #include "ui/PagesPanel.h"
+#include "ui/ScopePanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/RenumberDialog.h"
@@ -280,6 +281,21 @@ namespace CircuitSimulator
 		m_panels.emplace(QStringLiteral("pages"), pagesDock);
 		addPanelCommand("pages", QT_TRANSLATE_NOOP("Commands", "Pages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Pages panel, the list of the document's pages; without `visible` it toggles."));
 		connect(m_pages, &PagesPanel::refreshed, this, &MainWindow::followPages, Qt::QueuedConnection);
+		// Scope (T-173): the timing diagram of chosen signals, a tab of the Messages panel's dock area; hidden at start,
+		// it shows when a signal is added (scope.add).
+		QDockWidget* scopeDock = new QDockWidget(tr("Scope"), this);
+		scopeDock->setObjectName(QStringLiteral("dock.scope"));
+		m_scope = new ScopePanel(*m_hub, scopeDock);
+		scopeDock->setWidget(m_scope);
+		addDockWidget(Qt::BottomDockWidgetArea, scopeDock);
+		tabifyDockWidget(messagesDock, scopeDock);
+		scopeDock->hide();
+		m_panels.emplace(QStringLiteral("scope"), scopeDock);
+		addPanelCommand("scope", QT_TRANSLATE_NOOP("Commands", "Scope"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles."));
+		connect(m_scope, &ScopePanel::signalAdded, this, [scopeDock]() {
+			scopeDock->show();
+			scopeDock->raise();
+		});
 		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the component browser (T-074)
 		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
 		for (const auto& [name, dock] : m_panels)	// T-167: the title bars follow tabbing, floating, moves and shows
@@ -993,7 +1009,7 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
 		addButtons(new RibbonButtonGroup(tr("Window"), view), { "view.split", "view.splitDown", "view.closeTab" });
 		addButtons(new RibbonButtonGroup(tr("Pages"), view), { "view.previousPage", "view.nextPage" });	// T-157
-		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages" });
+		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages", "view.panel.scope" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
 		RibbonButtonGroup* run = new RibbonButtonGroup(tr("Run"), m_simulationTab);
@@ -1003,6 +1019,11 @@ namespace CircuitSimulator
 			if (QToolButton* button = run->findChild<QToolButton*>(QString::fromLatin1(menu)))
 				button->setPopupMode(QToolButton::InstantPopup);
 		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording" });
+		// T-173: the Scope panel's switch (as in View > Panels, so named apart) with Clear and Export.
+		RibbonButtonGroup* scope = new RibbonButtonGroup(tr("Scope"), m_simulationTab);
+		if (QAction* action = m_hub->action(QStringLiteral("view.panel.scope")))
+			(new RibbonButton(action, scope))->setObjectName(QStringLiteral("ribbon.simulation.view.panel.scope"));
+		addButtons(scope, { "scope.clear", "scope.export" });
 		addButtons(new RibbonButtonGroup(tr("Check"), m_simulationTab), { "erc.run" });
 		// The same overlay switches as in the View tab; the object names keep the tab apart.
 		RibbonButtonGroup* overlays = new RibbonButtonGroup(tr("Overlays"), m_simulationTab);
@@ -1061,6 +1082,7 @@ namespace CircuitSimulator
 				if (entry.second)
 					entry.second->setTheme(kind);
 			m_symbolEditors->setTheme(kind);
+			m_scope->setTheme(kind);
 			if (!m_session->context().libraries.empty())
 				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
 			const QPalette colours = AppTheme::palette(kind);
@@ -1153,7 +1175,7 @@ namespace CircuitSimulator
 	std::vector<QWidget*> MainWindow::panes() const
 	{
 		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_panels.at(QStringLiteral("pages")), m_view,
-				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("messages")) };
+				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("messages")), m_panels.at(QStringLiteral("scope")) };
 	}
 
 	QWidget* MainWindow::paneOf(const QWidget* widget) const

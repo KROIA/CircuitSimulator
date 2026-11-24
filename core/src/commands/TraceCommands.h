@@ -1,6 +1,6 @@
 // @file TraceCommands.h
 // @brief Recorded traces (T-172, D-060 Q5; 03 section 6): trace.add, trace.remove, trace.list, query.trace and
-// trace.exportCsv. Registered by addStandardCommands.
+// trace.exportCsv; trace.exportTiming (T-173). Registered by addStandardCommands.
 #pragma once
 
 #include "commands/CommandRegistry.h"
@@ -23,8 +23,13 @@ namespace CircuitSimulator
 	//     the header `time,<signal>,...`, then one row per time: every `step` s from 0 to the time reached, or without
 	//     `step` every time at which one of the signals changes. A cell is the value at that time (valueText: true /
 	//     false, a number, the choice text); empty before the trace's first point.
+	//   trace.exportTiming {file, signals, from?, to?, width?} -> lanes written (T-173)
+	//     The timing diagram (render/TraceRenderer.h) of the `signals` in the Print theme, one lane each, from `from`
+	//     (default 0) to `to` (default the time reached; one second when nothing was simulated yet): .svg or .png,
+	//     `width` px wide (200 to 10000, default 1200) and as high as the lanes need. CircuitSimCli --export-timing.
 	// Refused: the notation errors of signalFromText; query.noValue (notation) for a reference that is not recorded;
-	// command.badArgument (command id, argument name) for a bad window, file (not .csv), signals (none) or step
+	// command.badArgument (command id, argument name) for a bad window (from, to), file (not .csv; trace.exportTiming:
+	// not .svg or .png), width, signals (none) or step
 	// (not above 0, or more than 10 million rows), and trace.remove of a trace that was not added; file.writeFailed
 	// (path, reason).
 	void addTraceCommands(CommandRegistry& registry);

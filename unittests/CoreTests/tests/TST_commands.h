@@ -74,7 +74,7 @@ private:
 											"project.setSettings "
 											"query.behaviours query.bom query.crossReferences query.definitions query.devices query.diagnostics query.find query.libraryDefinitions query.outdatedDefinitions query.parameters query.parts query.pauseWhen query.project query.sheets query.signal query.speed query.trace query.whereUsed query.wireList report.export "
 											"sheet.add sheet.delete sheet.rename sheet.setFields sheet.setFormat sim.advance sim.clearPauseWhen sim.input sim.pause sim.pauseWhen sim.runUntil sim.saveRecording sim.setParameter sim.speed sim.start "
-											"sim.step sim.stop trace.add trace.exportCsv trace.list trace.remove view.open"));
+											"sim.step sim.stop trace.add trace.exportCsv trace.exportTiming trace.list trace.remove view.open"));
 		TEST_ASSERT(!registry.add({ QStringLiteral("file.open"), {}, {}, CommandFlag::EditMode }, {}, [](CommandContext&, const QVariantMap&) { return CommandResult(); }));
 		TEST_ASSERT(registry.info(QStringLiteral("query.signal")) && (registry.info(QStringLiteral("query.signal"))->flags & CommandFlag::Query));
 

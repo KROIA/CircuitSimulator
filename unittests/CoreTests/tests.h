@@ -47,6 +47,7 @@
 #include "tests/TST_simControls.h"
 #include "tests/TST_simulation.h"
 #include "tests/TST_traces.h"
+#include "tests/TST_timingDiagram.h"
 #include "tests/TST_themeMode.h"
 #include "tests/TST_symbolRender.h"
 #include "tests/TST_symbols.h"

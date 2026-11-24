@@ -1,14 +1,18 @@
 // @file OperateTool.cpp
 // @brief OperateTool: mouse and key sources of the action bindings to sim.input, lock-press, reset of a tripped
-// source, selection for inspection, pan on empty space, the hover probe and Ctrl+click on a page reference (T-158).
+// source, selection for inspection, pan on empty space, the hover probe, Ctrl+click on a page reference (T-158) and the
+// part's menu with Add to Scope (T-173).
 #include "ui/OperateTool.h"
 #include "model/Keys.h"
+#include "simulation/Compile.h"
+#include "simulation/SignalNotation.h"
 #include "ui/CrossReferenceNavigation.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QCoreApplication>
 #include <QKeyEvent>
 #include <QLocale>
+#include <QMenu>
 #include <QMouseEvent>
 #include <algorithm>
 #include <cmath>
@@ -74,6 +78,7 @@ namespace CircuitSimulator
 			release(targets);
 		m_keysHeld.clear();
 		m_panning = false;
+		m_menuPress = false;
 		m_pageReference = 0;
 	}
 
@@ -91,6 +96,12 @@ namespace CircuitSimulator
 	{
 		const CommandContext& context = m_session.context();
 		const std::optional<InstancePath> path = livePathOf(view);
+		if (event->button() == Qt::RightButton && path)
+		{
+			m_menuPress = true;	// the release opens the menu (T-173)
+			event->accept();
+			return true;
+		}
 		if (event->button() != Qt::LeftButton || !path)
 			return false;
 		releaseHeld();	// a second button while one is held
@@ -213,6 +224,17 @@ namespace CircuitSimulator
 
 	bool OperateTool::mouseRelease(SheetView& view, QMouseEvent* event)
 	{
+		if (event->button() == Qt::RightButton && m_menuPress)
+		{
+			m_menuPress = false;
+			event->accept();
+			if (QMenu* menu = contextMenu(view, event->position()))
+			{
+				menu->setAttribute(Qt::WA_DeleteOnClose);
+				menu->popup(view.mapToGlobal(event->position().toPoint()));
+			}
+			return true;
+		}
 		if (event->button() != Qt::LeftButton || !simulatingOn(view))
 			return false;
 		releaseHeld();
@@ -378,5 +400,55 @@ namespace CircuitSimulator
 		for (const auto& [name, value] : probe.values)
 			lines.append(name + QStringLiteral(": ") + valueText(value));
 		return lines.join(QLatin1Char('\n'));
+	}
+
+	QMenu* OperateTool::contextMenu(SheetView& view, const QPointF& viewport)
+	{
+		const CommandContext& context = m_session.context();
+		const std::optional<InstancePath> path = livePathOf(view);
+		const Definition* block = path ? context.project.definition(view.block()) : nullptr;
+		const Instance* instance = block ? block->instance(view.elementAt(viewport)) : nullptr;
+		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+		const QStringList* signalNames = part ? behaviourSignals(part->behaviour) : nullptr;
+		if (!signalNames || signalNames->isEmpty())
+			return nullptr;
+		m_session.setSelection({ instance->id() });	// the Properties panel shows its live values
+
+		// The notations, as the Scope panel shows them ("Q1.output"; "#17.output" for a part without a tag).
+		QStringList notations;
+		for (const QString& signal : *signalNames)
+		{
+			SignalRef ref;
+			ref.path = *path;
+			ref.instance = instance->id();
+			ref.name = signal;
+			const QString text = signalToText(context.project, context.simulationRoot, ref);
+			notations.append(text.isEmpty() ? partPrefix(*path, instance->id()) + signal : text);
+		}
+		QMenu* menu = new QMenu(&view);
+		menu->setObjectName(QStringLiteral("operate.contextMenu"));
+		QMenu* scope = menu->addMenu(tr("Add to Scope"));
+		scope->setObjectName(QStringLiteral("operate.menu.scope"));
+		scope->menuAction()->setObjectName(QStringLiteral("operate.menu.scope"));
+		ProjectSession& session = m_session;
+		const auto add = [&session](const QStringList& names) {
+			for (const QString& name : names)
+				session.run(QStringLiteral("scope.add"), { { QStringLiteral("signal"), name } });
+		};
+		if (notations.size() > 1)
+		{
+			QAction* all = scope->addAction(tr("All Signals"));
+			all->setObjectName(QStringLiteral("operate.menu.scope.all"));
+			QObject::connect(all, &QAction::triggered, menu, [add, notations]() { add(notations); });
+			scope->addSeparator();
+		}
+		for (qsizetype k = 0; k < notations.size(); ++k)
+		{
+			QAction* entry = scope->addAction(notations[k]);
+			entry->setObjectName(QStringLiteral("operate.menu.scope.") + signalNames->at(k));
+			const QString notation = notations[k];
+			QObject::connect(entry, &QAction::triggered, menu, [add, notation]() { add({ notation }); });
+		}
+		return menu;
 	}
 }

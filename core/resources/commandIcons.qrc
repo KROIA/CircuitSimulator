@@ -43,6 +43,9 @@
         <file>icons/commands/library.update.svg</file>
         <file>icons/commands/project.setProperties.svg</file>
         <file>icons/commands/project.setSettings.svg</file>
+        <file>icons/commands/scope.add.svg</file>
+        <file>icons/commands/scope.clear.svg</file>
+        <file>icons/commands/scope.export.svg</file>
         <file>icons/commands/sheet.add.svg</file>
         <file>icons/commands/sim.pause.svg</file>
         <file>icons/commands/sim.pauseWhen.svg</file>
@@ -79,6 +82,7 @@
         <file>icons/commands/view.lastPage.svg</file>
         <file>icons/commands/view.panel.project.svg</file>
         <file>icons/commands/view.panel.properties.svg</file>
+        <file>icons/commands/view.panel.scope.svg</file>
         <file>icons/commands/view.toggleFlow.svg</file>
         <file>icons/commands/view.theme.dark.svg</file>
         <file>icons/commands/view.theme.light.svg</file>

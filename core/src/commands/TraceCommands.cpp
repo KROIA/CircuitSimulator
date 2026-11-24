@@ -1,7 +1,8 @@
 // @file TraceCommands.cpp
-// @brief trace.add, trace.remove, trace.list, query.trace and trace.exportCsv (T-172).
+// @brief trace.add, trace.remove, trace.list, query.trace and trace.exportCsv (T-172); trace.exportTiming (T-173).
 #include "TraceCommands.h"
 #include "file/SafeWrite.h"
+#include "render/TraceRenderer.h"
 #include "simulation/SignalNotation.h"
 #include <QFileInfo>
 #include <algorithm>
@@ -240,6 +241,55 @@ namespace CircuitSimulator
 						 if (!writeFileBytes(path, text.toUtf8(), error))
 							 return failure(std::vector<Diagnostic>{ error });
 						 return success(int(times.size()));
+					 });
+
+		registry.add({ QStringLiteral("trace.exportTiming"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Writes recorded traces as a timing diagram (SVG or PNG): one lane per signal over the time from `from` to `to`.")),
+					   { { QStringLiteral("file"), Type::Text, true, QStringLiteral(".svg or .png") },
+						 { QStringLiteral("signals"), Type::Text, true, QStringLiteral("notations separated by commas") },
+						 { QStringLiteral("from"), Type::Number, false, QStringLiteral("s, default 0") },
+						 { QStringLiteral("to"), Type::Number, false, QStringLiteral("s, default the time reached") },
+						 { QStringLiteral("width"), Type::Number, false, QStringLiteral("px, 200 to 10000; default 1200") } },
+					   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Export Timing Diagram")), {}, {} },
+					 {}, [](CommandContext& context, const Args& args) {
+						 const QString id = QStringLiteral("trace.exportTiming");
+						 const QString path = args.value(QStringLiteral("file")).toString();
+						 const QString suffix = QFileInfo(path).suffix().toLower();
+						 if (suffix != QLatin1String("svg") && suffix != QLatin1String("png"))
+							 return badArgument(id, QStringLiteral("file"));
+						 const int width = args.value(QStringLiteral("width"), TraceRenderer::kExportWidth).toInt();
+						 if (width < 200 || width > 10000)
+							 return badArgument(id, QStringLiteral("width"));
+						 std::vector<TimingLane> lanes;
+						 std::shared_ptr<const Frame> frame;
+						 for (const QString& name : args.value(QStringLiteral("signals")).toString().split(QLatin1Char(',')))
+						 {
+							 if (name.trimmed().isEmpty())
+								 continue;
+							 const Lookup lookup = lookupTrace(context, name.trimmed());
+							 if (lookup.problem)
+								 return *lookup.problem;
+							 frame = lookup.frame;
+							 lanes.push_back(timingLane(*frame, lookup.ref, name.trimmed()));
+						 }
+						 if (lanes.empty())
+							 return badArgument(id, QStringLiteral("signals"));
+						 TimingView view;
+						 view.end = frame->time;
+						 view.from = args.value(QStringLiteral("from"), 0.0).toDouble();
+						 view.to = args.value(QStringLiteral("to"), view.end).toDouble();
+						 if (std::isnan(view.from) || std::isnan(view.to) || view.from < 0)
+							 return badArgument(id, QStringLiteral("from"));
+						 if (!(view.to > view.from))
+						 {
+							 if (args.contains(QStringLiteral("to")))
+								 return badArgument(id, QStringLiteral("to"));
+							 view.to = view.from + 1.0;	// nothing simulated yet: one second
+						 }
+						 Diagnostic error;
+						 if (!writeFileBytes(path, timingFileBytes(path, lanes, view, width), error))
+							 return failure(std::vector<Diagnostic>{ error });
+						 return success(int(lanes.size()));
 					 });
 	}
 }

@@ -7,11 +7,13 @@
 // busNets() and block.fromSelection (T-089); `--profile` writes an easy_profiler capture of any run (profile build only).
 // `--doc` generates the ladder as an M4 document (T-122: A3 sheets with frame, title block, labels, cross-references
 // and graphics) for --bench, --bench-render and `--bench-doc`, which times crossReferences, query.bom and PDF export.
-// The generated circuits are in BenchGenerators.h. `--trace <file.csv>` writes the recorded traces of the `--signals` (T-172);
+// The generated circuits are in BenchGenerators.h. `--trace <file.csv>` writes the recorded traces of the `--signals` (T-172),
+// `--export-timing <file.svg|png>` their timing diagram (T-173; `--scope <lanes>` adds one to the --bench-render frames);
 // `--help` prints the usage.
 #include "BenchGenerators.h"
 #include "CircuitSimulator.h"
 #include "CommandLineParser.h"
+#include "render/TraceRenderer.h"
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -49,17 +51,22 @@ namespace
 	}
 
 	const char* const kUsage =
-		"Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--trace <file.csv>] [--profile <out.prof>]\n"
+		"Usage: CircuitSimCli --project <file or :/resource> [--stimuli <file>] [--time <s>] [--signals <a,b,...>] [--trace <file.csv>]\n"
+		"                     [--export-timing <file.svg | file.png>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
 		"       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
 		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
-		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--profile <out.prof>]\n"
+		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--scope <lanes>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-doc (--project <file> | --generate <rungs>) [--repeat <n>] [--profile <out.prof>]\n"
 		"       (--bench --generate <rungs> --doc: the ladder as a documented project)\n"
 		"       CircuitSimCli --version | --help\n"
 		"  --trace <file.csv>: the recorded values of the --signals over the whole run, a row at every change (time column,\n"
-		"  one column per signal, decimal point); potentials (Q1.13) and pin currents (Q1.13.i) are recorded on request.\n";
+		"  one column per signal, decimal point); potentials (Q1.13) and pin currents (Q1.13.i) are recorded on request.\n"
+		"  --export-timing <file.svg | file.png>: the timing diagram of the --signals over the whole run, one lane per signal\n"
+		"  (booleans and choices as bars, numbers as lines), written after the run.\n"
+		"  --scope <lanes> (--bench-render): the animated frames also draw a timing diagram of that many lanes, as the Scope\n"
+		"  panel does (follow-live, 10 s window), and their frame times include it.\n";
 
 	// Median, min and max of `values` (sorted in place) as "median (min - max)" with two decimals.
 	QString spread(std::vector<double>& values)
@@ -165,9 +172,11 @@ namespace
 	// one block per scenario. `imagePath` (optional) receives the last frame. With a `generated.path` (--instance, T-089)
 	// it draws the block's sheet as the view of that instance (its frame values and animation), the start buttons of
 	// both Panel instances pressed. Layers 1 to 3 come from a StaticLayerCache as in the view (T-122); `layerCache` false
-	// (--no-layer-cache) draws every frame whole, as before T-122.
+	// (--no-layer-cache) draws every frame whole, as before T-122. `scopeLanes` > 0 (--scope, T-173): every animated frame
+	// also draws the timing diagram of that many lanes (K1.output, K2.output, ...; else the first signals) into a
+	// 1920-px-wide image, as the Scope panel's follow-live 10 s window; the frame time is the sheet plus the scope.
 	int benchRender(const Project& project, const Generated& generated, const QString& name, int rungs, int frames, const QString& imagePath,
-					bool layerCache, QTextStream& out)
+					bool layerCache, int scopeLanes, QTextStream& out)
 	{
 		constexpr int kWidth = 1920;
 		constexpr int kHeight = 1080;
@@ -229,6 +238,40 @@ namespace
 			painter.end();
 			return msSince(begin);
 		};
+		// The Scope panel's share of a frame (T-173): the lanes' renderer from the frame, painted into its image.
+		std::vector<SignalRef> scopeRefs;
+		std::vector<QString> scopeNames;
+		for (int k = 1; int(scopeRefs.size()) < scopeLanes && k <= std::max(rungs, scopeLanes); ++k)
+			if (const SignalLookup lookup = signalFromText(project, project.root, QStringLiteral("K%1.output").arg(k)); lookup.ok())
+			{
+				scopeRefs.push_back(lookup.ref);
+				scopeNames.push_back(QStringLiteral("K%1.output").arg(k));
+			}
+		for (std::size_t k = 0; int(scopeRefs.size()) < scopeLanes && k < compiled.model->signalTable.size(); ++k)
+		{
+			scopeRefs.push_back(compiled.model->signalTable[k]);
+			scopeNames.push_back(QStringLiteral("signal %1").arg(k));
+		}
+		constexpr double kScopeWindow = 10.0;	// s, follow-live
+		QImage scopeImage;
+		const auto drawScope = [&](const Frame& frame)
+		{
+			const Clock::time_point begin = Clock::now();
+			std::vector<TimingLane> lanes;
+			for (std::size_t k = 0; k < scopeRefs.size(); ++k)
+				lanes.push_back(timingLane(frame, scopeRefs[k], scopeNames[k]));
+			const TraceRenderer scope(std::move(lanes), Theme::Kind::Dark);
+			if (scopeImage.isNull())
+				scopeImage = QImage(kWidth, scope.preferredHeight(), QImage::Format_ARGB32_Premultiplied);
+			TimingView shown;
+			shown.end = frame.time;
+			shown.to = std::max(kScopeWindow, frame.time);
+			shown.from = shown.to - kScopeWindow;
+			QPainter painter(&scopeImage);
+			scope.paint(painter, QSizeF(scopeImage.size()), shown);
+			painter.end();
+			return msSince(begin);
+		};
 		const auto centred = [&](double zoom)
 		{
 			const double scale = kPixelsPerGrid * zoom;
@@ -247,6 +290,8 @@ namespace
 			CS_GENERAL_PROFILING_BLOCK(label, CS_COLOR_STAGE_1);
 			std::vector<double> ms;
 			double updateMs = 0;
+			double scopeMs = 0;
+			double scopeMax = 0;
 			for (int k = 0; k < count; ++k)
 			{
 				std::shared_ptr<const Frame> frame;
@@ -259,6 +304,13 @@ namespace
 					updateMs += msSince(begin);
 				}
 				ms.push_back(draw(viewOf(k), frame.get()));
+				if (frame && !scopeRefs.empty())
+				{
+					const double scope = drawScope(*frame);
+					scopeMs += scope;
+					scopeMax = std::max(scopeMax, scope);
+					ms.back() += scope;
+				}
 			}
 			std::sort(ms.begin(), ms.end());
 			double sum = 0;
@@ -269,6 +321,9 @@ namespace
 				<< QString::number(ms.back(), 'f', 2) << " (" << count << " frames)";
 			if (animated)
 				out << ", animation update " << QString::number(updateMs / count, 'f', 2) << " ms/frame avg";
+			if (animated && !scopeRefs.empty())
+				out << ", scope (" << scopeRefs.size() << " lanes, in the frame times) " << QString::number(scopeMs / count, 'f', 2) << " ms/frame avg, max "
+					<< QString::number(scopeMax, 'f', 2);
 			out << '\n';
 			out.flush();
 		};
@@ -458,7 +513,8 @@ int main(int argc, char* argv[])
 	// Text drawn into a QImage (or a PDF, an SVG) needs a QGuiApplication; the default platform (qwindows) opens no window.
 	const bool renderRun = arguments.hasArgument("bench-render");
 	const bool docRun = arguments.hasArgument("bench-doc");	// exports a PDF
-	const bool pageExportRun = arguments.hasArgument("export-pdf") || arguments.hasArgument("export-svg") || arguments.hasArgument("export-png");
+	const bool pageExportRun = arguments.hasArgument("export-pdf") || arguments.hasArgument("export-svg") || arguments.hasArgument("export-png")
+							   || arguments.hasArgument("export-timing");
 	const std::unique_ptr<QCoreApplication> app = renderRun || docRun || pageExportRun ? std::make_unique<QGuiApplication>(argc, argv)
 																			 : std::make_unique<QCoreApplication>(argc, argv);
 	CircuitSimulator::initResources();
@@ -482,6 +538,7 @@ int main(int argc, char* argv[])
 	if (!watch.isEmpty())
 		options.watch = watch.split(',');
 	options.trace = value(arguments, "trace");
+	options.exportTiming = value(arguments, "export-timing");	// T-173
 	// --export-report <kind> <file> takes two values; the parser keeps one per argument, so they are read here (T-105).
 	const QStringList words = QCoreApplication::arguments();
 	const qsizetype report = words.indexOf(QStringLiteral("--export-report"));
@@ -561,7 +618,7 @@ int main(int argc, char* argv[])
 			const QString repeat = value(arguments, "repeat");
 			if (loaded && renderRun)
 				exitCode = benchRender(project, generated, name, rungs, frames.isEmpty() ? 50 : std::max(1, frames.toInt()), value(arguments, "image"),
-									   !arguments.hasArgument("no-layer-cache"), out);
+									   !arguments.hasArgument("no-layer-cache"), std::max(0, value(arguments, "scope").toInt()), out);
 			else if (loaded && editRun)
 				exitCode = benchEdit(project, generated, name, repeat.isEmpty() ? 20 : std::max(1, repeat.toInt()), out);
 			else if (loaded && docRun)

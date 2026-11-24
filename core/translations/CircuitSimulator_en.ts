@@ -955,6 +955,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1841,6 +1845,14 @@
     </message>
     <message>
         <source>Current into the pin: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All Signals</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3090,6 +3102,97 @@
     </message>
     <message>
         <source>To location</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ScopePanel</name>
+    <message>
+        <source>&amp;Window:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Follow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The window ends at the latest time; scrolling turns this off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cursor 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cursor 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the lane up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the lane down.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the lane from the scope.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SVG image (*.svg);;PNG image (*.png);;CSV table (*.csv)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Δt = %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click: cursor 1, Shift+click: cursor 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Cursors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add %1 to Scope</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4750,6 +4853,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5759,6 +5870,46 @@
     </message>
     <message>
         <source>Export Traces</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes recorded traces as a timing diagram (SVG or PNG): one lane per signal over the time from `from` to `to`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Timing Diagram</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes a lane from the Scope panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes every lane and both cursors from the Scope panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes the Scope panel&apos;s lanes, time window and cursors as a timing diagram (SVG, PNG) or a table (CSV).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Scope</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

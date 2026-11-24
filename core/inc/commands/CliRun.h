@@ -19,6 +19,9 @@ namespace CircuitSimulator
 		// (trace.exportCsv, a row at every change); potentials and pin currents among them are added as traces
 		// (trace.add) before the run starts. Empty = none.
 		QString trace;
+		// Timing diagram (T-173): the `watch` signals over the whole run as an SVG or PNG (trace.exportTiming, by the
+		// suffix), written after the run like `trace`. Empty = none.
+		QString exportTiming;
 		// Report export (T-105): with a kind (bom, wireList, all) the run opens the project, runs report.export to
 		// `reportFile` and stops; there is no simulation.
 		QString reportKind;
@@ -48,6 +51,7 @@ namespace CircuitSimulator
 	//   time <end time>
 	//   signal <notation> <value>
 	//   trace <signals> signals <rows> rows <file> (with `trace`)
+	//   timing <signals> lanes <file> (with `exportTiming`)
 	//   <diagnostic line> (ERC findings, then the runtime log prefixed event / raised / cleared)
 	//   <diagnostic line> of a command that failed, e.g. "error file.readFailed (...)", then the result
 	//   report <kind> <rows> rows <file> (report export only)

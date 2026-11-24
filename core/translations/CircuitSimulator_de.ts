@@ -955,6 +955,10 @@
         <translation>Seiten</translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation>Oszilloskop</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 fehlgeschlagen</translation>
     </message>
@@ -1842,6 +1846,14 @@
     <message>
         <source>Current into the pin: %1</source>
         <translation>Strom in den Anschluss: %1</translation>
+    </message>
+    <message>
+        <source>Add to Scope</source>
+        <translation>Zum Oszilloskop hinzufügen</translation>
+    </message>
+    <message>
+        <source>All Signals</source>
+        <translation>Alle Signale</translation>
     </message>
 </context>
 <context>
@@ -3091,6 +3103,97 @@
     <message>
         <source>To location</source>
         <translation>Ort nach</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ScopePanel</name>
+    <message>
+        <source>&amp;Window:</source>
+        <translation>&amp;Zeitfenster:</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alles</translation>
+    </message>
+    <message>
+        <source>&amp;Follow</source>
+        <translation>&amp;Mitlaufen</translation>
+    </message>
+    <message>
+        <source>The window ends at the latest time; scrolling turns this off.</source>
+        <translation>Das Zeitfenster endet bei der aktuellen Zeit; Scrollen schaltet das aus.</translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation>Signal</translation>
+    </message>
+    <message>
+        <source>Cursor 1</source>
+        <translation>Cursor 1</translation>
+    </message>
+    <message>
+        <source>Cursor 2</source>
+        <translation>Cursor 2</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Nach oben</translation>
+    </message>
+    <message>
+        <source>Moves the lane up.</source>
+        <translation>Verschiebt die Spur nach oben.</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Nach unten</translation>
+    </message>
+    <message>
+        <source>Moves the lane down.</source>
+        <translation>Verschiebt die Spur nach unten.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Removes the lane from the scope.</source>
+        <translation>Entfernt die Spur aus dem Oszilloskop.</translation>
+    </message>
+    <message>
+        <source>Export Scope</source>
+        <translation>Oszilloskop exportieren</translation>
+    </message>
+    <message>
+        <source>SVG image (*.svg);;PNG image (*.png);;CSV table (*.csv)</source>
+        <translation>SVG-Bild (*.svg);;PNG-Bild (*.png);;CSV-Tabelle (*.csv)</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Δt = %1</source>
+        <translation>Δt = %1</translation>
+    </message>
+    <message>
+        <source>Click: cursor 1, Shift+click: cursor 2</source>
+        <translation>Klick: Cursor 1, Umschalt+Klick: Cursor 2</translation>
+    </message>
+    <message>
+        <source>Clear Cursors</source>
+        <translation>Cursor entfernen</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>%1 entfernen</translation>
+    </message>
+    <message>
+        <source>Add %1 to Scope</source>
+        <translation>%1 zum Oszilloskop hinzufügen</translation>
     </message>
 </context>
 <context>
@@ -4750,6 +4853,14 @@
         <translation>Zeigt oder verbirgt das Seiten-Panel, die Liste der Seiten des Dokuments; ohne `visible` wird umgeschaltet.</translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation>Oszilloskop</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt das Oszilloskop, das Zeitdiagramm ausgewählter Signale; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
         <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
         <translation>Öffnet den Block einer Blockinstanz in einem eigenen Tab oder zeigt den Tab, der diesen Block bereits zeigt.</translation>
     </message>
@@ -5760,6 +5871,46 @@
     <message>
         <source>Export Traces</source>
         <translation>Spuren exportieren</translation>
+    </message>
+    <message>
+        <source>Writes recorded traces as a timing diagram (SVG or PNG): one lane per signal over the time from `from` to `to`.</source>
+        <translation>Schreibt Aufzeichnungen als Zeitdiagramm (SVG oder PNG): eine Spur je Signal über die Zeit von `from` bis `to`.</translation>
+    </message>
+    <message>
+        <source>Export Timing Diagram</source>
+        <translation>Zeitdiagramm exportieren</translation>
+    </message>
+    <message>
+        <source>Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.</source>
+        <translation>Fügt dem Oszilloskop ein Signal als Spur hinzu, z. B. K1.output, M1.mode oder ein Potential Q1.13; das Oszilloskop wird angezeigt.</translation>
+    </message>
+    <message>
+        <source>Add to Scope</source>
+        <translation>Zum Oszilloskop hinzufügen</translation>
+    </message>
+    <message>
+        <source>Removes a lane from the Scope panel.</source>
+        <translation>Entfernt eine Spur aus dem Oszilloskop.</translation>
+    </message>
+    <message>
+        <source>Remove from Scope</source>
+        <translation>Aus dem Oszilloskop entfernen</translation>
+    </message>
+    <message>
+        <source>Removes every lane and both cursors from the Scope panel.</source>
+        <translation>Entfernt alle Spuren und beide Cursor aus dem Oszilloskop.</translation>
+    </message>
+    <message>
+        <source>Clear Scope</source>
+        <translation>Oszilloskop leeren</translation>
+    </message>
+    <message>
+        <source>Writes the Scope panel&apos;s lanes, time window and cursors as a timing diagram (SVG, PNG) or a table (CSV).</source>
+        <translation>Schreibt die Spuren, das Zeitfenster und die Cursor des Oszilloskops als Zeitdiagramm (SVG, PNG) oder als Tabelle (CSV).</translation>
+    </message>
+    <message>
+        <source>Export Scope</source>
+        <translation>Oszilloskop exportieren</translation>
     </message>
 </context>
 <context>
