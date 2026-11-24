@@ -150,7 +150,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(57));	// 39 parts and 18 contact variants (T-162, T-164, T-165, T-171)
+		TEST_COMPARE(library.definitions().size(), std::size_t(62));	// 44 parts and 18 contact variants (T-162, T-164, T-165, T-171, T-175)
 		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
 		const std::map<QString, std::vector<const char*>> categories = {
 			{ "sources", { "grid3", "grid1", "supply", "earth" } },
@@ -162,6 +162,7 @@ private:
 			{ "loads", { "lamp", "motor", "motor3", "motor3yd", "horn" } },
 			{ "terminals", { "terminal", "socket" } },
 			{ "protection", { "mcb1", "mcb1n", "mcb3", "mps3", "fuse1", "fuse3", "rcd2", "rcd4", "olr3" } },
+			{ "passive", { "resistor", "inductor", "capacitor", "potentiometer", "rheostat" } },
 			{ "blocks", { "port_in", "port_out", "port_bidir" } },
 		};
 		std::string problems;
@@ -200,7 +201,7 @@ private:
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
 			}
 		}
-		TEST_COMPARE(parts, std::size_t(57));
+		TEST_COMPARE(parts, std::size_t(62));
 		// The category names of T-161 (D-058).
 		TEST_COMPARE(localized(library.definition(stableId("pb_no"))->categoryName, "en"), QString("Switches and pushbuttons"));
 		TEST_COMPARE(localized(library.definition(stableId("coil"))->categoryName, "de"), QString("Schütze und Relais"));
@@ -263,7 +264,7 @@ private:
 
 	// The examples embed copies of library parts (they were synced with file.updateDefinitions): each copy equals the library's,
 	// except a part the library has at a newer revision since (motor3yd with rated data, T-165; the sources and the motor
-	// made tunable, T-180), which file.updateDefinitions replaces.
+	// made tunable, T-180; cos phi and the source frequency, T-175), which file.updateDefinitions replaces.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
@@ -289,7 +290,7 @@ private:
 				if (library.definition(id) && library.definition(id)->revision > definition.revision)
 					newer << id.toString(QUuid::WithoutBraces);
 			}
-			TEST_COMPARE(newer.size(), qsizetype(path == kStarDeltaPath ? 3 : 1));
+			TEST_COMPARE(newer.size(), qsizetype(path == kStarDeltaPath ? 3 : 2));	// latch: the supply (T-180) and the motor DC / 1~ (cos phi, T-175)
 			TEST_ASSERT(parts > 0);
 
 			CommandContext context;

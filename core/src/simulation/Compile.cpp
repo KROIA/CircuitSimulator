@@ -1331,6 +1331,37 @@ namespace CircuitSimulator
 			addSignal(ref);
 		}
 
+		// The frequency of the AC pass (T-175, D-060 Q7): every AC source of the model must have the same; a transformer
+		// passes it on. The first AC source in walk order sets it.
+		const RuntimeModel::Component* firstAc = nullptr;
+		std::set<double> mixed;
+		auto sourceAt = [&model](const RuntimeModel::Component& component) -> Diagnostic::Location
+		{
+			const InstancePath block(component.path.begin(), component.path.end() - 1);
+			const auto found = model->blocks.find(block);
+			return { found == model->blocks.end() ? QUuid() : found->second, component.path.back(), component.path };
+		};
+		for (const RuntimeModel::Component& component : model->components)
+		{
+			if (component.behaviour != Keys::kSource)
+				continue;
+			const auto kind = component.parameters.find(Keys::kKind);
+			const QString* kindText = kind == component.parameters.end() ? nullptr : std::get_if<QString>(&kind->second);
+			if (!kindText || (*kindText != Keys::kAc1 && *kindText != Keys::kAc3))
+				continue;
+			const auto frequency = component.parameters.find(Keys::kFrequency);
+			const double* hertz = frequency == component.parameters.end() ? nullptr : std::get_if<double>(&frequency->second);
+			const double hz = hertz ? *hertz : RuntimeModel::kDefaultFrequency;
+			if (!firstAc)
+			{
+				firstAc = &component;
+				model->frequency = hz;
+			}
+			else if (hz != model->frequency && mixed.insert(hz).second)
+				result.diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.mixedFrequencies"),
+													 { QString::number(model->frequency), QString::number(hz) }, { sourceAt(*firstAc), sourceAt(component) }));
+		}
+
 		applyErcSettings(project.settings, result.diagnostics);
 		// Only compile errors block the start; an ERC finding never does, whatever its severity (D1).
 		const bool blocked = std::any_of(result.diagnostics.begin(), result.diagnostics.end(), [](const Diagnostic& diagnostic)

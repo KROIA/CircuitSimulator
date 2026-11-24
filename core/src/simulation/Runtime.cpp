@@ -65,7 +65,7 @@ namespace CircuitSimulator
 		// into one solver node, and their currents are derived after the solve (deriveConnectionCurrents()).
 		struct ElementInfo
 		{
-			enum class Kind { Connection, Resistance, VoltageSource, Transformer, Tie };
+			enum class Kind { Connection, Resistance, VoltageSource, Transformer, Tie, Impedance };
 
 			Kind kind = Kind::Connection;
 			int component = -1;					// -1: wire segment
@@ -73,8 +73,8 @@ namespace CircuitSimulator
 			// Runtime nodes at a, b, secondaryA, secondaryB: RuntimeModel::nodes, then the internal nodes of this
 			// rebuild; NetworkSolver::reference for the reference or none.
 			std::array<int, 4> nodes = { NetworkSolver::reference, NetworkSolver::reference, NetworkSolver::reference, NetworkSolver::reference };
-			double value = 0;					// ohm, DC volt, ratio; a connection: its conductance in the current split
-			NetworkSolver::Complex ac;			// voltage source only
+			double value = 0;					// ohm (an impedance: DC ohm), DC volt, ratio; a connection: its conductance in the current split
+			NetworkSolver::Complex ac;			// voltage source: AC phasor; impedance: AC ohm
 			double ratio = 0;					// transformer only
 			bool connection = false;			// wire segment or closed contact
 		};
@@ -638,6 +638,9 @@ namespace CircuitSimulator
 				case ElementInfo::Kind::Tie:
 					net.addTie(a);
 					break;
+				case ElementInfo::Kind::Impedance:
+					net.addImpedance(a, b, info.value, info.ac);
+					break;
 				case ElementInfo::Kind::VoltageSource:
 					if (fault)
 					{
@@ -750,6 +753,11 @@ namespace CircuitSimulator
 		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Resistance, { a, b }, ohm);
 	}
 
+	int ElectricalNetwork::impedance(int a, int b, double dcOhm, NetworkSolver::Complex acOhm)
+	{
+		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Impedance, { a, b }, dcOhm, acOhm);
+	}
+
 	int ElectricalNetwork::connection(int a, int b)
 	{
 		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Connection, { a, b }, 1);
@@ -778,6 +786,11 @@ namespace CircuitSimulator
 	void ElectricalNetwork::label(int terminal, const QString& name)
 	{
 		m_state.labelRequests.emplace_back(m_state.node(m_component, terminal), name);
+	}
+
+	double ElectricalNetwork::frequency() const
+	{
+		return m_state.model->frequency;
 	}
 
 	// ---- StepContext ----------------------------------------------------------

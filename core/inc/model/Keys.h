@@ -23,6 +23,7 @@ namespace CircuitSimulator
 		inline const QString kProtection = QStringLiteral("Protection");	// MCB, motor protection switch (T-165), fuse, RCD, overload relay (T-171)
 		inline const QString kPort = QStringLiteral("Port");	// block port (01 rule 5): its instances are the block's pins
 		inline const QString kFanOut = QStringLiteral("FanOut");	// generated per bus type (T-079): bus pin and member pins
+		inline const QString kPassive = QStringLiteral("Passive");	// resistor, inductor, capacitor, potentiometer, rheostat (T-175)
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -31,6 +32,7 @@ namespace CircuitSimulator
 		inline const QString kAc1 = QStringLiteral("ac1");
 		inline const QString kAc3 = QStringLiteral("ac3");
 		inline const QString kVoltage = QStringLiteral("voltage");
+		inline const QString kFrequency = QStringLiteral("frequency");	// Source kAc1, kAc3: Hz (T-175)
 		inline const QString kShortCircuitLimit = QStringLiteral("shortCircuitLimit");
 		inline const QString kTripDelay = QStringLiteral("tripDelay");	// s an over-current lasts before the source trips
 		inline const QString kPrimaryVoltage = QStringLiteral("primaryVoltage");
@@ -71,6 +73,15 @@ namespace CircuitSimulator
 		inline const QString kRcd = QStringLiteral("rcd");
 		inline const QString kOverload = QStringLiteral("overload");
 		inline const QString kResidualCurrent = QStringLiteral("residualCurrent");	// kRcd: rated residual current I delta n (A)
+		// Passive (T-175): kind kResistor, kInductor, kCapacitor or kPotentiometer (a potentiometer with two pins is a
+		// rheostat); resistance (ohm; an inductor's series resistance), inductance (H), capacitance (F).
+		inline const QString kResistor = QStringLiteral("resistor");
+		inline const QString kInductor = QStringLiteral("inductor");
+		inline const QString kCapacitor = QStringLiteral("capacitor");
+		inline const QString kPotentiometer = QStringLiteral("potentiometer");
+		inline const QString kResistance = QStringLiteral("resistance");
+		inline const QString kInductance = QStringLiteral("inductance");
+		inline const QString kCapacitance = QStringLiteral("capacitance");
 		// Port: the pin's name, direction (kIn, kOut, kBidir), domain (kElectrical, ...) and bus type (empty = none).
 		inline const QString kName = QStringLiteral("name");
 		inline const QString kDirection = QStringLiteral("direction");
@@ -105,7 +116,7 @@ namespace CircuitSimulator
 		inline const QString kMode = QStringLiteral("mode");	// Motor3: kStar, kDelta, or empty when not running
 		inline const QString kStar = QStringLiteral("star");
 		inline const QString kDelta = QStringLiteral("delta");
-		inline const QString kPosition = QStringLiteral("position");	// Selector: 0, 1, 2, ...
+		inline const QString kPosition = QStringLiteral("position");	// Selector: 0, 1, 2, ...; Passive kPotentiometer: the wiper's travel from pin 1 (analog action, T-175)
 		inline const QString kCurrent = QStringLiteral("current");	// Motor3, Protection: largest line or pole current (A, RMS)
 		inline const QString kThermal = QStringLiteral("thermal");	// Protection: heat, 0..1 of the trip level; also a cause
 		inline const QString kCause = QStringLiteral("cause");	// Protection: kThermal, kMagnetic, kResidual, kBlown, or empty

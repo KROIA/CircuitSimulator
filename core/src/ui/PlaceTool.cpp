@@ -75,6 +75,11 @@ namespace CircuitSimulator
 			{ "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e", "D" },	// Motor 3~ Y/Delta (6 terminals)
 			{ "57a968b8-7f6a-5fc8-873a-39d329807a17", "" },		// Terminal (T-164)
 			{ "acd6f143-29cd-57b3-8d41-555ee742058c", "" },		// Socket outlet 1/N/PE
+			{ "b6b67b35-991a-5f59-bfe0-37809d6d3d10", "" },		// Resistor (T-175)
+			{ "5f2089e8-2344-5c5d-8ef5-14ce19a115ed", "" },		// Inductor
+			{ "c65c16a0-5434-5414-ad34-c205f1a3924c", "" },		// Capacitor
+			{ "ff866c99-ebce-58c1-9f17-30ce6c85e26b", "" },		// Potentiometer
+			{ "7722c994-1c8c-54fd-be56-d6195d620371", "" },		// Rheostat
 		};
 		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
 		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
@@ -92,6 +97,7 @@ namespace CircuitSimulator
 			{ "transformers", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Transformers"), "Transformatoren" },
 			{ "terminals", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Terminals and sockets"), "Klemmen und Steckdosen" },
 			{ "protection", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Protection"), "Schutzgeräte" },	// T-165
+			{ "passive", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Passive components"), "Passive Bauelemente" },	// T-175
 			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
 		};
 

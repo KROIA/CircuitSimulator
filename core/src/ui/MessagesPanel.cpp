@@ -92,6 +92,7 @@ namespace CircuitSimulator
 			{ "compile.busMismatch", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Bus mismatch: %1 carries the bus type %2, %3 carries %4.") },
 			{ "compile.mixedDomains", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Mixed domains on one net: %1 (%2) and %3 (%4).") },
 			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
+			{ "compile.mixedFrequencies", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.") },	// T-175
 			{ "erc.orphanedParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 keeps a value for the parameter %2, which its definition no longer declares.") },
 			// Full ERC (T-108). tooManyContacts: %2 is the contact kind as in the article (no, nc, main).
 			{ "erc.terminalCollision", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 shows the terminal %2 on more than one pin.") },

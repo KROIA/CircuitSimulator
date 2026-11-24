@@ -42,6 +42,9 @@ namespace CircuitSimulator
 		{}
 
 		int resistance(int a, int b, double ohm);
+		// An impedance (T-175): `dcOhm` in the DC pass (std::numeric_limits<double>::infinity(): open, a capacitor),
+		// `acOhm` in the AC pass, e.g. R + j omega L with omega = 2 pi frequency().
+		int impedance(int a, int b, double dcOhm, NetworkSolver::Complex acOhm);
 		// A closed contact pole between two pins: an ideal connection like a wire (its pins become one solver node);
 		// it carries the potential labels, its current is derived after the solve and checked for over-current.
 		int connection(int a, int b);
@@ -51,6 +54,9 @@ namespace CircuitSimulator
 		int internalNode();
 		// Names the potential of a terminal (L1...L3, N, PE, M); it spreads through wires and connections.
 		void label(int terminal, const QString& name);
+		// Hz of the AC pass: the `frequency` of the model's AC sources (one for the whole model, compile refuses mixed
+		// frequencies with compile.mixedFrequencies; a transformer passes it through). 50 without an AC source.
+		double frequency() const;
 
 	private:
 		SimulationState& m_state;

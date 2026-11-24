@@ -1333,6 +1333,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 keeps a value for the parameter %2, which its definition no longer declares.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1960,6 +1964,10 @@
     </message>
     <message>
         <source>Protection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Passive components</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

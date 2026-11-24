@@ -1333,6 +1333,10 @@
         <translation>Der Bustyp %2 von %1 existiert nicht.</translation>
     </message>
     <message>
+        <source>AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.</source>
+        <translation>Wechselspannungsquellen mit verschiedenen Frequenzen: %1 Hz und %2 Hz. Alle Wechselspannungsquellen müssen dieselbe Frequenz haben.</translation>
+    </message>
+    <message>
         <source>%1 keeps a value for the parameter %2, which its definition no longer declares.</source>
         <translation>%1 hat noch einen Wert für den Parameter %2, den seine Definition nicht mehr deklariert.</translation>
     </message>
@@ -1961,6 +1965,10 @@
     <message>
         <source>Protection</source>
         <translation>Schutzgeräte</translation>
+    </message>
+    <message>
+        <source>Passive components</source>
+        <translation>Passive Bauelemente</translation>
     </message>
     <message>
         <source>Blocks</source>

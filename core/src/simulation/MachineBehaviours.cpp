@@ -11,7 +11,19 @@ namespace CircuitSimulator
 
 		const QString kMotorOverload = QStringLiteral("runtime.motorOverload");
 
+		// An impedance of magnitude `ohm` at the power factor `cosPhi` (inductive, T-175, D-060 Q7) between two terminals:
+		// |Z| in the DC pass, |Z| at the angle acos(cos phi) in the AC pass. At cos phi 1 (or outside 0..1) it is the plain
+		// resistance, as before T-175.
+		int stampAtPowerFactor(ElectricalNetwork& net, int a, int b, double ohm, double cosPhi)
+		{
+			if (!(cosPhi > 0 && cosPhi < 1))
+				return net.resistance(a, b, ohm);
+			return net.impedance(a, b, ohm, std::polar(ohm, std::acos(cosPhi)));
+		}
+
 		// Lamp, DC / 1~ motor: on from 0.7 x rated voltage; above 1.25 x it warns (overvoltage), as the web app.
+		// |Z| = rated voltage^2 / power; `cosPhi` (T-175, default 1: lamps and horns stay resistive) gives a 1~ motor its
+		// angle in the AC pass, so |I| is unchanged and the current lags the voltage by acos(cos phi); DC sees |Z|.
 		class Load : public Behaviour, public ElectricalPart
 		{
 		public:
@@ -20,11 +32,12 @@ namespace CircuitSimulator
 			explicit Load(const RuntimeModel::Component& component)
 				: m_rated(number(component, Keys::kRatedVoltage, 0))
 				, m_power(number(component, Keys::kPower, 0))
+				, m_cosPhi(number(component, Keys::kCosPhi, 1))
 			{}
 
 			void stamp(ElectricalNetwork& net) override
 			{
-				net.resistance(0, 1, ratedResistance(m_rated, m_power));
+				stampAtPowerFactor(net, 0, 1, ratedResistance(m_rated, m_power), m_cosPhi);
 			}
 
 			void update(StepContext& ctx) override
@@ -38,6 +51,7 @@ namespace CircuitSimulator
 		private:
 			double m_rated;
 			double m_power;
+			double m_cosPhi;
 		};
 
 		// Three-phase motor, three windings, as the web app:
@@ -46,7 +60,9 @@ namespace CircuitSimulator
 		// Winding impedance (D-060 Q2): from the rated data, |Z| = ratedVoltage / (ratedCurrent / sqrt 3) / max(load, 0.3)
 		// (ratedVoltage and ratedCurrent in delta; 0.3 is the idle floor), so in delta at rated voltage and load 1 it draws
 		// ratedCurrent and in star a third of it. Without `ratedCurrent` (definitions before T-165) the windings are
-		// `windingResistance`. starVoltage, ratedPower and cosPhi are nameplate data (cos phi is used with T-175).
+		// `windingResistance`. With rated data the winding is |Z| at the angle acos(cosPhi) in the AC pass (T-175, D-060
+		// Q7; |Z| in DC), so the current magnitudes stay and lag the winding voltage by phi. starVoltage and ratedPower are
+		// nameplate data.
 		// The supply is judged by the line-to-line voltages at the line terminals (U V W, U1 V1 W1), whatever the
 		// winding connection: one is live above 150 V and at least 3/4 of the largest. An open line leaves its
 		// terminal between the other two (half the line voltage), so the motor is off with a phase-missing warning
@@ -68,6 +84,7 @@ namespace CircuitSimulator
 				, m_ratedVoltage(number(component, Keys::kRatedVoltage, 400))
 				, m_ratedCurrent(number(component, Keys::kRatedCurrent, 0))
 				, m_resistance(m_ratedCurrent > 0 ? loadedResistance(number(component, Keys::kLoadFactor, 1)) : number(component, Keys::kWindingResistance, 320))
+				, m_cosPhi(m_ratedCurrent > 0 ? number(component, Keys::kCosPhi, 1) : 1)
 			{}
 
 			// `load` is tunable (T-180) on a motor with rated data: the next solve stamps the new winding impedance.
@@ -84,7 +101,7 @@ namespace CircuitSimulator
 			{
 				const auto pairs = windings();
 				for (std::size_t w = 0; w < pairs.size(); ++w)
-					m_elements[w] = net.resistance(pairs[w].first, pairs[w].second, m_resistance);
+					m_elements[w] = stampAtPowerFactor(net, pairs[w].first, pairs[w].second, m_resistance, m_cosPhi);
 			}
 
 			void update(StepContext& ctx) override
@@ -159,7 +176,8 @@ namespace CircuitSimulator
 			bool m_sixTerminals;
 			double m_ratedVoltage;	// V, delta
 			double m_ratedCurrent;	// A, delta line current; 0 without rated data
-			double m_resistance;
+			double m_resistance;	// winding |Z|
+			double m_cosPhi;		// 1 without rated data
 			std::array<int, 3> m_elements = { -1, -1, -1 };	// winding elements of the last stamp
 		};
 	}

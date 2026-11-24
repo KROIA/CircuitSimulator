@@ -153,6 +153,11 @@ namespace CircuitSimulator
 		return add({ Type::transformer, a, b, secondaryA, secondaryB, ratio, {}, {} });
 	}
 
+	int NetworkSolver::addImpedance(int a, int b, double dcOhm, Complex acOhm)
+	{
+		return add({ Type::impedance, a, b, reference, reference, dcOhm, acOhm, {} });
+	}
+
 	int NetworkSolver::addTie(int node, double ohm)
 	{
 		return add({ Type::tie, node, reference, reference, reference, ohm, {}, {} });
@@ -182,28 +187,39 @@ namespace CircuitSimulator
 		for (size_t e = 0; e < elementCount; ++e)
 			ohm[e] = m_elements[e].value;
 
-		// GMIN only on floating nodes: a node with a path to the reference through resistances, ties, sources and
-		// transformer secondaries (a source set by the primary; the primary itself only draws a current) needs none,
-		// and there it would only pull a high-ohmic anchored island off its potentials (I-002). The diagonal is
-		// stamped either way, so the pattern does not depend on it.
-		std::vector<int> root(nodeCount + 1);	// union-find, the last entry is the reference
-		std::iota(root.begin(), root.end(), 0);
-		auto find = [&](int node)
+		// An impedance conducts in a pass unless it is open there (infinite or non-finite).
+		auto conductance = [](Complex ohm) { return std::isfinite(std::abs(ohm)) ? 1.0 / ohm : Complex(); };
+		auto impedanceOf = [this](size_t e, bool ac) { return ac ? m_elements[e].ac : Complex(m_elements[e].value); };
+
+		// GMIN only on floating nodes: a node with a path to the reference through resistances, ties, sources,
+		// transformer secondaries (a source set by the primary; the primary itself only draws a current) and the
+		// impedances that conduct in the pass needs none, and there it would only pull a high-ohmic anchored island off
+		// its potentials (I-002). The diagonal is stamped either way, so the pattern does not depend on it.
+		auto leakOf = [&](bool ac)
 		{
-			size_t i = node < 0 ? nodeCount : static_cast<size_t>(node);
-			while (root[i] != static_cast<int>(i))
-				i = static_cast<size_t>(root[i] = root[static_cast<size_t>(root[i])]);
-			return static_cast<int>(i);
+			std::vector<int> root(nodeCount + 1);	// union-find, the last entry is the reference
+			std::iota(root.begin(), root.end(), 0);
+			auto find = [&](int node)
+			{
+				size_t i = node < 0 ? nodeCount : static_cast<size_t>(node);
+				while (root[i] != static_cast<int>(i))
+					i = static_cast<size_t>(root[i] = root[static_cast<size_t>(root[i])]);
+				return static_cast<int>(i);
+			};
+			for (size_t e = 0; e < elementCount; ++e)
+			{
+				const Element& element = m_elements[e];
+				if (element.type == Type::impedance && conductance(impedanceOf(e, ac)) == Complex())
+					continue;
+				const bool transformer = element.type == Type::transformer;
+				root[static_cast<size_t>(find(transformer ? element.secondaryA : element.a))] = find(transformer ? element.secondaryB : element.b);
+			}
+			std::vector<double> leak(nodeCount);
+			const int grounded = find(reference);
+			for (size_t i = 0; i < nodeCount; ++i)
+				leak[i] = find(static_cast<int>(i)) == grounded ? 0 : minimumConductance;
+			return leak;
 		};
-		for (const Element& element : m_elements)
-		{
-			const bool transformer = element.type == Type::transformer;
-			root[static_cast<size_t>(find(transformer ? element.secondaryA : element.a))] = find(transformer ? element.secondaryB : element.b);
-		}
-		std::vector<double> leak(nodeCount);
-		const int grounded = find(reference);
-		for (size_t i = 0; i < nodeCount; ++i)
-			leak[i] = find(static_cast<int>(i)) == grounded ? 0 : minimumConductance;
 
 		// One MNA pass. Unknowns: node potentials, then one branch current per source (and per transformer in AC).
 		auto pass = [&](bool ac)
@@ -221,6 +237,7 @@ namespace CircuitSimulator
 			std::vector<int>& owners = cache.owners;
 			stamps.clear();
 			owners.clear();
+			const std::vector<double> leak = leakOf(ac);
 			auto stamp = [&](int row, int column, Complex value, int owner)
 			{
 				if (row < 0 || column < 0)
@@ -237,6 +254,15 @@ namespace CircuitSimulator
 				if (element.type == Type::resistance || element.type == Type::tie)
 				{
 					const double g = 1 / ohm[e];
+					stamp(element.a, element.a, g, owner);
+					stamp(element.b, element.b, g, owner);
+					stamp(element.a, element.b, -g, owner);
+					stamp(element.b, element.a, -g, owner);
+				}
+				else if (element.type == Type::impedance)
+				{
+					// Stamped also when open (as zeros), so the pattern does not change with the pass or the value.
+					const Complex g = conductance(impedanceOf(e, ac));
 					stamp(element.a, element.a, g, owner);
 					stamp(element.b, element.b, g, owner);
 					stamp(element.a, element.b, -g, owner);
@@ -341,6 +367,8 @@ namespace CircuitSimulator
 				Complex current;
 				if (element.type == Type::resistance || element.type == Type::tie)
 					current = (potential(element.a) - potential(element.b)) / ohm[e];
+				else if (element.type == Type::impedance)
+					current = (potential(element.a) - potential(element.b)) * conductance(impedanceOf(e, ac));
 				else if (branch[e] >= 0)
 					current = x[static_cast<size_t>(branch[e])];
 				if (ac)

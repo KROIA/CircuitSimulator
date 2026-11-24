@@ -94,6 +94,10 @@ namespace CircuitSimulator
 		// Potentials and currents are not listed: they are read by node and element.
 		std::vector<SignalRef> signalTable;
 		std::map<InstancePath, QUuid> blocks;	// block instance path -> its definition (the root is the empty path)
+		// Hz of the AC pass (T-175): the `frequency` of the AC sources (Source of kind ac1 or ac3), which compile requires
+		// to agree (compile.mixedFrequencies); kDefaultFrequency without an AC source or parameter.
+		static constexpr double kDefaultFrequency = 50;
+		double frequency = kDefaultFrequency;
 
 		// Lookups; -1 when there is no such thing.
 		int component(const InstancePath& path) const;
@@ -152,6 +156,9 @@ namespace CircuitSimulator
 	//     compile.mixedDomains          pin, domain, pin, domain  a net joining two domains; once per net, at both
 	//                                                         instances (a stale fan-out pin: at the fan-out twice)
 	//     compile.unknownBusType        pin, bus type text    a bus pin whose bus type the project does not have
+	//     compile.mixedFrequencies      Hz, Hz                AC sources of two frequencies in the model (T-175): the
+	//                                                         first AC source's and another one's, at both sources
+	//                                                         (with their instance paths); once per other frequency
 	//   The bus and domain findings also carry the instance path (Location::instancePath): the block instance path
 	//   the definition was first compiled at (walk order), plus the instance's id.
 	//   ERC findings (source Erc, do not block):

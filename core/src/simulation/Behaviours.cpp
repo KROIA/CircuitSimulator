@@ -9,7 +9,9 @@ namespace CircuitSimulator
 	{
 		using namespace BehaviourSupport;
 
-		// DC supply (L+ M), mains 1~ (L N PE) or mains 3~ (L1 L2 L3 N PE).
+		// DC supply (L+ M), mains 1~ (L N PE) or mains 3~ (L1 L2 L3 N PE). The phasors carry no frequency: an AC source's
+		// `frequency` (default 50 Hz) is read by compile as the model's (RuntimeModel::frequency, T-175), which the
+		// impedances of the AC pass use.
 		class Source : public Behaviour, public ElectricalPart
 		{
 		public:
@@ -377,6 +379,7 @@ namespace CircuitSimulator
 				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning, Keys::kCurrent }, &createMotor3 } },
 				{ Keys::kProtection, { { Keys::kClosed, Keys::kTripped, Keys::kCause, Keys::kThermal, Keys::kCurrent, Keys::kResidual, Keys::kBlown }, &createProtection } },
 				{ Keys::kSelector, { { Keys::kPosition }, &make<Selector> } },
+				{ Keys::kPassive, { {}, &createPassive } },
 				{ Keys::kTerminal, { {}, &make<Terminal> } },
 				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).
 				{ Keys::kPort, { {}, nullptr } },

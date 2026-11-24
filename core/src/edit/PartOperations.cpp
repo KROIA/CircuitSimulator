@@ -90,6 +90,12 @@ namespace CircuitSimulator
 					 parameter(Keys::kTripDelay, 0.01, Exposure::ReadOnly, texts(u"Trip delay", u"Ausl\u00f6severz\u00f6gerung"), QStringLiteral("s"), 0.0) };
 		}
 
+		// The power factor of a 1~ or 3~ motor (T-175): the angle of its impedance in the AC pass.
+		ParameterDecl cosPhi(double value)
+		{
+			return parameter(Keys::kCosPhi, value, Exposure::Editable, texts(u"Power factor cos \u03c6", u"Leistungsfaktor cos \u03c6"), QString(), 0.0, 1.0);
+		}
+
 		ActionDecl resetAction()
 		{
 			return action(Keys::kReset, {}, false, Exposure::Editable, texts(u"Reset", u"Zur\u00fccksetzen"));
@@ -151,6 +157,7 @@ namespace CircuitSimulator
 			infos.push_back(coil);
 
 			BehaviourInfo load{ Keys::kLoad, texts(u"Load", u"Verbraucher"), rating(3.0), {}, {}, QStringLiteral("P"), QString(), true };
+			load.parameters.push_back(cosPhi(1.0));
 			load.pins = { pin(QStringLiteral("X1"), 0, -2), pin(QStringLiteral("X2"), 0, 2) };
 			infos.push_back(load);
 
@@ -178,7 +185,8 @@ namespace CircuitSimulator
 										   QStringLiteral("V"), 0.1),
 								 parameter(Keys::kRatedCurrent, 2.2, Exposure::Editable, texts(u"Rated current", u"Bemessungsstrom"), QStringLiteral("A"), 0.01),
 								 parameter(Keys::kLoadFactor, 1.0, Exposure::Editable, texts(u"Load (share of rated load)", u"Last (Anteil der Bemessungslast)"),
-										   QString(), 0.0, 1.5) };
+										   QString(), 0.0, 1.5),
+								 cosPhi(0.85) };
 			motor.pins = { pin(QStringLiteral("U"), -2, -2), pin(QStringLiteral("V"), 0, -2), pin(QStringLiteral("W"), 2, -2), pin(QStringLiteral("PE"), 0, 2) };
 			infos.push_back(motor);
 
@@ -212,6 +220,29 @@ namespace CircuitSimulator
 								   action(Keys::kReset, {}, false, Exposure::Editable, texts(u"Reset", u"R\u00fccksetzen")) };
 			protection.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2) };
 			infos.push_back(protection);
+
+			// Resistor, inductor, capacitor, potentiometer (T-175): two pins (three for a potentiometer, wiper 2); the analog
+			// `position` moves a potentiometer's wiper (mouse wheel).
+			BehaviourInfo passive{ Keys::kPassive, texts(u"Passive component", u"Passives Bauelement"), {}, {}, {}, QStringLiteral("R"), QString(), true };
+			passive.parameters = {
+				parameter(Keys::kKind, Keys::kResistor, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kResistor, texts(u"Resistor", u"Widerstand")), choice(Keys::kInductor, texts(u"Inductor", u"Spule")),
+							choice(Keys::kCapacitor, texts(u"Capacitor", u"Kondensator")),
+							choice(Keys::kPotentiometer, texts(u"Potentiometer", u"Potentiometer")) }),
+				parameter(Keys::kResistance, 100.0, Exposure::Editable, texts(u"Resistance", u"Widerstand"), QString::fromUtf16(u"\u03a9"), 0.0),
+				parameter(Keys::kInductance, 0.1, Exposure::Hidden, texts(u"Inductance", u"Induktivit\u00e4t"), QStringLiteral("H"), 0.0),
+				parameter(Keys::kCapacitance, 1e-5, Exposure::Hidden, texts(u"Capacitance", u"Kapazit\u00e4t"), QStringLiteral("F"), 0.0) };
+			ActionSource wheel;
+			wheel.kind = ActionSource::Kind::Mouse;
+			ActionDecl position = action(Keys::kPosition, { wheel }, false, Exposure::Editable, texts(u"Wiper position", u"Schleiferstellung"));
+			position.type = ActionType::Analog;
+			position.minimum = 0.0;
+			position.maximum = 100.0;
+			position.step = 1.0;
+			position.unit = QStringLiteral("%");
+			passive.actions = { position };
+			passive.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2) };
+			infos.push_back(passive);
 
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
@@ -479,6 +510,8 @@ namespace CircuitSimulator
 			return PinRule{ { 1 }, 0 };
 		if (behaviour == Keys::kSelector)
 			return PinRule{ { 4 }, 0 };
+		if (behaviour == Keys::kPassive)
+			return PinRule{ { 2, 3 }, 0 };
 		if (behaviour == Keys::kTerminal)
 			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
 		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)

@@ -499,6 +499,10 @@ private:
 		TEST_COMPARE(tunable("fuse1", Keys::kRatedCurrent), 0);
 		TEST_COMPARE(tunable("rcd2", Keys::kResidualCurrent), 0);
 		TEST_COMPARE(tunable("motor3", Keys::kRatedCurrent), 0);
+		TEST_COMPARE(tunable("resistor", Keys::kResistance), 1);	// T-175
+		TEST_COMPARE(tunable("inductor", Keys::kInductance), 1);
+		TEST_COMPARE(tunable("capacitor", Keys::kCapacitance), 1);
+		TEST_COMPARE(tunable("potentiometer", Keys::kResistance), 0);
 		int count = 0;
 		for (const auto& [id, definition] : library.definitions())
 		{
@@ -506,7 +510,7 @@ private:
 			for (const ParameterDecl& decl : definition.parameters)
 				count += decl.tunable ? 1 : 0;
 		}
-		TEST_COMPARE(count, 7);
+		TEST_COMPARE(count, 10);
 	}
 };
 

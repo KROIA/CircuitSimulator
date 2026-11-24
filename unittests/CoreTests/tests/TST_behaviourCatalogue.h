@@ -3,7 +3,7 @@
 // the simulation's behaviours (simulation/Behaviours.cpp; T-118). The catalogue cannot include simulation (include
 // rule), so this test reads the behaviour sources as text (BehaviourSupport.h, the other *Behaviours.cpp files, then
 // Behaviours.cpp with the table; T-165): the behaviour table (key, signals, class) and, per class, the parameters it
-// reads (number/flag/text(component, Keys::k...)) and the actions it takes (ctx.action(Keys::k...)), including those
+// reads (number/flag/text(component, Keys::k...)) and the actions it takes (ctx.action or, analog, ctx.analog(Keys::k...)), including those
 // of helper classes it holds as members (Breaker). Keys::k... names are resolved through model/Keys.h.
 #pragma once
 
@@ -81,7 +81,7 @@ namespace BehaviourCatalogueTestHelpers
 			starts.emplace_back(match.captured(1), match.capturedStart());
 		const qsizetype tableStart = source.indexOf(QStringLiteral("struct BehaviourType"));
 		static const QRegularExpression parameterRead(QString::fromLatin1(R"(\b(number|flag|text)\(component, Keys::(k\w+))"));
-		static const QRegularExpression actionRead(QString::fromLatin1(R"(ctx\.action\(Keys::(k\w+)\))"));
+		static const QRegularExpression actionRead(QString::fromLatin1(R"(ctx\.(?:action|analog)\(Keys::(k\w+)\))"));
 		static const QRegularExpression member(QString::fromLatin1(R"(^\s*(\w+) m_\w+;)"), QRegularExpression::MultilineOption);
 		for (std::size_t k = 0; k < starts.size(); ++k)
 		{
