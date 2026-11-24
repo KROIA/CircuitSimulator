@@ -8,6 +8,7 @@
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QHash>
+#include <QPaintEngine>
 #include <QPainterPath>
 #include <QSvgRenderer>
 #include <algorithm>
@@ -176,6 +177,135 @@ namespace CircuitSimulator
 				std::optional<QColor> fill;
 			};
 
+			// The glow halo of a lit circle (T-163): a radial gradient from the circle's edge (`radius`) out to kGlowReach
+			// times it in `colour`, `strength` (0..1) scaling its opacity; `centre` and `radius` in the painter's coordinates.
+			void paintGlow(QPainter& painter, const QPointF& centre, double radius, QColor colour, double strength)
+			{
+				const double reach = radius * kGlowReach;
+				QRadialGradient gradient(centre, reach);
+				const double edge = radius / reach;
+				colour.setAlphaF(float(0.75 * strength));
+				gradient.setColorAt(0.0, colour);
+				gradient.setColorAt(edge, colour);
+				colour.setAlphaF(float(0.3 * strength));
+				gradient.setColorAt(edge + (1.0 - edge) * 0.35, colour);
+				colour.setAlphaF(0.0f);
+				gradient.setColorAt(1.0, colour);
+				painter.setPen(Qt::NoPen);
+				painter.setBrush(gradient);
+				painter.drawEllipse(centre, reach, reach);
+				painter.setBrush(Qt::NoBrush);
+			}
+
+			std::atomic<bool> glowStampsOn{ true };
+			std::atomic<std::size_t> glowStampCount{ 0 };
+
+			// A glow drawn into a transparent image of its own (T-184, I-038): the painter's device transform with the
+			// translation less whole device pixels (`transform`), so the image holds exactly the pixels paintGlow() would
+			// blend at that place; copied unscaled at `origin` it blends them the same way (the raster engine's
+			// source-over is s + d * (1 - alpha(s)) per pixel, s the gradient times its coverage and opacity).
+			struct GlowStamp
+			{
+				QTransform transform;
+				QPointF centre;
+				double radius = 0;
+				QRgb colour = 0;
+				double strength = 0;
+				double opacity = 0;
+				bool antialiased = false;
+				QImage image;	// null: seen once, not drawn yet
+
+				bool sameAs(const GlowStamp& other) const
+				{
+					const QTransform& a = transform;
+					const QTransform& b = other.transform;
+					return a.m11() == b.m11() && a.m12() == b.m12() && a.m13() == b.m13() && a.m21() == b.m21() && a.m22() == b.m22()
+						&& a.m23() == b.m23() && a.m31() == b.m31() && a.m32() == b.m32() && a.m33() == b.m33() && centre == other.centre
+						&& radius == other.radius && colour == other.colour && strength == other.strength && opacity == other.opacity
+						&& antialiased == other.antialiased;
+				}
+			};
+			// Most recently used kept: room for every lamp of a large view at the few zoom levels a wheel goes through, and
+			// at most kGlowStampBytes of images.
+			constexpr std::size_t kGlowStamps = 512;
+			constexpr qsizetype kGlowStampBytes = 16 * 1024 * 1024;
+			constexpr int kMaxGlowStampSide = 256;		// device pixels; larger glows (few on screen) are drawn directly
+
+			// Draws the glow from a GlowStamp on a raster device; false when it should be drawn directly (another device,
+			// too large, stamps off). A glow seen the first time is drawn directly and only remembered, so a zoom that
+			// changes every glow each frame (animated zoom) pays no image per glow; seen again (a steady view) it gets
+			// its image.
+			bool drawGlowStamp(QPainter& painter, const QPointF& centre, double radius, const QColor& colour, double strength)
+			{
+				const QPaintEngine* engine = painter.paintEngine();
+				if (!glowStampsOn.load(std::memory_order_relaxed) || !engine || engine->type() != QPaintEngine::Raster)
+					return false;
+				const double reach = radius * kGlowReach;
+				const QTransform device = painter.deviceTransform();
+				const QRectF box = device.mapRect(QRectF(centre - QPointF(reach, reach), QSizeF(2 * reach, 2 * reach)));
+				// A pixel of room around the antialiased edge.
+				const QPoint origin(int(std::floor(box.left())) - 1, int(std::floor(box.top())) - 1);
+				const QSize size(int(std::ceil(box.right())) + 1 - origin.x(), int(std::ceil(box.bottom())) + 1 - origin.y());
+				if (size.width() <= 0 || size.height() <= 0 || size.width() > kMaxGlowStampSide || size.height() > kMaxGlowStampSide)
+					return false;
+
+				GlowStamp key;
+				key.transform = device * QTransform::fromTranslate(-origin.x(), -origin.y());
+				key.centre = centre;
+				key.radius = radius;
+				key.colour = colour.rgba();
+				key.strength = strength;
+				key.opacity = painter.opacity();
+				key.antialiased = painter.testRenderHint(QPainter::Antialiasing);
+
+				static std::mutex mutex;
+				static std::vector<GlowStamp> cache;	// most recently used first
+				static qsizetype bytes = 0;				// of the images in `cache`
+				const auto dropLast = [&]()
+				{
+					bytes -= cache.back().image.sizeInBytes();
+					cache.pop_back();
+				};
+				QImage image;
+				{
+					const std::lock_guard<std::mutex> lock(mutex);
+					auto found = std::find_if(cache.begin(), cache.end(), [&](const GlowStamp& stamp) { return stamp.sameAs(key); });
+					if (found == cache.end())
+					{
+						cache.insert(cache.begin(), std::move(key));
+						if (cache.size() > kGlowStamps)
+							dropLast();
+						return false;
+					}
+					std::rotate(cache.begin(), found, found + 1);
+					GlowStamp& stamp = cache.front();
+					if (stamp.image.isNull())
+					{
+						QImage drawn(size, QImage::Format_ARGB32_Premultiplied);
+						drawn.fill(Qt::transparent);
+						QPainter onto(&drawn);
+						onto.setRenderHint(QPainter::Antialiasing, stamp.antialiased);
+						onto.setWorldTransform(stamp.transform);
+						onto.setOpacity(stamp.opacity);
+						paintGlow(onto, centre, radius, colour, strength);
+						onto.end();
+						stamp.image = std::move(drawn);
+						bytes += stamp.image.sizeInBytes();
+						while (bytes > kGlowStampBytes && cache.size() > 1)
+							dropLast();
+					}
+					image = stamp.image;	// shared, so the copy below runs outside the lock
+				}
+				// Device pixels 1:1: undo the device pixel ratio the painter puts under its world transform.
+				painter.save();
+				painter.setOpacity(1.0);
+				painter.setWorldTransform((painter.worldTransform().inverted() * device).inverted());
+				painter.drawImage(origin, image);
+				painter.restore();
+				++glowStampCount;
+				return true;
+			}
+
 			class SymbolDrawer
 			{
 			public:
@@ -306,21 +436,9 @@ namespace CircuitSimulator
 						return;
 					const QPointF centre = transform.map(shape.position);
 					const double radius = QLineF(centre, transform.map(shape.position + QPointF(shape.radius, 0.0))).length();
-					const double reach = radius * kGlowReach;
-					QColor colour = m_context.partColour.isValid() ? m_context.partColour : m_theme.lamp;
-					QRadialGradient gradient(centre, reach);
-					const double edge = radius / reach;
-					colour.setAlphaF(float(0.75 * strength));
-					gradient.setColorAt(0.0, colour);
-					gradient.setColorAt(edge, colour);
-					colour.setAlphaF(float(0.3 * strength));
-					gradient.setColorAt(edge + (1.0 - edge) * 0.35, colour);
-					colour.setAlphaF(0.0f);
-					gradient.setColorAt(1.0, colour);
-					m_painter.setPen(Qt::NoPen);
-					m_painter.setBrush(gradient);
-					m_painter.drawEllipse(centre, reach, reach);
-					m_painter.setBrush(Qt::NoBrush);
+					const QColor colour = m_context.partColour.isValid() ? m_context.partColour : m_theme.lamp;
+					if (!drawGlowStamp(m_painter, centre, radius, colour, strength))
+						paintGlow(m_painter, centre, radius, colour, strength);
 				}
 
 				void drawOutline(const SymbolShape& shape, const QTransform& transform, const QColor& strokeColour, const QColor& fillColour,
@@ -1017,5 +1135,15 @@ namespace CircuitSimulator
 	std::size_t decodedImageCount()
 	{
 		return g_decodedImages.load();
+	}
+
+	void setGlowStampsEnabled(bool on)
+	{
+		Painting::glowStampsOn = on;
+	}
+
+	std::size_t glowStampsDrawn()
+	{
+		return Painting::glowStampCount.load();
 	}
 }

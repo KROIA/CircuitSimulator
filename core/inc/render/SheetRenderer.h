@@ -329,6 +329,13 @@ namespace CircuitSimulator
 	// scale, coloured per net colour); print, PDF and SVG fill them as ellipses. Test hook: off fills them as ellipses
 	// (on by default).
 	CIRCUIT_SIMULATOR_API void setJunctionDotStampsEnabled(bool on);
+	// The glow of a lit lamp (T-163) on a raster device is copied from an image of it drawn once per place, transform,
+	// colour and strength (T-184, I-038), with the same pixels as the radial gradient drawn directly; a glow is given
+	// its image the second time it is drawn the same, so zoom frames draw it directly. Print, PDF and SVG draw the
+	// gradient. Test hook: off draws every glow directly (on by default).
+	CIRCUIT_SIMULATOR_API void setGlowStampsEnabled(bool on);
+	// Test hook: how many glows were copied from their image since the start.
+	CIRCUIT_SIMULATOR_API std::size_t glowStampsDrawn();
 
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box, a

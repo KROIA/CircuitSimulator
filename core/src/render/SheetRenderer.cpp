@@ -352,7 +352,9 @@ namespace CircuitSimulator
 				double size = 0;
 				double scale = 0;
 				int half = 0;				// the centre pixel, with room for the antialiasing
-				std::vector<QImage> masks;	// row-major by phase: y * kStampPhases + x; white, alpha = coverage
+				// Row-major by phase: y * kStampPhases + x; white, alpha = coverage. Null until a dot needs the phase
+				// (T-184): the first frame of a new zoom draws only the phases it shows.
+				std::vector<QImage> masks;
 			};
 			struct Stamps
 			{
@@ -361,54 +363,57 @@ namespace CircuitSimulator
 				std::vector<QImage> stamps;	// as `masks`; null until a dot needs the phase
 			};
 			static std::mutex mutex;
-			static std::vector<std::shared_ptr<const Masks>> maskCache;	// most recently used first
+			static std::vector<std::shared_ptr<Masks>> maskCache;	// most recently used first
 			static std::vector<Stamps> stampCache;						// most recently used first
 			const std::lock_guard<std::mutex> lock(mutex);
-			auto masksFound = std::find_if(maskCache.begin(), maskCache.end(), [&](const std::shared_ptr<const Masks>& set)
+			auto masksFound = std::find_if(maskCache.begin(), maskCache.end(), [&](const std::shared_ptr<Masks>& set)
 										   { return set->shape == shape && set->size == size && set->scale == scale; });
 			if (masksFound == maskCache.end())
 			{
-				CS_RENDER_PROFILING_BLOCK("dot stamp masks", CS_COLOR_STAGE_4);
 				auto set = std::make_shared<Masks>();
 				set->shape = shape;
 				set->size = size;
 				set->scale = scale;
 				set->half = int(std::ceil(size * scale / 2)) + 2;
-				const int side = 2 * set->half + 1;
-				set->masks.reserve(kStampPhases * kStampPhases);
-				for (int y = 0; y < kStampPhases; ++y)
-					for (int x = 0; x < kStampPhases; ++x)
-					{
-						QImage mask(side, side, QImage::Format_ARGB32_Premultiplied);
-						mask.fill(Qt::transparent);
-						QPainter drawn(&mask);
-						drawn.setRenderHint(QPainter::Antialiasing);
-						drawn.translate(set->half + double(x) / kStampPhases, set->half + double(y) / kStampPhases);
-						drawn.scale(scale, scale);
-						if (shape == DotShape::Point)
-						{
-							QPen pen(Qt::white, size);
-							pen.setCapStyle(Qt::RoundCap);
-							drawn.setPen(pen);
-							drawn.drawPoint(QPointF(0, 0));
-						}
-						else
-						{
-							drawn.setPen(Qt::NoPen);
-							drawn.setBrush(Qt::white);
-							drawn.drawEllipse(QPointF(0, 0), size / 2, size / 2);
-						}
-						drawn.end();
-						set->masks.push_back(std::move(mask));
-					}
+				set->masks.resize(kStampPhases * kStampPhases);
 				maskCache.insert(maskCache.begin(), std::move(set));
 				if (maskCache.size() > kMaskSets)
 					maskCache.pop_back();
 			}
 			else
 				std::rotate(maskCache.begin(), masksFound, masksFound + 1);
-			const std::shared_ptr<const Masks> masks = maskCache.front();
+			const std::shared_ptr<Masks> masks = maskCache.front();
 			const int half = masks->half;
+			// The coverage of a dot at sub-pixel phase (x, y), drawn the first time it is needed.
+			const auto maskOf = [&](std::size_t phase) -> const QImage&
+			{
+				QImage& mask = masks->masks[phase];
+				if (!mask.isNull())
+					return mask;
+				CS_RENDER_PROFILING_BLOCK("dot stamp mask", CS_COLOR_STAGE_4);
+				const int side = 2 * half + 1;
+				mask = QImage(side, side, QImage::Format_ARGB32_Premultiplied);
+				mask.fill(Qt::transparent);
+				QPainter drawn(&mask);
+				drawn.setRenderHint(QPainter::Antialiasing);
+				drawn.translate(half + double(phase % kStampPhases) / kStampPhases, half + double(phase / kStampPhases) / kStampPhases);
+				drawn.scale(scale, scale);
+				if (shape == DotShape::Point)
+				{
+					QPen pen(Qt::white, size);
+					pen.setCapStyle(Qt::RoundCap);
+					drawn.setPen(pen);
+					drawn.drawPoint(QPointF(0, 0));
+				}
+				else
+				{
+					drawn.setPen(Qt::NoPen);
+					drawn.setBrush(Qt::white);
+					drawn.drawEllipse(QPointF(0, 0), size / 2, size / 2);
+				}
+				drawn.end();
+				return mask;
+			};
 
 			// The stamps of `colour`, most recently used first; `last` saves the search while the colour stays.
 			Stamps* last = nullptr;
@@ -455,7 +460,7 @@ namespace CircuitSimulator
 				QImage& stamp = stamps.stamps[phase];
 				if (stamp.isNull())
 				{
-					const QImage& mask = masks->masks[phase];
+					const QImage& mask = maskOf(phase);
 					stamp = QImage(mask.size(), QImage::Format_ARGB32_Premultiplied);
 					const QRgb colour = qPremultiply(dot.colour);
 					for (int row = 0; row < mask.height(); ++row)
@@ -630,7 +635,15 @@ namespace CircuitSimulator
 			return points;
 		}
 
-		Reach shapeReach(const SymbolShape& shape, int turns, bool mirrored)
+		// A circle with a glow rule (T-163).
+		bool glows(const SymbolShape& shape)
+		{
+			return shape.type == SymbolShape::Type::Circle
+				&& std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Glow; });
+		}
+
+		// `glow` false: without the glow of a lit circle (the caller adds it as a disc).
+		Reach shapeReach(const SymbolShape& shape, int turns, bool mirrored, bool glow = true)
 		{
 			Reach reach;
 			switch (shape.type)
@@ -673,11 +686,10 @@ namespace CircuitSimulator
 				const double half = (shape.width > 0 ? shape.width : kLineWidth) / 2;
 				reach.box = shapeOutline(shape).boundingRect().adjusted(-half, -half, half, half);
 				// The glow of a lit circle (T-163) reaches kGlowReach radii from its centre.
-				if (shape.type == SymbolShape::Type::Circle
-					&& std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Glow; }))
+				if (glow && glows(shape))
 				{
-					const double glow = shape.radius * kGlowReach + kPixel;
-					reach.box |= QRectF(shape.position - QPointF(glow, glow), QSizeF(2 * glow, 2 * glow));
+					const double halo = shape.radius * kGlowReach + kPixel;
+					reach.box |= QRectF(shape.position - QPointF(halo, halo), QSizeF(2 * halo, 2 * halo));
 				}
 				break;
 			}
@@ -750,14 +762,32 @@ namespace CircuitSimulator
 					|| (shape.type == SymbolShape::Type::Polyline && shape.closed);
 				if (closed && theme.token(shape.fill).isValid())
 					region = region.united(outline);
-				occupied.add(region.boundingRect(), 0, std::move(region));
+				// The box first: the arguments may be evaluated right to left, the moved path would be empty.
+				const QRectF box = region.boundingRect();
+				occupied.add(box, 0, std::move(region));
 				return true;
 			}
-			const Reach reach = shapeReach(shape, turns, instance.mirrored);
+			// The glow of a lit circle that does not move, scale or turn as the disc it fills (T-184, I-038): the texts
+			// beside a lamp that its box's corners reach stay baked.
+			const bool glowDisc = glows(shape)
+				&& std::none_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule)
+								{
+									return rule.target == SymbolRule::Target::Offset || rule.target == SymbolRule::Target::Scale
+										|| rule.target == SymbolRule::Target::Rotation;
+								});
+			const Reach reach = shapeReach(shape, turns, instance.mirrored, !glowDisc);
 			if (reach.unbounded)
 				return false;
 			if (!reach.box.isNull())
 				occupied.add(placement.mapRect(reach.box));
+			if (glowDisc)
+			{
+				const double glow = shape.radius * kGlowReach + kPixel;
+				QPainterPath disc;
+				disc.addEllipse(placement.map(shape.position), glow, glow);
+				const QRectF box = disc.boundingRect();
+				occupied.add(box, 0, std::move(disc));
+			}
 			return true;
 		}
 

@@ -8,7 +8,8 @@
 // switch, selection), not for a new frame or animation; the texts baked into it (I-018) follow an edit, a theme, zoom
 // and language switch; flow dots from stamps look like stroked ones. A scroll by whole device pixels shifts the image
 // and draws only the exposed strips (I-024), close to the direct paint; junction dots from stamps look like filled
-// ellipses (I-024).
+// ellipses (I-024). The glow of lit lamps copied from its image has exactly the pixels of the gradient drawn directly
+// (T-184, I-038).
 #pragma once
 
 #include "../../../apps/CircuitSimCli/BenchGenerators.h"
@@ -141,6 +142,7 @@ public:
 		ADD_TEST(TST_staticLayerCache::bakedTextsFollowChanges);
 		ADD_TEST(TST_staticLayerCache::flowDotStamps);
 		ADD_TEST(TST_staticLayerCache::junctionDotStamps);
+		ADD_TEST(TST_staticLayerCache::glowStampsPixelIdentical);
 	}
 
 private:
@@ -624,6 +626,85 @@ private:
 					TEST_ASSERT(view.zoom >= 1 || off <= stamped.width() * stamped.height() / 1000);
 				}
 		}
+	}
+
+	// Steady frames with lit lamps (T-184, I-038): every lamp of the documented ladder lit, a frame drawn again the same
+	// takes the glows from their images, and it is pixel for pixel the frame with every glow drawn as a gradient, at
+	// fractional origins, fit and close zooms, device pixel ratios 1 and 1.5, directly and through the cache, in a dark
+	// and a print theme. Through the cache the texts beside a lamp are baked (the glow occupies its disc, not its box),
+	// and the frame is still the direct paint.
+	TEST_FUNCTION(glowStampsPixelIdentical)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace StaticLayerCacheTestHelpers;
+
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT(Bench::generateDocLadder(6, project, error));
+		const CompileResult compiled = compile(project, project.root);
+		TEST_ASSERT(compiled.model != nullptr);
+		Simulation simulation(compiled.model);
+		for (int k = 1; k <= 6; ++k)
+		{
+			const SignalLookup button = signalFromText(project, project.root, QStringLiteral("S%1.switchManual").arg(k));
+			TEST_ASSERT(button.ok());
+			Stimulus press;
+			press.target = button.ref.path;
+			press.target.push_back(button.ref.instance);
+			press.action = button.ref.name;
+			press.kind = Stimulus::Kind::ToggleInput;
+			simulation.post(press);
+		}
+		simulation.advance(0.05);	// the presses latch the coils; without animation state the frame is drawn settled
+		const std::shared_ptr<const Frame> frame = simulation.frame();
+		const Definition& root = *project.definition(project.root);
+		const Sheet& sheet = root.sheets().front();
+		QPointF lamp;
+		int lamps = 0;
+		for (const Instance& instance : sheet.instances())
+			if (instance.definition == Bench::stableId("lamp"))
+			{
+				lamp = QPointF(instance.position);
+				++lamps;
+			}
+		TEST_COMPARE(lamps, 6);
+
+		// Around the last lamp: the whole page at the bench's fit zoom and closer, origins off the pixel grid.
+		const View views[] = { { lamp - QPointF(13.37, 9.91), 0.494954 }, { lamp - QPointF(7.13, 4.71), 1.0 }, { lamp - QPointF(3.29, 2.53), 2.3 },
+							   { lamp - QPointF(20.6, 12.2), 0.37 } };
+		for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Print })
+		{
+			SheetRenderer renderer(project, root, sheet.id(), Theme::get(kind));
+			renderer.setFrame(frame.get());
+			renderer.setFlowVisible(true);
+			for (const View& view : views)
+			{
+				renderer.setGridVisible(view.zoom >= SheetView::kGridMinZoom);
+				renderer.setTextsVisible(view.zoom >= SheetView::kTextMinZoom);
+				for (const double ratio : { 1.0, 1.5 })
+				{
+					const QString where = QStringLiteral("theme %1, zoom %2, ratio %3").arg(int(kind)).arg(view.zoom).arg(ratio);
+					setGlowStampsEnabled(false);
+					QImage gradient = device(ratio, QImage::Format_ARGB32_Premultiplied);
+					draw(gradient, renderer, view, nullptr);
+					setGlowStampsEnabled(true);
+					const std::size_t before = glowStampsDrawn();
+					QImage first = device(ratio, QImage::Format_ARGB32_Premultiplied);
+					draw(first, renderer, view, nullptr);	// seen once: drawn directly
+					QImage stamped = device(ratio, QImage::Format_ARGB32_Premultiplied);
+					draw(stamped, renderer, view, nullptr);
+					TEST_ASSERT_M(glowStampsDrawn() > before, where.toStdString());	// the lamp is in view and its glow came from an image
+					StaticLayerCache cache;
+					QImage cached = device(ratio, QImage::Format_ARGB32_Premultiplied);
+					draw(cached, renderer, view, &cache);
+					TEST_ASSERT_M(first == gradient, where.toStdString());
+					TEST_ASSERT_M(stamped == gradient, (where + QStringLiteral(": ") + difference(stamped, gradient).text()).toStdString());
+					TEST_ASSERT_M(cached == gradient, (where + QStringLiteral(": ") + difference(cached, gradient).text()).toStdString());
+				}
+			}
+		}
+
 	}
 };
 
