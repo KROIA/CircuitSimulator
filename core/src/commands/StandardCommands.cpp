@@ -255,11 +255,12 @@ namespace CircuitSimulator
 			return id != 0 ? std::optional<QVariant>(QVariant(qulonglong(id))) : std::nullopt;
 		}
 
-		// compile() and the ERC checks kept outside it (T-073: orphaned parameter values), findings appended.
+		// compile() and the ERC checks kept outside it (T-073: orphaned parameter values; I-040: values outside the
+		// declared range), findings appended.
 		CompileResult compileChecked(const Project& project, const QUuid& root)
 		{
 			CompileResult result = compile(project, root);
-			for (Diagnostic& finding : orphanedParameterValues(project, root))
+			for (Diagnostic& finding : parameterValueFindings(project, root))
 				result.diagnostics.push_back(std::move(finding));
 			applyErcSettings(project.settings, result.diagnostics);	// compile() has applied them to its own findings
 			return result;
@@ -674,6 +675,24 @@ namespace CircuitSimulator
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContacts"), QStringLiteral("contacts") });
 							 return commitEdit(context, QStringLiteral("edit.setContacts"), [&](Transaction& t) {
 								 return done(setContactCount(t, context.block, *ids, int(requested), context.libraries));
+							 });
+						 }));
+
+			// Setting range (I-040): the instances place the member of their setting-range family (motor protection
+			// switch) whose current setting Ir ends at `maximum`.
+			registry.add({ QStringLiteral("edit.setSettingRange"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the setting range of motor protection switches in one step; a current setting outside the new range is limited to it.")),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation Q1, #17); default: the selection") },
+							 { QStringLiteral("maximum"), Type::Number, true, QStringLiteral("upper end of the range in A, e.g. 22 for 17-22 A") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Setting Range")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setSettingRange"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 const double maximum = args.value(QStringLiteral("maximum")).toDouble();
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setSettingRange"), QStringLiteral("instance") });
+							 if (!std::isfinite(maximum) || maximum <= 0)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setSettingRange"), QStringLiteral("maximum") });
+							 return commitEdit(context, QStringLiteral("edit.setSettingRange"), [&](Transaction& t) {
+								 return done(setSettingRange(t, context.block, *ids, maximum, context.libraries));
 							 });
 						 }));
 

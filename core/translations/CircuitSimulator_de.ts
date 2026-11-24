@@ -1285,6 +1285,10 @@
         <translation>%1 gibt es nicht mit %2 Kontakten.</translation>
     </message>
     <message>
+        <source>%1 is not available with a setting range up to %2 A.</source>
+        <translation>%1 gibt es nicht mit einem Einstellbereich bis %2 A.</translation>
+    </message>
+    <message>
         <source>Contact %1:%2 is wired; remove its wires before removing the contact.</source>
         <translation>Kontakt %1:%2 ist verdrahtet; vor dem Entfernen des Kontakts seine Leitungen löschen.</translation>
     </message>
@@ -1729,6 +1733,18 @@
             <numerusform>Der Bustyp wird noch an %n Stelle verwendet.</numerusform>
             <numerusform>Der Bustyp wird noch an %n Stellen verwendet.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, above its maximum %5.</source>
+        <translation>%1: Der Parameter %2 ist %3 und liegt über seinem Maximum %5.</translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, below its minimum %4.</source>
+        <translation>%1: Der Parameter %2 ist %3 und liegt unter seinem Minimum %4.</translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, outside its range %4 to %5.</source>
+        <translation>%1: Der Parameter %2 ist %3 und liegt außerhalb seines Bereichs %4 bis %5.</translation>
     </message>
     <message numerus="yes">
         <source>The definition is still placed %n time(s).</source>
@@ -2303,6 +2319,10 @@
         <translation>Verwaister Parameterwert</translation>
     </message>
     <message>
+        <source>Parameter value outside its range</source>
+        <translation>Parameterwert außerhalb des Bereichs</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Aus</translation>
     </message>
@@ -2643,6 +2663,18 @@
     <message>
         <source>Contacts</source>
         <translation>Kontakte</translation>
+    </message>
+    <message>
+        <source>%1 to %2 A</source>
+        <translation>%1 bis %2 A</translation>
+    </message>
+    <message>
+        <source>Setting range of the current setting Ir; each range is a device of its own</source>
+        <translation>Einstellbereich der Stromeinstellung Ir; jeder Bereich ist ein eigenes Gerät</translation>
+    </message>
+    <message>
+        <source>Setting range</source>
+        <translation>Einstellbereich</translation>
     </message>
     <message>
         <source>Designation</source>
@@ -4511,6 +4543,14 @@
     <message>
         <source>Set Contacts</source>
         <translation>Kontakte setzen</translation>
+    </message>
+    <message>
+        <source>Sets the setting range of motor protection switches in one step; a current setting outside the new range is limited to it.</source>
+        <translation>Setzt den Einstellbereich von Motorschutzschaltern in einem Schritt; eine Stromeinstellung außerhalb des neuen Bereichs wird auf ihn begrenzt.</translation>
+    </message>
+    <message>
+        <source>Set Setting Range</source>
+        <translation>Einstellbereich setzen</translation>
     </message>
     <message>
         <source>Replaces an action&apos;s binding of instances in one step; without binding it returns to the default.</source>

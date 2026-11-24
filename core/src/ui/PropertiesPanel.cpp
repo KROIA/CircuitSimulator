@@ -1023,6 +1023,35 @@ namespace CircuitSimulator
 			form->addRow(tr("Contacts"), contacts);
 			addEditor(contacts);
 		}
+		// Setting range (I-040): a part with setting-range variants (the motor protection switch) shows the range of its
+		// current setting Ir; a change runs edit.setSettingRange, which swaps the instance to that variant.
+		if (const std::vector<SettingRangeVariant> ranges = settingRangeVariants(project, m_session.context().libraries, *definition); !ranges.empty())
+		{
+			if (!header)
+				form->addRow(sectionLabel(tr("Parameters"), parent));
+			header = true;
+			QComboBox* range = new QComboBox(parent);
+			range->setObjectName(QStringLiteral("properties.settingRange"));
+			const QLocale locale;
+			for (const SettingRangeVariant& member : ranges)
+			{
+				range->addItem(tr("%1 to %2 A").arg(locale.toString(member.minimum), locale.toString(member.maximum)), member.maximum);
+				if (member.definition->id() == definition->id())
+					range->setCurrentIndex(range->count() - 1);
+			}
+			range->setToolTip(tr("Setting range of the current setting Ir; each range is a device of its own"));
+			connect(range, &QComboBox::activated, this, [this, id, range](int index) {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Instance* current = now ? now->instance(id) : nullptr;
+				const Definition* part = current ? m_session.context().project.definition(current->definition) : nullptr;
+				const ParameterDecl* setting = part ? part->parameter(Keys::kCurrentSetting) : nullptr;
+				const double maximum = range->itemData(index).toDouble();
+				if (setting && setting->maximum && *setting->maximum != maximum)
+					edit(QStringLiteral("edit.setSettingRange"), { { "instance", QVariantList{ qulonglong(id) } }, { "maximum", maximum } });
+			});
+			form->addRow(tr("Setting range"), range);
+			addEditor(range);
+		}
 		std::optional<Preview> preview;
 		for (const ParameterDecl& parameter : definition->parameters)
 		{

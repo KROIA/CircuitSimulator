@@ -1285,6 +1285,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is not available with a setting range up to %2 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Contact %1:%2 is wired; remove its wires before removing the contact.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1729,6 +1733,18 @@
             <numerusform>The bus type is still used in %n place.</numerusform>
             <numerusform>The bus type is still used in %n places.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, above its maximum %5.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, below its minimum %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, outside its range %4 to %5.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>The definition is still placed %n time(s).</source>
@@ -2303,6 +2319,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Parameter value outside its range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2642,6 +2662,18 @@
     </message>
     <message>
         <source>Contacts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 to %2 A</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Setting range of the current setting Ir; each range is a device of its own</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Setting range</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4510,6 +4542,14 @@
     </message>
     <message>
         <source>Set Contacts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the setting range of motor protection switches in one step; a current setting outside the new range is limited to it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Setting Range</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

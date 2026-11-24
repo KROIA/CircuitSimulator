@@ -77,6 +77,7 @@ namespace CircuitSimulator
 			{ "edit.noLinkedContacts", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Select one pushbutton or switch with linked contacts.") },
 			{ "edit.notLinkable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Select one pushbutton or switch to link contacts to.") },
 			{ "edit.noContactVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 contacts.") },
+			{ "edit.noSettingRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with a setting range up to %2 A.") },	// I-040
 			{ "edit.contactWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Contact %1:%2 is wired; remove its wires before removing the contact.") },
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },
@@ -93,6 +94,8 @@ namespace CircuitSimulator
 			{ "compile.mixedDomains", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Mixed domains on one net: %1 (%2) and %3 (%4).") },
 			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
 			{ "compile.mixedFrequencies", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.") },	// T-175
+			// I-040: messageText() picks the text by the bounds; this is the one with both.
+			{ "erc.parameterOutOfRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1: the parameter %2 is %3, outside its range %4 to %5.") },
 			{ "erc.orphanedParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 keeps a value for the parameter %2, which its definition no longer declares.") },
 			// Full ERC (T-108). tooManyContacts: %2 is the contact kind as in the article (no, nc, main).
 			{ "erc.terminalCollision", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 shows the terminal %2 on more than one pin.") },
@@ -477,6 +480,16 @@ namespace CircuitSimulator
 			if (const std::optional<PinRule> rule = PinRule::fromText(arguments[2]))
 				arguments[2] = rule->text();
 			text = filled(tr("A part with the behaviour %1 cannot have %2 pins (allowed: %3)."), arguments);
+		}
+		// instance, key, value, min, max (I-040): a missing bound picks the text with the other one.
+		else if (diagnostic.code == QLatin1String("erc.parameterOutOfRange"))
+		{
+			if (diagnostic.arguments.value(3).isEmpty())
+				text = filled(tr("%1: the parameter %2 is %3, above its maximum %5."), diagnostic.arguments);
+			else if (diagnostic.arguments.value(4).isEmpty())
+				text = filled(tr("%1: the parameter %2 is %3, below its minimum %4."), diagnostic.arguments);
+			else
+				text = filled(tr("%1: the parameter %2 is %3, outside its range %4 to %5."), diagnostic.arguments);
 		}
 		else if (diagnostic.code == QLatin1String("edit.definitionInUse"))
 			text = tr("The definition is still placed %n time(s).", nullptr, diagnostic.arguments.value(1).toInt());

@@ -1439,25 +1439,16 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
-            "changeNotes": [
-                {
-                    "revision": 2,
-                    "text": {
-                        "de": "Der Einstellstrom Ir lässt sich während der Simulation ändern.",
-                        "en": "The current setting Ir can be changed while the simulation runs."
-                    }
-                }
-            ],
             "description": {
-                "de": "Motorschutzschalter mit einstellbarem Bemessungsstrom Ir (Stromeinstellung). Ein Klick schaltet ihn ein oder aus. Er löst thermisch nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und magnetisch sofort ab 13 × Ir; solange er heiss ist, lässt er sich nicht wieder einschalten.",
-                "en": "Motor protection switch with an adjustable current setting Ir. A click switches it on or off. It trips thermally to trip class 10 (7.2 × Ir after about 6 s) and magnetically at once from 13 × Ir; while it is hot, it cannot be switched on again."
+                "de": "Motorschutzschalter mit einstellbarem Bemessungsstrom Ir (Stromeinstellung). Ein Klick schaltet ihn ein oder aus. Er löst thermisch nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und magnetisch sofort ab 13 × Ir; solange er heiss ist, lässt er sich nicht wieder einschalten. Einstellbereich 17–22 A.",
+                "en": "Motor protection switch with an adjustable current setting Ir. A click switches it on or off. It trips thermally to trip class 10 (7.2 × Ir after about 6 s) and magnetically at once from 13 × Ir; while it is hot, it cannot be switched on again. Setting range 17–22 A."
             },
             "drives": "closed",
-            "id": "a5c69f51-0a3d-54b4-9ea8-e8b6ff0633bd",
+            "id": "9e20db24-6924-5f1d-ae66-8996a1a79c91",
             "kind": "part",
             "name": {
-                "de": "Motorschutzschalter 3-polig",
-                "en": "Motor protection switch 3-pole"
+                "de": "Motorschutzschalter 3-polig (17–22 A)",
+                "en": "Motor protection switch 3-pole (17–22 A)"
             },
             "nextId": 7,
             "parameters": [
@@ -1476,15 +1467,15 @@
                 {
                     "choices": [
                     ],
-                    "default": 2.2,
+                    "default": 22,
                     "exposure": "editable",
                     "key": "currentSetting",
                     "label": {
                         "de": "Stromeinstellung Ir",
                         "en": "Current setting Ir"
                     },
-                    "max": 2.5,
-                    "min": 1.6,
+                    "max": 22,
+                    "min": 17,
                     "tunable": true,
                     "unit": "A"
                 },
@@ -1572,7 +1563,6 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1958,7 +1948,8 @@
                     ]
                 }
             },
-            "tagLetter": "Q"
+            "tagLetter": "Q",
+            "variantOf": "a5c69f51-0a3d-54b4-9ea8-e8b6ff0633bd"
         },
         {
             "actions": [
@@ -2266,7 +2257,7 @@
                         {
                             "actions": {
                             },
-                            "definition": "a5c69f51-0a3d-54b4-9ea8-e8b6ff0633bd",
+                            "definition": "9e20db24-6924-5f1d-ae66-8996a1a79c91",
                             "device": 135,
                             "id": 138,
                             "mirrored": false,

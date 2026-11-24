@@ -1400,6 +1400,99 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	std::vector<SettingRangeVariant> settingRangeVariants(const Project& project, const std::vector<Project>& libraries, const Definition& part)
+	{
+		// The current setting's range of a part, when it is bounded on both sides.
+		const auto rangeOf = [](const Definition& definition) -> std::optional<std::pair<double, double>> {
+			const ParameterDecl* setting = definition.parameter(Keys::kCurrentSetting);
+			if (!setting || !setting->minimum || !setting->maximum)
+				return std::nullopt;
+			return std::make_pair(*setting->minimum, *setting->maximum);
+		};
+		if (part.kind() != Definition::Kind::Part || part.behaviour == Keys::kContact || !rangeOf(part))
+			return {};
+		const QUuid family = part.variantOf.isNull() ? part.id() : part.variantOf;
+		std::map<double, SettingRangeVariant> byMaximum;
+		const auto collect = [&byMaximum, &family, &part, &rangeOf](const Project& source) {
+			for (const auto& entry : source.definitions())
+			{
+				const Definition& member = entry.second;
+				if (member.kind() != Definition::Kind::Part || member.behaviour != part.behaviour || (member.id() != family && member.variantOf != family))
+					continue;
+				if (const std::optional<std::pair<double, double>> range = rangeOf(member))
+					byMaximum.emplace(range->second, SettingRangeVariant{ range->first, range->second, &member, &source });
+			}
+		};
+		collect(project);
+		for (const Project& library : libraries)
+			collect(library);
+		std::vector<SettingRangeVariant> result;
+		if (byMaximum.size() < 2)
+			return result;
+		for (const auto& entry : byMaximum)
+			result.push_back(entry.second);
+		return result;
+	}
+
+	bool setSettingRange(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, double maximum, const std::vector<Project>& libraries)
+	{
+		if (instances.empty())
+		{
+			transaction.refuse(QStringLiteral("edit.noElements"));
+			return false;
+		}
+		const Project& project = transaction.project();
+		const Definition* shown = project.definition(block);
+		if (!shown)
+		{
+			refuseUnknownDefinition(transaction, block);
+			return false;
+		}
+		// Check every instance first, so a refusal changes nothing.
+		std::vector<std::pair<Id, SettingRangeVariant>> swaps;
+		for (Id id : instances)
+		{
+			const Instance* instance = shown->instance(id);
+			if (!instance)
+			{
+				refuseUnknownElement(transaction, id);
+				return false;
+			}
+			const Definition* part = project.definition(instance->definition);
+			if (!part)
+			{
+				refuseUnknownDefinition(transaction, instance->definition);
+				return false;
+			}
+			const std::vector<SettingRangeVariant> family = settingRangeVariants(project, libraries, *part);
+			const auto found = std::find_if(family.begin(), family.end(), [maximum](const SettingRangeVariant& member) { return member.maximum == maximum; });
+			if (found == family.end())
+			{
+				transaction.refuse(QStringLiteral("edit.noSettingRange"), { localized(part->name, QStringLiteral("en")), QString::number(maximum) });
+				return false;
+			}
+			if (found->definition->id() != part->id())
+				swaps.emplace_back(id, *found);
+		}
+		for (const auto& swap : swaps)
+			if (swap.second.source != &project && !embedDefinition(transaction, *swap.second.source, swap.second.definition->id()))
+				return false;
+		Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		for (const auto& [id, to] : swaps)
+		{
+			Instance* instance = target->instance(id);
+			instance->definition = to.definition->id();
+			const auto value = instance->parameters.find(Keys::kCurrentSetting);
+			if (value == instance->parameters.end())
+				continue;
+			if (const double* setting = std::get_if<double>(&value->second))
+				value->second = std::clamp(*setting, to.minimum, to.maximum);
+		}
+		return true;
+	}
+
 	bool parameterValueFits(const ParameterDecl& parameter, const ParameterValue& value)
 	{
 		const ParameterType type = parameterType(parameter);

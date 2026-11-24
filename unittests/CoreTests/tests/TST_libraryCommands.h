@@ -306,7 +306,7 @@ private:
 		// The standard library offers all its parts.
 		const CommandResult standard = session.run(QStringLiteral("query.libraryDefinitions"), { { "file", LibraryTestHelpers::kLibraryPath } });
 		TEST_ASSERT(standard.ok);
-		TEST_COMPARE(standard.data.toList().size(), qsizetype(62));	// 44 parts and 18 contact variants (T-162, T-164, T-165, T-171, T-175)
+		TEST_COMPARE(standard.data.toList().size(), qsizetype(85));	// 44 parts, 18 contact variants (T-162, T-164, T-165, T-171, T-175) and 23 setting-range variants (I-040)
 	}
 };
 

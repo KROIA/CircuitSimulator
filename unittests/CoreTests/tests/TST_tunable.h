@@ -510,7 +510,7 @@ private:
 			for (const ParameterDecl& decl : definition.parameters)
 				count += decl.tunable ? 1 : 0;
 		}
-		TEST_COMPARE(count, 10);
+		TEST_COMPARE(count, 33);	// 10 and Ir of the 23 setting-range variants of the motor protection switch (I-040)
 	}
 };
 

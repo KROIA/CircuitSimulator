@@ -101,6 +101,8 @@ namespace CircuitSimulator
 	//   properties.note                  info note of the last successful edit (edit.unusualTag); hidden otherwise
 	//   properties.tag                   QLineEdit, device tag
 	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
+	//   properties.settingRange          QComboBox, the setting range of a part with setting-range variants (motor
+	//                                    protection switch, I-040), item data = maximum in A; runs edit.setSettingRange
 	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit
 	//   properties.parameter.<key>.resolved  QLabel (grey), the resolved value of a formula (one part selected)
 	//   properties.parameter.<key>.error QLabel, why the entry does not parse or the value does not resolve; hidden otherwise
