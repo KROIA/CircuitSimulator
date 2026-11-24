@@ -132,5 +132,6 @@ namespace CircuitSimulator
 		std::unique_ptr<Behaviour> createProtection(const RuntimeModel::Component& component);	// ProtectionBehaviours.cpp
 		std::unique_ptr<Behaviour> createPassive(const RuntimeModel::Component& component);	// PassiveBehaviours.cpp
 		std::unique_ptr<Behaviour> createInstrument(const RuntimeModel::Component& component);	// InstrumentBehaviours.cpp
+		std::unique_ptr<Behaviour> createPowerSupply(const RuntimeModel::Component& component);	// SupplyBehaviours.cpp
 	}
 }

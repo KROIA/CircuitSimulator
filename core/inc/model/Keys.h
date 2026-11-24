@@ -25,6 +25,7 @@ namespace CircuitSimulator
 		inline const QString kFanOut = QStringLiteral("FanOut");	// generated per bus type (T-079): bus pin and member pins
 		inline const QString kPassive = QStringLiteral("Passive");	// resistor, inductor, capacitor, potentiometer, rheostat (T-175)
 		inline const QString kInstrument = QStringLiteral("Instrument");	// voltmeter, ammeter, wattmeter, multimeter (T-178)
+		inline const QString kPowerSupply = QStringLiteral("PowerSupply");	// behavioural power supply, AC in, DC out (T-179)
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -56,7 +57,7 @@ namespace CircuitSimulator
 		inline const QString kRatedCurrent = QStringLiteral("ratedCurrent");	// also Protection kMcb: In
 		inline const QString kRatedPower = QStringLiteral("ratedPower");
 		inline const QString kCosPhi = QStringLiteral("cosPhi");
-		inline const QString kLoadFactor = QStringLiteral("load");
+		inline const QString kLoadFactor = QStringLiteral("load");	// also the PowerSupply signal: output current / rated current, 0..1
 		// Protection (T-165): kind kMcb or kMps; the trip model's constants (D-060 Q1).
 		inline const QString kMcb = QStringLiteral("mcb");
 		inline const QString kMps = QStringLiteral("mps");
@@ -89,6 +90,10 @@ namespace CircuitSimulator
 		inline const QString kAmmeter = QStringLiteral("ammeter");
 		inline const QString kWattmeter = QStringLiteral("wattmeter");
 		inline const QString kMultimeter = QStringLiteral("multimeter");
+		// PowerSupply (T-179, D-060 Q10): rated input voltage (V; on from kPullInThreshold of it, off below
+		// kDropOutThreshold), output kRatedVoltage and kRatedCurrent, efficiency (0..1).
+		inline const QString kInputVoltage = QStringLiteral("inputVoltage");
+		inline const QString kEfficiency = QStringLiteral("efficiency");
 		// Port: the pin's name, direction (kIn, kOut, kBidir), domain (kElectrical, ...) and bus type (empty = none).
 		inline const QString kName = QStringLiteral("name");
 		inline const QString kDirection = QStringLiteral("direction");
@@ -124,7 +129,7 @@ namespace CircuitSimulator
 		inline const QString kStar = QStringLiteral("star");
 		inline const QString kDelta = QStringLiteral("delta");
 		inline const QString kPosition = QStringLiteral("position");	// Selector: 0, 1, 2, ...; Passive kPotentiometer: the wiper's travel from pin 1 (analog action, T-175)
-		inline const QString kCurrent = QStringLiteral("current");	// Motor3, Protection: largest line or pole current (A, RMS)
+		inline const QString kCurrent = QStringLiteral("current");	// Motor3, Protection: largest line or pole current (A, RMS); PowerSupply: output current (A)
 		inline const QString kThermal = QStringLiteral("thermal");	// Protection: heat, 0..1 of the trip level; also a cause
 		inline const QString kCause = QStringLiteral("cause");	// Protection: kThermal, kMagnetic, kResidual, kBlown, or empty
 		inline const QString kMagnetic = QStringLiteral("magnetic");

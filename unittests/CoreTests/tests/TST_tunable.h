@@ -504,6 +504,9 @@ private:
 		TEST_COMPARE(tunable("capacitor", Keys::kCapacitance), 1);
 		TEST_COMPARE(tunable("potentiometer", Keys::kResistance), 0);
 		TEST_COMPARE(tunable("multimeter", Keys::kMode), 1);	// T-178
+		for (const QString& key : { Keys::kRatedVoltage, Keys::kRatedCurrent, Keys::kEfficiency })	// T-179
+			TEST_COMPARE(tunable("psu", key), 1);
+		TEST_COMPARE(tunable("psu", Keys::kInputVoltage), 0);
 		int count = 0;
 		for (const auto& [id, definition] : library.definitions())
 		{
@@ -511,7 +514,7 @@ private:
 			for (const ParameterDecl& decl : definition.parameters)
 				count += decl.tunable ? 1 : 0;
 		}
-		TEST_COMPARE(count, 34);	// 11 and Ir of the 23 setting-range variants of the motor protection switch (I-040)
+		TEST_COMPARE(count, 37);	// 14 and Ir of the 23 setting-range variants of the motor protection switch (I-040)
 	}
 };
 

@@ -51,6 +51,7 @@ namespace CircuitSimulator
 			{ "c1cc93bc-a863-5e40-8b0c-f91219ff4e77", "G" },	// Mains 3/N/PE 400/230 V
 			{ "6dc0010d-51ae-5bce-aec9-c01012c95513", "" },		// Mains 1/N/PE 230 V
 			{ "4b09b051-b238-513a-9539-39ffd9d43662", "1" },	// DC supply
+			{ "f424358e-7153-521b-89e0-c2614b9daa92", "" },		// Power supply 230 V AC / 24 V DC (T-179)
 			{ "1be89187-d939-5169-a9ab-1d018ad736dc", "E" },	// Earth (PE)
 			{ "59b8945e-17c0-5504-be7e-dd1d3464339c", "T" },	// Transformer 1~
 			{ "64ef16b6-7f75-5bf7-b07d-1c78edd387d9", "" },		// Transformer 3~ (Yyn)

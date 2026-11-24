@@ -266,6 +266,30 @@ namespace CircuitSimulator
 			instrument.pins = { pin(QStringLiteral("+"), 0, -2), pin(QStringLiteral("-"), 0, 2) };
 			infos.push_back(instrument);
 
+			// Power supply (T-179): input L N PE, output L+ M; the output voltage, its current limit and the efficiency can
+			// be changed while running; it drives its device with `on` (DC OK).
+			BehaviourInfo supply{ Keys::kPowerSupply, texts(u"Power supply", u"Netzgerät"), {}, {}, {}, QStringLiteral("T"), Keys::kOn, true };
+			ParameterDecl outputVoltage = parameter(Keys::kRatedVoltage, 24.0, Exposure::Editable, texts(u"Output voltage", u"Ausgangsspannung"),
+													QStringLiteral("V"), 0.1);
+			ParameterDecl outputCurrent = parameter(Keys::kRatedCurrent, 5.0, Exposure::Editable, texts(u"Rated output current", u"Ausgangsnennstrom"),
+													QStringLiteral("A"), 0.01);
+			ParameterDecl efficiency = parameter(Keys::kEfficiency, 0.9, Exposure::Editable, texts(u"Efficiency", u"Wirkungsgrad"), QString(), 0.01, 1.0);
+			outputVoltage.tunable = true;
+			outputCurrent.tunable = true;
+			efficiency.tunable = true;
+			supply.parameters = {
+				parameter(Keys::kInputVoltage, 230.0, Exposure::ReadOnly, texts(u"Rated input voltage", u"Eingangsnennspannung"), QStringLiteral("V"), 0.1),
+				outputVoltage,
+				outputCurrent,
+				efficiency,
+				parameter(Keys::kPullInThreshold, 0.85, Exposure::ReadOnly,
+						  texts(u"Switch-on threshold (share of rated input voltage)", u"Einschaltschwelle (Anteil der Eingangsnennspannung)"), QString(), 0.0, 1.0),
+				parameter(Keys::kDropOutThreshold, 0.75, Exposure::ReadOnly,
+						  texts(u"Switch-off threshold (share of rated input voltage)", u"Ausschaltschwelle (Anteil der Eingangsnennspannung)"), QString(), 0.0, 1.0) };
+			supply.pins = { pin(QStringLiteral("L"), -2, -4), pin(QStringLiteral("N"), 0, -4), pin(QStringLiteral("PE"), 2, -4),
+							pin(QStringLiteral("L+"), -2, 4), pin(QStringLiteral("M"), 2, 4) };
+			infos.push_back(supply);
+
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
 			port.parameters = {
@@ -536,6 +560,8 @@ namespace CircuitSimulator
 			return PinRule{ { 2, 3 }, 0 };
 		if (behaviour == Keys::kInstrument)
 			return PinRule{ { 2, 3, 4 }, 0 };
+		if (behaviour == Keys::kPowerSupply)
+			return PinRule{ { 5 }, 0 };
 		if (behaviour == Keys::kTerminal)
 			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
 		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)

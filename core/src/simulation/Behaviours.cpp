@@ -382,6 +382,7 @@ namespace CircuitSimulator
 				{ Keys::kPassive, { {}, &createPassive } },
 				{ Keys::kInstrument, { { Keys::kValue, Keys::kUnit, Keys::kContinuity }, &createInstrument } },
 				{ Keys::kTerminal, { {}, &make<Terminal> } },
+				{ Keys::kPowerSupply, { { Keys::kOn, Keys::kCurrent, Keys::kLoadFactor }, &createPowerSupply } },
 				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).
 				{ Keys::kPort, { {}, nullptr } },
 				// A fan-out neither: compile merges its member pins with the bus net's member nodes (T-080).

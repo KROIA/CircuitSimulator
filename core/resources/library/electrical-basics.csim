@@ -28094,6 +28094,240 @@
         },
         {
             "actions": [
+            ],
+            "behaviour": "PowerSupply",
+            "category": "sources",
+            "categoryName": {
+                "de": "Quellen",
+                "en": "Sources"
+            },
+            "description": {
+                "de": "Schaltnetzteil (SN EN 60617 Umrichter: ~ und = in einem Kasten mit Diagonale): Eingang L, N, PE 230 V AC, Ausgang L+ und M 24 V DC (M ist geerdet wie bei der Gleichspannungsquelle), Ausgangsnennstrom 5 A, Wirkungsgrad 0,9. Der Ausgang schaltet bei 0,85 x der Eingangsnennspannung ein und unter 0,75 x aus. Über dem Nennstrom begrenzt er den Strom, und seine Spannung sinkt (Warnung). Der Eingang nimmt die Ausgangsleistung geteilt durch den Wirkungsgrad auf. Sein Betriebsmittel folgt \"DC OK\" (Signal on), so kann ein verknüpfter Kontakt es melden.",
+                "en": "Switch-mode power supply (SN EN 60617 converter: ~ and = in a box with a diagonal): input L, N, PE 230 V AC, output L+ and M 24 V DC (M is earthed like the DC supply), rated output current 5 A, efficiency 0.9. The output switches on at 0.85 x the rated input voltage and off below 0.75 x. Above the rated current it limits the current and its voltage drops (warning). The input draws the output power over the efficiency. Its device follows \"DC OK\" (signal on), so a linked contact can report it."
+            },
+            "drives": "on",
+            "id": "f424358e-7153-521b-89e0-c2614b9daa92",
+            "kind": "part",
+            "name": {
+                "de": "Netzgerät 230 V AC / 24 V DC",
+                "en": "Power supply 230 V AC / 24 V DC"
+            },
+            "nextId": 6,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": 230,
+                    "exposure": "readOnly",
+                    "key": "inputVoltage",
+                    "label": {
+                        "de": "Eingangsnennspannung",
+                        "en": "Rated input voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Ausgangsspannung",
+                        "en": "Output voltage"
+                    },
+                    "min": 0.1,
+                    "tunable": true,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "editable",
+                    "key": "ratedCurrent",
+                    "label": {
+                        "de": "Ausgangsnennstrom",
+                        "en": "Rated output current"
+                    },
+                    "min": 0.01,
+                    "tunable": true,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.9,
+                    "exposure": "editable",
+                    "key": "efficiency",
+                    "label": {
+                        "de": "Wirkungsgrad",
+                        "en": "Efficiency"
+                    },
+                    "max": 1,
+                    "min": 0.01,
+                    "tunable": true,
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.85,
+                    "exposure": "readOnly",
+                    "key": "pullInThreshold",
+                    "label": {
+                        "de": "Einschaltschwelle (Anteil der Eingangsnennspannung)",
+                        "en": "Switch-on threshold (share of rated input voltage)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.75,
+                    "exposure": "readOnly",
+                    "key": "dropOutThreshold",
+                    "label": {
+                        "de": "Ausschaltschwelle (Anteil der Eingangsnennspannung)",
+                        "en": "Switch-off threshold (share of rated input voltage)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L",
+                    "id": 1,
+                    "name": "L",
+                    "x": -2,
+                    "y": -4
+                },
+                {
+                    "designation": "N",
+                    "id": 2,
+                    "name": "N",
+                    "x": 0,
+                    "y": -4
+                },
+                {
+                    "designation": "PE",
+                    "id": 3,
+                    "name": "PE",
+                    "x": 2,
+                    "y": -4
+                },
+                {
+                    "designation": "L+",
+                    "id": 4,
+                    "name": "L+",
+                    "x": -2,
+                    "y": 4
+                },
+                {
+                    "designation": "M",
+                    "id": 5,
+                    "name": "M",
+                    "x": 2,
+                    "y": 4
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 8.4,
+                        "width": 5.4,
+                        "x": -2.7,
+                        "y": -4.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,-4 -2,-2.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,-4 0,-2.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,-4 2,-2.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-2,4 -2,2.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,4 2,2.5",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-2.5,-2.5 2.5,2.5",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-2.5,2.5 2.5,-2.5",
+                            "type": "line"
+                        },
+                        {
+                            "at": "-1.2,-1.1",
+                            "size": 1.2,
+                            "text": "~",
+                            "type": "text"
+                        },
+                        {
+                            "at": "1.2,1.1",
+                            "size": 1.2,
+                            "text": "=",
+                            "type": "text"
+                        },
+                        {
+                            "center": "1.6,-0.3",
+                            "fill": "fill",
+                            "radius": 0.3,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "3,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "3,0.5",
+                            "key": "rating",
+                            "size": 0.5,
+                            "text": "{ratedVoltage} V DC {ratedCurrent} A"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "T"
+        },
+        {
+            "actions": [
                 {
                     "default": [
                         {

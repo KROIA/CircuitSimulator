@@ -1193,6 +1193,10 @@
         <translation>Ohmmeter an einem Kreis unter Spannung: %1 V an seinen Anschlüssen. Widerstand und Durchgang werden nur im spannungsfreien Kreis gemessen.</translation>
     </message>
     <message>
+        <source>Power supply overload: the load would draw %1 A at a rated current of %2 A. The output limits the current to the rated current, so its voltage drops.</source>
+        <translation>Überlast am Netzgerät: Die Last würde %1 A bei einem Bemessungsstrom von %2 A ziehen. Der Ausgang begrenzt den Strom auf den Bemessungsstrom, deshalb sinkt seine Spannung.</translation>
+    </message>
+    <message>
         <source>Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.</source>
         <translation>Sicherung durchgebrannt (%1 A bei einem Bemessungsstrom von %2 A): zum Wiedereinschalten ersetzen.</translation>
     </message>

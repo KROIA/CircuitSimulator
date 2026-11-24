@@ -1193,6 +1193,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Power supply overload: the load would draw %1 A at a rated current of %2 A. The output limits the current to the rated current, so its voltage drops.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.</source>
         <translation type="unfinished"></translation>
     </message>

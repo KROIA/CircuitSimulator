@@ -190,7 +190,7 @@ private:
 			const bool rangeRow = name.rfind("Motor protection switch", 0) == 0;
 			TEST_ASSERT_M((form(panel).findChild<QComboBox*>(QStringLiteral("properties.settingRange")) != nullptr) == rangeRow, name);
 		}
-		TEST_COMPARE(parts, 89);	// 48 parts, the 18 contact variants of T-162 and T-164 (T-165, T-171: protective devices; T-175: passive; T-178: instruments) and the 23 setting-range variants (I-040)
+		TEST_COMPARE(parts, 90);	// 49 parts, the 18 contact variants of T-162 and T-164 (T-165, T-171: protective devices; T-175: passive; T-178: instruments; T-179: power supply) and the 23 setting-range variants (I-040)
 
 		const Definition* supply = partNamed(library, QStringLiteral("DC supply"));
 		const Definition* coil = partNamed(library, QStringLiteral("Contactor / relay coil"));
