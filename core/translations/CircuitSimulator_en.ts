@@ -959,6 +959,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Phasors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1076,6 +1080,10 @@
     </message>
     <message>
         <source>Recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measuring</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1951,6 +1959,29 @@
             <numerusform>%n page</numerusform>
             <numerusform>%n pages</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PhasorPanel</name>
+    <message>
+        <source>Start the simulation and select a part or a wire.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Phasors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SVG image (*.svg);;PNG image (*.png)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a part or a wire in the simulated circuit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 carries no AC voltage or current.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -5017,6 +5048,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Phasors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6068,6 +6107,14 @@
         <source>Export Scope</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Writes the phasor diagram of the selected part or wire as an image (SVG, PNG).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Phasors</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
@@ -6097,6 +6144,57 @@
     </message>
     <message>
         <source>DC 0 V (M)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PhasorRenderer</name>
+    <message>
+        <source>Net</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Net %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No AC values</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full scale: U %1, I %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full scale: U %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full scale: I %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Potential against the reference (0 V)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voltages against N</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voltages against the reference (0 V)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phasor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Magnitude</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

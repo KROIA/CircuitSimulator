@@ -95,3 +95,4 @@
 #include "tests/TST_settingRange.h"
 #include "tests/TST_measurements.h"
 #include "tests/TST_instruments.h"
+#include "tests/TST_phasors.h"

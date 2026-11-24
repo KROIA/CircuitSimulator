@@ -15,6 +15,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "ui/PhasorPanel.h"
 #include "ui/ScopePanel.h"
 // The helpers of the other suites (tests.h includes this file last): ExampleHelpers, M3/M4 helpers, latch slice,
 // label drag, devices UI, output UI, settings, symbol editor (pages), library (update) UI, component browser.
@@ -537,6 +538,7 @@ public:
 		ADD_TEST(TST_docScreenshots::simulationScope);
 		ADD_TEST(TST_docScreenshots::starDeltaProtection);
 		ADD_TEST(TST_docScreenshots::simulationTunable);
+		ADD_TEST(TST_docScreenshots::phasors);
 		ADD_TEST(TST_docScreenshots::docSheetFrame);
 		ADD_TEST(TST_docScreenshots::docContactMirror);
 		ADD_TEST(TST_docScreenshots::docSheetProperties);
@@ -955,6 +957,48 @@ private:
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
 		settle(10);
 		TEST_ASSERT(saveWindow(window, QStringLiteral("simulation-tunable")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// phasors.png (T-177): the documentation example's Power sheet (Fit Page) running in delta after F1, Q0 and S1;
+	// M1 selected, the Phasors panel on the right (tabbed with Properties) with M1's winding voltages against N and its
+	// line currents.
+	TEST_FUNCTION(phasors)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.phasor"), { { "visible", true } }).ok);
+		QApplication::processEvents();	// joins the Properties panel's place on its first show
+		QDockWidget* phasorDock = dock(window, QStringLiteral("phasor"));
+		TEST_ASSERT(phasorDock && phasorDock->isVisible());
+		if (phasorDock)
+			window.resizeDocks({ phasorDock }, { 460 }, Qt::Horizontal);
+		TEST_ASSERT(startSimulation(window));
+		ProjectSession& session = window.session();
+		for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+		{
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok);
+			TEST_ASSERT(advance(window, 0.01));
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true } }).ok);
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false } }).ok);
+		TEST_ASSERT(advance(window, 3.9));
+		const Id motor = anyTagged(window, QStringLiteral("M1"));
+		TEST_ASSERT(motor != 0);
+		session.setSelection({ motor });
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		settle(10);
+		window.phasorPanel().refresh();
+		TEST_ASSERT(window.phasorPanel().shownCount(Phasor::Kind::Current) > 0);
+		settle();
+		TEST_ASSERT(saveWindow(window, QStringLiteral("phasors")));
 		session.run(QStringLiteral("sim.stop"));
 	}
 

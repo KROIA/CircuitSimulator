@@ -959,6 +959,10 @@
         <translation>Oszilloskop</translation>
     </message>
     <message>
+        <source>Phasors</source>
+        <translation>Zeiger</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 fehlgeschlagen</translation>
     </message>
@@ -1077,6 +1081,10 @@
     <message>
         <source>Recording</source>
         <translation>Aufzeichnung</translation>
+    </message>
+    <message>
+        <source>Measuring</source>
+        <translation>Messen</translation>
     </message>
     <message>
         <source>Check</source>
@@ -1951,6 +1959,29 @@
             <numerusform>%n Seite</numerusform>
             <numerusform>%n Seiten</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PhasorPanel</name>
+    <message>
+        <source>Start the simulation and select a part or a wire.</source>
+        <translation>Simulation starten und ein Bauteil oder eine Leitung auswählen.</translation>
+    </message>
+    <message>
+        <source>Export Phasors</source>
+        <translation>Zeiger exportieren</translation>
+    </message>
+    <message>
+        <source>SVG image (*.svg);;PNG image (*.png)</source>
+        <translation>SVG-Bild (*.svg);;PNG-Bild (*.png)</translation>
+    </message>
+    <message>
+        <source>Select a part or a wire in the simulated circuit.</source>
+        <translation>Ein Bauteil oder eine Leitung in der simulierten Schaltung auswählen.</translation>
+    </message>
+    <message>
+        <source>%1 carries no AC voltage or current.</source>
+        <translation>%1 führt keine Wechselspannung und keinen Wechselstrom.</translation>
     </message>
 </context>
 <context>
@@ -5017,6 +5048,14 @@
         <translation>Zeigt oder verbirgt das Oszilloskop, das Zeitdiagramm ausgewählter Signale; ohne `visible` wird umgeschaltet.</translation>
     </message>
     <message>
+        <source>Phasors</source>
+        <translation>Zeiger</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt den Bereich Zeiger, das Zeigerdiagramm des ausgewählten Bauteils oder der ausgewählten Leitung; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
         <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
         <translation>Öffnet den Block einer Blockinstanz in einem eigenen Tab oder zeigt den Tab, der diesen Block bereits zeigt.</translation>
     </message>
@@ -6068,6 +6107,14 @@
         <source>Export Scope</source>
         <translation>Oszilloskop exportieren</translation>
     </message>
+    <message>
+        <source>Writes the phasor diagram of the selected part or wire as an image (SVG, PNG).</source>
+        <translation>Schreibt das Zeigerdiagramm des ausgewählten Bauteils oder der ausgewählten Leitung als Bild (SVG, PNG).</translation>
+    </message>
+    <message>
+        <source>Export Phasors</source>
+        <translation>Zeiger exportieren</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
@@ -6098,6 +6145,57 @@
     <message>
         <source>DC 0 V (M)</source>
         <translation>DC 0 V (M)</translation>
+    </message>
+</context>
+<context>
+    <name>PhasorRenderer</name>
+    <message>
+        <source>Net</source>
+        <translation>Netz</translation>
+    </message>
+    <message>
+        <source>Net %1</source>
+        <translation>Netz %1</translation>
+    </message>
+    <message>
+        <source>No AC values</source>
+        <translation>Keine Wechselgrößen</translation>
+    </message>
+    <message>
+        <source>Full scale: U %1, I %2</source>
+        <translation>Vollausschlag: U %1, I %2</translation>
+    </message>
+    <message>
+        <source>Full scale: U %1</source>
+        <translation>Vollausschlag: U %1</translation>
+    </message>
+    <message>
+        <source>Full scale: I %1</source>
+        <translation>Vollausschlag: I %1</translation>
+    </message>
+    <message>
+        <source>Potential against the reference (0 V)</source>
+        <translation>Potenzial gegen den Bezug (0 V)</translation>
+    </message>
+    <message>
+        <source>Voltages against N</source>
+        <translation>Spannungen gegen N</translation>
+    </message>
+    <message>
+        <source>Voltages against the reference (0 V)</source>
+        <translation>Spannungen gegen den Bezug (0 V)</translation>
+    </message>
+    <message>
+        <source>Phasor</source>
+        <translation>Zeiger</translation>
+    </message>
+    <message>
+        <source>Magnitude</source>
+        <translation>Betrag</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Winkel</translation>
     </message>
 </context>
 </TS>

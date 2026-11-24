@@ -19,6 +19,7 @@
 #include "ui/MouseNavigation.h"
 #include "ui/OutputTools.h"
 #include "ui/PagesPanel.h"
+#include "ui/PhasorPanel.h"
 #include "ui/ScopePanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
@@ -296,6 +297,33 @@ namespace CircuitSimulator
 			scopeDock->show();
 			scopeDock->raise();
 		});
+		// Phasors (T-177): the phasor diagram of the selected part or wire while simulating, a tab of the Properties
+		// panel's dock area; hidden at start. It joins the Properties panel on its first show (unless a saved layout
+		// placed it): a tab group holding only hidden docks would give the Properties panel a narrower first width.
+		QDockWidget* phasorDock = new QDockWidget(tr("Phasors"), this);
+		phasorDock->setObjectName(QStringLiteral("dock.phasor"));
+		m_phasor = new PhasorPanel(*m_hub, phasorDock);
+		phasorDock->setWidget(m_phasor);
+		addDockWidget(Qt::RightDockWidgetArea, phasorDock);
+		phasorDock->hide();
+		connect(phasorDock, &QDockWidget::visibilityChanged, this, [this, properties, phasorDock](bool visible) {
+			if (!visible || m_phasorPlaced)
+				return;
+			m_phasorPlaced = true;
+			QTimer::singleShot(0, this, [this, properties, phasorDock]() {	// not inside the dock layout's show
+				if (phasorDock->isFloating() || properties->isFloating() || dockWidgetArea(properties) != dockWidgetArea(phasorDock))
+					return;
+				const bool shown = !phasorDock->isHidden();
+				tabifyDockWidget(properties, phasorDock);
+				if (shown)
+				{
+					phasorDock->show();
+					phasorDock->raise();
+				}
+			});
+		});
+		m_panels.emplace(QStringLiteral("phasor"), phasorDock);
+		addPanelCommand("phasor", QT_TRANSLATE_NOOP("Commands", "Phasors"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles."));
 		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the component browser (T-074)
 		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
 		for (const auto& [name, dock] : m_panels)	// T-167: the title bars follow tabbing, floating, moves and shows
@@ -1009,7 +1037,7 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
 		addButtons(new RibbonButtonGroup(tr("Window"), view), { "view.split", "view.splitDown", "view.closeTab" });
 		addButtons(new RibbonButtonGroup(tr("Pages"), view), { "view.previousPage", "view.nextPage" });	// T-157
-		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages", "view.panel.scope" });
+		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages", "view.panel.scope", "view.panel.phasor" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
 		RibbonButtonGroup* run = new RibbonButtonGroup(tr("Run"), m_simulationTab);
@@ -1024,6 +1052,11 @@ namespace CircuitSimulator
 		if (QAction* action = m_hub->action(QStringLiteral("view.panel.scope")))
 			(new RibbonButton(action, scope))->setObjectName(QStringLiteral("ribbon.simulation.view.panel.scope"));
 		addButtons(scope, { "scope.clear", "scope.export" });
+		// T-177: the Phasors panel's switch (named apart from View > Panels) and its export.
+		RibbonButtonGroup* measuring = new RibbonButtonGroup(tr("Measuring"), m_simulationTab);
+		if (QAction* action = m_hub->action(QStringLiteral("view.panel.phasor")))
+			(new RibbonButton(action, measuring))->setObjectName(QStringLiteral("ribbon.simulation.view.panel.phasor"));
+		addButtons(measuring, { "phasor.export" });
 		addButtons(new RibbonButtonGroup(tr("Check"), m_simulationTab), { "erc.run" });
 		// The same overlay switches as in the View tab; the object names keep the tab apart.
 		RibbonButtonGroup* overlays = new RibbonButtonGroup(tr("Overlays"), m_simulationTab);
@@ -1083,6 +1116,7 @@ namespace CircuitSimulator
 					entry.second->setTheme(kind);
 			m_symbolEditors->setTheme(kind);
 			m_scope->setTheme(kind);
+			m_phasor->setTheme(kind);
 			if (!m_session->context().libraries.empty())
 				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
 			const QPalette colours = AppTheme::palette(kind);
@@ -1119,8 +1153,21 @@ namespace CircuitSimulator
 			restoreGeometry(settings.windowGeometry());
 		// A layout of an older version (before T-159 the Pages panel was split below the browser) does not restore;
 		// the default layout applies once and is saved with this version on close.
+		// A layout saved with the Phasors panel (T-177) places it; QDataStream writes the object name as UTF-16 BE.
+		const QString phasorName = QStringLiteral("dock.phasor");
+		QByteArray phasorKey;
+		for (const QChar c : phasorName)
+		{
+			phasorKey.append(char(c.unicode() >> 8));
+			phasorKey.append(char(c.unicode() & 0xff));
+		}
+		const bool hadPhasor = m_phasorPlaced;
+		m_phasorPlaced = m_phasorPlaced || settings.windowState().contains(phasorKey);
 		if (settings.windowState().isEmpty() || !restoreState(settings.windowState(), kLayoutVersion))
+		{
+			m_phasorPlaced = hadPhasor;
 			applyDefaultLayout();
+		}
 		m_library->setCollapsedSections(settings.componentBrowserCollapsed());
 		m_saveLayout = true;
 		scheduleDockTitleBars();	// T-167: the restored tab groups
@@ -1175,7 +1222,8 @@ namespace CircuitSimulator
 	std::vector<QWidget*> MainWindow::panes() const
 	{
 		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_panels.at(QStringLiteral("pages")), m_view,
-				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("messages")), m_panels.at(QStringLiteral("scope")) };
+				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("phasor")), m_panels.at(QStringLiteral("messages")),
+				 m_panels.at(QStringLiteral("scope")) };
 	}
 
 	QWidget* MainWindow::paneOf(const QWidget* widget) const

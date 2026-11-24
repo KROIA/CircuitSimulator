@@ -87,3 +87,4 @@
 #include "tests/TST_tunableUi.h"
 #include "tests/TST_powerUi.h"
 #include "tests/TST_instrumentText.h"
+#include "tests/TST_phasorUi.h"

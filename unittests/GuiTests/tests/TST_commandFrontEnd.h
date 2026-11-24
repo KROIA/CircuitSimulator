@@ -112,17 +112,17 @@ private:
 
 		const QStringList expected = { "file.new", "file.open", "file.openRecent", "file.save", "file.saveAs", "file.close", "file.print", "dialog.export", "dialog.exportReports", "file.exportPdf", "file.exportSvg", "file.exportPng", "file.openExample", "dialog.projectProperties", "dialog.projectSettings", "dialog.settings", "help.about",
 									   "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete", "edit.undo", "edit.redo", "tool.select", "tool.wire", "tool.bind", "edit.rotate", "edit.mirror", "view.find",
-									   "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut", "view.split", "view.splitDown", "view.closeTab", "view.previousPage", "view.nextPage", "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages", "view.panel.scope", "dialog.newPart", "block.new", "sheet.add", "bus.types",
+									   "view.fit", "view.fitPage", "view.zoomIn", "view.zoomOut", "view.split", "view.splitDown", "view.closeTab", "view.previousPage", "view.nextPage", "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages", "view.panel.scope", "view.panel.phasor", "dialog.newPart", "block.new", "sheet.add", "bus.types",
 									   "tool.netLabel", "tool.pageReference", "tool.potential", "tool.line", "tool.polyline", "tool.rect", "tool.circle", "tool.arc", "tool.text", "tool.image", "dialog.blockAppearance", "dialog.blockParameters", "block.lock",
 									   "symbol.select", "symbol.line", "symbol.polyline", "symbol.rect", "symbol.circle", "symbol.arc", "symbol.text", "symbol.textField", "symbol.pin",
 									   "symbol.toFront", "symbol.toBack", "symbol.forward", "symbol.backward", "symbol.group", "symbol.ungroup", "symbol.fitBounds",
-									   "view.toggleFlow", "view.toggleLegend", "view.theme.system", "view.theme.light", "view.theme.dark", "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "dialog.runUntil", "sim.pauseWhen", "sim.saveRecording", "scope.clear", "scope.export", "erc.run",
+									   "view.toggleFlow", "view.toggleLegend", "view.theme.system", "view.theme.light", "view.theme.dark", "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "dialog.runUntil", "sim.pauseWhen", "sim.saveRecording", "scope.clear", "scope.export", "phasor.export", "erc.run",
 									   "library.open", "library.export", "library.update", "dialog.renumber" };
 		for (const QString& id : expected)
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id) != nullptr, "ribbon button " + id.toStdString());
 
 		// The overlay switches are in the Simulation tab too, named "ribbon.simulation.<id>".
-		const QStringList simulation = { "view.toggleFlow", "view.toggleLegend", "view.panel.scope" };
+		const QStringList simulation = { "view.toggleFlow", "view.toggleLegend", "view.panel.scope", "view.panel.phasor" };
 		for (const QString& id : simulation)
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.simulation.") + id) != nullptr, "simulation ribbon button " + id.toStdString());
 
