@@ -17,6 +17,7 @@
 #include "model/Quantity.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Compile.h"
+#include "simulation/Measurements.h"
 #include "simulation/SimulationRunner.h"
 #include "ui/Translations.h"
 #include <QAction>
@@ -42,6 +43,7 @@
 #include <QStyle>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace CircuitSimulator
@@ -403,6 +405,8 @@ namespace CircuitSimulator
 		QPointer<QLabel> voltage;
 		QPointer<QLabel> timer;
 		QPointer<QLabel> warning;
+		// The Power group (T-176): P, Q, S and cos phi of a part that takes or delivers power; null when not shown.
+		std::array<QPointer<QLabel>, 4> power;
 	};
 
 	PropertiesPanel::PropertiesPanel(ProjectSession& session, QWidget* parent)
@@ -2150,6 +2154,35 @@ namespace CircuitSimulator
 			const QString terminal = block.terminal(project, { instance.id(), pin.id() });
 			addEntry(ref, QStringLiteral("properties.live.pin.") + pin.name, tr("U %1").arg(terminal.isEmpty() ? pin.name : terminal), true);
 		}
+
+		// T-176: the Power group of a part that can take or deliver power (not a contact, terminal, earth, protective
+		// device or selector, which are ideal connections). Each row is a signal source for the Scope panel (`M1.p`).
+		const bool connection = behaviour == Keys::kContact || behaviour == Keys::kTerminal || behaviour == Keys::kEarth
+								|| behaviour == Keys::kProtection || behaviour == Keys::kSelector;
+		if (!connection && m_live->component >= 0 && !frame->model->components[std::size_t(m_live->component)].pins.empty())
+		{
+			form->addRow(sectionLabel(tr("Power"), parent));
+			const std::pair<const QString*, QString> rows[] = { { &MeasureNames::kP, tr("Active power P") },
+																 { &MeasureNames::kQ, tr("Reactive power Q") },
+																 { &MeasureNames::kS, tr("Apparent power S") },
+																 { &MeasureNames::kPf, tr("Power factor cos φ") } };
+			for (std::size_t k = 0; k < m_live->power.size(); ++k)
+			{
+				QLabel* value = new QLabel(parent);
+				value->setObjectName(QStringLiteral("properties.live.power.") + *rows[k].first);
+				form->addRow(rows[k].second, value);
+				m_live->power[k] = value;
+				SignalRef ref;
+				ref.kind = SignalRef::Kind::Measure;
+				ref.path = m_live->path;
+				ref.instance = instance.id();
+				ref.name = *rows[k].first;
+				const QString notation = signalToText(project, m_session.context().simulationRoot, ref);
+				ScopePanel::makeSignalSource(value, m_session, notation);
+				if (QWidget* rowLabel = form->labelForField(value))
+					ScopePanel::makeSignalSource(rowLabel, m_session, notation);
+			}
+		}
 	}
 
 	void PropertiesPanel::updateLive()
@@ -2269,6 +2302,16 @@ namespace CircuitSimulator
 			const QString presetText = quantityText(total, QString());
 			setText(live.timer, flag(Keys::kOutput) ? tr("%1 / %2 s · output ON").arg(elapsed, presetText)
 													: tr("%1 / %2 s · output off").arg(elapsed, presetText));
+		}
+		if (live.power[0] && live.component >= 0 && m_frame->electrical)
+		{
+			// T-176: consumer sign (a source reads negative P); cos phi "–" while the part takes no power.
+			const std::optional<PartPower> power = partPower(model, *m_frame->electrical, live.component);
+			const PartPower shown = power.value_or(PartPower());
+			setText(live.power[0], measurementText(shown.p, QStringLiteral("W"), locale));
+			setText(live.power[1], measurementText(shown.q, QStringLiteral("var"), locale));
+			setText(live.power[2], measurementText(shown.s, QStringLiteral("VA"), locale));
+			setText(live.power[3], shown.s >= 1e-6 ? measurementText(shown.pf, QString(), locale) : QString(QChar(0x2013)));
 		}
 		if (live.warning)
 		{

@@ -1872,6 +1872,14 @@
         <translation>Strom in den Anschluss: %1</translation>
     </message>
     <message>
+        <source>Power: P %1, Q %2, S %3, cos φ %4</source>
+        <translation>Leistung: P %1, Q %2, S %3, cos φ %4</translation>
+    </message>
+    <message>
+        <source>Power: P %1</source>
+        <translation>Leistung: P %1</translation>
+    </message>
+    <message>
         <source>Add to Scope</source>
         <translation>Zum Oszilloskop hinzufügen</translation>
     </message>
@@ -2855,6 +2863,26 @@
     <message>
         <source>U %1</source>
         <translation>U %1</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Leistung</translation>
+    </message>
+    <message>
+        <source>Active power P</source>
+        <translation>Wirkleistung P</translation>
+    </message>
+    <message>
+        <source>Reactive power Q</source>
+        <translation>Blindleistung Q</translation>
+    </message>
+    <message>
+        <source>Apparent power S</source>
+        <translation>Scheinleistung S</translation>
+    </message>
+    <message>
+        <source>Power factor cos φ</source>
+        <translation>Leistungsfaktor cos φ</translation>
     </message>
     <message>
         <source>closed</source>
@@ -4687,6 +4715,14 @@
     <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
         <translation>ID des Projekts, das ältere Format, aus dem es geöffnet wurde (0 = aktuell), Eigenschaften und Einstellungen.</translation>
+    </message>
+    <message>
+        <source>P, Q, S and cos φ of a part, or of every part that takes or delivers power with the total of the sources; a source reads negative.</source>
+        <translation>P, Q, S und cos φ eines Teils oder aller Teile, die Leistung aufnehmen oder abgeben, mit der Summe der Quellen; eine Quelle liest negativ.</translation>
+    </message>
+    <message>
+        <source>Power Table</source>
+        <translation>Leistungstabelle</translation>
     </message>
     <message>
         <source>Project Properties</source>

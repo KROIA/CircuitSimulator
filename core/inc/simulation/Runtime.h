@@ -115,13 +115,15 @@ namespace CircuitSimulator
 		// RuntimeModel::signalTable entry from the start of the run, then one per added trace (Simulation::addTrace).
 		// A point at time t holds the value the frame at t shows.
 		std::vector<Trace> traces;
-		std::vector<SignalRef> addedTraces;		// the potentials and pin currents of the added traces, in order
+		std::vector<SignalRef> addedTraces;		// the potentials, pin currents and measurements of the added traces, in order
 
-		// The trace of `ref`: its signal-table entry, or an added potential or pin current; nullptr when not recorded.
+		// The trace of `ref`: its signal-table entry, or an added potential, pin current or measurement; nullptr when not
+		// recorded.
 		const Trace* trace(const SignalRef& ref) const;
 
 		// Value of a signal; a potential or a pin current reads as a number (volt, ampere): the signed DC value
-		// without an AC part, otherwise the RMS of both. nullopt when the reference names nothing in the model.
+		// without an AC part, otherwise the RMS of both. A measurement (`M1.p`, T-176) reads as Measurements.h computes
+		// it from the solution. nullopt when the reference names nothing in the model.
 		std::optional<SignalValue> value(const SignalRef& ref) const;
 		// The same by notation (03 section 6), e.g. "H1.on", "Q1.13.i".
 		std::optional<SignalValue> value(const Project& project, const QUuid& root, const QString& notation) const;
@@ -174,7 +176,7 @@ namespace CircuitSimulator
 		// Solves of the electrical engine so far.
 		int solveCount() const;
 
-		// Records a potential or a pin current (SignalRef::Kind Potential or Current) from now on, starting with its value
+		// Records a potential, a pin current or a measurement (SignalRef::sampled()) from now on, starting with its value
 		// now; publishes a frame that has it. A signal-table entry is recorded anyway: true and nothing changes. False
 		// when `ref` names nothing in the model.
 		bool addTrace(const SignalRef& ref);

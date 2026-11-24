@@ -73,7 +73,7 @@ namespace CircuitSimulator
 
 		bool traced(const SignalRef& ref)
 		{
-			return ref.kind == SignalRef::Kind::Potential || ref.kind == SignalRef::Kind::Current;
+			return ref.sampled();
 		}
 
 		// A saved lane (Project::scope, T-174) and the reference it stands for: the same ids.
@@ -343,8 +343,9 @@ namespace CircuitSimulator
 		for (const Lane& lane : m_lanes)
 		{
 			// By the project's root, also while a block runs standalone (the lane's ref is then relative to that block).
+			// A measurement lane (`M1.p`, T-176) has no saved kind yet (ScopeTrace): it is not saved.
 			const SignalLookup lookup = signalFromText(project, project.root, lane.notation);
-			if (lookup.ok())
+			if (lookup.ok() && lookup.ref.kind != SignalRef::Kind::Measure)
 				scope.traces.push_back(traceOf(lookup.ref));
 		}
 		scope.window = m_window;

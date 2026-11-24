@@ -85,3 +85,4 @@
 #include "tests/TST_scopeUi.h"
 #include "tests/TST_m5DoneWhen.h"
 #include "tests/TST_tunableUi.h"
+#include "tests/TST_powerUi.h"

@@ -518,6 +518,17 @@ namespace CircuitSimulator
 			lines.append(tr("Current into the pin: %1").arg(quantityText(*probe.current, QStringLiteral("A"))));
 		for (const auto& [name, value] : probe.values)
 			lines.append(name + QStringLiteral(": ") + valueText(value));
+		// T-176: the power of a part that takes or delivers some; P, Q, S and cos phi when it carries AC.
+		if (probe.power && probe.power->s >= 1e-6)
+		{
+			const PartPower& power = *probe.power;
+			if (power.ac)
+				lines.append(tr("Power: P %1, Q %2, S %3, cos φ %4")
+								 .arg(measurementText(power.p, QStringLiteral("W")), measurementText(power.q, QStringLiteral("var")),
+									  measurementText(power.s, QStringLiteral("VA")), measurementText(power.pf, QString())));
+			else
+				lines.append(tr("Power: P %1").arg(measurementText(power.p, QStringLiteral("W"))));
+		}
 		return lines.join(QLatin1Char('\n'));
 	}
 

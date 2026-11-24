@@ -2,6 +2,7 @@
 // @brief Signal notation: text to ids and back (03-simulation-engine, section 6).
 #include "simulation/SignalNotation.h"
 #include "simulation/Compile.h"
+#include "simulation/Measurements.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
 
@@ -36,6 +37,22 @@ namespace CircuitSimulator
 				if (same(action.key, name))
 					return action.key;
 			return {};
+		}
+
+		// The measurement quantity `name` names for `instance` (T-176), lower-case: p, q, s, pf and i need a part with pins,
+		// u a part with exactly two; `afterTerminal` (`K1.A1.p`) takes p, q, s and pf only (`.u` and `.i` there are the
+		// terminal's potential and current). Empty when it names none.
+		QString measureName(const Project& project, const Instance& instance, const QString& name, bool afterTerminal)
+		{
+			const QString quantity = measurementName(name);
+			const Definition* part = project.definition(instance.definition);
+			if (quantity.isEmpty() || !part || part->kind() != Definition::Kind::Part)
+				return {};
+			const std::size_t pins = pinsOf(project, *part).size();
+			const bool pinQuantity = quantity == MeasureNames::kU || quantity == MeasureNames::kI;
+			if (pins == 0 || (afterTerminal && pinQuantity) || (quantity == MeasureNames::kU && pins != 2))
+				return {};
+			return quantity;
 		}
 
 		// `#17` -> 17; 0 when the rest is not a number.
@@ -182,11 +199,19 @@ namespace CircuitSimulator
 				result.ref.pin = pins.front().pin;
 				return result;
 			}
-			const QString signal = signalName(project, *scope->instance(pins.front().instance), names[2]);
-			if (signal.isEmpty())
+			const Instance& holder = *scope->instance(pins.front().instance);
+			const QString signal = signalName(project, holder, names[2]);
+			if (!signal.isEmpty())
+			{
+				result.ref.kind = SignalRef::Kind::Signal;
+				result.ref.name = signal;
+				return result;
+			}
+			const QString quantity = measureName(project, holder, names[2], true);
+			if (quantity.isEmpty())
 				return fail(names[2], {});
-			result.ref.kind = SignalRef::Kind::Signal;
-			result.ref.name = signal;
+			result.ref.kind = SignalRef::Kind::Measure;
+			result.ref.name = quantity;
 			return result;
 		}
 		if (names.size() == 3)
@@ -226,6 +251,26 @@ namespace CircuitSimulator
 				owners = drivers;
 				signal = signalName(project, *scope->instance(drivers.front()), name);
 			}
+		}
+		if (owners.empty())
+		{
+			// 4. Measurement quantity (T-176, D-060 Q8) of the one part of the device with pins.
+			QString quantity;
+			for (const Instance* part : parts)
+			{
+				const QString measured = measureName(project, *part, name, false);
+				if (!measured.isEmpty())
+				{
+					owners.push_back(part->id());
+					quantity = measured;
+				}
+			}
+			if (owners.size() != 1)
+				return fail(name, owners);
+			result.ref.kind = SignalRef::Kind::Measure;
+			result.ref.instance = owners.front();
+			result.ref.name = quantity;
+			return result;
 		}
 		if (owners.size() != 1)
 			return fail(name, owners);
@@ -268,7 +313,7 @@ namespace CircuitSimulator
 			owners << QLatin1Char('#') + QString::number(part->id());
 			for (const QString& owner : owners)
 			{
-				if (ref.kind == SignalRef::Kind::Signal)
+				if (ref.kind == SignalRef::Kind::Signal || ref.kind == SignalRef::Kind::Measure)
 				{
 					candidates << owner + QLatin1Char('.') + ref.name;
 					const QString terminal = firstTerminal(project, *scope, *part);

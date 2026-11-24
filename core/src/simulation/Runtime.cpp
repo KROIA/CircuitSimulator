@@ -1,6 +1,7 @@
 // @file Runtime.cpp
 // @brief Simulation step (03 section 4), stimuli, electrical engine (section 3), runtime diagnostics (section 7), frames.
 #include "simulation/Behaviour.h"
+#include "simulation/Measurements.h"
 #include <Eigen/SparseCholesky>
 #include <Eigen/SparseCore>
 #include <algorithm>
@@ -145,6 +146,8 @@ namespace CircuitSimulator
 		// The reading of an added trace in the current solution (as Frame::value).
 		double addedValue(const AddedTrace& trace) const
 		{
+			if (trace.ref.kind == SignalRef::Kind::Measure)
+				return measurement(*model, *solution, trace.component, trace.ref.name).value_or(0.0);
 			NetworkSolver::Value value;
 			if (trace.ref.kind == SignalRef::Kind::Potential)
 			{
@@ -910,6 +913,11 @@ namespace CircuitSimulator
 	{
 		if (!model)
 			return std::nullopt;
+		if (ref.kind == SignalRef::Kind::Measure)
+		{
+			const std::optional<double> measured = measurement(*this, ref);
+			return measured ? std::optional<SignalValue>(SignalValue(*measured)) : std::nullopt;
+		}
 		if (ref.kind == SignalRef::Kind::Potential || ref.kind == SignalRef::Kind::Current)
 		{
 			InstancePath path = ref.path;
@@ -944,7 +952,7 @@ namespace CircuitSimulator
 		if (!model)
 			return nullptr;
 		const std::size_t signalCount = model->signalTable.size();
-		if (ref.kind == SignalRef::Kind::Potential || ref.kind == SignalRef::Kind::Current)
+		if (ref.sampled())
 		{
 			const auto found = std::find(addedTraces.begin(), addedTraces.end(), ref);
 			const std::size_t index = signalCount + std::size_t(found - addedTraces.begin());
@@ -1100,7 +1108,7 @@ namespace CircuitSimulator
 	bool Simulation::addTrace(const SignalRef& ref)
 	{
 		SimulationState& s = *m_state;
-		if (ref.kind != SignalRef::Kind::Potential && ref.kind != SignalRef::Kind::Current)
+		if (!ref.sampled())
 			return s.model->signal(ref) >= 0;
 		if (std::any_of(s.added.begin(), s.added.end(), [&ref](const SimulationState::AddedTrace& trace) { return trace.ref == ref; }))
 			return true;
@@ -1109,11 +1117,23 @@ namespace CircuitSimulator
 		const int component = s.model->component(path);
 		if (component < 0)
 			return false;
-		const std::vector<Id>& pins = s.model->components[std::size_t(component)].pins;
-		const auto pin = std::find(pins.begin(), pins.end(), ref.pin);
-		if (pin == pins.end())
-			return false;
-		s.added.push_back({ ref, component, std::size_t(pin - pins.begin()) });
+		std::size_t index = 0;
+		if (ref.kind == SignalRef::Kind::Measure)
+		{
+			// T-176: a measurement quantity that applies to the part (u needs two pins).
+			const std::size_t pinCount = s.model->components[std::size_t(component)].pins.size();
+			if (measurementName(ref.name).isEmpty() || pinCount == 0 || (measurementName(ref.name) == MeasureNames::kU && pinCount != 2))
+				return false;
+		}
+		else
+		{
+			const std::vector<Id>& pins = s.model->components[std::size_t(component)].pins;
+			const auto pin = std::find(pins.begin(), pins.end(), ref.pin);
+			if (pin == pins.end())
+				return false;
+			index = std::size_t(pin - pins.begin());
+		}
+		s.added.push_back({ ref, component, index });
 		s.recorder.record(s.recorder.addTrace(), s.now(), SignalValue(s.addedValue(s.added.back())));
 		publish();
 		return true;

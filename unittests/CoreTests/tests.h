@@ -93,3 +93,4 @@
 #include "tests/TST_tunable.h"
 #include "tests/TST_impedance.h"
 #include "tests/TST_settingRange.h"
+#include "tests/TST_measurements.h"

@@ -78,6 +78,9 @@ namespace CircuitSimulator
 				if (ref.kind == SignalRef::Kind::Signal && ref.instance == hit && ref.path == blockPath)
 					result.values.emplace_back(ref.name, frame.signalValues[k]);
 			}
+			InstancePath path = blockPath;
+			path.push_back(hit);
+			result.power = partPower(frame, path);
 			return result;
 		}
 		if (!block.wire(hit))

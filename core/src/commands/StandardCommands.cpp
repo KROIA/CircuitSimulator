@@ -26,6 +26,7 @@
 #include "model/Binding.h"
 #include "model/Keys.h"
 #include "simulation/Compile.h"
+#include "simulation/Measurements.h"
 #include "simulation/ParameterCheck.h"
 #include "simulation/SignalNotation.h"
 #include <QJsonArray>
@@ -1593,6 +1594,60 @@ namespace CircuitSimulator
 								 return success(toVariant(*value));
 							 const SignalLookup lookup = signalFromText(context.project, context.simulationRoot, notation);
 							 return lookup.ok() ? failure(QStringLiteral("query.noValue"), { notation }) : failure(lookup.diagnostics);
+						 });
+
+			// T-176 (D-060 Q8): the power table, consumer sign (a source reads negative P).
+			registry.add({ QStringLiteral("query.power"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "P, Q, S and cos φ of a part, or of every part that takes or delivers power with the total of the sources; a source reads negative.")),
+						   { { QStringLiteral("instance"), Type::Text, false, QStringLiteral("notation of a part, e.g. M1, A1/M1 or #17; default every part") } },
+						   CommandFlag::SimulationMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Power Table")), {}, {} },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const std::shared_ptr<const Frame> frame = context.runner->frame();
+							 const auto powerMap = [](const PartPower& power) {
+								 return QVariantMap{ { QStringLiteral("p"), power.p }, { QStringLiteral("q"), power.q }, { QStringLiteral("s"), power.s },
+													 { QStringLiteral("pf"), power.pf } };
+							 };
+							 // One row: the part's notation, p, q, s, pf, i, and u for a two-pin part.
+							 const auto row = [&](SignalRef ref, int component) {
+								 ref.kind = SignalRef::Kind::Measure;
+								 ref.name = MeasureNames::kP;
+								 QString name = signalToText(context.project, context.simulationRoot, ref);
+								 name.chop(MeasureNames::kP.size() + 1);
+								 QVariantMap map = powerMap(partPower(*frame->model, *frame->electrical, component).value_or(PartPower()));
+								 map.insert(QStringLiteral("part"), name);
+								 map.insert(QStringLiteral("i"), measurement(*frame->model, *frame->electrical, component, MeasureNames::kI).value_or(0.0));
+								 if (const std::optional<double> u = measurement(*frame->model, *frame->electrical, component, MeasureNames::kU))
+									 map.insert(QStringLiteral("u"), *u);
+								 return map;
+							 };
+							 if (!frame->model || !frame->electrical)
+								 return failure(QStringLiteral("query.noValue"), { QStringLiteral("power") });
+							 if (args.contains(QStringLiteral("instance")))
+							 {
+								 const QString instance = args.value(QStringLiteral("instance")).toString().trimmed();
+								 const SignalLookup lookup = signalFromText(context.project, context.simulationRoot, instance + QLatin1Char('.') + MeasureNames::kP);
+								 if (!lookup.ok())
+									 return failure(lookup.diagnostics);
+								 InstancePath path = lookup.ref.path;
+								 path.push_back(lookup.ref.instance);
+								 const int component = frame->model->component(path);
+								 if (lookup.ref.kind != SignalRef::Kind::Measure || component < 0)
+									 return failure(QStringLiteral("query.noValue"), { instance });
+								 return success(row(lookup.ref, component));
+							 }
+							 QVariantList parts;
+							 for (std::size_t c = 0; c < frame->model->components.size(); ++c)
+							 {
+								 const std::optional<PartPower> power = partPower(*frame->model, *frame->electrical, int(c));
+								 if (!power || power->s < 1e-6)
+									 continue;
+								 const InstancePath& path = frame->model->components[c].path;
+								 SignalRef ref;
+								 ref.path.assign(path.begin(), path.end() - 1);
+								 ref.instance = path.back();
+								 parts.append(row(ref, int(c)));
+							 }
+							 return success(QVariantMap{ { QStringLiteral("parts"), parts }, { QStringLiteral("sources"), powerMap(sourceTotal(*frame)) } });
 						 });
 		}
 	}

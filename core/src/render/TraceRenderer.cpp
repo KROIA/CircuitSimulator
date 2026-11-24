@@ -1,6 +1,7 @@
 // @file TraceRenderer.cpp
 // @brief TraceRenderer: the timing diagram (lanes, time axis, cursors) and its SVG, PNG and CSV exports (T-173).
 #include "render/TraceRenderer.h"
+#include "simulation/Measurements.h"
 #include "simulation/Runtime.h"
 #include <QBuffer>
 #include <QFileInfo>
@@ -570,7 +571,10 @@ namespace CircuitSimulator
 	{
 		TimingLane lane;
 		lane.name = name;
-		lane.unit = ref.kind == SignalRef::Kind::Potential ? QStringLiteral("V") : ref.kind == SignalRef::Kind::Current ? QStringLiteral("A") : QString();
+		lane.unit = ref.kind == SignalRef::Kind::Potential ? QStringLiteral("V")
+					: ref.kind == SignalRef::Kind::Current	 ? QStringLiteral("A")
+					: ref.kind == SignalRef::Kind::Measure	 ? measurementUnit(ref.name)
+															 : QString();
 		if (const Trace* trace = frame.trace(ref))
 			lane.trace = *trace;
 		return lane;
