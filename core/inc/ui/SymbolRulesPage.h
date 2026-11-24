@@ -92,6 +92,8 @@ namespace CircuitSimulator
 	//                           and state.<row>.value (a combo for visible and colours, else text: number or "x; y");
 	//                           addState appends one, removeState drops the current (else the last) row
 	//   signal, base, factor    a proportional or rate rule (base: proportional only)
+	//   format                  a value text's format (target text, T-178; proportional only: choosing the target makes
+	//                           the rule proportional with signal "value" when the behaviour has it, base 0, factor 1)
 	//   duration, leave, easing the rule's transition (leave at its minimum: as entering)
 	//   preview                 the SymbolAnimationPreview; signal.<name> sets a signal: a check box, or a spin box for a
 	//                           signal a proportional or rate rule or a number comparison reads; restart starts over
@@ -165,6 +167,7 @@ namespace CircuitSimulator
 		QComboBox* m_signal = nullptr;
 		QLineEdit* m_base = nullptr;
 		QLineEdit* m_factor = nullptr;
+		QLineEdit* m_format = nullptr;
 		QDoubleSpinBox* m_duration = nullptr;
 		QDoubleSpinBox* m_leave = nullptr;
 		QComboBox* m_easing = nullptr;

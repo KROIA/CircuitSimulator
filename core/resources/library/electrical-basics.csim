@@ -3233,6 +3233,340 @@
         },
         {
             "actions": [
+            ],
+            "behaviour": "Instrument",
+            "category": "measuring",
+            "categoryName": {
+                "de": "Messgeräte",
+                "en": "Measuring instruments"
+            },
+            "description": {
+                "de": "Multimeter: COM, V/Ω und A. Die Messart lässt sich während der Simulation umschalten: V Gleich- und Wechselspannung zwischen V/Ω und COM (10 MΩ), A von A nach COM (eine ideale Verbindung, nur in dieser Messart), Widerstand und Durchgang zwischen V/Ω und COM mit einer Prüfspannung von 3 V hinter 1 kΩ. Widerstand und Durchgang werden nur im spannungsfreien Kreis gemessen: liegt Spannung an, zeigt es einen Strich und eine Meldung. Durchgang lässt den Punkt unter 50 Ω leuchten; über 40 MΩ zeigt es OL.",
+                "en": "Multimeter: COM, V/Ω and A. The measuring mode can be switched while the simulation runs: V DC and V AC between V/Ω and COM (10 MΩ), A from A to COM (an ideal connection, only in this mode), resistance and continuity between V/Ω and COM with a test voltage of 3 V behind 1 kΩ. Resistance and continuity are measured only with the circuit de-energized: with voltage present it shows a dash and a message. Continuity lights the dot below 50 Ω; above 40 MΩ it reads OL."
+            },
+            "drives": "",
+            "id": "30336352-4a77-5c17-a913-b0b2915d0a02",
+            "kind": "part",
+            "name": {
+                "de": "Multimeter",
+                "en": "Multimeter"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "multimeter",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "V Gleichspannung",
+                                "en": "V DC"
+                            },
+                            "value": 0
+                        },
+                        {
+                            "label": {
+                                "de": "V Wechselspannung",
+                                "en": "V AC"
+                            },
+                            "value": 1
+                        },
+                        {
+                            "label": {
+                                "de": "A",
+                                "en": "A"
+                            },
+                            "value": 2
+                        },
+                        {
+                            "label": {
+                                "de": "Widerstand Ω",
+                                "en": "Resistance Ω"
+                            },
+                            "value": 3
+                        },
+                        {
+                            "label": {
+                                "de": "Durchgang",
+                                "en": "Continuity"
+                            },
+                            "value": 4
+                        }
+                    ],
+                    "default": 0,
+                    "exposure": "editable",
+                    "key": "mode",
+                    "label": {
+                        "de": "Messart",
+                        "en": "Measuring mode"
+                    },
+                    "max": 4,
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "COM",
+                    "id": 1,
+                    "name": "COM",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "V/Ω",
+                    "id": 2,
+                    "name": "V/Ω",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "A",
+                    "id": 3,
+                    "name": "A",
+                    "x": -2,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 3.4,
+                        "x": -2.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-2,0 -1.2,0",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,-0.15",
+                            "bold": true,
+                            "size": 0.5,
+                            "text": "V A Ω",
+                            "type": "text"
+                        },
+                        {
+                            "center": "0,0.6",
+                            "radius": 0.18,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "ink",
+                                            "when": {
+                                                "signal": "continuity"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "0.3,-1.65",
+                            "size": 0.4,
+                            "text": "V/Ω",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "0.3,1.65",
+                            "size": 0.4,
+                            "text": "COM",
+                            "type": "text"
+                        },
+                        {
+                            "at": "-1.65,-0.45",
+                            "size": 0.4,
+                            "text": "A",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "-0.35,-1.6",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value} {unit}",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.5,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Instrument",
+            "category": "measuring",
+            "categoryName": {
+                "de": "Messgeräte",
+                "en": "Measuring instruments"
+            },
+            "description": {
+                "de": "Spannungsmesser (SN EN 60617): + nach -, parallel angeschlossen. Er hat einen Eingangswiderstand von 10 MΩ und zeigt die Spannung während der Simulation am Symbol: Gleichspannung mit Vorzeichen, Wechselspannung als Effektivwert.",
+                "en": "Voltmeter (SN EN 60617): + to -, connected in parallel. It has an input resistance of 10 MΩ and shows the voltage on the symbol while the simulation runs: the DC value with its sign, an AC voltage as its RMS value."
+            },
+            "drives": "",
+            "id": "33b01959-ba3a-540c-a9b5-80f13ce0aed9",
+            "kind": "part",
+            "name": {
+                "de": "Spannungsmesser",
+                "en": "Voltmeter"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "voltmeter",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "+",
+                    "id": 1,
+                    "name": "+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "-",
+                    "id": 2,
+                    "name": "-",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.8,
+                        "x": -1.4,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,0",
+                            "bold": true,
+                            "size": 1,
+                            "text": "V",
+                            "type": "text"
+                        },
+                        {
+                            "at": "-0.45,-1.65",
+                            "size": 0.45,
+                            "text": "+",
+                            "type": "text"
+                        },
+                        {
+                            "at": "-0.45,1.65",
+                            "size": 0.45,
+                            "text": "−",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "-1.5,0",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value} V",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.5,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
                 {
                     "default": [
                         {
@@ -8856,6 +9190,129 @@
                 }
             },
             "tagLetter": "B"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Instrument",
+            "category": "measuring",
+            "categoryName": {
+                "de": "Messgeräte",
+                "en": "Measuring instruments"
+            },
+            "description": {
+                "de": "Strommesser (SN EN 60617): + nach -, in Reihe angeschlossen. Er ist eine ideale Verbindung ohne Widerstand und zeigt den Strom von + nach - während der Simulation am Symbol: Gleichstrom mit Vorzeichen, Wechselstrom als Effektivwert.",
+                "en": "Ammeter (SN EN 60617): + to -, connected in series. It is an ideal connection without resistance and shows the current from + to - on the symbol while the simulation runs: the DC value with its sign, an AC current as its RMS value."
+            },
+            "drives": "",
+            "id": "75885b43-7c2e-5de9-8c1a-b42fdb998a84",
+            "kind": "part",
+            "name": {
+                "de": "Strommesser",
+                "en": "Ammeter"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ammeter",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "+",
+                    "id": 1,
+                    "name": "+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "-",
+                    "id": 2,
+                    "name": "-",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.8,
+                        "x": -1.4,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,0",
+                            "bold": true,
+                            "size": 1,
+                            "text": "A",
+                            "type": "text"
+                        },
+                        {
+                            "at": "-0.45,-1.65",
+                            "size": 0.45,
+                            "text": "+",
+                            "type": "text"
+                        },
+                        {
+                            "at": "-0.45,1.65",
+                            "size": 0.45,
+                            "text": "−",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "-1.5,0",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value} A",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.5,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
         },
         {
             "actions": [
@@ -26502,6 +26959,151 @@
                 }
             },
             "tagLetter": "F"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Instrument",
+            "category": "measuring",
+            "categoryName": {
+                "de": "Messgeräte",
+                "en": "Measuring instruments"
+            },
+            "description": {
+                "de": "Einphasiger Leistungsmesser (SN EN 60617): der Strompfad I+ nach I- in Reihe (eine ideale Verbindung), der Spannungspfad U+ nach U- parallel (10 MΩ). Er zeigt die Wirkleistung P während der Simulation am Symbol.",
+                "en": "Single-phase wattmeter (SN EN 60617): the current path I+ to I- in series (an ideal connection), the voltage path U+ to U- in parallel (10 MΩ). It shows the active power P on the symbol while the simulation runs."
+            },
+            "drives": "",
+            "id": "ef90b1da-375f-5c10-8fcf-45a2b5781162",
+            "kind": "part",
+            "name": {
+                "de": "Leistungsmesser 1~",
+                "en": "Wattmeter 1~"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "wattmeter",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "I+",
+                    "id": 1,
+                    "name": "I+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "I-",
+                    "id": 2,
+                    "name": "I-",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "U+",
+                    "id": 3,
+                    "name": "U+",
+                    "x": -2,
+                    "y": -1
+                },
+                {
+                    "designation": "U-",
+                    "id": 4,
+                    "name": "U-",
+                    "x": -2,
+                    "y": 1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 3.4,
+                        "x": -2.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,0",
+                            "bold": true,
+                            "size": 1,
+                            "text": "W",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-2,-1 -1.4,-1 -0.96,-0.72",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "-2,1 -1.4,1 -0.96,0.72",
+                            "type": "polyline"
+                        },
+                        {
+                            "at": "0.45,-1.65",
+                            "size": 0.45,
+                            "text": "+",
+                            "type": "text"
+                        },
+                        {
+                            "at": "-1.65,-1.35",
+                            "size": 0.45,
+                            "text": "+",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "-0.35,1.65",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value} W",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.5,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
         },
         {
             "actions": [

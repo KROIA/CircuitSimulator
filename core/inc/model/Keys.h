@@ -24,6 +24,7 @@ namespace CircuitSimulator
 		inline const QString kPort = QStringLiteral("Port");	// block port (01 rule 5): its instances are the block's pins
 		inline const QString kFanOut = QStringLiteral("FanOut");	// generated per bus type (T-079): bus pin and member pins
 		inline const QString kPassive = QStringLiteral("Passive");	// resistor, inductor, capacitor, potentiometer, rheostat (T-175)
+		inline const QString kInstrument = QStringLiteral("Instrument");	// voltmeter, ammeter, wattmeter, multimeter (T-178)
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -82,6 +83,12 @@ namespace CircuitSimulator
 		inline const QString kResistance = QStringLiteral("resistance");
 		inline const QString kInductance = QStringLiteral("inductance");
 		inline const QString kCapacitance = QStringLiteral("capacitance");
+		// Instrument (T-178): kind kVoltmeter, kAmmeter, kWattmeter or kMultimeter; a multimeter's kMode is a number
+		// (0 V DC, 1 V AC, 2 A, 3 ohm, 4 continuity), tunable.
+		inline const QString kVoltmeter = QStringLiteral("voltmeter");
+		inline const QString kAmmeter = QStringLiteral("ammeter");
+		inline const QString kWattmeter = QStringLiteral("wattmeter");
+		inline const QString kMultimeter = QStringLiteral("multimeter");
 		// Port: the pin's name, direction (kIn, kOut, kBidir), domain (kElectrical, ...) and bus type (empty = none).
 		inline const QString kName = QStringLiteral("name");
 		inline const QString kDirection = QStringLiteral("direction");
@@ -122,6 +129,9 @@ namespace CircuitSimulator
 		inline const QString kCause = QStringLiteral("cause");	// Protection: kThermal, kMagnetic, kResidual, kBlown, or empty
 		inline const QString kMagnetic = QStringLiteral("magnetic");
 		inline const QString kResidual = QStringLiteral("residual");	// Protection: residual current (A, RMS; kRcd); also a cause
+		inline const QString kValue = QStringLiteral("value");	// Instrument: the reading (a number; "OL" over range, "" none)
+		inline const QString kUnit = QStringLiteral("unit");	// Instrument: the reading's unit (V, A, W, ohm sign)
+		inline const QString kContinuity = QStringLiteral("continuity");	// Instrument kMultimeter: below 50 ohm in mode continuity
 		inline const QString kBlown = QStringLiteral("blown");	// Protection: blown fuse links, bit k for pole k + 1 (kFuse); also a cause
 
 		// The one device command for now (02 section 5).

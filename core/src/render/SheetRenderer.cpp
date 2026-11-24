@@ -22,6 +22,7 @@
 #include <QPaintEngine>
 #include <QPainter>
 #include <QPolygonF>
+#include <QRegularExpression>
 #include <QSvgGenerator>
 #include <algorithm>
 #include <atomic>
@@ -674,6 +675,25 @@ namespace CircuitSimulator
 				&& std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Glow; });
 		}
 
+		// The widest text a text shape shows, for its reach: its own text, and for a value text (T-178) each format with
+		// every placeholder as a wide reading ("-888.88 M") or the no-value dash.
+		QString widestText(const SymbolShape& shape)
+		{
+			QString widest = shape.text;
+			for (const SymbolRule& rule : shape.rules)
+			{
+				if (rule.kind != SymbolRule::Kind::Proportional || rule.target != SymbolRule::Target::Text)
+					continue;
+				static const QRegularExpression placeholder(QStringLiteral("\\{[^}]*\\}"));
+				QString sample = rule.format;
+				sample.replace(placeholder, QStringLiteral("-888.88 M"));
+				for (const QString& candidate : { sample, noValueText() })
+					if (candidate.size() > widest.size())
+						widest = candidate;
+			}
+			return widest;
+		}
+
 		// `glow` false: without the glow of a lit circle (the caller adds it as a disc).
 		Reach shapeReach(const SymbolShape& shape, int turns, bool mirrored, bool glow = true)
 		{
@@ -701,7 +721,7 @@ namespace CircuitSimulator
 				}
 				const double size = shape.size > 0 ? shape.size : kShapeTextSize;
 				const double grow = kPixel;
-				const QRectF box = uprightTextBox(QPointF(), shape.text, anchor, size, shape.bold ? QFont::Bold : QFont::Normal, angle)
+				const QRectF box = uprightTextBox(QPointF(), widestText(shape), anchor, size, shape.bold ? QFont::Bold : QFont::Normal, angle)
 									   .adjusted(-grow, -grow, grow, grow);
 				reach.box = orientationOf(turns, mirrored).inverted().mapRect(box).translated(shape.position);
 				reach.textExtent = std::hypot(box.width(), box.height());

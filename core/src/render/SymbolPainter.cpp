@@ -332,6 +332,7 @@ namespace CircuitSimulator
 					QPointF scale(1, 1);
 					double dashOffset = 0.0;
 					double glow = 0.0;
+					const AnimatedValue* text = nullptr;	// a value text (T-178)
 					std::optional<QColor> stroke;
 					std::optional<QColor> fill;
 					const bool group = shape.type == SymbolShape::Type::Group;
@@ -365,6 +366,9 @@ namespace CircuitSimulator
 							break;
 						case SymbolRule::Target::Glow:
 							glow = std::clamp(numberOf(value->value, 0.0), 0.0, 1.0);
+							break;
+						case SymbolRule::Target::Text:
+							text = value;
 							break;
 						case SymbolRule::Target::Stroke:
 						case SymbolRule::Target::Fill:
@@ -413,7 +417,7 @@ namespace CircuitSimulator
 						if (shape.type == SymbolShape::Type::Text)
 						{
 							if (m_context.texts)
-								drawText(shape, mapped, strokeColour);
+								drawText(shape, mapped, strokeColour, text);
 						}
 						else if (shape.type == SymbolShape::Type::Image)
 							drawImage(shape, mapped);
@@ -492,10 +496,12 @@ namespace CircuitSimulator
 					m_painter.drawPath(path);
 				}
 
-				// Upright: a level text stays level; an angled one turns with the part but never reads upside down.
-				void drawText(const SymbolShape& shape, const QTransform& transform, const QColor& colour)
+				// Upright: a level text stays level; an angled one turns with the part but never reads upside down. A value
+				// text (T-178) shows its rule's text, or the no-value dash without one (shownText()).
+				void drawText(const SymbolShape& shape, const QTransform& transform, const QColor& colour, const AnimatedValue* value)
 				{
-					if (!colour.isValid() || shape.text.isEmpty())
+					const QString text = shape.rules.empty() ? shape.text : shownText(shape, value);
+					if (!colour.isValid() || text.isEmpty())
 						return;
 					const QTransform toSheet = m_painter.worldTransform() * m_context.base.inverted();
 					const QPointF at = toSheet.map(transform.map(shape.position));
@@ -506,7 +512,7 @@ namespace CircuitSimulator
 						angle = uprightAngle((m_context.mirrored ? -shape.angle : shape.angle) + 90.0 * m_context.quarterTurns);
 						anchor = shape.anchor;
 					}
-					drawUprightText(m_painter, *m_context.fonts, m_context.base, at, shape.text, anchor,
+					drawUprightText(m_painter, *m_context.fonts, m_context.base, at, text, anchor,
 									shape.size > 0 ? shape.size : kShapeTextSize, shape.bold ? QFont::Bold : QFont::Normal, colour, angle);
 				}
 

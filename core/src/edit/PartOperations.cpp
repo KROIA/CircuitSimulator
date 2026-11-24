@@ -244,6 +244,28 @@ namespace CircuitSimulator
 			passive.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2) };
 			infos.push_back(passive);
 
+			// Voltmeter, ammeter, wattmeter, multimeter (T-178): + and - (a wattmeter I+ I- U+ U-, a multimeter COM V/ohm A);
+			// a multimeter's mode (a number) can be switched while running.
+			BehaviourInfo instrument{ Keys::kInstrument, texts(u"Measuring instrument", u"Messger\u00e4t"), {}, {}, {}, QStringLiteral("P"), QString(), true };
+			const auto modeChoice = [](double value, const LocalizedText& label) {
+				ParameterChoice made;
+				made.value = value;
+				made.label = label;
+				return made;
+			};
+			ParameterDecl mode = parameter(Keys::kMode, 0.0, Exposure::Editable, texts(u"Measuring mode", u"Messart"), QString(), 0.0, 4.0,
+										   { modeChoice(0, texts(u"V DC", u"V Gleichspannung")), modeChoice(1, texts(u"V AC", u"V Wechselspannung")),
+											 modeChoice(2, texts(u"A", u"A")), modeChoice(3, texts(u"Resistance \u03a9", u"Widerstand \u03a9")),
+											 modeChoice(4, texts(u"Continuity", u"Durchgang")) });
+			mode.tunable = true;
+			instrument.parameters = {
+				parameter(Keys::kKind, Keys::kVoltmeter, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kVoltmeter, texts(u"Voltmeter", u"Spannungsmesser")), choice(Keys::kAmmeter, texts(u"Ammeter", u"Strommesser")),
+							choice(Keys::kWattmeter, texts(u"Wattmeter", u"Leistungsmesser")), choice(Keys::kMultimeter, texts(u"Multimeter", u"Multimeter")) }),
+				mode };
+			instrument.pins = { pin(QStringLiteral("+"), 0, -2), pin(QStringLiteral("-"), 0, 2) };
+			infos.push_back(instrument);
+
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
 			port.parameters = {
@@ -512,6 +534,8 @@ namespace CircuitSimulator
 			return PinRule{ { 4 }, 0 };
 		if (behaviour == Keys::kPassive)
 			return PinRule{ { 2, 3 }, 0 };
+		if (behaviour == Keys::kInstrument)
+			return PinRule{ { 2, 3, 4 }, 0 };
 		if (behaviour == Keys::kTerminal)
 			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
 		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)

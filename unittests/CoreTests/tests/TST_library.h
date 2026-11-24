@@ -410,9 +410,9 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(85));	// 44 parts, 18 contact variants (T-162, T-164, T-165, T-171, T-175) and 23 setting-range variants (I-040)
+		TEST_COMPARE(library.definitions().size(), std::size_t(89));	// 48 parts, 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178) and 23 setting-range variants (I-040)
 		const QStringList behaviours = { Keys::kSource, Keys::kEarth, Keys::kTransformer, Keys::kContact, Keys::kCoil, Keys::kLoad, Keys::kMotor3, Keys::kPort,
-									 Keys::kSelector, Keys::kTerminal, Keys::kProtection, Keys::kPassive };
+									 Keys::kSelector, Keys::kTerminal, Keys::kProtection, Keys::kPassive, Keys::kInstrument };
 		for (const auto& entry : library.definitions())
 		{
 			const Definition& part = entry.second;
@@ -526,6 +526,10 @@ private:
 			{ "capacitor", "C" },
 			{ "potentiometer", "R" },
 			{ "rheostat", "R" },
+			{ "voltmeter", "P" },	// T-178: measuring instruments are P in 81346-2
+			{ "ammeter", "P" },
+			{ "wattmeter", "P" },
+			{ "multimeter", "P" },
 			{ "port_in", "" },		// block ports have no device
 			{ "port_out", "" },
 			{ "port_bidir", "" },
@@ -623,7 +627,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(85));	// 44 parts, 18 contact variants (T-162, T-164, T-165, T-171, T-175) and 23 setting-range variants (I-040)
+		TEST_COMPARE(library.definitions().size(), std::size_t(89));	// 48 parts, 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178) and 23 setting-range variants (I-040)
 		std::string problems;
 		std::size_t rules = 0;
 		for (const auto& [id, part] : library.definitions())

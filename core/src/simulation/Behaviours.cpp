@@ -380,6 +380,7 @@ namespace CircuitSimulator
 				{ Keys::kProtection, { { Keys::kClosed, Keys::kTripped, Keys::kCause, Keys::kThermal, Keys::kCurrent, Keys::kResidual, Keys::kBlown }, &createProtection } },
 				{ Keys::kSelector, { { Keys::kPosition }, &make<Selector> } },
 				{ Keys::kPassive, { {}, &createPassive } },
+				{ Keys::kInstrument, { { Keys::kValue, Keys::kUnit, Keys::kContinuity }, &createInstrument } },
 				{ Keys::kTerminal, { {}, &make<Terminal> } },
 				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).
 				{ Keys::kPort, { {}, nullptr } },

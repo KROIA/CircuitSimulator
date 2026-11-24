@@ -49,6 +49,7 @@ namespace CircuitSimulator
 			{ "compile.recursiveDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The block %1 contains itself.") },
 			{ "runtime.overvoltage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Overvoltage: %1 V at a rating of %2 V.") },
 			{ "runtime.motorOverload", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Motor overload: %1 A at a rated current of %2 A.") },
+			{ "runtime.ohmmeterLive", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Ohmmeter on a live circuit: %1 V on its terminals. Resistance and continuity are measured only with the circuit de-energized.") },	// T-178
 			{ "runtime.fuseBlown", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.") },
 			{ "runtime.shortCircuit", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Short circuit: %1 A over the limit of %2 A; the source tripped.") },
 			{ "runtime.singular", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The circuit has no unique solution.") },

@@ -537,7 +537,7 @@ private:
 				tab = tab->parentWidget();
 			TEST_ASSERT(tab && tab->objectName() == QLatin1String("ribbon.tab.insert"));
 		}
-		TEST_COMPARE(partCount, std::size_t(44));	// with the protective devices of T-165 and T-171 and the passive parts of T-175
+		TEST_COMPARE(partCount, std::size_t(48));	// with the protective devices of T-165 and T-171, the passive parts of T-175 and the instruments of T-178
 		TEST_ASSERT(!partAction(window, kLamp)->isEnabled());	// nothing open
 
 		// The part shortcuts of D-039 Q5 (with the web app's D), unique and not taken by any command.

@@ -1181,6 +1181,10 @@
         <translation>Motorüberlast: %1 A bei einem Bemessungsstrom von %2 A.</translation>
     </message>
     <message>
+        <source>Ohmmeter on a live circuit: %1 V on its terminals. Resistance and continuity are measured only with the circuit de-energized.</source>
+        <translation>Ohmmeter an einem Kreis unter Spannung: %1 V an seinen Anschlüssen. Widerstand und Durchgang werden nur im spannungsfreien Kreis gemessen.</translation>
+    </message>
+    <message>
         <source>Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.</source>
         <translation>Sicherung durchgebrannt (%1 A bei einem Bemessungsstrom von %2 A): zum Wiedereinschalten ersetzen.</translation>
     </message>
@@ -1997,6 +2001,10 @@
     <message>
         <source>Passive components</source>
         <translation>Passive Bauelemente</translation>
+    </message>
+    <message>
+        <source>Measuring instruments</source>
+        <translation>Messgeräte</translation>
     </message>
     <message>
         <source>Blocks</source>
@@ -4182,6 +4190,10 @@
         <translation>Leuchten</translation>
     </message>
     <message>
+        <source>Value text</source>
+        <translation>Werttext</translation>
+    </message>
+    <message>
         <source>Dash offset</source>
         <translation>Strichversatz</translation>
     </message>
@@ -4302,12 +4314,20 @@
         <translation>Zustand entfernen</translation>
     </message>
     <message>
+        <source>The text of the text shape: {value} is base + factor * signal with 3 significant digits ({value:4}: 4), with an SI prefix before the unit after it (&quot;{value} V&quot; reads 12.3 mV); {name} is the signal name. Without a value it shows a dash.</source>
+        <translation>Der Text der Textform: {value} ist Basis + Faktor * Signal mit 3 gültigen Stellen ({value:4}: 4), mit einem SI-Vorsatz vor der Einheit danach (&quot;{value} V&quot; zeigt 12.3 mV); {name} ist das Signal dieses Namens. Ohne Wert zeigt er einen Strich.</translation>
+    </message>
+    <message>
         <source>Base</source>
         <translation>Basis</translation>
     </message>
     <message>
         <source>Factor</source>
         <translation>Faktor</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
     </message>
     <message>
         <source>As entering</source>

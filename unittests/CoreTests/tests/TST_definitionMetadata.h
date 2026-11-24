@@ -150,7 +150,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(85));	// 44 parts, 18 contact variants (T-162, T-164, T-165, T-171, T-175) and 23 setting-range variants (I-040)
+		TEST_COMPARE(library.definitions().size(), std::size_t(89));	// 48 parts, 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178) and 23 setting-range variants (I-040)
 		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
 		const std::map<QString, std::vector<const char*>> categories = {
 			{ "sources", { "grid3", "grid1", "supply", "earth" } },
@@ -166,6 +166,7 @@ private:
 							  "mps3_0.9_1.25", "mps3_1.1_1.6", "mps3_1.4_2", "mps3_2.2_3.2", "mps3_2.8_4", "mps3_3.5_5", "mps3_4.5_6.3", "mps3_5.5_8",
 							  "mps3_7_10", "mps3_9_12.5", "mps3_11_16", "mps3_14_20", "mps3_17_22", "mps3_20_25" } },	// I-040: setting-range variants
 			{ "passive", { "resistor", "inductor", "capacitor", "potentiometer", "rheostat" } },
+			{ "measuring", { "voltmeter", "ammeter", "wattmeter", "multimeter" } },	// T-178
 			{ "blocks", { "port_in", "port_out", "port_bidir" } },
 		};
 		std::string problems;
@@ -204,7 +205,7 @@ private:
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
 			}
 		}
-		TEST_COMPARE(parts, std::size_t(85));
+		TEST_COMPARE(parts, std::size_t(89));
 		// The category names of T-161 (D-058).
 		TEST_COMPARE(localized(library.definition(stableId("pb_no"))->categoryName, "en"), QString("Switches and pushbuttons"));
 		TEST_COMPARE(localized(library.definition(stableId("coil"))->categoryName, "de"), QString("Schütze und Relais"));

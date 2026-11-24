@@ -1181,6 +1181,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Ohmmeter on a live circuit: %1 V on its terminals. Resistance and continuity are measured only with the circuit de-energized.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1996,6 +2000,10 @@
     </message>
     <message>
         <source>Passive components</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measuring instruments</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4182,6 +4190,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Value text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Dash offset</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4302,11 +4314,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The text of the text shape: {value} is base + factor * signal with 3 significant digits ({value:4}: 4), with an SI prefix before the unit after it (&quot;{value} V&quot; reads 12.3 mV); {name} is the signal name. Without a value it shows a dash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Base</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Factor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Format</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

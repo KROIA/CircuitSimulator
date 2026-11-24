@@ -145,7 +145,8 @@ namespace CircuitSimulator
 			{ "rotation", SymbolRule::Target::Rotation },
 			{ "scale", SymbolRule::Target::Scale },
 			{ "dashOffset", SymbolRule::Target::DashOffset },
-			{ "glow", SymbolRule::Target::Glow } };
+			{ "glow", SymbolRule::Target::Glow },
+			{ "text", SymbolRule::Target::Text } };
 		const std::pair<const char*, SymbolCondition::Test> kTests[] = {
 			{ "on", SymbolCondition::Test::On },
 			{ "off", SymbolCondition::Test::Off },
@@ -695,7 +696,22 @@ namespace CircuitSimulator
 			}
 			rule.kind = *kind;
 			rule.target = *target;
-			if (rule.kind == SymbolRule::Kind::State)
+			// A value text (T-178) is proportional only; another kind on it is kept raw, as an older reader keeps the
+			// whole rule.
+			if (rule.target == SymbolRule::Target::Text && rule.kind != SymbolRule::Kind::Proportional)
+			{
+				rule.kind = SymbolRule::Kind::Unknown;
+				rule.raw = node.object();
+				return rule;
+			}
+			if (rule.target == SymbolRule::Target::Text)
+			{
+				rule.signal = node["signal"].string();
+				rule.base = node["base"].present() ? node["base"].number() : 0.0;
+				rule.factor = node["factor"].present() ? node["factor"].number() : 1.0;
+				rule.format = node["format"].present() ? node["format"].string() : QStringLiteral("{value}");
+			}
+			else if (rule.kind == SymbolRule::Kind::State)
 			{
 				const Node states = node["states"];
 				for (qsizetype k = 0; k < states.size(); ++k)
@@ -1424,6 +1440,8 @@ namespace CircuitSimulator
 				if (rule.kind == SymbolRule::Kind::Proportional)
 					object["base"] = writeSymbolValue(rule.base);
 				object["factor"] = writeSymbolValue(rule.factor);
+				if (rule.target == SymbolRule::Target::Text)
+					object["format"] = rule.format;
 			}
 			if (rule.transition)
 				object["transition"] = writeTransition(*rule.transition);

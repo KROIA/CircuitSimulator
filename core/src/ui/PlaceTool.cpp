@@ -80,6 +80,10 @@ namespace CircuitSimulator
 			{ "c65c16a0-5434-5414-ad34-c205f1a3924c", "" },		// Capacitor
 			{ "ff866c99-ebce-58c1-9f17-30ce6c85e26b", "" },		// Potentiometer
 			{ "7722c994-1c8c-54fd-be56-d6195d620371", "" },		// Rheostat
+			{ "33b01959-ba3a-540c-a9b5-80f13ce0aed9", "" },		// Voltmeter (T-178)
+			{ "75885b43-7c2e-5de9-8c1a-b42fdb998a84", "" },		// Ammeter
+			{ "ef90b1da-375f-5c10-8fcf-45a2b5781162", "" },		// Wattmeter 1~
+			{ "30336352-4a77-5c17-a913-b0b2915d0a02", "" },		// Multimeter
 		};
 		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
 		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
@@ -98,6 +102,7 @@ namespace CircuitSimulator
 			{ "terminals", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Terminals and sockets"), "Klemmen und Steckdosen" },
 			{ "protection", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Protection"), "Schutzgeräte" },	// T-165
 			{ "passive", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Passive components"), "Passive Bauelemente" },	// T-175
+			{ "measuring", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Measuring instruments"), "Messgeräte" },	// T-178
 			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
 		};
 

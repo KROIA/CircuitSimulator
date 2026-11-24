@@ -20,6 +20,11 @@ namespace CircuitSimulator
 			double duration = 0.0;	// of the running transition; 0 = none running
 			SymbolTransition::Easing easing = SymbolTransition::Easing::Linear;
 			AnimatedValue shown;
+			// Value texts (T-178): the format the names were taken from, the other placeholders' signal names and the
+			// signal values the text was made from (the rule's signal first), so an unchanged frame formats nothing.
+			QString format;
+			std::vector<QString> names;
+			std::vector<std::optional<SignalValue>> inputs;
 		};
 
 		struct Entry
@@ -100,12 +105,130 @@ namespace CircuitSimulator
 				return QPointF(0, 0);
 			case SymbolRule::Target::Scale:
 				return QPointF(1, 1);
+			case SymbolRule::Target::Text:
+				return shape.text;
 			case SymbolRule::Target::Rotation:
 			case SymbolRule::Target::DashOffset:
 			case SymbolRule::Target::Glow:
 				break;
 			}
 			return 0.0;
+		}
+
+		void snap(Slot& slot, const SymbolValue& target);
+
+		const QString kValuePlaceholder = QStringLiteral("value");
+
+		// "{value}" or "{value:N}": the significant digits (3 by default, 1 to 9); 0 for any other placeholder.
+		int valueDigits(QStringView name)
+		{
+			if (name == kValuePlaceholder)
+				return 3;
+			if (!name.startsWith(kValuePlaceholder + QLatin1Char(':')))
+				return 0;
+			bool ok = false;
+			const int digits = name.mid(kValuePlaceholder.size() + 1).toInt(&ok);
+			return ok && digits >= 1 && digits <= 9 ? digits : 3;
+		}
+
+		// The names of the placeholders of `format` other than the value's.
+		std::vector<QString> otherPlaceholders(const QString& format)
+		{
+			std::vector<QString> names;
+			qsizetype i = 0;
+			while (true)
+			{
+				const qsizetype open = format.indexOf(QLatin1Char('{'), i);
+				const qsizetype close = open < 0 ? -1 : format.indexOf(QLatin1Char('}'), open + 1);
+				if (close < 0)
+					break;
+				const QString name = format.mid(open + 1, close - open - 1);
+				if (valueDigits(name) == 0 && std::find(names.begin(), names.end(), name) == names.end())
+					names.push_back(name);
+				i = close + 1;
+			}
+			return names;
+		}
+
+		QString signalText(const std::optional<SignalValue>& value)
+		{
+			if (!value)
+				return QString();
+			if (const bool* flag = std::get_if<bool>(&*value))
+				return *flag ? QStringLiteral("true") : QStringLiteral("false");
+			if (const double* number = std::get_if<double>(&*value))
+				return QString::number(*number, 'g', 6);
+			return std::get<QString>(*value);
+		}
+
+		// `value` with `digits` significant digits (zeros kept) and its SI prefix in `prefix`: 24 -> "24.0", 0.0123 ->
+		// "12.3" and "m", 999.96 -> "1.00" and "k".
+		QString significantText(double value, int digits, QString& prefix)
+		{
+			static const char16_t* const prefixes[] = { u"n", u"\u00b5", u"m", u"", u"k", u"M", u"G" };	// 1e-9 ... 1e9
+			const double magnitude = std::abs(value);
+			if (magnitude < 1e-9)
+				return QString::number(0.0, 'f', digits - 1);
+			int exponent = std::clamp(int(std::floor(std::log10(magnitude) / 3)) * 3, -9, 9);
+			QString text;
+			for (int pass = 0; pass < 2; ++pass)
+			{
+				const double mantissa = value / std::pow(10.0, exponent);
+				const int whole = std::max(1, int(std::floor(std::log10(std::abs(mantissa)))) + 1);
+				const int decimals = std::max(0, digits - whole);
+				text = QString::number(mantissa, 'f', decimals);
+				const double rounded = std::abs(text.toDouble());
+				if (rounded >= 1000 && exponent < 9 && pass == 0)
+				{
+					exponent += 3;	// rounded up to the next prefix
+					continue;
+				}
+				if (decimals > 0 && rounded >= std::pow(10.0, whole))	// 9.996 -> "10.0", not "10.00"
+					text = QString::number(mantissa, 'f', decimals - 1);
+				break;
+			}
+			prefix = QString::fromUtf16(prefixes[(exponent + 9) / 3]);
+			return text;
+		}
+
+		// A value-text rule (T-178): formatted again only when a signal it reads changed.
+		void evaluateText(Slot& slot, const SymbolRule& rule, const AnimationState::Signals& signalOf)
+		{
+			bool changed = !slot.started;
+			if (changed || slot.format != rule.format)
+			{
+				slot.format = rule.format;
+				slot.names = otherPlaceholders(rule.format);
+				slot.inputs.assign(slot.names.size() + 1, std::nullopt);
+				changed = true;
+			}
+			const auto read = [&](std::size_t index, const QString& name)
+			{
+				std::optional<SignalValue> value = signalOf ? signalOf(name) : std::nullopt;
+				if (!(value == slot.inputs[index]))
+				{
+					slot.inputs[index] = std::move(value);
+					changed = true;
+				}
+			};
+			read(0, rule.signal);
+			for (std::size_t k = 0; k < slot.names.size(); ++k)
+				read(k + 1, slot.names[k]);
+			if (!changed)
+				return;
+			std::optional<SignalValue> value = slot.inputs[0];
+			if (value && !std::holds_alternative<QString>(*value))
+			{
+				const double* base = std::get_if<double>(&rule.base);
+				const double* factor = std::get_if<double>(&rule.factor);
+				value = (base ? *base : 0.0) + (factor ? *factor : 1.0) * toNumber(value);
+			}
+			const AnimationState::Signals other = [&slot](const QString& name) -> std::optional<SignalValue>
+			{
+				const auto found = std::find(slot.names.begin(), slot.names.end(), name);
+				return found == slot.names.end() ? std::nullopt : slot.inputs[std::size_t(found - slot.names.begin()) + 1];
+			};
+			snap(slot, valueRuleText(rule.format, value, other));
 		}
 
 		// a + b * s for numbers and points (a number b moves both coordinates of a point a); else a.
@@ -234,6 +357,11 @@ namespace CircuitSimulator
 			}
 			case SymbolRule::Kind::Proportional:
 			{
+				if (rule.target == SymbolRule::Target::Text)
+				{
+					evaluateText(slot, rule, signalOf);
+					break;
+				}
 				const SymbolValue target = addScaled(rule.base, rule.factor, toNumber(signalOf ? signalOf(rule.signal) : std::nullopt));
 				if (!slot.started)
 					snap(slot, target);
@@ -356,6 +484,99 @@ namespace CircuitSimulator
 		if (it == m_data->entries.end() || rule >= it->second.rules.size() || !it->second.rules[rule].started)
 			return nullptr;
 		return &it->second.rules[rule].shown;
+	}
+
+	QString noValueText()
+	{
+		return QString(QChar(0x2014));
+	}
+
+	QString valueRuleText(const QString& format, const std::optional<SignalValue>& value, const AnimationState::Signals& other)
+	{
+		std::optional<double> number;
+		if (value)
+		{
+			if (const QString* text = std::get_if<QString>(&*value))
+			{
+				if (!text->isEmpty())
+					return *text;
+			}
+			else if (const double* d = std::get_if<double>(&*value))
+			{
+				if (std::isfinite(*d))
+					number = *d;
+			}
+			else
+				number = std::get<bool>(*value) ? 1.0 : 0.0;
+		}
+		if (!number)
+			return noValueText();
+
+		// The other placeholders first, so a unit from a signal follows the value as a written one does.
+		QString filled;
+		qsizetype i = 0;
+		while (i < format.size())
+		{
+			const qsizetype open = format.indexOf(QLatin1Char('{'), i);
+			const qsizetype close = open < 0 ? -1 : format.indexOf(QLatin1Char('}'), open + 1);
+			if (close < 0)
+			{
+				filled += QStringView(format).mid(i);
+				break;
+			}
+			const QStringView name = QStringView(format).mid(open + 1, close - open - 1);
+			filled += QStringView(format).mid(i, open - i);
+			if (valueDigits(name) > 0)
+				filled += QStringView(format).mid(open, close - open + 1);
+			else if (other)
+				filled += signalText(other(name.toString()));
+			i = close + 1;
+		}
+
+		// The value; its SI prefix joins a unit after one space, else follows the number.
+		QString out;
+		i = 0;
+		while (i < filled.size())
+		{
+			const qsizetype open = filled.indexOf(QLatin1Char('{'), i);
+			const qsizetype close = open < 0 ? -1 : filled.indexOf(QLatin1Char('}'), open + 1);
+			if (close < 0)
+			{
+				out += QStringView(filled).mid(i);
+				break;
+			}
+			out += QStringView(filled).mid(i, open - i);
+			const int digits = valueDigits(QStringView(filled).mid(open + 1, close - open - 1));
+			i = close + 1;
+			if (digits == 0)
+			{
+				out += QStringView(filled).mid(open, close - open + 1);	// a brace a signal brought in
+				continue;
+			}
+			QString prefix;
+			out += significantText(*number, digits, prefix);
+			if (prefix.isEmpty())
+				continue;
+			const bool unit = i + 1 < filled.size() && filled[i] == QLatin1Char(' ') && !filled[i + 1].isSpace();
+			if (unit)
+			{
+				out += QLatin1Char(' ');
+				++i;
+			}
+			out += prefix;
+		}
+		return out;
+	}
+
+	QString shownText(const SymbolShape& shape, const AnimatedValue* value)
+	{
+		const bool ruled = std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule)
+									   { return rule.kind == SymbolRule::Kind::Proportional && rule.target == SymbolRule::Target::Text; });
+		if (!ruled)
+			return shape.text;
+		if (const QString* text = value ? std::get_if<QString>(&value->value) : nullptr)
+			return *text;
+		return noValueText();
 	}
 
 	const Symbol* symbolOf(const Definition& definition, const QString& standard)
