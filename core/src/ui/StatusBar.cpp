@@ -92,6 +92,13 @@ namespace CircuitSimulator
 		return field;
 	}
 
+	void StatusBar::showValue(const QWidget* widget, const QString& text)
+	{
+		const QWidget* window = widget ? widget->window() : nullptr;
+		if (StatusBar* bar = window ? window->findChild<StatusBar*>() : nullptr)
+			bar->showMessage(text, kValueMessageMs);
+	}
+
 	void StatusBar::setCounts(int warnings, int errors)
 	{
 		m_warnings = warnings;

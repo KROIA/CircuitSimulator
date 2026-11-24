@@ -9124,6 +9124,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Pfeil dreht sich mit der Stellung, während die Simulation läuft.",
+                        "en": "The arrow turns with the position while the simulation runs."
+                    }
+                }
+            ],
             "description": {
                 "de": "Stellwiderstand (veränderbarer Widerstand): 1-2. Die Stellung (0 bis 100 %) stellt den Widerstand zwischen 1 und 2 als Anteil des ganzen Widerstands ein.",
                 "en": "Rheostat (variable resistor): 1-2. The position (0 to 100 %) sets the resistance between 1 and 2 as a share of the full resistance."
@@ -9179,6 +9188,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -9202,14 +9212,29 @@
                             "type": "rect"
                         },
                         {
-                            "points": "-0.8,0.8 0.6,-0.6",
-                            "type": "line"
-                        },
-                        {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "0.8,-0.8 0.659,-0.447 0.447,-0.659",
-                            "type": "polyline"
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "base": 20,
+                                    "factor": -0.4,
+                                    "kind": "proportional",
+                                    "signal": "position",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-0.8,0.8 0.6,-0.6",
+                                    "type": "line"
+                                },
+                                {
+                                    "closed": true,
+                                    "fill": "ink",
+                                    "points": "0.8,-0.8 0.659,-0.447 0.447,-0.659",
+                                    "type": "polyline"
+                                }
+                            ],
+                            "type": "group"
                         }
                     ],
                     "texts": [
@@ -23642,6 +23667,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Kapazität steht neben dem Symbol, z. B. 10 µF.",
+                        "en": "The capacitance shows beside the symbol, e.g. 10 µF."
+                    }
+                }
+            ],
             "description": {
                 "de": "Kondensator: 1-2. Er sperrt Gleichstrom; an Wechselspannung 1 / (jωC), der Strom eilt der Spannung vor.",
                 "en": "Capacitor: 1-2. It blocks DC; on AC 1 / (jωC), so the current leads the voltage."
@@ -23698,6 +23732,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -23730,6 +23765,12 @@
                             "at": "1,0",
                             "key": "tag",
                             "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1,0.75",
+                            "key": "value",
+                            "text": "{capacitance} F"
                         }
                     ]
                 }
@@ -29111,6 +29152,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Schleifer dreht sich mit der Schleiferstellung, während die Simulation läuft.",
+                        "en": "The wiper turns with the wiper position while the simulation runs."
+                    }
+                }
+            ],
             "description": {
                 "de": "Potentiometer: 1-3 mit dem Schleifer 2. Die Schleiferstellung (0 bis 100 %) teilt den Widerstand: 1-2 hat die Stellung mal den Widerstand, 2-3 den Rest.",
                 "en": "Potentiometer: 1-3 with the wiper 2. The wiper position (0 to 100 %) splits the resistance: 1-2 has the position times the resistance, 2-3 the rest."
@@ -29173,6 +29223,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -29196,14 +29247,29 @@
                             "type": "rect"
                         },
                         {
-                            "points": "2,0 0.75,0",
-                            "type": "line"
-                        },
-                        {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "0.4,0 0.75,-0.18 0.75,0.18",
-                            "type": "polyline"
+                            "pivot": "2,0",
+                            "rules": [
+                                {
+                                    "base": 35,
+                                    "factor": -0.7,
+                                    "kind": "proportional",
+                                    "signal": "position",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0 0.75,0",
+                                    "type": "line"
+                                },
+                                {
+                                    "closed": true,
+                                    "fill": "ink",
+                                    "points": "0.4,0 0.75,-0.18 0.75,0.18",
+                                    "type": "polyline"
+                                }
+                            ],
+                            "type": "group"
                         }
                     ],
                     "texts": [

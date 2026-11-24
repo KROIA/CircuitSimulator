@@ -31,6 +31,13 @@ namespace CircuitSimulator
 	// wins over the window's shortcuts (shortcutOverride) and drives the action like a mouse source, with press and
 	// release; auto-repeat is ignored. The same key on several actions operates all of them. A key no action uses
 	// goes on to the window's shortcuts (Space, F, C, ...).
+	// Analog actions (T-181; 02 section 4a): the mouse wheel over a part whose analog action has a mouse source sends
+	// sim.input {kind adjust, steps} with one step per notch (120 eighths of a degree; partial deltas add up), up raises
+	// the value; without such a part (or with a modifier) the wheel goes to the view (zoom). A key pair source: `key`
+	// adjusts by +1 step, `keyDown` by -1, on every press including auto-repeat. A press on such a part operates none
+	// of its analog actions. After each adjust the status bar shows the expected value for one second
+	// (StatusBar::showValue, "R1 Wiper position: 45 %"): the frame's value plus the steps sent since the last step,
+	// clamped to the range.
 	// Hover: the tooltip probes the point (probe()): a pin's net potential (magnitude, phase, label) and current, a
 	// wire's net potential, a part's signals.
 	// Double click (T-070) on a block instance pushes the view into it (SheetView::openInstance); hover and operating
@@ -57,6 +64,7 @@ namespace CircuitSimulator
 		bool mouseDoubleClick(SheetView& view, QMouseEvent* event) override;
 		bool keyPress(SheetView& view, QKeyEvent* event) override;
 		bool keyRelease(SheetView& view, QKeyEvent* event) override;
+		bool wheel(SheetView& view, QWheelEvent* event) override;
 		void mouseLeave(SheetView& view) override;
 		bool shortcutOverride(SheetView& view, QKeyEvent* event) override;
 		QCursor cursor() const override;
@@ -75,11 +83,15 @@ namespace CircuitSimulator
 		QMenu* contextMenu(SheetView& view, const QPointF& viewport);
 
 	private:
-		// A key source of the running model: its sim.input target and mode.
+		// A key source of the running model: its sim.input target and mode; for an analog action the steps (+1 or -1)
+		// and where it is in the model.
 		struct KeyAction
 		{
 			QString target;
 			bool toggle = false;
+			int steps = 0;			// analog: the key adjusts by this; 0 for a boolean action
+			int component = -1;		// analog: index in the frame's model
+			QString action;			// analog: the action key
 		};
 		std::vector<KeyAction> keyActions(const QKeyEvent* event) const;
 		// The view's path in the running model (livePath); nullopt while editing or without an instance.
@@ -87,6 +99,9 @@ namespace CircuitSimulator
 		bool simulatingOn(const SheetView& view) const;
 		void release(QStringList& targets);
 		void releaseHeld();
+		// Sends an adjust of `steps` to the analog action `action` of component `component` of the current frame's model
+		// (sim.input target `target`) and shows the expected value in the status bar of `view`'s window.
+		void adjust(const SheetView& view, int component, const QString& action, const QString& target, int steps);
 
 		ProjectSession& m_session;
 		QStringList m_held;		// hold targets set true by the current press
@@ -96,6 +111,15 @@ namespace CircuitSimulator
 		QPointF m_panFrom;
 		bool m_menuPress = false;	// a right press on the view: the release opens the part's menu
 		Id m_pageReference = 0;		// the page reference with a partner under the mouse (T-158)
+		int m_wheelRemainder = 0;	// wheel delta not yet a whole notch (eighths of a degree)
+		// Analog targets adjusted: the value expected after the steps sent, and the frame time when they were sent. When
+		// the frame has moved on since, the steps were applied and the frame's value counts again.
+		struct Expected
+		{
+			double value = 0;
+			double frameTime = 0;
+		};
+		std::map<QString, Expected> m_expected;
 		PageReferenceJumps m_jumps;	// the Ctrl+click jumps
 	};
 }

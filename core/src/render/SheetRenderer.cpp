@@ -263,7 +263,29 @@ namespace CircuitSimulator
 			return valueText(*literalOf(value));
 		}
 
-		// Replaces every "{name}" of `text` by lookup(name).
+		// A number parameter in a text (T-181): from 0.01 to below 10000 in magnitude (and 0) as valueText(), so the texts
+		// of the usual values read as before; outside that range the mantissa of the engineering notation, with its SI
+		// prefix (p n µ m k M G) in `prefix`: 1e-05 -> "10" and "µ", 22000 -> "22" and "k".
+		QString parameterNumberText(double value, QString& prefix)
+		{
+			const double magnitude = std::abs(value);
+			if (magnitude == 0 || !std::isfinite(value) || (magnitude >= 0.01 && magnitude < 10000))
+				return QString::number(value, 'g', 12);
+			static const QString prefixes[] = { QStringLiteral("p"), QStringLiteral("n"), QString(QChar(0x00B5)), QStringLiteral("m"),
+												QString(),			  QStringLiteral("k"), QStringLiteral("M"),		  QStringLiteral("G") };
+			int exponent = std::clamp(int(std::floor(std::log10(magnitude) / 3)) * 3, -12, 9);
+			QString text = QString::number(value / std::pow(10.0, exponent), 'g', 9);
+			if (std::abs(text.toDouble()) >= 1000 && exponent < 9)	// rounded up to the next prefix
+			{
+				exponent += 3;
+				text = QString::number(value / std::pow(10.0, exponent), 'g', 9);
+			}
+			prefix = prefixes[(exponent + 12) / 3];
+			return text;
+		}
+
+		// Replaces every "{name}" of `text` by lookup(name, prefix). A lookup that sets an SI prefix (T-181) joins it to
+		// the unit that follows after one space: "{capacitance} F" -> "10 µF"; without a unit it follows the number.
 		template <typename Lookup>
 		QString filled(const QString& text, Lookup lookup)
 		{
@@ -279,8 +301,18 @@ namespace CircuitSimulator
 					break;
 				}
 				out += text.mid(i, open - i);
-				out += lookup(text.mid(open + 1, close - open - 1));
+				QString prefix;
+				out += lookup(text.mid(open + 1, close - open - 1), prefix);
 				i = close + 1;
+				if (prefix.isEmpty())
+					continue;
+				const bool unit = i + 1 < text.size() && text[i] == QLatin1Char(' ') && !text[i + 1].isSpace() && text[i + 1] != QLatin1Char('{');
+				if (unit)
+				{
+					out += QLatin1Char(' ');
+					++i;
+				}
+				out += prefix;
 			}
 			return out;
 		}
@@ -506,7 +538,7 @@ namespace CircuitSimulator
 		bool liveTemplate(const Project& project, const Definition& block, const Instance& instance, const Definition* definition, const QString& text)
 		{
 			bool live = false;
-			filled(text, [&](const QString& name)
+			filled(text, [&](const QString& name, QString&)
 				   {
 					   const bool fixed = name == QLatin1String("tag")
 						   || (name == Keys::kName && definition && definition->kind() == Definition::Kind::Part && definition->behaviour == Keys::kPort
@@ -2258,7 +2290,13 @@ namespace CircuitSimulator
 						 const InstancePath& blockPath, const QString* tag)
 	{
 		const Definition* definition = project.definition(instance.definition);
-		const auto lookup = [&](const QString& name) -> QString
+		// A number parameter may carry an SI prefix (parameterNumberText, T-181).
+		const auto parameterText = [](const ParameterValue& value, QString& prefix)
+		{
+			const double* number = std::get_if<double>(&value);
+			return number ? parameterNumberText(*number, prefix) : valueText(value);
+		};
+		const auto lookup = [&](const QString& name, QString& prefix) -> QString
 		{
 			if (name == QLatin1String("tag"))
 			{
@@ -2277,9 +2315,9 @@ namespace CircuitSimulator
 					return pin->name;
 			const auto value = instance.parameters.find(name);
 			if (value != instance.parameters.end())
-				return valueText(value->second);
+				return parameterText(value->second, prefix);
 			if (const ParameterDecl* parameter = definition ? definition->parameter(name) : nullptr)
-				return valueText(parameter->defaultValue);
+				return parameterText(parameter->defaultValue, prefix);
 			if (frame)
 			{
 				SignalRef ref;

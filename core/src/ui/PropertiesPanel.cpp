@@ -17,6 +17,7 @@
 #include "model/Quantity.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Compile.h"
+#include "simulation/SimulationRunner.h"
 #include "ui/Translations.h"
 #include <QAction>
 #include <QApplication>
@@ -110,11 +111,59 @@ namespace CircuitSimulator
 																							: QStringLiteral("device"));
 				if (source.kind == ActionSource::Kind::Key)
 					map.insert(QStringLiteral("key"), source.key);
+				if (source.kind == ActionSource::Kind::Key && !source.keyDown.isEmpty())
+					map.insert(QStringLiteral("keyDown"), source.keyDown);	// an analog key pair (T-180)
 				if (source.kind != ActionSource::Kind::Device)
 					map.insert(QStringLiteral("mode"), source.mode == ActionSource::Mode::Toggle ? QStringLiteral("toggle") : QStringLiteral("hold"));
 				list.append(map);
 			}
 			return list;
+		}
+
+		// The sim.* target of the part at `path` in the running model (the path ends with the instance): "#3/#17" (T-181).
+		QString partTarget(const InstancePath& path)
+		{
+			QStringList levels;
+			for (Id level : path)
+				levels.append(QStringLiteral("#%1").arg(level));
+			return levels.join(QLatin1Char('/'));
+		}
+
+		// A spin box step of about a hundredth of `span`: 1, 2 or 5 times a power of ten (T-181).
+		double niceStep(double span)
+		{
+			if (!(span > 0) || !std::isfinite(span))
+				return 1.0;
+			const double raw = span / 100;
+			const double power = std::pow(10.0, std::floor(std::log10(raw)));
+			const double mantissa = raw / power;
+			return (mantissa < 2 ? 1 : mantissa < 5 ? 2 : 5) * power;
+		}
+
+		// The decimals that show `value` exactly, at most 12.
+		int decimalsOf(double value)
+		{
+			for (int decimals = 0; decimals < 12; ++decimals)
+			{
+				const double scaled = value * std::pow(10.0, decimals);
+				if (std::abs(scaled - std::round(scaled)) < 1e-6)
+					return decimals;
+			}
+			return 12;
+		}
+
+		// A spin box for a number from `minimum` to `maximum` in steps of `step`, showing `value` and the unit.
+		QDoubleSpinBox* numberBox(QWidget* parent, double minimum, double maximum, double step, double value, const QString& unit)
+		{
+			QDoubleSpinBox* box = new QDoubleSpinBox(parent);
+			box->setDecimals(std::max({ decimalsOf(step), decimalsOf(minimum), decimalsOf(value) }));
+			box->setRange(minimum, maximum);
+			box->setSingleStep(step);
+			box->setValue(value);
+			if (!unit.isEmpty())
+				box->setSuffix(QLatin1Char(' ') + unit);
+			box->setKeyboardTracking(false);	// a typed value counts on Return or when the focus leaves
+			return box;
 		}
 
 		QVariantList idList(const std::vector<Id>& ids)
@@ -332,8 +381,18 @@ namespace CircuitSimulator
 			bool potential = false;
 		};
 
+		// An analog action's spin box (T-181): set from the frame unless a value sent from it is not applied yet.
+		struct Analog
+		{
+			SignalRef ref;
+			QPointer<QDoubleSpinBox> box;
+			double sentAt = -1;		// frame time when the box sent its value; frames after it show the applied value
+			double shown = std::numeric_limits<double>::quiet_NaN();	// the frame value last shown
+		};
+
 		std::shared_ptr<const RuntimeModel> model;
 		std::vector<Entry> entries;
+		std::vector<Analog> analog;
 
 		// The texts in words (updateLiveTexts).
 		InstancePath path;	// of the block holding the instance, in the frame's model
@@ -381,7 +440,10 @@ namespace CircuitSimulator
 		connect(&m_session, &ProjectSession::documentChanged, this, [this]() { scheduleRebuild(); });
 		connect(&m_session, &ProjectSession::modeChanged, this, [this](bool simulating) {
 			if (!simulating)
+			{
 				m_frame.reset();
+				m_tuned.clear();
+			}
 			scheduleRebuild();
 		});
 		connect(&m_session, &ProjectSession::framePublished, this, [this](const std::shared_ptr<const Frame>& frame) { setFrame(frame); });
@@ -1363,6 +1425,16 @@ namespace CircuitSimulator
 		}
 		const ParameterValue value = *shown;
 		const QString key = parameter.key;
+		const bool simulating = m_session.context().simulating();
+		// While simulating, a tunable parameter of the one shown part changes the running simulation (T-181).
+		if (simulating && preview)
+			if (QWidget* tunable = tunableEditor(parent, *instances.front(), parameter, lang))
+			{
+				tunable->setObjectName(name);
+				const QString label = localized(parameter.label, lang);
+				form->addRow(mnemonicSafe(label.isEmpty() ? parameter.key : label), tunable);
+				return;
+			}
 		QWidget* editor = nullptr;
 		QLabel* resolved = nullptr;	// formulas (T-078): the resolved value, grey, beside the field
 		QLabel* problem = nullptr;	// under the field: a syntax error while typing, or why the value does not resolve
@@ -1529,7 +1601,12 @@ namespace CircuitSimulator
 
 		editor->setObjectName(name);
 		if (parameter.exposure == Exposure::Editable)
+		{
 			addEditor(editor);
+			if (simulating)
+				editor->setToolTip(parameter.tunable ? tr("Tunable: select only this part, in a view of the running circuit, to change it while the simulation runs.")
+													 : tr("Not tunable: this value cannot change while the simulation runs. Stop the simulation to edit it."));
+		}
 		else
 		{
 			editor->setEnabled(false);
@@ -1639,12 +1716,132 @@ namespace CircuitSimulator
 				form->addRow(sectionLabel(tr("Actions"), parent));
 			header = true;
 			const QString label = localized(action.label, lang);
-			form->addRow(mnemonicSafe(label.isEmpty() ? action.key : label), actionEditor(parent, block, ids, action.key, mixed ? ActionBinding() : *binding, mixed, overridden));
+			form->addRow(mnemonicSafe(label.isEmpty() ? action.key : label),
+						 actionEditor(parent, block, ids, action.key, mixed ? ActionBinding() : *binding, mixed, overridden, action.type == ActionType::Analog));
+		}
+	}
+
+	QWidget* PropertiesPanel::tunableEditor(QWidget* parent, const Instance& instance, const ParameterDecl& parameter, const QString& lang)
+	{
+		const CommandContext& context = m_session.context();
+		if (!parameter.tunable || parameterType(parameter) != ParameterType::Number || !context.runner)
+			return nullptr;
+		const std::optional<InstancePath> path = livePath(context, context.block, context.instancePath);
+		if (!path)
+			return nullptr;
+		InstancePath component = *path;
+		component.push_back(instance.id());
+		const QString target = partTarget(component);
+		const QString key = parameter.key;
+		const QString name = target + QLatin1Char('.') + key;
+
+		// The value: set here, else the last applied SetParameter, else the compiled one.
+		std::optional<double> value;
+		if (const auto own = m_tuned.find(name); own != m_tuned.end())
+			value = own->second;
+		if (!value)
+		{
+			const std::vector<Stimulus> log = context.runner->stimulusLog();
+			for (auto it = log.rbegin(); it != log.rend() && !value; ++it)
+				if (it->kind == Stimulus::Kind::SetParameter && it->target == component && it->action == key)
+					value = it->amount;
+		}
+		if (!value)
+		{
+			const std::shared_ptr<const Frame> frame = m_frame ? m_frame : context.runner->frame();
+			const int index = frame && frame->model ? frame->model->component(component) : -1;
+			if (index >= 0)
+			{
+				const std::map<QString, LiteralValue>& parameters = frame->model->components[std::size_t(index)].parameters;
+				const auto found = parameters.find(key);
+				if (const double* number = found == parameters.end() ? nullptr : std::get_if<double>(&found->second))
+					value = *number;
+			}
+		}
+		if (!value)
+			return nullptr;
+
+		const auto commit = [this, target, key, name](double chosen) {
+			if (edit(QStringLiteral("sim.setParameter"), { { "target", target }, { "key", key }, { "value", chosen } }))
+				m_tuned[name] = chosen;
+		};
+		QWidget* editor = nullptr;
+		if (std::any_of(parameter.choices.begin(), parameter.choices.end(), [](const ParameterChoice& choice) { return std::holds_alternative<double>(choice.value); }))
+		{
+			// The suggested values, and the current one when it is none of them.
+			QComboBox* combo = new QComboBox(parent);
+			int current = -1;
+			for (const ParameterChoice& choice : parameter.choices)
+			{
+				const double* number = std::get_if<double>(&choice.value);
+				if (!number)
+					continue;
+				const QString label = localized(choice.label, lang);
+				combo->addItem(label.isEmpty() ? quantityText(*number, parameter.unit) : label, *number);
+				if (*number == *value)
+					current = combo->count() - 1;
+			}
+			if (current < 0)
+			{
+				combo->addItem(quantityText(*value, parameter.unit), *value);
+				current = combo->count() - 1;
+			}
+			combo->setCurrentIndex(current);
+			connect(combo, &QComboBox::activated, this, [combo, commit](int index) { commit(combo->itemData(index).toDouble()); });
+			editor = combo;
+		}
+		else
+		{
+			const double high = parameter.maximum.value_or(std::max(1e6, std::abs(*value) * 100));
+			const double low = parameter.minimum.value_or(-high);
+			const double span = parameter.minimum && parameter.maximum ? high - low : std::abs(*value);
+			QDoubleSpinBox* box = numberBox(parent, low, high, niceStep(span > 0 ? span : 100.0), *value, parameter.unit);
+			connect(box, &QDoubleSpinBox::valueChanged, this, commit);
+			editor = box;
+		}
+		editor->setToolTip(tr("Tunable: a change applies to the running simulation at once; the document does not change."));
+		return editor;
+	}
+
+	void PropertiesPanel::addAnalogRows(QFormLayout* form, const Definition& definition, const Instance& instance, const QString& lang)
+	{
+		QWidget* parent = form->parentWidget();
+		for (const ActionDecl& action : definition.actions)
+		{
+			if (action.type != ActionType::Analog)
+				continue;
+			const AnalogRange range = analogRange(action);
+			Live::Analog entry;
+			entry.ref.kind = SignalRef::Kind::Signal;
+			entry.ref.path = m_live->path;
+			entry.ref.instance = instance.id();
+			entry.ref.name = action.key;
+			const std::shared_ptr<const Frame> frame = m_frame || !m_session.context().runner ? m_frame : m_session.context().runner->frame();
+			const std::optional<SignalValue> current = frame ? frame->value(entry.ref) : std::nullopt;
+			const double* number = current ? std::get_if<double>(&*current) : nullptr;
+			QDoubleSpinBox* box = numberBox(parent, range.minimum, range.maximum, range.step, number ? *number : range.minimum, action.unit);
+			box->setObjectName(QStringLiteral("properties.analog.") + action.key);
+			box->setToolTip(tr("Sets the value in the running simulation. The mouse wheel over the symbol, or a bound key pair, changes it by one step."));
+			if (number)
+				entry.shown = *number;
+			entry.box = box;
+			InstancePath component = m_live->path;
+			component.push_back(instance.id());
+			const QString target = partTarget(component) + QLatin1Char('.') + action.key;
+			const std::size_t index = m_live->analog.size();
+			connect(box, &QDoubleSpinBox::valueChanged, this, [this, target, index](double chosen) {
+				if (edit(QStringLiteral("sim.input"), { { "target", target }, { "kind", QStringLiteral("analog") }, { "value", chosen } }) && m_live
+					&& index < m_live->analog.size())
+					m_live->analog[index].sentAt = m_frame ? m_frame->time : 0.0;
+			});
+			m_live->analog.push_back(entry);
+			const QString label = localized(action.label, lang);
+			form->addRow(mnemonicSafe(label.isEmpty() ? action.key : label), box);
 		}
 	}
 
 	QWidget* PropertiesPanel::actionEditor(QWidget* parent, const Definition& block, const std::vector<Id>& ids, const QString& key, const ActionBinding& binding,
-										   bool mixed, bool overridden)
+										   bool mixed, bool overridden, bool analog)
 	{
 		const QString name = QStringLiteral("properties.action.") + key;
 		QWidget* box = new QWidget(parent);
@@ -1662,8 +1859,9 @@ namespace CircuitSimulator
 			const bool unsaved = index == binding.size();
 			const QString prefix = name + QStringLiteral(".%1.").arg(index);
 			// The binding with this row changed; the unsaved row waits until its source is complete.
-			const auto change = [this, ids, key, binding, index, unsaved](const ActionSource& changed) {
-				if (unsaved && changed.kind == ActionSource::Kind::Key && changed.key.isEmpty())
+			const auto change = [this, ids, key, binding, index, unsaved, analog](const ActionSource& changed) {
+				// An added key row waits for its key; an analog one for both keys of the pair (T-181).
+				if (unsaved && changed.kind == ActionSource::Kind::Key && (changed.key.isEmpty() || (analog && changed.keyDown.isEmpty())))
 				{
 					if (m_pending)
 						m_pending->source = changed;
@@ -1684,16 +1882,21 @@ namespace CircuitSimulator
 			rowLayout->setContentsMargins(0, 0, 0, 0);
 			QComboBox* kind = new QComboBox(row);
 			kind->setObjectName(prefix + QStringLiteral("kind"));
-			kind->addItem(tr("Mouse"), QStringLiteral("mouse"));
-			kind->addItem(tr("Key"), QStringLiteral("key"));
+			kind->addItem(analog ? tr("Mouse wheel") : tr("Mouse"), QStringLiteral("mouse"));
+			kind->addItem(analog ? tr("Key pair") : tr("Key"), QStringLiteral("key"));
 			kind->addItem(tr("Device"), QStringLiteral("device"));
 			kind->setCurrentIndex(source.kind == ActionSource::Kind::Mouse ? 0 : source.kind == ActionSource::Kind::Key ? 1 : 2);
-			kind->setToolTip(tr("Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part's device."));
+			kind->setToolTip(analog ? tr("Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. "
+										 "Device: a value of the part's device.")
+									: tr("Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part's device."));
 			connect(kind, &QComboBox::currentIndexChanged, this, [change, source](int chosen) {
 				ActionSource changed = source;
 				changed.kind = chosen == 0 ? ActionSource::Kind::Mouse : chosen == 1 ? ActionSource::Kind::Key : ActionSource::Kind::Device;
 				if (changed.kind != ActionSource::Kind::Key)
+				{
 					changed.key.clear();
+					changed.keyDown.clear();
+				}
 				if (changed.kind == ActionSource::Kind::Device)
 					changed.mode = ActionSource::Mode::Hold;
 				change(changed);
@@ -1703,21 +1906,29 @@ namespace CircuitSimulator
 
 			if (source.kind == ActionSource::Kind::Key)
 			{
-				QKeySequenceEdit* keyEdit = new QKeySequenceEdit(keyOf(source), row);
-				keyEdit->setObjectName(prefix + QStringLiteral("key"));
-				keyEdit->setMaximumSequenceLength(1);
-				keyEdit->setToolTip(tr("Press the key"));
-				connect(keyEdit, &QKeySequenceEdit::editingFinished, this, [keyEdit, change, source]() {
-					if (keyEdit->keySequence().isEmpty())
-						return;
-					ActionSource changed = source;
-					changed.key = keyEdit->keySequence().toString(QKeySequence::PortableText);
-					change(changed);
-				});
-				rowLayout->addWidget(keyEdit, 1);
-				addEditor(keyEdit);
+				// One key edit; an analog action's key pair has two, up and down (T-181).
+				const auto addKeyEdit = [&](bool down) {
+					QKeySequenceEdit* keyEdit = new QKeySequenceEdit(QKeySequence(down ? source.keyDown : source.key, QKeySequence::PortableText), row);
+					keyEdit->setObjectName(prefix + (down ? QStringLiteral("keyDown") : QStringLiteral("key")));
+					keyEdit->setMaximumSequenceLength(1);
+					keyEdit->setToolTip(!analog ? tr("Press the key") : down ? tr("Press the key that lowers the value") : tr("Press the key that raises the value"));
+					connect(keyEdit, &QKeySequenceEdit::editingFinished, this, [keyEdit, change, source, down]() {
+						if (keyEdit->keySequence().isEmpty())
+							return;
+						ActionSource changed = source;
+						(down ? changed.keyDown : changed.key) = keyEdit->keySequence().toString(QKeySequence::PortableText);
+						change(changed);
+					});
+					if (analog)
+						rowLayout->addWidget(new QLabel(down ? tr("Down") : tr("Up"), row));
+					rowLayout->addWidget(keyEdit, 1);
+					addEditor(keyEdit);
+				};
+				addKeyEdit(false);
+				if (analog)
+					addKeyEdit(true);
 			}
-			if (source.kind != ActionSource::Kind::Device)
+			if (source.kind != ActionSource::Kind::Device && !analog)
 			{
 				QComboBox* mode = new QComboBox(row);
 				mode->setObjectName(prefix + QStringLiteral("mode"));
@@ -1765,7 +1976,7 @@ namespace CircuitSimulator
 		QWidget* buttons = new QWidget(box);
 		QHBoxLayout* buttonLayout = new QHBoxLayout(buttons);
 		buttonLayout->setContentsMargins(0, 0, 0, 0);
-		QPushButton* add = new QPushButton(tr("Add key"), buttons);
+		QPushButton* add = new QPushButton(analog ? tr("Add key pair") : tr("Add key"), buttons);
 		add->setObjectName(name + QStringLiteral(".add"));
 		const QString focusName = name + QStringLiteral(".%1.key").arg(binding.size());
 		connect(add, &QPushButton::clicked, this, [this, key, focusName]() {
@@ -1791,11 +2002,14 @@ namespace CircuitSimulator
 		const Project& project = m_session.context().project;
 		QStringList warnings;
 		QStringList infos;
+		std::vector<QKeySequence> keys;
 		for (const ActionSource& source : binding)
+			if (source.kind == ActionSource::Kind::Key)
+				for (const QString& text : { source.key, source.keyDown })
+					if (const QKeySequence sequence(text, QKeySequence::PortableText); !sequence.isEmpty())
+						keys.push_back(sequence);
+		for (const QKeySequence& sequence : keys)
 		{
-			const QKeySequence sequence = keyOf(source);
-			if (source.kind != ActionSource::Kind::Key || sequence.isEmpty())
-				continue;
 			const QString text = sequence.toString(QKeySequence::NativeText);
 			if (const QString command = commandWithShortcut(sequence); !command.isEmpty())
 				warnings.append(tr("%1 is also the shortcut of \"%2\"; while simulating, the action wins.").arg(text, command));
@@ -1809,7 +2023,8 @@ namespace CircuitSimulator
 					const bool uses = std::any_of(part->actions.begin(), part->actions.end(), [&other, &sequence](const ActionDecl& action) {
 						const ActionBinding& sources = bindingOf(other, action);
 						return std::any_of(sources.begin(), sources.end(), [&sequence](const ActionSource& candidate) {
-							return candidate.kind == ActionSource::Kind::Key && keyOf(candidate) == sequence;
+							return candidate.kind == ActionSource::Kind::Key
+								&& (keyOf(candidate) == sequence || (!candidate.keyDown.isEmpty() && QKeySequence(candidate.keyDown, QKeySequence::PortableText) == sequence));
 						});
 					});
 					const Device* device = block.device(other.device());
@@ -1882,6 +2097,7 @@ namespace CircuitSimulator
 		component.push_back(instance.id());
 		m_live->component = frame->model->component(component);
 		m_live->form = form;
+		addAnalogRows(form, *definition, instance, uiLanguage());
 		const auto addText = [&](const char* name, const QString& label) {
 			QLabel* text = new QLabel(parent);
 			text->setObjectName(QStringLiteral("properties.live.text.") + QLatin1String(name));
@@ -1940,6 +2156,18 @@ namespace CircuitSimulator
 	{
 		if (!m_live || !m_frame || m_frame->model != m_live->model)
 			return;
+		for (Live::Analog& analog : m_live->analog)
+		{
+			const std::optional<SignalValue> value = m_frame->value(analog.ref);
+			const double* number = value ? std::get_if<double>(&*value) : nullptr;
+			// A change from elsewhere (the wheel, a key pair, a script) shows; a value typed here is not overwritten
+			// until the frame shows it applied.
+			if (!analog.box || !number || *number == analog.shown || m_frame->time <= analog.sentAt)
+				continue;
+			analog.shown = *number;
+			const QSignalBlocker quiet(analog.box.data());
+			analog.box->setValue(*number);
+		}
 		for (const Live::Entry& entry : m_live->entries)
 		{
 			if (!entry.label)

@@ -295,7 +295,8 @@ namespace CircuitSimulator
 	// instance's sheet: "-Q1", "=A1+S2-Q1"; T-111), or `tag` when given (the renderer passes its cached one), "{key}" the
 	// instance's parameter (else the definition's default), else, with a frame, the part's signal; any other name is
 	// empty. On a Port part "{name}" is the name of the block pin it makes (pinOf(): its default name IN1, OUT1, ... when
-	// unnamed). Numbers are written without trailing zeros ("24", "0.5").
+	// unnamed). Numbers are written without trailing zeros ("24", "0.5"); a number parameter below 0.01 or from 10000 up
+	// in engineering units, its SI prefix joined to the unit after one space: "{capacitance} F" reads "10 µF" (T-181).
 	CIRCUIT_SIMULATOR_API QString instanceText(const Project& project, const Definition& block, const Instance& instance,
 											   const QString& text, const Frame* frame = nullptr, const InstancePath& blockPath = {},
 											   const QString* tag = nullptr);

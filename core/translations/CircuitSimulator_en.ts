@@ -1844,6 +1844,10 @@
 <context>
     <name>CircuitSimulator::OperateTool</name>
     <message>
+        <source>%1 %2: %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2753,6 +2757,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tunable: select only this part, in a view of the running circuit, to change it while the simulation runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not tunable: this value cannot change while the simulation runs. Stop the simulation to edit it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Orphaned values</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2761,11 +2773,51 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tunable: a change applies to the running simulation at once; the document does not change.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the value in the running simulation. The mouse wheel over the symbol, or a bound key pair, changes it by one step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key pair</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. Device: a value of the part&apos;s device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press the key that lowers the value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press the key that raises the value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Add key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add key pair</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

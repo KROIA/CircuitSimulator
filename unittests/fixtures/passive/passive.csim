@@ -863,6 +863,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Kapazität steht neben dem Symbol, z. B. 10 µF.",
+                        "en": "The capacitance shows beside the symbol, e.g. 10 µF."
+                    }
+                }
+            ],
             "description": {
                 "de": "Kondensator: 1-2. Er sperrt Gleichstrom; an Wechselspannung 1 / (jωC), der Strom eilt der Spannung vor.",
                 "en": "Capacitor: 1-2. It blocks DC; on AC 1 / (jωC), so the current leads the voltage."
@@ -919,6 +928,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -951,6 +961,12 @@
                             "at": "1,0",
                             "key": "tag",
                             "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1,0.75",
+                            "key": "value",
+                            "text": "{capacitance} F"
                         }
                     ]
                 }
@@ -986,6 +1002,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Schleifer dreht sich mit der Schleiferstellung, während die Simulation läuft.",
+                        "en": "The wiper turns with the wiper position while the simulation runs."
+                    }
+                }
+            ],
             "description": {
                 "de": "Potentiometer: 1-3 mit dem Schleifer 2. Die Schleiferstellung (0 bis 100 %) teilt den Widerstand: 1-2 hat die Stellung mal den Widerstand, 2-3 den Rest.",
                 "en": "Potentiometer: 1-3 with the wiper 2. The wiper position (0 to 100 %) splits the resistance: 1-2 has the position times the resistance, 2-3 the rest."
@@ -1048,6 +1073,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1071,14 +1097,29 @@
                             "type": "rect"
                         },
                         {
-                            "points": "2,0 0.75,0",
-                            "type": "line"
-                        },
-                        {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "0.4,0 0.75,-0.18 0.75,0.18",
-                            "type": "polyline"
+                            "pivot": "2,0",
+                            "rules": [
+                                {
+                                    "base": 35,
+                                    "factor": -0.7,
+                                    "kind": "proportional",
+                                    "signal": "position",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0 0.75,0",
+                                    "type": "line"
+                                },
+                                {
+                                    "closed": true,
+                                    "fill": "ink",
+                                    "points": "0.4,0 0.75,-0.18 0.75,0.18",
+                                    "type": "polyline"
+                                }
+                            ],
+                            "type": "group"
                         }
                     ],
                     "texts": [

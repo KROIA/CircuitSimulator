@@ -343,6 +343,7 @@ public:
 		ADD_TEST(TST_library::latchTerminalsMatchWebApp);
 		ADD_TEST(TST_library::partsHaveIecSymbols);
 		ADD_TEST(TST_library::contactBladesSwingAwayFromTheSeat);
+		ADD_TEST(TST_library::parameterTextsInEngineeringUnits);
 	}
 
 private:
@@ -641,9 +642,13 @@ private:
 			QStringList used;
 			collectSignals(symbol.shapes, used);
 			rules += std::size_t(used.size());
+			// A rule may also read an analog action's value by its key (the potentiometer's wiper, T-181).
+			const auto action = [&part](const QString& signal) {
+				return std::any_of(part.actions.begin(), part.actions.end(), [&signal](const ActionDecl& decl) { return decl.key == signal; });
+			};
 			if (const QStringList* known = behaviourSignals(part.behaviour))
 				for (const QString& signal : used)
-					if (!known->contains(signal))
+					if (!known->contains(signal) && !action(signal))
 						problems += "\n  unknown signal " + signal.toStdString() + ": " + name;
 		}
 		TEST_ASSERT_M(problems.empty(), "library symbols:" + problems);
@@ -729,7 +734,43 @@ private:
 		}
 		TEST_COMPARE(contacts, 6);
 	}
+
+	// T-181: a number parameter in a symbol text below 0.01 or from 10000 up reads in engineering units, the prefix joined
+	// to the unit after the space ("10 µF"); the usual values read as before ("0.03", "1000", "400").
+	TEST_FUNCTION(parameterTextsInEngineeringUnits)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		const QUuid capacitorId(QStringLiteral("c65c16a0-5434-5414-ad34-c205f1a3924c"));
+		const Definition* capacitor = library.definition(capacitorId);
+		TEST_ASSERT(capacitor != nullptr);
+		if (!capacitor)
+			return;
+		const Definition block(Definition::Kind::Block);
+		Instance part;
+		part.definition = capacitorId;
+		const QString micro = QString(QChar(0x00B5));
+		TEST_COMPARE(instanceText(library, block, part, QStringLiteral("{capacitance} F")), QString("10 ") + micro + "F");	// the default 1e-05
+		const auto with = [&](double value, const QString& text) {
+			Instance copy = part;
+			copy.parameters[QStringLiteral("capacitance")] = value;
+			return instanceText(library, block, copy, text);
+		};
+		TEST_COMPARE(with(22000, QStringLiteral("{capacitance} ") + QChar(0x03a9)), QStringLiteral("22 k") + QChar(0x03a9));
+		TEST_COMPARE(with(4.7e-9, QStringLiteral("{capacitance} F")), QString("4.7 nF"));
+		TEST_COMPARE(with(2.2e6, QStringLiteral("{capacitance}")), QString("2.2M"));
+		TEST_COMPARE(with(0.0047, QStringLiteral("{capacitance} F")), QString("4.7 mF"));
+		TEST_COMPARE(with(999999.9999, QStringLiteral("{capacitance} V")), QString("1 MV"));	// rounded up to the next prefix
+		// Unchanged: 0.01 up to below 10000, and 0.
+		TEST_COMPARE(with(0.03, QStringLiteral("{capacitance} A")), QString("0.03 A"));
+		TEST_COMPARE(with(1000, QStringLiteral("{capacitance} V")), QString("1000 V"));
+		TEST_COMPARE(with(400, QStringLiteral("{capacitance} V")), QString("400 V"));
+		TEST_COMPARE(with(0, QStringLiteral("{capacitance} F")), QString("0 F"));
+		TEST_COMPARE(with(1e-5, QStringLiteral("{capacitance} {tag}")), QString("10") + micro + " ");	// no unit after it: joined to the number
+	}
 };
 
 TEST_INSTANTIATE(TST_library);
-

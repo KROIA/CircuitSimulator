@@ -88,7 +88,17 @@ namespace CircuitSimulator
 	// wins), a key that other instances in the block also use shows an info (`.shared`).
 	// The form is rebuilt (queued, coalesced) on selectionChanged, documentChanged and modeChanged. While simulating
 	// the editors are disabled and a live section shows the part's signals and pin potentials; framePublished only
-	// sets the texts of those labels. The section starts with the live state in words, by behaviour, as the web app's
+	// sets the texts of those labels.
+	// Changing values while running (T-181, D8): with one part selected in a view of the simulated tree, a number
+	// parameter the definition declares tunable stays editable, as a spin box (minimum, maximum, a step of about a
+	// hundredth of the range, the unit as suffix) or, with suggested values, a combo box of them. A change runs
+	// sim.setParameter {target "#<block instance>/.../#<instance>", key, value}: the document and the undo stack do not
+	// change. It shows the value last set (by this panel, else the last applied SetParameter of the stimulus log, else
+	// the compiled value). Other parameters are disabled while simulating; an editable one says why in its tooltip
+	// ("not tunable"). An analog action (02 section 4a) gets a spin box in the live section,
+	// `properties.analog.<key>`, that follows the frame's value and runs sim.input {kind analog, value} on a change.
+	// The binding editor of an analog action offers Mouse wheel, Key pair (two key edits, `.key` raises and `.keyDown`
+	// lowers the value by a step; the added row is set once both keys are entered) and Device, and no hold/toggle mode. The section starts with the live state in words, by behaviour, as the web app's
 	// liveText() (I-007): a contact closed / open; a coil energised / off and the voltage across it, a timer also its
 	// elapsed time, preset and output; a load on / off and its voltage; a three-phase motor running in star or delta,
 	// clockwise / counter-clockwise, or stopped, and the voltage per winding; the part's active runtime warnings.
@@ -110,7 +120,8 @@ namespace CircuitSimulator
 	//   properties.orphan.<key>.remove   QPushButton, removes it (block.removeParameterValue)
 	//   properties.action.<key>          QWidget, the binding editor of an editable action
 	//   properties.action.<key>.<n>.kind QComboBox of source n, item data "mouse", "key" or "device"
-	//   properties.action.<key>.<n>.key  QKeySequenceEdit of a key source (one chord)
+	//   properties.action.<key>.<n>.key  QKeySequenceEdit of a key source (one chord); analog: the key that raises it
+	//   properties.action.<key>.<n>.keyDown  QKeySequenceEdit, analog action: the key that lowers the value (T-181)
 	//   properties.action.<key>.<n>.mode QComboBox of a mouse or key source, item data "hold" or "toggle"
 	//   properties.action.<key>.<n>.remove  QPushButton, removes source n
 	//   properties.action.<key>.add      QPushButton, adds a key source
@@ -134,6 +145,7 @@ namespace CircuitSimulator
 	//   properties.live.text.timer       QLabel, elapsed / preset and the output, e.g. 1.0 / 3 s, output ON (a coil with on- or off-delay timing)
 	//   properties.live.text.warning     QLabel, the active runtime warnings of the part; its row is hidden without one
 	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
+	//   properties.analog.<action>       QDoubleSpinBox, the value of an analog action (simulation only, T-181)
 	//   properties.live.pin.<pin name>   QLabel, live potential of a pin (simulation only)
 	//   properties.sheet.name            QLineEdit, name of the current sheet (read-only on a sheet of an unknown kind)
 	//   properties.sheet.format          QComboBox, item data the format (none, A0-portrait .. A4-landscape)
@@ -220,7 +232,12 @@ namespace CircuitSimulator
 		void addOrphanRows(QFormLayout* form, const Definition& definition, const Instance& instance);
 		void addActionRows(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances, const QString& language);
 		QWidget* actionEditor(QWidget* parent, const Definition& block, const std::vector<Id>& instances, const QString& key, const ActionBinding& binding,
-							  bool mixed, bool overridden);
+							  bool mixed, bool overridden, bool analog);
+		// The editor of a tunable parameter while simulating (T-181); nullptr when `parameter` of the one shown part
+		// cannot change while running here (not tunable, not a number, no live path).
+		QWidget* tunableEditor(QWidget* parent, const Instance& instance, const ParameterDecl& parameter, const QString& lang);
+		// The rows of the analog actions in the live section (T-181).
+		void addAnalogRows(QFormLayout* form, const Definition& definition, const Instance& instance, const QString& lang);
 		// The titles of the commands whose shortcut is `key`, comma-separated; empty when none.
 		QString commandWithShortcut(const QKeySequence& key) const;
 		void buildLive(QFormLayout* form, const Definition& block, const Instance& instance);
@@ -268,6 +285,8 @@ namespace CircuitSimulator
 		std::shared_ptr<const Frame> m_frame;	// latest frame while simulating
 		bool m_liveWaitsForFrame = false;	// simulating, a part shown, no frame yet
 		bool m_rebuildPending = false;
+		// Tunable values this panel set while simulating (T-181): "<target>.<key>" -> value; cleared when it stops.
+		std::map<QString, double> m_tuned;
 		mutable int m_partFormWidth = -1;	// partFormWidth(); -1 until measured
 		mutable int m_partFormMinimum = 0;	// the widest minimum size hint of those forms (long rows wrapped)
 	};

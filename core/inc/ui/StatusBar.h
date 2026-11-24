@@ -26,6 +26,8 @@ namespace CircuitSimulator
 	//                       "<warning sign> M1: <message>" of the first active one, elided to kWarningChars characters;
 	//                       the tooltip lists all active ones. Hidden when none is active and when the simulation stops.
 	//   statusBar.counts    warnings and errors of the Messages panel (setCounts); a click emits messagesRequested
+	// A value message (showValue, T-181) is a temporary message for kValueMessageMs: "R1 Wiper position: 45 %" after the
+	// operate tool adjusted an analog action (wheel, key pair).
 	// While a short circuit is active the bar turns red and its "shortCircuit" property is true. In bind mode
 	// (setBindMode, the bind tool is active) it is orange and its "bindMode" property is true; red wins.
 	class CIRCUIT_SIMULATOR_API StatusBar : public QStatusBar
@@ -34,6 +36,7 @@ namespace CircuitSimulator
 	public:
 		StatusBar(ProjectSession& session, SheetView& view, QWidget* parent = nullptr);
 		static constexpr int kWarningChars = 60;	// average characters before the warning field elides
+		static constexpr int kValueMessageMs = 1000;	// how long showValue's message stays (T-181)
 
 		~StatusBar() override;
 
@@ -44,6 +47,10 @@ namespace CircuitSimulator
 		bool bindMode() const { return m_bindMode; }
 		int warnings() const { return m_warnings; }
 		int errors() const { return m_errors; }
+
+		// Shows `text` as a temporary message for kValueMessageMs in the status bar of the window that holds `widget`;
+		// nothing when that window has none (T-181).
+		static void showValue(const QWidget* widget, const QString& text);
 
 	public slots:
 		void setCounts(int warnings, int errors);

@@ -1844,6 +1844,10 @@
 <context>
     <name>CircuitSimulator::OperateTool</name>
     <message>
+        <source>%1 %2: %3</source>
+        <translation>%1 %2: %3</translation>
+    </message>
+    <message>
         <source>Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan</source>
         <translation>Bauteil anklicken, um es zu betätigen (Umschalt+Klick hält es) oder zu untersuchen; leere Fläche ziehen, um zu verschieben</translation>
     </message>
@@ -2753,6 +2757,14 @@
         <translation>Andere Farbe...</translation>
     </message>
     <message>
+        <source>Tunable: select only this part, in a view of the running circuit, to change it while the simulation runs.</source>
+        <translation>Einstellbar: Nur dieses Teil in einer Ansicht der laufenden Schaltung auswählen, um den Wert während der Simulation zu ändern.</translation>
+    </message>
+    <message>
+        <source>Not tunable: this value cannot change while the simulation runs. Stop the simulation to edit it.</source>
+        <translation>Nicht einstellbar: Dieser Wert kann sich während der Simulation nicht ändern. Die Simulation beenden, um ihn zu bearbeiten.</translation>
+    </message>
+    <message>
         <source>Orphaned values</source>
         <translation>Verwaiste Werte</translation>
     </message>
@@ -2761,12 +2773,52 @@
         <translation>Das Bauteil deklariert diesen Parameter nicht mehr; der Wert bleibt erhalten, bis er entfernt wird.</translation>
     </message>
     <message>
+        <source>Tunable: a change applies to the running simulation at once; the document does not change.</source>
+        <translation>Einstellbar: Eine Änderung wirkt sofort auf die laufende Simulation; das Dokument ändert sich nicht.</translation>
+    </message>
+    <message>
+        <source>Sets the value in the running simulation. The mouse wheel over the symbol, or a bound key pair, changes it by one step.</source>
+        <translation>Setzt den Wert in der laufenden Simulation. Das Mausrad über dem Symbol oder ein zugeordnetes Tastenpaar ändert ihn um einen Schritt.</translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation>Mausrad</translation>
+    </message>
+    <message>
+        <source>Key pair</source>
+        <translation>Tastenpaar</translation>
+    </message>
+    <message>
+        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. Device: a value of the part&apos;s device.</source>
+        <translation>Mausrad: über dem Symbol, ein Schritt pro Raste. Tastenpaar: Eine Taste erhöht den Wert um einen Schritt, die andere verringert ihn. Betriebsmittel: ein Wert des Betriebsmittels des Teils.</translation>
+    </message>
+    <message>
+        <source>Press the key that lowers the value</source>
+        <translation>Taste drücken, die den Wert verringert</translation>
+    </message>
+    <message>
+        <source>Press the key that raises the value</source>
+        <translation>Taste drücken, die den Wert erhöht</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Ab</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Auf</translation>
+    </message>
+    <message>
         <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
         <translation>Die ausgewählten Bauteile haben unterschiedliche Belegungen; eine Änderung setzt bei allen dieselbe Belegung.</translation>
     </message>
     <message>
         <source>Add key</source>
         <translation>Taste hinzufügen</translation>
+    </message>
+    <message>
+        <source>Add key pair</source>
+        <translation>Tastenpaar hinzufügen</translation>
     </message>
     <message>
         <source>Reset to default</source>

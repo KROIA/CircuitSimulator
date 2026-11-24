@@ -25,6 +25,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDockWidget>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QHelpEvent>
 #include <QImage>
@@ -535,6 +536,7 @@ public:
 		ADD_TEST(TST_docScreenshots::starDelta);
 		ADD_TEST(TST_docScreenshots::simulationScope);
 		ADD_TEST(TST_docScreenshots::starDeltaProtection);
+		ADD_TEST(TST_docScreenshots::simulationTunable);
 		ADD_TEST(TST_docScreenshots::docSheetFrame);
 		ADD_TEST(TST_docScreenshots::docContactMirror);
 		ADD_TEST(TST_docScreenshots::docSheetProperties);
@@ -916,6 +918,43 @@ private:
 		settle(10);
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
 		TEST_ASSERT(saveWindow(window, QStringLiteral("stardelta-protection-scope")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// simulation-tunable.png (T-181): the documentation example running in delta, Power sheet; M1 selected and its
+	// Load raised to 1.5 in the Properties panel while the simulation runs (the spin box is editable, the other
+	// parameters are greyed out).
+	TEST_FUNCTION(simulationTunable)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library", "properties" }));
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		TEST_ASSERT(startSimulation(window));
+		ProjectSession& session = window.session();
+		for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+		{
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok);
+			TEST_ASSERT(advance(window, 0.01));
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true } }).ok);
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false } }).ok);
+		TEST_ASSERT(advance(window, 3.9));
+		const Id motor = anyTagged(window, QStringLiteral("M1"));
+		TEST_ASSERT(motor != 0);
+		session.setSelection({ motor });
+		QDoubleSpinBox* load = DevicesUiTestHelpers::waitFind<QDoubleSpinBox>(QStringLiteral("properties.parameter.load"));
+		TEST_ASSERT(load != nullptr && load->isEnabled());
+		if (load)
+			load->setValue(1.5);
+		TEST_ASSERT(advance(window, 1.0));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		settle(10);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("simulation-tunable")));
 		session.run(QStringLiteral("sim.stop"));
 	}
 
