@@ -1,0 +1,47 @@
+# Simulating a circuit
+
+A short guide to the simulation features of CircuitSim. The documentation site (repository *CircuitSimulatorDocumentation*) has full tutorials; the matching pages are named at the end of each section.
+
+## Time control
+
+- **Start / Stop Simulation** (Space) switches between edit mode and simulation mode. Stop discards the live state.
+- **Pause** (Ctrl+Space) and **Single Step** (F10, while paused) control the run; **Speed** sets real time, slow motion or *As fast as possible*.
+- **Run Until** runs to a time or until a signal has a value, then pauses.
+
+Docs site: *Tutorials → Running a simulation* (Pause, single step and speed; Run Until).
+
+## Pause When
+
+**Pause When** keeps a list of conditions that pause the run on the step where they come true, like breakpoints: a signal and a value (for example `Q1.output` = `true`), or **On a protection trip**. The status bar names the condition, for example *Simulation (paused at condition: Q0 tripped)*. The list belongs to the open project and stays across runs.
+
+Docs site: *Tutorials → Running a simulation → Pause When*.
+
+## Snapshots
+
+While paused, **Take Snapshot** keeps the simulation state; **Restore Snapshot** goes back to it, and cuts the recording, the messages and the stimulus log to that time. A run keeps up to 20 snapshots; Stop discards them.
+
+Docs site: *Tutorials → Running a simulation → Snapshots*.
+
+## Changing values while running
+
+Tunable parameters (for example the load of a motor, the current setting of a motor protection switch, a supply voltage, a resistance) stay editable in the Properties panel while the simulation runs; the document does not change. Adjustable actions such as the wiper of a potentiometer are set with the spin box, the mouse wheel over the symbol or a key pair.
+
+Docs site: *Tutorials → Running a simulation → Changing values while running*.
+
+## Scope and timing diagram
+
+Every signal of the parts is recorded from the start of a run. The **Scope** panel shows chosen signals as lanes over time (right-click a part → **Add to Scope**), with a time window, Follow, and two cursors for measuring Δt. **Export Scope** writes the diagram as SVG/PNG or the values as CSV; the lanes are saved with the project. From the command line, `CircuitSimCli --signals ... --export-timing file.svg --trace file.csv` does the same for a whole stimulus run.
+
+Docs site: *Tutorials → Scope and timing diagram*; *Reference → Command line*; *Reference → Commands*.
+
+## Measurements and power
+
+Resistors, inductors and capacitors are computed with complex impedance in steady state. Voltmeter, ammeter, wattmeter 1~ and multimeter show their reading on the symbol. Every part that takes power shows P, Q, S and cos φ in its tooltip and in the **Power** group of the Properties panel; the same values are signals (`M1.p`, `M1.q`, `M1.s`, `M1.pf`, `R1.u`, `M1.i`). The **Phasors** panel draws the voltages and currents of the selected part or wire as arrows.
+
+Docs site: *Tutorials → AC measurement, power and phasors*; *Reference → Signals and measurements*.
+
+## Protection devices
+
+MCBs (curve B/C), fuses, RCDs, motor protection switches (with setting ranges) and the thermal overload relay trip as real ones do: thermally on overload, magnetically on a short circuit, or on residual current. MCBs, motor protection switches and RCDs start switched off; click them to switch on. After a thermal trip a device switches on again only once it has cooled down. The Messages panel says which release tripped and at what current.
+
+Docs site: *Tutorials → Protection devices*; *Reference → Standard parts → Protection*.

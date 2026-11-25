@@ -403,6 +403,7 @@ public:
 		ADD_TEST(TST_docAnimations::bind);
 		ADD_TEST(TST_docAnimations::simulate);
 		ADD_TEST(TST_docAnimations::stardelta);
+		ADD_TEST(TST_docAnimations::scope);
 		ADD_TEST(TST_docAnimations::blocks);
 		ADD_TEST(TST_docAnimations::labels);
 		ADD_TEST(TST_docAnimations::symbol);
@@ -746,6 +747,85 @@ private:
 		recorder.moveTo(onInstance(s1) + QPoint(90, 40), 8, simulating(window));
 		TEST_ASSERT(simFrames(window, recorder, 12));
 		TEST_ASSERT_M(!flag(window, QStringLiteral("K1.on")), "S0 stops the motor");
+		DOC_ANIM_END(recorder);
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// scope (T-185): the star-delta example with the Scope panel below the sheet (K1, K2, K3, T1 and M1.mode, window
+	// 10 s, Follow on): S1 held, the lanes record star (K1, K2), T1's 3 s and delta (K3); S0 stops the motor. The panel is
+	// refreshed every frame (its own timer runs on the wall clock).
+	TEST_FUNCTION(scope)
+	{
+		DOC_ANIM_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window, kAnimWindowSize));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta")));
+		TEST_ASSERT(showPanels(window, {}));
+		SheetView& view = window.sheetView();
+		TEST_ASSERT(startSimulation(window));
+		for (const char* signal : { "K1.output", "K2.output", "K3.output", "T1.output", "M1.mode" })
+			TEST_ASSERT(window.session().run(QStringLiteral("scope.add"), { { "signal", QString::fromLatin1(signal) } }).ok);
+		QDockWidget* scopeDock = dock(window, QStringLiteral("scope"));
+		TEST_ASSERT(scopeDock && scopeDock->isVisible());
+		if (scopeDock)
+			window.resizeDocks({ scopeDock }, { 250 }, Qt::Vertical);
+		ScopePanel& panel = window.scopePanel();
+		panel.setTimeWindow(10.0);
+		panel.setFollow(true);
+		fitView(view);
+		view.setFlowVisible(true);
+		view.setLegendEnabled(false);
+		TEST_ASSERT(advance(window, 0.1));
+		prepare(window);
+		const Id s0 = anyTagged(window, QStringLiteral("S0"));
+		const Id s1 = anyTagged(window, QStringLiteral("S1"));
+		TEST_ASSERT(s0 && s1);
+		if (!s0 || !s1)
+			return;
+		const auto onInstance = [&](Id instance) { return view.mapTo(&window, view.viewportPosition(instance).value_or(QPointF()).toPoint()); };
+		Recorder recorder(window, QStringLiteral("scope"), window.rect());
+		bool ok = true;
+		// One frame's time on the simulation clock, then the Scope drawn from the new frame.
+		const auto step = [&](const QPoint&) {
+			ok = window.session().run(QStringLiteral("sim.advance"), { { "seconds", 1.0 / kFps } }).ok && ok;
+			panel.refresh();
+		};
+		const auto run = [&](int count) {
+			for (int k = 0; k < count; ++k)
+			{
+				step(QPoint());
+				recorder.frames(1);
+			}
+		};
+		const auto hold = [&](int count) {
+			const QPointF local(view.mapFrom(&window, recorder.pointer()));
+			sendMouse(view, QEvent::MouseMove, local, Qt::NoButton, Qt::NoButton);
+			sendMouse(view, QEvent::MouseButtonPress, local, Qt::LeftButton, Qt::LeftButton);
+			QApplication::processEvents();
+			recorder.ripple();
+			recorder.setPressed(true);
+			run(count);
+			sendMouse(view, QEvent::MouseButtonRelease, local, Qt::LeftButton, Qt::NoButton);
+			QApplication::processEvents();
+			recorder.setPressed(false);
+		};
+		panel.refresh();
+		recorder.setPointer(onInstance(s1) + QPoint(90, 40));
+		run(6);
+		recorder.moveTo(onInstance(s1), 10, step);
+		hold(4);
+		recorder.moveTo(onInstance(s1) + QPoint(90, 40), 8, step);
+		run(8);
+		TEST_ASSERT_M(flag(window, QStringLiteral("K2.on")), "star");
+		run(36);
+		TEST_ASSERT_M(flag(window, QStringLiteral("K3.on")) && !flag(window, QStringLiteral("K2.on")), "delta");
+		run(14);
+		recorder.moveTo(onInstance(s0), 10, step);
+		hold(4);
+		recorder.moveTo(onInstance(s1) + QPoint(90, 40), 8, step);
+		run(14);
+		TEST_ASSERT_M(!flag(window, QStringLiteral("K1.on")), "S0 stops the motor");
+		TEST_ASSERT(ok);
 		DOC_ANIM_END(recorder);
 		window.session().run(QStringLiteral("sim.stop"));
 	}

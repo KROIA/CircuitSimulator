@@ -44,6 +44,7 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QTreeWidget>
+#include <cmath>
 #include <functional>
 #include <memory>
 
@@ -539,6 +540,8 @@ public:
 		ADD_TEST(TST_docScreenshots::starDeltaProtection);
 		ADD_TEST(TST_docScreenshots::simulationTunable);
 		ADD_TEST(TST_docScreenshots::phasors);
+		ADD_TEST(TST_docScreenshots::protectionTrip);
+		ADD_TEST(TST_docScreenshots::acMeasurement);
 		ADD_TEST(TST_docScreenshots::docSheetFrame);
 		ADD_TEST(TST_docScreenshots::docContactMirror);
 		ADD_TEST(TST_docScreenshots::docSheetProperties);
@@ -999,6 +1002,105 @@ private:
 		TEST_ASSERT(window.phasorPanel().shownCount(Phasor::Kind::Current) > 0);
 		settle();
 		TEST_ASSERT(saveWindow(window, QStringLiteral("phasors")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// protection-trip.png (T-185): the documentation example's Power sheet (Fit Page) with Pause When > On a protection
+	// trip set; F1, Q0 and S1 on, M1.load raised to 1.5 in delta: the run pauses on the step Q0 trips thermally (status
+	// bar "paused at condition"), the Messages panel below names the release and the current.
+	TEST_FUNCTION(protectionTrip)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library", "messages" }));
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		ProjectSession& session = window.session();
+		TEST_ASSERT(session.run(QStringLiteral("sim.pauseWhen"), { { "protectionTrip", true } }).ok);
+		TEST_ASSERT(startSimulation(window));
+		for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+		{
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok);
+			TEST_ASSERT(advance(window, 0.01));
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true } }).ok);
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false } }).ok);
+		TEST_ASSERT(advance(window, 3.9));
+		TEST_ASSERT(session.run(QStringLiteral("sim.setParameter"), { { "target", "M1" }, { "key", "load" }, { "value", 1.5 } }).ok);
+		// One advance: the condition stops it on the step of the trip (a second advance would run on past it).
+		const CommandResult advanced = session.run(QStringLiteral("sim.advance"), { { "seconds", 300.0 } });
+		TEST_ASSERT_M(advanced.ok && advanced.data.toDouble() < 250.0, std::to_string(advanced.data.toDouble()));
+		settle(10);
+		TEST_ASSERT(session.run(QStringLiteral("query.signal"), { { "signal", "Q0.tripped" } }).data.toBool());
+		TEST_ASSERT(session.run(QStringLiteral("query.pauseWhen")).data.toMap().contains(QStringLiteral("hit")));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		settle(10);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("protection-trip")));
+		session.run(QStringLiteral("sim.stop"));
+		session.run(QStringLiteral("sim.clearPauseWhen"));
+	}
+
+	// ac-measurement.png (T-185): a new project on mains 1~ 230 V: R1 (100 ohm) and the inductor R2 (0.1 H, 1 ohm; tag
+	// letter R after IEC 81346-2) in series behind the ammeter P1 and the current path of the wattmeter P2; the
+	// voltmeter P3 across R1, the multimeter P4 (V AC) across R2. Simulating, the symbols read 2.17 A, 478 W, 217 V and 68.3 V; R2 selected, the Properties panel shows
+	// its Power group.
+	TEST_FUNCTION(acMeasurement)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "properties" }));
+		ProjectSession& session = window.session();
+		// X1 (20,24): L (22,22), N (22,24); P1 (28,24): + (28,22), - (28,26); P2 (28,32): I+ (28,30), I- (28,34),
+		// U+ (26,31), U- (26,33); R1 (28,40): (28,38), (28,42); R2 (28,46): (28,44), (28,48); P3 (34,40): + (34,38),
+		// - (34,42); P4 (40,46): V/Ohm (40,44), COM (40,48).
+		const std::vector<Id> parts{
+			M4TestHelpers::place(session, QStringLiteral("Mains 1/N/PE 230 V"), 20, 24),
+			M4TestHelpers::place(session, QStringLiteral("Ammeter"), 28, 24),
+			M4TestHelpers::place(session, QStringLiteral("Wattmeter 1~"), 28, 32),
+			M4TestHelpers::place(session, QStringLiteral("Resistor"), 28, 40),
+			M4TestHelpers::place(session, QStringLiteral("Inductor"), 28, 46),
+			M4TestHelpers::place(session, QStringLiteral("Voltmeter"), 34, 40),
+			M4TestHelpers::place(session, QStringLiteral("Multimeter"), 40, 46),
+		};
+		for (const Id id : parts)
+			TEST_ASSERT(id != 0);
+		const Definition* root = rootBlock(window);
+		if (!root || std::find(parts.begin(), parts.end(), Id(0)) != parts.end())
+			return;
+		const std::vector<std::vector<QPoint>> wires{
+			{ QPoint(22, 22), QPoint(28, 22) },
+			{ QPoint(28, 26), QPoint(28, 30) },
+			{ QPoint(26, 31), QPoint(26, 26), QPoint(28, 26) },
+			{ QPoint(28, 34), QPoint(28, 38) },
+			{ QPoint(26, 33), QPoint(26, 48), QPoint(28, 48) },
+			{ QPoint(28, 38), QPoint(34, 38) },
+			{ QPoint(28, 42), QPoint(28, 44) },
+			{ QPoint(28, 42), QPoint(34, 42) },
+			{ QPoint(28, 44), QPoint(40, 44) },
+			{ QPoint(28, 48), QPoint(40, 48) },
+			{ QPoint(28, 48), QPoint(28, 50), QPoint(24, 50), QPoint(24, 24), QPoint(22, 24) },
+		};
+		for (const std::vector<QPoint>& points : wires)
+			TEST_ASSERT(M4TestHelpers::addWire(session, points));
+		TEST_ASSERT(session.run(QStringLiteral("edit.setParameter"), { { "instance", qulonglong(parts[6]) }, { "key", "mode" }, { "value", 1.0 } }).ok);
+		session.setSelection({});
+		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-3, -3, 6, 3));
+		TEST_ASSERT(startSimulation(window));
+		TEST_ASSERT(advance(window, 0.5));
+		const double expected = 230.0 / std::hypot(101.0, 2 * std::acos(-1.0) * 50 * 0.1);	// 2.174 A
+		const double current = session.run(QStringLiteral("query.signal"), { { "signal", "P1.value" } }).data.toDouble();
+		TEST_ASSERT_M(std::abs(current - expected) < 1e-3, std::to_string(current));
+		const double power = session.run(QStringLiteral("query.signal"), { { "signal", "P2.value" } }).data.toDouble();
+		TEST_ASSERT_M(std::abs(power - expected * expected * 101.0) < 0.1, std::to_string(power));	// 477.6 W
+		session.setSelection({ parts[4] });
+		TEST_ASSERT(advance(window, 0.1));
+		settle(10);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("ac-measurement")));
 		session.run(QStringLiteral("sim.stop"));
 	}
 
