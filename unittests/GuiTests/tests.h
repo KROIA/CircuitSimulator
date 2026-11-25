@@ -91,3 +91,4 @@
 #include "tests/TST_phasorUi.h"
 #include "tests/TST_snapshotsUi.h"
 #include "tests/TST_restExportUi.h"
+#include "tests/TST_m5Acceptance.h"
