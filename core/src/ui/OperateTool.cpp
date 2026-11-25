@@ -12,6 +12,7 @@
 #include "ui/Translations.h"
 #include <QCoreApplication>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QLocale>
 #include <QMenu>
 #include <QMouseEvent>
@@ -27,6 +28,7 @@ namespace CircuitSimulator
 		constexpr double kPi = 3.14159265358979323846;
 		constexpr double kZero = 1e-9;	// values below this read as 0
 		constexpr int kWheelNotch = 120;	// QWheelEvent::angleDelta of one notch (eighths of a degree)
+		constexpr double kMenuPress = 0.2;	// s of simulated time a momentary action stays on when pressed from the menu
 
 		QString number(double value)
 		{
@@ -539,28 +541,90 @@ namespace CircuitSimulator
 		const Definition* block = path ? context.project.definition(view.block()) : nullptr;
 		const Instance* instance = block ? block->instance(view.elementAt(viewport)) : nullptr;
 		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
-		const QStringList* signalNames = part ? behaviourSignals(part->behaviour) : nullptr;
-		if (!signalNames || signalNames->isEmpty())
+		if (!part)
 			return nullptr;
-		m_session.setSelection({ instance->id() });	// the Properties panel shows its live values
+		const QStringList* signalNames = behaviourSignals(part->behaviour);
+		const QStringList noSignals;
+		const QStringList& signalList = signalNames ? *signalNames : noSignals;
 
-		// The notations, as the Scope panel shows them ("Q1.output"; "#17.output" for a part without a tag).
-		QStringList notations;
-		for (const QString& signal : *signalNames)
-		{
+		// The notation of a signal or action of the part ("Q1.output"; "#17.output" for a part without a tag).
+		const auto notationOf = [&](const QString& name) {
 			SignalRef ref;
 			ref.path = *path;
 			ref.instance = instance->id();
-			ref.name = signal;
+			ref.name = name;
 			const QString text = signalToText(context.project, context.simulationRoot, ref);
-			notations.append(text.isEmpty() ? partPrefix(*path, instance->id()) + signal : text);
+			return text.isEmpty() ? partPrefix(*path, instance->id()) + name : text;
+		};
+
+		// The on/off actions a hand operates (I-048), bound or not: not hidden and not driven by the device. Toggle when
+		// a mouse or key source of the binding toggles, else momentary; a bound key shows as the entry's shortcut text.
+		struct Operable
+		{
+			QString key;
+			QString text;
+			QString shortcut;
+			bool toggle = false;
+		};
+		std::vector<Operable> operable;
+		for (const ActionDecl& action : part->actions)
+		{
+			if (action.type != ActionType::Boolean || action.exposure == Exposure::Hidden)
+				continue;
+			const auto custom = action.exposure == Exposure::Editable ? instance->actions.find(action.key) : instance->actions.end();
+			const ActionBinding& binding = custom != instance->actions.end() ? custom->second : action.defaultBinding;
+			if (std::any_of(binding.begin(), binding.end(), [](const ActionSource& source) { return source.kind == ActionSource::Kind::Device; }))
+				continue;
+			Operable entry;
+			entry.key = action.key;
+			entry.text = localized(action.label, uiLanguage());
+			if (entry.text.isEmpty())
+				entry.text = action.key;
+			for (const ActionSource& source : binding)
+			{
+				entry.toggle = entry.toggle || source.mode == ActionSource::Mode::Toggle;
+				if (source.kind == ActionSource::Kind::Key && entry.shortcut.isEmpty())
+					entry.shortcut = QKeySequence(source.key, QKeySequence::PortableText).toString(QKeySequence::NativeText);
+			}
+			operable.push_back(entry);
 		}
+		if (operable.empty() && signalList.isEmpty())
+			return nullptr;
+		m_session.setSelection({ instance->id() });	// the Properties panel shows its live values
+
 		QMenu* menu = new QMenu(&view);
 		menu->setObjectName(QStringLiteral("operate.contextMenu"));
+		ProjectSession& session = m_session;
+		for (const Operable& entry : operable)
+		{
+			QAction* item = menu->addAction(entry.shortcut.isEmpty() ? entry.text : entry.text + QLatin1Char('\t') + entry.shortcut);
+			item->setObjectName(QStringLiteral("operate.menu.action.") + entry.key);
+			const QString target = notationOf(entry.key);
+			if (entry.toggle)
+				QObject::connect(item, &QAction::triggered, menu, [&session, target]() {
+					session.run(QStringLiteral("sim.input"), { { "target", target }, { "kind", QStringLiteral("toggle") } });
+				});
+			else
+				QObject::connect(item, &QAction::triggered, menu, [&session, target]() {
+					// A short press: on at the next step, off kMenuPress simulated seconds after the time shown.
+					if (!session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok)
+						return;
+					const std::shared_ptr<const Frame> frame = session.context().runner ? session.context().runner->frame() : nullptr;
+					session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false }, { "time", (frame ? frame->time : 0.0) + kMenuPress } });
+				});
+		}
+		if (signalList.isEmpty())
+			return menu;
+		if (!operable.empty())
+			menu->addSeparator();
+
+		// The notations, as the Scope panel shows them.
+		QStringList notations;
+		for (const QString& signal : signalList)
+			notations.append(notationOf(signal));
 		QMenu* scope = menu->addMenu(tr("Add to Scope"));
 		scope->setObjectName(QStringLiteral("operate.menu.scope"));
 		scope->menuAction()->setObjectName(QStringLiteral("operate.menu.scope"));
-		ProjectSession& session = m_session;
 		const auto add = [&session](const QStringList& names) {
 			for (const QString& name : names)
 				session.run(QStringLiteral("scope.add"), { { QStringLiteral("signal"), name } });
@@ -575,7 +639,7 @@ namespace CircuitSimulator
 		for (qsizetype k = 0; k < notations.size(); ++k)
 		{
 			QAction* entry = scope->addAction(notations[k]);
-			entry->setObjectName(QStringLiteral("operate.menu.scope.") + signalNames->at(k));
+			entry->setObjectName(QStringLiteral("operate.menu.scope.") + signalList.at(k));
 			const QString notation = notations[k];
 			QObject::connect(entry, &QAction::triggered, menu, [add, notation]() { add({ notation }); });
 		}

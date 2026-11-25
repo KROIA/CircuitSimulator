@@ -81,7 +81,8 @@ namespace CircuitSimulator
 			{ ScopeTrace::Kind::Signal, SignalRef::Kind::Signal },
 			{ ScopeTrace::Kind::Command, SignalRef::Kind::Command },
 			{ ScopeTrace::Kind::Potential, SignalRef::Kind::Potential },
-			{ ScopeTrace::Kind::Current, SignalRef::Kind::Current } };
+			{ ScopeTrace::Kind::Current, SignalRef::Kind::Current },
+			{ ScopeTrace::Kind::Measure, SignalRef::Kind::Measure } };
 
 		SignalRef refOf(const ScopeTrace& trace)
 		{
@@ -343,13 +344,12 @@ namespace CircuitSimulator
 		for (const Lane& lane : m_lanes)
 		{
 			// By the project's root, also while a block runs standalone (the lane's ref is then relative to that block).
-			// A measurement lane (`M1.p`, T-176) has no saved kind yet (ScopeTrace): it is not saved.
 			const SignalLookup lookup = signalFromText(project, project.root, lane.notation);
-			if (lookup.ok() && lookup.ref.kind != SignalRef::Kind::Measure)
+			if (lookup.ok())
 				scope.traces.push_back(traceOf(lookup.ref));
 		}
 		scope.window = m_window;
-		session.setScope(scope);
+		session.setScope(scope);	// a change makes the document modified, without an undo step (I-041)
 	}
 
 	ScopePanel::~ScopePanel() = default;

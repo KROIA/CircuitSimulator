@@ -4,7 +4,9 @@
 // edit.badAnalogRange, edit.badAnalogStep, edit.badKeyPair, edit.notAnalogAction and edit.actionType change nothing; a
 // part authored only through the commands round-trips byte for byte, compiles with Component::analog and
 // Component::tunable, and is operated while simulating (adjust steps the value, the tunable resistance changes the lamp
-// current); a record without the new fields keeps them and writes as before.
+// current); a record without the new fields keeps them and writes as before. edit.setAnalogValue (T-193) sets an
+// instance's start value in one undo step, saved as its "analog" key; out of range it is refused with
+// edit.analogOutOfRange, a boolean action with edit.notAnalogAction; the simulation starts from the value.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -114,6 +116,7 @@ public:
 		ADD_TEST(TST_analogAuthoring::roundTripAndCompile);
 		ADD_TEST(TST_analogAuthoring::operableWhileSimulating);
 		ADD_TEST(TST_analogAuthoring::untouchedFieldsStay);
+		ADD_TEST(TST_analogAuthoring::startValue);
 	}
 
 private:
@@ -365,6 +368,74 @@ private:
 		const QByteArray text = QJsonDocument(storedRecord(bytesOf(session), load)).toJson();
 		for (const char* key : { "\"keyDown\"", "\"step\"", "\"analog\"" })
 			TEST_ASSERT_M(!text.contains(key), key);
+	}
+
+	// edit.setAnalogValue: one undo step; the value is saved ("analog") and read back; compile and the simulation start
+	// from it; out of range, a boolean action and an unknown key are refused without a change; without value the
+	// instance starts at the minimum again and writes no "analog" key.
+	TEST_FUNCTION(startValue)
+	{
+		TEST_START;
+		using namespace AnalogAuthoringTestHelpers;
+		using CommandTestHelpers::firstCode;
+
+		ProjectSession session;
+		const QString part = authorDimmer(session);
+		TEST_ASSERT(!part.isEmpty());
+		const Id dimmer = Id(session.run(QStringLiteral("edit.place"), { { "definition", part }, { "x", 10 }, { "y", 10 } }).data.toULongLong());
+		const Id contact = Id(session.run(QStringLiteral("edit.place"), { { "definition", libraryPart("pb_no") }, { "x", 30 }, { "y", 10 } }).data.toULongLong());
+		TEST_ASSERT(dimmer && contact);
+		const QString r = tagOf(session, dimmer);
+		const QByteArray plain = bytesOf(session);
+		TEST_ASSERT(!plain.contains("\"analog\": {"));
+		const auto set = [&](Id instance, const QString& key, const QVariant& value) {
+			QVariantMap args{ { "instance", qulonglong(instance) }, { "key", key } };
+			if (value.isValid())
+				args.insert(QStringLiteral("value"), value);
+			return session.run(QStringLiteral("edit.setAnalogValue"), args);
+		};
+
+		const int index = session.undoStack().index();
+		TEST_ASSERT(set(dimmer, kPosition, 35.0).ok);
+		TEST_COMPARE(session.undoStack().index(), index + 1);
+		TEST_COMPARE(session.undoStack().text(index), QString("edit.setAnalogValue"));
+		const Instance* instance = session.context().project.definition(session.context().block)->instance(dimmer);
+		TEST_ASSERT(instance && instance->analogValues.count(kPosition) && instance->analogValues.at(kPosition) == 35.0);
+		const QByteArray written = bytesOf(session);
+		TEST_ASSERT(written.contains("\"analog\": {"));
+		Project read;
+		Diagnostic error;
+		TEST_ASSERT_M(readProject(written, read, error), error.code.toStdString());
+		TEST_ASSERT(writeProject(read) == written);
+
+		// Refusals change nothing.
+		const auto refused = [&](const CommandResult& result, const QString& code, const QStringList& arguments = {}) {
+			const bool same = bytesOf(session) == written && session.undoStack().index() == index + 1;
+			const bool named = code.isEmpty() ? !result.ok : (!result.ok && firstCode(result) == code);
+			const bool args = arguments.isEmpty() || (!result.diagnostics.empty() && result.diagnostics.front().arguments == arguments);
+			if (!(same && named && args))
+				std::cout << "  " << code.toStdString() << ": got " << firstCode(result).toStdString() << " "
+						  << (result.diagnostics.empty() ? std::string() : result.diagnostics.front().arguments.join(' ').toStdString()) << "\n";
+			return same && named && args;
+		};
+		TEST_ASSERT(refused(set(dimmer, kPosition, 70.0), "edit.analogOutOfRange", { "position", "70", "10", "60" }));
+		TEST_ASSERT(refused(set(dimmer, kPosition, 5.0), "edit.analogOutOfRange", { "position", "5", "10", "60" }));
+		TEST_ASSERT(refused(set(contact, QStringLiteral("switchManual"), 1.0), "edit.notAnalogAction", { "switchManual" }));
+		TEST_ASSERT(refused(set(dimmer, QStringLiteral("nope"), 20.0), QString()));
+		// Both at once: the contact refuses, the dimmer keeps its value.
+		TEST_ASSERT(refused(session.run(QStringLiteral("edit.setAnalogValue"), { { "instance", QVariantList{ qulonglong(dimmer), qulonglong(contact) } }, { "key", kPosition }, { "value", 20.0 } }), QString()));
+
+		// The simulation starts from the value.
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.advance"), { { "seconds", 0.01 } }).ok);
+		TEST_COMPARE_F(signalOf(session, r + QStringLiteral(".position")).toDouble(), 35.0, 0);
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+
+		// Without value: the minimum again, no "analog" key.
+		TEST_ASSERT(set(dimmer, kPosition, QVariant()).ok);
+		TEST_ASSERT(bytesOf(session) == plain);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(bytesOf(session) == written);
 	}
 };
 

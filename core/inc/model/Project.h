@@ -118,7 +118,8 @@ namespace CircuitSimulator
 
 	// One lane of the saved Scope (T-174): a signal by ids, not by notation (03 section 6: bindings store ids, so a
 	// rename keeps them). The fields are those of SignalRef (simulation/SignalNotation.h): a signal or action value
-	// `name` of the part `instance`, the command `name` of `device`, the potential or current of `pin` of `instance`.
+	// `name` of the part `instance`, the command `name` of `device`, the potential or current of `pin` of `instance`,
+	// the measured quantity `name` (p q s pf u i) of the part `instance` (I-043).
 	struct ScopeTrace
 	{
 		enum class Kind
@@ -126,7 +127,8 @@ namespace CircuitSimulator
 			Signal,
 			Command,
 			Potential,
-			Current
+			Current,
+			Measure
 		};
 
 		std::vector<Id> path;	// block instances from the root; empty = inside the root

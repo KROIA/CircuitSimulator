@@ -24,19 +24,19 @@ Docs site: *Tutorials → Running a simulation → Snapshots*.
 
 ## Changing values while running
 
-Tunable parameters (for example the load of a motor, the current setting of a motor protection switch, a supply voltage, a resistance) stay editable in the Properties panel while the simulation runs; the document does not change. Adjustable actions such as the wiper of a potentiometer are set with the spin box, the mouse wheel over the symbol or a key pair.
+Tunable parameters (for example the load of a motor, the current setting of a motor protection switch, a supply voltage, a resistance) stay editable in the Properties panel while the simulation runs; the document does not change. Adjustable actions such as the wiper of a potentiometer are set with the spin box, the mouse wheel over the symbol or a key pair. Where such an action starts is set in edit mode with the Properties row *… at start* (`edit.setAnalogValue`, an undo step, saved with the project). Right-clicking a part while the simulation runs lists its actions by name: a pushbutton action is pressed briefly, a switch action toggles, also without a binding (for example the test button of an RCD).
 
 Docs site: *Tutorials → Running a simulation → Changing values while running*.
 
 ## Scope and timing diagram
 
-Every signal of the parts is recorded from the start of a run. The **Scope** panel shows chosen signals as lanes over time (right-click a part → **Add to Scope**), with a time window, Follow, and two cursors for measuring Δt. **Export Scope** writes the diagram as SVG/PNG or the values as CSV; the lanes are saved with the project. From the command line, `CircuitSimCli --signals ... --export-timing file.svg --trace file.csv` does the same for a whole stimulus run.
+Every signal of the parts is recorded from the start of a run. The **Scope** panel shows chosen signals as lanes over time (right-click a part → **Add to Scope**), with a time window, Follow, and two cursors for measuring Δt. **Export Scope** writes the diagram as SVG/PNG or the values as CSV; the lanes are saved with the project, measured quantities too; changing them marks the project as changed. From the command line, `CircuitSimCli --signals ... --export-timing file.svg --trace file.csv` does the same for a whole stimulus run.
 
 Docs site: *Tutorials → Scope and timing diagram*; *Reference → Command line*; *Reference → Commands*.
 
 ## Measurements and power
 
-Resistors, inductors and capacitors are computed with complex impedance in steady state. Voltmeter, ammeter, wattmeter 1~ and multimeter show their reading on the symbol. Every part that takes power shows P, Q, S and cos φ in its tooltip and in the **Power** group of the Properties panel; the same values are signals (`M1.p`, `M1.q`, `M1.s`, `M1.pf`, `R1.u`, `M1.i`). The **Phasors** panel draws the voltages and currents of the selected part or wire as arrows.
+Resistors, inductors and capacitors are computed with complex impedance in steady state. Voltmeter, ammeter, wattmeter 1~ and multimeter show their reading on the symbol. Every part that takes power shows P, Q, S and cos φ in its tooltip and in the **Power** group of the Properties panel; the same values are signals (`M1.p`, `M1.q`, `M1.s`, `M1.pf`, `R1.u`, `M1.i`). The **Phasors** panel draws the voltages and currents of the selected part or wire as arrows; a wire stands for its whole net across sheets and closed contacts.
 
 Docs site: *Tutorials → AC measurement, power and phasors*; *Reference → Signals and measurements*.
 

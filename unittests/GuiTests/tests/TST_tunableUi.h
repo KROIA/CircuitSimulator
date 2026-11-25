@@ -4,6 +4,7 @@
 // Properties stays within 17-22 A; a non-tunable row (M1 rated current) is read-only and says why. (c) A potentiometer
 // in series with a lamp: the mouse wheel over it steps its position (the status bar shows the value), the lamp current
 // follows, and its Properties row sets the position. (d) A key pair bound in Properties steps the position up and down.
+// (e) T-193: the start value row in edit mode sets where the simulation starts, one undo step.
 // Unthreaded; no sleeps; no dialog opens.
 #pragma once
 
@@ -134,6 +135,7 @@ public:
 		ADD_TEST(TST_tunableUi::currentSettingAndReadOnlyRow);
 		ADD_TEST(TST_tunableUi::wheelOverPotentiometer);
 		ADD_TEST(TST_tunableUi::keyPairBinding);
+		ADD_TEST(TST_tunableUi::startValueRow);
 	}
 
 private:
@@ -352,6 +354,57 @@ private:
 		TEST_COMPARE(session.undoStack().count(), steps + 1);
 		session.run(QStringLiteral("sim.stop"));
 		QApplication::processEvents();
+	}
+
+	// T-193: in edit mode the potentiometer's Properties row "Wiper position at start" (0 to 100 %, step 1) sets the
+	// start value in one undo step (edit.setAnalogValue); the simulation starts there; while running the row is
+	// disabled; undo returns to the minimum.
+	TEST_FUNCTION(startValueRow)
+	{
+		TEST_START;
+		using namespace TunableUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		ProjectSession& session = window.session();
+		session.setThreaded(false);
+		const Id potentiometer = potentiometerCircuit(window);
+		TEST_ASSERT(potentiometer != 0);
+		const QString position = tagOf(window, potentiometer) + QStringLiteral(".position");
+		const auto startValue = [&]() {
+			const Definition* block = PropertiesPanelTestHelpers::rootBlock(window);
+			const Instance* instance = block ? block->instance(potentiometer) : nullptr;
+			const auto found = instance ? instance->analogValues.find(QStringLiteral("position")) : decltype(instance->analogValues.end())();
+			return instance && found != instance->analogValues.end() ? found->second : -1.0;
+		};
+
+		const int steps = session.undoStack().count();
+		QDoubleSpinBox* row = PropertiesPanelTestHelpers::selectAndFind<QDoubleSpinBox>(window, potentiometer, QStringLiteral("properties.analogStart.position"));
+		TEST_ASSERT(row != nullptr && row->isEnabled());
+		if (!row)
+			return;
+		TEST_COMPARE_F(row->minimum(), 0.0, 1e-9);
+		TEST_COMPARE_F(row->maximum(), 100.0, 1e-9);
+		TEST_COMPARE_F(row->singleStep(), 1.0, 1e-9);
+		TEST_COMPARE_F(row->value(), 0.0, 1e-9);
+		row->setValue(30.0);
+		QApplication::processEvents();
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_COMPARE_F(startValue(), 30.0, 1e-9);
+
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(advance(session, 0.1));
+		TEST_COMPARE_F(read(session, position).toDouble(), 30.0, 1e-9);
+		QDoubleSpinBox* running = UnitTest::Gui::find<QDoubleSpinBox>("properties.analogStart.position");
+		TEST_ASSERT(!running || !running->isEnabled());
+		session.run(QStringLiteral("sim.stop"));
+		QApplication::processEvents();
+
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		QApplication::processEvents();
+		TEST_COMPARE_F(startValue(), -1.0, 0);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);	// redo-able
 	}
 };
 

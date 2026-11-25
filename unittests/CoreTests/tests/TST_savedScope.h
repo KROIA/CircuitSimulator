@@ -1,6 +1,7 @@
 // @file TST_savedScope.h
 // @brief The saved Scope of a project (T-174, 04 "scope"): the optional v2 key { traces: [...], window } reads and
-// writes byte-identically (fixtures/scope/scope.csim, with every trace kind, a path, unknown keys kept); a project
+// writes byte-identically (fixtures/scope/scope.csim, with every trace kind, a path, unknown keys kept); a measurement
+// lane (kind "measure", I-043) writes and reads back and needs instance and name; a project
 // without it writes no key and an empty Scope writes none; bad traces and windows are refused with file.invalid.
 #pragma once
 
@@ -51,6 +52,7 @@ public:
 		ADD_TEST(TST_savedScope::goldenRoundTrip);
 		ADD_TEST(TST_savedScope::absentWritesNothing);
 		ADD_TEST(TST_savedScope::invalidRefused);
+		ADD_TEST(TST_savedScope::measureRoundTrip);
 	}
 
 private:
@@ -138,6 +140,42 @@ private:
 			TEST_ASSERT_M(refusal(withScope(golden, scope)).startsWith(QLatin1String("file.invalid")), (QString::fromLatin1(scope) + " -> " + refusal(withScope(golden, scope))).toStdString());
 		TEST_COMPARE(refusal(withScope(golden, "{ \"traces\": [ { \"kind\": \"voltage\", \"instance\": 12, \"name\": \"output\" } ] }")),
 					 QString("file.unsupported /scope/traces/0/kind"));
+	}
+
+	// A measurement lane (I-043: kind "measure", the quantity `name` of `instance`, e.g. M1.p) writes, reads back equal
+	// and keeps its place among the other lanes; without instance or name it is refused.
+	TEST_FUNCTION(measureRoundTrip)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace SavedScopeTestHelpers;
+
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT(readProject(contentOf(goldenPath()), project, error));
+		ScopeTrace measure;
+		measure.kind = ScopeTrace::Kind::Measure;
+		measure.instance = 12;
+		measure.name = QStringLiteral("p");
+		measure.path = { 5, 7 };
+		project.scope.traces.insert(project.scope.traces.begin() + 1, measure);
+		const QByteArray written = writeProject(project);
+		TEST_ASSERT_M(written.contains("\"kind\": \"measure\""), written.toStdString());
+		Project reread;
+		TEST_ASSERT_M(readProject(written, reread, error), (error.code + QLatin1Char(' ') + error.arguments.join(' ')).toStdString());
+		TEST_ASSERT(reread.scope == project.scope);
+		TEST_COMPARE(reread.scope.traces.size(), std::size_t(5));
+		if (reread.scope.traces.size() == 5)
+		{
+			const ScopeTrace& read = reread.scope.traces[1];
+			TEST_ASSERT(read.kind == ScopeTrace::Kind::Measure && read.instance == 12 && read.name == QLatin1String("p") && read.path == std::vector<Id>({ 5, 7 }));
+		}
+		TEST_ASSERT(writeProject(reread) == written);
+
+		const QByteArray golden = contentOf(goldenPath());
+		TEST_COMPARE(refusal(withScope(golden, "{ \"traces\": [ { \"kind\": \"measure\", \"instance\": 12, \"name\": \"p\" } ] }")), QString("read"));
+		for (const char* scope : { "{ \"traces\": [ { \"kind\": \"measure\", \"name\": \"p\" } ] }", "{ \"traces\": [ { \"kind\": \"measure\", \"instance\": 12 } ] }" })
+			TEST_ASSERT_M(refusal(withScope(golden, scope)).startsWith(QLatin1String("file.invalid")), refusal(withScope(golden, scope)).toStdString());
 	}
 };
 

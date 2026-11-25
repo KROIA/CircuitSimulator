@@ -47,9 +47,14 @@ namespace CircuitSimulator
 	// (PageReferenceJumps: another sheet is one history step, the partner comes into view and pulses; the selection is
 	// cleared, simulation mode selects parts only). It operates nothing and releases no locked action. The status
 	// hint names the page reference under the mouse; the cursor is the pointing hand anyway.
-	// Right click on a part (T-173) selects it and opens its menu (contextMenu): "Add to Scope" with the part's signals
-	// (the behaviour's, compile's behaviourSignals), each running scope.add {signal} with its notation; "All Signals"
-	// adds them all. Nothing operates, and a right click elsewhere opens no menu.
+	// Right click on a part (T-173) selects it and opens its menu (contextMenu). First (I-048) one entry per on/off
+	// action a hand operates, bound or not (not hidden, no device source in the binding), by its localized label, with
+	// a bound key as shortcut text: a toggle action (a mouse or key source in Toggle mode) runs sim.input {kind toggle};
+	// a momentary one is a short press, sim.input {value true} at the next step and {value false} at the shown frame's
+	// time + 0.2 s of simulated time (so it acts while paused and at any speed, and lands in the stimulus log; the
+	// document does not change). Then "Add to Scope" with the part's signals (the behaviour's, compile's
+	// behaviourSignals), each running scope.add {signal} with its notation; "All Signals" adds them all. The menu itself
+	// operates nothing; a right click elsewhere, or on a part with neither, opens no menu.
 	// In edit mode, and on a view that shows no instance of the simulated tree (livePath is nullopt), it takes nothing.
 	class CIRCUIT_SIMULATOR_API OperateTool : public SheetTool
 	{
@@ -78,8 +83,9 @@ namespace CircuitSimulator
 		// The tooltip text of a probe result in `project` (root block); empty for kind None.
 		static QString probeText(const ProbeResult& probe, const Project& project, const Definition& block);
 		// The menu of the part at `viewport` (see above; the caller owns it); nullptr when there is no part with signals
-		// there or the view shows nothing simulated. Object names: the menu "operate.contextMenu", the submenu
-		// "operate.menu.scope", its entries "operate.menu.scope.<signal>" and "operate.menu.scope.all".
+		// or operable actions there or the view shows nothing simulated. Object names: the menu "operate.contextMenu",
+		// the actions "operate.menu.action.<action>", the submenu "operate.menu.scope", its entries
+		// "operate.menu.scope.<signal>" and "operate.menu.scope.all".
 		QMenu* contextMenu(SheetView& view, const QPointF& viewport);
 
 	private:

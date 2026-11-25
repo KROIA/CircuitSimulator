@@ -212,6 +212,16 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool setActionBinding(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
 												const std::optional<ActionBinding>& binding);
 
+	// The starting value of an editable analog action of the instance's definition (Instance::analogValues, C3; T-193):
+	// the simulation starts the action at it. nullopt removes it (the action starts at its minimum). Refused like
+	// setActionBinding for an unknown or not editable action (edit.unknownKey, edit.notEditable), for an on/off action
+	// (edit.notAnalogAction, the key) and for a value outside the action's range (analogRange) or not finite
+	// (edit.analogOutOfRange: key, value, minimum, maximum). A value between steps is kept as given.
+	CIRCUIT_SIMULATOR_API bool setAnalogValue(Transaction& transaction, const QUuid& block, Id instance, const QString& key, std::optional<double> value);
+	// The same for several instances (B4). Refused for an empty list (edit.noElements) or when one of them refuses.
+	CIRCUIT_SIMULATOR_API bool setAnalogValue(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
+											  std::optional<double> value);
+
 	// Overrides a pin's terminal designation; empty removes the override. Refused when the designation collides with
 	// one the device shows (D-031) (edit.terminalCollision, the designation and the device tag, empty if unbound).
 	CIRCUIT_SIMULATOR_API bool setTerminalOverride(Transaction& transaction, const QUuid& block, PinRef pin, const QString& designation);

@@ -1545,8 +1545,8 @@
         <translation>Das Verhalten %2 liest die Aktion %1 nicht als %3; ihr Typ kann sich nicht ändern.</translation>
     </message>
     <message>
-        <source>%1 is not an analog action: range, step, unit and a down key belong to analog actions only.</source>
-        <translation>%1 ist keine analoge Aktion: Bereich, Schrittweite, Einheit und eine Ab-Taste gibt es nur bei analogen Aktionen.</translation>
+        <source>%1 is not an analog action: range, step, unit, a down key and a start value belong to analog actions only.</source>
+        <translation>%1 ist keine analoge Aktion: Bereich, Schrittweite, Einheit, eine Ab-Taste und ein Startwert gibt es nur bei analogen Aktionen.</translation>
     </message>
     <message>
         <source>The range of %1 is empty: the minimum %2 must be below the maximum %3.</source>
@@ -1555,6 +1555,10 @@
     <message>
         <source>The step %2 of %1 must be above 0 and at most the width of the range, %3.</source>
         <translation>Die Schrittweite %2 von %1 muss größer als 0 und höchstens so groß wie der Bereich sein, %3.</translation>
+    </message>
+    <message>
+        <source>The start value %2 of %1 is outside its range %3 to %4.</source>
+        <translation>Der Startwert %2 von %1 liegt außerhalb seines Bereichs %3 bis %4.</translation>
     </message>
     <message>
         <source>The up and down keys of %1 are both %2; choose two different keys.</source>
@@ -2854,6 +2858,18 @@
     <message>
         <source>The part no longer declares this parameter; the value is kept until it is removed.</source>
         <translation>Das Bauteil deklariert diesen Parameter nicht mehr; der Wert bleibt erhalten, bis er entfernt wird.</translation>
+    </message>
+    <message>
+        <source>The value the simulation starts with. The selected parts start with different values; a change sets all of them.</source>
+        <translation>Der Wert, mit dem die Simulation startet. Die gewählten Teile starten mit unterschiedlichen Werten; eine Änderung setzt alle.</translation>
+    </message>
+    <message>
+        <source>The value the simulation starts with.</source>
+        <translation>Der Wert, mit dem die Simulation startet.</translation>
+    </message>
+    <message>
+        <source>%1 at start</source>
+        <translation>%1 beim Start</translation>
     </message>
     <message>
         <source>Tunable: a change applies to the running simulation at once; the document does not change.</source>
@@ -4796,6 +4812,14 @@
         <translation>Aktionsbelegung setzen</translation>
     </message>
     <message>
+        <source>Sets the value an analog action of instances starts the simulation with, in one step; without value it starts at its minimum.</source>
+        <translation>Setzt den Wert, mit dem eine analoge Aktion von Instanzen die Simulation startet, in einem Schritt; ohne Wert startet sie bei ihrem Minimum.</translation>
+    </message>
+    <message>
+        <source>Set Start Value</source>
+        <translation>Startwert setzen</translation>
+    </message>
+    <message>
         <source>Overrides a pin&apos;s terminal designation; empty removes the override.</source>
         <translation>Überschreibt die Anschlussbezeichnung eines Anschlusses; leer entfernt die Überschreibung.</translation>
     </message>
@@ -6160,16 +6184,16 @@
         <translation>Läuft mit der eingestellten Geschwindigkeit bis zu einer Zeit oder bis ein Signal einen Wert hat und pausiert dann.</translation>
     </message>
     <message>
-        <source>Records a potential or a pin current from now on; signals, actions and device commands are always recorded.</source>
-        <translation>Zeichnet ab jetzt ein Potenzial oder einen Anschlussstrom auf; Signale, Aktionen und Gerätebefehle werden immer aufgezeichnet.</translation>
+        <source>Records a potential, pin current or measurement quantity from now on; signals, actions and device commands are always recorded.</source>
+        <translation>Zeichnet ab jetzt ein Potenzial, einen Anschlussstrom oder eine Messgröße auf; Signale, Aktionen und Gerätebefehle werden immer aufgezeichnet.</translation>
     </message>
     <message>
         <source>Add Trace</source>
         <translation>Spur hinzufügen</translation>
     </message>
     <message>
-        <source>Stops recording a potential or a pin current that was added as a trace.</source>
-        <translation>Beendet die Aufzeichnung eines als Spur hinzugefügten Potenzials oder Anschlussstroms.</translation>
+        <source>Stops recording a potential, pin current or measurement quantity that was added as a trace.</source>
+        <translation>Beendet die Aufzeichnung eines als Spur hinzugefügten Potenzials, Anschlussstroms oder einer Messgröße.</translation>
     </message>
     <message>
         <source>Remove Trace</source>
@@ -6328,6 +6352,10 @@
     <message>
         <source>Angle</source>
         <translation>Winkel</translation>
+    </message>
+    <message>
+        <source>+ %1 more</source>
+        <translation>+ %1 weitere</translation>
     </message>
 </context>
 </TS>

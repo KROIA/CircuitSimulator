@@ -146,6 +146,7 @@ namespace CircuitSimulator
 	//   properties.live.text.warning     QLabel, the active runtime warnings of the part; its row is hidden without one
 	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
 	//   properties.analog.<action>       QDoubleSpinBox, the value of an analog action (simulation only, T-181)
+	//   properties.analogStart.<action>  QDoubleSpinBox, the start value of an analog action (edit.setAnalogValue; T-193)
 	//   properties.live.pin.<pin name>   QLabel, live potential of a pin (simulation only)
 	//   properties.sheet.name            QLineEdit, name of the current sheet (read-only on a sheet of an unknown kind)
 	//   properties.sheet.format          QComboBox, item data the format (none, A0-portrait .. A4-landscape)
@@ -231,6 +232,9 @@ namespace CircuitSimulator
 		// The orphaned values of the one shown instance, each with a Remove button.
 		void addOrphanRows(QFormLayout* form, const Definition& definition, const Instance& instance);
 		void addActionRows(QFormLayout* form, const Definition& block, const std::vector<const Instance*>& instances, const QString& language);
+		// The start value row of an analog action (T-193): "<label> at start", properties.analogStart.<key>, a spin box in
+		// the action's range and step that runs edit.setAnalogValue for the instances (one undo step).
+		void addAnalogStartRow(QFormLayout* form, const std::vector<const Instance*>& instances, const ActionDecl& action, const QString& label);
 		QWidget* actionEditor(QWidget* parent, const Definition& block, const std::vector<Id>& instances, const QString& key, const ActionBinding& binding,
 							  bool mixed, bool overridden, bool analog);
 		// The editor of a tunable parameter while simulating (T-181); nullptr when `parameter` of the one shown part

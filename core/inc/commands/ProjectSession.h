@@ -87,8 +87,15 @@ namespace CircuitSimulator
 		// cleanChanged(false) when it was clean. Undo cannot make it clean again; a save does.
 		void markModified() { m_undoStack.resetClean(); }
 		// The Scope panel's lanes and window as saved with the project (T-174). Like a view setting this is no undo
-		// step and does not make the document modified; the next save writes it.
-		void setScope(const ProjectScope& scope) { m_context.project.scope = scope; }
+		// step; a change makes the document modified (I-041, markModified), so the next save writes it. An equal
+		// Scope changes nothing.
+		void setScope(const ProjectScope& scope)
+		{
+			if (scope == m_context.project.scope)
+				return;
+			m_context.project.scope = scope;
+			markModified();
+		}
 
 	signals:
 		// After a committed edit, undo or redo: the definitions whose content changed. After file.open, file.new and

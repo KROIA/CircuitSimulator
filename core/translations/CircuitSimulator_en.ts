@@ -1545,7 +1545,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 is not an analog action: range, step, unit and a down key belong to analog actions only.</source>
+        <source>%1 is not an analog action: range, step, unit, a down key and a start value belong to analog actions only.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1554,6 +1554,10 @@
     </message>
     <message>
         <source>The step %2 of %1 must be above 0 and at most the width of the range, %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The start value %2 of %1 is outside its range %3 to %4.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2853,6 +2857,18 @@
     </message>
     <message>
         <source>The part no longer declares this parameter; the value is kept until it is removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value the simulation starts with. The selected parts start with different values; a change sets all of them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value the simulation starts with.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 at start</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4792,6 +4808,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sets the value an analog action of instances starts the simulation with, in one step; without value it starts at its minimum.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Start Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Overrides a pin&apos;s terminal designation; empty removes the override.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6160,7 +6184,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Records a potential or a pin current from now on; signals, actions and device commands are always recorded.</source>
+        <source>Records a potential, pin current or measurement quantity from now on; signals, actions and device commands are always recorded.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6168,7 +6192,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Stops recording a potential or a pin current that was added as a trace.</source>
+        <source>Stops recording a potential, pin current or measurement quantity that was added as a trace.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6327,6 +6351,10 @@
     </message>
     <message>
         <source>Angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>+ %1 more</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

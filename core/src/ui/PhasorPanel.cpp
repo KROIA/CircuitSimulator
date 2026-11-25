@@ -155,8 +155,8 @@ namespace CircuitSimulator
 
 	void PhasorPanel::prepare()
 	{
-		if (m_selectionDirty)
-			select();	// reads the frame too
+		if (m_selectionDirty || (m_frame && m_renderer.netChanged(*m_frame)))
+			select();	// reads the frame too; a selected net follows the contacts that switch (I-045)
 		else if (m_frame)
 			m_renderer.update(*m_frame);
 	}

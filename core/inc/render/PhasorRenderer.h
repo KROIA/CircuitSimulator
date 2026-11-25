@@ -52,8 +52,10 @@ namespace CircuitSimulator
 	// What a selection shows:
 	//   a part: the voltage of each pin against N (the part's own N pin, else the first node labelled N, else the
 	//           reference), except the N pin itself and PE pins; then the current into each pin.
-	//   a net:  its potential (against the reference) and the current into every pin on it (the wire net of the
-	//           node: the points joined by wire segments).
+	//   a net:  its potential (against the reference) and the current into every pin on it: the node's ideal net as
+	//           solved (I-045, D-053; ElectricalSolution::nets: wires, net labels, potentials, page references and ports
+	//           across sheets and blocks, and the closed contacts of the frame), in model order; before the first
+	//           solve the points joined by wire segments.
 	// A phasor without an AC value (DC, a switched-off part, below 1e-6 of the largest of its kind) is left out. With
 	// none left the diagram shows "No AC values" and the hint (setHint) instead.
 	// Themes: the sheet's Dark, Light and Print tokens; the palette is L1, L2, L3, N, highlight, DC+, M and PE green.
@@ -77,11 +79,14 @@ namespace CircuitSimulator
 		void setTitle(const QString& title) { m_title = title; }
 		const QString& title() const { return m_title; }
 
-		// The phasors of the part at `part` (instance path in the frame's model) or of the wire net of `node`, named in
+		// The phasors of the part at `part` (instance path in the frame's model) or of the ideal net of `node`, named in
 		// `root` of `project` (the simulated block). False (and nothing selected) when the model has no such part or
 		// node. Allocates; call once per selection or run, then update() per frame.
 		bool selectPart(const Frame& frame, const Project& project, const QUuid& root, const InstancePath& part);
 		bool selectNet(const Frame& frame, const Project& project, const QUuid& root, int node);
+		// A net is selected and `frame` (same model) joins other points to it than the selection holds, e.g. a contact
+		// switched: select the net again. No allocation.
+		bool netChanged(const Frame& frame) const;
 		void clear();
 		// The model the selection was made for; null after clear().
 		const std::shared_ptr<const RuntimeModel>& model() const { return m_model; }
@@ -132,6 +137,8 @@ namespace CircuitSimulator
 		double m_scaleU = 0;
 		double m_scaleI = 0;
 		bool m_againstN = false;
+		std::vector<char> m_onNet;	// a net selection: the model nodes on it
+		int m_netNode = -1;			// a net selection: its node
 	};
 
 	// .svg or .png.

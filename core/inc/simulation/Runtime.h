@@ -100,6 +100,10 @@ namespace CircuitSimulator
 		std::vector<NetworkSolver::Value> currents;
 		std::vector<std::vector<NetworkSolver::Value>> pinCurrents;	// per component: current into each pin
 		int solverNodes = 0;	// unknown potentials of the solve: one per wire net, internal and fault nodes (not per point)
+		// The ideal net (D-053) of each RuntimeModel node, as solved: points with the same number are joined by wires,
+		// labels, ports and the closed contacts of this solve (I-045, the Phasors panel's net). Numbers are not stable
+		// across solves.
+		std::vector<int> nets;
 	};
 
 	// Everything at one time (03 section 6). The only thing views read.

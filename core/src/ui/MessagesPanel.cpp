@@ -145,10 +145,11 @@ namespace CircuitSimulator
 			{ "edit.behaviourAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The behaviour %2 has no action %1, or it is listed twice.") },
 			{ "edit.actionType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The behaviour %2 does not read the action %1 as %3; its type cannot change.") },	// T-192
 			{ "edit.notAnalogAction",
-			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an analog action: range, step, unit and a down key belong to analog actions only.") },
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an analog action: range, step, unit, a down key and a start value belong to analog actions only.") },
 			{ "edit.badAnalogRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The range of %1 is empty: the minimum %2 must be below the maximum %3.") },
 			{ "edit.badAnalogStep", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The step %2 of %1 must be above 0 and at most the width of the range, %3.") },
-			{ "edit.badKeyPair", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The up and down keys of %1 are both %2; choose two different keys.") },
+			{ "edit.analogOutOfRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The start value %2 of %1 is outside its range %3 to %4.") },	// T-193
+			{ "edit.badKeyPair",QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The up and down keys of %1 are both %2; choose two different keys.") },
 			{ "edit.unknownBehaviour", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "There is no behaviour %1 a part can be built on.") },
 			{ "edit.notPart", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a part.") },
 			{ "edit.badDrives", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is neither a signal of the behaviour nor an action of the part, so it cannot drive the device.") },

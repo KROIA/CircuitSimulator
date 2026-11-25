@@ -30,6 +30,7 @@ namespace CircuitSimulator
 		constexpr double kHeadAngle = 0.42;		// rad, half the opening of an arrow head
 		constexpr double kSampleWidth = 26.0;	// px, the line sample of a table row
 		constexpr double kGap = 14.0;			// px between table columns
+		constexpr double kMinDiagram = 140.0;	// px the diagram keeps above a table that does not fit (I-045)
 		constexpr int kSvgUnitsPerInch = 96;
 
 		QFont diagramFont(bool bold = false)
@@ -153,6 +154,21 @@ namespace CircuitSimulator
 		m_scaleU = 0;
 		m_scaleI = 0;
 		m_againstN = false;
+		m_onNet.clear();
+		m_netNode = -1;
+	}
+
+	bool PhasorRenderer::netChanged(const Frame& frame) const
+	{
+		const ElectricalSolution* solution = frame.electrical.get();
+		if (m_mode != Mode::Net || !m_model || frame.model != m_model || !solution || solution->nets.size() != m_onNet.size()
+			|| m_netNode < 0 || std::size_t(m_netNode) >= m_onNet.size())
+			return false;
+		const int net = solution->nets[std::size_t(m_netNode)];
+		for (std::size_t n = 0; n < m_onNet.size(); ++n)
+			if ((solution->nets[n] == net) != (m_onNet[n] != 0))
+				return true;
+		return false;
 	}
 
 	void PhasorRenderer::addCurrent(const Project& project, const QUuid& root, int component, int pin, int colour)
@@ -200,23 +216,35 @@ namespace CircuitSimulator
 		m_model = frame.model;
 		m_mode = Mode::Net;
 		const RuntimeModel& model = *m_model;
-		// The wire net: the points joined to `node` by wire segments.
+		// The ideal net of the solve (I-045): wires, labels, ports and closed contacts; before the first solve the points
+		// joined to `node` by wire segments.
 		std::vector<char> onNet(model.nodes.size(), 0);
 		onNet[std::size_t(node)] = 1;
-		for (bool grew = true; grew;)
+		const ElectricalSolution* solution = frame.electrical.get();
+		if (solution && solution->nets.size() == model.nodes.size())
 		{
-			grew = false;
-			for (const RuntimeModel::WireSegment& segment : model.segments)
+			for (std::size_t n = 0; n < onNet.size(); ++n)
+				onNet[n] = solution->nets[n] == solution->nets[std::size_t(node)] ? 1 : 0;
+		}
+		else
+		{
+			for (bool grew = true; grew;)
 			{
-				if (segment.a < 0 || segment.b < 0 || std::size_t(segment.a) >= onNet.size() || std::size_t(segment.b) >= onNet.size())
-					continue;
-				if (onNet[std::size_t(segment.a)] != onNet[std::size_t(segment.b)])
+				grew = false;
+				for (const RuntimeModel::WireSegment& segment : model.segments)
 				{
-					onNet[std::size_t(segment.a)] = onNet[std::size_t(segment.b)] = 1;
-					grew = true;
+					if (segment.a < 0 || segment.b < 0 || std::size_t(segment.a) >= onNet.size() || std::size_t(segment.b) >= onNet.size())
+						continue;
+					if (onNet[std::size_t(segment.a)] != onNet[std::size_t(segment.b)])
+					{
+						onNet[std::size_t(segment.a)] = onNet[std::size_t(segment.b)] = 1;
+						grew = true;
+					}
 				}
 			}
 		}
+		m_netNode = node;
+		m_onNet = onNet;
 		Phasor potential;
 		potential.kind = Phasor::Kind::Voltage;
 		potential.node = node;
@@ -386,7 +414,7 @@ namespace CircuitSimulator
 		const QFont font = diagramFont();
 		const QFont bold = diagramFont(true);
 		const QFontMetricsF metrics(font);
-		const double line = metrics.height() + 6;
+		double line = metrics.height() + 6;
 
 		if (!hasValues())
 		{
@@ -427,11 +455,28 @@ namespace CircuitSimulator
 				++rows;
 			}
 		const double columns = kSampleWidth + kGap + widths[0] + kGap + widths[1] + kGap + widths[2];
-		const double tableWidth = std::max({ columns, QFontMetricsF(bold).horizontalAdvance(m_title), metrics.horizontalAdvance(scales),
-											 metrics.horizontalAdvance(reference) })
-								  + 2 * kMargin;
-		const double tableHeight = (4 + rows) * line + 2 * kMargin;
+		double tableWidth = std::max({ columns, QFontMetricsF(bold).horizontalAdvance(m_title), metrics.horizontalAdvance(scales),
+									   metrics.horizontalAdvance(reference) })
+							+ 2 * kMargin;
 		const bool beside = size.width() >= size.height();
+		// A narrow panel (I-045): the table gets at most the panel's width (beside the diagram 60 % of it); the names and
+		// the lines above the table are elided to fit. A low one: the rows close up, and the rows that still do not fit
+		// are summed up in a last line "+ n more" (beside: the panel's height; below: all but kMinDiagram px).
+		const double widest = beside ? size.width() * 0.6 : size.width();
+		if (tableWidth > widest)
+		{
+			widths[0] = std::max(metrics.horizontalAdvance(headers[0]), widths[0] - (tableWidth - widest));
+			tableWidth = widest;
+		}
+		const double room = beside ? size.height() : size.height() - kMinDiagram;
+		const auto heightOf = [&line](int count) { return (4 + count) * line + 2 * kMargin; };
+		if (heightOf(rows) > room)
+			line = metrics.height() + 2;
+		int listed = rows;
+		if (heightOf(rows) > room)
+			listed = std::max(1, int((room - 2 * kMargin) / line) - 5);	// 4 lines above the rows, 1 for "+ n more"
+		const double tableHeight = heightOf(listed < rows ? listed + 1 : rows);
+		const double textWidth = std::max(0.0, tableWidth - 2 * kMargin);
 		const QRectF diagram = beside ? QRectF(0, 0, std::max(0.0, size.width() - tableWidth), size.height())
 									  : QRectF(0, 0, size.width(), std::max(0.0, size.height() - tableHeight));
 		const QPointF table = beside ? QPointF(diagram.right() + kMargin, kMargin) : QPointF(kMargin, diagram.bottom() + kMargin);
@@ -477,13 +522,14 @@ namespace CircuitSimulator
 		double y = table.y();
 		painter.setFont(bold);
 		painter.setPen(theme.ink);
-		painter.drawText(QRectF(table.x(), y, tableWidth, line), Qt::AlignLeft | Qt::AlignVCenter, m_title);
+		painter.drawText(QRectF(table.x(), y, tableWidth, line), Qt::AlignLeft | Qt::AlignVCenter,
+						 QFontMetricsF(bold).elidedText(m_title, Qt::ElideRight, textWidth));
 		y += line;
 		painter.setFont(font);
 		painter.setPen(theme.label);
-		painter.drawText(QRectF(table.x(), y, tableWidth, line), Qt::AlignLeft | Qt::AlignVCenter, scales);
+		painter.drawText(QRectF(table.x(), y, tableWidth, line), Qt::AlignLeft | Qt::AlignVCenter, metrics.elidedText(scales, Qt::ElideRight, textWidth));
 		y += line;
-		painter.drawText(QRectF(table.x(), y, tableWidth, line), Qt::AlignLeft | Qt::AlignVCenter, reference);
+		painter.drawText(QRectF(table.x(), y, tableWidth, line), Qt::AlignLeft | Qt::AlignVCenter, metrics.elidedText(reference, Qt::ElideRight, textWidth));
 		y += line;
 		const double nameX = table.x() + kSampleWidth + kGap;
 		const double magnitudeRight = nameX + widths[0] + kGap + widths[1];
@@ -494,15 +540,23 @@ namespace CircuitSimulator
 		y += line;
 		painter.setPen(QPen(theme.border, 1.0));
 		painter.drawLine(QPointF(table.x(), y - 2), QPointF(angleRight, y - 2));
+		int drawn = 0;
 		for (const Phasor& phasor : m_phasors)
 		{
 			if (!phasor.shown)
 				continue;
+			if (drawn == listed)
+			{
+				painter.setPen(theme.label);
+				painter.drawText(QRectF(nameX, y, angleRight - nameX, line), Qt::AlignLeft | Qt::AlignVCenter, tr("+ %1 more").arg(rows - listed));
+				break;
+			}
+			++drawn;
 			painter.setPen(phasorPen(theme, phasor));
 			const double middle = y + line / 2;
 			drawArrow(painter, QPointF(table.x(), middle), QPointF(table.x() + kSampleWidth, middle), phasor.kind == Phasor::Kind::Voltage);
 			painter.setPen(theme.ink);
-			painter.drawText(QRectF(nameX, y, widths[0], line), Qt::AlignLeft | Qt::AlignVCenter, phasor.name);
+			painter.drawText(QRectF(nameX, y, widths[0], line), Qt::AlignLeft | Qt::AlignVCenter, metrics.elidedText(phasor.name, Qt::ElideMiddle, widths[0]));
 			painter.drawText(QRectF(magnitudeRight - widths[1], y, widths[1], line), Qt::AlignRight | Qt::AlignVCenter, magnitudeText(phasor));
 			painter.drawText(QRectF(angleRight - widths[2], y, widths[2], line), Qt::AlignRight | Qt::AlignVCenter, angleText(phasor));
 			y += line;

@@ -105,8 +105,8 @@ namespace CircuitSimulator
 		const unsigned query = CommandFlag::SimulationMode | CommandFlag::Query;
 
 		registry.add({ QStringLiteral("trace.add"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Records a potential or a pin current from now on; signals, actions and device commands are always recorded.")),
-					   { { QStringLiteral("signal"), Type::Text, true, QStringLiteral("notation, e.g. Q1.13 or Q1.13.i") } },
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Records a potential, pin current or measurement quantity from now on; signals, actions and device commands are always recorded.")),
+					   { { QStringLiteral("signal"), Type::Text, true, QStringLiteral("notation, e.g. Q1.13, Q1.13.i or M1.p") } },
 					   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Add Trace")), {}, {} },
 					 {}, [](CommandContext& context, const Args& args) {
 						 const QString notation = args.value(QStringLiteral("signal")).toString();
@@ -120,7 +120,7 @@ namespace CircuitSimulator
 					 });
 
 		registry.add({ QStringLiteral("trace.remove"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Stops recording a potential or a pin current that was added as a trace.")),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Stops recording a potential, pin current or measurement quantity that was added as a trace.")),
 					   { { QStringLiteral("signal"), Type::Text, true, QStringLiteral("notation of an added trace") } },
 					   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Remove Trace")), {}, {} },
 					 {}, [](CommandContext& context, const Args& args) {

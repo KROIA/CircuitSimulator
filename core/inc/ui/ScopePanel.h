@@ -29,8 +29,8 @@ namespace CircuitSimulator
 
 	// The lanes are signals in notation (03 section 6), resolved in the simulated block (the root while editing). They
 	// are kept across runs. They and the time window are saved with the project (Project::scope by ids, T-174): every
-	// change writes them into the session's project (no undo step, the document does not become modified; the next save
-	// writes them), and file.open, file.new and file.close put the new project's lanes and window in place of the old
+	// change writes them into the session's project (no undo step; the document becomes modified, I-041; the next save
+	// writes them; measurement lanes too, I-043), and file.open, file.new and file.close put the new project's lanes and window in place of the old
 	// ones (a saved lane whose part is gone is skipped). Restoring lanes does not show the dock.
 	// While a run goes on the panel shows the latest frame's traces; after it stops, the last frame stays until the next
 	// run starts. A potential or pin current lane is recorded from the moment it is added (trace.add; at the start of a

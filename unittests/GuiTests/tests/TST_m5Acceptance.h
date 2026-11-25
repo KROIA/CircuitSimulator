@@ -11,9 +11,8 @@
 // (T-178), power supply (T-179), Run Until / Pause When (T-182), snapshots (T-183), tunable values (T-180/T-181), the
 // motor split (T-189), the delay mark (T-190), export at rest (T-191), and the M5 done-when again from a clean start
 // (T-174: Q0 trips on overload and the Scope records star, delta and the trip; F1 trips on a control-circuit short).
-//
-// Gap tests document M5 behaviour that does not work through the GUI. They are registered always but skip with a
-// message unless the environment variable CS_M5_GAPS is set; each names its proposed issue.
+// I-048: the RCD's unbound test button pressed from the operate context menu (gapRcdTestButtonWithoutBinding, once a
+// gap test behind CS_M5_GAPS; the gate is gone with its last gap).
 //
 // Unthreaded simulation at "as fast as possible" (Run Until runs at once); a held press advances the time with
 // sim.advance while the mouse button is down (as TST_m4Acceptance's tap). Synthetic input inside a ForeignInputGuard,
@@ -30,10 +29,12 @@
 #include "tests/TST_componentBrowser.h"
 #include "tests/TST_instrumentText.h"
 #include "tests/TST_propertiesPanel.h"
+#include "tests/TST_scopeUi.h"
 #include "tests/TST_simulationUi.h"
 #include "tests/TST_snapshotsUi.h"
 #include "tests/TST_timeControlUi.h"
 #include "tests/TST_tunableUi.h"
+#include "render/HitTest.h"
 #include "render/TraceRenderer.h"
 #include "ui/PhasorPanel.h"
 #include "ui/ScopePanel.h"
@@ -79,11 +80,6 @@ namespace M5AcceptanceTestHelpers
 	inline QString fixture(const char* path)
 	{
 		return QStringLiteral(CS_FIXTURES_DIR "/") + QLatin1String(path);
-	}
-
-	inline bool gapsEnabled()
-	{
-		return !qEnvironmentVariable("CS_M5_GAPS").isEmpty();
 	}
 
 	inline QVariant read(MainWindow& window, const QString& signal)
@@ -363,16 +359,6 @@ public:
 	}
 
 private:
-// Gap tests start with this: without CS_M5_GAPS they pass at once with a message naming the gap.
-#define M5_GAP_START(issue)                                                                \
-	TEST_START;                                                                            \
-	if (!M5AcceptanceTestHelpers::gapsEnabled())                                           \
-	{                                                                                      \
-		TEST_MESSAGE("SKIPPED: gap \"" issue "\" (set CS_M5_GAPS to run it)");             \
-		TEST_ASSERT(true);                                                                 \
-		return;                                                                            \
-	}
-
 	// T-165: an MCB (B 10 A) in a DC loop starts open; a click switches it on and the lamp lights; holding the
 	// pushbutton across the lamp shorts the loop: the MCB trips magnetically (before the supply's breaker), the lamp goes
 	// out and Messages lists the trip; a click switches it on again.
@@ -1272,30 +1258,71 @@ private:
 		TEST_ASSERT(stop(window));
 	}
 
-	// Gap (proposed issue "RCD test button cannot be pressed in a running simulation without binding a key first"): the
-	// RCD's test button ("test") has no default binding and the operate context menu offers no entry for it, so a user
-	// has to stop, bind a key in Properties (a document change) and start again before the test button can be pressed.
-	// Expected: the test action of a placed RCD has a default binding (a gesture that needs no editing).
+	// I-048 (was the gap "RCD test button cannot be pressed in a running simulation without binding a key first"): the
+	// RCD's test button has no default binding, yet the operate context menu lists it by its label next to "Switch on
+	// and off by hand"; choosing it is a short press (0.2 s of simulated time) that trips the switched-on RCD, without a
+	// document change; the action is released afterwards. The menu is deleted before the test goes on.
 	TEST_FUNCTION(gapRcdTestButtonWithoutBinding)
 	{
-		M5_GAP_START("RCD test button cannot be pressed in a running simulation without binding a key first");
+		TEST_START;
 		using namespace M5AcceptanceTestHelpers;
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
 		TEST_ASSERT(blank(window));
-		TEST_ASSERT(place(window.session(), kRcd2, 38, 32) != 0);
-		const Definition* part = window.session().context().project.definition(QUuid::fromString(kRcd2));
+		ProjectSession& session = window.session();
+		// As in t171RcdTripsAndResets, without the fault button: mains 1~ X1 (30,32), the RCD (38,32) on L and N.
+		const Id mains = place(session, kMains1, 30, 32);
+		const Id rcd = place(session, kRcd2, 38, 32);
+		TEST_ASSERT(mains && rcd);
+		TEST_ASSERT(wires(window, { { QPoint(32, 30), QPoint(38, 30) }, { QPoint(32, 32), QPoint(34, 32), QPoint(34, 26), QPoint(40, 26), QPoint(40, 30) } }));
+		window.sheetView().fit();
+		const QString f = NewPartsUiTestHelpers::tagOf(window, rcd);
+		const Definition* part = session.context().project.definition(QUuid::fromString(kRcd2));
 		TEST_ASSERT(part != nullptr);
 		if (!part)
 			return;
 		const auto test = std::find_if(part->actions.begin(), part->actions.end(), [](const ActionDecl& action) { return action.key == QLatin1String("test"); });
-		TEST_ASSERT(test != part->actions.end());
-		if (test != part->actions.end())
-			TEST_ASSERT_M(!test->defaultBinding.empty(), "the RCD's test action has no default binding");
-	}
+		TEST_ASSERT(test != part->actions.end() && test->defaultBinding.empty());	// still unbound: the menu is the way
+		if (test == part->actions.end())
+			return;
 
-#undef M5_GAP_START
+		TEST_ASSERT(start(window));
+		SheetView& view = window.sheetView();
+		TEST_ASSERT(runFor(window, 0.05));
+		TEST_ASSERT(operate(window, view, rcd));
+		TEST_ASSERT(flag(window, f + ".closed") && !flag(window, f + ".tripped"));
+		const int before = steps(window);
+		const bool clean = session.isClean();
+
+		OperateTool* tool = dynamic_cast<OperateTool*>(&view.tool());
+		const Instance* placed = rootBlock(window) ? rootBlock(window)->instance(rcd) : nullptr;
+		TEST_ASSERT(tool != nullptr && placed != nullptr);
+		if (!tool || !placed)
+			return;
+		QMenu* menu = tool->contextMenu(view, view.toViewport(instanceBounds(session.context().project, *placed).center()));
+		TEST_ASSERT(menu != nullptr);
+		QAction* press = ScopeUiTestHelpers::actionNamed(menu, QStringLiteral("operate.menu.action.test"));
+		TEST_ASSERT(press != nullptr);
+		TEST_ASSERT(ScopeUiTestHelpers::actionNamed(menu, QStringLiteral("operate.menu.action.switchManual")) != nullptr);
+		TEST_ASSERT(ScopeUiTestHelpers::actionNamed(menu, QStringLiteral("operate.menu.scope")) != nullptr);
+		if (press)
+		{
+			TEST_COMPARE(press->text(), localized(test->label, uiLanguage()));
+			press->trigger();
+		}
+		delete menu;
+		QApplication::processEvents();
+
+		TEST_ASSERT(LatchSliceTestHelpers::advance(session, 0.05));
+		TEST_ASSERT(flag(window, f + ".test"));	// still held
+		TEST_ASSERT(LatchSliceTestHelpers::advance(session, 0.25));
+		TEST_ASSERT(flag(window, f + ".tripped") && !flag(window, f + ".closed"));
+		TEST_ASSERT(!flag(window, f + ".test"));	// released after the short press
+		TEST_COMPARE(steps(window), before);		// no document change
+		TEST_COMPARE(session.isClean(), clean);
+		TEST_ASSERT(stop(window));
+	}
 };
 
 TEST_INSTANTIATE(TST_m5Acceptance);

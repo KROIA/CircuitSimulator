@@ -717,6 +717,24 @@ namespace CircuitSimulator
 							 });
 						 }));
 
+			// T-193: the starting value of an analog action (C3), e.g. a potentiometer's position when the simulation starts.
+			registry.add({ QStringLiteral("edit.setAnalogValue"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the value an analog action of instances starts the simulation with, in one step; without value it starts at its minimum.")),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation R1, #17); default: the selection") },
+							 { QStringLiteral("key"), Type::Text, true, QStringLiteral("analog action key, e.g. position") },
+							 { QStringLiteral("value"), Type::Number, false, QStringLiteral("within the action's range; default: none (the minimum)") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Start Value")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setAnalogValue"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setAnalogValue"), QStringLiteral("instance") });
+							 std::optional<double> value;
+							 if (args.contains(QStringLiteral("value")))
+								 value = args.value(QStringLiteral("value")).toDouble();
+							 return commitEdit(context, QStringLiteral("edit.setAnalogValue"), [&](Transaction& t) {
+								 return done(setAnalogValue(t, context.block, *ids, args.value(QStringLiteral("key")).toString(), value));
+							 });
+						 }));
+
 			registry.add({ QStringLiteral("edit.setTerminal"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Overrides a pin's terminal designation; empty removes the override.")),
 						   { instance, { QStringLiteral("pin"), Type::Id, true, {} }, { QStringLiteral("designation"), Type::Text, true, {} } }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Terminal Designation")), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setTerminal"), [](CommandContext& context, const Args& args) {

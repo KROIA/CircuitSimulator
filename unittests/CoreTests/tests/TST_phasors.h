@@ -2,13 +2,15 @@
 // @brief The phasor diagram (T-177, D9): a 3~ source draws three voltage phasors against N at 0, -120 and 120 degrees
 // with L1 of the first AC source at 0; the motor on it draws three currents; the current of an RL series circuit lags
 // by atan(X/R); a net shows its potential and the currents into its pins; a DC circuit shows nothing (the empty
-// state); the SVG and PNG exports; niceScale and the angle range.
+// state); the SVG and PNG exports; niceScale and the angle range. I-045: a net is the ideal net of the solve, across
+// sheets through page references and through closed contacts (stardelta-doc: L+ behind F1).
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "render/PhasorRenderer.h"
 #include "tests/TST_measurements.h"
+#include "tests/TST_starDeltaDoc.h"
 #include <QImage>
 #include <cmath>
 
@@ -44,6 +46,7 @@ public:
 		ADD_TEST(TST_phasors::threePhaseSource);
 		ADD_TEST(TST_phasors::rlCurrentLags);
 		ADD_TEST(TST_phasors::netSelection);
+		ADD_TEST(TST_phasors::idealNetAcrossSheets);
 		ADD_TEST(TST_phasors::dcShowsNothing);
 		ADD_TEST(TST_phasors::svgExport);
 		ADD_TEST(TST_phasors::scalesAndAngles);
@@ -175,6 +178,68 @@ private:
 			TEST_COMPARE_F(std::abs(currents[0]->value + currents[1]->value), 0.0, 1e-9);
 		TEST_ASSERT(!renderer.selectNet(*frame, project, project.root, -1));
 		TEST_ASSERT(renderer.phasors().empty() && !renderer.hasValues());
+	}
+
+	// I-045 (D-053) on stardelta-doc: F1 (MCB, Power) feeds the page reference L+ from G1. With F1 open the net of G1's
+	// L+ pin holds one pin of F1 and nothing of Control; the net of F1's other pin reaches Q0's auxiliary contact 13-14 on
+	// the Control sheet through the page reference. Switched on, the closed F1 joins both: netChanged sees it and the
+	// net holds G1, both F1 pins and the contact on Control.
+	TEST_FUNCTION(idealNetAcrossSheets)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", StarDeltaDocTestHelpers::kPath } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.advance"), { { "seconds", 0.01 } }).ok);
+		const Project& project = session.context().project;
+		std::shared_ptr<const Frame> frame = session.context().runner ? session.context().runner->frame() : nullptr;
+		TEST_ASSERT(frame && frame->model && frame->electrical);
+		if (!frame || !frame->model)
+			return;
+		const RuntimeModel& model = *frame->model;
+		constexpr Id kG1 = 47, kF1 = 142, kQ0Aux = 146;	// G1 and F1 on Power, Q0's 13-14 on Control
+		PhasorRenderer renderer;
+		// The pins of `instance` on the selected net.
+		const auto on = [&](Id instance) {
+			int count = 0;
+			for (const Phasor& phasor : renderer.phasors())
+				if (phasor.kind == Phasor::Kind::Current && model.components[std::size_t(phasor.component)].path == InstancePath{ instance })
+					++count;
+			return count;
+		};
+		const int supply = model.node({ kG1 }, 1);
+		TEST_ASSERT(supply >= 0);
+		TEST_ASSERT(renderer.selectNet(*frame, project, project.root, supply));
+		TEST_COMPARE(on(kF1), 1);
+		TEST_COMPARE(on(kQ0Aux), 0);
+		TEST_ASSERT(!renderer.netChanged(*frame));
+		int out = -1;
+		for (Id pin : { Id(1), Id(2) })
+		{
+			const int node = model.node({ kF1 }, pin);
+			if (node >= 0 && renderer.selectNet(*frame, project, project.root, node) && on(kG1) == 0)
+				out = node;
+		}
+		TEST_ASSERT(out >= 0);
+		TEST_ASSERT(renderer.selectNet(*frame, project, project.root, out));
+		TEST_COMPARE(on(kF1), 1);
+		TEST_ASSERT_M(on(kQ0Aux) >= 1, renderer.title().toStdString());	// across the sheets
+		TEST_COMPARE(on(kG1), 0);
+
+		TEST_ASSERT(StarDeltaDocTestHelpers::switchOnProtection(session));
+		frame = session.context().runner->frame();
+		TEST_ASSERT(frame && frame->model.get() == &model);
+		if (!frame || frame->model.get() != &model)
+			return;
+		TEST_ASSERT(renderer.netChanged(*frame));
+		TEST_ASSERT(renderer.selectNet(*frame, project, project.root, out));
+		TEST_COMPARE(on(kF1), 2);	// the closed contact joins its pins
+		TEST_ASSERT(on(kG1) >= 1);
+		TEST_ASSERT(on(kQ0Aux) >= 1);
+		TEST_ASSERT(!renderer.netChanged(*frame));
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
 	}
 
 	// The DC lamp on the supply: no phasor has an AC value, so nothing is shown and the diagram is the empty state.

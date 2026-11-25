@@ -698,6 +698,9 @@ namespace CircuitSimulator
 			next->nodes.resize(runtimeNodes);
 			for (std::size_t n = 0; n < runtimeNodes; ++n)
 				next->nodes[n] = result.nodes[std::size_t(solverNode(int(n)))];
+			next->nets.resize(modelNodes);
+			for (std::size_t n = 0; n < modelNodes; ++n)
+				next->nets[n] = solverNode(int(n));
 			next->currents.resize(elements.size());
 			for (std::size_t s = 0; s < solverOwner.size(); ++s)
 				next->currents[std::size_t(solverOwner[s])] = result.currents[s];	// a fault resistance comes first, its source overwrites it

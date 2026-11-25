@@ -6,7 +6,8 @@
 // thermally about 200 s later, Q1, Q3 and K1 drop and the fault lamp P4 lights. The Scope's lanes read star, delta
 // and the trip; scope.export writes the SVG with them.
 // (b) The saved Scope: lanes changed in the panel are written by file.save and restored on open; an example without a
-// saved Scope opens with no lanes. Unthreaded; no dialog opens (file and export paths are given).
+// saved Scope opens with no lanes; adding, removing and reordering a lane makes the document modified without an undo
+// step and a save makes it clean (I-041). Unthreaded; no dialog opens (file and export paths are given).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -135,15 +136,30 @@ private:
 		ScopePanel& scope = window.scopePanel();
 		TEST_COMPARE(scope.signalNames(), kSavedLanes);
 
-		// Change the lanes and the window, save, open again: restored.
-		TEST_ASSERT(session.run(QStringLiteral("scope.remove"), { { "signal", "S1.closed" } }).ok);
+		// Change the lanes and the window, save, open again: restored. I-041: each lane change makes the document
+		// modified without an undo step; a save makes it clean again.
+		TEST_ASSERT(session.isClean());
+		const int steps = session.undoStack().count();
+		const QString path = dir.filePath(QStringLiteral("saved.csim"));
 		TEST_ASSERT(session.run(QStringLiteral("scope.add"), { { "signal", "P4.on" } }).ok);
+		TEST_ASSERT(!session.isClean());
+		TEST_COMPARE(session.undoStack().count(), steps);
+		TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", path } }).ok);
+		TEST_ASSERT(session.isClean());
+		TEST_ASSERT(session.run(QStringLiteral("scope.remove"), { { "signal", "S1.closed" } }).ok);
+		TEST_ASSERT(!session.isClean());
+		TEST_COMPARE(session.undoStack().count(), steps);
+		TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", path } }).ok);
+		TEST_ASSERT(session.isClean());
+		scope.moveLane(0, 1);	// reordering too
+		TEST_ASSERT(!session.isClean());
+		scope.moveLane(1, 0);
 		scope.setTimeWindow(30.0);
 		QStringList expected = kSavedLanes.mid(1);
 		expected.append(QStringLiteral("P4.on"));
 		TEST_COMPARE(scope.signalNames(), expected);
-		const QString path = dir.filePath(QStringLiteral("saved.csim"));
 		TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", path } }).ok);
+		TEST_ASSERT(session.isClean());
 		QFile file(path);
 		TEST_ASSERT(file.open(QIODevice::ReadOnly) && file.readAll().contains("\"scope\""));
 		file.close();

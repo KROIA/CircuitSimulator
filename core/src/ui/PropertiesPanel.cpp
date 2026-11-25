@@ -1722,7 +1722,35 @@ namespace CircuitSimulator
 			const QString label = localized(action.label, lang);
 			form->addRow(mnemonicSafe(label.isEmpty() ? action.key : label),
 						 actionEditor(parent, block, ids, action.key, mixed ? ActionBinding() : *binding, mixed, overridden, action.type == ActionType::Analog));
+			if (action.type == ActionType::Analog)
+				addAnalogStartRow(form, instances, action, label.isEmpty() ? action.key : label);
 		}
+	}
+
+	void PropertiesPanel::addAnalogStartRow(QFormLayout* form, const std::vector<const Instance*>& instances, const ActionDecl& action, const QString& label)
+	{
+		// The value the simulation starts with (T-193): the instance's, else the minimum, clamped as compile does. With
+		// several instances the first one's; the tooltip says when they differ. Disabled while simulating (addEditor).
+		const AnalogRange range = analogRange(action);
+		const auto startOf = [&](const Instance& instance) {
+			const auto found = instance.analogValues.find(action.key);
+			return range.clamped(found != instance.analogValues.end() ? found->second : range.minimum);
+		};
+		const double value = startOf(*instances.front());
+		const bool differ = std::any_of(instances.begin(), instances.end(), [&](const Instance* instance) { return startOf(*instance) != value; });
+		QDoubleSpinBox* box = numberBox(form->parentWidget(), range.minimum, range.maximum, range.step, value, action.unit);
+		box->setObjectName(QStringLiteral("properties.analogStart.") + action.key);
+		box->setToolTip(differ ? tr("The value the simulation starts with. The selected parts start with different values; a change sets all of them.")
+							   : tr("The value the simulation starts with."));
+		std::vector<Id> ids;
+		for (const Instance* instance : instances)
+			ids.push_back(instance->id());
+		const QString key = action.key;
+		connect(box, &QDoubleSpinBox::valueChanged, this, [this, ids, key](double chosen) {
+			edit(QStringLiteral("edit.setAnalogValue"), { { "instance", idList(ids) }, { "key", key }, { "value", chosen } });
+		});
+		form->addRow(mnemonicSafe(tr("%1 at start").arg(label)), box);
+		addEditor(box);
 	}
 
 	QWidget* PropertiesPanel::tunableEditor(QWidget* parent, const Instance& instance, const ParameterDecl& parameter, const QString& lang)

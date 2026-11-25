@@ -1679,6 +1679,56 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	bool setAnalogValue(Transaction& transaction, const QUuid& block, Id instance, const QString& key, std::optional<double> value)
+	{
+		const auto [i, definition] = placed(transaction, block, instance);
+		if (!definition)
+			return false;
+		const auto decl = std::find_if(definition->actions.begin(), definition->actions.end(),
+									   [&key](const ActionDecl& action) { return action.key == key; });
+		if (!editable(transaction, key, decl != definition->actions.end() ? &decl->exposure : nullptr))
+			return false;
+		if (decl->type != ActionType::Analog)
+		{
+			transaction.refuse(QStringLiteral("edit.notAnalogAction"), { key });
+			return false;
+		}
+		const AnalogRange range = analogRange(*decl);
+		if (value && (!std::isfinite(*value) || *value < range.minimum || *value > range.maximum))
+		{
+			transaction.refuse(QStringLiteral("edit.analogOutOfRange"),
+							   { key, QString::number(*value), QString::number(range.minimum), QString::number(range.maximum) });
+			return false;
+		}
+		if (value)
+			i->analogValues[key] = *value;
+		else
+			i->analogValues.erase(key);
+		return true;
+	}
+
+	bool setAnalogValue(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key, std::optional<double> value)
+	{
+		if (instances.empty())
+		{
+			transaction.refuse(QStringLiteral("edit.noElements"));
+			return false;
+		}
+		const Definition* target = edited(transaction, block);
+		if (!target)
+			return false;
+		const Definition before = *target;
+		for (Id instance : instances)
+		{
+			if (!setAnalogValue(transaction, block, instance, key, value))
+			{
+				*transaction.edit(block) = before;	// a refused operation leaves the document unchanged
+				return false;
+			}
+		}
+		return true;
+	}
+
 	bool setTerminalOverride(Transaction& transaction, const QUuid& block, PinRef pin, const QString& designation)
 	{
 		const auto [i, definition] = placed(transaction, block, pin.instance);

@@ -64,6 +64,8 @@
 // when not empty), device, instance, pin (each only when not 0), name (only when not empty)}], window (s, only when not
 // 10; 0 = all)} is optional when read and written only when not at its default, so files without it keep their bytes.
 // A trace without the ids its kind needs, or a negative window, is file.invalid; an unknown kind file.unsupported.
+// The kind `measure` (I-043: a measured quantity, instance and name like a signal) came after T-174 without a version
+// step: no released version reads `scope` (0.4.0 keeps it as an unknown top-level key).
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -181,7 +183,8 @@ namespace CircuitSimulator
 			{ "signal", ScopeTrace::Kind::Signal },
 			{ "command", ScopeTrace::Kind::Command },
 			{ "potential", ScopeTrace::Kind::Potential },
-			{ "current", ScopeTrace::Kind::Current } };
+			{ "current", ScopeTrace::Kind::Current },
+			{ "measure", ScopeTrace::Kind::Measure } };
 
 		const QString kSchematic = QStringLiteral("schematic");
 
@@ -474,8 +477,9 @@ namespace CircuitSimulator
 			return busTypes;
 		}
 
-		// The saved Scope (T-174): `traces` (lanes by ids: kind signal (default) needs instance and name, command device
-		// and name, potential and current instance and pin; `path` the block instances) and `window` (s, >= 0, 0 = all).
+		// The saved Scope (T-174): `traces` (lanes by ids: kind signal (default) and measure need instance and name,
+		// command device and name, potential and current instance and pin; `path` the block instances) and `window` (s,
+		// >= 0, 0 = all).
 		// The ids are not looked up: a lane whose part is gone is kept and skipped by the Scope panel.
 		ProjectScope readScope(const Node& node)
 		{

@@ -10,9 +10,10 @@ namespace CircuitSimulator
 	// Adds (simulation mode; `signal` in notation, 03 section 6, from the simulated block; a recording starts with the
 	// run and holds every behaviour signal, action value and device command, change-encoded, capped at 2 million points):
 	//   trace.add {signal} -> notation
-	//     A potential (`Q1.13`) or pin current (`Q1.13.i`) is recorded from now on (sampled every step, stored on a
-	//     relative change above 1e-9); a signal, action or command is recorded anyway and nothing changes.
-	//   trace.remove {signal}   stops recording an added potential or pin current (its points are gone)
+	//     A potential (`Q1.13`), pin current (`Q1.13.i`) or measurement quantity (`M1.p`, T-176) is recorded from now on
+	//     (sampled every step, stored on a relative change above 1e-9); a signal, action or command is recorded anyway
+	//     and nothing changes.
+	//   trace.remove {signal}   stops recording an added potential, pin current or measurement (its points are gone)
 	//   trace.list -> [{signal, points, added}]   every trace with a notation: the signals, then the added ones
 	//   query.trace {signal, from?, to?} -> [{time, value}]
 	//     The points (changes) of the trace with from <= time <= to (default: the whole run), preceded by the last point
