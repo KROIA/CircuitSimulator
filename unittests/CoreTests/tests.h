@@ -98,6 +98,7 @@
 #include "tests/TST_instruments.h"
 #include "tests/TST_phasors.h"
 #include "tests/TST_supply.h"
+#include "tests/TST_analogAuthoring.h"
 #include "tests/TST_snapshots.h"
 #include "tests/TST_symbolStyle.h"
 #include "tests/TST_restExport.h"

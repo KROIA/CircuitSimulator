@@ -1541,6 +1541,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The behaviour %2 does not read the action %1 as %3; its type cannot change.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not an analog action: range, step, unit and a down key belong to analog actions only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The range of %1 is empty: the minimum %2 must be below the maximum %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The step %2 of %1 must be above 0 and at most the width of the range, %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The up and down keys of %1 are both %2; choose two different keys.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>There is no behaviour %1 a part can be built on.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3879,7 +3899,67 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</source>
+        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;. For an analog action &quot;mouse&quot; is the mouse wheel and &quot;key Up Down&quot; a key pair.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The lowest value; SI prefixes such as 4.7k are accepted. Empty: 0.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The highest value; it must be above the minimum. Empty: 1 (or the minimum).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The change of one wheel notch or key press, above 0 and at most the range. Empty: a hundredth of the range.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The unit shown with the value, e.g. % or V.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key that raises the value by one step, e.g. Up or PgUp; saved once both keys are set.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key that lowers the value by one step, e.g. Down or PgDown; clear both keys to remove the pair.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analog range: the part has no actions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analog range of %1: the mouse wheel or the key pair changes it by one step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is an on/off action; range, step, unit and key pair apply to analog actions.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4168,6 +4248,14 @@
     </message>
     <message>
         <source>Exposure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tunable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A tunable parameter can be changed in Properties while the simulation runs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -1541,6 +1541,26 @@
         <translation>Das Verhalten %2 hat keine Aktion %1, oder sie ist doppelt aufgeführt.</translation>
     </message>
     <message>
+        <source>The behaviour %2 does not read the action %1 as %3; its type cannot change.</source>
+        <translation>Das Verhalten %2 liest die Aktion %1 nicht als %3; ihr Typ kann sich nicht ändern.</translation>
+    </message>
+    <message>
+        <source>%1 is not an analog action: range, step, unit and a down key belong to analog actions only.</source>
+        <translation>%1 ist keine analoge Aktion: Bereich, Schrittweite, Einheit und eine Ab-Taste gibt es nur bei analogen Aktionen.</translation>
+    </message>
+    <message>
+        <source>The range of %1 is empty: the minimum %2 must be below the maximum %3.</source>
+        <translation>Der Bereich von %1 ist leer: Das Minimum %2 muss unter dem Maximum %3 liegen.</translation>
+    </message>
+    <message>
+        <source>The step %2 of %1 must be above 0 and at most the width of the range, %3.</source>
+        <translation>Die Schrittweite %2 von %1 muss größer als 0 und höchstens so groß wie der Bereich sein, %3.</translation>
+    </message>
+    <message>
+        <source>The up and down keys of %1 are both %2; choose two different keys.</source>
+        <translation>Auf- und Ab-Taste von %1 sind beide %2; wählen Sie zwei verschiedene Tasten.</translation>
+    </message>
+    <message>
         <source>There is no behaviour %1 a part can be built on.</source>
         <translation>Es gibt kein Verhalten %1, auf dem ein Bauteil aufbauen kann.</translation>
     </message>
@@ -3879,8 +3899,68 @@
         <translation>Standardbelegung</translation>
     </message>
     <message>
-        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</source>
-        <translation>Standardbelegung: Quellen durch Kommas getrennt, z. B. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</translation>
+        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;. For an analog action &quot;mouse&quot; is the mouse wheel and &quot;key Up Down&quot; a key pair.</source>
+        <translation>Standardbelegung: Quellen durch Kommas getrennt, z. B. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;. Bei einer analogen Aktion ist &quot;mouse&quot; das Mausrad und &quot;key Up Down&quot; ein Tastenpaar.</translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation>Minimum</translation>
+    </message>
+    <message>
+        <source>The lowest value; SI prefixes such as 4.7k are accepted. Empty: 0.</source>
+        <translation>Der kleinste Wert; SI-Vorsätze wie 4,7k sind erlaubt. Leer: 0.</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>Maximum</translation>
+    </message>
+    <message>
+        <source>The highest value; it must be above the minimum. Empty: 1 (or the minimum).</source>
+        <translation>Der größte Wert; er muss über dem Minimum liegen. Leer: 1 (oder das Minimum).</translation>
+    </message>
+    <message>
+        <source>Step</source>
+        <translation>Schrittweite</translation>
+    </message>
+    <message>
+        <source>The change of one wheel notch or key press, above 0 and at most the range. Empty: a hundredth of the range.</source>
+        <translation>Die Änderung je Rastung des Mausrads oder Tastendruck, größer als 0 und höchstens der Bereich. Leer: ein Hundertstel des Bereichs.</translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation>Einheit</translation>
+    </message>
+    <message>
+        <source>The unit shown with the value, e.g. % or V.</source>
+        <translation>Die Einheit, die mit dem Wert angezeigt wird, z. B. % oder V.</translation>
+    </message>
+    <message>
+        <source>Key up</source>
+        <translation>Taste auf</translation>
+    </message>
+    <message>
+        <source>The key that raises the value by one step, e.g. Up or PgUp; saved once both keys are set.</source>
+        <translation>Die Taste, die den Wert um einen Schritt erhöht, z. B. Up oder PgUp; gespeichert, sobald beide Tasten gesetzt sind.</translation>
+    </message>
+    <message>
+        <source>Key down</source>
+        <translation>Taste ab</translation>
+    </message>
+    <message>
+        <source>The key that lowers the value by one step, e.g. Down or PgDown; clear both keys to remove the pair.</source>
+        <translation>Die Taste, die den Wert um einen Schritt verringert, z. B. Down oder PgDown; beide Tasten leeren entfernt das Paar.</translation>
+    </message>
+    <message>
+        <source>Analog range: the part has no actions.</source>
+        <translation>Analoger Bereich: Das Bauteil hat keine Aktionen.</translation>
+    </message>
+    <message>
+        <source>Analog range of %1: the mouse wheel or the key pair changes it by one step.</source>
+        <translation>Analoger Bereich von %1: Mausrad oder Tastenpaar ändern den Wert um einen Schritt.</translation>
+    </message>
+    <message>
+        <source>%1 is an on/off action; range, step, unit and key pair apply to analog actions.</source>
+        <translation>%1 ist eine Ein/Aus-Aktion; Bereich, Schrittweite, Einheit und Tastenpaar gelten für analoge Aktionen.</translation>
     </message>
     <message>
         <source>Add Action</source>
@@ -4169,6 +4249,14 @@
     <message>
         <source>Exposure</source>
         <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Tunable</source>
+        <translation>Änderbar im Lauf</translation>
+    </message>
+    <message>
+        <source>A tunable parameter can be changed in Properties while the simulation runs.</source>
+        <translation>Ein im Lauf änderbarer Parameter kann während der Simulation im Eigenschaften-Panel geändert werden.</translation>
     </message>
     <message>
         <source>Edit Parameters...</source>
