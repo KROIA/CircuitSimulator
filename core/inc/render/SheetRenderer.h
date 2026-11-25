@@ -302,17 +302,22 @@ namespace CircuitSimulator
 											   const QString* tag = nullptr);
 
 	// The area `area` (grid units) of a sheet drawn into an opaque image at `pixelsPerGrid`, always in the print
-	// theme whatever the app theme is (A15; T-050): the entry point for copy as image, print and export (B8). Edit
-	// mode: no frame, no selection, no flow dots. Null for an empty area. `pageMode` (T-104) draws the paper, frame and
-	// title block of a sheet with a format (SheetRenderer::setPageMode); off by default, so a copied selection shows
-	// only its content. Export passes the paper (sheetLayout()) as `area` with `pageMode` on.
+	// theme whatever the app theme is (A15; T-050): the entry point for copy as image (B8). No selection, no flow
+	// dots. Without `frame` (the default) in edit mode: the rest position. With a frame (copy as image while
+	// simulating, D-061 G4) the live state of `blockPath` in it: contact positions, energised colours, value texts
+	// (SheetRenderer::setFrame; the rules evaluated from the frame alone). Null for an empty area. `pageMode` (T-104)
+	// draws the paper, frame and title block of a sheet with a format (SheetRenderer::setPageMode); off by default,
+	// so a copied selection shows only its content. Document pages (export and print) are drawn by paintPage()
+	// (PageRenderer.h), always at rest.
 	CIRCUIT_SIMULATOR_API QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area,
-												  double pixelsPerGrid, bool pageMode = false);
+												  double pixelsPerGrid, bool pageMode = false, const Frame* frame = nullptr,
+												  const InstancePath& blockPath = {});
 
-	// The same as SVG text (QSvgGenerator; copy as image, export): `area` maps to a view box of its size at
-	// `pixelsPerGrid`. Empty for an empty area.
+	// The same as SVG text (QSvgGenerator; copy as image): `area` maps to a view box of its size at `pixelsPerGrid`.
+	// Empty for an empty area.
 	CIRCUIT_SIMULATOR_API QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area,
-													double pixelsPerGrid, bool pageMode = false);
+													double pixelsPerGrid, bool pageMode = false, const Frame* frame = nullptr,
+													const InstancePath& blockPath = {});
 
 	// The image of `resource` decoded (PNG, JPEG, GIF, ... as the Qt image plug-ins allow; SVG rendered to 512 px on its
 	// long side); null when it is empty or does not decode. Decoded once per content (T-109): kept in a cache of 32

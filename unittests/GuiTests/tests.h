@@ -89,3 +89,4 @@
 #include "tests/TST_instrumentText.h"
 #include "tests/TST_phasorUi.h"
 #include "tests/TST_snapshotsUi.h"
+#include "tests/TST_restExportUi.h"

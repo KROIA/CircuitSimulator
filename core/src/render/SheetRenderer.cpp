@@ -2392,7 +2392,8 @@ namespace CircuitSimulator
 		return filled(text, lookup);
 	}
 
-	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode)
+	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode,
+							const Frame* frame, const InstancePath& blockPath)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const QSize size = (area.size() * pixelsPerGrid).toSize();
@@ -2406,11 +2407,13 @@ namespace CircuitSimulator
 		painter.translate(-area.topLeft());
 		SheetRenderer renderer(project, block, sheet, theme);
 		renderer.setPageMode(pageMode);
+		renderer.setFrame(frame, blockPath);
 		renderer.paint(painter, area);
 		return image;
 	}
 
-	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode)
+	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode,
+							  const Frame* frame, const InstancePath& blockPath)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const QSize size = (area.size() * pixelsPerGrid).toSize();
@@ -2429,6 +2432,7 @@ namespace CircuitSimulator
 		painter.translate(-area.topLeft());
 		SheetRenderer renderer(project, block, sheet, theme);
 		renderer.setPageMode(pageMode);
+		renderer.setFrame(frame, blockPath);
 		renderer.paint(painter, area);
 		painter.end();
 		return buffer.data();

@@ -1,6 +1,7 @@
 // @file Clipboard.cpp
 // @brief The clipboard actions on QClipboard and the edit.copyImage command.
 #include "ui/Clipboard.h"
+#include "commands/ProjectSession.h"
 #include "file/Fragment.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
@@ -42,10 +43,20 @@ namespace CircuitSimulator
 			if (area.isNull())
 				return failure(QStringLiteral("edit.noElements"));
 			area.adjust(-kImageMargin, -kImageMargin, kImageMargin, kImageMargin);
-			const QImage image = renderSheetImage(context.project, *block, context.sheet, area, kCopyImagePixelsPerGrid);
+			// While simulating the copy shows the live state of the shown instance, as on screen (D-061 G4; export and
+			// print keep the rest position).
+			std::shared_ptr<const Frame> frame;
+			InstancePath path;
+			if (const std::optional<InstancePath> live = livePath(context, context.block, context.instancePath))
+			{
+				frame = context.runner->frame();
+				path = *live;
+			}
+			const QImage image = renderSheetImage(context.project, *block, context.sheet, area, kCopyImagePixelsPerGrid, false, frame.get(), path);
 			QMimeData* mime = new QMimeData;
 			mime->setImageData(image);
-			mime->setData(QStringLiteral("image/svg+xml"), renderSheetSvg(context.project, *block, context.sheet, area, kCopyImagePixelsPerGrid));
+			mime->setData(QStringLiteral("image/svg+xml"),
+						  renderSheetSvg(context.project, *block, context.sheet, area, kCopyImagePixelsPerGrid, false, frame.get(), path));
 			QGuiApplication::clipboard()->setMimeData(mime);
 			CommandResult result;
 			result.data = image;
