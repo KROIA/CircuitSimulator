@@ -27,6 +27,13 @@
                         "de": "Die Spannung lässt sich während der Simulation ändern.",
                         "en": "The voltage can be changed while the simulation runs."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
                 }
             ],
             "description": {
@@ -132,7 +139,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -177,7 +184,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.5,0.75",
+                            "at": "1.5,1",
                             "key": "volt",
                             "text": "{voltage} V DC"
                         }
@@ -195,6 +202,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Spule (Drossel): 1-2. An Gleichspannung nur ihr Wicklungswiderstand; an Wechselspannung R + jωL, der Strom eilt der Spannung nach.",
                 "en": "Inductor (choke): 1-2. On DC only its winding resistance; on AC R + jωL, so the current lags the voltage."
@@ -264,6 +280,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -319,7 +336,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "0.9,0.75",
+                            "at": "0.9,1",
                             "key": "value",
                             "text": "{inductance} H"
                         }
@@ -757,6 +774,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Widerstand (SN EN 60617): 1-2, für Gleich- und Wechselstrom derselbe Widerstand.",
                 "en": "Resistor (SN EN 60617): 1-2, the same resistance for DC and AC."
@@ -813,6 +839,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -845,7 +872,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "0.9,0.75",
+                            "at": "0.9,1",
                             "key": "value",
                             "text": "{resistance} Ω"
                         }
@@ -869,6 +896,13 @@
                     "text": {
                         "de": "Die Kapazität steht neben dem Symbol, z. B. 10 µF.",
                         "en": "The capacitance shows beside the symbol, e.g. 10 µF."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
                 }
             ],
@@ -928,7 +962,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -964,7 +998,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1,0.75",
+                            "at": "1,1",
                             "key": "value",
                             "text": "{capacitance} F"
                         }

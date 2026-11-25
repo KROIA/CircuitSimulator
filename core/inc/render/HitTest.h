@@ -58,7 +58,8 @@ namespace CircuitSimulator
 												const QString& standard = QStringLiteral("IEC"));
 
 	// The box of what `symbol` draws (T-134), in symbol coordinates: the outlines of its shapes grown by half their line
-	// width, text shapes by their box, groups by their shapes, all as drawn without animation. Null without shapes.
+	// width, text shapes by their box, groups by their shapes, all as drawn without animation. Null without shapes. A live
+	// value text (a text shape with a text rule) is left out: it is a data line under the tag (I-044).
 	// Unlike `bounds` (hit testing), it is the drawing's own extent: tags and cross-reference texts keep their gap to it.
 	CIRCUIT_SIMULATOR_API QRectF symbolDrawingBounds(const Symbol& symbol);
 	// The same for an instance on the sheet (turned and mirrored with it); instanceBounds() for a part without a symbol

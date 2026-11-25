@@ -1089,8 +1089,8 @@ namespace CircuitSimulator
 			form->addRow(tr("Contacts"), contacts);
 			addEditor(contacts);
 		}
-		// Setting range (I-040): a part with setting-range variants (the motor protection switch) shows the range of its
-		// current setting Ir; a change runs edit.setSettingRange, which swaps the instance to that variant.
+		// Setting range (I-040, I-049): a part with setting-range variants (motor protection switch, thermal overload
+		// relay) shows the range of its current setting Ir; a change runs edit.setSettingRange, which swaps the instance to that variant.
 		if (const std::vector<SettingRangeVariant> ranges = settingRangeVariants(project, m_session.context().libraries, *definition); !ranges.empty())
 		{
 			if (!header)

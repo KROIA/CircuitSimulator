@@ -9,6 +9,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Spule (Drossel): 1-2. An Gleichspannung nur ihr Wicklungswiderstand; an Wechselspannung R + jωL, der Strom eilt der Spannung nach.",
                 "en": "Inductor (choke): 1-2. On DC only its winding resistance; on AC R + jωL, so the current lags the voltage."
@@ -78,6 +87,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -133,7 +143,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "0.9,0.75",
+                            "at": "0.9,1",
                             "key": "value",
                             "text": "{inductance} H"
                         }
@@ -549,6 +559,15 @@
                 "de": "Passive Bauelemente",
                 "en": "Passive components"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Widerstand (SN EN 60617): 1-2, für Gleich- und Wechselstrom derselbe Widerstand.",
                 "en": "Resistor (SN EN 60617): 1-2, the same resistance for DC and AC."
@@ -605,6 +624,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -637,7 +657,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "0.9,0.75",
+                            "at": "0.9,1",
                             "key": "value",
                             "text": "{resistance} Ω"
                         }

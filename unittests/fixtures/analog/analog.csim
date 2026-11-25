@@ -27,6 +27,13 @@
                         "de": "Die Spannung lässt sich während der Simulation ändern.",
                         "en": "The voltage can be changed while the simulation runs."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
                 }
             ],
             "description": {
@@ -132,7 +139,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -177,7 +184,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.5,0.75",
+                            "at": "1.5,1",
                             "key": "volt",
                             "text": "{voltage} V DC"
                         }

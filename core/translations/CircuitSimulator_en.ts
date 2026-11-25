@@ -4780,10 +4780,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets the setting range of motor protection switches in one step; a current setting outside the new range is limited to it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Set Setting Range</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4925,6 +4921,10 @@
     </message>
     <message>
         <source>Deletes sheets, instances, wires, labels, graphics or devices.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the setting range of motor protection switches and overload relays in one step; a current setting outside the new range is limited to it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

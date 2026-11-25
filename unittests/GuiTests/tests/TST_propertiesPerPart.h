@@ -186,11 +186,12 @@ private:
 			// T-162: a pushbutton or switch (each contact variant too) has the Contacts row; the main switch has none.
 			const bool contactsRow = definition.drives == QLatin1String("switchManual") && name.rfind("Main switch", 0) != 0;
 			TEST_ASSERT_M((form(panel).findChild<QSpinBox*>(QStringLiteral("properties.contacts")) != nullptr) == contactsRow, name);
-			// I-040: a motor protection switch (each setting-range variant too) has the Setting range row.
-			const bool rangeRow = name.rfind("Motor protection switch", 0) == 0;
+			// I-040, I-049: a motor protection switch or thermal overload relay (each setting-range variant too) has the
+			// Setting range row.
+			const bool rangeRow = name.rfind("Motor protection switch", 0) == 0 || name.rfind("Thermal overload relay", 0) == 0;
 			TEST_ASSERT_M((form(panel).findChild<QComboBox*>(QStringLiteral("properties.settingRange")) != nullptr) == rangeRow, name);
 		}
-		TEST_COMPARE(parts, 91);	// 50 parts, the 18 contact variants of T-162 and T-164 (T-165, T-171: protective devices; T-175: passive; T-178: instruments; T-179: power supply; T-189: motor 1~) and the 23 setting-range variants (I-040)
+		TEST_COMPARE(parts, 118);	// 50 parts, the 18 contact variants of T-162 and T-164 (T-165, T-171: protective devices; T-175: passive; T-178: instruments; T-179: power supply; T-189: motor 1~) and the 23 + 27 setting-range variants (I-040, I-049)
 
 		const Definition* supply = partNamed(library, QStringLiteral("DC supply"));
 		const Definition* coil = partNamed(library, QStringLiteral("Contactor / relay coil"));
@@ -317,7 +318,8 @@ private:
 	}
 
 	// I-040: a placed motor protection switch lists the 24 setting ranges with its own (up to 2.5 A) current; choosing
-	// 17 to 22 A swaps it to that variant through edit.setSettingRange (one undo step).
+	// 17 to 22 A swaps it to that variant through edit.setSettingRange (one undo step). I-049: a thermal overload relay
+	// lists its 28 ranges (its own up to 1.6 A); choosing 34 to 40 A swaps it the same way.
 	TEST_FUNCTION(settingRangeRow)
 	{
 		TEST_START;
@@ -354,6 +356,31 @@ private:
 		block = currentBlock(session);
 		instance = block ? block->instance(id) : nullptr;
 		TEST_ASSERT(instance && instance->definition == mps->id());
+
+		const Definition* olr = partNamed(library, QStringLiteral("Thermal overload relay"));
+		TEST_ASSERT(olr != nullptr);
+		if (!olr)
+			return;
+		const Id relay = placeAndShow(session, panel, olr->id(), 40);
+		TEST_ASSERT(relay != 0);
+		range = form(panel).findChild<QComboBox*>(QStringLiteral("properties.settingRange"));
+		TEST_ASSERT(range != nullptr);
+		if (!range)
+			return;
+		TEST_COMPARE(range->count(), 28);
+		TEST_COMPARE(range->currentData().toDouble(), 1.6);
+		const int top = range->findData(40.0);
+		TEST_ASSERT(top >= 0);
+		emit range->activated(top);
+		block = currentBlock(session);
+		instance = block ? block->instance(relay) : nullptr;
+		part = instance ? session.context().project.definition(instance->definition) : nullptr;
+		TEST_ASSERT(part && part->variantOf == olr->id());
+		TEST_ASSERT(part && part->parameter(QStringLiteral("currentSetting")) && part->parameter(QStringLiteral("currentSetting"))->maximum == 40.0);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		block = currentBlock(session);
+		instance = block ? block->instance(relay) : nullptr;
+		TEST_ASSERT(instance && instance->definition == olr->id());
 	}
 };
 

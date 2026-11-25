@@ -4780,8 +4780,8 @@
         <translation>Kontakte setzen</translation>
     </message>
     <message>
-        <source>Sets the setting range of motor protection switches in one step; a current setting outside the new range is limited to it.</source>
-        <translation>Setzt den Einstellbereich von Motorschutzschaltern in einem Schritt; eine Stromeinstellung außerhalb des neuen Bereichs wird auf ihn begrenzt.</translation>
+        <source>Sets the setting range of motor protection switches and overload relays in one step; a current setting outside the new range is limited to it.</source>
+        <translation>Setzt den Einstellbereich von Motorschutzschaltern und Motorschutzrelais in einem Schritt; eine Stromeinstellung außerhalb des neuen Bereichs wird auf ihn begrenzt.</translation>
     </message>
     <message>
         <source>Set Setting Range</source>

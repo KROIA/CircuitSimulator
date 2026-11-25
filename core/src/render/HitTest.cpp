@@ -261,6 +261,11 @@ namespace CircuitSimulator
 		QRectF bounds;
 		for (const SymbolShape& shape : symbol.shapes)
 		{
+			// A live value text (an instrument's reading, T-178) is a data line under the tag, like a text field
+			// (I-044): it is not part of the drawing the tag keeps its gap to.
+			if (shape.type == SymbolShape::Type::Text
+				&& std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Text; }))
+				continue;
 			const QRectF box = shapeBounds(shape);
 			if (!box.isNull())
 				bounds |= box;

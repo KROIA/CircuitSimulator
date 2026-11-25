@@ -680,9 +680,9 @@ namespace CircuitSimulator
 							 });
 						 }));
 
-			// Setting range (I-040): the instances place the member of their setting-range family (motor protection
-			// switch) whose current setting Ir ends at `maximum`.
-			registry.add({ QStringLiteral("edit.setSettingRange"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the setting range of motor protection switches in one step; a current setting outside the new range is limited to it.")),
+			// Setting range (I-040, I-049): the instances place the member of their setting-range family (motor
+			// protection switch, thermal overload relay) whose current setting Ir ends at `maximum`.
+			registry.add({ QStringLiteral("edit.setSettingRange"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the setting range of motor protection switches and overload relays in one step; a current setting outside the new range is limited to it.")),
 						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation Q1, #17); default: the selection") },
 							 { QStringLiteral("maximum"), Type::Number, true, QStringLiteral("upper end of the range in A, e.g. 22 for 17-22 A") } },
 						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Setting Range")), {}, {} },

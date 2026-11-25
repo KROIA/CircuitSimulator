@@ -514,7 +514,7 @@ private:
 			for (const ParameterDecl& decl : definition.parameters)
 				count += decl.tunable ? 1 : 0;
 		}
-		TEST_COMPARE(count, 37);	// 14 and Ir of the 23 setting-range variants of the motor protection switch (I-040)
+		TEST_COMPARE(count, 64);	// 14 and Ir of the 23 setting-range variants of the motor protection switch (I-040) and of the 27 of the overload relay (I-049)
 	}
 };
 

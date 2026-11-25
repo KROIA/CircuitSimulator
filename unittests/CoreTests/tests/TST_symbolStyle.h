@@ -1,7 +1,10 @@
 // @file TST_symbolStyle.h
 // @brief Library symbols to SN EN 60617 (T-189, D-061): the 31 revised parts keep every pin where develop had it
 // (recorded list), carry the new revision with an English and German change note, coils and timers keep their outline
-// empty, and the motor is split into Motor DC (A1-A2, the old id) and Motor 1~ (U1-U2, new).
+// empty, and the motor is split into Motor DC (A1-A2, the old id) and Motor 1~ (U1-U2, new). M5 bug batch A (I-047,
+// I-044, I-049): the 41 parts it changed keep their pins too (second list); every data line sits 1.0 below its tag;
+// the instruments draw no label that repeats a terminal designation and write their value under the tag; the fuse
+// bodies of the fuse switch-disconnector stay clear of the lower terminal numbers.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -64,6 +67,57 @@ namespace SymbolStyleTestHelpers
 		return parts;
 	}
 
+	// The parts M5 bug batch A changed (I-047, I-044, I-049): data lines 1.0 below the tag, instrument texts, the fuse
+	// switch-disconnector's fuse bodies and the overload relay's setting range. Revision: the one the batch gave the
+	// part; pins as in develop c784083, before the batch.
+	inline const std::vector<RecordedPart>& layoutParts()
+	{
+		static const std::vector<RecordedPart> parts = {
+			{ "19f5cec1-4f6f-55f1-971a-5a21f8978dfc", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (14-20 A) (rev 1)
+			{ "20fd5288-c2c0-51ac-be48-8c6c37fb7d90", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 } } },	// MCB 1+N (rev 1)
+			{ "27ca0de0-d930-5af3-a1b4-8a9003399078", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (1.1-1.6 A) (rev 1)
+			{ "2adcbec1-cafe-50d1-a4ab-88a91c681935", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.35-0.5 A) (rev 1)
+			{ "30336352-4a77-5c17-a913-b0b2915d0a02", 2, { { 1, 0, 2 }, { 2, 0, -2 }, { 3, -2, 0 } } },	// Multimeter (rev 1)
+			{ "33b01959-ba3a-540c-a9b5-80f13ce0aed9", 2, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Voltmeter (rev 1)
+			{ "36513974-5a50-54c3-aae5-fe115b96df31", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.14-0.2 A) (rev 1)
+			{ "4b09b051-b238-513a-9539-39ffd9d43662", 3, { { 1, 0, -2 }, { 2, 0, 2 } } },	// DC supply (rev 2)
+			{ "52719f99-90f4-53d1-bfd6-6d7cea84d628", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (2.2-3.2 A) (rev 1)
+			{ "579a5d52-3e4d-5900-97f1-281d8190d59e", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.11-0.16 A) (rev 1)
+			{ "5f2089e8-2344-5c5d-8ef5-14ce19a115ed", 2, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Inductor (rev 1)
+			{ "5f64ebbc-541e-563a-bf87-f0d1fbe6584b", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (11-16 A) (rev 1)
+			{ "723bf89e-69bf-5897-89ff-517e4f81c825", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (20-25 A) (rev 1)
+			{ "75885b43-7c2e-5de9-8c1a-b42fdb998a84", 2, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Ammeter (rev 1)
+			{ "7722c994-1c8c-54fd-be56-d6195d620371", 3, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Rheostat (rev 2)
+			{ "7eb44faf-ecb5-5a24-8d59-9582a8357645", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (7-10 A) (rev 1)
+			{ "81413a30-cf79-53e5-83a5-0b4e2914b3ca", 3, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 }, { 7, 6, -2 }, { 8, 6, 2 }, { 9, 8, -2 }, { 10, 8, 2 } } },	// Thermal overload relay (rev 2)
+			{ "86de75b8-f1e7-5a38-aedd-517225b7d231", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (5.5-8 A) (rev 1)
+			{ "8797b441-9a40-5077-9b8d-d2a32991c146", 2, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Fuse gG 1-pole (rev 1)
+			{ "8e01aa8e-2173-5515-8b3d-8f145e763a00", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.9-1.25 A) (rev 1)
+			{ "93b2829f-7449-5a6a-bcf1-f8b03336fb7b", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Fuse switch-disconnector 3-pole (rev 1)
+			{ "95689011-75b9-5b04-a840-19fece5c72fc", 3, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 }, { 7, 6, -2 }, { 8, 6, 2 } } },	// RCD 4-pole (3+N) (rev 2)
+			{ "987a2a9d-b442-5588-967d-666638995c76", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.7-1 A) (rev 1)
+			{ "9a4e2f33-8f0c-51e0-9e19-4bdd99b157a1", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (9-12.5 A) (rev 1)
+			{ "9e20db24-6924-5f1d-ae66-8996a1a79c91", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (17-22 A) (rev 1)
+			{ "a1111b94-1312-5c31-95c6-8209dd2e0772", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (4.5-6.3 A) (rev 1)
+			{ "a5c69f51-0a3d-54b4-9ea8-e8b6ff0633bd", 4, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (rev 3)
+			{ "a5d3fe28-e2a8-535e-95bd-b7339b6a9f12", 3, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 } } },	// RCD 2-pole (1+N) (rev 2)
+			{ "a74ce745-252b-5438-bc2a-486037374e6c", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (1.4-2 A) (rev 1)
+			{ "aadc1e4d-5b77-5701-84ba-372e69927678", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (2.8-4 A) (rev 1)
+			{ "b6b67b35-991a-5f59-bfe0-37809d6d3d10", 2, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Resistor (rev 1)
+			{ "bc1d341e-32da-5cd1-b97f-b448a28e464b", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.45-0.63 A) (rev 1)
+			{ "c2419a38-6c46-520f-a40e-6dcc74ce343b", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.22-0.32 A) (rev 1)
+			{ "c65c16a0-5434-5414-ad34-c205f1a3924c", 3, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Capacitor (rev 2)
+			{ "c8fda0c8-6020-5ebb-a50d-eaa6a50d9d80", 2, { { 1, 0, -2 }, { 2, 0, 2 } } },	// MCB 1-pole (rev 1)
+			{ "d580686a-5789-50ea-8254-0cb33fbd3bee", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.28-0.4 A) (rev 1)
+			{ "ece08e4f-2e90-56c8-81ee-b7032ec2bfc9", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// MCB 3-pole (rev 1)
+			{ "ef90b1da-375f-5c10-8fcf-45a2b5781162", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, -2, -1 }, { 4, -2, 1 } } },	// Wattmeter 1~ (rev 1)
+			{ "f18b6087-bc94-5e56-894d-5f843aa30883", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (3.5-5 A) (rev 1)
+			{ "f8145db9-2e6f-52d5-b627-8f0268135eb7", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.55-0.8 A) (rev 1)
+			{ "fd156485-6fe2-591e-83d0-2dcaed1165a2", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.18-0.25 A) (rev 1)
+		};
+		return parts;
+	}
+
 	inline std::vector<std::string> designations(const CircuitSimulator::Definition& part)
 	{
 		std::vector<std::string> out;
@@ -84,10 +138,14 @@ public:
 		ADD_TEST(TST_symbolStyle::revisionsAndNotes);
 		ADD_TEST(TST_symbolStyle::coilsStayEmpty);
 		ADD_TEST(TST_symbolStyle::motorSplit);
+		ADD_TEST(TST_symbolStyle::dataLinesBelowTag);
+		ADD_TEST(TST_symbolStyle::instrumentTexts);
+		ADD_TEST(TST_symbolStyle::fuseBodiesClear);
 	}
 
 private:
-	// Every revised part has exactly the pins it had before T-189: same ids, same positions, same order.
+	// Every revised part has exactly the pins it had before T-189 (and before batch A): same ids, same positions, same
+	// order.
 	TEST_FUNCTION(pinsUnchanged)
 	{
 		TEST_START;
@@ -97,7 +155,10 @@ private:
 
 		const Project library = loadOrEmpty(kLibraryPath);
 		TEST_COMPARE(revisedParts().size(), std::size_t(31));
-		for (const RecordedPart& recorded : revisedParts())
+		TEST_COMPARE(layoutParts().size(), std::size_t(41));
+		std::vector<RecordedPart> recordedParts = revisedParts();
+		recordedParts.insert(recordedParts.end(), layoutParts().begin(), layoutParts().end());
+		for (const RecordedPart& recorded : recordedParts)
 		{
 			const Definition* part = library.definition(QUuid::fromString(QLatin1String(recorded.id)));
 			TEST_ASSERT_M(part != nullptr, recorded.id);
@@ -114,7 +175,8 @@ private:
 		}
 	}
 
-	// Each revised part is at its T-189 revision with a change note for it in English and German.
+	// Each revised part is at its T-189 revision (or a later one: the RCDs got another in batch A) and each part of
+	// batch A at its batch revision, with a change note for it in English and German.
 	TEST_FUNCTION(revisionsAndNotes)
 	{
 		TEST_START;
@@ -123,12 +185,18 @@ private:
 		using namespace SymbolStyleTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
+		std::vector<std::pair<RecordedPart, bool>> recordedParts;
 		for (const RecordedPart& recorded : revisedParts())
+			recordedParts.emplace_back(recorded, false);
+		for (const RecordedPart& recorded : layoutParts())
+			recordedParts.emplace_back(recorded, true);
+		for (const auto& [recorded, exact] : recordedParts)
 		{
 			const Definition* part = library.definition(QUuid::fromString(QLatin1String(recorded.id)));
 			if (!part)
 				continue;
-			TEST_ASSERT_M(part->revision == recorded.revision, std::string(recorded.id) + " revision " + std::to_string(part->revision));
+			TEST_ASSERT_M(exact ? part->revision == recorded.revision : part->revision >= recorded.revision,
+						  std::string(recorded.id) + " revision " + std::to_string(part->revision));
 			bool noted = false;
 			for (const ChangeNote& note : part->changeNotes)
 				noted = noted || (note.revision == recorded.revision && note.text.count("en") && note.text.count("de") && !note.text.at("de").isEmpty());
@@ -182,6 +250,106 @@ private:
 		TEST_ASSERT(volts && volts->defaultValue == ParameterValue(230.0));
 		TEST_COMPARE(ac->revision, 1);
 		TEST_ASSERT(ac->variantOf.isNull());
+	}
+
+	// No part keeps a data line 0.75 below its tag (I-047): every other text field at the tag's x sits at least 1.0
+	// below the tag's anchor, so the 2.5 mm tag and the data line do not crowd each other.
+	TEST_FUNCTION(dataLinesBelowTag)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		int lines = 0;
+		for (const auto& [id, definition] : library.definitions())
+		{
+			const Symbol* symbol = definition.kind() == Definition::Kind::Part ? symbolOf(definition) : nullptr;
+			if (!symbol)
+				continue;
+			const SymbolText* tag = nullptr;
+			for (const SymbolText& field : symbol->texts)
+				tag = field.key == QStringLiteral("tag") ? &field : tag;
+			if (!tag)
+				continue;
+			for (const SymbolText& field : symbol->texts)
+				if (&field != tag && field.anchor == tag->anchor && std::abs(field.position.x() - tag->position.x()) < 1e-9 && field.position.y() > tag->position.y())
+				{
+					++lines;
+					TEST_ASSERT_M(field.position.y() - tag->position.y() >= 1.0 - 1e-9,
+								  localized(definition.name, "en").toStdString() + "." + field.key.toStdString() + " of " + id.toString().toStdString());
+				}
+		}
+		TEST_ASSERT(lines >= 37 + 27);	// the 37 parts of batch A and the 27 overload relay variants, with the older ones
+	}
+
+	// The instruments (I-047, I-044): no static text repeats a terminal designation (the renderer writes those beside
+	// the leads), and the value text sits under the tag, left-aligned with it and 1.0 below its anchor, so it clears the
+	// circle (r 1.2), the 2.5 mm tag and the designations on the left.
+	TEST_FUNCTION(instrumentTexts)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		for (const char* type : { "voltmeter", "ammeter", "wattmeter", "multimeter" })
+		{
+			const Definition* part = library.definition(stableId(type));
+			const Symbol* symbol = part ? symbolOf(*part) : nullptr;
+			TEST_ASSERT_M(symbol != nullptr, type);
+			if (!symbol)
+				continue;
+			QStringList repeated = { QStringLiteral("+"), QString(QChar(0x2212)) };
+			for (const PinDecl& pin : part->pins())
+				repeated << pin.designation;
+			const SymbolText* tag = nullptr;
+			for (const SymbolText& field : symbol->texts)
+				tag = field.key == QStringLiteral("tag") ? &field : tag;
+			TEST_ASSERT_M(tag != nullptr, type);
+			int values = 0;
+			for (const SymbolShape& shape : symbol->shapes)
+			{
+				if (shape.type != SymbolShape::Type::Text)
+					continue;
+				if (shape.rules.empty())
+				{
+					TEST_ASSERT_M(!repeated.contains(shape.text), std::string(type) + " repeats " + shape.text.toStdString());
+					continue;
+				}
+				++values;
+				TEST_ASSERT_M(tag && shape.anchor == TextAnchor::Left && std::abs(shape.position.x() - tag->position.x()) < 1e-9
+								  && std::abs(shape.position.y() - tag->position.y() - 1.0) < 1e-9,
+							  type);
+			}
+			TEST_COMPARE(values, 1);
+		}
+	}
+
+	// The fuse bodies of the fuse switch-disconnector (I-047) stay above y 1.0 at rest, clear of the lower terminal
+	// numbers (0.72 high, centred 0.5 above the pins at y 2).
+	TEST_FUNCTION(fuseBodiesClear)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		const Definition* part = library.definition(stableId("fuse3"));
+		const Symbol* symbol = part ? symbolOf(*part) : nullptr;
+		TEST_ASSERT(symbol != nullptr);
+		if (!symbol)
+			return;
+		int bodies = 0;
+		for (const SymbolShape& group : symbol->shapes)
+			for (const SymbolShape& shape : group.shapes)
+				if (shape.type == SymbolShape::Type::Polyline && shape.closed)
+				{
+					++bodies;
+					for (const QPointF& point : shape.points)
+						TEST_ASSERT_M(point.y() <= 1.0, std::to_string(point.x()) + "," + std::to_string(point.y()));
+				}
+		TEST_COMPARE(bodies, 3);
 	}
 };
 
