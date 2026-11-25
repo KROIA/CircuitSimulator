@@ -87,6 +87,9 @@ namespace CircuitSimulator
 		// Runtime condition of this part: raised once, logged, active until cleared (03 section 7).
 		void raise(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
 		void clear(const QString& code);
+		// New arguments for an active condition of this part (a value that moves while it lasts, I-046); the log keeps
+		// the arguments it was raised with. Nothing happens when the condition is not active.
+		void setArguments(const QString& code, const QStringList& arguments);
 		// Runtime event of this part: logged once, never active (e.g. a protective device's trip).
 		void report(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
 		// Short-circuit event (D3): an error naming this part plus the wires and contacts that carry more than
@@ -127,6 +130,13 @@ namespace CircuitSimulator
 		virtual ~ElectricalPart() = default;
 		// Adds the elements for the current state.
 		virtual void stamp(ElectricalNetwork& net) = 0;
+		// Step 3, after a solve and before any update (I-046): a part whose element values depend on the solution in the
+		// same step (the current limit of a power supply) reads the solution, re-sets its values and calls markDirty();
+		// the engine then solves again, at most Simulation::settlePasses times per step. It must not advance time.
+		virtual void settle(StepContext& ctx)
+		{
+			CS_UNUSED(ctx);
+		}
 	};
 
 	// The behaviour of a component; nullptr when its behaviour has no implementation yet (the component is inert).

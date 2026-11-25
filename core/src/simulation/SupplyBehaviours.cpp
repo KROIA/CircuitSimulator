@@ -1,7 +1,7 @@
 // @file SupplyBehaviours.cpp
 // @brief The behavioural power supply (T-179, A2, D-060 Q10): an AC input drawing the output power over the efficiency
 // and a DC output with constant-current limiting. Not a nonlinear element of the electrical engine (A2): the behaviour
-// sets a linear source and a linear input resistance from the last solution, one step late.
+// sets a linear source and a linear input resistance from a solution; the output limit settles in the same step (I-046).
 #include "BehaviourSupport.h"
 #include <limits>
 
@@ -18,15 +18,18 @@ namespace CircuitSimulator
 		//            dropOutThreshold x inputVoltage (0.75). The definition drives its device with `on`, so a linked
 		//            contact signals "DC OK" one step later.
 		//   output:  while on, a voltage source L+ to M; M is tied to the reference and labelled M (as the DC supply).
-		//            Its value is ratedVoltage, or less when the load would draw more than ratedCurrent: from the last
-		//            solution the load is R = value / current, and the next value is min(ratedVoltage, ratedCurrent x R)
-		//            (constant-current limiting, one step late; for a linear load the current is ratedCurrent from the
-		//            next step on). A short through ideal connections is the fault resistance of the solver (0.1 ohm),
+		//            Its value is ratedVoltage, or less when the load would draw more than ratedCurrent: from a
+		//            solution the load is R = value / current, and the value is min(ratedVoltage, ratedCurrent x R)
+		//            (constant-current limiting). settle() does this right after each solve of the step, so the engine
+		//            re-solves before any part reads the solution: for a linear load no update ever sees more than
+		//            ratedCurrent, not even in the step a short appears (I-046), and the limit releases in the step the
+		//            load goes back. A short through ideal connections is the fault resistance of the solver (0.1 ohm),
 		//            so the output then holds ratedCurrent at 0.5 V. While it limits, runtime.supplyOverload (the
-		//            current the load would draw at ratedVoltage, ratedCurrent) is raised.
+		//            current the load would draw at ratedVoltage, ratedCurrent) is active, its arguments following the
+		//            load.
 		//   input:   a resistance L-N drawing P / efficiency, P the output power the next solve will have
 		//            (value^2 / R), R = U^2 efficiency / P with U the last input voltage; idle (P = 0) it is 10 Mohm.
-		// The network is marked dirty only when the output value or the input resistance changes.
+		// The network is marked dirty only when on/off, the output value or the input resistance changes.
 		// Signals: `on`, `current` (output A), `load` (current / ratedCurrent, 0..1).
 		class PowerSupply : public Behaviour, public ElectricalPart
 		{
@@ -80,6 +83,22 @@ namespace CircuitSimulator
 				net.label(4, kLabelM);
 			}
 
+			// The limit for the load of this solve; a new output value (and the input resistance for it) re-solves
+			// in this step.
+			void settle(StepContext& ctx) override
+			{
+				if (!m_on || m_output < 0)
+					return;
+				const double current = std::abs(ctx.current(m_output).dc);
+				m_loadOhm = current > kNoCurrent ? m_value / current : std::numeric_limits<double>::infinity();
+				const double value = limited();
+				if (!changed(value, m_value))
+					return;
+				m_value = value;
+				m_inputOhm = inputResistance();
+				ctx.markDirty();
+			}
+
 			void update(StepContext& ctx) override
 			{
 				m_inputVolts = voltage(ctx, 0, 1);
@@ -108,7 +127,11 @@ namespace CircuitSimulator
 
 				const bool overload = m_on && m_value < m_ratedVoltage * (1 - kChange);
 				if (overload)
-					ctx.raise(kSupplyOverload, { QString::number(m_ratedVoltage / m_loadOhm, 'f', 2), QString::number(m_ratedCurrent) });
+				{
+					const QStringList arguments = { QString::number(m_ratedVoltage / m_loadOhm, 'f', 2), QString::number(m_ratedCurrent) };
+					ctx.raise(kSupplyOverload, arguments);
+					ctx.setArguments(kSupplyOverload, arguments);	// while active: the numbers follow the load
+				}
 				else
 					ctx.clear(kSupplyOverload);
 				ctx.setSignal(Keys::kOn, m_on);

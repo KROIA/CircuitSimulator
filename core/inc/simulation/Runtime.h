@@ -155,6 +155,9 @@ namespace CircuitSimulator
 	{
 	public:
 		static constexpr double defaultStep = 1e-3;	// s; becomes a project simulation setting
+		// Extra solves per step for parts that settle on the solution (ElectricalPart::settle, I-046); a part still
+		// moving after them is solved at the next step.
+		static constexpr int settlePasses = 3;
 
 		// `model` is a compile result without errors (not null).
 		explicit Simulation(std::shared_ptr<const RuntimeModel> model, double step = defaultStep);

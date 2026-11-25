@@ -869,6 +869,13 @@ namespace CircuitSimulator
 		m_state.active.erase(it);
 	}
 
+	void StepContext::setArguments(const QString& code, const QStringList& arguments)
+	{
+		const auto it = m_state.active.find(std::make_pair(m_component, code));
+		if (it != m_state.active.end())
+			it->second.arguments = arguments;
+	}
+
 	void StepContext::report(const QString& code, const QStringList& arguments, Diagnostic::Severity severity)
 	{
 		m_state.event(m_state.diagnostic(severity, code, arguments, { m_state.componentLocation(m_component) }));
@@ -1054,9 +1061,25 @@ namespace CircuitSimulator
 		}
 		CS_SIM_PROFILING_END_BLOCK;
 
-		// 3. The electrical engine solves only when something changed.
+		// 3. The electrical engine solves only when something changed. Parts that settle on the solution (a current
+		// limit) may re-set their values and mark it dirty; it then solves again, a bounded number of times.
 		if (s.dirty)
+		{
 			s.solve();
+			for (int pass = 0; pass < settlePasses; ++pass)
+			{
+				for (std::size_t c = 0; c < s.electricalParts.size(); ++c)
+				{
+					if (!s.electricalParts[c])
+						continue;
+					StepContext ctx(s, int(c));
+					s.electricalParts[c]->settle(ctx);
+				}
+				if (!s.dirty)
+					break;
+				s.solve();
+			}
+		}
 
 		// 4. Components read the solution and advance.
 		CS_SIM_PROFILING_NONSCOPED_BLOCK("update and commit", CS_COLOR_STAGE_2);
