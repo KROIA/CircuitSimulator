@@ -56,7 +56,7 @@ namespace
 		"       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
 		"       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
 		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
-		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--scope <lanes>] [--profile <out.prof>]\n"
+		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-doc (--project <file> | --generate <rungs>) [--repeat <n>] [--profile <out.prof>]\n"
 		"       (--bench --generate <rungs> --doc: the ladder as a documented project)\n"
@@ -66,7 +66,8 @@ namespace
 		"  --export-timing <file.svg | file.png>: the timing diagram of the --signals over the whole run, one lane per signal\n"
 		"  (booleans and choices as bars, numbers as lines), written after the run.\n"
 		"  --scope <lanes> (--bench-render): the animated frames also draw a timing diagram of that many lanes, as the Scope\n"
-		"  panel does (follow-live, 10 s window), and their frame times include it.\n";
+		"  panel does (follow-live, 10 s window), and their frame times include it.\n"
+		"  --plain-paint (--bench-render): grid dots filled one by one and texts laid out on every draw, as before I-039.\n";
 
 	// Median, min and max of `values` (sorted in place) as "median (min - max)" with two decimals.
 	QString spread(std::vector<double>& values)
@@ -285,7 +286,9 @@ namespace
 			<< "  simulation setup " << simulationMs << " ms (not part of the frames)\n";
 		draw(centred(1), nullptr);	// warm-up: fonts and glyph caches
 
-		const auto scenario = [&](const char* label, int count, bool animated, const std::function<View(int)>& viewOf)
+		// `firstVisits` > 1 (I-039): frames 1 to firstVisits - 1 (each at a scale not drawn before; frame 0 is at the fit
+		// zoom drawn by the scenarios before) are also given apart from the later ones (scales drawn before).
+		const auto scenario = [&](const char* label, int count, bool animated, const std::function<View(int)>& viewOf, int firstVisits = 0)
 		{
 			CS_GENERAL_PROFILING_BLOCK(label, CS_COLOR_STAGE_1);
 			std::vector<double> ms;
@@ -312,13 +315,22 @@ namespace
 					ms.back() += scope;
 				}
 			}
+			const auto medianMax = [](std::vector<double> values)
+			{
+				std::sort(values.begin(), values.end());
+				return QStringLiteral("median %1, max %2").arg(values[values.size() / 2], 0, 'f', 2).arg(values.back(), 0, 'f', 2);
+			};
+			QString visits;
+			if (firstVisits > 1 && firstVisits < count)
+				visits = QStringLiteral(", first visit of a scale %1, scale seen before %2")
+							 .arg(medianMax({ ms.begin() + 1, ms.begin() + firstVisits }), medianMax({ ms.begin() + firstVisits, ms.end() }));
 			std::sort(ms.begin(), ms.end());
 			double sum = 0;
 			for (double value : ms)
 				sum += value;
 			out << "  " << QString::fromLatin1(label).leftJustified(16) << QString::number(sum / count, 'f', 2).rightJustified(8)
 				<< " ms/frame avg, median " << QString::number(ms[ms.size() / 2], 'f', 2) << ", max "
-				<< QString::number(ms.back(), 'f', 2) << " (" << count << " frames)";
+				<< QString::number(ms.back(), 'f', 2) << " (" << count << " frames)" << visits;
 			if (animated)
 				out << ", animation update " << QString::number(updateMs / count, 'f', 2) << " ms/frame avg";
 			if (animated && !scopeRefs.empty())
@@ -344,14 +356,14 @@ namespace
 		};
 		const auto zoomWheel = [&](int k) { return centred(fitZoom * std::pow(SheetView::kWheelFactor, k % 8)); };
 		scenario("pan fit", 100, false, panFit);
-		scenario("zoom wheel", frames, false, zoomWheel);
+		scenario("zoom wheel", frames, false, zoomWheel, 8);
 		scenario("zoom 25%", frames, false, [&](int) { return centred(0.25); });
 		scenario("zoom 100%", frames, false, [&](int) { return centred(1); });
 		scenario("zoom 300%", frames, false, [&](int) { return centred(3); });
 		scenario("animated fit", frames, true, [&](int) { return centred(fitZoom); });
 		scenario("animated 100%", frames, true, [&](int) { return centred(1); });
 		scenario("animated pan", 100, true, panFit);
-		scenario("animated zoom", frames, true, zoomWheel);
+		scenario("animated zoom", frames, true, zoomWheel, 0);
 		if (!imagePath.isEmpty() && !image.save(imagePath))
 			out << "could not save " << imagePath << '\n';
 		return 0;
@@ -616,6 +628,11 @@ int main(int argc, char* argv[])
 			}
 			const QString frames = value(arguments, "frames");
 			const QString repeat = value(arguments, "repeat");
+			if (loaded && renderRun && arguments.hasArgument("plain-paint"))
+			{
+				setDirectGridEnabled(false);	// I-039's paths off: compare with the frames before them
+				setTextLayoutCacheEnabled(false);
+			}
 			if (loaded && renderRun)
 				exitCode = benchRender(project, generated, name, rungs, frames.isEmpty() ? 50 : std::max(1, frames.toInt()), value(arguments, "image"),
 									   !arguments.hasArgument("no-layer-cache"), std::max(0, value(arguments, "scope").toInt()), out);

@@ -11,11 +11,13 @@
 #include <QPaintEngine>
 #include <QPainterPath>
 #include <QSvgRenderer>
+#include <QTextLayout>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <mutex>
 #include <optional>
+#include <unordered_map>
 
 namespace CircuitSimulator
 {
@@ -637,6 +639,143 @@ namespace CircuitSimulator
 				constexpr int kFine = 5;
 				return { std::max(1, int(std::lround(exact * kFine))), kPixel / kFine };
 			}
+
+			std::atomic<bool> textLayoutCacheOn{ true };
+
+			// A text laid out once (I-039) as QPainter::drawText(QRectF, flags, text) lays it out each time (qt_format_text:
+			// one QTextLayout, left aligned, no wrap within 0x01000000 pixels, the painter's resolved font and layout
+			// direction), with the numbers drawText() places its one line by. The layout does not depend on the painter's
+			// transform, so a zoom reuses it.
+			struct LaidOutText
+			{
+				QFont font;	// the painter's font it was laid out in (resolved against the device)
+				std::unique_ptr<QTextLayout> layout;
+				qreal width = 0;	// the widest line's natural width
+				qreal height = 0;	// the lines' height as drawText() sums it
+				qreal advance = 0;	// the line's horizontal advance
+				bool single = false;	// one line: drawn from the cache; else by drawText()
+			};
+
+			struct LaidOutKey
+			{
+				QString text;
+				int pixels;
+				int weight;
+				int device;	// QInternal::DeviceType
+				int dpiX;
+				int dpiY;
+
+				bool operator==(const LaidOutKey& other) const
+				{
+					return pixels == other.pixels && weight == other.weight && device == other.device && dpiX == other.dpiX && dpiY == other.dpiY
+						&& text == other.text;
+				}
+			};
+
+			struct LaidOutKeyHash
+			{
+				std::size_t operator()(const LaidOutKey& key) const
+				{
+					return qHashMulti(0, key.text, key.pixels, key.weight, key.device, key.dpiX, key.dpiY);
+				}
+			};
+
+			// Per thread (a layout is not shared between threads), never destroyed (no QFont outlives the application);
+			// emptied when it grows past kLaidOutSize entries.
+			constexpr std::size_t kLaidOutSize = 4096;
+			std::unordered_map<LaidOutKey, LaidOutText, LaidOutKeyHash>& laidOutTexts()
+			{
+				thread_local auto* cache = new std::unordered_map<LaidOutKey, LaidOutText, LaidOutKeyHash>();
+				return *cache;
+			}
+
+			// The text laid out as qt_format_text() lays it out for `font` (the painter's) in a box `boxHeight` high.
+			LaidOutText layOut(const QString& text, const QFont& font, qreal boxHeight)
+			{
+				LaidOutText laid;
+				laid.font = font;
+				laid.layout = std::make_unique<QTextLayout>(text, font);
+				QTextOption option;
+				option.setTextDirection(Qt::LeftToRight);
+				option.setAlignment(Qt::AlignLeft);
+				laid.layout->setTextOption(option);
+				laid.layout->setCacheEnabled(true);
+				const QFontMetricsF metrics(font);
+				const qreal leading = metrics.leading();
+				qreal height = -leading;
+				qreal width = 0;
+				laid.layout->beginLayout();
+				while (true)
+				{
+					QTextLine line = laid.layout->createLine();
+					if (!line.isValid())
+						break;
+					line.setLineWidth(0x01000000);
+					height += leading;
+					height = qCeil(height);
+					line.setPosition(QPointF(0., height));
+					height += line.ascent() + line.descent();
+					width = qMax(width, line.naturalTextWidth());
+					if (height >= boxHeight)
+						break;
+				}
+				laid.layout->endLayout();
+				laid.width = width;
+				laid.height = height;
+				laid.single = laid.layout->lineCount() == 1;
+				if (laid.single)
+					laid.advance = laid.layout->lineAt(0).horizontalAdvance();
+				return laid;
+			}
+
+			// Draws `text` into `box` with `flags` (alignment only) exactly as painter.drawText(box, flags, text) does, from
+			// the cache of laid-out texts; false when it cannot (the caller draws it with drawText()): the cache is off, the
+			// device is not a raster one, the layout direction is not left to right, the text holds characters drawText()
+			// replaces (CR, LF, tab, U+009C), takes more than one line or does not fit the box (drawText() would clip).
+			bool drawLaidOut(QPainter& painter, const QRectF& box, int flags, const QString& text, int pixels, QFont::Weight weight)
+			{
+				if (!textLayoutCacheOn.load(std::memory_order_relaxed))
+					return false;
+				const QPaintEngine* engine = painter.paintEngine();
+				const QPaintDevice* device = painter.device();
+				if (!engine || engine->type() != QPaintEngine::Raster || !device || painter.layoutDirection() != Qt::LeftToRight
+					|| painter.pen().style() == Qt::NoPen)
+					return false;
+				for (const QChar c : text)
+					if (c == u'\r' || c == u'\n' || c == u'\t' || c == QChar(0x9c))
+						return false;
+				auto& cache = laidOutTexts();
+				const LaidOutKey key{ text, pixels, int(weight), device->devType(), device->logicalDpiX(), device->logicalDpiY() };
+				auto found = cache.find(key);
+				if (found == cache.end() || !(found->second.font == painter.font()))
+				{
+					if (cache.size() >= kLaidOutSize)
+						cache.clear();
+					found = cache.insert_or_assign(key, layOut(text, painter.font(), box.height())).first;
+				}
+				const LaidOutText& laid = found->second;
+				if (!laid.single)
+					return false;
+				qreal yoff = 0;
+				if (flags & Qt::AlignBottom)
+					yoff = box.height() - laid.height;
+				else if (flags & Qt::AlignVCenter)
+					yoff = (box.height() - laid.height) / 2;
+				qreal xoff = 0;
+				if (flags & Qt::AlignRight)
+					xoff = box.width() - laid.width;
+				else if (flags & Qt::AlignHCenter)
+					xoff = (box.width() - laid.width) / 2;
+				if (!box.contains(QRectF(box.x() + xoff, box.y() + yoff, laid.width, laid.height)))
+					return false;
+				xoff = 0;
+				if (flags & Qt::AlignRight)
+					xoff = box.width() - laid.advance;
+				else if (flags & Qt::AlignHCenter)
+					xoff = (box.width() - laid.advance) / 2;
+				laid.layout->lineAt(0).draw(&painter, QPointF(box.x() + xoff, box.y() + yoff));
+				return true;
+			}
 		}
 
 		double fieldTextSize(const SymbolText& field)
@@ -668,7 +807,8 @@ namespace CircuitSimulator
 			painter.scale(layout.unit, layout.unit);
 			painter.setFont(fonts.get(pixels, weight));
 			painter.setPen(colour);
-			painter.drawText(box, flags, text);
+			if (!drawLaidOut(painter, box, flags, text, pixels, weight))
+				painter.drawText(box, flags, text);
 			painter.restore();
 		}
 
@@ -1245,5 +1385,10 @@ namespace CircuitSimulator
 	std::size_t glowStampsDrawn()
 	{
 		return Painting::glowStampCount.load();
+	}
+
+	void setTextLayoutCacheEnabled(bool on)
+	{
+		Painting::textLayoutCacheOn = on;
 	}
 }

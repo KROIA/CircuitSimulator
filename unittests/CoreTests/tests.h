@@ -102,3 +102,4 @@
 #include "tests/TST_snapshots.h"
 #include "tests/TST_symbolStyle.h"
 #include "tests/TST_restExport.h"
+#include "tests/TST_rotationReach.h"

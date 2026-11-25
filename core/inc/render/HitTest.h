@@ -56,6 +56,14 @@ namespace CircuitSimulator
 	// (for a block: its appearance body).
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
 												const QString& standard = QStringLiteral("IEC"));
+	// The box a placed part may draw in while it animates (I-042): instanceBounds() united with the area every group
+	// that a rotation rule turns sweeps around its pivot over the angles the rule can give (the drawn angle, a state's
+	// angle, base + factor * signal over the range of the action it reads; a full turn for a rate rule or another
+	// signal). Equal to instanceBounds() for a part whose turning groups stay inside it (every library part but the
+	// rheostat and the spinning arcs of Motor 1~, Motor DC and Motor 3~ (U V W)). Point hits (elementAt), crossing
+	// selection and the renderer's culling use it.
+	CIRCUIT_SIMULATOR_API QRectF instanceReach(const Project& project, const Instance& instance,
+											   const QString& standard = QStringLiteral("IEC"));
 
 	// The box of what `symbol` draws (T-134), in symbol coordinates: the outlines of its shapes grown by half their line
 	// width, text shapes by their box, groups by their shapes, all as drawn without animation. Null without shapes. A live
@@ -148,7 +156,7 @@ namespace CircuitSimulator
 																			const QString& standard = QStringLiteral("IEC"));
 
 	// The topmost element at `point`, in the order the layers are drawn, the last drawn first: a label whose box
-	// (labelBounds) contains it (T-109), an instance whose box (instanceBounds) contains it, a wire passing within
+	// (labelBounds) contains it (T-109), an instance whose box (instanceReach, I-042) contains it, a wire passing within
 	// `tolerance`, else a graphic (T-109): an image or text inside its box, a filled rect, circle or closed polyline
 	// inside, any line within `tolerance` of its stroke (an unfilled rect is hit on its edge only, so a drawn frame
 	// does not cover the sheet). 0 when there is none.
@@ -173,7 +181,7 @@ namespace CircuitSimulator
 	// The elements `rect` selects; instances first, then wires, labels and graphics, each in sheet order.
 	// Window: instances whose box (instanceBounds) and pins, wires whose points, labels and graphics whose boxes lie wholly
 	// inside; a part's movable texts (instanceLabels) do not count.
-	// Crossing (T-170): in addition everything `rect` touches: an instance whose box, a pin or one of its movable texts
+	// Crossing (T-170): in addition everything `rect` touches: an instance whose reach (instanceReach), a pin or one of its movable texts
 	// (tag, fields, contact mirror, "/1.3") it touches; a wire with a segment that touches it (segmentTouchesRect); a
 	// label whose box or page-reference text ("/2.1") it touches; a graphic whose stroke it touches (a filled shape also
 	// inside; a text or an image its box). The rectangle is closed: touching an edge counts.

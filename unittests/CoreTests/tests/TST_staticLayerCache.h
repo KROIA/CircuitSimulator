@@ -9,7 +9,8 @@
 // and language switch; flow dots from stamps look like stroked ones. A scroll by whole device pixels shifts the image
 // and draws only the exposed strips (I-024), close to the direct paint; junction dots from stamps look like filled
 // ellipses (I-024). The glow of lit lamps copied from its image has exactly the pixels of the gradient drawn directly
-// (T-184, I-038).
+// (T-184, I-038). Grid dots written straight into the image and upright texts drawn from their kept layout (I-039)
+// have exactly the pixels of fillRect() and drawText(), at any zoom, origin, ratio and format, directly and cached.
 #pragma once
 
 #include "../../../apps/CircuitSimCli/BenchGenerators.h"
@@ -143,6 +144,8 @@ public:
 		ADD_TEST(TST_staticLayerCache::flowDotStamps);
 		ADD_TEST(TST_staticLayerCache::junctionDotStamps);
 		ADD_TEST(TST_staticLayerCache::glowStampsPixelIdentical);
+		ADD_TEST(TST_staticLayerCache::directGridPixelIdentical);
+		ADD_TEST(TST_staticLayerCache::textLayoutCachePixelIdentical);
 	}
 
 private:
@@ -705,6 +708,121 @@ private:
 			}
 		}
 
+	}
+
+	// Grid dots written into the image (I-039) against fillRect() for every dot: pixel for pixel equal on the documented
+	// ladder and the star-delta example, Dark and Light themes, the bench's wheel zooms and others with origins off the
+	// pixel grid (dots cut by the image's edge go through fillRect()), ratios 1, 1.25, 1.5 and 2, premultiplied and
+	// RGB32 images (the latter always filled), directly and through the cache.
+	TEST_FUNCTION(directGridPixelIdentical)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace StaticLayerCacheTestHelpers;
+
+		Project ladder;
+		Diagnostic error;
+		TEST_ASSERT(Bench::generateDocLadder(20, ladder, error));
+		Project starDelta;
+		TEST_ASSERT_M(loadProject(QStringLiteral(":/examples/stardelta-doc.csim"), starDelta, error), diagnosticLine(error).toStdString());
+		std::vector<View> views = { { QPointF(10, 8), 1.0 }, { QPointF(37.3, 21.7), 2.3 }, { QPointF(-3.71, -2.13), 0.41 },
+									{ QPointF(5.017, 3.993), 0.777 }, { QPointF(61.9, 40.05), 4.0 } };
+		for (int k = 0; k < 8; ++k)	// the bench's zoom wheel from its fit zoom
+			views.push_back({ QPointF(-1.37 + k * 3.1, -0.83 + k * 1.7), 0.494954 * std::pow(SheetView::kWheelFactor, k) });
+		int compared = 0;
+		for (const Project* project : { &ladder, &starDelta })
+		{
+			const Definition& root = *project->definition(project->root);
+			const Id sheet = root.sheets().front().id();
+			for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light })
+			{
+				SheetRenderer renderer(*project, root, sheet, Theme::get(kind));
+				renderer.setGridVisible(true);
+				for (const View& view : views)
+				{
+					renderer.setTextsVisible(view.zoom >= SheetView::kTextMinZoom);
+					for (const double ratio : { 1.0, 1.25, 1.5, 2.0 })
+						for (const QImage::Format format : { QImage::Format_ARGB32_Premultiplied, QImage::Format_RGB32 })
+							for (const bool cached : { false, true })
+							{
+								const QString where = QStringLiteral("theme %1, zoom %2, ratio %3, format %4, cached %5")
+														  .arg(int(kind)).arg(view.zoom).arg(ratio).arg(int(format)).arg(cached);
+								setDirectGridEnabled(false);
+								QImage filled = device(ratio, format);
+								StaticLayerCache fillCache;
+								draw(filled, renderer, view, cached ? &fillCache : nullptr);
+								setDirectGridEnabled(true);
+								QImage written = device(ratio, format);
+								StaticLayerCache writeCache;
+								draw(written, renderer, view, cached ? &writeCache : nullptr);
+								TEST_ASSERT_M(written == filled, (where + QStringLiteral(": ") + difference(written, filled).text()).toStdString());
+								++compared;
+							}
+				}
+			}
+		}
+		setDirectGridEnabled(true);
+		TEST_COMPARE(compared, 2 * 2 * 13 * 4 * 2 * 2);
+	}
+
+	// Texts drawn from their kept layout (I-039) against drawText() for every text: pixel for pixel equal on the
+	// documented ladder (title block, zone numbers, tags, contact mirrors, labels) and the star-delta example, in every
+	// theme, at zooms and origins off the pixel grid, ratios 1 and 1.5, directly and through the cache, a zoom drawn again
+	// after others (its layouts kept), and a paint clipped to a part of the view.
+	TEST_FUNCTION(textLayoutCachePixelIdentical)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace StaticLayerCacheTestHelpers;
+
+		Project ladder;
+		Diagnostic error;
+		TEST_ASSERT(Bench::generateDocLadder(20, ladder, error));
+		Project starDelta;
+		TEST_ASSERT_M(loadProject(QStringLiteral(":/examples/stardelta-doc.csim"), starDelta, error), diagnosticLine(error).toStdString());
+		const Running ladderRun = run(ladder, QStringLiteral("S3.switchManual"));
+		TEST_ASSERT(ladderRun.frame != nullptr);
+		const View views[] = { { QPointF(-4, -4), 0.494954 }, { QPointF(80.13, 85.37), 0.6 }, { QPointF(10, 8), 1.0 }, { QPointF(37.3, 21.7), 2.3 },
+							   { QPointF(5.017, 3.993), 0.777 }, { QPointF(-4, -4), 0.494954 } };
+		const QRect clip(101, 57, 233, 171);
+		int compared = 0;
+		for (const Project* project : { &ladder, &starDelta })
+		{
+			const Definition& root = *project->definition(project->root);
+			const Id sheet = root.sheets().front().id();
+			for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light, Theme::Kind::Print })
+			{
+				SheetRenderer renderer(*project, root, sheet, Theme::get(kind));
+				if (project == &ladder)
+				{
+					renderer.setFrame(ladderRun.frame.get());
+					renderer.setFlowVisible(true);
+				}
+				for (const View& view : views)
+				{
+					renderer.setGridVisible(view.zoom >= SheetView::kGridMinZoom);
+					renderer.setTextsVisible(view.zoom >= SheetView::kTextMinZoom);
+					for (const double ratio : { 1.0, 1.5 })
+						for (int way = 0; way < 3; ++way)	// direct, cached, clipped
+						{
+							const QString where = QStringLiteral("theme %1, zoom %2, ratio %3, way %4").arg(int(kind)).arg(view.zoom).arg(ratio).arg(way);
+							const QImage::Format format = way == 1 ? QImage::Format_RGB32 : QImage::Format_ARGB32_Premultiplied;
+							setTextLayoutCacheEnabled(false);
+							QImage drawn = device(ratio, format);
+							StaticLayerCache drawCache;
+							draw(drawn, renderer, view, way == 1 ? &drawCache : nullptr, way == 2 ? clip : QRect());
+							setTextLayoutCacheEnabled(true);
+							QImage laidOut = device(ratio, format);
+							StaticLayerCache layoutCache;
+							draw(laidOut, renderer, view, way == 1 ? &layoutCache : nullptr, way == 2 ? clip : QRect());
+							TEST_ASSERT_M(laidOut == drawn, (where + QStringLiteral(": ") + difference(laidOut, drawn).text()).toStdString());
+							++compared;
+						}
+				}
+			}
+		}
+		setTextLayoutCacheEnabled(true);
+		TEST_COMPARE(compared, 2 * 3 * 6 * 2 * 3);
 	}
 };
 

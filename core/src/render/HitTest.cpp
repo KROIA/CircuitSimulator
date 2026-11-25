@@ -7,6 +7,7 @@
 #include "Geometry.h"
 #include "SymbolPainter.h"
 #include <QPainterPathStroker>
+#include <QtMath>
 #include <algorithm>
 #include <cmath>
 
@@ -118,6 +119,167 @@ namespace CircuitSimulator
 				return stroke(shape, path, 0).intersects(rect);
 			}
 			}
+		}
+
+		bool turns(const SymbolShape& shape)
+		{
+			return std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Rotation; });
+		}
+
+		// The angles (degrees) the rotation rules of a shape can turn it to, the drawn 0 included (I-042): each state's
+		// angle; base + factor * signal over the range of the action the rule reads (an analog action's minimum to
+		// maximum, a boolean one 0 to 1). Transitions run between these angles. Nullopt when the angle is not bounded: a
+		// rate rule, or a proportional rule on a signal that is no action of the part.
+		std::optional<std::pair<double, double>> rotationRange(const SymbolShape& shape, const Definition& definition)
+		{
+			double low = 0.0;
+			double high = 0.0;
+			const auto add = [&](double angle)
+			{
+				low = std::min(low, angle);
+				high = std::max(high, angle);
+			};
+			for (const SymbolRule& rule : shape.rules)
+			{
+				if (rule.target != SymbolRule::Target::Rotation)
+					continue;
+				switch (rule.kind)
+				{
+				case SymbolRule::Kind::State:
+					for (const SymbolState& state : rule.states)
+						if (const double* angle = std::get_if<double>(&state.value))
+							add(*angle);
+					break;
+				case SymbolRule::Kind::Proportional:
+				{
+					const double* base = std::get_if<double>(&rule.base);
+					const double* factor = std::get_if<double>(&rule.factor);
+					const auto action = std::find_if(definition.actions.begin(), definition.actions.end(),
+													 [&rule](const ActionDecl& decl) { return decl.key == rule.signal; });
+					if (!base || !factor || action == definition.actions.end())
+						return std::nullopt;
+					const AnalogRange range = action->type == ActionType::Analog ? analogRange(*action) : AnalogRange();
+					add(*base + *factor * range.minimum);
+					add(*base + *factor * range.maximum);
+					break;
+				}
+				case SymbolRule::Kind::Rate:
+					return std::nullopt;
+				case SymbolRule::Kind::Unknown:
+					break;
+				}
+			}
+			return std::make_pair(low, high);
+		}
+
+		// Grows `box` by the arc `point` sweeps around `pivot` from `low` to `high` degrees (as QTransform::rotate()
+		// turns, y down), widened by `pad` on every side.
+		void addSweep(QRectF& box, const QPointF& point, double pad, const QPointF& pivot, double low, double high)
+		{
+			const QPointF arm = point - pivot;
+			const double radius = std::hypot(arm.x(), arm.y());
+			const double start = qRadiansToDegrees(std::atan2(arm.y(), arm.x())) + low;
+			const double end = high - low >= 360.0 ? start + 360.0 : start + (high - low);
+			std::vector<double> angles{ start, end };
+			for (double extreme = std::ceil(start / 90.0) * 90.0; extreme < end; extreme += 90.0)
+				angles.push_back(extreme);	// the arc passes an axis: its outermost point there
+			const double grow = std::max(pad, 1e-6);	// a QRectF without size unites as nothing
+			for (const double angle : angles)
+			{
+				const double radians = qDegreesToRadians(angle);
+				const QPointF at = pivot + radius * QPointF(std::cos(radians), std::sin(radians));
+				box |= QRectF(at - QPointF(grow, grow), QSizeF(2 * grow, 2 * grow));
+			}
+		}
+
+		QRectF rotationSweep(const SymbolShape& shape, const Definition& definition);
+
+		// The points a shape is drawn around, each with the distance its drawing keeps to it (I-042): a line's,
+		// polyline's or rect's corners with half the line width, a circle's or arc's centre with its radius (a circle's
+		// glow's reach while it may glow), a text's anchor with its box's diagonal (a text stays upright as it moves), an
+		// image's corners; a group's shapes, a turning group by the corners of its sweep.
+		void drawnPoints(const SymbolShape& shape, const Definition& definition, std::vector<std::pair<QPointF, double>>& points)
+		{
+			const double half = (shape.width > 0 ? shape.width : Painting::kLineWidth) / 2;
+			const auto corners = [&points](const QRectF& box, double pad)
+			{
+				if (box.isNull())
+					return;
+				for (const QPointF& corner : { box.topLeft(), box.topRight(), box.bottomLeft(), box.bottomRight() })
+					points.push_back({ corner, pad });
+			};
+			if (turns(shape))
+			{
+				corners(rotationSweep(shape, definition), 0.0);
+				return;
+			}
+			switch (shape.type)
+			{
+			case SymbolShape::Type::Group:
+				for (const SymbolShape& child : shape.shapes)
+					drawnPoints(child, definition, points);
+				break;
+			case SymbolShape::Type::Line:
+			case SymbolShape::Type::Polyline:
+				for (const QPointF& point : shape.points)
+					points.push_back({ point, half });
+				break;
+			case SymbolShape::Type::Rect:
+				if (shape.points.size() >= 2)
+					corners(QRectF(shape.points[0], shape.points[1]).normalized(), half);
+				break;
+			case SymbolShape::Type::Circle:
+			{
+				const bool glows = std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Glow; });
+				points.push_back({ shape.position, std::max(shape.radius + half, glows ? shape.radius * Painting::kGlowReach : 0.0) });
+				break;
+			}
+			case SymbolShape::Type::Text:
+			{
+				const QRectF box = shapeBounds(shape);
+				points.push_back({ shape.position, std::hypot(box.width(), box.height()) });
+				break;
+			}
+			case SymbolShape::Type::Arc:
+				points.push_back({ shape.position, shape.radius + half });	// inside its circle
+				break;
+			case SymbolShape::Type::Image:
+				corners(shapeBounds(shape), 0.0);
+				break;
+			case SymbolShape::Type::Unknown:
+				break;
+			}
+		}
+
+		// The box, in symbol coordinates, a shape covers while its rotation rules turn it (I-042): every point it is
+		// drawn around swept over rotationRange() around the pivot (a group's, else the symbol origin, as SymbolDrawer
+		// turns it). A shape without one: the sweeps of the turning groups inside; null when nothing inside turns.
+		QRectF rotationSweep(const SymbolShape& shape, const Definition& definition)
+		{
+			QRectF box;
+			if (!turns(shape))
+			{
+				for (const SymbolShape& child : shape.shapes)
+					box |= rotationSweep(child, definition);
+				return box;
+			}
+			const std::optional<std::pair<double, double>> range = rotationRange(shape, definition);
+			const double low = range ? range->first : 0.0;
+			const double high = range ? range->second : 360.0;
+			const QPointF pivot = shape.type == SymbolShape::Type::Group ? shape.pivot : QPointF();
+			std::vector<std::pair<QPointF, double>> points;
+			if (shape.type == SymbolShape::Type::Group)
+				for (const SymbolShape& child : shape.shapes)
+					drawnPoints(child, definition, points);
+			else
+			{
+				SymbolShape still = shape;
+				still.rules.clear();
+				drawnPoints(still, definition, points);
+			}
+			for (const auto& [point, pad] : points)
+				addSweep(box, point, pad, pivot, low, high);
+			return box;
 		}
 	}
 
@@ -256,6 +418,21 @@ namespace CircuitSimulator
 			.normalized();
 	}
 
+	QRectF instanceReach(const Project& project, const Instance& instance, const QString& standard)
+	{
+		const QRectF bounds = instanceBounds(project, instance, standard);
+		const Definition* definition = project.definition(instance.definition);
+		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+		if (!symbol)
+			return bounds;
+		QRectF swept;
+		for (const SymbolShape& shape : symbol->shapes)
+			swept |= rotationSweep(shape, *definition);
+		if (swept.isNull())
+			return bounds;
+		return bounds | QRectF(Geometry::toSheet(instance, swept.topLeft()), Geometry::toSheet(instance, swept.bottomRight())).normalized();
+	}
+
 	QRectF symbolDrawingBounds(const Symbol& symbol)
 	{
 		QRectF bounds;
@@ -338,7 +515,7 @@ namespace CircuitSimulator
 			if (Geometry::distance(point, it->position) <= Painting::labelReach(*it) && labelBounds(*it).contains(point))
 				return it->id();
 		for (auto it = s->instances().rbegin(); it != s->instances().rend(); ++it)
-			if (instanceBounds(project, *it, standard).contains(point))
+			if (instanceReach(project, *it, standard).contains(point))
 				return it->id();
 		for (auto it = s->wires().rbegin(); it != s->wires().rend(); ++it)
 			for (std::size_t i = 1; i < it->points.size(); ++i)
@@ -399,7 +576,7 @@ namespace CircuitSimulator
 		{
 			const QRectF box = instanceBounds(project, instance, standard);
 			bool inside = rect.contains(box);
-			bool touched = crossing && touches(box, rect);
+			bool touched = crossing && touches(instanceReach(project, instance, standard), rect);
 			if (const Definition* definition = project.definition(instance.definition))
 				for (const PinDecl& pin : pinsOf(project, *definition))
 				{

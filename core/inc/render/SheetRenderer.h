@@ -342,6 +342,15 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API void setGlowStampsEnabled(bool on);
 	// Test hook: how many glows were copied from their image since the start.
 	CIRCUIT_SIMULATOR_API std::size_t glowStampsDrawn();
+	// Grid dots on an ARGB32_Premultiplied image (the static-layer cache's) are written straight into its pixels with
+	// exactly the values the raster engine's antialiased fillRect() gives them, without its cost per dot (I-039); other
+	// devices, and dots at the image's edge, go through fillRect(). Test hook: off fills every dot (on by default).
+	CIRCUIT_SIMULATOR_API void setDirectGridEnabled(bool on);
+	// Upright texts on a raster device are laid out once per text, font and device kind and drawn from that layout,
+	// exactly as QPainter::drawText() draws them (I-039: a zoom no longer lays out every text again); print, PDF and SVG,
+	// texts over one line or wider than their box call drawText(). Test hook: off calls drawText() for every text (on by
+	// default).
+	CIRCUIT_SIMULATOR_API void setTextLayoutCacheEnabled(bool on);
 
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box, a

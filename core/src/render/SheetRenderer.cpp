@@ -26,6 +26,7 @@
 #include <QSvgGenerator>
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -377,6 +378,180 @@ namespace CircuitSimulator
 		constexpr std::size_t kColourSets = 32;
 		std::atomic<bool> flowDotStampsOn{ true };
 		std::atomic<bool> junctionDotStampsOn{ true };
+		std::atomic<bool> gridDirectOn{ true };
+
+		// Grid dots written straight into a raster image (I-039), with the pixels QPainter::fillRect(QRectF, QColor) gives
+		// an antialiased square under a scale (Qt 6 QRasterPaintEngine::fillRect -> QRasterizer::rasterizeLine: a coverage
+		// per column in 16.16 fixed point times the row's covered height; an opaque colour blended as Source,
+		// c + BYTE_MUL(dest, 255 - coverage) for spans up to 16 pixels), without the painter's cost per call (about 0.4 us
+		// a dot, 5000 dots on an A3 page). Used only where that is exactly what the raster engine does: an
+		// ARGB32_Premultiplied image of its own (not shared), no clipping, full opacity, SourceOver, antialiasing, an opaque
+		// colour, a device transform that only scales and moves. A dot not wholly inside the image, a pixel off its edge,
+		// or wider than 14 pixels is left to fillRect(). TST_staticLayerCache::directGridPixelIdentical compares both ways.
+		class GridWriter
+		{
+		public:
+			// Not active() when the painter does not qualify.
+			GridWriter(QPainter& painter, const QColor& colour)
+			{
+				QPaintDevice* device = painter.device();
+				const QPaintEngine* engine = painter.paintEngine();
+				if (!gridDirectOn.load(std::memory_order_relaxed) || !device || device->devType() != QInternal::Image || !engine
+					|| engine->type() != QPaintEngine::Raster || painter.hasClipping() || !engine->systemClip().isEmpty() || painter.opacity() != 1.0
+					|| painter.compositionMode() != QPainter::CompositionMode_SourceOver || !painter.testRenderHint(QPainter::Antialiasing)
+					|| colour.alpha() != 255 || painter.deviceTransform().type() > QTransform::TxScale)
+					return;
+				QImage* image = static_cast<QImage*>(device);
+				if (image->format() != QImage::Format_ARGB32_Premultiplied || !image->isDetached() || image->width() < 4 || image->height() < 4)
+					return;
+				m_image = image;
+				m_matrix = painter.deviceTransform();
+				m_colour = colour.rgba();
+				m_bits = image->bits();
+				m_stride = image->bytesPerLine();
+			}
+
+			bool active() const { return m_image != nullptr; }
+
+			// Draws the square `rect` (grid units); false when the caller must fill it with the painter.
+			bool fill(const QRectF& rect)
+			{
+				using Fixed = qint64;	// QScFixed on a 64-bit build: 16.16
+				constexpr Fixed kOne = 65536;
+				const auto toFixed = [](qreal x) -> Fixed
+				{
+					const qreal scaled = x * kOne;
+					if (scaled > qreal(INT_MAX) * kOne)
+						return Fixed(INT_MAX) * kOne;
+					if (scaled < qreal(INT_MIN) * kOne)
+						return Fixed(INT_MIN) * kOne;
+					return Fixed(scaled);
+				};
+				const auto same26Dot6 = [](qreal a, qreal b) { return int((b - a) * 64.) == 0; };
+
+				// QRasterPaintEngine::fillRect(const QRectF&, QSpanData*), antialiased, no shear.
+				const QRectF nr = rect.normalized();
+				if (nr.isEmpty())
+					return true;
+				const QPointF a = m_matrix.map((nr.topLeft() + nr.bottomLeft()) * 0.5f);
+				const QPointF b = m_matrix.map((nr.topRight() + nr.bottomRight()) * 0.5f);
+				qreal width = nr.height() / nr.width();
+				// QRasterizer::rasterizeLine(a, b, width): within the image no clipping changes the line.
+				if (a == b || !(width > 0.0))
+					return true;
+				const qreal half = qAbs(b.x() - a.x()) * width * 0.5;
+				if (std::min(a.x(), b.x()) < 1 || std::max(a.x(), b.x()) > m_image->width() - 1 || a.y() - half < 1 || a.y() + half > m_image->height() - 1
+					|| qAbs(b.x() - a.x()) > 14 || 2 * half > 14 || !same26Dot6(a.y(), b.y()))
+					return false;
+				QPointF pa = a;
+				QPointF pb = b;
+				{
+					const qreal x = (pa.x() + pb.x()) * 0.5f;
+					const qreal dx = qAbs(pb.x() - pa.x()) * 0.5f;
+					const qreal y = pa.y();
+					const qreal dy = width * dx;
+					pa = QPointF(x, y - dy);
+					pb = QPointF(x, y + dy);
+					width = 1 / width;
+				}
+				if (!same26Dot6(pa.x(), pb.x()))
+					return false;
+				if (pa.y() > pb.y())
+					std::swap(pa, pb);
+				const qreal dy = pb.y() - pa.y();
+				const qreal halfWidth = 0.5f * width * dy;
+				const qreal left = pa.x() - halfWidth;
+				const qreal right = pa.x() + halfWidth;
+				if (same26Dot6(left, right) || same26Dot6(pa.y(), pb.y()))
+					return true;
+				const int iLeft = int(left);
+				const int iRight = int(right);
+				const Fixed leftWidth = Fixed(iLeft + 1) * kOne - toFixed(left);
+				const Fixed rightWidth = toFixed(right) - Fixed(iRight) * kOne;
+				Fixed coverage[3];
+				int x[3];
+				int len[3];
+				int n = 1;
+				if (iLeft == iRight)
+				{
+					coverage[0] = leftWidth == kOne ? rightWidth * 255 : (rightWidth + leftWidth - kOne) * 255;
+					x[0] = iLeft;
+					len[0] = 1;
+				}
+				else
+				{
+					coverage[0] = leftWidth * 255;
+					x[0] = iLeft;
+					len[0] = 1;
+					if (leftWidth == kOne)
+						len[0] = iRight - iLeft;
+					else if (iRight - iLeft > 1)
+					{
+						coverage[1] = Fixed(255) * kOne;
+						x[1] = iLeft + 1;
+						len[1] = iRight - iLeft - 1;
+						++n;
+					}
+					if (rightWidth)
+					{
+						coverage[n] = rightWidth * 255;
+						x[n] = iRight;
+						len[n] = 1;
+						++n;
+					}
+				}
+				const Fixed top = Fixed(int(pa.y())) * kOne;
+				const Fixed bottom = Fixed(int(pb.y())) * kOne;
+				const Fixed yPa = toFixed(pa.y());
+				const Fixed yPb = toFixed(pb.y());
+				for (Fixed yFP = top; yFP <= bottom; yFP += kOne)
+				{
+					const Fixed rowHeight = std::min(yFP + kOne, yPb) - std::max(yFP, yPa);
+					quint32* row = reinterpret_cast<quint32*>(m_bits + qsizetype(yFP >> 16) * m_stride);
+					for (int i = 0; i < n; ++i)
+					{
+						const int cover = int((qint64(rowHeight) * qint64(coverage[i])) >> 16 >> 16);
+						if (cover <= 0 || len[i] <= 0)
+							continue;
+						blend(row + x[i], len[i], cover);
+					}
+				}
+				return true;
+			}
+
+		private:
+			// Qt's BYTE_MUL: each 8-bit channel of `x` times `a` / 255, rounded as the raster engine rounds.
+			static quint32 byteMul(quint32 x, quint32 a)
+			{
+				quint32 t = (x & 0xff00ff) * a;
+				t = (t + ((t >> 8) & 0xff00ff) + 0x800080) >> 8;
+				t &= 0xff00ff;
+				x = ((x >> 8) & 0xff00ff) * a;
+				x = (x + ((x >> 8) & 0xff00ff) + 0x800080);
+				x &= 0xff00ff00;
+				return x | t;
+			}
+
+			// blend_color_argb() for an opaque colour (Source): a span of `length` pixels at `coverage`.
+			void blend(quint32* target, int length, int coverage) const
+			{
+				if (coverage >= 255)
+				{
+					std::fill(target, target + length, m_colour);
+					return;
+				}
+				const quint32 c = byteMul(m_colour, quint32(coverage));
+				const quint32 inverse = quint32(255 - coverage);
+				for (int i = 0; i < length; ++i)
+					target[i] = c + byteMul(target[i], inverse);
+			}
+
+			QImage* m_image = nullptr;
+			QTransform m_matrix;
+			quint32 m_colour = 0;
+			uchar* m_bits = nullptr;
+			qsizetype m_stride = 0;
+		};
 
 		// A flow dot is a point of a round-capped pen, a junction dot a filled disc; `size` across (grid units).
 		enum class DotShape
@@ -1519,11 +1694,14 @@ namespace CircuitSimulator
 			painter.fillRect(visible, m_theme.bg);
 		if (gridShown)
 		{
+			GridWriter direct(painter, m_theme.grid);	// raster images: the same pixels without the cost per call (I-039)
 			for (int x = x0; x <= x1; ++x)
 				for (int y = y0; y <= y1; ++y)
 				{
 					const double size = x % 5 == 0 && y % 5 == 0 ? kGridDotMajor : kGridDot;
-					painter.fillRect(QRectF(x - size / 2, y - size / 2, size, size), m_theme.grid);
+					const QRectF dot(x - size / 2, y - size / 2, size, size);
+					if (!direct.active() || !direct.fill(dot))
+						painter.fillRect(dot, m_theme.grid);
 				}
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
@@ -1759,7 +1937,8 @@ namespace CircuitSimulator
 			const Definition* definition = m_project.definition(instance.definition);
 			const Symbol* symbol = definition ? symbolOf(*definition, m_standard) : nullptr;
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
-			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
+			// A turning group may reach past the box (I-042): the swept reach only for a part near the edge.
+			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)) && !margin.intersects(instanceReach(m_project, instance, m_standard).adjusted(-1, -1, 1, 1)))
 				continue;
 			Symbol delayed;
 			symbol = withDelayMark(symbol, definition, instance, delays, delayed);
@@ -2308,6 +2487,11 @@ namespace CircuitSimulator
 	void setJunctionDotStampsEnabled(bool on)
 	{
 		junctionDotStampsOn = on;
+	}
+
+	void setDirectGridEnabled(bool on)
+	{
+		gridDirectOn = on;
 	}
 
 	std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block, Id sheet)
