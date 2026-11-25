@@ -618,13 +618,41 @@ namespace CircuitSimulator
 			return anchorOf(v);
 		}
 
+		namespace
+		{
+			// A text is laid out in web-app pixels (20 per grid) and scaled to the grid; a size between whole pixels (the
+			// terminal designations' 0.72, T-189) in fifths of a pixel, so every other text keeps its layout.
+			struct TextLayout
+			{
+				int pixels;		// the font's pixel size
+				double unit;	// grid units per layout pixel
+			};
+
+			TextLayout textLayout(double size)
+			{
+				const double exact = size / kPixel;
+				const int whole = std::max(1, int(std::lround(exact)));
+				if (std::abs(exact - whole) < 1e-6)
+					return { whole, kPixel };
+				constexpr int kFine = 5;
+				return { std::max(1, int(std::lround(exact * kFine))), kPixel / kFine };
+			}
+		}
+
+		double fieldTextSize(const SymbolText& field)
+		{
+			if (field.size > 0)
+				return field.size;
+			return field.text.contains(QLatin1String("{tag}")) ? kTagSize : kLabelSize;
+		}
+
 		void drawUprightText(QPainter& painter, Fonts& fonts, const QTransform& base, const QPointF& at, const QString& text,
 							 TextAnchor anchor, double size, QFont::Weight weight, const QColor& colour, double angle)
 		{
 			if (text.isEmpty() || !colour.isValid())
 				return;
-			// Laid out in web-app pixels and scaled to the grid.
-			const int pixels = std::max(1, int(std::lround(size / kPixel)));
+			const TextLayout layout = textLayout(size);
+			const int pixels = layout.pixels;
 			const double width = 100.0 * pixels;
 			const double height = 4.0 * pixels;
 			const QPoint v = anchorVector(anchor);
@@ -637,7 +665,7 @@ namespace CircuitSimulator
 			painter.translate(at);
 			if (angle != 0.0)
 				painter.rotate(angle);
-			painter.scale(kPixel, kPixel);
+			painter.scale(layout.unit, layout.unit);
 			painter.setFont(fonts.get(pixels, weight));
 			painter.setPen(colour);
 			painter.drawText(box, flags, text);
@@ -680,14 +708,16 @@ namespace CircuitSimulator
 		{
 			// Measured in the pixels drawUprightText lays the text out in; kept per text, size and weight (labels are
 			// measured every frame).
-			const int pixels = std::max(1, int(std::lround(size / kPixel)));
+			const TextLayout layout = textLayout(size);
+			const int pixels = layout.pixels;
 			QSizeF extent;
 			if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
 			{
 				static std::mutex mutex;
 				static std::map<QString, QSizeF> measured;
 				constexpr std::size_t kMeasuredSize = 4096;
-				const QString key = QString::number(pixels) + QLatin1Char('/') + QString::number(int(weight)) + QLatin1Char('/') + text;
+				const QString key = QString::number(pixels) + (layout.unit < kPixel ? QLatin1String("f/") : QLatin1String("/"))
+					+ QString::number(int(weight)) + QLatin1Char('/') + text;
 				const std::lock_guard<std::mutex> lock(mutex);
 				const auto found = measured.find(key);
 				if (found != measured.end())
@@ -698,7 +728,7 @@ namespace CircuitSimulator
 					font.setPixelSize(pixels);
 					font.setWeight(weight);
 					const QFontMetricsF metrics(font);
-					extent = QSizeF(metrics.horizontalAdvance(text) * kPixel, metrics.height() * kPixel);
+					extent = QSizeF(metrics.horizontalAdvance(text) * layout.unit, metrics.height() * layout.unit);
 					if (measured.size() >= kMeasuredSize)
 						measured.clear();
 					measured.emplace(key, extent);
@@ -866,7 +896,7 @@ namespace CircuitSimulator
 			// The top of the title: below the names of top pins.
 			double titleTop(bool topPins)
 			{
-				return topPins ? kNameInset + kTerminalSize + 0.15 : kNameInset;
+				return topPins ? kNameInset + kPinNameSize + 0.15 : kNameInset;
 			}
 
 			bool isSvg(const Resource& resource)
@@ -909,7 +939,7 @@ namespace CircuitSimulator
 				{
 					if (pin.name.isEmpty())
 						continue;
-					const double name = uprightTextBox(QPointF(), pin.name, TextAnchor::Center, kTerminalSize, QFont::Normal).height();
+					const double name = uprightTextBox(QPointF(), pin.name, TextAnchor::Center, kPinNameSize, QFont::Normal).height();
 					const double y = pin.position.y();
 					if (pin.position.x() < 0 || pin.position.x() > w)
 						blocked.push_back({ y - name / 2 - half, y + name / 2 + half });
@@ -991,7 +1021,7 @@ namespace CircuitSimulator
 				lead.type = SymbolShape::Type::Line;
 				lead.points = { at, edge };
 				symbol.shapes.push_back(lead);
-				symbol.shapes.push_back(textShape(pin.name, name, anchor, kTerminalSize, false));
+				symbol.shapes.push_back(textShape(pin.name, name, anchor, kPinNameSize, false));
 			}
 
 			QString title = localized(block.appearance.title, language);
@@ -1050,7 +1080,7 @@ namespace CircuitSimulator
 					continue;
 				}
 				symbol.shapes.push_back(lead);
-				symbol.shapes.push_back(textShape(pin.name, QPointF(at.x() / 2, at.y() - kNameLift), TextAnchor::Bottom, kTerminalSize, false));
+				symbol.shapes.push_back(textShape(pin.name, QPointF(at.x() / 2, at.y() - kNameLift), TextAnchor::Bottom, kPinNameSize, false));
 			}
 
 			SymbolText tag;

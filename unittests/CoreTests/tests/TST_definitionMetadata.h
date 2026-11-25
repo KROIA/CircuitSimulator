@@ -150,7 +150,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(90));	// 49 parts, 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 setting-range variants (I-040)
+		TEST_COMPARE(library.definitions().size(), std::size_t(91));	// 50 parts (Motor 1~: T-189), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 setting-range variants (I-040)
 		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
 		const std::map<QString, std::vector<const char*>> categories = {
 			{ "sources", { "grid3", "grid1", "supply", "earth", "psu" } },	// psu: T-179
@@ -159,7 +159,7 @@ private:
 								   "sw_no_2", "sw_no_3", "sw_no_4", "sw_nc_2", "sw_nc_3", "sw_nc_4", "ps_no", "ps_nc", "ps_no_2", "ps_no_3",
 								   "ps_no_4", "ps_nc_2", "ps_nc_3", "ps_nc_4", "selector" } },
 			{ "contactorsTimers", { "coil", "no", "nc", "main3", "ton", "tof" } },
-			{ "loads", { "lamp", "motor", "motor3", "motor3yd", "horn" } },
+			{ "loads", { "lamp", "motor", "motor1", "motor3", "motor3yd", "horn" } },	// motor1: T-189
 			{ "terminals", { "terminal", "socket" } },
 			{ "protection", { "mcb1", "mcb1n", "mcb3", "mps3", "fuse1", "fuse3", "rcd2", "rcd4", "olr3", "mps3_0.11_0.16", "mps3_0.14_0.2",
 							  "mps3_0.18_0.25", "mps3_0.22_0.32", "mps3_0.28_0.4", "mps3_0.35_0.5", "mps3_0.45_0.63", "mps3_0.55_0.8", "mps3_0.7_1",
@@ -205,7 +205,7 @@ private:
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
 			}
 		}
-		TEST_COMPARE(parts, std::size_t(90));
+		TEST_COMPARE(parts, std::size_t(91));
 		// The category names of T-161 (D-058).
 		TEST_COMPARE(localized(library.definition(stableId("pb_no"))->categoryName, "en"), QString("Switches and pushbuttons"));
 		TEST_COMPARE(localized(library.definition(stableId("coil"))->categoryName, "de"), QString("Schütze und Relais"));
@@ -268,7 +268,8 @@ private:
 
 	// The examples embed copies of library parts (they were synced with file.updateDefinitions): each copy equals the library's,
 	// except a part the library has at a newer revision since (motor3yd with rated data, T-165; the sources and the motor
-	// made tunable, T-180; cos phi and the source frequency, T-175), which file.updateDefinitions replaces.
+	// made tunable, T-180; cos phi and the source frequency, T-175; the symbols to SN EN 60617, T-189), which
+	// file.updateDefinitions replaces.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
@@ -294,7 +295,10 @@ private:
 				if (library.definition(id) && library.definition(id)->revision > definition.revision)
 					newer << id.toString(QUuid::WithoutBraces);
 			}
-			TEST_COMPARE(newer.size(), qsizetype(path == kStarDeltaPath ? 3 : 2));	// latch: the supply (T-180) and the motor DC / 1~ (cos phi, T-175)
+			// latch: the supply (T-180), the motor DC (T-175, T-189), the coil, both pushbuttons and the on-delay timer (T-189);
+			// star-delta: the supply, the mains (T-175), motor3yd (T-180, T-189), the coil, both pushbuttons, the main contacts
+			// and the on-delay timer (T-189).
+			TEST_COMPARE(newer.size(), qsizetype(path == kStarDeltaPath ? 8 : 6));
 			TEST_ASSERT(parts > 0);
 
 			CommandContext context;

@@ -44,7 +44,7 @@ namespace CircuitSimulator
 		constexpr double kJunctionRadius = 4 * kPixel;
 		constexpr double kGridDot = 1.6 * kPixel;
 		constexpr double kGridDotMajor = 3 * kPixel;
-		constexpr double kTerminalAlong = 11 * kPixel;	// terminal designation: along the lead from the pin
+		constexpr double kTerminalAlong = 10 * kPixel;	// terminal designation: along the lead from the pin (0.72 high, T-189)
 		constexpr double kTerminalAside = 6 * kPixel;	// and beside it
 		constexpr double kSelectedWire = 4 * kPixel;	// selected wire width
 		constexpr int kBackdropAlpha = 0x2a;			// selection backdrop, as the web app's colour + '2a'
@@ -1085,17 +1085,17 @@ namespace CircuitSimulator
 			if (m_textsVisible && m_block.device(instance.device()))
 			{
 				if (const QString& designation = designationOf(instance.id()); !designation.isEmpty())
-					tags.push_back({ textKey(instance.id(), kTagText), tagAt, designation, TextAnchor::Left, kLabelSize, QFont::DemiBold, m_theme.label });
+					tags.push_back({ textKey(instance.id(), kTagText), tagAt, designation, TextAnchor::Left, kTagSize, QFont::DemiBold, m_theme.label });
 			}
 			else if (m_textsVisible && isUnboundFollower(m_project, instance))
-				unbound.push_back({ textKey(instance.id(), kUnboundText), tagAt, unboundText(), TextAnchor::Left, kLabelSize, QFont::DemiBold, m_theme.warn });
+				unbound.push_back({ textKey(instance.id(), kUnboundText), tagAt, unboundText(), TextAnchor::Left, kTagSize, QFont::DemiBold, m_theme.warn });
 			if (m_textsVisible && (!definition || definition->kind() == Definition::Kind::Unknown))
 				unknown.push_back({ textKey(instance.id(), kUnknownText), box.center(), QStringLiteral("?"), TextAnchor::Center, kLabelSize, QFont::DemiBold,
 									m_theme.warn });
 			if (m_benchSymbols && definition)
 				if (const std::vector<PinDecl> pins = pinsOf(m_project, *definition); !pins.empty())
 					pinNames.push_back({ textKey(instance.id(), kPinNameText), QPointF(box.left() - kTagGap, box.top()), pins.front().name, TextAnchor::Right,
-										 kTerminalSize, QFont::Normal, m_theme.label });
+										 kPinNameSize, QFont::Normal, m_theme.label });
 		}
 		for (std::vector<LayerText>* part : { &tags, &unbound, &unknown, &pinNames })
 			std::move(part->begin(), part->end(), std::back_inserter(out));
@@ -1128,7 +1128,7 @@ namespace CircuitSimulator
 								markUnbound ? unboundText()
 											: instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath, &designation).trimmed(),
 								orientAnchor(field.anchor, turns, instance.mirrored),
-								field.size > 0 ? field.size : kLabelSize,
+								fieldTextSize(field),
 								QFont::DemiBold,
 								markUnbound ? m_theme.warn : m_theme.label };
 				text.live = !markUnbound && liveTemplate(m_project, m_block, instance, part.definition, field.text);
@@ -1137,7 +1137,7 @@ namespace CircuitSimulator
 			if (!tagShown && (!designation.isEmpty() || unboundContact) && !labelHidden(instance, QStringLiteral("tag")))
 				out.push_back({ textKey(instance.id(), kSymbolTagText),
 								Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0) + labelOffset(instance, QStringLiteral("tag"))),
-								unboundContact ? unboundText() : designation, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
+								unboundContact ? unboundText() : designation, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kTagSize,
 								QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label });
 
 			// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,

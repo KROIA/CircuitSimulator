@@ -23,8 +23,11 @@ namespace CircuitSimulator
 		constexpr double kPixel = 1.0 / 20.0;
 		constexpr double kLineWidth = 2 * kPixel;
 		constexpr double kShapeTextSize = 10 * kPixel;	// text shapes with size 0
-		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0, tags
-		constexpr double kTerminalSize = 9 * kPixel;	// terminal designations
+		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0 other than the tag
+		// Print sizes at 2.5 mm per grid (D-061 G2, T-189): device tags 2.5 mm, terminal designations 1.8 mm.
+		constexpr double kTagSize = 1.0;				// the device tag ({tag} field with size 0, a stand-in's tag)
+		constexpr double kTerminalSize = 0.72;			// terminal designations (between whole pixels: laid out finer)
+		constexpr double kPinNameSize = 9 * kPixel;		// pin names of a block's drawn appearance and of a stand-in
 		constexpr double kTagGap = 6 * kPixel;			// a stand-in's tag, or a symbol's without a {tag} field, from the box
 
 		// The label of a contact without a device (web app drawComp()), drawn where the tag goes.
@@ -141,6 +144,8 @@ namespace CircuitSimulator
 		// The box drawUprightText() fills with `text` (grid units): its width from the schematic font's metrics (an
 		// estimate of 0.6 `size` per character without a QGuiApplication), turned by `angle` around `at`.
 		QRectF uprightTextBox(const QPointF& at, const QString& text, TextAnchor anchor, double size, QFont::Weight weight, double angle = 0.0);
+		// The size a symbol's text field is drawn at: its own, else the tag's for a {tag} field, else kLabelSize.
+		double fieldTextSize(const SymbolText& field);
 		// The angle a text shape with `angle` is drawn at on an unturned, unmirrored part: never upside down
 		// (-90 < result <= 90).
 		double uprightAngle(double angle);

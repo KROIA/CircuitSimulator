@@ -160,6 +160,13 @@
                         "de": "Kennbuchstabe Q statt K (IEC 81346-2: Schütz). Vorhandene Kennzeichen bleiben.",
                         "en": "Tag letter Q instead of K (IEC 81346-2: contactor). Existing tags stay."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Bemessungsspannung steht unter dem Kennzeichen neben der Spule; das Spulenrechteck bleibt leer (SN EN 60617).",
+                        "en": "The rated voltage is written under the tag beside the coil; the coil outline stays empty (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -348,7 +355,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -393,9 +400,9 @@
                     ],
                     "texts": [
                         {
-                            "at": "0,0",
+                            "anchor": "left",
+                            "at": "1.4,1",
                             "key": "volt",
-                            "size": 0.45,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -954,6 +961,15 @@
                 "de": "Quellen",
                 "en": "Sources"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Schutzerde: das Erdungszeichen im Kreis (SN EN 60617).",
+                        "en": "Protective earth: the earth symbol in a circle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Anschlusspunkt Schutzleiter (PE).",
                 "en": "Protective earth (PE) connection point."
@@ -977,12 +993,13 @@
                     "y": -2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
-                        "height": 2.9,
-                        "width": 1.8,
-                        "x": -0.9,
+                        "height": 3.4,
+                        "width": 2.2,
+                        "x": -1.1,
                         "y": -2.2
                     },
                     "shapes": [
@@ -1001,6 +1018,11 @@
                         {
                             "points": "-0.2,0.4 0.2,0.4",
                             "type": "line"
+                        },
+                        {
+                            "center": "0,0.1",
+                            "radius": 0.9,
+                            "type": "circle"
                         }
                     ],
                     "texts": [
@@ -2363,6 +2385,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -2407,7 +2436,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2494,8 +2523,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         }
                     ],
                     "texts": [
@@ -4136,6 +4165,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
+                        "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Positionsschalter mit Öffner; offen, solange er betätigt wird.",
                 "en": "Position switch with a normally closed contact; open while actuated."
@@ -4178,12 +4216,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 2.9,
-                        "x": -1.7,
+                        "width": 3.1,
+                        "x": -1.9,
                         "y": -2.2
                     },
                     "shapes": [
@@ -4264,10 +4303,10 @@
                             "type": "group"
                         },
                         {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
-                            "type": "polyline"
+                            "center": "-1.45,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
                         }
                     ],
                     "texts": [
@@ -4725,6 +4764,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
+                        "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Positionsschalter mit Schliesser; geschlossen, solange er betätigt wird. 2 Kontakte, die gemeinsam schalten.",
                 "en": "Position switch with a normally open contact; closed while actuated. 2 contacts that switch together."
@@ -4781,12 +4829,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 4.9,
-                        "x": -1.7,
+                        "width": 5.1,
+                        "x": -1.9,
                         "y": -2.2
                     },
                     "shapes": [
@@ -4859,10 +4908,10 @@
                             "type": "group"
                         },
                         {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
-                            "type": "polyline"
+                            "center": "-1.45,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -5485,6 +5534,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Taster mit Schliesser; geschlossen, solange er gedrückt wird. 4 Kontakte, die gemeinsam schalten.",
                 "en": "Pushbutton with a normally open contact; closed while pressed. 4 contacts that switch together."
@@ -5569,6 +5627,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -5647,8 +5706,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -6393,6 +6452,15 @@
                 "de": "Transformatoren",
                 "en": "Transformers"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Wicklungen als Halbkreise mit dem Kern dazwischen (SN EN 60617); die Spannungen stehen neben dem Symbol unter dem Kennzeichen.",
+                        "en": "Windings drawn as semicircles with the core between them (SN EN 60617); the voltages are written beside the symbol under the tag."
+                    }
+                }
+            ],
             "description": {
                 "de": "Einphasentransformator, z. B. 230 V auf 24 V für einen Steuerstromkreis.",
                 "en": "Single-phase transformer, e.g. 230 V to 24 V for a control circuit."
@@ -6463,6 +6531,7 @@
                     "y": 3
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -6473,63 +6542,317 @@
                     },
                     "shapes": [
                         {
-                            "points": "-1,-3 -1,-1.7",
+                            "points": "-1,-3 -1,-0.6",
                             "type": "line"
                         },
                         {
-                            "points": "-1,3 -1,1.7",
+                            "points": "-1,3 -1,0.6",
                             "type": "line"
                         },
                         {
-                            "points": "1,-3 1,-1.7",
+                            "points": "1,-3 1,-0.6",
                             "type": "line"
                         },
                         {
-                            "points": "1,3 1,1.7",
+                            "points": "1,3 1,0.6",
                             "type": "line"
                         },
                         {
-                            "fill": "fill",
-                            "points": "-1.5,-1.7 1.5,-0.5",
-                            "type": "rect"
+                            "center": "-0.75,-0.6",
+                            "radius": 0.25,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
                         },
                         {
-                            "fill": "fill",
-                            "points": "-1.5,0.5 1.5,1.7",
-                            "type": "rect"
+                            "center": "-0.25,-0.6",
+                            "radius": 0.25,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
                         },
                         {
-                            "points": "-1.5,-0.2 1.5,-0.2",
+                            "center": "0.25,-0.6",
+                            "radius": 0.25,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0.75,-0.6",
+                            "radius": 0.25,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "-0.75,0.6",
+                            "radius": 0.25,
+                            "start": 180,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "-0.25,0.6",
+                            "radius": 0.25,
+                            "start": 180,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0.25,0.6",
+                            "radius": 0.25,
+                            "start": 180,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0.75,0.6",
+                            "radius": 0.25,
+                            "start": 180,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "points": "-1.2,-0.2 1.2,-0.2",
                             "type": "line"
                         },
                         {
-                            "points": "-1.5,0.2 1.5,0.2",
+                            "points": "-1.2,0.2 1.2,0.2",
                             "type": "line"
                         }
                     ],
                     "texts": [
                         {
-                            "at": "0,-1.1",
-                            "key": "primary",
-                            "size": 0.5,
-                            "text": "{primaryVoltage} V"
-                        },
-                        {
-                            "at": "0,1.1",
-                            "key": "secondary",
-                            "size": 0.5,
-                            "text": "{secondaryVoltage} V"
+                            "anchor": "left",
+                            "at": "2,0",
+                            "key": "tag",
+                            "text": "{tag}"
                         },
                         {
                             "anchor": "left",
-                            "at": "2,0",
+                            "at": "2,1",
+                            "key": "primary",
+                            "text": "{primaryVoltage} V"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "2,1.75",
+                            "key": "secondary",
+                            "text": "{secondaryVoltage} V"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "T"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Load",
+            "category": "loads",
+            "categoryName": {
+                "de": "Verbraucher",
+                "en": "Loads"
+            },
+            "description": {
+                "de": "Einphasen-Wechselstrommotor, Anschlüsse U1-U2.",
+                "en": "Single-phase AC motor, terminals U1-U2."
+            },
+            "drives": "",
+            "id": "5e34bc56-aaab-51e5-96a7-64a02f4781be",
+            "kind": "part",
+            "name": {
+                "de": "Motor 1~",
+                "en": "Motor 1~"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 48
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 110
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 230
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 400
+                        }
+                    ],
+                    "default": 230,
+                    "exposure": "editable",
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 60,
+                    "exposure": "readOnly",
+                    "key": "power",
+                    "label": {
+                        "de": "Leistung",
+                        "en": "Power"
+                    },
+                    "min": 0.1,
+                    "unit": "W"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.8,
+                    "exposure": "editable",
+                    "key": "cosPhi",
+                    "label": {
+                        "de": "Leistungsfaktor cos φ (an Wechselspannung)",
+                        "en": "Power factor cos φ (on AC)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "U1",
+                    "id": 1,
+                    "name": "U1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "U2",
+                    "id": 2,
+                    "name": "U2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.4,
+                        "x": -1.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,-0.2",
+                            "bold": true,
+                            "size": 0.75,
+                            "text": "M",
+                            "type": "text"
+                        },
+                        {
+                            "at": "0,0.45",
+                            "size": 0.5,
+                            "text": "1~",
+                            "type": "text"
+                        },
+                        {
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "factor": 380,
+                                    "kind": "rate",
+                                    "signal": "on",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "center": "0,0",
+                                    "radius": 1.3,
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "ink",
+                                                    "when": {
+                                                        "signal": "on"
+                                                    }
+                                                }
+                                            ],
+                                            "target": "stroke"
+                                        }
+                                    ],
+                                    "start": 0,
+                                    "stroke": "",
+                                    "sweep": 68.75,
+                                    "type": "arc"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
                     ]
                 }
             },
-            "tagLetter": "T"
+            "tagLetter": "M"
         },
         {
             "actions": [
@@ -6566,6 +6889,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
+                        "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Positionsschalter mit Öffner; offen, solange er betätigt wird. 4 Kontakte, die gemeinsam schalten.",
                 "en": "Position switch with a normally closed contact; open while actuated. 4 contacts that switch together."
@@ -6650,12 +6982,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 8.9,
-                        "x": -1.7,
+                        "width": 9.1,
+                        "x": -1.9,
                         "y": -2.2
                     },
                     "shapes": [
@@ -6736,10 +7069,10 @@
                             "type": "group"
                         },
                         {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
-                            "type": "polyline"
+                            "center": "-1.45,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -7594,6 +7927,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Taster mit Öffner; offen, solange er gedrückt wird. 2 Kontakte, die gemeinsam schalten.",
                 "en": "Pushbutton with a normally closed contact; open while pressed. 2 contacts that switch together."
@@ -7650,6 +7992,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -7736,8 +8079,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -7815,6 +8158,15 @@
                 "de": "Transformatoren",
                 "en": "Transformers"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Als zwei überlappende Wicklungskreise mit der Schaltgruppe Y / yn (SN EN 60617); die Spannungen stehen neben dem Symbol unter dem Kennzeichen.",
+                        "en": "Drawn as two overlapping winding circles with the vector group Y / yn (SN EN 60617); the voltages are written beside the symbol under the tag."
+                    }
+                }
+            ],
             "description": {
                 "de": "Drehstromtransformator in Schaltung Yyn mit Sternpunkt 2N auf der Sekundärseite.",
                 "en": "Three-phase transformer in Yyn connection with secondary neutral 2N."
@@ -7906,6 +8258,7 @@
                     "y": 3
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -7916,70 +8269,75 @@
                     },
                     "shapes": [
                         {
-                            "points": "-2,-3 -2,-1.7",
+                            "points": "-2,-3 -2,-2 -0.7,-1.775",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "0,-3 0,-2",
                             "type": "line"
                         },
                         {
-                            "points": "0,-3 0,-1.7",
-                            "type": "line"
+                            "points": "2,-3 2,-2 0.7,-1.775",
+                            "type": "polyline"
                         },
                         {
-                            "points": "2,-3 2,-1.7",
-                            "type": "line"
+                            "points": "-3,3 -3,2 -0.9,1.594",
+                            "type": "polyline"
                         },
                         {
-                            "points": "-3,3 -3,1.7",
-                            "type": "line"
+                            "points": "-1,3 -1,2 -0.3,1.962",
+                            "type": "polyline"
                         },
                         {
-                            "points": "-1,3 -1,1.7",
-                            "type": "line"
+                            "points": "1,3 1,2 0.3,1.962",
+                            "type": "polyline"
                         },
                         {
-                            "points": "1,3 1,1.7",
-                            "type": "line"
+                            "points": "3,3 3,2 0.9,1.594",
+                            "type": "polyline"
                         },
                         {
-                            "points": "3,3 3,1.7",
-                            "type": "line"
-                        },
-                        {
+                            "center": "0,-0.8",
                             "fill": "fill",
-                            "points": "-3.5,-1.7 3.5,-0.5",
-                            "type": "rect"
+                            "radius": 1.2,
+                            "type": "circle"
                         },
                         {
-                            "fill": "fill",
-                            "points": "-3.5,0.5 3.5,1.7",
-                            "type": "rect"
+                            "center": "0,0.8",
+                            "radius": 1.2,
+                            "type": "circle"
                         },
                         {
-                            "points": "-3.5,-0.2 3.5,-0.2",
-                            "type": "line"
+                            "at": "0,-1.15",
+                            "size": 0.6,
+                            "text": "Y",
+                            "type": "text"
                         },
                         {
-                            "points": "-3.5,0.2 3.5,0.2",
-                            "type": "line"
+                            "at": "0,1.15",
+                            "size": 0.6,
+                            "text": "yn",
+                            "type": "text"
                         }
                     ],
                     "texts": [
-                        {
-                            "at": "0,-1.1",
-                            "key": "primary",
-                            "size": 0.5,
-                            "text": "{primaryVoltage} V Y"
-                        },
-                        {
-                            "at": "0,1.1",
-                            "key": "secondary",
-                            "size": 0.5,
-                            "text": "{secondaryVoltage} V yn"
-                        },
                         {
                             "anchor": "left",
                             "at": "4,0",
                             "key": "tag",
                             "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "4,1",
+                            "key": "primary",
+                            "text": "{primaryVoltage} V Y"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "4,1.75",
+                            "key": "secondary",
+                            "text": "{secondaryVoltage} V yn"
                         }
                     ]
                 }
@@ -9053,6 +9411,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
+                        "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Positionsschalter mit Schliesser; geschlossen, solange er betätigt wird.",
                 "en": "Position switch with a normally open contact; closed while actuated."
@@ -9095,12 +9462,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 2.9,
-                        "x": -1.7,
+                        "width": 3.1,
+                        "x": -1.9,
                         "y": -2.2
                     },
                     "shapes": [
@@ -9173,10 +9541,10 @@
                             "type": "group"
                         },
                         {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
-                            "type": "polyline"
+                            "center": "-1.45,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
                         }
                     ],
                     "texts": [
@@ -9747,6 +10115,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
+                        "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Positionsschalter mit Schliesser; geschlossen, solange er betätigt wird. 3 Kontakte, die gemeinsam schalten.",
                 "en": "Position switch with a normally open contact; closed while actuated. 3 contacts that switch together."
@@ -9817,12 +10194,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 6.9,
-                        "x": -1.7,
+                        "width": 7.1,
+                        "x": -1.9,
                         "y": -2.2
                     },
                     "shapes": [
@@ -9895,10 +10273,10 @@
                             "type": "group"
                         },
                         {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
-                            "type": "polyline"
+                            "center": "-1.45,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -10180,6 +10558,15 @@
                 "de": "Schütze und Relais",
                 "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Abfallverzögerte Spule: gefülltes Seitenkästchen (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
+                        "en": "Slow-releasing coil: filled side box (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
+                    }
+                }
+            ],
             "description": {
                 "de": "Zeitrelais, das seine Kontakte zurückschaltet, wenn es die Verzögerungszeit lang ausgeschaltet ist.",
                 "en": "Timing relay that releases its contacts once it has been de-energised for the delay."
@@ -10366,6 +10753,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -10446,13 +10834,18 @@
                         {
                             "points": "-0.8,-0.5 -0.4,-0.5 -0.4,0.5 -0.8,0.5",
                             "type": "polyline"
+                        },
+                        {
+                            "fill": "ink",
+                            "points": "-0.8,-0.5 -0.4,0.5",
+                            "type": "rect"
                         }
                     ],
                     "texts": [
                         {
-                            "at": "0.2,0",
+                            "anchor": "left",
+                            "at": "1.4,1.75",
                             "key": "volt",
-                            "size": 0.4,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -10463,7 +10856,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.4,0.75",
+                            "at": "1.4,1",
                             "key": "preset",
                             "text": "{preset} s"
                         }
@@ -12720,6 +13113,13 @@
                         "de": "cos φ wird verwendet: der Strom eilt der Spannung um φ nach (sein Betrag bleibt der Bemessungsstrom).",
                         "en": "cos φ is used: the current lags the voltage by φ (its magnitude stays the rated current)."
                     }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Die äusseren Anschlussleitungen beginnen gerade an den Klemmen, damit die Anschlussbezeichnungen daneben frei bleiben.",
+                        "en": "The corner leads start straight from the terminals, so the terminal designations beside them stay clear."
+                    }
                 }
             ],
             "description": {
@@ -12868,7 +13268,7 @@
                     "y": 0
                 }
             ],
-            "revision": 5,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -12879,28 +13279,28 @@
                     },
                     "shapes": [
                         {
-                            "points": "-2,-2 -0.85,-0.85",
-                            "type": "line"
+                            "points": "-2,-2 -2,-1.1 -1.04,-0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "0,-2 0,-1.2",
                             "type": "line"
                         },
                         {
-                            "points": "2,-2 0.85,-0.85",
-                            "type": "line"
+                            "points": "2,-2 2,-1.1 1.04,-0.6",
+                            "type": "polyline"
                         },
                         {
-                            "points": "-2,2 -0.85,0.85",
-                            "type": "line"
+                            "points": "-2,2 -2,1.1 -1.04,0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "0,2 0,1.2",
                             "type": "line"
                         },
                         {
-                            "points": "2,2 0.85,0.85",
-                            "type": "line"
+                            "points": "2,2 2,1.1 1.04,0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "3,0 1.2,0",
@@ -13647,6 +14047,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Taster mit Schliesser; geschlossen, solange er gedrückt wird. 2 Kontakte, die gemeinsam schalten.",
                 "en": "Pushbutton with a normally open contact; closed while pressed. 2 contacts that switch together."
@@ -13703,6 +14112,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -13781,8 +14191,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -13869,6 +14279,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
+                        "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Positionsschalter mit Schliesser; geschlossen, solange er betätigt wird. 4 Kontakte, die gemeinsam schalten.",
                 "en": "Position switch with a normally open contact; closed while actuated. 4 contacts that switch together."
@@ -13953,12 +14372,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 8.9,
-                        "x": -1.7,
+                        "width": 9.1,
+                        "x": -1.9,
                         "y": -2.2
                     },
                     "shapes": [
@@ -14031,10 +14451,10 @@
                             "type": "group"
                         },
                         {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
-                            "type": "polyline"
+                            "center": "-1.45,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -14167,6 +14587,15 @@
                 "de": "Verbraucher",
                 "en": "Loads"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Als IEC-Akustikmelder (Halbkreis an den Anschlüssen) statt als Lautsprecher (SN EN 60617).",
+                        "en": "Drawn as the IEC acoustic signal device (half circle on the leads) instead of a loudspeaker (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Hupe oder Summer; tönt bei ihrer Bemessungsspannung.",
                 "en": "Horn or buzzer; sounds at its rated voltage."
@@ -14253,6 +14682,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -14263,31 +14693,32 @@
                     },
                     "shapes": [
                         {
-                            "points": "0,-2 0,-0.6",
+                            "points": "0,-2 0,-0.7",
                             "type": "line"
                         },
                         {
-                            "points": "0,2 0,0.6",
+                            "points": "0,2 0,0.7",
                             "type": "line"
                         },
                         {
+                            "center": "0,0",
                             "fill": "fill",
-                            "points": "-0.35,-0.6 0.35,0.6",
-                            "type": "rect"
+                            "radius": 0.7,
+                            "start": -90,
+                            "sweep": 180,
+                            "type": "arc"
                         },
                         {
-                            "closed": true,
-                            "fill": "fill",
-                            "points": "0.35,-0.3 0.9,-0.75 0.9,0.75 0.35,0.3",
-                            "type": "polyline"
+                            "points": "0,-0.7 0,0.7",
+                            "type": "line"
                         },
                         {
-                            "center": "0.9,0",
+                            "center": "0,0",
                             "dash": [
                                 0.2,
                                 0.12
                             ],
-                            "radius": 0.6,
+                            "radius": 1.1,
                             "rules": [
                                 {
                                     "kind": "state",
@@ -14314,12 +14745,12 @@
                             "type": "arc"
                         },
                         {
-                            "center": "0.9,0",
+                            "center": "0,0",
                             "dash": [
                                 0.2,
                                 0.12
                             ],
-                            "radius": 1,
+                            "radius": 1.5,
                             "rules": [
                                 {
                                     "kind": "state",
@@ -15216,6 +15647,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Summenstromwandler ist schmaler und höher gezeichnet, damit die grösseren Anschlussbezeichnungen darunter frei bleiben.",
+                        "en": "The toroid is drawn narrower and higher, so the larger terminal designations below it stay clear."
+                    }
+                }
+            ],
             "description": {
                 "de": "Fehlerstromschutzschalter (FI) mit 1-2, 3-4 und 5-6 für L1, L2 und L3 und N-N' für N. Ein Klick schaltet ihn ein oder aus. Er löst aus, wenn der Fehlerstrom (die Summe der Ströme durch seine Pole) 20 ms lang IΔn (30 mA) oder mehr beträgt. Gegen Überlast und Kurzschluss schützt er nicht. Die Aktion Prüftaste (eine Taste zuweisen) zieht über einen inneren Widerstand das Doppelte von IΔn und löst ihn aus.",
                 "en": "Residual current device (RCD) with 1-2, 3-4 and 5-6 for L1, L2 and L3 and N-N' for N. A click switches it on or off. It trips when the residual current (the sum of the currents through its poles) stays at IΔn (30 mA) or more for 20 ms. It does not protect against overload or short circuit. The Test button action (bind a key to it) draws twice IΔn through an internal resistor and trips it."
@@ -15389,6 +15829,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -15611,8 +16052,8 @@
                             "type": "line"
                         },
                         {
-                            "points": "-0.6,0.75 6.6,1.15",
-                            "radius": 0.2,
+                            "points": "-0.6,0.7 6.6,1",
+                            "radius": 0.15,
                             "type": "rect"
                         },
                         {
@@ -15620,7 +16061,7 @@
                                 0.15,
                                 0.15
                             ],
-                            "points": "-1.9,0.95 -0.6,0.95",
+                            "points": "-1.9,0.85 -0.6,0.85",
                             "type": "line"
                         },
                         {
@@ -18679,6 +19120,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Summenstromwandler ist schmaler und höher gezeichnet, damit die grösseren Anschlussbezeichnungen darunter frei bleiben.",
+                        "en": "The toroid is drawn narrower and higher, so the larger terminal designations below it stay clear."
+                    }
+                }
+            ],
             "description": {
                 "de": "Fehlerstromschutzschalter (FI) mit 1-2 für L und N-N' für N. Ein Klick schaltet ihn ein oder aus. Er löst aus, wenn der Fehlerstrom (die Summe der Ströme durch seine Pole) 20 ms lang IΔn (30 mA) oder mehr beträgt. Gegen Überlast und Kurzschluss schützt er nicht. Die Aktion Prüftaste (eine Taste zuweisen) zieht über einen inneren Widerstand das Doppelte von IΔn und löst ihn aus.",
                 "en": "Residual current device (RCD) with 1-2 for L and N-N' for N. A click switches it on or off. It trips when the residual current (the sum of the currents through its poles) stays at IΔn (30 mA) or more for 20 ms. It does not protect against overload or short circuit. The Test button action (bind a key to it) draws twice IΔn through an internal resistor and trips it."
@@ -18824,6 +19274,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -18958,8 +19409,8 @@
                             "type": "line"
                         },
                         {
-                            "points": "-0.6,0.75 2.6,1.15",
-                            "radius": 0.2,
+                            "points": "-0.6,0.7 2.6,1",
+                            "radius": 0.15,
                             "type": "rect"
                         },
                         {
@@ -18967,7 +19418,7 @@
                                 0.15,
                                 0.15
                             ],
-                            "points": "-1.9,0.95 -0.6,0.95",
+                            "points": "-1.9,0.85 -0.6,0.85",
                             "type": "line"
                         },
                         {
@@ -19681,6 +20132,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
+                        "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Positionsschalter mit Öffner; offen, solange er betätigt wird. 3 Kontakte, die gemeinsam schalten.",
                 "en": "Position switch with a normally closed contact; open while actuated. 3 contacts that switch together."
@@ -19751,12 +20211,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 6.9,
-                        "x": -1.7,
+                        "width": 7.1,
+                        "x": -1.9,
                         "y": -2.2
                     },
                     "shapes": [
@@ -19837,10 +20298,10 @@
                             "type": "group"
                         },
                         {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
-                            "type": "polyline"
+                            "center": "-1.45,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -19975,6 +20436,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Taster mit Öffner; offen, solange er gedrückt wird. 4 Kontakte, die gemeinsam schalten.",
                 "en": "Pushbutton with a normally closed contact; open while pressed. 4 contacts that switch together."
@@ -20059,6 +20529,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -20145,8 +20616,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -21242,6 +21713,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Taster mit Schliesser; geschlossen, solange er gedrückt wird. 3 Kontakte, die gemeinsam schalten.",
                 "en": "Pushbutton with a normally open contact; closed while pressed. 3 contacts that switch together."
@@ -21312,6 +21792,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -21390,8 +21871,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -21868,6 +22349,13 @@
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schützzeichen (Halbkreis) an jedem Festkontakt (SN EN 60617).",
+                        "en": "Contactor mark (semicircle) on each fixed contact (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -21940,7 +22428,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -22089,6 +22577,27 @@
                                 }
                             ],
                             "type": "group"
+                        },
+                        {
+                            "center": "-2,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "2,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
                         }
                     ],
                     "texts": [
@@ -22794,6 +23303,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -22838,7 +23354,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -22917,8 +23433,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         }
                     ],
                     "texts": [
@@ -23137,18 +23653,25 @@
                         "de": "Leistungsfaktor cos φ 0,8 an Wechselspannung: der Strom eilt der Spannung um φ nach. An Gleichspannung ändert sich nichts.",
                         "en": "Power factor cos φ 0.8 on AC: the current lags the voltage by φ. On DC nothing changes."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Jetzt der Gleichstrommotor: Anschlüsse A1-A2 (EN 60034-8) und das Gleichstromzeichen unter M. Für Einphasen-Wechselstrom gibt es das neue Teil Motor 1~.",
+                        "en": "Now the DC motor: terminals A1-A2 (EN 60034-8) and the DC mark under M. For single-phase AC use the new part Motor 1~."
+                    }
                 }
             ],
             "description": {
-                "de": "Gleichstrom- oder Einphasenmotor.",
-                "en": "DC or single-phase motor."
+                "de": "Gleichstrommotor, Anker A1-A2.",
+                "en": "DC motor, armature A1-A2."
             },
             "drives": "",
             "id": "bec06456-8384-5d27-a455-ed51c254350a",
             "kind": "part",
             "name": {
-                "de": "Motor DC / 1~",
-                "en": "Motor DC / 1~"
+                "de": "Motor DC",
+                "en": "Motor DC"
             },
             "nextId": 3,
             "parameters": [
@@ -23225,21 +23748,21 @@
             ],
             "pins": [
                 {
-                    "designation": "1",
+                    "designation": "A1",
                     "id": 1,
-                    "name": "1",
+                    "name": "A1",
                     "x": 0,
                     "y": -2
                 },
                 {
-                    "designation": "2",
+                    "designation": "A2",
                     "id": 2,
-                    "name": "2",
+                    "name": "A2",
                     "x": 0,
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -23250,17 +23773,17 @@
                     },
                     "shapes": [
                         {
-                            "points": "0,-2 0,-0.75",
+                            "points": "0,-2 0,-1",
                             "type": "line"
                         },
                         {
-                            "points": "0,2 0,0.75",
+                            "points": "0,2 0,1",
                             "type": "line"
                         },
                         {
                             "center": "0,0",
                             "fill": "fill",
-                            "radius": 0.75,
+                            "radius": 1,
                             "rules": [
                                 {
                                     "kind": "state",
@@ -23278,11 +23801,15 @@
                             "type": "circle"
                         },
                         {
-                            "at": "0,0.05",
+                            "at": "0,-0.2",
                             "bold": true,
-                            "size": 0.7,
+                            "size": 0.75,
                             "text": "M",
                             "type": "text"
+                        },
+                        {
+                            "points": "-0.35,0.45 0.35,0.45",
+                            "type": "line"
                         },
                         {
                             "pivot": "0,0",
@@ -23297,7 +23824,7 @@
                             "shapes": [
                                 {
                                     "center": "0,0",
-                                    "radius": 1,
+                                    "radius": 1.3,
                                     "rules": [
                                         {
                                             "kind": "state",
@@ -25066,6 +25593,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
+                        "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Positionsschalter mit Öffner; offen, solange er betätigt wird. 2 Kontakte, die gemeinsam schalten.",
                 "en": "Position switch with a normally closed contact; open while actuated. 2 contacts that switch together."
@@ -25122,12 +25658,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 4.9,
-                        "x": -1.7,
+                        "width": 5.1,
+                        "x": -1.9,
                         "y": -2.2
                     },
                     "shapes": [
@@ -25208,10 +25745,10 @@
                             "type": "group"
                         },
                         {
-                            "closed": true,
-                            "fill": "ink",
-                            "points": "-1.65,-0.35 -1.2,0 -1.65,0.35",
-                            "type": "polyline"
+                            "center": "-1.45,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -25840,6 +26377,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Taster mit Öffner; offen, solange er gedrückt wird. 3 Kontakte, die gemeinsam schalten.",
                 "en": "Pushbutton with a normally closed contact; open while pressed. 3 contacts that switch together."
@@ -25910,6 +26456,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -25996,8 +26543,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         },
                         {
                             "points": "2,-2 2,-0.6",
@@ -26134,6 +26681,13 @@
                         "de": "cos φ wird verwendet: der Strom eilt der Spannung um φ nach (sein Betrag bleibt der Bemessungsstrom).",
                         "en": "cos φ is used: the current lags the voltage by φ (its magnitude stays the rated current)."
                     }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Die äusseren Anschlussleitungen beginnen gerade an den Klemmen, damit die Anschlussbezeichnungen daneben frei bleiben.",
+                        "en": "The corner leads start straight from the terminals, so the terminal designations beside them stay clear."
+                    }
                 }
             ],
             "description": {
@@ -26261,7 +26815,7 @@
                     "y": 0
                 }
             ],
-            "revision": 5,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -26272,16 +26826,16 @@
                     },
                     "shapes": [
                         {
-                            "points": "-2,-2 -0.85,-0.85",
-                            "type": "line"
+                            "points": "-2,-2 -2,-1.1 -1.04,-0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "0,-2 0,-1.2",
                             "type": "line"
                         },
                         {
-                            "points": "2,-2 0.85,-0.85",
-                            "type": "line"
+                            "points": "2,-2 2,-1.1 1.04,-0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "3,0 1.2,0",
@@ -27800,6 +28354,15 @@
                 "de": "Schütze und Relais",
                 "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Anzugsverzögerte Spule: Seitenkästchen mit Kreuz (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
+                        "en": "Slow-operating coil: side box with a cross (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
+                    }
+                }
+            ],
             "description": {
                 "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",
                 "en": "Timing relay that switches its contacts once it has been energised for the delay."
@@ -27986,6 +28549,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -28066,13 +28630,21 @@
                         {
                             "points": "-0.8,-0.5 -0.4,-0.5 -0.4,0.5 -0.8,0.5",
                             "type": "polyline"
+                        },
+                        {
+                            "points": "-0.8,-0.5 -0.4,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.8,0.5 -0.4,-0.5",
+                            "type": "line"
                         }
                     ],
                     "texts": [
                         {
-                            "at": "0.2,0",
+                            "anchor": "left",
+                            "at": "1.4,1.75",
                             "key": "volt",
-                            "size": 0.4,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -28083,7 +28655,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.4,0.75",
+                            "at": "1.4,1",
                             "key": "preset",
                             "text": "{preset} s"
                         }
@@ -28911,6 +29483,13 @@
                         "de": "Schliesser ist durch das Teil festgelegt und wird nicht mehr angezeigt.",
                         "en": "Normally open is fixed by the part and no longer shown."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Zeichen Lasttrennschalter (Strich und Kreis) an jedem Festkontakt (SN EN 60617).",
+                        "en": "Switch-disconnector marks (bar and circle) on each fixed contact (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -28983,7 +29562,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -29136,6 +29715,36 @@
                         {
                             "points": "-2.9,-0.35 -3.1,-0.35 -3.1,0.35 -3.3,0.35",
                             "type": "polyline"
+                        },
+                        {
+                            "points": "-2.25,-0.6 -1.75,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "center": "-2,-0.85",
+                            "fill": "fill",
+                            "radius": 0.15,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "-0.25,-0.6 0.25,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,-0.85",
+                            "fill": "fill",
+                            "radius": 0.15,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "1.75,-0.6 2.25,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2,-0.85",
+                            "fill": "fill",
+                            "radius": 0.15,
+                            "type": "circle"
                         }
                     ],
                     "texts": [
@@ -29743,6 +30352,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Stellungszeichen 0, I und II stehen weiter links, frei von den Anschlussbezeichnungen.",
+                        "en": "The position marks 0, I and II sit further left, clear of the terminal designations."
+                    }
+                }
+            ],
             "description": {
                 "de": "Wahlschalter mit den rastenden Stellungen 0, I und II; Kontakt 13-14 ist in I geschlossen, 23-24 in II. Ein Klick schaltet zur nächsten Stellung.",
                 "en": "Selector switch with the latching positions 0, I and II; contact 13-14 is closed in I, 23-24 in II. A click switches to the next position."
@@ -29787,12 +30405,13 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 4.9,
-                        "x": -2.5,
+                        "width": 5.5,
+                        "x": -3.1,
                         "y": -2.2
                     },
                     "shapes": [
@@ -29885,25 +30504,25 @@
                             "type": "polyline"
                         },
                         {
-                            "at": "-2.1,-1.15",
+                            "at": "-2.7,-1.15",
                             "size": 0.45,
                             "text": "0",
                             "type": "text"
                         },
                         {
-                            "at": "-1.5,-1.15",
+                            "at": "-2.1,-1.15",
                             "size": 0.45,
                             "text": "I",
                             "type": "text"
                         },
                         {
-                            "at": "-0.9,-1.15",
+                            "at": "-1.5,-1.15",
                             "size": 0.45,
                             "text": "II",
                             "type": "text"
                         },
                         {
-                            "pivot": "-2.1,-0.6",
+                            "pivot": "-2.7,-0.6",
                             "rules": [
                                 {
                                     "kind": "state",
@@ -29940,7 +30559,7 @@
                                 {
                                     "closed": true,
                                     "fill": "ink",
-                                    "points": "-2.25,-0.45 -1.95,-0.45 -2.1,-0.75",
+                                    "points": "-2.85,-0.45 -2.55,-0.45 -2.7,-0.75",
                                     "type": "polyline"
                                 }
                             ],

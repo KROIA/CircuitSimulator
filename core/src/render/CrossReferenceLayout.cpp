@@ -182,7 +182,7 @@ namespace CircuitSimulator
 						if (labelHidden(instance, field.key) || !labelOffset(instance, field.key).isNull())
 							return QRectF();
 						return uprightTextBox(Geometry::toSheet(instance, field.position), designation, orientAnchor(field.anchor, turns, instance.mirrored),
-											  field.size > 0 ? field.size : kLabelSize, QFont::DemiBold);
+											  fieldTextSize(field), QFont::DemiBold);
 					}
 				return QRectF();
 			}

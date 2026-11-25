@@ -486,10 +486,10 @@ private:
 		for (double cosPhi : { 0.8, 0.5, 1.0 })
 		{
 			const Project project = onMains(loadOrEmpty(kLibraryPath),
-				{ { "motor", 0, 0, "M1", { { Keys::kRatedVoltage, 230.0 }, { Keys::kCosPhi, cosPhi } } } });
+				{ { "motor1", 0, 0, "M1", { { Keys::kRatedVoltage, 230.0 }, { Keys::kCosPhi, cosPhi } } } });
 			Simulation simulation(compiled(project));
 			simulation.advance(0.01);
-			const Complex current = pinCurrent(simulation, project, "M1.1").ac;
+			const Complex current = pinCurrent(simulation, project, "M1.U1").ac;
 			TEST_COMPARE_F(std::abs(current), 60 / 230.0, 1e-9);
 			TEST_COMPARE_F(std::arg(current), -std::acos(cosPhi), 1e-9);
 		}
