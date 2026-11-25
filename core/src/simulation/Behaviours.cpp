@@ -12,7 +12,7 @@ namespace CircuitSimulator
 		// DC supply (L+ M), mains 1~ (L N PE) or mains 3~ (L1 L2 L3 N PE). The phasors carry no frequency: an AC source's
 		// `frequency` (default 50 Hz) is read by compile as the model's (RuntimeModel::frequency, T-175), which the
 		// impedances of the AC pass use.
-		class Source : public Behaviour, public ElectricalPart
+		class Source : public BehaviourOf<Source>, public ElectricalPart
 		{
 		public:
 			explicit Source(const RuntimeModel::Component& component)
@@ -89,7 +89,7 @@ namespace CircuitSimulator
 			std::vector<int> m_elements;
 		};
 
-		class Earth : public Behaviour, public ElectricalPart
+		class Earth : public BehaviourOf<Earth>, public ElectricalPart
 		{
 		public:
 			explicit Earth(const RuntimeModel::Component&) {}
@@ -111,7 +111,7 @@ namespace CircuitSimulator
 		// The anchor only fixes the island's potential: an earth fault on the secondary draws microamps.
 		// The secondary is protected like a source: a secondary current above `shortCircuitLimit` (default 50 A)
 		// for `tripDelay` (default 10 ms) trips it, so a shorted secondary trips even when the reflected primary current is small.
-		class Transformer : public Behaviour, public ElectricalPart
+		class Transformer : public BehaviourOf<Transformer>, public ElectricalPart
 		{
 		public:
 			explicit Transformer(const RuntimeModel::Component& component)
@@ -161,7 +161,7 @@ namespace CircuitSimulator
 		};
 
 		// Pins pairwise, one pole per pair. Operated while `switch` or `switchManual` is on.
-		class Contact : public Behaviour, public ElectricalPart
+		class Contact : public BehaviourOf<Contact>, public ElectricalPart
 		{
 		public:
 			explicit Contact(const RuntimeModel::Component& component)
@@ -202,7 +202,7 @@ namespace CircuitSimulator
 		// Selector switch 0-I-II (T-164): pins pairwise, one pole per pair (two poles); positions 0 (all open), 1 (pole 1
 		// closed), 2 (pole 2 closed). It latches: a rising `switchManual` steps to the next position (after the last back
 		// to 0), a rising select0 / select1 / select2 selects that position. Like a contact it switches in applyActions().
-		class Selector : public Behaviour, public ElectricalPart
+		class Selector : public BehaviourOf<Selector>, public ElectricalPart
 		{
 		public:
 			explicit Selector(const RuntimeModel::Component& component)
@@ -250,7 +250,7 @@ namespace CircuitSimulator
 
 		// Terminal of a terminal strip, socket outlet (T-164): each pin is a connection point and nothing more. The
 		// wires on a pin meet there, so a terminal passes its net through; it adds no element.
-		class Terminal : public Behaviour, public ElectricalPart
+		class Terminal : public BehaviourOf<Terminal>, public ElectricalPart
 		{
 		public:
 			explicit Terminal(const RuntimeModel::Component&) {}
@@ -265,7 +265,7 @@ namespace CircuitSimulator
 		//   armature: follows `on` after pullInDelay / dropOutDelay (D2), on top of the one-step rule.
 		//   output:   the armature, then the timing: on-delay after `preset` s, off-delay holds for `preset` s.
 		//   progress: share of `preset` elapsed while the timing counts; 0 otherwise.
-		class Coil : public Behaviour, public ElectricalPart
+		class Coil : public BehaviourOf<Coil>, public ElectricalPart
 		{
 		public:
 			explicit Coil(const RuntimeModel::Component& component)
@@ -396,6 +396,15 @@ namespace CircuitSimulator
 	{
 		const auto it = behaviourTypes().find(behaviour);
 		return it == behaviourTypes().end() ? nullptr : &it->second.signalNames;
+	}
+
+	QStringList implementedBehaviours()
+	{
+		QStringList keys;
+		for (const auto& [key, type] : behaviourTypes())
+			if (type.create)
+				keys.append(key);
+		return keys;
 	}
 
 	std::unique_ptr<Behaviour> createBehaviour(const RuntimeModel::Component& component)

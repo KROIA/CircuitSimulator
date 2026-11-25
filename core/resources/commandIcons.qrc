@@ -50,7 +50,9 @@
         <file>icons/commands/sheet.add.svg</file>
         <file>icons/commands/sim.pause.svg</file>
         <file>icons/commands/sim.pauseWhen.svg</file>
+        <file>icons/commands/sim.restore.svg</file>
         <file>icons/commands/sim.saveRecording.svg</file>
+        <file>icons/commands/sim.snapshot.svg</file>
         <file>icons/commands/sim.speed.svg</file>
         <file>icons/commands/sim.start.svg</file>
         <file>icons/commands/sim.step.svg</file>

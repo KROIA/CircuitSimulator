@@ -1,7 +1,7 @@
 // @file SimulationRunner.h
 // @brief The runner that owns a Simulation (03-simulation-engine, section 8): start, pause, single step, speed, run
-// until a time or a signal condition, persistent pause conditions, on a worker thread or on the caller's thread with
-// the same interface.
+// until a time or a signal condition, persistent pause conditions, snapshots, on a worker thread or on the caller's
+// thread with the same interface.
 #pragma once
 
 #include "simulation/Runtime.h"
@@ -91,6 +91,24 @@ namespace CircuitSimulator
 		// at once (while a batch runs, from its end).
 		bool addTrace(const SignalRef& ref);
 		bool removeTrace(const SignalRef& ref);
+
+		// Snapshots (Q12; T-183): copies of the state (Simulation::snapshot) in memory, for this run only (stop and a new
+		// runner start without any), at most maxSnapshots: a new one past that drops the oldest. Thread-safe; taking and
+		// restoring only while paused and idle, otherwise both return false.
+		static constexpr int maxSnapshots = 20;
+		struct SnapshotInfo
+		{
+			QString name;
+			double time = 0;	// of the frame it was taken at
+		};
+		// A snapshot of the current state named `name`; one of the same name is replaced.
+		bool takeSnapshot(const QString& name);
+		// Back to the snapshot `name` (Simulation::restore): the stimuli posted but not yet applied are dropped, the pause
+		// conditions start again from the restored frame, and the listener gets that frame (on the calling thread).
+		// False also when there is no snapshot `name`.
+		bool restoreSnapshot(const QString& name);
+		// Oldest first.
+		std::vector<SnapshotInfo> snapshots() const;
 
 		// "Frame published": called after every published frame on the thread that runs the simulation (the
 		// worker when threaded), with no lock held, so it may call the runner. A GUI forwards it to its own thread.

@@ -29,6 +29,7 @@
 #include "simulation/Measurements.h"
 #include "simulation/ParameterCheck.h"
 #include "simulation/SignalNotation.h"
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QDateTime>
@@ -1450,6 +1451,39 @@ namespace CircuitSimulator
 							 applyPauseWhen(context);
 							 return success();
 						 });
+
+			// Snapshots (Q12, T-183): in the runner, so a stop or another file drops them.
+			registry.add({ QStringLiteral("sim.snapshot"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "While paused: keeps a copy of the simulation state under `name` (default \"t = 3.200 s\", the time), up to 20 per run; returns the name.")),
+						   { { QStringLiteral("name"), Type::Text, false, QStringLiteral("default: the time, e.g. \"t = 3.200 s\"; replaces a snapshot of that name") } },
+						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Take Snapshot")), {}, iconOf("sim.snapshot") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 SimulationRunner& runner = *context.runner;
+							 QString name = args.value(QStringLiteral("name")).toString().trimmed();
+							 if (name.isEmpty())
+								 name = QCoreApplication::translate("Commands", "t = %1 s").arg(runner.frame()->time, 0, 'f', 3);
+							 if (runner.running() || !runner.takeSnapshot(name))
+								 return failure(QStringLiteral("sim.running"), { QStringLiteral("sim.snapshot") });
+							 return success(name);
+						 });
+
+			registry.add({ QStringLiteral("sim.restore"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "While paused: goes back to the snapshot `name`; the recording and the logs are cut to its time. Returns the time.")),
+						   { { QStringLiteral("name"), Type::Text, true, QStringLiteral("as listed by query.snapshots") } },
+						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Restore Snapshot")), {}, iconOf("sim.restore") },
+						 [](const CommandContext& context) { return context.runner && !context.runner->snapshots().empty(); },
+						 [](CommandContext& context, const Args& args) {
+							 SimulationRunner& runner = *context.runner;
+							 const QString name = args.value(QStringLiteral("name")).toString();
+							 if (runner.running())
+								 return failure(QStringLiteral("sim.running"), { QStringLiteral("sim.restore") });
+							 const std::vector<SimulationRunner::SnapshotInfo> list = runner.snapshots();
+							 if (std::none_of(list.begin(), list.end(), [&name](const SimulationRunner::SnapshotInfo& info) { return info.name == name; }))
+								 return failure(QStringLiteral("sim.unknownSnapshot"), { name });
+							 if (!runner.restoreSnapshot(name))
+								 return failure(QStringLiteral("sim.running"), { QStringLiteral("sim.restore") });
+							 return success(runner.frame()->time);
+						 });
 		}
 
 		void addQueries(CommandRegistry& registry)
@@ -1552,6 +1586,17 @@ namespace CircuitSimulator
 							 return success(QVariantMap{ { QStringLiteral("speed"), runner.speed() },
 														 { QStringLiteral("reached"), runner.speedReached() },
 														 { QStringLiteral("running"), runner.running() } });
+						 });
+
+			registry.add({ QStringLiteral("query.snapshots"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "The snapshots of the run, oldest first: name and time; empty while editing.")), {},
+						   query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "List Snapshots")), {}, {} },
+						 {}, [](CommandContext& context, const Args&) {
+							 QVariantList list;
+							 if (context.runner)
+								 for (const SimulationRunner::SnapshotInfo& info : context.runner->snapshots())
+									 list.append(QVariantMap{ { QStringLiteral("name"), info.name }, { QStringLiteral("time"), info.time } });
+							 return success(list);
 						 });
 
 			registry.add({ QStringLiteral("query.pauseWhen"),

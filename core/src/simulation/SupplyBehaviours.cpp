@@ -31,7 +31,7 @@ namespace CircuitSimulator
 		//            (value^2 / R), R = U^2 efficiency / P with U the last input voltage; idle (P = 0) it is 10 Mohm.
 		// The network is marked dirty only when on/off, the output value or the input resistance changes.
 		// Signals: `on`, `current` (output A), `load` (current / ratedCurrent, 0..1).
-		class PowerSupply : public Behaviour, public ElectricalPart
+		class PowerSupply : public BehaviourOf<PowerSupply>, public ElectricalPart
 		{
 		public:
 			static constexpr double kIdleResistance = ElectricalNetwork::anchorResistance;

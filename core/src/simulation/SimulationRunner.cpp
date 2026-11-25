@@ -123,6 +123,12 @@ namespace CircuitSimulator
 		std::shared_ptr<const Frame> frame;
 		SimulationRunner::Listener listener;
 		std::thread worker;
+		struct Snapshot
+		{
+			SimulationRunner::SnapshotInfo info;
+			std::shared_ptr<const SimulationSnapshot> state;
+		};
+		std::vector<Snapshot> snapshots;	// oldest first
 
 		bool isIdle() const
 		{
@@ -475,6 +481,63 @@ namespace CircuitSimulator
 	bool SimulationRunner::removeTrace(const SignalRef& ref)
 	{
 		return m_state->changeTraces([&ref](Simulation& simulation) { return simulation.removeTrace(ref); });
+	}
+
+	bool SimulationRunner::takeSnapshot(const QString& name)
+	{
+		RunnerState& s = *m_state;
+		// The control lock is held throughout, so no run starts meanwhile; the simulation lock is only ever taken after it.
+		const std::lock_guard<std::mutex> guard(s.mutex);
+		if (!s.isIdle())
+			return false;
+		RunnerState::Snapshot snapshot;
+		{
+			const std::lock_guard<std::mutex> simulationGuard(s.simulationMutex);
+			snapshot.state = s.simulation.snapshot();
+			snapshot.info = { name, s.simulation.time() };
+		}
+		s.snapshots.erase(std::remove_if(s.snapshots.begin(), s.snapshots.end(), [&name](const RunnerState::Snapshot& known) { return known.info.name == name; }),
+						  s.snapshots.end());
+		if (s.snapshots.size() >= std::size_t(maxSnapshots))
+			s.snapshots.erase(s.snapshots.begin());
+		s.snapshots.push_back(std::move(snapshot));
+		return true;
+	}
+
+	bool SimulationRunner::restoreSnapshot(const QString& name)
+	{
+		RunnerState& s = *m_state;
+		Listener notify;
+		std::shared_ptr<const Frame> published;
+		{
+			const std::lock_guard<std::mutex> guard(s.mutex);
+			const auto found = std::find_if(s.snapshots.begin(), s.snapshots.end(), [&name](const RunnerState::Snapshot& known) { return known.info.name == name; });
+			if (!s.isIdle() || found == s.snapshots.end())
+				return false;
+			{
+				const std::lock_guard<std::mutex> simulationGuard(s.simulationMutex);
+				s.simulation.restore(*found->state);
+				published = s.simulation.frame();
+			}
+			s.pending.clear();
+			s.frame = published;
+			if (s.pauses)
+				s.pauses = std::make_shared<PauseSet>(s.pauses->conditions, *published);
+			s.pauseHit.reset();
+			notify = s.listener;
+		}
+		if (notify)
+			notify(published);
+		return true;
+	}
+
+	std::vector<SimulationRunner::SnapshotInfo> SimulationRunner::snapshots() const
+	{
+		const std::lock_guard<std::mutex> guard(m_state->mutex);
+		std::vector<SnapshotInfo> list;
+		for (const RunnerState::Snapshot& snapshot : m_state->snapshots)
+			list.push_back(snapshot.info);
+		return list;
 	}
 
 	void SimulationRunner::setListener(Listener listener)

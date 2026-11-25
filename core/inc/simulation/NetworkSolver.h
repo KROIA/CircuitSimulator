@@ -80,6 +80,15 @@ namespace CircuitSimulator
 		// previous solve adds none; a new stamp position widens the pattern and adds one per pass (DC, AC).
 		int patternAnalyses() const;
 
+		// The patterns of the cached matrices (T-183). The pattern grows with the stamps seen since the first solve, and
+		// the factorisation order follows it, so the same stamps can solve to results that differ in the last bits
+		// between solvers with different histories. A solver given another's pattern (setPattern, which analyses it)
+		// solves the same stamps bit for bit as that one: a restored snapshot repeats its run exactly. Immutable and
+		// shared; null passes before the first solve.
+		struct Pattern;
+		std::shared_ptr<const Pattern> pattern() const;
+		void setPattern(const std::shared_ptr<const Pattern>& pattern);
+
 	private:
 		struct Cache;
 		enum class Type { resistance, voltageSource, transformer, tie, impedance };

@@ -24,7 +24,7 @@ namespace CircuitSimulator
 		// Lamp, DC / 1~ motor: on from 0.7 x rated voltage; above 1.25 x it warns (overvoltage), as the web app.
 		// |Z| = rated voltage^2 / power; `cosPhi` (T-175, default 1: lamps and horns stay resistive) gives a 1~ motor its
 		// angle in the AC pass, so |I| is unchanged and the current lags the voltage by acos(cos phi); DC sees |Z|.
-		class Load : public Behaviour, public ElectricalPart
+		class Load : public BehaviourOf<Load>, public ElectricalPart
 		{
 		public:
 			static constexpr double onThreshold = 0.7;
@@ -71,7 +71,7 @@ namespace CircuitSimulator
 		// motor only, empty otherwise). `current` is the largest line current (A, RMS): at the terminals for U V W; for
 		// Y/D the largest winding current, times sqrt 3 in delta (balanced supply). Above 1.05 x ratedCurrent it raises
 		// runtime.motorOverload.
-		class Motor3 : public Behaviour, public ElectricalPart
+		class Motor3 : public BehaviourOf<Motor3>, public ElectricalPart
 		{
 		public:
 			static constexpr double liveVoltage = 150;

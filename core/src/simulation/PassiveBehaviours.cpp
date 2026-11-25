@@ -21,7 +21,7 @@ namespace CircuitSimulator
 		// omega = 2 pi f, f the model's frequency (ElectricalNetwork::frequency()). Every resistance has the floor
 		// ElectricalNetwork::minimumResistance, so a wiper at its end or a zero value stays finite. `resistance`,
 		// `inductance` and `capacitance` take a new value while running when the part declares them tunable (D8).
-		class Passive : public Behaviour, public ElectricalPart
+		class Passive : public BehaviourOf<Passive>, public ElectricalPart
 		{
 		public:
 			explicit Passive(const RuntimeModel::Component& component)

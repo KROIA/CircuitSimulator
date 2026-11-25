@@ -5,6 +5,8 @@
 
 #include "simulation/Runtime.h"
 #include <cmath>
+#include <memory>
+#include <type_traits>
 
 namespace CircuitSimulator
 {
@@ -102,11 +104,20 @@ namespace CircuitSimulator
 		int m_component;
 	};
 
-	// Every behaviour (02 section 1). One per component; all its state lives in the object.
+	template <typename Derived>
+	class BehaviourOf;
+
+	// Every behaviour (02 section 1). One per component; all its state lives in the object, by value: a snapshot (T-183)
+	// is a clone() of each behaviour. Only BehaviourOf derives from it (its constructor is private), so every behaviour
+	// gets clone() from there and a new one cannot forget it.
 	class Behaviour
 	{
 	public:
 		virtual ~Behaviour() = default;
+		// A copy with the same state (Simulation::snapshot, Q12). BehaviourOf implements it; a behaviour holds no pointer
+		// or reference into the network or other behaviours (element numbers of its last stamp are plain values that
+		// belong to the solution the snapshot copies along).
+		virtual std::unique_ptr<Behaviour> clone() const = 0;
 		// Step 2, right after the actions are set and before the engines solve: react to the actions
 		// (a contact switches here, so it conducts in the same step).
 		virtual void applyActions(StepContext&) {}
@@ -120,6 +131,28 @@ namespace CircuitSimulator
 			CS_UNUSED(key);
 			CS_UNUSED(value);
 			return false;
+		}
+
+	private:
+		template <typename Derived>
+		friend class BehaviourOf;
+
+		Behaviour() = default;
+		Behaviour(const Behaviour&) = default;
+		Behaviour& operator=(const Behaviour&) = default;
+	};
+
+	// The base of every behaviour: `class Coil : public BehaviourOf<Coil>, public ElectricalPart`. Its clone() copies
+	// the whole object, so a member added later is in the snapshot without further code.
+	template <typename Derived>
+	class BehaviourOf : public Behaviour
+	{
+	public:
+		std::unique_ptr<Behaviour> clone() const final
+		{
+			static_assert(std::is_base_of_v<BehaviourOf<Derived>, Derived>, "BehaviourOf<T>: T must derive from BehaviourOf<T>");
+			static_assert(std::is_copy_constructible_v<Derived>, "a behaviour must be copyable (snapshots)");
+			return std::make_unique<Derived>(static_cast<const Derived&>(*this));
 		}
 	};
 
@@ -141,4 +174,6 @@ namespace CircuitSimulator
 
 	// The behaviour of a component; nullptr when its behaviour has no implementation yet (the component is inert).
 	std::unique_ptr<Behaviour> createBehaviour(const RuntimeModel::Component& component);
+	// The behaviour keys that have an implementation (createBehaviour gives an object), sorted; for the snapshot tests.
+	CIRCUIT_SIMULATOR_API QStringList implementedBehaviours();
 }

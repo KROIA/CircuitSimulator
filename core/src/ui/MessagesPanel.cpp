@@ -169,6 +169,7 @@ namespace CircuitSimulator
 			{ "sim.notThreaded", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 needs a threaded simulation.") },
 			{ "sim.running", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not possible while the simulation runs.") },
 			{ "sim.timeout", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 timed out.") },
+			{ "sim.unknownSnapshot", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "There is no snapshot named \"%1\".") },	// T-183
 			{ "sim.traceTruncated", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The signal recording reached its limit of %1 points; from now on its oldest points are dropped.") },	// T-172
 			{ "sim.unnamedTarget", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The action %1 has no name a recording can use.") },
 		};

@@ -41,7 +41,7 @@ namespace CircuitSimulator
 		// runtime.ohmmeterLive (volts) is raised until it is gone. While the test source is on, a reading that changes
 		// (the circuit was switched) or leaves 0..3 V or has an AC part checks again; the shown value is kept meanwhile.
 		// Signals: `value` (number; text "OL" or "" as above), `unit` (V, A, W, ohm sign), `continuity`.
-		class Instrument : public Behaviour, public ElectricalPart
+		class Instrument : public BehaviourOf<Instrument>, public ElectricalPart
 		{
 		public:
 			static constexpr double kInputResistance = 10e6;	// voltmeter and voltage path (Q9)

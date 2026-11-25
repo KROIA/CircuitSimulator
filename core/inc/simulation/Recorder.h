@@ -79,6 +79,9 @@ namespace CircuitSimulator
 		// never changed keeps its one point, and what is left is exact (only its start moves later). True when it
 		// dropped points.
 		bool enforceLimit();
+		// Drops the points later than `time` (within 1e-9 s it counts as `time`) from every trace (a restored snapshot,
+		// T-183). Frames keep the points they see: a trace that loses points moves to a new store.
+		void truncate(double time);
 		std::size_t limit() const { return m_limit; }
 		void setLimit(std::size_t points);
 		// Points over all traces.

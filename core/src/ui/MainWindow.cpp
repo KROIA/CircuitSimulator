@@ -40,9 +40,11 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QCursor>
 #include <QDockWidget>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMenu>
 #include <QPainter>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -916,6 +918,31 @@ namespace CircuitSimulator
 		m_hub->setCheckedState(QStringLiteral("sim.pause"), [runner]() { return runner() && runner()->threaded() && !runner()->running(); });
 		m_hub->setHandler(QStringLiteral("sim.pause"), [this](bool paused) { m_hub->run(QStringLiteral("sim.pause"), { { "paused", paused } }); });
 		m_hub->setEnabledCondition(QStringLiteral("sim.step"), [runner]() { return runner() && !runner()->running(); });
+		// Snapshots (T-183): taken and restored while paused; Restore opens the list of the run's snapshots, oldest first.
+		m_hub->setEnabledCondition(QStringLiteral("sim.snapshot"), [runner]() { return runner() && !runner()->running(); });
+		m_hub->setEnabledCondition(QStringLiteral("sim.restore"), [runner]() { return runner() && !runner()->running(); });
+		QMenu* snapshotMenu = new QMenu(this);
+		snapshotMenu->setObjectName(QStringLiteral("menu.sim.restore"));
+		if (QAction* restore = m_hub->action(QStringLiteral("sim.restore")))
+			restore->setMenu(snapshotMenu);
+		m_hub->setHandler(QStringLiteral("sim.restore"), [snapshotMenu](bool) { snapshotMenu->popup(QCursor::pos()); });
+		connect(m_session, &ProjectSession::commandFinished, snapshotMenu, [this, snapshotMenu, runner]() {
+			// Removed with deleteLater: the rebuild runs inside the slot of one of these actions.
+			for (QAction* old : snapshotMenu->actions())
+			{
+				snapshotMenu->removeAction(old);
+				old->deleteLater();
+			}
+			const std::vector<SimulationRunner::SnapshotInfo> list = runner() ? runner()->snapshots() : std::vector<SimulationRunner::SnapshotInfo>();
+			for (std::size_t k = 0; k < list.size(); ++k)
+			{
+				QAction* entry = new QAction(list[k].name, snapshotMenu);
+				entry->setObjectName(QStringLiteral("sim.restore.%1").arg(k));
+				entry->setToolTip(tr("Goes back to the state at %1 s").arg(list[k].time, 0, 'f', 3));
+				connect(entry, &QAction::triggered, this, [this, name = list[k].name]() { m_hub->run(QStringLiteral("sim.restore"), { { "name", name } }); });
+				snapshotMenu->addAction(entry);
+			}
+		});
 		m_simulation = new SimulationControls(*m_hub, this);	// speed (sim.start, sim.speed), Save Recording
 		for (const auto& [name, dock] : m_panels)
 		{
@@ -1047,6 +1074,11 @@ namespace CircuitSimulator
 			if (QToolButton* button = run->findChild<QToolButton*>(QString::fromLatin1(menu)))
 				button->setPopupMode(QToolButton::InstantPopup);
 		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording" });
+		// T-183: take a snapshot (named after the time), restore one from the list.
+		RibbonButtonGroup* snapshots = new RibbonButtonGroup(tr("Snapshots"), m_simulationTab);
+		addButtons(snapshots, { "sim.snapshot", "sim.restore" });
+		if (QToolButton* button = snapshots->findChild<QToolButton*>(QStringLiteral("ribbon.sim.restore")))
+			button->setPopupMode(QToolButton::InstantPopup);
 		// T-173: the Scope panel's switch (as in View > Panels, so named apart) with Clear and Export.
 		RibbonButtonGroup* scope = new RibbonButtonGroup(tr("Scope"), m_simulationTab);
 		if (QAction* action = m_hub->action(QStringLiteral("view.panel.scope")))

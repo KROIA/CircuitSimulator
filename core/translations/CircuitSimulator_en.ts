@@ -979,6 +979,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Ribbon</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1080,6 +1084,10 @@
     </message>
     <message>
         <source>Recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snapshots</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1634,6 +1642,10 @@
     </message>
     <message>
         <source>%1 timed out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no snapshot named &quot;%1&quot;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4768,7 +4780,35 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>While paused: keeps a copy of the simulation state under `name` (default &quot;t = 3.200 s&quot;, the time), up to 20 per run; returns the name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take Snapshot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>t = %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>While paused: goes back to the snapshot `name`; the recording and the logs are cut to its time. Returns the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore Snapshot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The snapshots of the run, oldest first: name and time; empty while editing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Snapshots</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

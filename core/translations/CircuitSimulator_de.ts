@@ -979,6 +979,10 @@
         <translation>Neuer Block</translation>
     </message>
     <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation>Zurück zum Zustand bei %1 s</translation>
+    </message>
+    <message>
         <source>Ribbon</source>
         <translation>Menüband</translation>
     </message>
@@ -1081,6 +1085,10 @@
     <message>
         <source>Recording</source>
         <translation>Aufzeichnung</translation>
+    </message>
+    <message>
+        <source>Snapshots</source>
+        <translation>Momentaufnahmen</translation>
     </message>
     <message>
         <source>Measuring</source>
@@ -1635,6 +1643,10 @@
     <message>
         <source>%1 timed out.</source>
         <translation>%1: Zeitüberschreitung.</translation>
+    </message>
+    <message>
+        <source>There is no snapshot named &quot;%1&quot;.</source>
+        <translation>Es gibt keine Momentaufnahme namens „%1“.</translation>
     </message>
     <message>
         <source>The signal recording reached its limit of %1 points; from now on its oldest points are dropped.</source>
@@ -4768,8 +4780,36 @@
         <translation>Anhalten-bei-Bedingungen entfernen</translation>
     </message>
     <message>
+        <source>While paused: keeps a copy of the simulation state under `name` (default &quot;t = 3.200 s&quot;, the time), up to 20 per run; returns the name.</source>
+        <translation>Im Pausenzustand: speichert eine Kopie des Simulationszustands unter `name` (Standard „t = 3.200 s“, die Zeit), bis zu 20 je Lauf; gibt den Namen zurück.</translation>
+    </message>
+    <message>
+        <source>Take Snapshot</source>
+        <translation>Momentaufnahme erstellen</translation>
+    </message>
+    <message>
+        <source>t = %1 s</source>
+        <translation>t = %1 s</translation>
+    </message>
+    <message>
+        <source>While paused: goes back to the snapshot `name`; the recording and the logs are cut to its time. Returns the time.</source>
+        <translation>Im Pausenzustand: kehrt zur Momentaufnahme `name` zurück; Aufzeichnung und Protokolle werden auf deren Zeit gekürzt. Gibt die Zeit zurück.</translation>
+    </message>
+    <message>
+        <source>Restore Snapshot</source>
+        <translation>Momentaufnahme wiederherstellen</translation>
+    </message>
+    <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
         <translation>ID des Projekts, das ältere Format, aus dem es geöffnet wurde (0 = aktuell), Eigenschaften und Einstellungen.</translation>
+    </message>
+    <message>
+        <source>The snapshots of the run, oldest first: name and time; empty while editing.</source>
+        <translation>Die Momentaufnahmen des Laufs, älteste zuerst: Name und Zeit; leer während der Bearbeitung.</translation>
+    </message>
+    <message>
+        <source>List Snapshots</source>
+        <translation>Momentaufnahmen auflisten</translation>
     </message>
     <message>
         <source>P, Q, S and cos φ of a part, or of every part that takes or delivers power with the total of the sources; a source reads negative.</source>

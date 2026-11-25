@@ -47,6 +47,22 @@ namespace CircuitSimulator
 				return RuntimeLog(m_entries, m_entries->size());
 			}
 
+			std::size_t size() const
+			{
+				return m_entries->size();
+			}
+
+			// Keeps the first `size` entries (a restored snapshot). They move to a new store: frames keep the old one.
+			void truncate(std::size_t size)
+			{
+				if (size >= m_entries->size())
+					return;
+				auto kept = std::make_shared<std::vector<LogEntry>>();
+				kept->reserve(std::max<std::size_t>(16, 2 * size));
+				kept->insert(kept->end(), m_entries->begin(), m_entries->begin() + std::ptrdiff_t(size));
+				m_entries = std::move(kept);
+			}
+
 		private:
 			std::shared_ptr<std::vector<LogEntry>> m_entries = std::make_shared<std::vector<LogEntry>>();
 		};
@@ -749,6 +765,30 @@ namespace CircuitSimulator
 		}
 	};
 
+	// What Simulation::snapshot() copies of the SimulationState (T-183): everything a step reads or changes, except the
+	// recording and the logs (only their length) and the solver (only its pattern, NetworkSolver::pattern()).
+	struct SimulationSnapshot
+	{
+		const SimulationState* source = nullptr;	// restore() takes only its own simulation's snapshots
+		std::int64_t steps = 0;
+		std::vector<std::unique_ptr<Behaviour>> behaviours;	// clones; nullptr: inert
+		std::vector<std::map<QString, bool>> inputs;
+		std::vector<std::map<QString, double>> analogValues;
+		std::vector<SignalValue> signalValues;
+		std::vector<bool> commands;
+		std::deque<Stimulus> queue;
+		std::size_t stimuli = 0;	// length of the stimulus log
+		bool dirty = true;
+		std::shared_ptr<const ElectricalSolution> solution;
+		std::vector<SimulationState::ElementInfo> elements;
+		std::vector<int> solverOwner;
+		int internalNodes = 0;
+		std::shared_ptr<const NetworkSolver::Pattern> pattern;
+		std::map<std::pair<int, QString>, Diagnostic> active;
+		std::size_t logEntries = 0;	// length of the runtime log
+		std::map<int, std::vector<int>> marks;
+	};
+
 	// ---- ElectricalNetwork ----------------------------------------------------
 
 	int ElectricalNetwork::resistance(int a, int b, double ohm)
@@ -1185,6 +1225,79 @@ namespace CircuitSimulator
 	void Simulation::setTraceLimit(std::size_t points)
 	{
 		m_state->recorder.setLimit(points);
+	}
+
+	std::shared_ptr<const SimulationSnapshot> Simulation::snapshot() const
+	{
+		CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const SimulationState& s = *m_state;
+		auto copy = std::make_shared<SimulationSnapshot>();
+		copy->source = &s;
+		copy->steps = s.steps;
+		copy->behaviours.reserve(s.behaviours.size());
+		for (const std::unique_ptr<Behaviour>& behaviour : s.behaviours)
+			copy->behaviours.push_back(behaviour ? behaviour->clone() : nullptr);
+		copy->inputs = s.inputs;
+		copy->analogValues = s.analogValues;
+		copy->signalValues = s.signalValues;
+		copy->commands = s.commands;
+		copy->queue = s.queue;
+		copy->stimuli = s.stimulusLog.size();
+		copy->dirty = s.dirty;
+		copy->solution = s.solution;
+		copy->elements = s.elements;
+		copy->solverOwner = s.solverOwner;
+		copy->internalNodes = s.internalNodes;
+		copy->pattern = s.net.pattern();
+		copy->active = s.active;
+		copy->logEntries = s.log.size();
+		copy->marks = s.marks;
+		return copy;
+	}
+
+	void Simulation::restore(const SimulationSnapshot& saved)
+	{
+		CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		SimulationState& s = *m_state;
+		if (saved.source != &s)
+			return;
+		s.steps = saved.steps;
+		for (std::size_t c = 0; c < s.behaviours.size(); ++c)
+		{
+			const std::unique_ptr<Behaviour>& kept = saved.behaviours[c];
+			s.behaviours[c] = kept ? kept->clone() : nullptr;
+			s.electricalParts[c] = dynamic_cast<ElectricalPart*>(s.behaviours[c].get());	// into the new clones
+		}
+		s.inputs = saved.inputs;
+		s.analogValues = saved.analogValues;
+		s.signalValues = saved.signalValues;
+		std::fill(s.changedFlags.begin(), s.changedFlags.end(), char(0));
+		s.changed.clear();
+		s.commands = saved.commands;
+		s.queue = saved.queue;
+		s.stimulusLog.resize(std::min(saved.stimuli, s.stimulusLog.size()));
+
+		// The engine solves again at the next step, with the snapshot's pattern, so it repeats the solves of the first run
+		// bit for bit.
+		s.dirty = true;
+		s.solution = saved.solution;
+		s.elements = saved.elements;
+		s.solverOwner = saved.solverOwner;
+		s.internalNodes = saved.internalNodes;
+		s.labelRequests.clear();
+		s.net.setPattern(saved.pattern);
+
+		s.active = saved.active;
+		s.log.truncate(saved.logEntries);
+		s.marks = saved.marks;
+
+		const double time = s.now();
+		s.recorder.truncate(time);
+		const std::size_t first = s.model->signalTable.size();
+		for (std::size_t k = 0; k < s.recorder.traceCount(); ++k)
+			if (s.recorder.trace(k).empty())
+				s.recorder.record(k, time, k < first ? s.signalValues[k] : SignalValue(s.addedValue(s.added[k - first])));
+		publish();
 	}
 
 	void Simulation::publish()

@@ -12,6 +12,7 @@
 namespace CircuitSimulator
 {
 	struct SimulationState;
+	struct SimulationSnapshot;
 
 	// A signal value: boolean, number or choice (03 section 6).
 	using SignalValue = LiteralValue;
@@ -188,6 +189,18 @@ namespace CircuitSimulator
 		std::vector<SignalRef> addedTraces() const;
 		// The cap on the recorded points (default TraceRecorder::defaultLimit); for tests.
 		void setTraceLimit(std::size_t points);
+
+		// Snapshots (Q12, T-183). snapshot(): a copy of the state at the current time: a clone of every behaviour, the
+		// inputs and analog values, the signal values and device commands, the queued stimuli, the last solution with its
+		// elements, the active conditions and short-circuit marks, and the solver's pattern (not its factorisation). The
+		// recording, the stimulus log and the runtime log are not copied: they only grow, so the snapshot keeps their
+		// length at its time.
+		std::shared_ptr<const SimulationSnapshot> snapshot() const;
+		// Back to the time of `saved` (taken from this simulation): its state, the stimulus log and runtime log cut to
+		// their length then and every trace cut to its time (so a saved recording replays the restored history). The
+		// electrical engine is marked dirty, so the first step after it solves again, and a frame is published. The added
+		// traces stay as they are now; one left without a point starts again with its value at that time.
+		void restore(const SimulationSnapshot& saved);
 
 	private:
 		void publish();

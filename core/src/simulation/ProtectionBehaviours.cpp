@@ -99,7 +99,7 @@ namespace CircuitSimulator
 		// switch-on and logs runtime.protectionTripped. A magnetic trip opens in the step the fault current appears, so a
 		// source breaker (10 ms) never counts it to the end. The device follows `closed` (the switch position), except
 		// for the overload relay.
-		class Protection : public Behaviour, public ElectricalPart
+		class Protection : public BehaviourOf<Protection>, public ElectricalPart
 		{
 		public:
 			static constexpr double classTimeConstant = 24;	// s per trip class unit: class 10 has tau = 240 s

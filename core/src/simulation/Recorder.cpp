@@ -136,6 +136,24 @@ namespace CircuitSimulator
 		return m_points < before;
 	}
 
+	void TraceRecorder::truncate(double time)
+	{
+		for (Store& store : m_stores)
+		{
+			const auto from = store.points->begin() + std::ptrdiff_t(store.first);
+			const auto cut = std::upper_bound(from, store.points->end(), time + kTimeEpsilon, [](double t, const TracePoint& point) { return t < point.time; });
+			const std::size_t dropped = std::size_t(store.points->end() - cut);
+			if (dropped == 0)
+				continue;
+			auto kept = std::make_shared<std::vector<TracePoint>>();
+			kept->reserve(std::max(kInitialCapacity, 2 * std::size_t(cut - from)));
+			kept->insert(kept->end(), from, cut);
+			store.points = std::move(kept);
+			store.first = 0;
+			m_points -= dropped;
+		}
+	}
+
 	void TraceRecorder::setLimit(std::size_t points)
 	{
 		m_limit = std::max<std::size_t>(points, 1);

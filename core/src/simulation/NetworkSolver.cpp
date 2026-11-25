@@ -110,10 +110,17 @@ namespace CircuitSimulator
 			std::vector<Eigen::Triplet<Complex>> stamps;	// of the current pass
 			std::vector<int> owners;						// element of each stamp; -1 for the minimum conductance
 			std::vector<int> positions;						// value index of each stamp in `matrix`
+			std::shared_ptr<const SparseMatrix> analysed;	// `matrix` at its last analysis (pattern()); null before
 		};
 
 		Pass passes[2];	// DC, AC
 		int analyses = 0;
+	};
+
+	// The analysed matrices of both passes; their values do not matter, only the pattern.
+	struct NetworkSolver::Pattern
+	{
+		std::shared_ptr<const SparseMatrix> passes[2];
 	};
 
 	NetworkSolver::NetworkSolver()
@@ -131,6 +138,31 @@ namespace CircuitSimulator
 	int NetworkSolver::patternAnalyses() const
 	{
 		return m_cache->analyses;
+	}
+
+	std::shared_ptr<const NetworkSolver::Pattern> NetworkSolver::pattern() const
+	{
+		auto pattern = std::make_shared<Pattern>();
+		for (int pass = 0; pass < 2; ++pass)
+			pattern->passes[pass] = m_cache->passes[pass].analysed;
+		return pattern;
+	}
+
+	void NetworkSolver::setPattern(const std::shared_ptr<const Pattern>& pattern)
+	{
+		for (int pass = 0; pass < 2; ++pass)
+		{
+			Cache::Pass& cache = m_cache->passes[pass];
+			cache.analysed = pattern ? pattern->passes[pass] : nullptr;
+			if (cache.analysed)
+			{
+				cache.matrix = *cache.analysed;
+				cache.lu.analyzePattern(cache.matrix);
+				++m_cache->analyses;
+			}
+			else
+				cache.matrix = SparseMatrix();	// as a new solver: the next solve analyses its own pattern
+		}
 	}
 
 	int NetworkSolver::addNode()
@@ -323,6 +355,7 @@ namespace CircuitSimulator
 				matrix.setFromTriplets(stamps.begin(), stamps.end());
 				stamps.resize(owners.size());
 				cache.lu.analyzePattern(matrix);
+				cache.analysed = std::make_shared<const SparseMatrix>(matrix);
 				++m_cache->analyses;
 			}
 
