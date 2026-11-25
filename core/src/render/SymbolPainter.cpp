@@ -692,6 +692,70 @@ namespace CircuitSimulator
 			return outline(shape);
 		}
 
+		std::vector<SymbolShape> delayMarkShapes(const QPointF& pivot, const QPointF& tip, ContactDelay delay, double scale)
+		{
+			std::vector<SymbolShape> shapes;
+			const double rise = tip.y() - pivot.y();
+			if (delay == ContactDelay::None || std::abs(rise) < 1e-9)
+				return shapes;
+			const auto bladeX = [&](double y) { return pivot.x() + (tip.x() - pivot.x()) * (y - pivot.y()) / rise; };
+			const double middle = (pivot.y() + tip.y()) / 2;
+			const double half = kDelayMarkGap * scale / 2;
+			const double radius = kDelayMarkRadius * scale;
+			const double end = bladeX(middle) - kDelayMarkLength * scale;	// where the strokes meet the arc's chord
+			const bool onDelay = delay == ContactDelay::OnDelay;
+			SymbolShape arc;
+			arc.type = SymbolShape::Type::Arc;
+			arc.radius = radius;
+			// Degrees clockwise on the sheet from +x: on-delay the left half around the strokes' end, off-delay the right
+			// half touching it.
+			arc.position = QPointF(onDelay ? end : end - radius, middle);
+			arc.startAngle = onDelay ? 90.0 : 270.0;
+			arc.sweepAngle = 180.0;
+			// The strokes run from the blade to the arc.
+			const double reach = std::sqrt(radius * radius - half * half);
+			const double strokeEnd = onDelay ? end - reach : end - radius + reach;
+			for (const double y : { middle - half, middle + half })
+			{
+				SymbolShape stroke;
+				stroke.type = SymbolShape::Type::Line;
+				stroke.points = { QPointF(bladeX(y), y), QPointF(strokeEnd, y) };
+				shapes.push_back(std::move(stroke));
+			}
+			shapes.push_back(std::move(arc));
+			return shapes;
+		}
+
+		Symbol delayedContactSymbol(const Symbol& symbol, ContactDelay delay)
+		{
+			Symbol delayed = symbol;
+			if (delay == ContactDelay::None)
+				return delayed;
+			SymbolShape* blade = nullptr;
+			QPointF tip;
+			for (SymbolShape& shape : delayed.shapes)
+			{
+				if (shape.type != SymbolShape::Type::Group || (blade && blade->pivot.x() <= shape.pivot.x()))
+					continue;
+				const bool turns = std::any_of(shape.rules.begin(), shape.rules.end(),
+											   [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Rotation; });
+				if (!turns)
+					continue;
+				for (const SymbolShape& child : shape.shapes)
+					if (child.type == SymbolShape::Type::Line && child.points.size() == 2
+						&& (same(child.points[0], shape.pivot) || same(child.points[1], shape.pivot)))
+					{
+						blade = &shape;
+						tip = same(child.points[0], shape.pivot) ? child.points[1] : child.points[0];
+						break;
+					}
+			}
+			if (blade)
+				for (SymbolShape& mark : delayMarkShapes(blade->pivot, tip, delay))
+					blade->shapes.push_back(std::move(mark));
+			return delayed;
+		}
+
 		double uprightAngle(double angle)
 		{
 			double upright = std::fmod(angle, 360.0);

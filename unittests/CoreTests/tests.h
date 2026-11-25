@@ -20,6 +20,7 @@
 #include "tests/TST_compile.h"
 #include "tests/TST_definitionIdentity.h"
 #include "tests/TST_definitionMetadata.h"
+#include "tests/TST_delayedContacts.h"
 #include "tests/TST_edit.h"
 #include "tests/TST_editOperations.h"
 #include "tests/TST_file.h"

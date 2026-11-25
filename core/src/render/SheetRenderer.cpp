@@ -55,9 +55,19 @@ namespace CircuitSimulator
 		constexpr double kWarningSize = 14 * kPixel;		// its side
 		constexpr double kLinkWidth = 1.5 * kPixel;			// dashed link line from a selected coil to its contacts
 
+		constexpr double kGlyphDelayScale = 0.5;	// the delay mark on a contact mirror's glyph, of its symbol size (T-190)
+
+		// The delay mark on a glyph's blade from `pivot` to `tip`, with the painter's pen (T-190).
+		void drawGlyphDelayMark(QPainter& painter, const QPointF& pivot, const QPointF& tip, ContactDelay delay)
+		{
+			for (const SymbolShape& shape : delayMarkShapes(pivot, tip, delay, kGlyphDelayScale))
+				painter.drawPath(shapeOutline(shape));
+		}
+
 		// The head of a contact mirror column (T-111) in `box`, with the painter's pen: a make contact (NO), a break
-		// contact with its seat (NC), a main contact as a make contact with the arc of a main pole.
-		void drawContactGlyph(QPainter& painter, const QRectF& box, CrossReferenceContact::Kind kind)
+		// contact with its seat (NC), a main contact as a make contact with the arc of a main pole. The blade of a
+		// timer's mirror carries the delay mark (T-190).
+		void drawContactGlyph(QPainter& painter, const QRectF& box, CrossReferenceContact::Kind kind, ContactDelay delay)
 		{
 			const double x = box.center().x();
 			const double top = box.top();
@@ -67,16 +77,36 @@ namespace CircuitSimulator
 			painter.drawLine(QPointF(x, bottom), QPointF(x, bottom - stub));
 			if (kind == CrossReferenceContact::Kind::NormallyClosed)
 			{
+				const QPointF pivot(x, bottom - stub);
+				const QPointF tip(x + box.width() * 0.42, top + stub * 0.7);
 				painter.drawLine(QPointF(x, top + stub), QPointF(x + box.width() / 3, top + stub));
-				painter.drawLine(QPointF(x, bottom - stub), QPointF(x + box.width() * 0.42, top + stub * 0.7));
+				painter.drawLine(pivot, tip);
+				drawGlyphDelayMark(painter, pivot, tip, delay);
 				return;
 			}
-			painter.drawLine(QPointF(x, bottom - stub), QPointF(x - box.width() * 0.38, top + stub * 1.2));
+			const QPointF pivot(x, bottom - stub);
+			const QPointF tip(x - box.width() * 0.38, top + stub * 1.2);
+			painter.drawLine(pivot, tip);
+			drawGlyphDelayMark(painter, pivot, tip, delay);
 			if (kind == CrossReferenceContact::Kind::Main)
 			{
 				const double radius = box.width() / 8;
 				painter.drawArc(QRectF(x - radius, top + stub - radius, 2 * radius, 2 * radius), 180 * 16, 180 * 16);
 			}
+		}
+
+		// The symbol `instance` is drawn with (T-190): for a follower bound to a device in `delays` (deviceDelays()) its
+		// symbol with the delay mark, built into `delayed`; else `symbol`.
+		const Symbol* withDelayMark(const Symbol* symbol, const Definition* definition, const Instance& instance,
+									const std::map<Id, ContactDelay>& delays, Symbol& delayed)
+		{
+			if (!symbol || !definition || instance.device() == 0 || !isFollower(*definition))
+				return symbol;
+			const auto found = delays.find(instance.device());
+			if (found == delays.end())
+				return symbol;
+			delayed = delayedContactSymbol(*symbol, found->second);
+			return &delayed;
 		}
 
 		// The backdrop of an instance: its box grown by 4 px across and 2 px along, rounded.
@@ -1221,11 +1251,14 @@ namespace CircuitSimulator
 		for (const QPoint& dot : *junctionDots(m_project, m_block, m_sheet))
 			occupied->add(QRectF(QPointF(dot) - QPointF(dotRadius, dotRadius), QSizeF(2 * dotRadius, 2 * dotRadius)));
 		std::map<QUuid, Symbol> generated;
+		const std::map<Id, ContactDelay> delays = deviceDelays(m_project, m_block);
 		for (const Instance& instance : sheet->instances())
 		{
 			const Definition* definition = m_project.definition(instance.definition);
 			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
-			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated))
+			Symbol delayed;
+			if (const Symbol* symbol =
+					withDelayMark(drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated), definition, instance, delays, delayed))
 			{
 				for (const SymbolShape& shape : symbol->shapes)
 					if (!addShapeReach(*occupied, shape, instance, m_theme))
@@ -1720,6 +1753,7 @@ namespace CircuitSimulator
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
 		std::map<QUuid, BlockLook> blockLooks;
 		std::map<QUuid, Symbol> fanOutLooks;	// fan-outs without a symbol of their own (T-081)
+		const std::map<Id, ContactDelay> delays = deviceDelays(m_project, m_block);	// timer-driven contacts (T-190)
 		for (const Instance& instance : sheet->instances())
 		{
 			const Definition* definition = m_project.definition(instance.definition);
@@ -1727,6 +1761,8 @@ namespace CircuitSimulator
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
 			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
 				continue;
+			Symbol delayed;
+			symbol = withDelayMark(symbol, definition, instance, delays, delayed);
 			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
 			const BlockLook* look = nullptr;
 			if (!symbol && definition && definition->kind() == Definition::Kind::Block)
@@ -1918,8 +1954,11 @@ namespace CircuitSimulator
 					continue;
 				for (const QLineF& line : mirror.lines)
 					painter.drawLine(line);
+				const Instance* driver = m_block.instance(mirror.driver);
+				const ContactDelay delay = driver ? driverDelay(m_project, *driver) : ContactDelay::None;
+				painter.setBrush(Qt::NoBrush);
 				for (const auto& [box, kind] : mirror.glyphs)
-					drawContactGlyph(painter, box, kind);
+					drawContactGlyph(painter, box, kind, delay);
 			}
 			for (std::size_t i = 0; i < references->texts.size(); ++i)
 				if (const CrossReferenceText& text = references->texts[i];

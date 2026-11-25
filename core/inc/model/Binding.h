@@ -4,6 +4,7 @@
 #pragma once
 
 #include "model/Definition.h"
+#include <map>
 #include <vector>
 
 namespace CircuitSimulator
@@ -35,4 +36,21 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API std::vector<Id> linkedInstances(const Project& project, const Definition& block, Id instance);
 	// A follower without a device (the renderer marks it "unbound").
 	CIRCUIT_SIMULATOR_API bool isUnboundFollower(const Project& project, const Instance& instance);
+
+	// The delay a timer gives the contacts of its device (D-061 G3, T-190): they draw the IEC delay mark.
+	enum class ContactDelay
+	{
+		None,
+		OnDelay,	// the contacts switch late when the timer is energised
+		OffDelay	// the contacts switch back late when it is de-energised
+	};
+
+	// The delay of a driver instance: a coil (a timer) whose timing (the instance's value, else the default) is on-delay
+	// or off-delay; None for any other instance.
+	CIRCUIT_SIMULATOR_API ContactDelay driverDelay(const Project& project, const Instance& instance);
+	// The devices of `block` with a timer driver and its delay; the first timer in sheet order counts.
+	CIRCUIT_SIMULATOR_API std::map<Id, ContactDelay> deviceDelays(const Project& project, const Definition& block);
+	// The delay a follower of `block` draws: its device's (deviceDelays()); None when it is no follower, unbound, or its
+	// device has no timer driver (a coil, a pushbutton).
+	CIRCUIT_SIMULATOR_API ContactDelay contactDelay(const Project& project, const Definition& block, const Instance& instance);
 }
