@@ -17,8 +17,9 @@
 ; value, the data folder and the examples are kept on uninstall: they belong to the user.
 ;
 ; Other users of an all-users install (T-168, D-059): the install also puts the example projects as read-only
-; templates in {commonappdata}\CircuitSimulator\Examples (%ProgramData%). When a user's <data folder>\Examples does not
-; exist yet, the app makes it at start and copies the templates into it (AppFolders::provideExamples). The templates
+; templates in {commonappdata}\CircuitSimulator\Examples (%ProgramData%). At every start the app syncs a user's
+; <data folder>\Examples with the templates: new and updated ones, the user's changes kept (AppFolders::provideExamples,
+; I-053). The templates
 ; belong to the program and are removed on uninstall. A per-user install has no templates (the app falls back to its
 ; built-in examples).
 ;

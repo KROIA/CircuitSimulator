@@ -413,10 +413,10 @@ private:
 		using namespace TunableTestHelpers;
 
 		const Project project = analogProject(loadOrEmpty(kLibraryPath));
-		const QByteArray written = writeProject(project);
+		const QByteArray written = FileTestHelpers::withCurrentVersion(writeProject(project));
 		QFile golden(analogGoldenPath());
 		TEST_ASSERT(golden.open(QIODevice::ReadOnly));
-		const QByteArray expected = golden.readAll();
+		const QByteArray expected = FileTestHelpers::withCurrentVersion(golden.readAll());	// I-055: "writtenBy" ignored
 		TEST_ASSERT_M(written == expected, FileTestHelpers::firstDifference(written, expected));
 
 		Project read;

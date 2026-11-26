@@ -3,16 +3,21 @@
 // autosaves and the other data folders are the executable's folder; without it, the user folders. T-147: the user
 // data folder's order (choice in Settings, portable `Data`, registry, Documents), its creation, the test override and
 // the registry value (a test-only key; the real HKCU\Software\CircuitSimulator key is never written). T-168: a
-// missing `<data>/Examples` is filled from the shared templates, else from the built-in examples; an existing one is
-// left alone; portable mode is not touched (temporary folders only: never the real ProgramData or Documents).
+// missing `<data>/Examples` is filled from the shared templates, else from the built-in examples; portable mode is not
+// touched. I-053: the folder is synced on every start through its manifest (new and updated examples copied, the
+// user's edits kept, deleted examples not restored; a v0.4.0 folder without a manifest is adopted and updated).
+// Temporary folders only: never the real ProgramData or Documents.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -94,6 +99,16 @@ namespace AppFoldersTestHelpers
 	{
 		return QDir(folder).entryList({ QStringLiteral("*.csim") }, QDir::Files, QDir::Name);
 	}
+	inline QString sha256(const QByteArray& content)
+	{
+		return QString::fromLatin1(QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex());
+	}
+	// The `files` object of the Examples folder's manifest (I-053); empty when it is missing.
+	inline QJsonObject manifestFiles(const QString& examples)
+	{
+		const QByteArray content = readFile(QDir(examples).filePath(CircuitSimulator::AppFolders::examplesManifest()));
+		return QJsonDocument::fromJson(content).object().value(QStringLiteral("files")).toObject();
+	}
 
 	// A registry key below HKCU\Software only for this test run (never the application's own key).
 	inline QString testRegistryLeaf()
@@ -139,7 +154,9 @@ public:
 		ADD_TEST(TST_appFolders::sharedExamplesDirectoryDefault);
 		ADD_TEST(TST_appFolders::examplesFromSharedTemplates);
 		ADD_TEST(TST_appFolders::examplesFromBuiltIn);
-		ADD_TEST(TST_appFolders::existingExamplesLeftAlone);
+		ADD_TEST(TST_appFolders::examplesUpdatedFromV040Folder);
+		ADD_TEST(TST_appFolders::examplesSyncKeepsUserChanges);
+		ADD_TEST(TST_appFolders::examplesAdoptedWithoutManifest);
 		ADD_TEST(TST_appFolders::examplesPortableUnchanged);
 	}
 
@@ -368,7 +385,13 @@ private:
 		TEST_ASSERT(!QFileInfo::exists(QDir(examples).filePath(QStringLiteral("notes.txt"))));
 		TEST_COMPARE(readFile(QDir(examples).filePath(QStringLiteral("beta.csim"))), QByteArray("beta"));
 		TEST_ASSERT(QFileInfo(QDir(examples).filePath(QStringLiteral("beta.csim"))).isWritable());
-		TEST_COMPARE(AppFolders::provideExamples(), 0);	// the next start: the folder exists
+		// I-053: the manifest records the copied versions; the next start changes nothing.
+		const QJsonObject manifest = manifestFiles(examples);
+		TEST_COMPARE(manifest.size(), 2);
+		TEST_COMPARE(manifest.value(QStringLiteral("alpha.csim")).toString(), sha256("alpha"));
+		TEST_COMPARE(manifest.value(QStringLiteral("beta.csim")).toString(), sha256("beta"));
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_COMPARE(manifestFiles(examples), manifest);
 	}
 
 	// No templates (a missing folder, or one without *.csim files): the built-in examples, as writable copies.
@@ -403,9 +426,59 @@ private:
 		}
 	}
 
-	// An existing Examples folder is not touched: an edited example is not overwritten, a deleted one does not come
-	// back, also when the folder is empty.
-	TEST_FUNCTION(existingExamplesLeftAlone)
+	// I-053: a folder made by v0.4.0 (its four examples byte-identical, no manifest) is adopted: the four old copies
+	// are replaced by the built-in versions, the three new examples are copied; the user's own project stays. The next
+	// start changes nothing.
+	TEST_FUNCTION(examplesUpdatedFromV040Folder)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;
+		const QStringList builtIn = csimFiles(QStringLiteral(":/examples"));
+		const QString fixtures = QStringLiteral(CS_FIXTURES_DIR "/examples-v0.4.0");
+		const QStringList old = csimFiles(fixtures);
+		TEST_COMPARE(old, (QStringList{ QStringLiteral("latch.csim"), QStringLiteral("nested.csim"), QStringLiteral("stardelta-doc.csim"),
+										QStringLiteral("stardelta.csim") }));
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString data = QDir(temp.path()).filePath(QStringLiteral("data"));
+		const QString examples = QDir(data).filePath(QStringLiteral("Examples"));
+		TEST_ASSERT(QDir().mkpath(examples));
+		for (const QString& name : old)
+		{
+			const QByteArray content = readFile(QDir(fixtures).filePath(name));
+			TEST_ASSERT(!content.isEmpty());
+			TEST_ASSERT_M(content != readFile(QStringLiteral(":/examples/") + name), "the v0.4.0 fixture must be an older version");
+			TEST_ASSERT(writeFile(QDir(examples).filePath(name), content));
+		}
+		const QString mine = QDir(examples).filePath(QStringLiteral("mine.csim"));
+		TEST_ASSERT(writeFile(mine, "the user's project"));
+		ExamplesState state(data, QDir(temp.path()).filePath(QStringLiteral("missing")));
+
+		TEST_COMPARE(AppFolders::provideExamples(), static_cast<int>(builtIn.size()));	// 4 replaced + 3 new
+		QStringList expected = builtIn;
+		expected.append(QStringLiteral("mine.csim"));
+		expected.sort();
+		TEST_COMPARE(csimFiles(examples), expected);
+		for (const QString& name : builtIn)
+			TEST_ASSERT_M(readFile(QDir(examples).filePath(name)) == readFile(QStringLiteral(":/examples/") + name), name.toStdString());
+		TEST_COMPARE(readFile(mine), QByteArray("the user's project"));
+		const QJsonObject manifest = manifestFiles(examples);
+		TEST_COMPARE(manifest.size(), static_cast<int>(builtIn.size()));
+		TEST_COMPARE(manifest.value(QStringLiteral("stardelta.csim")).toString(), sha256(readFile(QStringLiteral(":/examples/stardelta.csim"))));
+		TEST_ASSERT(!manifest.contains(QStringLiteral("mine.csim")));
+
+		TEST_COMPARE(AppFolders::provideExamples(), 0);	// the next start
+		TEST_COMPARE(manifestFiles(examples), manifest);
+	}
+
+	// I-053, with a manifest: an unchanged copy gets the new template version, the user's edit is kept, an example the
+	// user deleted does not come back, a new template is copied. A copy already at the new version (the installer
+	// replaced it) is only recorded.
+	TEST_FUNCTION(examplesSyncKeepsUserChanges)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
@@ -418,18 +491,84 @@ private:
 		const QString data = QDir(temp.path()).filePath(QStringLiteral("data"));
 		const QString shared = QDir(temp.path()).filePath(QStringLiteral("shared"));
 		const QString examples = QDir(data).filePath(QStringLiteral("Examples"));
+		const auto template_ = [&](const char* name) { return QDir(shared).filePath(QLatin1String(name)); };
+		const auto copy = [&](const char* name) { return QDir(examples).filePath(QLatin1String(name)); };
+		TEST_ASSERT(QDir().mkpath(shared));
+		TEST_ASSERT(writeFile(template_("alpha.csim"), "alpha 1"));
+		TEST_ASSERT(writeFile(template_("beta.csim"), "beta 1"));
+		TEST_ASSERT(writeFile(template_("gamma.csim"), "gamma 1"));
+		ExamplesState state(data, shared);
+		TEST_COMPARE(AppFolders::provideExamples(), 3);
+
+		// The next release: alpha edited by the user, beta unchanged, gamma deleted by the user.
+		TEST_ASSERT(writeFile(copy("alpha.csim"), "alpha edited by the user"));
+		TEST_ASSERT(QFile::remove(copy("gamma.csim")));
+		for (const char* name : { "alpha.csim", "beta.csim", "gamma.csim" })
+			TEST_ASSERT(writeFile(template_(name), QByteArray(name) + " 2"));
+		TEST_ASSERT(writeFile(template_("delta.csim"), "delta 2"));
+		TEST_COMPARE(AppFolders::provideExamples(), 2);	// beta replaced, delta new
+		TEST_COMPARE(readFile(copy("alpha.csim")), QByteArray("alpha edited by the user"));
+		TEST_COMPARE(readFile(copy("beta.csim")), QByteArray("beta.csim 2"));
+		TEST_ASSERT(!QFileInfo::exists(copy("gamma.csim")));
+		TEST_COMPARE(readFile(copy("delta.csim")), QByteArray("delta 2"));
+		QJsonObject manifest = manifestFiles(examples);
+		TEST_COMPARE(manifest.value(QStringLiteral("alpha.csim")).toString(), sha256("alpha 1"));	// still the copied version
+		TEST_COMPARE(manifest.value(QStringLiteral("beta.csim")).toString(), sha256("beta.csim 2"));
+		TEST_COMPARE(manifest.value(QStringLiteral("gamma.csim")).toString(), sha256("gamma 1"));
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+
+		// The installer already put the next version of beta in the folder: recorded, nothing copied; the edit and the
+		// deletion still hold with a third version.
+		for (const char* name : { "alpha.csim", "beta.csim", "gamma.csim" })
+			TEST_ASSERT(writeFile(template_(name), QByteArray(name) + " 3"));
+		TEST_ASSERT(writeFile(copy("beta.csim"), "beta.csim 3"));
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_COMPARE(readFile(copy("alpha.csim")), QByteArray("alpha edited by the user"));
+		TEST_ASSERT(!QFileInfo::exists(copy("gamma.csim")));
+		manifest = manifestFiles(examples);
+		TEST_COMPARE(manifest.value(QStringLiteral("beta.csim")).toString(), sha256("beta.csim 3"));
+	}
+
+	// I-053, no manifest (a folder of v0.4.0/v0.5.0): a copy that matches no shipped version is the user's and kept, a
+	// missing example is copied; afterwards the user's version is never replaced and, deleted, does not come back.
+	TEST_FUNCTION(examplesAdoptedWithoutManifest)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString data = QDir(temp.path()).filePath(QStringLiteral("data"));
+		const QString shared = QDir(temp.path()).filePath(QStringLiteral("shared"));
+		const QString examples = QDir(data).filePath(QStringLiteral("Examples"));
+		const QString alpha = QDir(examples).filePath(QStringLiteral("alpha.csim"));
+		const QString stardelta = QDir(examples).filePath(QStringLiteral("stardelta.csim"));
 		TEST_ASSERT(QDir().mkpath(shared) && QDir().mkpath(examples));
 		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("alpha.csim")), "template alpha"));
 		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("beta.csim")), "template beta"));
-		TEST_ASSERT(writeFile(QDir(examples).filePath(QStringLiteral("alpha.csim")), "edited by the user"));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("stardelta.csim")), "template stardelta"));
+		TEST_ASSERT(writeFile(alpha, "edited by the user"));
+		// The v0.4.0 star-delta starter, edited by the user: no shipped version, so it is kept.
+		QByteArray edited = readFile(QStringLiteral(CS_FIXTURES_DIR "/examples-v0.4.0/stardelta.csim"));
+		TEST_ASSERT(!edited.isEmpty());
+		edited.append('\n');
+		TEST_ASSERT(writeFile(stardelta, edited));
 		ExamplesState state(data, shared);
-		TEST_COMPARE(AppFolders::provideExamples(), 0);
-		TEST_COMPARE(readFile(QDir(examples).filePath(QStringLiteral("alpha.csim"))), QByteArray("edited by the user"));
-		TEST_COMPARE(csimFiles(examples), QStringList{ QStringLiteral("alpha.csim") });
+		TEST_COMPARE(AppFolders::provideExamples(), 1);	// beta
+		TEST_COMPARE(readFile(alpha), QByteArray("edited by the user"));
+		TEST_COMPARE(readFile(stardelta), edited);
+		TEST_COMPARE(readFile(QDir(examples).filePath(QStringLiteral("beta.csim"))), QByteArray("template beta"));
+		TEST_COMPARE(manifestFiles(examples).value(QStringLiteral("alpha.csim")).toString(), QString());	// the user's
 
-		TEST_ASSERT(QFile::remove(QDir(examples).filePath(QStringLiteral("alpha.csim"))));
+		TEST_ASSERT(writeFile(QDir(shared).filePath(QStringLiteral("alpha.csim")), "template alpha 2"));
 		TEST_COMPARE(AppFolders::provideExamples(), 0);
-		TEST_ASSERT(csimFiles(examples).isEmpty());
+		TEST_COMPARE(readFile(alpha), QByteArray("edited by the user"));
+		TEST_ASSERT(QFile::remove(alpha));
+		TEST_COMPARE(AppFolders::provideExamples(), 0);
+		TEST_ASSERT(!QFileInfo::exists(alpha));
 	}
 
 	// Portable mode (marker next to the executable): nothing is copied, the Examples folder is not made.

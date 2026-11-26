@@ -380,10 +380,10 @@ private:
 		using namespace SupplyTestHelpers;
 
 		const Project project = supplyCircuit(loadOrEmpty(kLibraryPath), 6, 10, false, kSupplyRoot);
-		const QByteArray written = writeProject(project);
+		const QByteArray written = FileTestHelpers::withCurrentVersion(writeProject(project));
 		QFile golden(supplyGoldenPath());
 		TEST_ASSERT(golden.open(QIODevice::ReadOnly));
-		const QByteArray expected = golden.readAll();
+		const QByteArray expected = FileTestHelpers::withCurrentVersion(golden.readAll());	// I-055: "writtenBy" ignored
 		TEST_ASSERT_M(written == expected, FileTestHelpers::firstDifference(written, expected));
 
 		Project read;
