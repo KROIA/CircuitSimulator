@@ -26,12 +26,19 @@ namespace CircuitSimulator
 	//   4. `<Documents>/CircuitSimulator`.
 	// The folder is created when it is missing. Changing the choice does not move any file.
 	//
-	// The examples (T-168, D-059): projects stay per user. At start the app calls provideExamples(): when the user's
-	// `<data folder>/Examples` does not exist yet (a user's first start, or a new data folder), it is created and the
-	// example projects are copied into it from the shared templates an all-users install puts in
-	// `%ProgramData%/CircuitSimulator/Examples`, else from the built-in examples (:/examples). An existing Examples
-	// folder is left alone (an example the user deleted does not come back); existing files are never overwritten.
-	// Portable mode ships `Data/Examples` and is not touched.
+	// The examples (T-168, D-059): projects stay per user. At every start the app calls provideExamples(), which syncs
+	// `<data folder>/Examples` (made when missing) with the shipped example projects (*.csim): the shared templates an
+	// all-users install puts in `%ProgramData%/CircuitSimulator/Examples`, else the built-in examples (:/examples).
+	// The manifest examplesManifest() in the Examples folder records, per shipped file name, the SHA-256 of the
+	// version last copied (I-053):
+	//   - a shipped example not recorded and not on disk is copied;
+	//   - a copy the user did not change (it matches the recorded hash, or a version a release shipped) is replaced by
+	//     a newer shipped version;
+	//   - a copy the user changed is kept, never overwritten;
+	//   - a recorded example the user deleted does not come back.
+	// A folder without a manifest (made by v0.4.0/v0.5.0) is adopted: copies identical to a shipped version count as
+	// unchanged, others as the user's. Other files in the folder are not touched. Portable mode ships `Data/Examples`
+	// and is not touched.
 	class CIRCUIT_SIMULATOR_API AppFolders
 	{
 	public:
@@ -69,9 +76,11 @@ namespace CircuitSimulator
 		static QString sharedExamplesDirectory();
 		// Tests: uses `folder` instead of the ProgramData folder (it need not exist); empty restores it.
 		static void setSharedExamplesOverride(const QString& folder);
-		// Fills a missing `<user data folder>/Examples` (see above); the number of files copied. Does nothing in
-		// portable mode or when the folder exists.
+		// Syncs `<user data folder>/Examples` with the shipped examples (see above); the number of files copied or
+		// replaced (0 when nothing changed). Does nothing in portable mode.
 		static int provideExamples();
+		// Name of the manifest file in the Examples folder (I-053).
+		static QString examplesManifest() { return QStringLiteral(".examples.json"); }
 
 		// The user's choice (an absolute folder; empty = the default). Not saved here: AppSettingsStore keeps it.
 		static void setUserDataChoice(const QString& folder);

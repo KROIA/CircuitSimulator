@@ -89,8 +89,8 @@ int main(int argc, char* argv[])
 	CircuitSimulator::Logger::logInfo("CircuitSim " + version + " started");
 #endif
 
-	// T-168: a user's first start (or a new data folder) gets the example projects in <data folder>/Examples. The
-	// settings store applies the data folder chosen in Settings.
+	// T-168, I-053: syncs the example projects in <data folder>/Examples (new and updated examples; the user's changes
+	// are kept). The settings store applies the data folder chosen in Settings.
 	CircuitSimulator::AppSettingsStore::instance();
 	CircuitSimulator::AppFolders::provideExamples();
 
