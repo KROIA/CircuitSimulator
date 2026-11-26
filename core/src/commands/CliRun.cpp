@@ -141,10 +141,20 @@ namespace CircuitSimulator
 
 		if (!run(QStringLiteral("sim.start"), {}).ok)
 			return finish(false);
+		// Potentials and pin currents are recorded only when added (T-172); signals are recorded anyway.
+		if (!options.trace.isEmpty() || !options.exportTiming.isEmpty())
+			for (const QString& notation : options.watch)
+				if (!run(QStringLiteral("trace.add"), { { QStringLiteral("signal"), notation } }).ok)
+					return finish(false);
 		double end = options.time;
 		for (const QVariantMap& stimulus : stimuli)
 		{
-			if (!run(QStringLiteral("sim.input"), stimulus).ok)
+			// Kind `parameter` (T-180) is sim.setParameter {target, key, value, time}; the other kinds are sim.input.
+			QVariantMap arguments = stimulus;
+			const bool parameter = arguments.value(QStringLiteral("kind")).toString() == QLatin1String("parameter");
+			if (parameter)
+				arguments.remove(QStringLiteral("kind"));
+			if (!run(parameter ? QStringLiteral("sim.setParameter") : QStringLiteral("sim.input"), arguments).ok)
 				return finish(false);
 			end = std::max(end, stimulus.value(QStringLiteral("time"), 0.0).toDouble());
 		}
@@ -174,6 +184,22 @@ namespace CircuitSimulator
 			if (value)
 				out << "signal " << notation << ' ' << valueText(*value) << '\n';
 			passed = passed && value.has_value();
+		}
+		if (!options.trace.isEmpty())
+		{
+			const CommandResult exported = run(QStringLiteral("trace.exportCsv"), { { QStringLiteral("file"), options.trace },
+																					{ QStringLiteral("signals"), options.watch.join(QLatin1Char(',')) } });
+			if (exported.ok)
+				out << "trace " << options.watch.size() << " signals " << exported.data.toInt() << " rows " << options.trace << '\n';
+			passed = passed && exported.ok;
+		}
+		if (!options.exportTiming.isEmpty())
+		{
+			const CommandResult exported = run(QStringLiteral("trace.exportTiming"), { { QStringLiteral("file"), options.exportTiming },
+																					   { QStringLiteral("signals"), options.watch.join(QLatin1Char(',')) } });
+			if (exported.ok)
+				out << "timing " << exported.data.toInt() << " lanes " << options.exportTiming << '\n';
+			passed = passed && exported.ok;
 		}
 		for (const QString& line : run(QStringLiteral("query.diagnostics"), {}).data.toStringList())
 			out << line << '\n';

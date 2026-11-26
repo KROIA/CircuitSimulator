@@ -1,13 +1,15 @@
 // @file TST_behaviourCatalogue.h
 // @brief Keeps the authoring catalogue of the behaviours (edit/PartOperations.cpp, behaviourInfos; D-049) in step with
 // the simulation's behaviours (simulation/Behaviours.cpp; T-118). The catalogue cannot include simulation (include
-// rule), so this test reads Behaviours.cpp as text: the behaviour table (key, signals, class) and, per class, the
-// parameters it reads (number/flag/text(component, Keys::k...)) and the actions it takes (ctx.action(Keys::k...)),
-// including those of helper classes it holds as members (Breaker). Keys::k... names are resolved through model/Keys.h.
+// rule), so this test reads the behaviour sources as text (BehaviourSupport.h, the other *Behaviours.cpp files, then
+// Behaviours.cpp with the table; T-165): the behaviour table (key, signals, class) and, per class, the parameters it
+// reads (number/flag/text(component, Keys::k...)) and the actions it takes (ctx.action or, analog, ctx.analog(Keys::k...)), including those
+// of helper classes it holds as members (Breaker). Keys::k... names are resolved through model/Keys.h.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
+#include <QDir>
 #include <QFile>
 #include <QRegularExpression>
 #include <algorithm>
@@ -60,7 +62,13 @@ namespace BehaviourCatalogueTestHelpers
 	inline Behaviours parseBehaviours(const std::map<QString, QString>& keys)
 	{
 		Behaviours parsed;
-		const QString source = readCoreFile("src/simulation/Behaviours.cpp");
+		// The helpers and the behaviour files, Behaviours.cpp last: its table follows the last class.
+		QString source = readCoreFile("src/simulation/BehaviourSupport.h");
+		QStringList files = QDir(QStringLiteral(CS_CORE_DIR) + QStringLiteral("/src/simulation")).entryList({ QStringLiteral("*Behaviours.cpp") }, QDir::Files, QDir::Name);
+		files.removeAll(QStringLiteral("Behaviours.cpp"));
+		files.append(QStringLiteral("Behaviours.cpp"));
+		for (const QString& file : files)
+			source += readCoreFile(("src/simulation/" + file).toUtf8().constData());
 		const auto value = [&keys](const QString& identifier) {
 			const auto found = keys.find(identifier);
 			return found == keys.end() ? QStringLiteral("?") + identifier : found->second;
@@ -73,7 +81,7 @@ namespace BehaviourCatalogueTestHelpers
 			starts.emplace_back(match.captured(1), match.capturedStart());
 		const qsizetype tableStart = source.indexOf(QStringLiteral("struct BehaviourType"));
 		static const QRegularExpression parameterRead(QString::fromLatin1(R"(\b(number|flag|text)\(component, Keys::(k\w+))"));
-		static const QRegularExpression actionRead(QString::fromLatin1(R"(ctx\.action\(Keys::(k\w+)\))"));
+		static const QRegularExpression actionRead(QString::fromLatin1(R"(ctx\.(?:action|analog)\(Keys::(k\w+)\))"));
 		static const QRegularExpression member(QString::fromLatin1(R"(^\s*(\w+) m_\w+;)"), QRegularExpression::MultilineOption);
 		for (std::size_t k = 0; k < starts.size(); ++k)
 		{
@@ -88,13 +96,14 @@ namespace BehaviourCatalogueTestHelpers
 				reads.members.insert(match.captured(1));
 		}
 
-		// The table: { Keys::kSource, { { Keys::kTripped }, &make<Source> } } or { Keys::kPort, { {}, nullptr } }.
-		static const QRegularExpression row(QString::fromLatin1(R"(\{ Keys::(k\w+), \{ \{([^}]*)\}, (?:&make<(\w+)>|nullptr) \} \})"));
+		// The table: { Keys::kSource, { { Keys::kTripped }, &make<Source> } }, { Keys::kLoad, { { ... }, &createLoad } } (a
+		// class in another file) or { Keys::kPort, { {}, nullptr } }.
+		static const QRegularExpression row(QString::fromLatin1(R"(\{ Keys::(k\w+), \{ \{([^}]*)\}, (?:&make<(\w+)>|&create(\w+)|nullptr) \} \})"));
 		static const QRegularExpression signalKey(QString::fromLatin1(R"(Keys::(k\w+))"));
 		for (const QRegularExpressionMatch& match : row.globalMatch(source))
 		{
 			BehaviourRow entry;
-			entry.className = match.captured(3);
+			entry.className = match.captured(3).isEmpty() ? match.captured(4) : match.captured(3);
 			for (const QRegularExpressionMatch& signal : signalKey.globalMatch(match.captured(2)))
 				entry.signalNames.append(value(signal.captured(1)));
 			parsed.table[value(match.captured(1))] = entry;

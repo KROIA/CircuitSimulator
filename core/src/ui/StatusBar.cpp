@@ -3,6 +3,7 @@
 #include "ui/StatusBar.h"
 #include "ui/MessagesPanel.h"
 #include "ui/SheetView.h"
+#include "ui/SimulationControls.h"
 #include <QLabel>
 #include <QToolButton>
 #include <cmath>
@@ -91,6 +92,13 @@ namespace CircuitSimulator
 		return field;
 	}
 
+	void StatusBar::showValue(const QWidget* widget, const QString& text)
+	{
+		const QWidget* window = widget ? widget->window() : nullptr;
+		if (StatusBar* bar = window ? window->findChild<StatusBar*>() : nullptr)
+			bar->showMessage(text, kValueMessageMs);
+	}
+
 	void StatusBar::setCounts(int warnings, int errors)
 	{
 		m_warnings = warnings;
@@ -109,11 +117,27 @@ namespace CircuitSimulator
 	{
 		const CommandContext& context = m_session.context();
 		const bool simulating = context.simulating();
-		const bool paused = simulating && context.runner->threaded() && !context.runner->running();
-		m_mode->setText(!simulating ? tr("Edit") : paused ? tr("Simulation (paused)") : tr("Simulation"));
+		updateModeText();
 		m_time->setVisible(simulating);
 		if (simulating)
 			showFrame(context.runner->frame());
+	}
+
+	void StatusBar::updateModeText()
+	{
+		const CommandContext& context = m_session.context();
+		const bool simulating = context.simulating();
+		const bool stopped = simulating && !context.runner->running();
+		const QString condition = stopped ? SimulationControls::pauseHitText(context) : QString();
+		QString text = tr("Simulation");
+		if (!simulating)
+			text = tr("Edit");
+		else if (!condition.isEmpty())
+			text = tr("Simulation (paused at condition: %1)").arg(condition);	// T-182, also unthreaded
+		else if (stopped && context.runner->threaded())
+			text = tr("Simulation (paused)");
+		if (m_mode->text() != text)
+			m_mode->setText(text);
 	}
 
 	void StatusBar::showFrame(const std::shared_ptr<const Frame>& frame)
@@ -128,6 +152,7 @@ namespace CircuitSimulator
 			text += QStringLiteral("   ") + tr("speed %1").arg(QString::number(reached, 'f', reached < 10 ? 2 : 0) + kTimes);
 		}
 		m_time->setText(text);
+		updateModeText();	// a run that paused by itself (time reached, a pause condition)
 		setShortCircuit(!frame->overCurrentSegments.empty());
 		showWarnings(frame.get());
 	}

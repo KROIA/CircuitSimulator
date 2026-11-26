@@ -94,7 +94,10 @@ namespace CircuitSimulator
 		void setPartActions(const std::vector<PlaceTool::PartAction>& actions);
 		// Shows the dock, focuses the filter field and selects its text (the key /).
 		void focusSearch();
-		// Rebuilds the groups from the session (done on its own when the project's parts change).
+		// Rebuilds the groups from the session (done on its own when what the groups show changes: placing a library part
+		// embeds it into the project but changes nothing shown, so it does not rebuild; a changed block only draws its
+		// thumbnail again; I-051). A rebuild keeps the vertical scroll position, the collapsed sections and the focused
+		// tile.
 		void refresh();
 		// Loads the user libraries again (see above) and rebuilds.
 		void reloadLibraries();
@@ -182,6 +185,7 @@ namespace CircuitSimulator
 		std::vector<Tile*> m_tiles;
 		std::set<QString> m_collapsed;		// section keys
 		int m_columns = 3;
+		int m_keptScroll = -1;	// the scroll position a rebuild keeps until the new content's range holds it (I-051)
 		Theme::Kind m_theme = Theme::Kind::Light;
 		std::map<QUuid, QIcon> m_icons;	// thumbnails in m_theme, by definition id
 		std::map<QUuid, QAction*> m_partActions;

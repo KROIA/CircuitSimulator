@@ -55,6 +55,17 @@
 // loads unmodified.
 // Contact variants (T-162, D-058, additive in version 2): a part's `variantOf` (the base part's id) is optional when read
 // and written only when set; a value that is no UUID is file.invalid.
+// Analog actions (T-180, D-060 Q11, additive in version 2): an action's `type` (written only when `analog`), `min`, `max`,
+// `step` (each only when set) and `unit` (only when not empty); a key source's `keyDown` (only when set: the key that
+// lowers an analog action, `key` raises it); an instance's `analog` {action: starting value} (only when there is one).
+// An analog action's sources keep the kinds mouse (the wheel) and key (a key pair), so a reader before T-180 loads the
+// file and keeps the new keys as unknown keys.
+// Saved Scope (T-174, additive in version 2): the top-level `scope` {traces: [{kind (only when not signal), path (only
+// when not empty), device, instance, pin (each only when not 0), name (only when not empty)}], window (s, only when not
+// 10; 0 = all)} is optional when read and written only when not at its default, so files without it keep their bytes.
+// A trace without the ids its kind needs, or a negative window, is file.invalid; an unknown kind file.unsupported.
+// The kind `measure` (I-043: a measured quantity, instance and name like a signal) came after T-174 without a version
+// step: no released version reads `scope` (0.4.0 keeps it as an unknown top-level key).
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -98,6 +109,9 @@ namespace CircuitSimulator
 			{ "mouse", ActionSource::Kind::Mouse },
 			{ "key", ActionSource::Kind::Key },
 			{ "device", ActionSource::Kind::Device } };
+		const std::pair<const char*, ActionType> kActionTypes[] = {
+			{ "boolean", ActionType::Boolean },
+			{ "analog", ActionType::Analog } };
 		const std::pair<const char*, ActionSource::Mode> kModes[] = {
 			{ "hold", ActionSource::Mode::Hold },
 			{ "toggle", ActionSource::Mode::Toggle } };
@@ -133,7 +147,8 @@ namespace CircuitSimulator
 			{ "rotation", SymbolRule::Target::Rotation },
 			{ "scale", SymbolRule::Target::Scale },
 			{ "dashOffset", SymbolRule::Target::DashOffset },
-			{ "glow", SymbolRule::Target::Glow } };
+			{ "glow", SymbolRule::Target::Glow },
+			{ "text", SymbolRule::Target::Text } };
 		const std::pair<const char*, SymbolCondition::Test> kTests[] = {
 			{ "on", SymbolCondition::Test::On },
 			{ "off", SymbolCondition::Test::Off },
@@ -163,6 +178,13 @@ namespace CircuitSimulator
 			{ "info", ErcSeverity::Info },
 			{ "warning", ErcSeverity::Warning },
 			{ "error", ErcSeverity::Error } };
+
+		const std::pair<const char*, ScopeTrace::Kind> kTraceKinds[] = {
+			{ "signal", ScopeTrace::Kind::Signal },
+			{ "command", ScopeTrace::Kind::Command },
+			{ "potential", ScopeTrace::Kind::Potential },
+			{ "current", ScopeTrace::Kind::Current },
+			{ "measure", ScopeTrace::Kind::Measure } };
 
 		const QString kSchematic = QStringLiteral("schematic");
 
@@ -455,6 +477,55 @@ namespace CircuitSimulator
 			return busTypes;
 		}
 
+		// The saved Scope (T-174): `traces` (lanes by ids: kind signal (default) and measure need instance and name,
+		// command device and name, potential and current instance and pin; `path` the block instances) and `window` (s,
+		// >= 0, 0 = all).
+		// The ids are not looked up: a lane whose part is gone is kept and skipped by the Scope panel.
+		ProjectScope readScope(const Node& node)
+		{
+			ProjectScope scope;
+			if (!node.present())
+				return scope;
+			node.object();
+			if (const Node traces = node["traces"]; traces.present())
+			{
+				for (qsizetype k = 0; k < traces.size(); ++k)
+				{
+					const Node item = traces[k];
+					item.object();
+					ScopeTrace trace;
+					if (item["kind"].present())
+						trace.kind = item["kind"].oneOf(kTraceKinds);
+					if (const Node path = item["path"]; path.present())
+						for (qsizetype p = 0; p < path.size(); ++p)
+							trace.path.push_back(path[p].id());
+					if (item["device"].present())
+						trace.device = item["device"].id();
+					if (item["instance"].present())
+						trace.instance = item["instance"].id();
+					if (item["pin"].present())
+						trace.pin = item["pin"].id();
+					trace.name = readOptionalString(item["name"]);
+					const bool command = trace.kind == ScopeTrace::Kind::Command;
+					const bool pin = trace.kind == ScopeTrace::Kind::Potential || trace.kind == ScopeTrace::Kind::Current;
+					if (command ? trace.device == 0 : trace.instance == 0)
+						refuse("file.invalid", item[command ? "device" : "instance"].path);
+					if (pin ? trace.pin == 0 : trace.name.isEmpty())
+						refuse("file.invalid", item[pin ? "pin" : "name"].path);
+					trace.extra = extrasOf(item);
+					scope.traces.push_back(trace);
+				}
+			}
+			if (node["window"].present())
+			{
+				scope.window = node["window"].number();
+				if (!(scope.window >= 0) || !std::isfinite(scope.window))
+					refuse("file.invalid", node["window"].path);
+			}
+			scope.extra = extrasOf(node);
+			return scope;
+		}
+
 		LocalizedText readText(const Node& node)
 		{
 			LocalizedText text;
@@ -498,7 +569,10 @@ namespace CircuitSimulator
 				ActionSource source;
 				source.kind = item["kind"].oneOf(kSourceKinds);
 				if (source.kind == ActionSource::Kind::Key)
+				{
 					source.key = item["key"].string();
+					source.keyDown = readOptionalString(item["keyDown"]);
+				}
 				if (source.kind != ActionSource::Kind::Device)
 					source.mode = item["mode"].oneOf(kModes);
 				source.extra = extrasOf(item);
@@ -626,7 +700,22 @@ namespace CircuitSimulator
 			}
 			rule.kind = *kind;
 			rule.target = *target;
-			if (rule.kind == SymbolRule::Kind::State)
+			// A value text (T-178) is proportional only; another kind on it is kept raw, as an older reader keeps the
+			// whole rule.
+			if (rule.target == SymbolRule::Target::Text && rule.kind != SymbolRule::Kind::Proportional)
+			{
+				rule.kind = SymbolRule::Kind::Unknown;
+				rule.raw = node.object();
+				return rule;
+			}
+			if (rule.target == SymbolRule::Target::Text)
+			{
+				rule.signal = node["signal"].string();
+				rule.base = node["base"].present() ? node["base"].number() : 0.0;
+				rule.factor = node["factor"].present() ? node["factor"].number() : 1.0;
+				rule.format = node["format"].present() ? node["format"].string() : QStringLiteral("{value}");
+			}
+			else if (rule.kind == SymbolRule::Kind::State)
 			{
 				const Node states = node["states"];
 				for (qsizetype k = 0; k < states.size(); ++k)
@@ -772,6 +861,9 @@ namespace CircuitSimulator
 			const Node actions = node["actions"];
 			for (const QString& key : actions.object().keys())
 				instance.actions[key] = readBinding(actions[key]);
+			const Node analog = node["analog"];
+			for (const QString& key : analog.present() ? analog.object().keys() : QStringList())
+				instance.analogValues[key] = analog[key].number();
 			const Node terminals = node["terminals"];
 			std::map<Id, QString> overrides;
 			for (const QString& pin : terminals.object().keys())
@@ -1069,6 +1161,12 @@ namespace CircuitSimulator
 				const Node item = actions[k];
 				ActionDecl decl{ item["key"].string(), readBinding(item["default"]), item["required"].boolean(),
 								 item["exposure"].oneOf(kExposures), readOptionalText(item["label"]) };
+				if (item["type"].present())
+					decl.type = item["type"].oneOf(kActionTypes);
+				decl.minimum = readOptionalNumber(item["min"]);
+				decl.maximum = readOptionalNumber(item["max"]);
+				decl.step = readOptionalNumber(item["step"]);
+				decl.unit = readOptionalString(item["unit"]);
 				decl.extra = extrasOf(item);
 				definition.actions.push_back(decl);
 			}
@@ -1266,6 +1364,8 @@ namespace CircuitSimulator
 				object["kind"] = nameOf(kSourceKinds, source.kind);
 				if (source.kind == ActionSource::Kind::Key)
 					object["key"] = source.key;
+				if (source.kind == ActionSource::Kind::Key && !source.keyDown.isEmpty())
+					object["keyDown"] = source.keyDown;
 				if (source.kind != ActionSource::Kind::Device)
 					object["mode"] = nameOf(kModes, source.mode);
 				array.append(withExtras(object, source.extra));
@@ -1344,6 +1444,8 @@ namespace CircuitSimulator
 				if (rule.kind == SymbolRule::Kind::Proportional)
 					object["base"] = writeSymbolValue(rule.base);
 				object["factor"] = writeSymbolValue(rule.factor);
+				if (rule.target == SymbolRule::Target::Text)
+					object["format"] = rule.format;
 			}
 			if (rule.transition)
 				object["transition"] = writeTransition(*rule.transition);
@@ -1482,6 +1584,13 @@ namespace CircuitSimulator
 			for (const auto& [key, binding] : instance.actions)
 				actions[key] = writeBinding(binding);
 			object["actions"] = actions;
+			if (!instance.analogValues.empty())	// absent in files without analog starting values (T-180)
+			{
+				QJsonObject analog;
+				for (const auto& [key, value] : instance.analogValues)
+					analog[key] = value;
+				object["analog"] = analog;
+			}
 			QJsonObject terminals;
 			for (const auto& [pin, designation] : instance.terminalOverrides())
 				terminals[QString::number(pin)] = designation;
@@ -1667,10 +1776,22 @@ namespace CircuitSimulator
 			object["parameters"] = parameters;
 			QJsonArray actions;
 			for (const ActionDecl& decl : definition.actions)
-				actions.append(withExtras({ { "key", decl.key }, { "default", writeBinding(decl.defaultBinding) },
-											{ "required", decl.required }, { "exposure", nameOf(kExposures, decl.exposure) },
-											{ "label", writeText(decl.label) } },
-										  decl.extra));
+			{
+				QJsonObject action{ { "key", decl.key }, { "default", writeBinding(decl.defaultBinding) },
+									{ "required", decl.required }, { "exposure", nameOf(kExposures, decl.exposure) },
+									{ "label", writeText(decl.label) } };
+				if (decl.type != ActionType::Boolean)
+					action["type"] = nameOf(kActionTypes, decl.type);
+				if (decl.minimum)
+					action["min"] = *decl.minimum;
+				if (decl.maximum)
+					action["max"] = *decl.maximum;
+				if (decl.step)
+					action["step"] = *decl.step;
+				if (!decl.unit.isEmpty())
+					action["unit"] = decl.unit;
+				actions.append(withExtras(action, decl.extra));
+			}
 			object["actions"] = actions;
 
 			if (definition.kind() == Definition::Kind::Part)
@@ -1847,6 +1968,7 @@ namespace CircuitSimulator
 			loaded.properties = readProperties(root["properties"]);
 			loaded.settings = readSettings(root["settings"]);
 			loaded.busTypes = readBusTypes(root["busTypes"]);
+			loaded.scope = readScope(root["scope"]);
 			const Node definitions = root["definitions"];
 			for (qsizetype k = 0; k < definitions.size(); ++k)
 				if (!loaded.addDefinition(readDefinition(definitions[k])))
@@ -1953,6 +2075,38 @@ namespace CircuitSimulator
 		}
 		if (!busTypes.isEmpty())
 			root["busTypes"] = busTypes;
+
+		QJsonObject scope;
+		QJsonArray traces;
+		for (const ScopeTrace& trace : project.scope.traces)
+		{
+			QJsonObject item;
+			if (trace.kind != ScopeTrace::Kind::Signal)
+				item["kind"] = nameOf(kTraceKinds, trace.kind);
+			if (!trace.path.empty())
+			{
+				QJsonArray path;
+				for (const Id id : trace.path)
+					path.append(qint64(id));
+				item["path"] = path;
+			}
+			if (trace.device != 0)
+				item["device"] = qint64(trace.device);
+			if (trace.instance != 0)
+				item["instance"] = qint64(trace.instance);
+			if (trace.pin != 0)
+				item["pin"] = qint64(trace.pin);
+			if (!trace.name.isEmpty())
+				item["name"] = trace.name;
+			traces.append(withExtras(item, trace.extra));
+		}
+		if (!traces.isEmpty())
+			scope["traces"] = traces;
+		if (project.scope.window != ProjectScope::defaultWindow)
+			scope["window"] = project.scope.window;
+		scope = withExtras(scope, project.scope.extra);
+		if (!scope.isEmpty())
+			root["scope"] = scope;
 
 		QJsonArray definitions;
 		for (const auto& entry : project.definitions())	// std::map: sorted by id

@@ -1,6 +1,7 @@
 // @file Runtime.cpp
 // @brief Simulation step (03 section 4), stimuli, electrical engine (section 3), runtime diagnostics (section 7), frames.
 #include "simulation/Behaviour.h"
+#include "simulation/Measurements.h"
 #include <Eigen/SparseCholesky>
 #include <Eigen/SparseCore>
 #include <algorithm>
@@ -46,6 +47,22 @@ namespace CircuitSimulator
 				return RuntimeLog(m_entries, m_entries->size());
 			}
 
+			std::size_t size() const
+			{
+				return m_entries->size();
+			}
+
+			// Keeps the first `size` entries (a restored snapshot). They move to a new store: frames keep the old one.
+			void truncate(std::size_t size)
+			{
+				if (size >= m_entries->size())
+					return;
+				auto kept = std::make_shared<std::vector<LogEntry>>();
+				kept->reserve(std::max<std::size_t>(16, 2 * size));
+				kept->insert(kept->end(), m_entries->begin(), m_entries->begin() + std::ptrdiff_t(size));
+				m_entries = std::move(kept);
+			}
+
 		private:
 			std::shared_ptr<std::vector<LogEntry>> m_entries = std::make_shared<std::vector<LogEntry>>();
 		};
@@ -65,7 +82,7 @@ namespace CircuitSimulator
 		// into one solver node, and their currents are derived after the solve (deriveConnectionCurrents()).
 		struct ElementInfo
 		{
-			enum class Kind { Connection, Resistance, VoltageSource, Transformer, Tie };
+			enum class Kind { Connection, Resistance, VoltageSource, Transformer, Tie, Impedance };
 
 			Kind kind = Kind::Connection;
 			int component = -1;					// -1: wire segment
@@ -73,8 +90,8 @@ namespace CircuitSimulator
 			// Runtime nodes at a, b, secondaryA, secondaryB: RuntimeModel::nodes, then the internal nodes of this
 			// rebuild; NetworkSolver::reference for the reference or none.
 			std::array<int, 4> nodes = { NetworkSolver::reference, NetworkSolver::reference, NetworkSolver::reference, NetworkSolver::reference };
-			double value = 0;					// ohm, DC volt, ratio; a connection: its conductance in the current split
-			NetworkSolver::Complex ac;			// voltage source only
+			double value = 0;					// ohm (an impedance: DC ohm), DC volt, ratio; a connection: its conductance in the current split
+			NetworkSolver::Complex ac;			// voltage source: AC phasor; impedance: AC ohm
 			double ratio = 0;					// transformer only
 			bool connection = false;			// wire segment or closed contact
 		};
@@ -88,7 +105,10 @@ namespace CircuitSimulator
 		std::vector<std::map<QString, int>> signalSlots;		// per component: signal or action name -> signalTable index
 		std::vector<int> commandSlots;							// per device: signalTable index of `actuated`
 		std::vector<std::map<QString, bool>> inputs;			// per component: input level per action
-		std::vector<SignalValue> signalValues;					// per signalTable entry
+		std::vector<std::map<QString, double>> analogValues;	// per component: value per analog action (T-180)
+		std::vector<SignalValue> signalValues;					// per signalTable entry; changed through setValue()
+		std::vector<char> changedFlags;							// per signalTable entry: listed in `changed`
+		std::vector<int> changed;								// signalTable entries set to a new value in this step
 		std::vector<bool> commands;								// per device, committed (visible from the next step)
 
 		std::deque<Stimulus> queue;
@@ -113,7 +133,67 @@ namespace CircuitSimulator
 
 		std::shared_ptr<const Frame> frame;
 
+		// Recording (T-172): the signalTable entries, then the added traces.
+		struct AddedTrace
+		{
+			SignalRef ref;
+			int component = -1;
+			std::size_t pin = 0;	// index into the component's pins
+		};
+		static constexpr double addedTolerance = 1e-9;	// relative change that records an added trace
+		TraceRecorder recorder;
+		std::vector<AddedTrace> added;
+
 		double now() const { return double(steps) * dt; }
+
+		void setValue(int slot, const SignalValue& value)
+		{
+			SignalValue& held = signalValues[std::size_t(slot)];
+			if (held == value)
+				return;
+			held = value;
+			if (!changedFlags[std::size_t(slot)])
+			{
+				changedFlags[std::size_t(slot)] = 1;
+				changed.push_back(slot);
+			}
+		}
+
+		// The reading of an added trace in the current solution (as Frame::value).
+		double addedValue(const AddedTrace& trace) const
+		{
+			if (trace.ref.kind == SignalRef::Kind::Measure)
+				return measurement(*model, *solution, trace.component, trace.ref.name).value_or(0.0);
+			NetworkSolver::Value value;
+			if (trace.ref.kind == SignalRef::Kind::Potential)
+			{
+				const std::size_t node = std::size_t(model->components[std::size_t(trace.component)].nodes[trace.pin]);
+				if (node < solution->nodes.size())
+					value = solution->nodes[node];
+			}
+			else if (std::size_t(trace.component) < solution->pinCurrents.size())
+				value = solution->pinCurrents[std::size_t(trace.component)][trace.pin];
+			return reading(value);
+		}
+
+		// Step 6: the changed signals and the added traces at the time after the step, then the cap.
+		void recordStep()
+		{
+			CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+			const double time = now();
+			for (int slot : changed)
+			{
+				changedFlags[std::size_t(slot)] = 0;
+				recorder.record(std::size_t(slot), time, signalValues[std::size_t(slot)]);
+			}
+			changed.clear();
+			const std::size_t first = model->signalTable.size();
+			for (std::size_t k = 0; k < added.size(); ++k)
+				recorder.record(first + k, time, SignalValue(addedValue(added[k])), addedTolerance);
+			const bool truncated = recorder.truncated();
+			if (recorder.enforceLimit() && !truncated)
+				event(diagnostic(Diagnostic::Severity::Info, QStringLiteral("sim.traceTruncated"), { QString::number(recorder.limit()) }, {}));
+		}
 
 		// Runtime node of a terminal of a component (ElectricalNetwork): a model node, the reference, or an
 		// internal node (numbered after the model nodes).
@@ -366,11 +446,40 @@ namespace CircuitSimulator
 			log.push_back({ LogEntry::Kind::Event, std::move(diagnostic) });
 		}
 
+		// Applies a due stimulus; false when it does not apply (it is not logged then). A SetInput or ToggleInput needs
+		// a boolean action, a SetAnalog or Adjust an analog one; a SetParameter a tunable parameter that the behaviour
+		// takes (else the event sim.notTunable).
 		bool applyStimulus(const Stimulus& stimulus)
 		{
 			const int component = model->component(stimulus.target);
-			if (component < 0 || !model->components[std::size_t(component)].actions.count(stimulus.action))
+			if (component < 0)
 				return false;
+			const RuntimeModel::Component& part = model->components[std::size_t(component)];
+			if (stimulus.kind == Stimulus::Kind::SetParameter)
+			{
+				Behaviour* behaviour = behaviours[std::size_t(component)].get();
+				const bool tunable = std::binary_search(part.tunable.begin(), part.tunable.end(), stimulus.action);
+				if (!tunable || !behaviour || !behaviour->setParameter(stimulus.action, LiteralValue(stimulus.amount)))
+				{
+					event(diagnostic(Diagnostic::Severity::Warning, QStringLiteral("sim.notTunable"), { stimulus.action }, { componentLocation(component) }));
+					return false;
+				}
+				dirty = true;
+				return true;
+			}
+			if (!part.actions.count(stimulus.action))
+				return false;
+			const auto analog = part.analog.find(stimulus.action);
+			const bool analogKind = stimulus.kind == Stimulus::Kind::SetAnalog || stimulus.kind == Stimulus::Kind::Adjust;
+			if (analogKind != (analog != part.analog.end()))
+				return false;
+			if (analogKind)
+			{
+				double& value = analogValues[std::size_t(component)][stimulus.action];
+				const AnalogRange& range = analog->second.range;
+				value = range.clamped(stimulus.kind == Stimulus::Kind::SetAnalog ? stimulus.amount : value + stimulus.amount * range.step);
+				return true;
+			}
 			bool& level = inputs[std::size_t(component)][stimulus.action];
 			level = stimulus.kind == Stimulus::Kind::ToggleInput ? !level : stimulus.value;
 			return true;
@@ -384,6 +493,14 @@ namespace CircuitSimulator
 				const RuntimeModel::Component& component = model->components[c];
 				for (const auto& [key, binding] : component.actions)
 				{
+					if (component.analog.count(key))
+					{
+						// Analog (T-180): the value the inputs left; a device source has no value to give yet.
+						const auto slot = signalSlots[c].find(key);
+						if (slot != signalSlots[c].end())
+							setValue(slot->second, analogValues[c][key]);
+						continue;
+					}
 					const auto input = inputs[c].find(key);
 					bool on = input != inputs[c].end() && input->second;
 					if (component.device >= 0)
@@ -391,7 +508,7 @@ namespace CircuitSimulator
 							on = on || (source.kind == ActionSource::Kind::Device && commands[std::size_t(component.device)]);
 					const auto slot = signalSlots[c].find(key);
 					if (slot != signalSlots[c].end())
-						signalValues[std::size_t(slot->second)] = on;
+						setValue(slot->second, on);
 				}
 			}
 		}
@@ -412,7 +529,7 @@ namespace CircuitSimulator
 			commands = next;
 			for (std::size_t d = 0; d < commands.size(); ++d)
 				if (commandSlots[d] >= 0)
-					signalValues[std::size_t(commandSlots[d])] = bool(commands[d]);
+					setValue(commandSlots[d], bool(commands[d]));
 		}
 
 		// Step 3: rebuild the elements (wire segments first, so a segment's index is its element number) and solve.
@@ -540,6 +657,9 @@ namespace CircuitSimulator
 				case ElementInfo::Kind::Tie:
 					net.addTie(a);
 					break;
+				case ElementInfo::Kind::Impedance:
+					net.addImpedance(a, b, info.value, info.ac);
+					break;
 				case ElementInfo::Kind::VoltageSource:
 					if (fault)
 					{
@@ -578,6 +698,9 @@ namespace CircuitSimulator
 			next->nodes.resize(runtimeNodes);
 			for (std::size_t n = 0; n < runtimeNodes; ++n)
 				next->nodes[n] = result.nodes[std::size_t(solverNode(int(n)))];
+			next->nets.resize(modelNodes);
+			for (std::size_t n = 0; n < modelNodes; ++n)
+				next->nets[n] = solverNode(int(n));
 			next->currents.resize(elements.size());
 			for (std::size_t s = 0; s < solverOwner.size(); ++s)
 				next->currents[std::size_t(solverOwner[s])] = result.currents[s];	// a fault resistance comes first, its source overwrites it
@@ -645,11 +768,40 @@ namespace CircuitSimulator
 		}
 	};
 
+	// What Simulation::snapshot() copies of the SimulationState (T-183): everything a step reads or changes, except the
+	// recording and the logs (only their length) and the solver (only its pattern, NetworkSolver::pattern()).
+	struct SimulationSnapshot
+	{
+		const SimulationState* source = nullptr;	// restore() takes only its own simulation's snapshots
+		std::int64_t steps = 0;
+		std::vector<std::unique_ptr<Behaviour>> behaviours;	// clones; nullptr: inert
+		std::vector<std::map<QString, bool>> inputs;
+		std::vector<std::map<QString, double>> analogValues;
+		std::vector<SignalValue> signalValues;
+		std::vector<bool> commands;
+		std::deque<Stimulus> queue;
+		std::size_t stimuli = 0;	// length of the stimulus log
+		bool dirty = true;
+		std::shared_ptr<const ElectricalSolution> solution;
+		std::vector<SimulationState::ElementInfo> elements;
+		std::vector<int> solverOwner;
+		int internalNodes = 0;
+		std::shared_ptr<const NetworkSolver::Pattern> pattern;
+		std::map<std::pair<int, QString>, Diagnostic> active;
+		std::size_t logEntries = 0;	// length of the runtime log
+		std::map<int, std::vector<int>> marks;
+	};
+
 	// ---- ElectricalNetwork ----------------------------------------------------
 
 	int ElectricalNetwork::resistance(int a, int b, double ohm)
 	{
 		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Resistance, { a, b }, ohm);
+	}
+
+	int ElectricalNetwork::impedance(int a, int b, double dcOhm, NetworkSolver::Complex acOhm)
+	{
+		return m_state.record(m_component, SimulationState::ElementInfo::Kind::Impedance, { a, b }, dcOhm, acOhm);
 	}
 
 	int ElectricalNetwork::connection(int a, int b)
@@ -682,6 +834,11 @@ namespace CircuitSimulator
 		m_state.labelRequests.emplace_back(m_state.node(m_component, terminal), name);
 	}
 
+	double ElectricalNetwork::frequency() const
+	{
+		return m_state.model->frequency;
+	}
+
 	// ---- StepContext ----------------------------------------------------------
 
 	double StepContext::dt() const
@@ -702,6 +859,13 @@ namespace CircuitSimulator
 			&& truthy(m_state.signalValues[std::size_t(it->second)]);
 	}
 
+	double StepContext::analog(const QString& key) const
+	{
+		const std::map<QString, double>& values = m_state.analogValues[std::size_t(m_component)];
+		const auto it = values.find(key);
+		return it != values.end() ? it->second : 0.0;
+	}
+
 	NetworkSolver::Value StepContext::potential(int pin) const
 	{
 		const int node = m_state.node(m_component, pin);
@@ -719,7 +883,7 @@ namespace CircuitSimulator
 		const std::map<QString, int>& named = m_state.signalSlots[std::size_t(m_component)];
 		const auto it = named.find(name);
 		if (it != named.end())
-			m_state.signalValues[std::size_t(it->second)] = value;
+			m_state.setValue(it->second, value);
 	}
 
 	void StepContext::markDirty()
@@ -746,6 +910,18 @@ namespace CircuitSimulator
 		cleared.time = m_state.now();
 		m_state.log.push_back({ LogEntry::Kind::Cleared, cleared });
 		m_state.active.erase(it);
+	}
+
+	void StepContext::setArguments(const QString& code, const QStringList& arguments)
+	{
+		const auto it = m_state.active.find(std::make_pair(m_component, code));
+		if (it != m_state.active.end())
+			it->second.arguments = arguments;
+	}
+
+	void StepContext::report(const QString& code, const QStringList& arguments, Diagnostic::Severity severity)
+	{
+		m_state.event(m_state.diagnostic(severity, code, arguments, { m_state.componentLocation(m_component) }));
 	}
 
 	void StepContext::reportShortCircuit(double current, double limit)
@@ -787,6 +963,11 @@ namespace CircuitSimulator
 	{
 		if (!model)
 			return std::nullopt;
+		if (ref.kind == SignalRef::Kind::Measure)
+		{
+			const std::optional<double> measured = measurement(*this, ref);
+			return measured ? std::optional<SignalValue>(SignalValue(*measured)) : std::nullopt;
+		}
 		if (ref.kind == SignalRef::Kind::Potential || ref.kind == SignalRef::Kind::Current)
 		{
 			InstancePath path = ref.path;
@@ -816,6 +997,21 @@ namespace CircuitSimulator
 		return signalValues[std::size_t(slot)];
 	}
 
+	const Trace* Frame::trace(const SignalRef& ref) const
+	{
+		if (!model)
+			return nullptr;
+		const std::size_t signalCount = model->signalTable.size();
+		if (ref.sampled())
+		{
+			const auto found = std::find(addedTraces.begin(), addedTraces.end(), ref);
+			const std::size_t index = signalCount + std::size_t(found - addedTraces.begin());
+			return found != addedTraces.end() && index < traces.size() ? &traces[index] : nullptr;
+		}
+		const int slot = model->signal(ref);
+		return slot >= 0 && std::size_t(slot) < traces.size() ? &traces[std::size_t(slot)] : nullptr;
+	}
+
 	std::optional<SignalValue> Frame::value(const Project& project, const QUuid& root, const QString& notation) const
 	{
 		const SignalLookup lookup = signalFromText(project, root, notation);
@@ -840,9 +1036,16 @@ namespace CircuitSimulator
 		}
 		s.signalSlots.resize(componentCount);
 		s.inputs.resize(componentCount);
+		s.analogValues.resize(componentCount);
+		for (std::size_t c = 0; c < componentCount; ++c)
+			for (const auto& [key, analog] : s.model->components[c].analog)
+				s.analogValues[c][key] = analog.initial;
 		s.commandSlots.assign(s.model->devices.size(), -1);
 		s.commands.assign(s.model->devices.size(), false);
 		s.signalValues.assign(s.model->signalTable.size(), SignalValue(false));
+		s.changedFlags.assign(s.model->signalTable.size(), 0);
+		for (std::size_t i = 0; i < s.model->signalTable.size(); ++i)
+			s.recorder.record(s.recorder.addTrace(), 0.0, s.signalValues[i]);	// the values the first frame shows
 		for (std::size_t i = 0; i < s.model->signalTable.size(); ++i)
 		{
 			const SignalRef& ref = s.model->signalTable[i];
@@ -901,9 +1104,25 @@ namespace CircuitSimulator
 		}
 		CS_SIM_PROFILING_END_BLOCK;
 
-		// 3. The electrical engine solves only when something changed.
+		// 3. The electrical engine solves only when something changed. Parts that settle on the solution (a current
+		// limit) may re-set their values and mark it dirty; it then solves again, a bounded number of times.
 		if (s.dirty)
+		{
 			s.solve();
+			for (int pass = 0; pass < settlePasses; ++pass)
+			{
+				for (std::size_t c = 0; c < s.electricalParts.size(); ++c)
+				{
+					if (!s.electricalParts[c])
+						continue;
+					StepContext ctx(s, int(c));
+					s.electricalParts[c]->settle(ctx);
+				}
+				if (!s.dirty)
+					break;
+				s.solve();
+			}
+		}
 
 		// 4. Components read the solution and advance.
 		CS_SIM_PROFILING_NONSCOPED_BLOCK("update and commit", CS_COLOR_STAGE_2);
@@ -915,10 +1134,13 @@ namespace CircuitSimulator
 			s.behaviours[c]->update(ctx);
 		}
 
-		// 5. Device commands, visible from the next step (one-step rule). 6. Time.
+		// 5. Device commands, visible from the next step (one-step rule).
 		s.commitCommands();
 		CS_SIM_PROFILING_END_BLOCK;
+
+		// 6. Time, and the recording at the time the next frame shows.
 		++s.steps;
+		s.recordStep();
 	}
 
 	void Simulation::advance(double seconds)
@@ -949,6 +1171,138 @@ namespace CircuitSimulator
 		return m_state->solves;
 	}
 
+	bool Simulation::addTrace(const SignalRef& ref)
+	{
+		SimulationState& s = *m_state;
+		if (!ref.sampled())
+			return s.model->signal(ref) >= 0;
+		if (std::any_of(s.added.begin(), s.added.end(), [&ref](const SimulationState::AddedTrace& trace) { return trace.ref == ref; }))
+			return true;
+		InstancePath path = ref.path;
+		path.push_back(ref.instance);
+		const int component = s.model->component(path);
+		if (component < 0)
+			return false;
+		std::size_t index = 0;
+		if (ref.kind == SignalRef::Kind::Measure)
+		{
+			// T-176: a measurement quantity that applies to the part (u needs two pins).
+			const std::size_t pinCount = s.model->components[std::size_t(component)].pins.size();
+			if (measurementName(ref.name).isEmpty() || pinCount == 0 || (measurementName(ref.name) == MeasureNames::kU && pinCount != 2))
+				return false;
+		}
+		else
+		{
+			const std::vector<Id>& pins = s.model->components[std::size_t(component)].pins;
+			const auto pin = std::find(pins.begin(), pins.end(), ref.pin);
+			if (pin == pins.end())
+				return false;
+			index = std::size_t(pin - pins.begin());
+		}
+		s.added.push_back({ ref, component, index });
+		s.recorder.record(s.recorder.addTrace(), s.now(), SignalValue(s.addedValue(s.added.back())));
+		publish();
+		return true;
+	}
+
+	bool Simulation::removeTrace(const SignalRef& ref)
+	{
+		SimulationState& s = *m_state;
+		const auto found = std::find_if(s.added.begin(), s.added.end(), [&ref](const SimulationState::AddedTrace& trace) { return trace.ref == ref; });
+		if (found == s.added.end())
+			return false;
+		s.recorder.removeTrace(s.model->signalTable.size() + std::size_t(found - s.added.begin()));
+		s.added.erase(found);
+		publish();
+		return true;
+	}
+
+	std::vector<SignalRef> Simulation::addedTraces() const
+	{
+		std::vector<SignalRef> refs;
+		for (const SimulationState::AddedTrace& trace : m_state->added)
+			refs.push_back(trace.ref);
+		return refs;
+	}
+
+	void Simulation::setTraceLimit(std::size_t points)
+	{
+		m_state->recorder.setLimit(points);
+	}
+
+	std::shared_ptr<const SimulationSnapshot> Simulation::snapshot() const
+	{
+		CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const SimulationState& s = *m_state;
+		auto copy = std::make_shared<SimulationSnapshot>();
+		copy->source = &s;
+		copy->steps = s.steps;
+		copy->behaviours.reserve(s.behaviours.size());
+		for (const std::unique_ptr<Behaviour>& behaviour : s.behaviours)
+			copy->behaviours.push_back(behaviour ? behaviour->clone() : nullptr);
+		copy->inputs = s.inputs;
+		copy->analogValues = s.analogValues;
+		copy->signalValues = s.signalValues;
+		copy->commands = s.commands;
+		copy->queue = s.queue;
+		copy->stimuli = s.stimulusLog.size();
+		copy->dirty = s.dirty;
+		copy->solution = s.solution;
+		copy->elements = s.elements;
+		copy->solverOwner = s.solverOwner;
+		copy->internalNodes = s.internalNodes;
+		copy->pattern = s.net.pattern();
+		copy->active = s.active;
+		copy->logEntries = s.log.size();
+		copy->marks = s.marks;
+		return copy;
+	}
+
+	void Simulation::restore(const SimulationSnapshot& saved)
+	{
+		CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		SimulationState& s = *m_state;
+		if (saved.source != &s)
+			return;
+		s.steps = saved.steps;
+		for (std::size_t c = 0; c < s.behaviours.size(); ++c)
+		{
+			const std::unique_ptr<Behaviour>& kept = saved.behaviours[c];
+			s.behaviours[c] = kept ? kept->clone() : nullptr;
+			s.electricalParts[c] = dynamic_cast<ElectricalPart*>(s.behaviours[c].get());	// into the new clones
+		}
+		s.inputs = saved.inputs;
+		s.analogValues = saved.analogValues;
+		s.signalValues = saved.signalValues;
+		std::fill(s.changedFlags.begin(), s.changedFlags.end(), char(0));
+		s.changed.clear();
+		s.commands = saved.commands;
+		s.queue = saved.queue;
+		s.stimulusLog.resize(std::min(saved.stimuli, s.stimulusLog.size()));
+
+		// The engine solves again at the next step, with the snapshot's pattern, so it repeats the solves of the first run
+		// bit for bit.
+		s.dirty = true;
+		s.solution = saved.solution;
+		s.elements = saved.elements;
+		s.solverOwner = saved.solverOwner;
+		s.internalNodes = saved.internalNodes;
+		s.labelRequests.clear();
+		s.net.setPattern(saved.pattern);
+
+		s.active = saved.active;
+		s.log.truncate(saved.logEntries);
+		s.marks = saved.marks;
+
+		const double time = s.now();
+		s.recorder.truncate(time);
+		const std::size_t first = s.model->signalTable.size();
+		for (std::size_t k = 0; k < s.recorder.traceCount(); ++k)
+			if (s.recorder.trace(k).empty())
+				s.recorder.record(k, time, k < first ? s.signalValues[k] : SignalValue(s.addedValue(s.added[k - first])));
+		publish();
+	}
+
 	void Simulation::publish()
 	{
 		CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
@@ -965,6 +1319,11 @@ namespace CircuitSimulator
 		for (const auto& entry : s.active)
 			published->active.push_back(entry.second);
 		published->log = s.log.view();
+		published->traces.reserve(s.recorder.traceCount());
+		for (std::size_t k = 0; k < s.recorder.traceCount(); ++k)
+			published->traces.push_back(s.recorder.trace(k));
+		for (const SimulationState::AddedTrace& trace : s.added)
+			published->addedTraces.push_back(trace.ref);
 		m_state->frame = published;
 	}
 }

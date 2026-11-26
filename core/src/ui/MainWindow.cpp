@@ -19,6 +19,8 @@
 #include "ui/MouseNavigation.h"
 #include "ui/OutputTools.h"
 #include "ui/PagesPanel.h"
+#include "ui/PhasorPanel.h"
+#include "ui/ScopePanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/RenumberDialog.h"
@@ -38,9 +40,11 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QCursor>
 #include <QDockWidget>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMenu>
 #include <QPainter>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -280,6 +284,48 @@ namespace CircuitSimulator
 		m_panels.emplace(QStringLiteral("pages"), pagesDock);
 		addPanelCommand("pages", QT_TRANSLATE_NOOP("Commands", "Pages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Pages panel, the list of the document's pages; without `visible` it toggles."));
 		connect(m_pages, &PagesPanel::refreshed, this, &MainWindow::followPages, Qt::QueuedConnection);
+		// Scope (T-173): the timing diagram of chosen signals, a tab of the Messages panel's dock area; hidden at start,
+		// it shows when a signal is added (scope.add).
+		QDockWidget* scopeDock = new QDockWidget(tr("Scope"), this);
+		scopeDock->setObjectName(QStringLiteral("dock.scope"));
+		m_scope = new ScopePanel(*m_hub, scopeDock);
+		scopeDock->setWidget(m_scope);
+		addDockWidget(Qt::BottomDockWidgetArea, scopeDock);
+		tabifyDockWidget(messagesDock, scopeDock);
+		scopeDock->hide();
+		m_panels.emplace(QStringLiteral("scope"), scopeDock);
+		addPanelCommand("scope", QT_TRANSLATE_NOOP("Commands", "Scope"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles."));
+		connect(m_scope, &ScopePanel::signalAdded, this, [scopeDock]() {
+			scopeDock->show();
+			scopeDock->raise();
+		});
+		// Phasors (T-177): the phasor diagram of the selected part or wire while simulating, a tab of the Properties
+		// panel's dock area; hidden at start. It joins the Properties panel on its first show (unless a saved layout
+		// placed it): a tab group holding only hidden docks would give the Properties panel a narrower first width.
+		QDockWidget* phasorDock = new QDockWidget(tr("Phasors"), this);
+		phasorDock->setObjectName(QStringLiteral("dock.phasor"));
+		m_phasor = new PhasorPanel(*m_hub, phasorDock);
+		phasorDock->setWidget(m_phasor);
+		addDockWidget(Qt::RightDockWidgetArea, phasorDock);
+		phasorDock->hide();
+		connect(phasorDock, &QDockWidget::visibilityChanged, this, [this, properties, phasorDock](bool visible) {
+			if (!visible || m_phasorPlaced)
+				return;
+			m_phasorPlaced = true;
+			QTimer::singleShot(0, this, [this, properties, phasorDock]() {	// not inside the dock layout's show
+				if (phasorDock->isFloating() || properties->isFloating() || dockWidgetArea(properties) != dockWidgetArea(phasorDock))
+					return;
+				const bool shown = !phasorDock->isHidden();
+				tabifyDockWidget(properties, phasorDock);
+				if (shown)
+				{
+					phasorDock->show();
+					phasorDock->raise();
+				}
+			});
+		});
+		m_panels.emplace(QStringLiteral("phasor"), phasorDock);
+		addPanelCommand("phasor", QT_TRANSLATE_NOOP("Commands", "Phasors"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles."));
 		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the component browser (T-074)
 		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
 		for (const auto& [name, dock] : m_panels)	// T-167: the title bars follow tabbing, floating, moves and shows
@@ -872,6 +918,31 @@ namespace CircuitSimulator
 		m_hub->setCheckedState(QStringLiteral("sim.pause"), [runner]() { return runner() && runner()->threaded() && !runner()->running(); });
 		m_hub->setHandler(QStringLiteral("sim.pause"), [this](bool paused) { m_hub->run(QStringLiteral("sim.pause"), { { "paused", paused } }); });
 		m_hub->setEnabledCondition(QStringLiteral("sim.step"), [runner]() { return runner() && !runner()->running(); });
+		// Snapshots (T-183): taken and restored while paused; Restore opens the list of the run's snapshots, oldest first.
+		m_hub->setEnabledCondition(QStringLiteral("sim.snapshot"), [runner]() { return runner() && !runner()->running(); });
+		m_hub->setEnabledCondition(QStringLiteral("sim.restore"), [runner]() { return runner() && !runner()->running(); });
+		QMenu* snapshotMenu = new QMenu(this);
+		snapshotMenu->setObjectName(QStringLiteral("menu.sim.restore"));
+		if (QAction* restore = m_hub->action(QStringLiteral("sim.restore")))
+			restore->setMenu(snapshotMenu);
+		m_hub->setHandler(QStringLiteral("sim.restore"), [snapshotMenu](bool) { snapshotMenu->popup(QCursor::pos()); });
+		connect(m_session, &ProjectSession::commandFinished, snapshotMenu, [this, snapshotMenu, runner]() {
+			// Removed with deleteLater: the rebuild runs inside the slot of one of these actions.
+			for (QAction* old : snapshotMenu->actions())
+			{
+				snapshotMenu->removeAction(old);
+				old->deleteLater();
+			}
+			const std::vector<SimulationRunner::SnapshotInfo> list = runner() ? runner()->snapshots() : std::vector<SimulationRunner::SnapshotInfo>();
+			for (std::size_t k = 0; k < list.size(); ++k)
+			{
+				QAction* entry = new QAction(list[k].name, snapshotMenu);
+				entry->setObjectName(QStringLiteral("sim.restore.%1").arg(k));
+				entry->setToolTip(tr("Goes back to the state at %1 s").arg(list[k].time, 0, 'f', 3));
+				connect(entry, &QAction::triggered, this, [this, name = list[k].name]() { m_hub->run(QStringLiteral("sim.restore"), { { "name", name } }); });
+				snapshotMenu->addAction(entry);
+			}
+		});
 		m_simulation = new SimulationControls(*m_hub, this);	// speed (sim.start, sim.speed), Save Recording
 		for (const auto& [name, dock] : m_panels)
 		{
@@ -946,6 +1017,7 @@ namespace CircuitSimulator
 		m_homeTab = addTab(QStringLiteral("home"), tr("Home"));
 		addButtons(new RibbonButtonGroup(tr("Clipboard"), m_homeTab), { "edit.paste", "edit.cut", "edit.copy", "edit.duplicate", "edit.copyImage", "edit.delete" });
 		addButtons(new RibbonButtonGroup(tr("History"), m_homeTab), { "edit.undo", "edit.redo" });
+		addButtons(new RibbonButtonGroup(tr("Selection"), m_homeTab), { "edit.selectAll" });	// T-194
 		addButtons(new RibbonButtonGroup(tr("Tools"), m_homeTab), { "tool.select", "tool.wire", "tool.bind" });
 		addButtons(new RibbonButtonGroup(tr("Arrange"), m_homeTab), { "edit.rotate", "edit.mirror" });
 		addButtons(new RibbonButtonGroup(tr("Find"), m_homeTab), { "view.find" });
@@ -993,14 +1065,31 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Show"), view), { "view.toggleFlow", "view.toggleLegend" });
 		addButtons(new RibbonButtonGroup(tr("Window"), view), { "view.split", "view.splitDown", "view.closeTab" });
 		addButtons(new RibbonButtonGroup(tr("Pages"), view), { "view.previousPage", "view.nextPage" });	// T-157
-		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages" });
+		addButtons(new RibbonButtonGroup(tr("Panels"), view), { "view.panel.library", "view.panel.project", "view.panel.pages", "view.panel.properties", "view.panel.messages", "view.panel.scope", "view.panel.phasor" });
 
 		m_simulationTab = addTab(QStringLiteral("simulation"), tr("Simulation"));
 		RibbonButtonGroup* run = new RibbonButtonGroup(tr("Run"), m_simulationTab);
-		addButtons(run, { "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed" });
-		if (QToolButton* speed = m_ribbon->findChild<QToolButton*>(QStringLiteral("ribbon.sim.speed")))
-			speed->setPopupMode(QToolButton::InstantPopup);
+		addButtons(run, { "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "dialog.runUntil", "sim.pauseWhen" });	// T-182
+		// Looked up in the group: the tabs are not children of m_ribbon yet, so the speed button kept the split mode before.
+		for (const char* menu : { "ribbon.sim.speed", "ribbon.sim.pauseWhen" })
+			if (QToolButton* button = run->findChild<QToolButton*>(QString::fromLatin1(menu)))
+				button->setPopupMode(QToolButton::InstantPopup);
 		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording" });
+		// T-183: take a snapshot (named after the time), restore one from the list.
+		RibbonButtonGroup* snapshots = new RibbonButtonGroup(tr("Snapshots"), m_simulationTab);
+		addButtons(snapshots, { "sim.snapshot", "sim.restore" });
+		if (QToolButton* button = snapshots->findChild<QToolButton*>(QStringLiteral("ribbon.sim.restore")))
+			button->setPopupMode(QToolButton::InstantPopup);
+		// T-173: the Scope panel's switch (as in View > Panels, so named apart) with Clear and Export.
+		RibbonButtonGroup* scope = new RibbonButtonGroup(tr("Scope"), m_simulationTab);
+		if (QAction* action = m_hub->action(QStringLiteral("view.panel.scope")))
+			(new RibbonButton(action, scope))->setObjectName(QStringLiteral("ribbon.simulation.view.panel.scope"));
+		addButtons(scope, { "scope.clear", "scope.export" });
+		// T-177: the Phasors panel's switch (named apart from View > Panels) and its export.
+		RibbonButtonGroup* measuring = new RibbonButtonGroup(tr("Measuring"), m_simulationTab);
+		if (QAction* action = m_hub->action(QStringLiteral("view.panel.phasor")))
+			(new RibbonButton(action, measuring))->setObjectName(QStringLiteral("ribbon.simulation.view.panel.phasor"));
+		addButtons(measuring, { "phasor.export" });
 		addButtons(new RibbonButtonGroup(tr("Check"), m_simulationTab), { "erc.run" });
 		// The same overlay switches as in the View tab; the object names keep the tab apart.
 		RibbonButtonGroup* overlays = new RibbonButtonGroup(tr("Overlays"), m_simulationTab);
@@ -1059,6 +1148,8 @@ namespace CircuitSimulator
 				if (entry.second)
 					entry.second->setTheme(kind);
 			m_symbolEditors->setTheme(kind);
+			m_scope->setTheme(kind);
+			m_phasor->setTheme(kind);
 			if (!m_session->context().libraries.empty())
 				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
 			const QPalette colours = AppTheme::palette(kind);
@@ -1095,8 +1186,21 @@ namespace CircuitSimulator
 			restoreGeometry(settings.windowGeometry());
 		// A layout of an older version (before T-159 the Pages panel was split below the browser) does not restore;
 		// the default layout applies once and is saved with this version on close.
+		// A layout saved with the Phasors panel (T-177) places it; QDataStream writes the object name as UTF-16 BE.
+		const QString phasorName = QStringLiteral("dock.phasor");
+		QByteArray phasorKey;
+		for (const QChar c : phasorName)
+		{
+			phasorKey.append(char(c.unicode() >> 8));
+			phasorKey.append(char(c.unicode() & 0xff));
+		}
+		const bool hadPhasor = m_phasorPlaced;
+		m_phasorPlaced = m_phasorPlaced || settings.windowState().contains(phasorKey);
 		if (settings.windowState().isEmpty() || !restoreState(settings.windowState(), kLayoutVersion))
+		{
+			m_phasorPlaced = hadPhasor;
 			applyDefaultLayout();
+		}
 		m_library->setCollapsedSections(settings.componentBrowserCollapsed());
 		m_saveLayout = true;
 		scheduleDockTitleBars();	// T-167: the restored tab groups
@@ -1151,7 +1255,8 @@ namespace CircuitSimulator
 	std::vector<QWidget*> MainWindow::panes() const
 	{
 		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_panels.at(QStringLiteral("pages")), m_view,
-				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("messages")) };
+				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("phasor")), m_panels.at(QStringLiteral("messages")),
+				 m_panels.at(QStringLiteral("scope")) };
 	}
 
 	QWidget* MainWindow::paneOf(const QWidget* widget) const

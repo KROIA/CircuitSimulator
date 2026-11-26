@@ -76,7 +76,7 @@ namespace CircuitSimulator
 				label.instance = instance.id();
 				label.key = field.key;
 				label.box = uprightTextBox(Geometry::toSheet(instance, field.position + offset), text, orientAnchor(field.anchor, turns, instance.mirrored),
-										   field.size > 0 ? field.size : kLabelSize, QFont::DemiBold);
+										   fieldTextSize(field), QFont::DemiBold);
 				label.offset = offset;
 				labels.push_back(label);
 			}
@@ -88,7 +88,7 @@ namespace CircuitSimulator
 				label.instance = instance.id();
 				label.key = tagKey;
 				label.box = uprightTextBox(Geometry::toSheet(instance, QPointF(symbol->bounds.right() + kTagGap, 0) + offset), unbound ? unboundText() : designation,
-										   orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize, QFont::DemiBold);
+										   orientAnchor(TextAnchor::Left, turns, instance.mirrored), kTagSize, QFont::DemiBold);
 				label.offset = offset;
 				labels.push_back(label);
 			}

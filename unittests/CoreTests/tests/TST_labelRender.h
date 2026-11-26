@@ -99,6 +99,7 @@ public:
 		ADD_TEST(TST_labelRender::labelOnWireEndDrawsDot);
 		ADD_TEST(TST_labelRender::pageReferenceOnWireEndDrawsArrow);
 		ADD_TEST(TST_labelRender::pageReferenceNameShown);
+		ADD_TEST(TST_labelRender::crossingArea);
 	}
 
 private:
@@ -398,6 +399,75 @@ private:
 				}
 			TEST_ASSERT_M(found, which);
 		}
+	}
+
+	// T-170: areaSelectionOf by the horizontal direction only; segmentTouchesRect is a true segment test (a diagonal
+	// passing a corner of the frame misses it although its box overlaps); a crossing takes a wire through the frame, a
+	// label it touches, an unfilled frame graphic only on its edge, a filled circle inside, a text by its box.
+	TEST_FUNCTION(crossingArea)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LabelRenderTestHelpers;
+
+		TEST_ASSERT(areaSelectionOf(QPointF(0, 0), QPointF(5, 5)) == AreaSelection::Window);
+		TEST_ASSERT(areaSelectionOf(QPointF(0, 5), QPointF(5, 0)) == AreaSelection::Window);
+		TEST_ASSERT(areaSelectionOf(QPointF(0, 0), QPointF(0, 5)) == AreaSelection::Window);
+		TEST_ASSERT(areaSelectionOf(QPointF(5, 5), QPointF(0, 0)) == AreaSelection::Crossing);
+		TEST_ASSERT(areaSelectionOf(QPointF(5, 0), QPointF(0, 5)) == AreaSelection::Crossing);
+
+		const QRectF frame(QPointF(2, 2), QPointF(4, 4));
+		TEST_ASSERT(segmentTouchesRect(QPointF(0, 3), QPointF(6, 3), frame));		// through, both ends outside
+		TEST_ASSERT(segmentTouchesRect(QPointF(3, 3), QPointF(10, 10), frame));	// one end inside
+		TEST_ASSERT(segmentTouchesRect(QPointF(2.5, 2.5), QPointF(3.5, 3.5), frame));	// wholly inside
+		TEST_ASSERT(segmentTouchesRect(QPointF(0, 2), QPointF(6, 2), frame));		// along an edge
+		TEST_ASSERT(!segmentTouchesRect(QPointF(4, 0), QPointF(4, 1.99), frame));
+		TEST_ASSERT(segmentTouchesRect(QPointF(4, 0), QPointF(4, 2), frame));		// ends on a corner
+		TEST_ASSERT(segmentTouchesRect(QPointF(0, 5), QPointF(5, 0.2), frame));	// a diagonal through it
+		TEST_ASSERT(!segmentTouchesRect(QPointF(3, 6.5), QPointF(6.5, 3), frame));	// its box overlaps, the line misses
+		TEST_ASSERT(!segmentTouchesRect(QPointF(5, 0), QPointF(5, 6), frame));		// beside it
+		TEST_ASSERT(segmentTouchesRect(QPointF(6, 3), QPointF(0, 3), QRectF(QPointF(4, 4), QPointF(2, 2))));	// any orientation
+
+		Project project = blockProject(1);
+		Definition& block = rootOf(project);
+		const Id wire = block.addWire(1, SheetContentTestHelpers::wire({ { 2, 5 }, { 10, 5 } }));
+		const Id net = block.addLabel(1, label("K1:13", { 10, 5 }));
+		const Id outline = block.addGraphic(1, graphicOf(rect({ 2, 20 }, { 12, 26 })));
+		SymbolShape disc;
+		disc.type = SymbolShape::Type::Circle;
+		disc.position = QPointF(20, 23);
+		disc.radius = 1.5;
+		disc.fill = QStringLiteral("fill");
+		const Id circle = block.addGraphic(1, graphicOf(disc));
+		SymbolShape words;
+		words.type = SymbolShape::Type::Text;
+		words.text = QStringLiteral("Main supply");
+		words.position = QPointF(40, 23);
+		words.anchor = TextAnchor::Left;
+		words.size = 1.0;
+		const Id text = block.addGraphic(1, graphicOf(words));
+
+		// The wire's middle: a window takes nothing, a crossing the wire.
+		const QRectF onWire(QPointF(5, 4), QPointF(7, 6));
+		TEST_ASSERT(elementsIn(project, block, 1, onWire).empty());
+		TEST_ASSERT(elementsIn(project, block, 1, onWire, AreaSelection::Crossing) == std::vector<Id>{ wire });
+		// Just above the wire, below nothing: nothing either way.
+		TEST_ASSERT(elementsIn(project, block, 1, QRectF(QPointF(5, 6), QPointF(7, 7)), AreaSelection::Crossing).empty());
+		// The label's text right of its point: a crossing takes the label (and not the wire, which ends at 10).
+		const QRectF netBox = labelBounds(*block.label(net));
+		const QRectF onNet(QPointF(netBox.right() - 0.3, netBox.top()), QPointF(netBox.right() + 1, netBox.top() + 0.2));
+		TEST_ASSERT(elementsIn(project, block, 1, onNet).empty());
+		TEST_ASSERT(elementsIn(project, block, 1, onNet, AreaSelection::Crossing) == std::vector<Id>{ net });
+		// Inside the unfilled frame: nothing; over its left edge: the frame.
+		TEST_ASSERT(elementsIn(project, block, 1, QRectF(QPointF(5, 22), QPointF(8, 24)), AreaSelection::Crossing).empty());
+		TEST_ASSERT(elementsIn(project, block, 1, QRectF(QPointF(1, 22), QPointF(3, 24)), AreaSelection::Crossing) == std::vector<Id>{ outline });
+		// Inside the filled circle: the circle; a frame on a corner of its box, beside the disc: nothing.
+		TEST_ASSERT(elementsIn(project, block, 1, QRectF(QPointF(19.8, 22.8), QPointF(20.2, 23.2)), AreaSelection::Crossing) == std::vector<Id>{ circle });
+		TEST_ASSERT(elementsIn(project, block, 1, QRectF(QPointF(18.4, 21.4), QPointF(18.7, 21.7)), AreaSelection::Crossing).empty());
+		// The text's box: taken by a crossing over its start.
+		TEST_ASSERT(elementsIn(project, block, 1, QRectF(QPointF(39, 22.8), QPointF(40.5, 23.2)), AreaSelection::Crossing) == std::vector<Id>{ text });
+		// A window over everything takes the same as a crossing.
+		TEST_ASSERT(elementsIn(project, block, 1, QRectF(0, 0, 60, 30)) == elementsIn(project, block, 1, QRectF(0, 0, 60, 30), AreaSelection::Crossing));
 	}
 };
 

@@ -3,7 +3,7 @@
 // preview of the result, wire grips and dragging a wire point (one edit.moveWireVertex), double click or U for
 // edit.selectConnection, pan on empty space, the context menu (with Lock or Unlock on a block instance, T-096) and the
 // edit keys; right-button drag selects an area (T-154), frames on movable texts (T-155), Ctrl+click on a page reference
-// goes to its counterpart (T-156).
+// goes to its counterpart (T-156); a band dragged to the right is a window, to the left a crossing (T-170).
 #include "ui/SelectTool.h"
 #include "edit/Operations.h"
 #include "edit/Transaction.h"
@@ -34,6 +34,7 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kBandAlpha = 0x2a;			// rubber band fill, as the selection backdrop
+		constexpr int kCrossingHueShift = 74;		// a crossing band's tint: `sel` (blue, hue 214) turned to green (T-170)
 		constexpr double kOverlayPenPixels = 1.5;	// preview and rubber band outline
 		constexpr double kVertexHitPixels = 6;		// a wire vertex is hit this near (at least 0.3 grid)
 		constexpr double kVertexMarkPixels = 7;		// side of the square marking a wire vertex
@@ -161,6 +162,8 @@ namespace CircuitSimulator
 		m_float.reset();
 		m_floatView = nullptr;
 		m_state = State::Idle;
+		m_turns = 0;
+		m_mirrored = false;
 		m_hover.reset();
 		m_vertex.reset();
 		m_label.reset();
@@ -232,9 +235,129 @@ namespace CircuitSimulator
 	bool SelectTool::shortcutOverride(SheetView& view, QKeyEvent* event)
 	{
 		CS_UNUSED(view);
-		// In move mode Esc, R and Shift+M act on the floating elements, not through the window's shortcuts.
+		// In move mode Esc, R and Shift+M act on the floating elements, not through the window's shortcuts; during a
+		// press or drag R and Shift+M turn the dragged selection (I-050).
+		if (isDragTurnKey(event))
+			return true;
 		return floating()
 			&& ((event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) || isCommandKey(event, "edit.rotate") || isCommandKey(event, "edit.mirror"));
+	}
+
+	bool SelectTool::isDragTurnKey(const QKeyEvent* event) const
+	{
+		const bool pressed = !m_rightPress
+			&& (m_state == State::Pressed || m_state == State::Drag || m_state == State::VertexPressed || m_state == State::VertexDrag
+				|| m_state == State::LabelPressed || m_state == State::LabelDrag);
+		return pressed && (isCommandKey(event, "edit.rotate") || isCommandKey(event, "edit.mirror"));
+	}
+
+	void SelectTool::turnDrag(SheetView& view, bool mirror)
+	{
+		if (m_state == State::Pressed)
+		{
+			m_moved = true;	// a turn starts the drag where the mouse is (the release places it, turned)
+			m_collapse = false;
+			setState(view, State::Drag);
+		}
+		if (m_state != State::Drag)
+			return;	// a wire vertex or a part's text: nothing to turn
+		if (mirror)
+		{
+			// Mirror after "mirror, turn by t" = "mirror again, turn by -t" (both about the same pivot), as MoveMode.
+			m_mirrored = !m_mirrored;
+			m_turns = (4 - m_turns) % 4;
+		}
+		else
+			m_turns = (m_turns + 1) % 4;
+
+		// The frame points of the selection as turned, in place: what the frame clamps the turned drag by (as
+		// MoveMode::update). Computed once per turn on the scratch copy, which the forced update below then puts back to
+		// the preview; a mouse move must not touch the scratch copy, which the view draws (I-052).
+		m_turnedBounds.reset();
+		if ((m_turns != 0 || m_mirrored) && shownSheet(view) && drawingArea(*view.project(), view.block(), view.sheet()))
+		{
+			ensureScratch(view);
+			m_scratchEdit->rollBack();
+			const Definition* turned = turnScratch(view, selection()) ? m_scratch->definition(view.block()) : nullptr;
+			const Sheet* sheet = turned ? turned->sheet(view.sheet()) : nullptr;
+			std::vector<Id> ids;
+			for (Id id : selection())
+				if (turned && (turned->instance(id) || turned->wire(id) || turned->label(id) || turned->graphic(id)))
+					ids.push_back(id);
+			m_turnedBounds = sheet ? framePointBounds(*m_scratch, *sheet, ids) : std::nullopt;
+		}
+		updateDrag(view, true);
+	}
+
+	void SelectTool::updateDrag(SheetView& view, bool force)
+	{
+		const QPoint wanted = rounded(m_currentGrid - m_pressGrid);
+		const std::optional<QPoint> vertex = m_state == State::VertexDrag && m_vertex ? std::optional<QPoint>(m_vertex->position) : std::nullopt;
+		QPoint offset = keptInFrame(view, selection(), vertex, wanted);
+		if (m_state == State::Drag && (m_turns != 0 || m_mirrored))
+		{
+			// Clamped for the elements as turned (as MoveMode::update), with the bounds turnDrag() took.
+			offset = wanted;
+			if (const std::optional<QRectF> area = m_turnedBounds && shownSheet(view) ? drawingArea(*view.project(), view.block(), view.sheet()) : std::nullopt)
+				offset = clampOffset(*area, *m_turnedBounds, wanted);
+		}
+		if (force || offset != m_offset || (offset != wanted) != m_clamped)
+		{
+			m_offset = offset;
+			m_clamped = offset != wanted;
+			updatePreview(view);
+			view.toolStateChanged();	// the hint shows the offset
+			view.update();
+		}
+	}
+
+	void SelectTool::ensureScratch(const SheetView& view)
+	{
+		if (!m_scratch)
+		{
+			m_scratch = std::make_unique<Project>(*view.project());
+			m_scratchEdit = std::make_unique<Transaction>(*m_scratch, QStringLiteral("preview"));
+		}
+	}
+
+	bool SelectTool::turnScratch(const SheetView& view, const std::vector<Id>& ids)
+	{
+		if (m_mirrored && (!mirrorElements(*m_scratchEdit, view.block(), ids) || m_scratchEdit->outsideFrame()))
+			return false;
+		return m_turns == 0 || (rotateElements(*m_scratchEdit, view.block(), ids, m_turns) && !m_scratchEdit->outsideFrame());
+	}
+
+	void SelectTool::commitTurnedDrag(const SheetView& view)
+	{
+		ProjectSession& session = m_hub.session();
+		const QUuid blockId = view.block();
+		const std::vector<Id> selected = selection();
+		// The ids the block still has (a step before may have merged a wire away), as a command argument.
+		const auto existing = [&session, &blockId, &selected]() {
+			QVariantList elements;
+			if (const Definition* block = session.context().project.definition(blockId))
+				for (Id id : selected)
+					if (block->instance(id) || block->wire(id) || block->label(id) || block->graphic(id))
+						elements.append(qulonglong(id));
+			return elements;
+		};
+		const auto move = [&]() {
+			QVariantMap args{ { "elements", existing() }, { "dx", m_offset.x() }, { "dy", m_offset.y() } };
+			if (m_detach)
+				args.insert(QStringLiteral("detach"), true);
+			return m_hub.run(QStringLiteral("edit.move"), args).ok;
+		};
+		session.beginUndoGroup(QStringLiteral("edit.move"));
+		bool ok = true;
+		if (m_moveFirst && !m_offset.isNull())
+			ok = move();
+		if (ok && m_mirrored)
+			ok = m_hub.run(QStringLiteral("edit.mirror"), { { "elements", existing() } }).ok;
+		if (ok && m_turns != 0)
+			ok = m_hub.run(QStringLiteral("edit.rotate"), { { "elements", existing() }, { "steps", m_turns } }).ok;
+		if (ok && !m_moveFirst && !m_offset.isNull())
+			move();
+		session.endUndoGroup();
 	}
 
 	std::optional<WireVertexHit> SelectTool::selectedVertex() const
@@ -300,18 +423,15 @@ namespace CircuitSimulator
 	void SelectTool::updatePreview(const SheetView& view)
 	{
 		const bool label = m_state == State::LabelDrag && m_label;
-		if (!view.project() || (label ? m_labelOffset == m_label->offset : m_offset.isNull()))
+		const bool turned = m_state == State::Drag && (m_turns != 0 || m_mirrored);
+		if (!view.project() || (label ? m_labelOffset == m_label->offset : m_offset.isNull() && !turned))
 		{
 			if (m_scratchEdit)
 				m_scratchEdit->rollBack();
 			m_preview = nullptr;
 			return;
 		}
-		if (!m_scratch)
-		{
-			m_scratch = std::make_unique<Project>(*view.project());
-			m_scratchEdit = std::make_unique<Transaction>(*m_scratch, QStringLiteral("preview"));
-		}
+		ensureScratch(view);
 		m_scratchEdit->rollBack();
 		if (label)
 		{
@@ -323,9 +443,33 @@ namespace CircuitSimulator
 			m_preview = instance ? m_scratch->definition(view.block()) : nullptr;
 			return;
 		}
-		const bool edited = m_state == State::VertexDrag && m_vertex
-			? moveWireVertex(*m_scratchEdit, view.block(), m_vertex->wire, m_vertex->index, m_vertex->position + m_offset)
-			: moveElements(*m_scratchEdit, view.block(), selection(), m_offset, m_detach);
+		bool edited = false;
+		if (m_state == State::VertexDrag && m_vertex)
+			edited = moveWireVertex(*m_scratchEdit, view.block(), m_vertex->wire, m_vertex->index, m_vertex->position + m_offset);
+		else if (!turned)
+			edited = moveElements(*m_scratchEdit, view.block(), selection(), m_offset, m_detach);
+		else
+		{
+			// Turned (I-050): the commit's steps, mirror and turn, then the move; when a turn step alone would leave the
+			// frame, the move first (the pivot moves along: the same result), as MoveMode.
+			const std::vector<Id> ids = selection();
+			const auto existing = [this, &view, &ids]() {
+				std::vector<Id> kept;
+				if (const Definition* block = m_scratch->definition(view.block()))
+					for (Id id : ids)
+						if (block->instance(id) || block->wire(id) || block->label(id) || block->graphic(id))
+							kept.push_back(id);
+				return kept;
+			};
+			m_moveFirst = false;
+			edited = turnScratch(view, ids) && (m_offset.isNull() || moveElements(*m_scratchEdit, view.block(), existing(), m_offset, m_detach));
+			if ((!edited || m_scratchEdit->outsideFrame()) && !m_offset.isNull())
+			{
+				m_scratchEdit->rollBack();
+				m_moveFirst = true;
+				edited = moveElements(*m_scratchEdit, view.block(), ids, m_offset, m_detach) && !m_scratchEdit->outsideFrame() && turnScratch(view, existing());
+			}
+		}
 		const bool previewed = edited && !m_scratchEdit->outsideFrame();	// as the commit will check it (T-136)
 		m_preview = previewed ? m_scratch->definition(view.block()) : nullptr;
 	}
@@ -366,6 +510,9 @@ namespace CircuitSimulator
 		m_currentGrid = m_pressGrid;
 		m_offset = QPoint();
 		m_clamped = false;
+		m_turns = 0;
+		m_mirrored = false;
+		m_moveFirst = false;
 		m_moved = false;
 		m_collapse = false;
 		m_additive = event->modifiers().testFlag(Qt::ControlModifier);
@@ -567,19 +714,7 @@ namespace CircuitSimulator
 		case State::Drag:
 		case State::VertexDrag:
 			if (m_state == State::Drag || m_state == State::VertexDrag)
-			{
-				const QPoint wanted = rounded(m_currentGrid - m_pressGrid);
-				const std::optional<QPoint> vertex = m_state == State::VertexDrag && m_vertex ? std::optional<QPoint>(m_vertex->position) : std::nullopt;
-				const QPoint offset = keptInFrame(view, selection(), vertex, wanted);
-				if (offset != m_offset || (offset != wanted) != m_clamped)
-				{
-					m_offset = offset;
-					m_clamped = offset != wanted;
-					updatePreview(view);
-					view.toolStateChanged();	// the hint shows the offset
-					view.update();
-				}
-			}
+				updateDrag(view, false);
 			break;
 		case State::Band:
 			if (m_moved)
@@ -629,6 +764,7 @@ namespace CircuitSimulator
 
 		const State state = m_state;
 		m_state = State::Idle;	// a failing command must not leave the tool mid-drag
+		const bool previewed = m_preview != nullptr;
 		dropPreview();
 		switch (state)
 		{
@@ -658,7 +794,12 @@ namespace CircuitSimulator
 			}
 			break;
 		case State::Drag:
-			if (!m_offset.isNull())
+			if (m_turns != 0 || m_mirrored)
+			{
+				if (previewed)	// a refused turned move changes nothing (its outlines showed it)
+					commitTurnedDrag(view);
+			}
+			else if (!m_offset.isNull())
 			{
 				QVariantList elements;
 				for (Id id : selection())
@@ -688,6 +829,8 @@ namespace CircuitSimulator
 		}
 		m_offset = QPoint();
 		m_clamped = false;
+		m_turns = 0;
+		m_mirrored = false;
 		setState(view, State::Idle);
 		event->accept();
 		return true;
@@ -698,7 +841,7 @@ namespace CircuitSimulator
 		const Definition* block = nullptr;
 		std::vector<Id> ids;
 		if (shownSheet(view, &block))
-			ids = elementsIn(*view.project(), *block, view.sheet(), QRectF(m_pressGrid, m_currentGrid).normalized());
+			ids = elementsIn(*view.project(), *block, view.sheet(), QRectF(m_pressGrid, m_currentGrid).normalized(), bandMode());
 		if (m_additive)
 		{
 			std::vector<Id> merged = selection();
@@ -800,6 +943,8 @@ namespace CircuitSimulator
 			{
 				dropPreview();
 				m_label.reset();
+				m_turns = 0;	// the drag's turns go with it (I-050)
+				m_mirrored = false;
 				setState(view, State::Cancelled);
 			}
 			else if (m_state == State::Idle && !selection().empty())
@@ -809,6 +954,12 @@ namespace CircuitSimulator
 			}
 			else
 				return false;
+			event->accept();
+			return true;
+		}
+		if (isDragTurnKey(event))
+		{
+			turnDrag(view, isCommandKey(event, "edit.mirror"));
 			event->accept();
 			return true;
 		}
@@ -987,12 +1138,27 @@ namespace CircuitSimulator
 			}
 		}
 		else
-		{
-			QColor fill = theme.sel;
-			fill.setAlpha(kBandAlpha);
-			painter.setBrush(fill);
-			painter.drawRect(QRectF(m_pressGrid, m_currentGrid).normalized());
-		}
+			paintArea(painter, theme, m_pressGrid, m_currentGrid, 1 / view.pixelsPerGrid());
+		painter.restore();
+	}
+
+	QColor SelectTool::areaFill(const Theme& theme, AreaSelection mode)
+	{
+		QColor fill = theme.sel;
+		if (mode == AreaSelection::Crossing)	// the selection blue turned to green (KiCad's crossing tint)
+			fill = QColor::fromHsv((fill.hsvHue() + 360 - kCrossingHueShift) % 360, fill.hsvSaturation(), fill.value());
+		fill.setAlpha(kBandAlpha);
+		return fill;
+	}
+
+	void SelectTool::paintArea(QPainter& painter, const Theme& theme, const QPointF& from, const QPointF& to, double pixel)
+	{
+		const AreaSelection mode = areaSelectionOf(from, to);
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing);
+		painter.setPen(QPen(theme.sel, kOverlayPenPixels * pixel, mode == AreaSelection::Crossing ? Qt::DashLine : Qt::SolidLine));
+		painter.setBrush(areaFill(theme, mode));
+		painter.drawRect(QRectF(from, to).normalized());
 		painter.restore();
 	}
 
@@ -1042,9 +1208,22 @@ namespace CircuitSimulator
 				return atFrame(m_float->clamped(), text.arg(m_float->offset().x()).arg(m_float->offset().y()).arg(key("edit.rotate"), key("edit.mirror")));
 			}
 		case State::Drag:
+		{
+			const auto key = [this](const char* id) {
+				const QAction* action = m_hub.action(QString::fromLatin1(id));
+				return action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
+			};
 			if (m_detach)
-				return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y()));
-			return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y()));
+				return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool",
+																	  "Moving detached by %1, %2 grid (the wires stay); release to place, %3 rotates, %4 mirrors, Esc cancels")
+											  .arg(m_offset.x())
+											  .arg(m_offset.y())
+											  .arg(key("edit.rotate"), key("edit.mirror")));
+			return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving by %1, %2 grid; release to place, %3 rotates, %4 mirrors, Esc cancels")
+										  .arg(m_offset.x())
+										  .arg(m_offset.y())
+										  .arg(key("edit.rotate"), key("edit.mirror")));
+		}
 		case State::VertexDrag:
 			return atFrame(m_clamped, QCoreApplication::translate("CircuitSimulator::SelectTool", "Moving the wire corner by %1, %2 grid; release to place, Esc cancels").arg(m_offset.x()).arg(m_offset.y()));
 		case State::LabelDrag:
@@ -1054,7 +1233,9 @@ namespace CircuitSimulator
 					.arg(m_currentGrid.y() - m_pressGrid.y(), 0, 'f', 2);
 			break;
 		case State::Band:
-			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Release to select what lies inside the frame; Esc cancels");
+			if (bandMode() == AreaSelection::Crossing)
+				return QCoreApplication::translate("CircuitSimulator::SelectTool", "Crossing (dragged to the left): release to select everything the frame touches; Esc cancels");
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels");
 		default:
 			break;
 		}

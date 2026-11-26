@@ -56,9 +56,18 @@ namespace CircuitSimulator
 	// (for a block: its appearance body).
 	CIRCUIT_SIMULATOR_API QRectF instanceBounds(const Project& project, const Instance& instance,
 												const QString& standard = QStringLiteral("IEC"));
+	// The box a placed part may draw in while it animates (I-042): instanceBounds() united with the area every group
+	// that a rotation rule turns sweeps around its pivot over the angles the rule can give (the drawn angle, a state's
+	// angle, base + factor * signal over the range of the action it reads; a full turn for a rate rule or another
+	// signal). Equal to instanceBounds() for a part whose turning groups stay inside it (every library part but the
+	// rheostat and the spinning arcs of Motor 1~, Motor DC and Motor 3~ (U V W)). Point hits (elementAt), crossing
+	// selection and the renderer's culling use it.
+	CIRCUIT_SIMULATOR_API QRectF instanceReach(const Project& project, const Instance& instance,
+											   const QString& standard = QStringLiteral("IEC"));
 
 	// The box of what `symbol` draws (T-134), in symbol coordinates: the outlines of its shapes grown by half their line
-	// width, text shapes by their box, groups by their shapes, all as drawn without animation. Null without shapes.
+	// width, text shapes by their box, groups by their shapes, all as drawn without animation. Null without shapes. A live
+	// value text (a text shape with a text rule) is left out: it is a data line under the tag (I-044).
 	// Unlike `bounds` (hit testing), it is the drawing's own extent: tags and cross-reference texts keep their gap to it.
 	CIRCUIT_SIMULATOR_API QRectF symbolDrawingBounds(const Symbol& symbol);
 	// The same for an instance on the sheet (turned and mirrored with it); instanceBounds() for a part without a symbol
@@ -147,16 +156,37 @@ namespace CircuitSimulator
 																			const QString& standard = QStringLiteral("IEC"));
 
 	// The topmost element at `point`, in the order the layers are drawn, the last drawn first: a label whose box
-	// (labelBounds) contains it (T-109), an instance whose box (instanceBounds) contains it, a wire passing within
+	// (labelBounds) contains it (T-109), an instance whose box (instanceReach, I-042) contains it, a wire passing within
 	// `tolerance`, else a graphic (T-109): an image or text inside its box, a filled rect, circle or closed polyline
 	// inside, any line within `tolerance` of its stroke (an unfilled rect is hit on its edge only, so a drawn frame
 	// does not cover the sheet). 0 when there is none.
 	CIRCUIT_SIMULATOR_API Id elementAt(const Project& project, const Definition& block, Id sheet, const QPointF& point,
 									   double tolerance = 0.3, const QString& standard = QStringLiteral("IEC"));
 
-	// Instances whose box and pins, wires whose points, and labels and graphics whose boxes lie wholly inside `rect`;
-	// instances first, then wires, labels and graphics, each in sheet order.
+	// How an area selects (T-170, as KiCad): a window takes what lies wholly inside it, a crossing also what it touches.
+	enum class AreaSelection
+	{
+		Window,
+		Crossing
+	};
+
+	// The kind of an area dragged from `from` to `to` (T-170, KiCad's rule): left to right (or straight up or down) a
+	// window, right to left a crossing. The vertical direction does not matter.
+	CIRCUIT_SIMULATOR_API AreaSelection areaSelectionOf(const QPointF& from, const QPointF& to);
+
+	// Whether the segment from `a` to `b` touches the closed rectangle `rect`: an end inside, or the segment crossing it
+	// (a true segment test, not the segment's box; T-170).
+	CIRCUIT_SIMULATOR_API bool segmentTouchesRect(const QPointF& a, const QPointF& b, const QRectF& rect);
+
+	// The elements `rect` selects; instances first, then wires, labels and graphics, each in sheet order.
+	// Window: instances whose box (instanceBounds) and pins, wires whose points, labels and graphics whose boxes lie wholly
+	// inside; a part's movable texts (instanceLabels) do not count.
+	// Crossing (T-170): in addition everything `rect` touches: an instance whose reach (instanceReach), a pin or one of its movable texts
+	// (tag, fields, contact mirror, "/1.3") it touches; a wire with a segment that touches it (segmentTouchesRect); a
+	// label whose box or page-reference text ("/2.1") it touches; a graphic whose stroke it touches (a filled shape also
+	// inside; a text or an image its box). The rectangle is closed: touching an edge counts.
 	CIRCUIT_SIMULATOR_API std::vector<Id> elementsIn(const Project& project, const Definition& block, Id sheet, const QRectF& rect,
+													 AreaSelection mode = AreaSelection::Window,
 													 const QString& standard = QStringLiteral("IEC"));
 
 	// The pin nearest to `point` within `maxDistance`; nullopt when there is none.

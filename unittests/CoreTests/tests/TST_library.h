@@ -15,7 +15,11 @@ namespace LibraryTestHelpers
 
 	const QString kLibraryPath = QStringLiteral(":/library/electrical-basics.csim");
 	const QString kLatchPath = QStringLiteral(":/examples/latch.csim");
-	const QString kStarDeltaPath = QStringLiteral(":/examples/stardelta.csim");
+	// The web app's EXAMPLES.stardelta (starDelta() below) as a file: the parity reference. The shipped example
+	// (kStarDeltaExamplePath) has had the motor protection switch Q0 in its feeder since T-195, so it no longer equals the
+	// web app's circuit; this fixture is that example before T-195, at the library revisions of T-187.
+	const QString kStarDeltaPath = QStringLiteral(CS_FIXTURES_DIR "/stardelta-webapp.csim");
+	const QString kStarDeltaExamplePath = QStringLiteral(":/examples/stardelta.csim");
 	const QString kNestedPath = QStringLiteral(":/examples/nested.csim");
 
 	// The library's parts and the examples' root blocks have name-based ids: stableId("pb_no") is the part
@@ -38,6 +42,27 @@ namespace LibraryTestHelpers
 		Diagnostic error;
 		loadProject(path, project, error);
 		return project;
+	}
+
+	// The library as the examples embed it: a part an example holds at an older revision (motor3yd before its rated
+	// data, T-165; the parts made tunable, T-180) replaced by the example's copy, so latch(), starDelta() and nested()
+	// build the example files.
+	inline Project asInExamples(Project library)
+	{
+		for (const QString& path : { kLatchPath, kStarDeltaPath, kNestedPath })
+		{
+			const Project example = loadOrEmpty(path);
+			for (const auto& [id, embedded] : example.definitions())
+			{
+				const Definition* current = library.definition(id);
+				if (current && current->revision > embedded.revision)
+				{
+					library.removeDefinition(id);
+					library.addDefinition(embedded);
+				}
+			}
+		}
+		return library;
 	}
 
 	// One part as in the web app's build(): web-app type, grid position, device tag ("" = no device), instance parameters.
@@ -322,6 +347,7 @@ public:
 		ADD_TEST(TST_library::latchTerminalsMatchWebApp);
 		ADD_TEST(TST_library::partsHaveIecSymbols);
 		ADD_TEST(TST_library::contactBladesSwingAwayFromTheSeat);
+		ADD_TEST(TST_library::parameterTextsInEngineeringUnits);
 	}
 
 private:
@@ -388,9 +414,9 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(48));	// 30 parts and 18 contact variants (T-162, T-164)
+		TEST_COMPARE(library.definitions().size(), std::size_t(118));	// 50 parts (Motor 1~: T-189), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
 		const QStringList behaviours = { Keys::kSource, Keys::kEarth, Keys::kTransformer, Keys::kContact, Keys::kCoil, Keys::kLoad, Keys::kMotor3, Keys::kPort,
-									 Keys::kSelector, Keys::kTerminal };
+									 Keys::kSelector, Keys::kTerminal, Keys::kProtection, Keys::kPassive, Keys::kInstrument, Keys::kPowerSupply };
 		for (const auto& entry : library.definitions())
 		{
 			const Definition& part = entry.second;
@@ -490,6 +516,25 @@ private:
 			{ "motor", "M" },		// M
 			{ "motor3", "M" },		// M
 			{ "motor3yd", "M" },	// M
+			{ "mcb1", "F" },		// protection (T-165)
+			{ "mcb1n", "F" },
+			{ "mcb3", "F" },
+			{ "mps3", "Q" },		// a motor protection switch switches power: Q
+			{ "fuse1", "F" },		// T-171
+			{ "fuse3", "F" },
+			{ "rcd2", "F" },
+			{ "rcd4", "F" },
+			{ "olr3", "F" },
+			{ "resistor", "R" },		// T-175
+			{ "inductor", "R" },		// a current-limiting reactor is R in 81346-2
+			{ "capacitor", "C" },
+			{ "potentiometer", "R" },
+			{ "rheostat", "R" },
+			{ "voltmeter", "P" },	// T-178: measuring instruments are P in 81346-2
+			{ "ammeter", "P" },
+			{ "wattmeter", "P" },
+			{ "multimeter", "P" },
+			{ "psu", "T" },			// T-179: a power supply unit converts: T in 81346-2
 			{ "port_in", "" },		// block ports have no device
 			{ "port_out", "" },
 			{ "port_bidir", "" },
@@ -517,7 +562,8 @@ private:
 		TEST_ASSERT_M(written == expected, firstDifference(written, expected));
 	}
 
-	// Each example loads with every definition present and is exactly what latch() and starDelta() build from the library.
+	// Each example loads with every definition present and is exactly what latch() and starDelta() build from the library
+	// (at the revisions the examples embed).
 	TEST_FUNCTION(examplesLoad)
 	{
 		TEST_START;
@@ -525,7 +571,7 @@ private:
 		using namespace FileTestHelpers;
 		using namespace LibraryTestHelpers;
 
-		const Project library = loadOrEmpty(kLibraryPath);
+		const Project library = asInExamples(loadOrEmpty(kLibraryPath));
 		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(library) }, { kStarDeltaPath, starDelta(library) },
 																		  { kNestedPath, nested(library) } };
 		for (const auto& [path, built] : examples)
@@ -555,7 +601,7 @@ private:
 			{ "A1", "A2" },		// coil K1
 			{ "13", "14" },		// no K1
 			{ "23", "24" },		// no K1
-			{ "1", "2" },		// motor M1
+			{ "A1", "A2" },		// motor M1: the web app's "1", "2"; the DC motor's armature is A1-A2 since its revision 3 (T-187 re-sync)
 			{ "33", "34" },		// no K1
 			{ "A1", "A2" },		// ton T1
 			{ "17", "18" },		// no T1: driven by a timer
@@ -586,7 +632,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(48));	// 30 parts and 18 contact variants (T-162, T-164)
+		TEST_COMPARE(library.definitions().size(), std::size_t(118));	// 50 parts (Motor 1~: T-189), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
 		std::string problems;
 		std::size_t rules = 0;
 		for (const auto& [id, part] : library.definitions())
@@ -605,9 +651,13 @@ private:
 			QStringList used;
 			collectSignals(symbol.shapes, used);
 			rules += std::size_t(used.size());
+			// A rule may also read an analog action's value by its key (the potentiometer's wiper, T-181).
+			const auto action = [&part](const QString& signal) {
+				return std::any_of(part.actions.begin(), part.actions.end(), [&signal](const ActionDecl& decl) { return decl.key == signal; });
+			};
 			if (const QStringList* known = behaviourSignals(part.behaviour))
 				for (const QString& signal : used)
-					if (!known->contains(signal))
+					if (!known->contains(signal) && !action(signal))
 						problems += "\n  unknown signal " + signal.toStdString() + ": " + name;
 		}
 		TEST_ASSERT_M(problems.empty(), "library symbols:" + problems);
@@ -693,7 +743,43 @@ private:
 		}
 		TEST_COMPARE(contacts, 6);
 	}
+
+	// T-181: a number parameter in a symbol text below 0.01 or from 10000 up reads in engineering units, the prefix joined
+	// to the unit after the space ("10 µF"); the usual values read as before ("0.03", "1000", "400").
+	TEST_FUNCTION(parameterTextsInEngineeringUnits)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		const QUuid capacitorId(QStringLiteral("c65c16a0-5434-5414-ad34-c205f1a3924c"));
+		const Definition* capacitor = library.definition(capacitorId);
+		TEST_ASSERT(capacitor != nullptr);
+		if (!capacitor)
+			return;
+		const Definition block(Definition::Kind::Block);
+		Instance part;
+		part.definition = capacitorId;
+		const QString micro = QString(QChar(0x00B5));
+		TEST_COMPARE(instanceText(library, block, part, QStringLiteral("{capacitance} F")), QString("10 ") + micro + "F");	// the default 1e-05
+		const auto with = [&](double value, const QString& text) {
+			Instance copy = part;
+			copy.parameters[QStringLiteral("capacitance")] = value;
+			return instanceText(library, block, copy, text);
+		};
+		TEST_COMPARE(with(22000, QStringLiteral("{capacitance} ") + QChar(0x03a9)), QStringLiteral("22 k") + QChar(0x03a9));
+		TEST_COMPARE(with(4.7e-9, QStringLiteral("{capacitance} F")), QString("4.7 nF"));
+		TEST_COMPARE(with(2.2e6, QStringLiteral("{capacitance}")), QString("2.2M"));
+		TEST_COMPARE(with(0.0047, QStringLiteral("{capacitance} F")), QString("4.7 mF"));
+		TEST_COMPARE(with(999999.9999, QStringLiteral("{capacitance} V")), QString("1 MV"));	// rounded up to the next prefix
+		// Unchanged: 0.01 up to below 10000, and 0.
+		TEST_COMPARE(with(0.03, QStringLiteral("{capacitance} A")), QString("0.03 A"));
+		TEST_COMPARE(with(1000, QStringLiteral("{capacitance} V")), QString("1000 V"));
+		TEST_COMPARE(with(400, QStringLiteral("{capacitance} V")), QString("400 V"));
+		TEST_COMPARE(with(0, QStringLiteral("{capacitance} F")), QString("0 F"));
+		TEST_COMPARE(with(1e-5, QStringLiteral("{capacitance} {tag}")), QString("10") + micro + " ");	// no unit after it: joined to the number
+	}
 };
 
 TEST_INSTANTIATE(TST_library);
-

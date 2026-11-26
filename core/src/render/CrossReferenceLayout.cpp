@@ -182,7 +182,7 @@ namespace CircuitSimulator
 						if (labelHidden(instance, field.key) || !labelOffset(instance, field.key).isNull())
 							return QRectF();
 						return uprightTextBox(Geometry::toSheet(instance, field.position), designation, orientAnchor(field.anchor, turns, instance.mirrored),
-											  field.size > 0 ? field.size : kLabelSize, QFont::DemiBold);
+											  fieldTextSize(field), QFont::DemiBold);
 					}
 				return QRectF();
 			}
@@ -209,7 +209,7 @@ namespace CircuitSimulator
 					// The offset is in the part's frame (D-055): it turns and mirrors with the part. The default place keeps
 					// its gap to what the symbol draws, not to its (larger) bounds (T-134).
 					const QPointF offset = Geometry::toSheetVector(instance, labelOffset(instance, crossReferenceTextKey()));
-					const QRectF box = drawingBounds(project, instance, standard);
+					QRectF box = drawingBounds(project, instance, standard);
 					const bool drives = std::any_of(device->drivers.begin(), device->drivers.end(),
 													[&instance](const CrossReferenceDriver& driver) { return driver.instance == instance.id(); });
 					if (drives)
@@ -228,6 +228,15 @@ namespace CircuitSimulator
 					}
 					else if (!device->drivers.empty() && followers.insert(instance.id()).second)
 					{
+						// A timer's contact draws the delay mark left of its blade (T-190): "/1.3" keeps its gap to it.
+						if (const ContactDelay delay = contactDelay(project, block, instance); delay != ContactDelay::None)
+						{
+							const Definition* definition = project.definition(instance.definition);
+							const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+							const QRectF local = symbol ? symbolDrawingBounds(delayedContactSymbol(*symbol, delay)) : QRectF();
+							if (!local.isNull())
+								box = QRectF(Geometry::toSheet(instance, local.topLeft()), Geometry::toSheet(instance, local.bottomRight())).normalized();
+						}
 						const CrossReferenceDriver& driver = device->drivers.front();
 						layout->texts.push_back(makeText(CrossReferenceText::Kind::Driver, instance.id(),
 														 QPointF(box.left() - kDrawingGap, box.center().y()) + offset, TextAnchor::Right,

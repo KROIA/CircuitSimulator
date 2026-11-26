@@ -1,5 +1,5 @@
 // @file ParameterCheck.cpp
-// @brief erc.orphanedParameterValue (T-073).
+// @brief erc.orphanedParameterValue (T-073) and erc.parameterOutOfRange (I-040).
 #include "simulation/ParameterCheck.h"
 #include <algorithm>
 #include <set>
@@ -8,10 +8,10 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		class OrphanCheck
+		class ParameterValueCheck
 		{
 		public:
-			OrphanCheck(const Project& project, std::vector<Diagnostic>& findings)
+			ParameterValueCheck(const Project& project, std::vector<Diagnostic>& findings)
 				: m_project(project)
 				, m_findings(findings)
 			{}
@@ -30,24 +30,35 @@ namespace CircuitSimulator
 					const Definition* definition = m_project.definition(instance->definition);
 					if (!definition || definition->kind() == Definition::Kind::Unknown)
 						continue;
-					for (const auto& entry : instance->parameters)
-						if (!definition->parameter(entry.first))
-							report(block, *instance, entry.first);
+					for (const auto& [key, value] : instance->parameters)
+					{
+						const ParameterDecl* decl = definition->parameter(key);
+						if (!decl)
+						{
+							report(block, *instance, QStringLiteral("erc.orphanedParameterValue"), { key });
+							continue;
+						}
+						const double* number = std::get_if<double>(&value);
+						if (number && ((decl->minimum && *number < *decl->minimum) || (decl->maximum && *number > *decl->maximum)))
+							report(block, *instance, QStringLiteral("erc.parameterOutOfRange"),
+								   { key, QString::number(*number), decl->minimum ? QString::number(*decl->minimum) : QString(),
+									 decl->maximum ? QString::number(*decl->maximum) : QString() });
+					}
 					if (definition->kind() == Definition::Kind::Block)
 						visit(*definition);
 				}
 			}
 
 		private:
-			void report(const Definition& block, const Instance& instance, const QString& key)
+			void report(const Definition& block, const Instance& instance, const QString& code, const QStringList& arguments)
 			{
 				const Device* device = instance.device() != 0 ? block.device(instance.device()) : nullptr;
 				const QString name = device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(instance.id());
 				Diagnostic finding;
 				finding.source = Diagnostic::Source::Erc;
 				finding.severity = Diagnostic::Severity::Warning;
-				finding.code = QStringLiteral("erc.orphanedParameterValue");
-				finding.arguments = QStringList{ name, key };
+				finding.code = code;
+				finding.arguments = QStringList{ name } + arguments;
 				finding.locations = { { block.id(), instance.id(), {} } };
 				m_findings.push_back(finding);
 			}
@@ -58,12 +69,12 @@ namespace CircuitSimulator
 		};
 	}
 
-	std::vector<Diagnostic> orphanedParameterValues(const Project& project, const QUuid& root)
+	std::vector<Diagnostic> parameterValueFindings(const Project& project, const QUuid& root)
 	{
 		std::vector<Diagnostic> findings;
 		const Definition* block = project.definition(root);
 		if (block && block->kind() == Definition::Kind::Block)
-			OrphanCheck(project, findings).visit(*block);
+			ParameterValueCheck(project, findings).visit(*block);
 		return findings;
 	}
 }

@@ -527,6 +527,22 @@
                 "de": "Quellen",
                 "en": "Sources"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Gleichspannungsquelle mit L+ und M (0 V); löst bei Kurzschluss aus.",
                 "en": "DC power supply with L+ and M (0 V); trips on a short circuit."
@@ -584,6 +600,7 @@
                         "en": "Voltage"
                     },
                     "min": 0.1,
+                    "tunable": true,
                     "unit": "V"
                 },
                 {
@@ -629,6 +646,7 @@
                     "y": 2
                 }
             ],
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -673,7 +691,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.5,0.75",
+                            "at": "1.5,1",
                             "key": "volt",
                             "text": "{voltage} V DC"
                         }
@@ -1829,6 +1847,15 @@
                 "de": "Schütze und Relais",
                 "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Anzugsverzögerte Spule: Seitenkästchen mit Kreuz (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
+                        "en": "Slow-operating coil: side box with a cross (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
+                    }
+                }
+            ],
             "description": {
                 "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",
                 "en": "Timing relay that switches its contacts once it has been energised for the delay."
@@ -2015,6 +2042,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2095,13 +2123,21 @@
                         {
                             "points": "-0.8,-0.5 -0.4,-0.5 -0.4,0.5 -0.8,0.5",
                             "type": "polyline"
+                        },
+                        {
+                            "points": "-0.8,-0.5 -0.4,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.8,0.5 -0.4,-0.5",
+                            "type": "line"
                         }
                     ],
                     "texts": [
                         {
-                            "at": "0.2,0",
+                            "anchor": "left",
+                            "at": "1.4,1.75",
                             "key": "volt",
-                            "size": 0.4,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -2112,7 +2148,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.4,0.75",
+                            "at": "1.4,1",
                             "key": "preset",
                             "text": "{preset} s"
                         }
@@ -2125,5 +2161,5 @@
     "format": "CircuitSimulator",
     "formatVersion": 2,
     "root": "1c0190f5-1e28-5f26-a308-c1b90834f6cb",
-    "writtenBy": "0.2.0"
+    "writtenBy": "0.4.0"
 }

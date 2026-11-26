@@ -3,6 +3,7 @@
 // their animation values (02-definition-format section 7, 04-file-format section 2b). All sizes in grid units.
 #pragma once
 
+#include "model/Binding.h"
 #include "model/Definition.h"
 #include "render/AnimationState.h"
 #include "render/Theme.h"
@@ -23,8 +24,11 @@ namespace CircuitSimulator
 		constexpr double kPixel = 1.0 / 20.0;
 		constexpr double kLineWidth = 2 * kPixel;
 		constexpr double kShapeTextSize = 10 * kPixel;	// text shapes with size 0
-		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0, tags
-		constexpr double kTerminalSize = 9 * kPixel;	// terminal designations
+		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0 other than the tag
+		// Print sizes at 2.5 mm per grid (D-061 G2, T-189): device tags 2.5 mm, terminal designations 1.8 mm.
+		constexpr double kTagSize = 1.0;				// the device tag ({tag} field with size 0, a stand-in's tag)
+		constexpr double kTerminalSize = 0.72;			// terminal designations (between whole pixels: laid out finer)
+		constexpr double kPinNameSize = 9 * kPixel;		// pin names of a block's drawn appearance and of a stand-in
 		constexpr double kTagGap = 6 * kPixel;			// a stand-in's tag, or a symbol's without a {tag} field, from the box
 
 		// The label of a contact without a device (web app drawComp()), drawn where the tag goes.
@@ -135,12 +139,31 @@ namespace CircuitSimulator
 		// Draws one shape the same way (a sheet graphic, layer 3; T-109): no rules are evaluated without an animation.
 		void drawShape(QPainter& painter, const SymbolShape& shape, const SymbolContext& context);
 
+		// The IEC delay mark (D-061 G3, T-190; IEC 60617 S00243-S00246, 08 section 3.4) on a contact blade from `pivot`
+		// to `tip`, `scale` times its symbol size: two parallel strokes kDelayMarkGap apart, level, around the middle of
+		// the blade, kDelayMarkLength long towards the operator side (-x), ending on an arc of radius kDelayMarkRadius.
+		// The operation moves the blade towards +x; the movement towards the arc's centre is the delayed one:
+		//   - on-delay: the arc bulges away from the blade, "(=" left of it (the operation is delayed);
+		//   - off-delay: the arc bulges towards the blade, ")=" (the return is delayed).
+		// The same for make and break contacts. Empty for ContactDelay::None or a level blade.
+		constexpr double kDelayMarkGap = 0.2;
+		constexpr double kDelayMarkLength = 0.4;
+		constexpr double kDelayMarkRadius = 0.25;
+		std::vector<SymbolShape> delayMarkShapes(const QPointF& pivot, const QPointF& tip, ContactDelay delay, double scale = 1.0);
+		// `symbol` with the delay mark on its blade nearest the operator (T-190): of the top-level groups with a rotation
+		// rule and a line from the group's pivot (a moving blade), the one with the leftmost pivot; the mark is appended to
+		// that group, so it turns with the blade while simulating and the rule order stays. `symbol` unchanged for
+		// ContactDelay::None or without a blade.
+		Symbol delayedContactSymbol(const Symbol& symbol, ContactDelay delay);
+
 		// The outline of a line, polyline, rect, circle or arc shape in its own coordinates; empty for other types.
 		QPainterPath shapeOutline(const SymbolShape& shape);
 
 		// The box drawUprightText() fills with `text` (grid units): its width from the schematic font's metrics (an
 		// estimate of 0.6 `size` per character without a QGuiApplication), turned by `angle` around `at`.
 		QRectF uprightTextBox(const QPointF& at, const QString& text, TextAnchor anchor, double size, QFont::Weight weight, double angle = 0.0);
+		// The size a symbol's text field is drawn at: its own, else the tag's for a {tag} field, else kLabelSize.
+		double fieldTextSize(const SymbolText& field);
 		// The angle a text shape with `angle` is drawn at on an unturned, unmirrored part: never upside down
 		// (-90 < result <= 90).
 		double uprightAngle(double angle);

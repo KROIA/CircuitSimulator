@@ -93,7 +93,8 @@ namespace MotorAnimationTestHelpers
 		return ok;
 	}
 
-	// Opens the star-delta example in `view` and starts it with S1 pressed; the motor runs in star at 0.5 s.
+	// Opens the star-delta circuit in `view` and starts it with S1 pressed; the motor runs in star at 0.5 s. The web-app
+	// layout (fixture stardelta-webapp.csim, no Q0): the wire ids and points below are those of that layout.
 	inline bool startStarDelta(ProjectSession& session, SheetView& view, bool swapPhases)
 	{
 		session.setThreaded(false);
@@ -101,7 +102,7 @@ namespace MotorAnimationTestHelpers
 		view.setSession(&session);
 		if (!ForeignInputGuardTestHelpers::showExposed(view))
 			return false;
-		if (!session.run(QStringLiteral("file.open"), { { "path", QStringLiteral(":/examples/stardelta.csim") } }).ok)
+		if (!session.run(QStringLiteral("file.open"), { { "path", QStringLiteral(CS_FIXTURES_DIR "/stardelta-webapp.csim") } }).ok)
 			return false;
 		if (swapPhases)
 		{

@@ -16,8 +16,10 @@ namespace CircuitSimulator
 	// - Elements are numbered 0, 1, ... in the order they are added; all add functions return that number.
 	// - Every node without a path to the reference (through resistances, ties, sources, transformer secondaries)
 	//   gets the minimum conductance to it, so floating networks stay solvable and anchored ones stay exact.
-	// - DC pass: the DC values of the sources, transformers open. AC pass: the AC phasors of the sources,
-	//   transformers active. The caller adds both by superposition.
+	// - DC pass: the DC values of the sources, transformers open, impedances at their DC resistance. AC pass: the AC
+	//   phasors of the sources, transformers active, impedances at their complex AC value (T-175). The caller adds both
+	//   by superposition. Floating nodes are found per pass: an impedance open in DC (a capacitor) joins its nodes only
+	//   in the AC pass.
 	// - Element currents enter the element at its first pin (a): a resistance carries (V(a) - V(b)) / R,
 	//   a source delivering power has a negative current, a transformer reports its primary current
 	//   (the secondary current n * I leaves the element at secondaryA).
@@ -63,6 +65,9 @@ namespace CircuitSimulator
 		int addResistance(int a, int b, double ohm, std::function<double(double voltage)> resistanceAt = {});
 		// V(plus) - V(minus) = dc in the DC pass and = ac in the AC pass.
 		int addVoltageSource(int plus, int minus, double dc, Complex ac = {});
+		// Impedance (T-175): `dcOhm` in the DC pass (infinity: open, e.g. a capacitor), `acOhm` in the AC pass (complex,
+		// e.g. R + j omega L, 1 / (j omega C); infinite magnitude: open). Its current is (V(a) - V(b)) / Z in each pass.
+		int addImpedance(int a, int b, double dcOhm, Complex acOhm);
 		// Ideal transformer: V(a) - V(b) = ratio * (V(secondaryA) - V(secondaryB)) + windingResistance * I(primary);
 		// ratio = primary / secondary voltage.
 		int addTransformer(int a, int b, int secondaryA, int secondaryB, double ratio);
@@ -75,9 +80,18 @@ namespace CircuitSimulator
 		// previous solve adds none; a new stamp position widens the pattern and adds one per pass (DC, AC).
 		int patternAnalyses() const;
 
+		// The patterns of the cached matrices (T-183). The pattern grows with the stamps seen since the first solve, and
+		// the factorisation order follows it, so the same stamps can solve to results that differ in the last bits
+		// between solvers with different histories. A solver given another's pattern (setPattern, which analyses it)
+		// solves the same stamps bit for bit as that one: a restored snapshot repeats its run exactly. Immutable and
+		// shared; null passes before the first solve.
+		struct Pattern;
+		std::shared_ptr<const Pattern> pattern() const;
+		void setPattern(const std::shared_ptr<const Pattern>& pattern);
+
 	private:
 		struct Cache;
-		enum class Type { resistance, voltageSource, transformer, tie };
+		enum class Type { resistance, voltageSource, transformer, tie, impedance };
 
 		struct Element
 		{
@@ -85,7 +99,7 @@ namespace CircuitSimulator
 			int a, b;
 			int secondaryA, secondaryB;
 			double value;			// ohm, DC volt or ratio
-			Complex ac;
+			Complex ac;				// AC phasor of a source, AC ohm of an impedance
 			std::function<double(double)> resistanceAt;
 		};
 

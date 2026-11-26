@@ -473,7 +473,12 @@ private:
 		TEST_ASSERT(openLatch(window));
 		SimulationControls& controls = window.simulationControls();
 		TEST_COMPARE(controls.speed(), 1.0);
-		TEST_ASSERT(controls.speedMenu() && controls.speedMenu()->actions().size() == qsizetype(SimulationControls::speeds().size()));
+		TEST_ASSERT(controls.speedMenu() != nullptr);
+		if (!controls.speedMenu())
+			return;
+		const QList<QAction*> entries = controls.speedMenu()->actions();
+		TEST_COMPARE(std::count_if(entries.begin(), entries.end(), [](const QAction* entry) { return !entry->isSeparator(); }),
+					 qsizetype(SimulationControls::speeds().size()));
 		TEST_ASSERT(!controls.chooseSpeed(3));
 		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
 		QAction* five = controls.speedChoice(5);

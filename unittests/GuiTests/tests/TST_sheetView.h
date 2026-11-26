@@ -1,6 +1,7 @@
 // @file TST_sheetView.h
 // @brief Tests of the sheet view (T-032): zoom keeps the point under the cursor, the test hooks find K1 again at
-// three zoom levels, middle-button pan, fit (F) and the cursor grid position. No sleeps; synthetic input only.
+// three zoom levels, middle-button pan, fit (F) and the cursor grid position; the idle prebuild of the next wheel
+// zoom (I-039). No sleeps; synthetic input only.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -61,6 +62,7 @@ public:
 		ADD_TEST(TST_sheetView::zoomKeepsPointUnderCursor);
 		ADD_TEST(TST_sheetView::viewportPositionHitsK1);
 		ADD_TEST(TST_sheetView::panFitAndCursorPosition);
+		ADD_TEST(TST_sheetView::prebuildsNextWheelZoom);
 	}
 
 private:
@@ -186,6 +188,67 @@ private:
 
 		// The default tool's hint is translated text, not empty.
 		TEST_ASSERT(!view.tool().statusHint().isEmpty());
+	}
+
+	// I-039: kPrebuildIdleMs after a wheel zoom the view prepares the next notch in and out (two images at most); the
+	// next wheel notch at the same point takes the prepared image, and the view looks exactly as when it draws its own.
+	// A mouse press (any input) before the idle time stops it; a mouse move restarts it about the new point.
+	TEST_FUNCTION(prebuildsNextWheelZoom)
+	{
+		TEST_START;
+		using namespace SheetViewTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		ProjectSession session;
+		TEST_ASSERT(openLatch(session));
+		SheetView view(4);
+		view.resize(800, 600);
+		view.setSession(&session);
+		view.setFocusPolicy(Qt::NoFocus);	// no keyboard cursor: the grabs below depend on nothing but the zoom
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
+		view.setZoom(1, QPointF());
+		QApplication::processEvents();
+		const QPointF anchor(313, 247);
+
+		// Input before the idle time: nothing prepared.
+		wheelAt(view, anchor, 1);
+		mouse(view, QEvent::MouseButtonPress, QPointF(5, 5), Qt::MiddleButton, Qt::MiddleButton);	// no menu: middle (pan)
+		mouse(view, QEvent::MouseButtonRelease, QPointF(5, 5), Qt::MiddleButton, Qt::NoButton);
+		UnitTest::Gui::waitFor([]() { return false; }, 3 * SheetView::kPrebuildIdleMs);
+		TEST_COMPARE(view.preparedImages(), 0);
+		TEST_ASSERT(!view.prebuilding());
+
+		// Idle after a wheel zoom: both neighbours prepared, in slices.
+		wheelAt(view, anchor, 1);
+		TEST_ASSERT(UnitTest::Gui::waitFor([&view]() { return view.preparedImages() == 2 && !view.prebuilding(); }, 5000));
+		const int adopted = view.adoptedImages();
+		wheelAt(view, anchor, 1);
+		const QImage taken = view.grab().toImage();
+		TEST_COMPARE(view.adoptedImages(), adopted + 1);
+		TEST_ASSERT(view.preparedImages() == 0);	// the other one is of no use at the new zoom
+		view.hide();	// drops the image: the next paint draws its own
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
+		const QImage drawn = view.grab().toImage();
+		TEST_ASSERT(taken == drawn);
+		TEST_COMPARE(view.adoptedImages(), adopted + 1);
+
+		// Out again, through prebuildNow (the same steps at once), and once more with the mouse moved after the wheel.
+		wheelAt(view, anchor, -1);
+		view.prebuildNow();
+		TEST_COMPARE(view.preparedImages(), 2);
+		wheelAt(view, anchor, -1);
+		const QImage takenOut = view.grab().toImage();
+		TEST_COMPARE(view.adoptedImages(), adopted + 2);
+		view.hide();
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(view));
+		TEST_ASSERT(view.grab().toImage() == takenOut);
+		const QPointF moved(401, 199);
+		wheelAt(view, anchor, 1);
+		mouse(view, QEvent::MouseMove, moved, Qt::NoButton, Qt::NoButton);
+		TEST_ASSERT(UnitTest::Gui::waitFor([&view]() { return view.preparedImages() == 2 && !view.prebuilding(); }, 5000));
+		wheelAt(view, moved, 1);
+		view.grab();
+		TEST_COMPARE(view.adoptedImages(), adopted + 3);
 	}
 };
 

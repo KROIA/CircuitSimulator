@@ -53,7 +53,9 @@ namespace CircuitSimulator
 																	bool reports = false);
 
 	// Draws `page` with the painter mapping 1 mm to `pixelsPerMm` device units from the page's top-left corner: a white
-	// page, the sheet in the print theme (texts in `language`, edit mode: no simulation, no selection), clipped to the
+	// page, the sheet in the print theme (texts in `language`; edit mode: no selection, and always the rest position,
+	// D-061 G4: no frame is ever set, so contacts are drawn as at rest, without flow, live colours or live value texts,
+	// whatever a simulation does; the document equals the one exported with the simulation stopped), clipped to the
 	// page, or the report page (paintReportPage()), and with `pageCount` > 0 the footer "Page n of N" (translated, context CircuitSimulator::PageRenderer),
 	// 2.5 mm high, right-aligned 10 mm from the right edge and 2 mm above the bottom edge (in the frame's margin, right
 	// of the zone labels). The painter's state is restored.

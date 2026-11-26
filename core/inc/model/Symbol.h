@@ -112,7 +112,10 @@ namespace CircuitSimulator
 			Rotation,	// around the group's pivot
 			Scale,		// around the group's pivot
 			DashOffset,
-			Glow		// 0..1: a soft halo around a circle in the part colour (T-163); older readers keep the rule raw
+			Glow,		// 0..1: a soft halo around a circle in the part colour (T-163); older readers keep the rule raw
+			// The text of a text shape (T-178): a proportional rule formats base + factor * signal into `format`
+			// (AnimationState.h, valueRuleText()); "—" while there is no value. Older readers keep the rule raw.
+			Text
 		};
 
 		Kind kind = Kind::State;
@@ -121,6 +124,7 @@ namespace CircuitSimulator
 		QString signal;						// Proportional and Rate
 		SymbolValue base = 0.0;				// Proportional
 		SymbolValue factor = 0.0;			// Proportional and Rate (per second)
+		QString format;						// Text: the template, "{value}" or "{value:N}" with N significant digits
 		std::optional<SymbolTransition> transition;
 		QJsonObject raw;					// Unknown only
 		QJsonObject extra;					// known kind: unknown keys (T-022)
@@ -205,8 +209,8 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const SymbolRule& a, const SymbolRule& b)
 	{
-		return std::tie(a.kind, a.target, a.states, a.signal, a.base, a.factor, a.transition, a.raw, a.extra)
-			== std::tie(b.kind, b.target, b.states, b.signal, b.base, b.factor, b.transition, b.raw, b.extra);
+		return std::tie(a.kind, a.target, a.states, a.signal, a.base, a.factor, a.format, a.transition, a.raw, a.extra)
+			== std::tie(b.kind, b.target, b.states, b.signal, b.base, b.factor, b.format, b.transition, b.raw, b.extra);
 	}
 	inline bool operator==(const SymbolShape& a, const SymbolShape& b)
 	{

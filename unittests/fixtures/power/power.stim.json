@@ -1,0 +1,11 @@
+{
+    "stimuli": [],
+    "expectations": [
+        { "time": 0.01, "signal": "M1.pf", "value": 0.85, "tolerance": 1e-6 },
+        { "time": 0.01, "signal": "M1.p", "value": 1295.574, "tolerance": 0.001 },
+        { "time": 0.01, "signal": "M1.U", "value": 230.940, "tolerance": 0.001 },
+        { "time": 0.01, "signal": "X1.p", "value": -1295.574, "tolerance": 0.001 },
+        { "time": 0.01, "signal": "R1.p", "value": 472.830, "tolerance": 0.001 },
+        { "time": 0.01, "signal": "L1.q", "value": 148.544, "tolerance": 0.001 }
+    ]
+}

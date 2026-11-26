@@ -1,6 +1,7 @@
 // @file SymbolTools.cpp
 // @brief The symbol editor's canvas tools: the ShapeTools' symbol target, select, text field and pin.
 #include "ui/SymbolTools.h"
+#include "ui/SelectTool.h"
 #include "ui/SheetView.h"
 #include <QCoreApplication>
 #include <QKeyEvent>
@@ -201,6 +202,7 @@ namespace CircuitSimulator
 			if (m_state == State::Band)
 			{
 				view.update();
+				view.toolStateChanged();	// the hint names window or crossing
 				return true;
 			}
 			[[fallthrough]];
@@ -222,6 +224,7 @@ namespace CircuitSimulator
 		}
 		case State::Band:
 			view.update();
+			view.toolStateChanged();
 			return true;
 		}
 		return false;
@@ -277,8 +280,9 @@ namespace CircuitSimulator
 		case State::Band:
 		{
 			std::vector<SymbolItem> selection = toggle ? m_editor.selection() : std::vector<SymbolItem>();
-			for (const SymbolItem& item : m_editor.scene().itemsIn(QRectF(m_pressGrid, m_mouseGrid).normalized()))
-				selection.push_back(item);
+			for (const SymbolItem& item : m_editor.scene().itemsIn(QRectF(m_pressGrid, m_mouseGrid).normalized(), areaSelectionOf(m_pressGrid, m_mouseGrid)))
+				if (std::find(selection.begin(), selection.end(), item) == selection.end())
+					selection.push_back(item);
 			m_editor.setSelection(selection);
 			break;
 		}
@@ -376,13 +380,7 @@ namespace CircuitSimulator
 		painter.save();
 		painter.setRenderHint(QPainter::Antialiasing);
 		if (m_state == State::Band)
-		{
-			QColor fill = theme.sel;
-			fill.setAlphaF(0.12f);
-			painter.setPen(QPen(theme.sel, kOverlayPenPixels * pixel, Qt::DashLine));
-			painter.setBrush(fill);
-			painter.drawRect(QRectF(m_pressGrid, m_mouseGrid).normalized());
-		}
+			SelectTool::paintArea(painter, theme, m_pressGrid, m_mouseGrid, pixel);
 		else if (m_state != State::Move && m_state != State::Resize && m_editor.editable())
 			if (const std::optional<QRectF> box = selectionBox())
 			{
@@ -407,6 +405,10 @@ namespace CircuitSimulator
 
 	QString SymbolSelectTool::statusHint() const
 	{
+		if (m_state == State::Band)
+			return areaSelectionOf(m_pressGrid, m_mouseGrid) == AreaSelection::Crossing
+				? QCoreApplication::translate("CircuitSimulator::SymbolSelectTool", "Crossing (dragged to the left): release to select everything the frame touches; Esc cancels")
+				: QCoreApplication::translate("CircuitSimulator::SymbolSelectTool", "Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels");
 		return QCoreApplication::translate("CircuitSimulator::SymbolSelectTool",
 										   "Select: click or drag a box; drag to move, drag a corner to resize; double-click a text to edit it; Delete removes");
 	}

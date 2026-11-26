@@ -1,10 +1,11 @@
 // @file Probe.h
 // @brief Probe of a sheet point in a simulation frame (T-048; 05-editor-architecture section 6): what the operate
 // tool's hover tooltip shows. A pin gives its net potential and the current into it, a wire its net potential, a
-// part its signals. Headless; hit testing as in HitTest.h.
+// part its signals and its power (T-176). Headless; hit testing as in HitTest.h.
 #pragma once
 
 #include "render/HitTest.h"
+#include "simulation/Measurements.h"
 #include "simulation/Runtime.h"
 #include <optional>
 #include <utility>
@@ -31,6 +32,7 @@ namespace CircuitSimulator
 		std::optional<NetworkSolver::Value> current;	// Pin: current into the pin (ampere)
 		QString member;	// Wire on a bus net: the name of the bus member read (the first); empty on a single conductor
 		std::vector<std::pair<QString, SignalValue>> values;	// Part: behaviour signals and action values, by name
+		std::optional<PartPower> power;	// Part with pins (T-176): the power it takes (consumer sign); none without a solution
 	};
 
 	// Probes `point` (grid units) on `sheet` of `block`, the block whose instances sit at `blockPath` in the frame's

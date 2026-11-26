@@ -109,7 +109,7 @@ private:
 			if (!part)
 				continue;
 			TEST_ASSERT(part->variantOf.isNull());
-			TEST_COMPARE(part->revision, 3);
+			TEST_COMPARE(part->revision, QByteArray(base).startsWith("pb_") ? 4 : 3);	// pushbutton operator to SN EN 60617 (T-189)
 			for (const ParameterDecl& parameter : part->parameters)
 				TEST_ASSERT_M(parameter.key != Keys::kNormallyOpen || parameter.exposure == Exposure::Hidden, base);
 			const std::vector<ContactVariant> variants = contactVariants(empty, libraries, *part);
@@ -129,7 +129,7 @@ private:
 		}
 		const Definition* mainSwitch = library.definition(stableId("sw3"));
 		TEST_ASSERT(mainSwitch && contactVariants(empty, libraries, *mainSwitch).empty());
-		TEST_COMPARE(mainSwitch ? mainSwitch->revision : 0, 3);
+		TEST_COMPARE(mainSwitch ? mainSwitch->revision : 0, 4);	// disconnector mark to SN EN 60617 (T-189)
 	}
 
 	// edit.setContacts gives S1 two contacts (13-14, 23-24) from the library; pressing S1 lights both lamps, releasing
@@ -268,7 +268,7 @@ private:
 
 	// A project saved before T-162: S1 is pb_no at revision 2 with a read-only normallyOpen, its device states 1 NO
 	// contact although S1 and two linked aux NO contacts make 3. It loads and saves unchanged, the check finds no
-	// tooManyContacts, and the library offers revision 3, after which normallyOpen is hidden and the article stays.
+	// tooManyContacts, and the library offers revision 4 (3 hid it, 4 is the T-189 symbol), after which normallyOpen is hidden and the article stays.
 	TEST_FUNCTION(oldFileLoads)
 	{
 		TEST_START;
@@ -311,11 +311,11 @@ private:
 		const QVariantList outdated = session.run(QStringLiteral("query.outdatedDefinitions")).data.toList();
 		bool offered = false;
 		for (const QVariant& entry : outdated)
-			offered = offered || (entry.toMap().value(QStringLiteral("offered")).toInt() == 3 && entry.toMap().value(QStringLiteral("revision")).toInt() == 2);
+			offered = offered || (entry.toMap().value(QStringLiteral("offered")).toInt() == 4 && entry.toMap().value(QStringLiteral("revision")).toInt() == 2);
 		TEST_ASSERT(offered);
 		TEST_ASSERT(session.run(QStringLiteral("library.update")).ok);
 		const Definition* updated = session.context().project.definition(stableId("pb_no"));
-		TEST_ASSERT(updated && (updated->origin.revision > 0 ? updated->origin.revision : updated->revision) == 3);
+		TEST_ASSERT(updated && (updated->origin.revision > 0 ? updated->origin.revision : updated->revision) == 4);
 		if (updated)
 			for (const ParameterDecl& parameter : updated->parameters)
 				TEST_ASSERT(parameter.key != Keys::kNormallyOpen || parameter.exposure == Exposure::Hidden);

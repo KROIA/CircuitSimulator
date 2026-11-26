@@ -26,6 +26,7 @@
 #include <QLocale>
 #include <QStatusBar>
 #include <QToolButton>
+#include <algorithm>
 #include <cmath>
 
 namespace ParitySimulationTestHelpers
@@ -34,7 +35,9 @@ namespace ParitySimulationTestHelpers
 	using namespace ParityTestHelpers;
 
 	const QString kLatch = QStringLiteral(":/examples/latch.csim");
-	const QString kStarDelta = QStringLiteral(":/examples/stardelta.csim");
+	// The web-app layout of the star-delta circuit (no Q0); the ids and points below are those of that layout. The
+	// example itself (with the motor protection switch Q0, the power circuit 12 lower) is used by starDeltaSequence.
+	const QString kStarDelta = QStringLiteral(CS_FIXTURES_DIR "/stardelta-webapp.csim");
 
 	// Latch example ids.
 	constexpr Id kLatchTimer = 15;
@@ -45,6 +48,7 @@ namespace ParitySimulationTestHelpers
 	constexpr Id kWireL2ToK1 = 34;	// (10,8)-(10,18)
 	constexpr Id kWireL3ToK1 = 35;	// (12,10)-(12,18)
 	const QPointF kMotorCentre(10, 34);
+	const QPointF kExampleMotorCentre(10, 46);	// in the example (stardelta.csim)
 	constexpr double kPi = 3.14159265358979323846;
 
 	// Presses and releases the part `notation` with the mouse, `hold` seconds apart; the view shows everything.
@@ -70,12 +74,13 @@ namespace ParitySimulationTestHelpers
 	}
 
 	// The window's Y or delta glyph next to the star-delta motor (label colour), as a mask.
-	inline QImage modeGlyph(MainWindow& window)
+	inline QImage modeGlyph(MainWindow& window, const QPointF& motorCentre = kMotorCentre)
 	{
 		SheetView& view = window.sheetView();
-		showArea(view, QRectF(5, 29, 10, 10));
+		showArea(view, QRectF(motorCentre - QPointF(5, 5), QSizeF(10, 10)));
 		const QImage image = shot(view);
-		return mask(view, image, QRectF(kMotorCentre + QPointF(1.9, -1.7), QSizeF(0.85, 0.85)), themeOf(view).label, 40);
+		// Right of the corner lead at x 2 (motor revision 6: the leads start straight from the terminals).
+		return mask(view, image, QRectF(motorCentre + QPointF(2.12, -1.7), QSizeF(0.63, 0.85)), themeOf(view).label, 40);
 	}
 
 	inline int ones(const QImage& mask)
@@ -283,7 +288,10 @@ private:
 		ProjectSession& session = window.session();
 		SheetView& view = window.sheetView();
 		TEST_ASSERT(showProperties(window));
-		const QRectF bar(QPointF(23.25, 14.55), QSizeF(1.5, 0.9));	// inside T1's coil at (24, 15)
+		// Inside T1's coil at (24, 15), right of the side box with its cross (timer revision 2): the bar fills from the
+		// coil's left edge (x -0.8) to -0.8 + 1.6 * progress, this region spans -0.35 .. 0.75.
+		const QRectF bar(QPointF(23.65, 14.55), QSizeF(1.1, 0.9));
+		const auto share = [](double progress) { return std::clamp((1.6 * progress - 0.45) / 1.1, 0.0, 1.0); };
 		const auto barPixels = [&]() {
 			showArea(view, QRectF(20, 11, 8, 8));
 			const QImage image = shot(view);
@@ -310,16 +318,13 @@ private:
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.state"), QStringLiteral("energised")) != nullptr);
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.voltage"), QStringLiteral("24 V across")) != nullptr);
 		const int earlyPixels = barPixels();
-		TEST_ASSERT(earlyPixels > 0);
 		TEST_ASSERT(advance(session, 1.0));
 		const double later = signal(session, QStringLiteral("T1.progress")).toDouble();
 		TEST_ASSERT(later > early + 0.25);
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.progress"), valueText(later)) != nullptr);
 		const int laterPixels = barPixels();
-		// The bar grows with the share: the pixel counts keep the ratio of the progress values.
+		// The bar grows with the share.
 		TEST_ASSERT_M(laterPixels > earlyPixels, std::to_string(earlyPixels) + " -> " + std::to_string(laterPixels));
-		if (earlyPixels > 0 && later > 0)
-			TEST_COMPARE_F(double(earlyPixels) / laterPixels, early / later, 0.15);
 		TEST_ASSERT(!flag(session, QStringLiteral("T1.output")));
 
 		// Done: the output switches H1.
@@ -327,11 +332,18 @@ private:
 		TEST_ASSERT(flag(session, QStringLiteral("T1.output")));
 		TEST_ASSERT(flag(session, QStringLiteral("H1.on")));
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.text.timer"), timerText(3, true)) != nullptr);
-		TEST_ASSERT(barPixels() >= laterPixels);
+		// The full bar: the earlier counts are the share of the progress values.
+		const int fullPixels = barPixels();
+		TEST_ASSERT(fullPixels >= laterPixels);
+		if (fullPixels > 0)
+		{
+			TEST_COMPARE_F(double(earlyPixels) / fullPixels, share(early), 0.15);
+			TEST_COMPARE_F(double(laterPixels) / fullPixels, share(later), 0.15);
+		}
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));
 	}
 
-	// The star-delta example through the GUI: the example button, the start button, S1 with the mouse. The motor
+	// The star-delta example through the GUI: the example button, the start button, Q0 and S1 with the mouse. The motor
 	// runs in star (Y next to it, as the web app's "M1 · Y"), clockwise, then after the timer in delta (delta); S0
 	// stops everything. No warnings on the way.
 	TEST_FUNCTION(starDeltaSequence)
@@ -347,14 +359,19 @@ private:
 		ProjectSession& session = window.session();
 		TEST_ASSERT(rootBlock(window) && rootBlock(window)->instance(kMotor));
 		TEST_ASSERT(showProperties(window));
-		TEST_COMPARE(ones(modeGlyph(window)), 0);	// edit mode: no Y, no delta
+		TEST_COMPARE(ones(modeGlyph(window, kExampleMotorCentre)), 0);	// edit mode: no Y, no delta
 
 		TEST_ASSERT(selectRibbonTab(QStringLiteral("ribbon.tab.simulation")));
 		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.start")));
 		TEST_ASSERT(session.context().simulating());
 		TEST_ASSERT(advance(session, 0.05));
 		TEST_ASSERT(!flag(session, QStringLiteral("M1.on")));
-		TEST_COMPARE(ones(modeGlyph(window)), 0);
+		TEST_COMPARE(ones(modeGlyph(window, kExampleMotorCentre)), 0);
+
+		// Q0 (motor protection switch) on with the mouse: the toggle closes on the press.
+		TEST_ASSERT(pushButton(window, QStringLiteral("Q0")));
+		TEST_ASSERT(flag(session, QStringLiteral("Q0.closed")));
+		TEST_ASSERT(!flag(session, QStringLiteral("M1.on")));
 
 		// S1: K1 and K2 (star), the motor runs in star, clockwise.
 		TEST_ASSERT(pushButton(window, QStringLiteral("S1")));
@@ -365,7 +382,7 @@ private:
 		TEST_ASSERT(flag(session, QStringLiteral("M1.on")));
 		TEST_COMPARE(signal(session, QStringLiteral("M1.mode")).toString(), QString("star"));
 		TEST_COMPARE(signal(session, QStringLiteral("M1.speed")).toDouble(), 1.0);
-		const QImage star = modeGlyph(window);
+		const QImage star = modeGlyph(window, kExampleMotorCentre);
 		TEST_ASSERT_M(ones(star) > 10, "Y beside the motor");
 		window.sheetView().fit();
 		TEST_ASSERT(clickInstance(window.sheetView(), kMotor));
@@ -384,7 +401,7 @@ private:
 		TEST_COMPARE(signal(session, QStringLiteral("M1.mode")).toString(), QString("delta"));
 		TEST_COMPARE(signal(session, QStringLiteral("M1.speed")).toDouble(), 1.0);
 		TEST_ASSERT(liveShows(QStringLiteral("properties.live.mode"), QStringLiteral("delta")) != nullptr);
-		const QImage delta = modeGlyph(window);
+		const QImage delta = modeGlyph(window, kExampleMotorCentre);
 		TEST_ASSERT_M(ones(delta) > 10, "delta beside the motor");
 		TEST_ASSERT_M(delta != star, "the glyph changed from Y to delta");
 
@@ -399,7 +416,7 @@ private:
 		TEST_ASSERT(advance(session, 0.1));
 		for (const char* off : { "K1.output", "K2.output", "K3.output", "T1.output", "M1.on" })
 			TEST_ASSERT_M(!flag(session, QString::fromLatin1(off)), std::string(off) + " off");
-		TEST_COMPARE(ones(modeGlyph(window)), 0);
+		TEST_COMPARE(ones(modeGlyph(window, kExampleMotorCentre)), 0);
 		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.stop")));
 		TEST_ASSERT(!session.context().simulating());
 	}

@@ -51,6 +51,7 @@ namespace CircuitSimulator
 			{ "c1cc93bc-a863-5e40-8b0c-f91219ff4e77", "G" },	// Mains 3/N/PE 400/230 V
 			{ "6dc0010d-51ae-5bce-aec9-c01012c95513", "" },		// Mains 1/N/PE 230 V
 			{ "4b09b051-b238-513a-9539-39ffd9d43662", "1" },	// DC supply
+			{ "f424358e-7153-521b-89e0-c2614b9daa92", "" },		// Power supply 230 V AC / 24 V DC (T-179)
 			{ "1be89187-d939-5169-a9ab-1d018ad736dc", "E" },	// Earth (PE)
 			{ "59b8945e-17c0-5504-be7e-dd1d3464339c", "T" },	// Transformer 1~
 			{ "64ef16b6-7f75-5bf7-b07d-1c78edd387d9", "" },		// Transformer 3~ (Yyn)
@@ -70,11 +71,21 @@ namespace CircuitSimulator
 			{ "7e1600ed-9992-55f5-90c0-1c4b8afb030c", "0" },	// Timer off-delay
 			{ "76be6b17-8096-53d4-bd53-6a2a5777b27a", "L" },	// Lamp
 			{ "91c0ba4d-c637-5a98-bcc5-fb1a9ce108f7", "" },		// Horn / buzzer (T-164)
-			{ "bec06456-8384-5d27-a455-ed51c254350a", "A" },	// Motor DC / 1~ (A for "Antrieb": M moves the selection, T-137)
+			{ "bec06456-8384-5d27-a455-ed51c254350a", "A" },	// Motor DC (A for "Antrieb": M moves the selection, T-137)
+			{ "5e34bc56-aaab-51e5-96a7-64a02f4781be", "" },		// Motor 1~ (T-189)
 			{ "e5cfa0ec-cd41-5d40-a2e9-9b1d889a97eb", "" },		// Motor 3~ (U V W)
 			{ "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e", "D" },	// Motor 3~ Y/Delta (6 terminals)
 			{ "57a968b8-7f6a-5fc8-873a-39d329807a17", "" },		// Terminal (T-164)
 			{ "acd6f143-29cd-57b3-8d41-555ee742058c", "" },		// Socket outlet 1/N/PE
+			{ "b6b67b35-991a-5f59-bfe0-37809d6d3d10", "" },		// Resistor (T-175)
+			{ "5f2089e8-2344-5c5d-8ef5-14ce19a115ed", "" },		// Inductor
+			{ "c65c16a0-5434-5414-ad34-c205f1a3924c", "" },		// Capacitor
+			{ "ff866c99-ebce-58c1-9f17-30ce6c85e26b", "" },		// Potentiometer
+			{ "7722c994-1c8c-54fd-be56-d6195d620371", "" },		// Rheostat
+			{ "33b01959-ba3a-540c-a9b5-80f13ce0aed9", "" },		// Voltmeter (T-178)
+			{ "75885b43-7c2e-5de9-8c1a-b42fdb998a84", "" },		// Ammeter
+			{ "ef90b1da-375f-5c10-8fcf-45a2b5781162", "" },		// Wattmeter 1~
+			{ "30336352-4a77-5c17-a913-b0b2915d0a02", "" },		// Multimeter
 		};
 		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
 		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
@@ -91,6 +102,9 @@ namespace CircuitSimulator
 			{ "loads", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Loads"), "Verbraucher" },
 			{ "transformers", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Transformers"), "Transformatoren" },
 			{ "terminals", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Terminals and sockets"), "Klemmen und Steckdosen" },
+			{ "protection", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Protection"), "Schutzgeräte" },	// T-165
+			{ "passive", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Passive components"), "Passive Bauelemente" },	// T-175
+			{ "measuring", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Measuring instruments"), "Messgeräte" },	// T-178
 			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
 		};
 

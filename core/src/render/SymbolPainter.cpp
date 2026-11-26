@@ -8,13 +8,16 @@
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QHash>
+#include <QPaintEngine>
 #include <QPainterPath>
 #include <QSvgRenderer>
+#include <QTextLayout>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <mutex>
 #include <optional>
+#include <unordered_map>
 
 namespace CircuitSimulator
 {
@@ -176,6 +179,135 @@ namespace CircuitSimulator
 				std::optional<QColor> fill;
 			};
 
+			// The glow halo of a lit circle (T-163): a radial gradient from the circle's edge (`radius`) out to kGlowReach
+			// times it in `colour`, `strength` (0..1) scaling its opacity; `centre` and `radius` in the painter's coordinates.
+			void paintGlow(QPainter& painter, const QPointF& centre, double radius, QColor colour, double strength)
+			{
+				const double reach = radius * kGlowReach;
+				QRadialGradient gradient(centre, reach);
+				const double edge = radius / reach;
+				colour.setAlphaF(float(0.75 * strength));
+				gradient.setColorAt(0.0, colour);
+				gradient.setColorAt(edge, colour);
+				colour.setAlphaF(float(0.3 * strength));
+				gradient.setColorAt(edge + (1.0 - edge) * 0.35, colour);
+				colour.setAlphaF(0.0f);
+				gradient.setColorAt(1.0, colour);
+				painter.setPen(Qt::NoPen);
+				painter.setBrush(gradient);
+				painter.drawEllipse(centre, reach, reach);
+				painter.setBrush(Qt::NoBrush);
+			}
+
+			std::atomic<bool> glowStampsOn{ true };
+			std::atomic<std::size_t> glowStampCount{ 0 };
+
+			// A glow drawn into a transparent image of its own (T-184, I-038): the painter's device transform with the
+			// translation less whole device pixels (`transform`), so the image holds exactly the pixels paintGlow() would
+			// blend at that place; copied unscaled at `origin` it blends them the same way (the raster engine's
+			// source-over is s + d * (1 - alpha(s)) per pixel, s the gradient times its coverage and opacity).
+			struct GlowStamp
+			{
+				QTransform transform;
+				QPointF centre;
+				double radius = 0;
+				QRgb colour = 0;
+				double strength = 0;
+				double opacity = 0;
+				bool antialiased = false;
+				QImage image;	// null: seen once, not drawn yet
+
+				bool sameAs(const GlowStamp& other) const
+				{
+					const QTransform& a = transform;
+					const QTransform& b = other.transform;
+					return a.m11() == b.m11() && a.m12() == b.m12() && a.m13() == b.m13() && a.m21() == b.m21() && a.m22() == b.m22()
+						&& a.m23() == b.m23() && a.m31() == b.m31() && a.m32() == b.m32() && a.m33() == b.m33() && centre == other.centre
+						&& radius == other.radius && colour == other.colour && strength == other.strength && opacity == other.opacity
+						&& antialiased == other.antialiased;
+				}
+			};
+			// Most recently used kept: room for every lamp of a large view at the few zoom levels a wheel goes through, and
+			// at most kGlowStampBytes of images.
+			constexpr std::size_t kGlowStamps = 512;
+			constexpr qsizetype kGlowStampBytes = 16 * 1024 * 1024;
+			constexpr int kMaxGlowStampSide = 256;		// device pixels; larger glows (few on screen) are drawn directly
+
+			// Draws the glow from a GlowStamp on a raster device; false when it should be drawn directly (another device,
+			// too large, stamps off). A glow seen the first time is drawn directly and only remembered, so a zoom that
+			// changes every glow each frame (animated zoom) pays no image per glow; seen again (a steady view) it gets
+			// its image.
+			bool drawGlowStamp(QPainter& painter, const QPointF& centre, double radius, const QColor& colour, double strength)
+			{
+				const QPaintEngine* engine = painter.paintEngine();
+				if (!glowStampsOn.load(std::memory_order_relaxed) || !engine || engine->type() != QPaintEngine::Raster)
+					return false;
+				const double reach = radius * kGlowReach;
+				const QTransform device = painter.deviceTransform();
+				const QRectF box = device.mapRect(QRectF(centre - QPointF(reach, reach), QSizeF(2 * reach, 2 * reach)));
+				// A pixel of room around the antialiased edge.
+				const QPoint origin(int(std::floor(box.left())) - 1, int(std::floor(box.top())) - 1);
+				const QSize size(int(std::ceil(box.right())) + 1 - origin.x(), int(std::ceil(box.bottom())) + 1 - origin.y());
+				if (size.width() <= 0 || size.height() <= 0 || size.width() > kMaxGlowStampSide || size.height() > kMaxGlowStampSide)
+					return false;
+
+				GlowStamp key;
+				key.transform = device * QTransform::fromTranslate(-origin.x(), -origin.y());
+				key.centre = centre;
+				key.radius = radius;
+				key.colour = colour.rgba();
+				key.strength = strength;
+				key.opacity = painter.opacity();
+				key.antialiased = painter.testRenderHint(QPainter::Antialiasing);
+
+				static std::mutex mutex;
+				static std::vector<GlowStamp> cache;	// most recently used first
+				static qsizetype bytes = 0;				// of the images in `cache`
+				const auto dropLast = [&]()
+				{
+					bytes -= cache.back().image.sizeInBytes();
+					cache.pop_back();
+				};
+				QImage image;
+				{
+					const std::lock_guard<std::mutex> lock(mutex);
+					auto found = std::find_if(cache.begin(), cache.end(), [&](const GlowStamp& stamp) { return stamp.sameAs(key); });
+					if (found == cache.end())
+					{
+						cache.insert(cache.begin(), std::move(key));
+						if (cache.size() > kGlowStamps)
+							dropLast();
+						return false;
+					}
+					std::rotate(cache.begin(), found, found + 1);
+					GlowStamp& stamp = cache.front();
+					if (stamp.image.isNull())
+					{
+						QImage drawn(size, QImage::Format_ARGB32_Premultiplied);
+						drawn.fill(Qt::transparent);
+						QPainter onto(&drawn);
+						onto.setRenderHint(QPainter::Antialiasing, stamp.antialiased);
+						onto.setWorldTransform(stamp.transform);
+						onto.setOpacity(stamp.opacity);
+						paintGlow(onto, centre, radius, colour, strength);
+						onto.end();
+						stamp.image = std::move(drawn);
+						bytes += stamp.image.sizeInBytes();
+						while (bytes > kGlowStampBytes && cache.size() > 1)
+							dropLast();
+					}
+					image = stamp.image;	// shared, so the copy below runs outside the lock
+				}
+				// Device pixels 1:1: undo the device pixel ratio the painter puts under its world transform.
+				painter.save();
+				painter.setOpacity(1.0);
+				painter.setWorldTransform((painter.worldTransform().inverted() * device).inverted());
+				painter.drawImage(origin, image);
+				painter.restore();
+				++glowStampCount;
+				return true;
+			}
+
 			class SymbolDrawer
 			{
 			public:
@@ -202,6 +334,7 @@ namespace CircuitSimulator
 					QPointF scale(1, 1);
 					double dashOffset = 0.0;
 					double glow = 0.0;
+					const AnimatedValue* text = nullptr;	// a value text (T-178)
 					std::optional<QColor> stroke;
 					std::optional<QColor> fill;
 					const bool group = shape.type == SymbolShape::Type::Group;
@@ -235,6 +368,9 @@ namespace CircuitSimulator
 							break;
 						case SymbolRule::Target::Glow:
 							glow = std::clamp(numberOf(value->value, 0.0), 0.0, 1.0);
+							break;
+						case SymbolRule::Target::Text:
+							text = value;
 							break;
 						case SymbolRule::Target::Stroke:
 						case SymbolRule::Target::Fill:
@@ -283,7 +419,7 @@ namespace CircuitSimulator
 						if (shape.type == SymbolShape::Type::Text)
 						{
 							if (m_context.texts)
-								drawText(shape, mapped, strokeColour);
+								drawText(shape, mapped, strokeColour, text);
 						}
 						else if (shape.type == SymbolShape::Type::Image)
 							drawImage(shape, mapped);
@@ -306,21 +442,9 @@ namespace CircuitSimulator
 						return;
 					const QPointF centre = transform.map(shape.position);
 					const double radius = QLineF(centre, transform.map(shape.position + QPointF(shape.radius, 0.0))).length();
-					const double reach = radius * kGlowReach;
-					QColor colour = m_context.partColour.isValid() ? m_context.partColour : m_theme.lamp;
-					QRadialGradient gradient(centre, reach);
-					const double edge = radius / reach;
-					colour.setAlphaF(float(0.75 * strength));
-					gradient.setColorAt(0.0, colour);
-					gradient.setColorAt(edge, colour);
-					colour.setAlphaF(float(0.3 * strength));
-					gradient.setColorAt(edge + (1.0 - edge) * 0.35, colour);
-					colour.setAlphaF(0.0f);
-					gradient.setColorAt(1.0, colour);
-					m_painter.setPen(Qt::NoPen);
-					m_painter.setBrush(gradient);
-					m_painter.drawEllipse(centre, reach, reach);
-					m_painter.setBrush(Qt::NoBrush);
+					const QColor colour = m_context.partColour.isValid() ? m_context.partColour : m_theme.lamp;
+					if (!drawGlowStamp(m_painter, centre, radius, colour, strength))
+						paintGlow(m_painter, centre, radius, colour, strength);
 				}
 
 				void drawOutline(const SymbolShape& shape, const QTransform& transform, const QColor& strokeColour, const QColor& fillColour,
@@ -374,10 +498,12 @@ namespace CircuitSimulator
 					m_painter.drawPath(path);
 				}
 
-				// Upright: a level text stays level; an angled one turns with the part but never reads upside down.
-				void drawText(const SymbolShape& shape, const QTransform& transform, const QColor& colour)
+				// Upright: a level text stays level; an angled one turns with the part but never reads upside down. A value
+				// text (T-178) shows its rule's text, or the no-value dash without one (shownText()).
+				void drawText(const SymbolShape& shape, const QTransform& transform, const QColor& colour, const AnimatedValue* value)
 				{
-					if (!colour.isValid() || shape.text.isEmpty())
+					const QString text = shape.rules.empty() ? shape.text : shownText(shape, value);
+					if (!colour.isValid() || text.isEmpty())
 						return;
 					const QTransform toSheet = m_painter.worldTransform() * m_context.base.inverted();
 					const QPointF at = toSheet.map(transform.map(shape.position));
@@ -388,7 +514,7 @@ namespace CircuitSimulator
 						angle = uprightAngle((m_context.mirrored ? -shape.angle : shape.angle) + 90.0 * m_context.quarterTurns);
 						anchor = shape.anchor;
 					}
-					drawUprightText(m_painter, *m_context.fonts, m_context.base, at, shape.text, anchor,
+					drawUprightText(m_painter, *m_context.fonts, m_context.base, at, text, anchor,
 									shape.size > 0 ? shape.size : kShapeTextSize, shape.bold ? QFont::Bold : QFont::Normal, colour, angle);
 				}
 
@@ -494,13 +620,178 @@ namespace CircuitSimulator
 			return anchorOf(v);
 		}
 
+		namespace
+		{
+			// A text is laid out in web-app pixels (20 per grid) and scaled to the grid; a size between whole pixels (the
+			// terminal designations' 0.72, T-189) in fifths of a pixel, so every other text keeps its layout.
+			struct TextLayout
+			{
+				int pixels;		// the font's pixel size
+				double unit;	// grid units per layout pixel
+			};
+
+			TextLayout textLayout(double size)
+			{
+				const double exact = size / kPixel;
+				const int whole = std::max(1, int(std::lround(exact)));
+				if (std::abs(exact - whole) < 1e-6)
+					return { whole, kPixel };
+				constexpr int kFine = 5;
+				return { std::max(1, int(std::lround(exact * kFine))), kPixel / kFine };
+			}
+
+			std::atomic<bool> textLayoutCacheOn{ true };
+
+			// A text laid out once (I-039) as QPainter::drawText(QRectF, flags, text) lays it out each time (qt_format_text:
+			// one QTextLayout, left aligned, no wrap within 0x01000000 pixels, the painter's resolved font and layout
+			// direction), with the numbers drawText() places its one line by. The layout does not depend on the painter's
+			// transform, so a zoom reuses it.
+			struct LaidOutText
+			{
+				QFont font;	// the painter's font it was laid out in (resolved against the device)
+				std::unique_ptr<QTextLayout> layout;
+				qreal width = 0;	// the widest line's natural width
+				qreal height = 0;	// the lines' height as drawText() sums it
+				qreal advance = 0;	// the line's horizontal advance
+				bool single = false;	// one line: drawn from the cache; else by drawText()
+			};
+
+			struct LaidOutKey
+			{
+				QString text;
+				int pixels;
+				int weight;
+				int device;	// QInternal::DeviceType
+				int dpiX;
+				int dpiY;
+
+				bool operator==(const LaidOutKey& other) const
+				{
+					return pixels == other.pixels && weight == other.weight && device == other.device && dpiX == other.dpiX && dpiY == other.dpiY
+						&& text == other.text;
+				}
+			};
+
+			struct LaidOutKeyHash
+			{
+				std::size_t operator()(const LaidOutKey& key) const
+				{
+					return qHashMulti(0, key.text, key.pixels, key.weight, key.device, key.dpiX, key.dpiY);
+				}
+			};
+
+			// Per thread (a layout is not shared between threads), never destroyed (no QFont outlives the application);
+			// emptied when it grows past kLaidOutSize entries.
+			constexpr std::size_t kLaidOutSize = 4096;
+			std::unordered_map<LaidOutKey, LaidOutText, LaidOutKeyHash>& laidOutTexts()
+			{
+				thread_local auto* cache = new std::unordered_map<LaidOutKey, LaidOutText, LaidOutKeyHash>();
+				return *cache;
+			}
+
+			// The text laid out as qt_format_text() lays it out for `font` (the painter's) in a box `boxHeight` high.
+			LaidOutText layOut(const QString& text, const QFont& font, qreal boxHeight)
+			{
+				LaidOutText laid;
+				laid.font = font;
+				laid.layout = std::make_unique<QTextLayout>(text, font);
+				QTextOption option;
+				option.setTextDirection(Qt::LeftToRight);
+				option.setAlignment(Qt::AlignLeft);
+				laid.layout->setTextOption(option);
+				laid.layout->setCacheEnabled(true);
+				const QFontMetricsF metrics(font);
+				const qreal leading = metrics.leading();
+				qreal height = -leading;
+				qreal width = 0;
+				laid.layout->beginLayout();
+				while (true)
+				{
+					QTextLine line = laid.layout->createLine();
+					if (!line.isValid())
+						break;
+					line.setLineWidth(0x01000000);
+					height += leading;
+					height = qCeil(height);
+					line.setPosition(QPointF(0., height));
+					height += line.ascent() + line.descent();
+					width = qMax(width, line.naturalTextWidth());
+					if (height >= boxHeight)
+						break;
+				}
+				laid.layout->endLayout();
+				laid.width = width;
+				laid.height = height;
+				laid.single = laid.layout->lineCount() == 1;
+				if (laid.single)
+					laid.advance = laid.layout->lineAt(0).horizontalAdvance();
+				return laid;
+			}
+
+			// Draws `text` into `box` with `flags` (alignment only) exactly as painter.drawText(box, flags, text) does, from
+			// the cache of laid-out texts; false when it cannot (the caller draws it with drawText()): the cache is off, the
+			// device is not a raster one, the layout direction is not left to right, the text holds characters drawText()
+			// replaces (CR, LF, tab, U+009C), takes more than one line or does not fit the box (drawText() would clip).
+			bool drawLaidOut(QPainter& painter, const QRectF& box, int flags, const QString& text, int pixels, QFont::Weight weight)
+			{
+				if (!textLayoutCacheOn.load(std::memory_order_relaxed))
+					return false;
+				const QPaintEngine* engine = painter.paintEngine();
+				const QPaintDevice* device = painter.device();
+				if (!engine || engine->type() != QPaintEngine::Raster || !device || painter.layoutDirection() != Qt::LeftToRight
+					|| painter.pen().style() == Qt::NoPen)
+					return false;
+				for (const QChar c : text)
+					if (c == u'\r' || c == u'\n' || c == u'\t' || c == QChar(0x9c))
+						return false;
+				auto& cache = laidOutTexts();
+				const LaidOutKey key{ text, pixels, int(weight), device->devType(), device->logicalDpiX(), device->logicalDpiY() };
+				auto found = cache.find(key);
+				if (found == cache.end() || !(found->second.font == painter.font()))
+				{
+					if (cache.size() >= kLaidOutSize)
+						cache.clear();
+					found = cache.insert_or_assign(key, layOut(text, painter.font(), box.height())).first;
+				}
+				const LaidOutText& laid = found->second;
+				if (!laid.single)
+					return false;
+				qreal yoff = 0;
+				if (flags & Qt::AlignBottom)
+					yoff = box.height() - laid.height;
+				else if (flags & Qt::AlignVCenter)
+					yoff = (box.height() - laid.height) / 2;
+				qreal xoff = 0;
+				if (flags & Qt::AlignRight)
+					xoff = box.width() - laid.width;
+				else if (flags & Qt::AlignHCenter)
+					xoff = (box.width() - laid.width) / 2;
+				if (!box.contains(QRectF(box.x() + xoff, box.y() + yoff, laid.width, laid.height)))
+					return false;
+				xoff = 0;
+				if (flags & Qt::AlignRight)
+					xoff = box.width() - laid.advance;
+				else if (flags & Qt::AlignHCenter)
+					xoff = (box.width() - laid.advance) / 2;
+				laid.layout->lineAt(0).draw(&painter, QPointF(box.x() + xoff, box.y() + yoff));
+				return true;
+			}
+		}
+
+		double fieldTextSize(const SymbolText& field)
+		{
+			if (field.size > 0)
+				return field.size;
+			return field.text.contains(QLatin1String("{tag}")) ? kTagSize : kLabelSize;
+		}
+
 		void drawUprightText(QPainter& painter, Fonts& fonts, const QTransform& base, const QPointF& at, const QString& text,
 							 TextAnchor anchor, double size, QFont::Weight weight, const QColor& colour, double angle)
 		{
 			if (text.isEmpty() || !colour.isValid())
 				return;
-			// Laid out in web-app pixels and scaled to the grid.
-			const int pixels = std::max(1, int(std::lround(size / kPixel)));
+			const TextLayout layout = textLayout(size);
+			const int pixels = layout.pixels;
 			const double width = 100.0 * pixels;
 			const double height = 4.0 * pixels;
 			const QPoint v = anchorVector(anchor);
@@ -513,10 +804,11 @@ namespace CircuitSimulator
 			painter.translate(at);
 			if (angle != 0.0)
 				painter.rotate(angle);
-			painter.scale(kPixel, kPixel);
+			painter.scale(layout.unit, layout.unit);
 			painter.setFont(fonts.get(pixels, weight));
 			painter.setPen(colour);
-			painter.drawText(box, flags, text);
+			if (!drawLaidOut(painter, box, flags, text, pixels, weight))
+				painter.drawText(box, flags, text);
 			painter.restore();
 		}
 
@@ -540,6 +832,70 @@ namespace CircuitSimulator
 			return outline(shape);
 		}
 
+		std::vector<SymbolShape> delayMarkShapes(const QPointF& pivot, const QPointF& tip, ContactDelay delay, double scale)
+		{
+			std::vector<SymbolShape> shapes;
+			const double rise = tip.y() - pivot.y();
+			if (delay == ContactDelay::None || std::abs(rise) < 1e-9)
+				return shapes;
+			const auto bladeX = [&](double y) { return pivot.x() + (tip.x() - pivot.x()) * (y - pivot.y()) / rise; };
+			const double middle = (pivot.y() + tip.y()) / 2;
+			const double half = kDelayMarkGap * scale / 2;
+			const double radius = kDelayMarkRadius * scale;
+			const double end = bladeX(middle) - kDelayMarkLength * scale;	// where the strokes meet the arc's chord
+			const bool onDelay = delay == ContactDelay::OnDelay;
+			SymbolShape arc;
+			arc.type = SymbolShape::Type::Arc;
+			arc.radius = radius;
+			// Degrees clockwise on the sheet from +x: on-delay the left half around the strokes' end, off-delay the right
+			// half touching it.
+			arc.position = QPointF(onDelay ? end : end - radius, middle);
+			arc.startAngle = onDelay ? 90.0 : 270.0;
+			arc.sweepAngle = 180.0;
+			// The strokes run from the blade to the arc.
+			const double reach = std::sqrt(radius * radius - half * half);
+			const double strokeEnd = onDelay ? end - reach : end - radius + reach;
+			for (const double y : { middle - half, middle + half })
+			{
+				SymbolShape stroke;
+				stroke.type = SymbolShape::Type::Line;
+				stroke.points = { QPointF(bladeX(y), y), QPointF(strokeEnd, y) };
+				shapes.push_back(std::move(stroke));
+			}
+			shapes.push_back(std::move(arc));
+			return shapes;
+		}
+
+		Symbol delayedContactSymbol(const Symbol& symbol, ContactDelay delay)
+		{
+			Symbol delayed = symbol;
+			if (delay == ContactDelay::None)
+				return delayed;
+			SymbolShape* blade = nullptr;
+			QPointF tip;
+			for (SymbolShape& shape : delayed.shapes)
+			{
+				if (shape.type != SymbolShape::Type::Group || (blade && blade->pivot.x() <= shape.pivot.x()))
+					continue;
+				const bool turns = std::any_of(shape.rules.begin(), shape.rules.end(),
+											   [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Rotation; });
+				if (!turns)
+					continue;
+				for (const SymbolShape& child : shape.shapes)
+					if (child.type == SymbolShape::Type::Line && child.points.size() == 2
+						&& (same(child.points[0], shape.pivot) || same(child.points[1], shape.pivot)))
+					{
+						blade = &shape;
+						tip = same(child.points[0], shape.pivot) ? child.points[1] : child.points[0];
+						break;
+					}
+			}
+			if (blade)
+				for (SymbolShape& mark : delayMarkShapes(blade->pivot, tip, delay))
+					blade->shapes.push_back(std::move(mark));
+			return delayed;
+		}
+
 		double uprightAngle(double angle)
 		{
 			double upright = std::fmod(angle, 360.0);
@@ -556,14 +912,16 @@ namespace CircuitSimulator
 		{
 			// Measured in the pixels drawUprightText lays the text out in; kept per text, size and weight (labels are
 			// measured every frame).
-			const int pixels = std::max(1, int(std::lround(size / kPixel)));
+			const TextLayout layout = textLayout(size);
+			const int pixels = layout.pixels;
 			QSizeF extent;
 			if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
 			{
 				static std::mutex mutex;
 				static std::map<QString, QSizeF> measured;
 				constexpr std::size_t kMeasuredSize = 4096;
-				const QString key = QString::number(pixels) + QLatin1Char('/') + QString::number(int(weight)) + QLatin1Char('/') + text;
+				const QString key = QString::number(pixels) + (layout.unit < kPixel ? QLatin1String("f/") : QLatin1String("/"))
+					+ QString::number(int(weight)) + QLatin1Char('/') + text;
 				const std::lock_guard<std::mutex> lock(mutex);
 				const auto found = measured.find(key);
 				if (found != measured.end())
@@ -574,7 +932,7 @@ namespace CircuitSimulator
 					font.setPixelSize(pixels);
 					font.setWeight(weight);
 					const QFontMetricsF metrics(font);
-					extent = QSizeF(metrics.horizontalAdvance(text) * kPixel, metrics.height() * kPixel);
+					extent = QSizeF(metrics.horizontalAdvance(text) * layout.unit, metrics.height() * layout.unit);
 					if (measured.size() >= kMeasuredSize)
 						measured.clear();
 					measured.emplace(key, extent);
@@ -742,7 +1100,7 @@ namespace CircuitSimulator
 			// The top of the title: below the names of top pins.
 			double titleTop(bool topPins)
 			{
-				return topPins ? kNameInset + kTerminalSize + 0.15 : kNameInset;
+				return topPins ? kNameInset + kPinNameSize + 0.15 : kNameInset;
 			}
 
 			bool isSvg(const Resource& resource)
@@ -785,7 +1143,7 @@ namespace CircuitSimulator
 				{
 					if (pin.name.isEmpty())
 						continue;
-					const double name = uprightTextBox(QPointF(), pin.name, TextAnchor::Center, kTerminalSize, QFont::Normal).height();
+					const double name = uprightTextBox(QPointF(), pin.name, TextAnchor::Center, kPinNameSize, QFont::Normal).height();
 					const double y = pin.position.y();
 					if (pin.position.x() < 0 || pin.position.x() > w)
 						blocked.push_back({ y - name / 2 - half, y + name / 2 + half });
@@ -867,7 +1225,7 @@ namespace CircuitSimulator
 				lead.type = SymbolShape::Type::Line;
 				lead.points = { at, edge };
 				symbol.shapes.push_back(lead);
-				symbol.shapes.push_back(textShape(pin.name, name, anchor, kTerminalSize, false));
+				symbol.shapes.push_back(textShape(pin.name, name, anchor, kPinNameSize, false));
 			}
 
 			QString title = localized(block.appearance.title, language);
@@ -926,7 +1284,7 @@ namespace CircuitSimulator
 					continue;
 				}
 				symbol.shapes.push_back(lead);
-				symbol.shapes.push_back(textShape(pin.name, QPointF(at.x() / 2, at.y() - kNameLift), TextAnchor::Bottom, kTerminalSize, false));
+				symbol.shapes.push_back(textShape(pin.name, QPointF(at.x() / 2, at.y() - kNameLift), TextAnchor::Bottom, kPinNameSize, false));
 			}
 
 			SymbolText tag;
@@ -1017,5 +1375,20 @@ namespace CircuitSimulator
 	std::size_t decodedImageCount()
 	{
 		return g_decodedImages.load();
+	}
+
+	void setGlowStampsEnabled(bool on)
+	{
+		Painting::glowStampsOn = on;
+	}
+
+	std::size_t glowStampsDrawn()
+	{
+		return Painting::glowStampCount.load();
+	}
+
+	void setTextLayoutCacheEnabled(bool on)
+	{
+		Painting::textLayoutCacheOn = on;
 	}
 }

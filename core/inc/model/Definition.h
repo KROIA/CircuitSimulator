@@ -163,13 +163,16 @@ namespace CircuitSimulator
 		return ParameterType::Number;
 	}
 
-	// One source of a boolean action. Variable sources come with M3, analog actions with M5.
+	// One source of an action (02 section 4). Its meaning follows the action's type: for a boolean action a mouse button
+	// or a key (hold or toggle) or the device command; for an analog action (T-180) the mouse wheel over the symbol
+	// (Mouse), a key pair (Key: `key` raises it by one step, `keyDown` lowers it) or a value of the device (none exists
+	// yet, so the value stays). Analog sources keep the old kinds so that a reader before T-180 still loads the file.
 	struct ActionSource
 	{
 		enum class Kind
 		{
-			Mouse,	// left mouse button on the symbol
-			Key,	// a key
+			Mouse,	// left mouse button on the symbol; analog: the mouse wheel over it
+			Key,	// a key; analog: a key pair
 			Device	// the command of the instance's own device
 		};
 		enum class Mode
@@ -179,13 +182,21 @@ namespace CircuitSimulator
 		};
 
 		Kind kind = Kind::Device;
-		QString key;			// Key only: key sequence text, e.g. "F5"
-		Mode mode = Mode::Hold;	// Mouse and Key only
+		QString key;			// Key only: key sequence text, e.g. "F5"; analog: the key that raises the value
+		Mode mode = Mode::Hold;	// Mouse and Key only; no meaning for an analog action
 		QJsonObject extra;		// unknown keys (T-022)
+		QString keyDown;		// Key of an analog action only: the key that lowers the value (T-180)
 	};
 
 	// The sources of one action; the action is on while any source is on.
 	using ActionBinding = std::vector<ActionSource>;
+
+	// The type of an action (02 section 4, D-019): on or off, or a number within a range (T-180).
+	enum class ActionType
+	{
+		Boolean,
+		Analog
+	};
 
 	struct ActionDecl
 	{
@@ -195,7 +206,33 @@ namespace CircuitSimulator
 		Exposure exposure = Exposure::Editable;
 		LocalizedText label;
 		QJsonObject extra;	// unknown keys (T-022)
+		// Analog actions (T-180): the range, the change of one wheel notch or key press, and the unit of the value.
+		// Unset: minimum 0, maximum 1, step a hundredth of the range (analogRange()).
+		ActionType type = ActionType::Boolean;
+		std::optional<double> minimum;
+		std::optional<double> maximum;
+		std::optional<double> step;
+		QString unit;
 	};
+
+	// The range of an analog action with its defaults filled in.
+	struct AnalogRange
+	{
+		double minimum = 0;
+		double maximum = 1;
+		double step = 0.01;
+
+		double clamped(double value) const { return std::clamp(value, minimum, std::max(minimum, maximum)); }
+	};
+
+	inline AnalogRange analogRange(const ActionDecl& decl)
+	{
+		AnalogRange range;
+		range.minimum = decl.minimum.value_or(0.0);
+		range.maximum = std::max(range.minimum, decl.maximum.value_or(std::max(range.minimum, 1.0)));
+		range.step = decl.step && *decl.step > 0 ? *decl.step : (range.maximum > range.minimum ? (range.maximum - range.minimum) / 100 : 1.0);
+		return range;
+	}
 
 	// Base of everything numbered inside a definition. Only the definition sets the id.
 	class Element
@@ -346,6 +383,7 @@ namespace CircuitSimulator
 		std::map<QString, ParameterValue> parameters;
 		std::map<QString, ActionBinding> actions;	// replace the definition's default bindings
 		std::map<QString, InstanceText> texts;		// symbol text field key -> moved or hidden (B4)
+		std::map<QString, double> analogValues;		// starting value of an analog action (C3, T-180); absent: its minimum
 
 		Id device() const { return m_device; }
 		const std::map<Id, QString>& terminalOverrides() const { return m_terminalOverrides; }	// pin id -> designation
@@ -648,12 +686,12 @@ namespace CircuitSimulator
 	}
 	inline bool operator==(const ActionSource& a, const ActionSource& b)
 	{
-		return std::tie(a.kind, a.key, a.mode, a.extra) == std::tie(b.kind, b.key, b.mode, b.extra);
+		return std::tie(a.kind, a.key, a.mode, a.extra, a.keyDown) == std::tie(b.kind, b.key, b.mode, b.extra, b.keyDown);
 	}
 	inline bool operator==(const ActionDecl& a, const ActionDecl& b)
 	{
-		return std::tie(a.key, a.defaultBinding, a.required, a.exposure, a.label, a.extra)
-			== std::tie(b.key, b.defaultBinding, b.required, b.exposure, b.label, b.extra);
+		return std::tie(a.key, a.defaultBinding, a.required, a.exposure, a.label, a.extra, a.type, a.minimum, a.maximum, a.step, a.unit)
+			== std::tie(b.key, b.defaultBinding, b.required, b.exposure, b.label, b.extra, b.type, b.minimum, b.maximum, b.step, b.unit);
 	}
 	inline bool operator==(const PinDecl& a, const PinDecl& b)
 	{
@@ -693,8 +731,8 @@ namespace CircuitSimulator
 	inline bool operator==(const Instance& a, const Instance& b)
 	{
 		return a.id() == b.id() && a.device() == b.device() && a.terminalOverrides() == b.terminalOverrides()
-			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra)
-				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra);
+			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra, a.analogValues)
+				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra, b.analogValues);
 	}
 	inline bool operator==(const Label& a, const Label& b)
 	{

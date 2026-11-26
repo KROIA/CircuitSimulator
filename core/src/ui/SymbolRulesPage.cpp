@@ -43,7 +43,7 @@ namespace CircuitSimulator
 
 		const SymbolRule::Target kTargets[] = { SymbolRule::Target::Visible, SymbolRule::Target::Opacity, SymbolRule::Target::Stroke, SymbolRule::Target::Fill,
 												SymbolRule::Target::Offset,	 SymbolRule::Target::Rotation, SymbolRule::Target::Scale,  SymbolRule::Target::DashOffset,
-												SymbolRule::Target::Glow };
+												SymbolRule::Target::Glow,	 SymbolRule::Target::Text };
 
 		QString targetName(SymbolRule::Target target)
 		{
@@ -65,6 +65,8 @@ namespace CircuitSimulator
 				return SymbolRulesPage::tr("Scale");
 			case SymbolRule::Target::Glow:
 				return SymbolRulesPage::tr("Glow");
+			case SymbolRule::Target::Text:
+				return SymbolRulesPage::tr("Value text");
 			case SymbolRule::Target::DashOffset:
 				break;
 			}
@@ -411,6 +413,9 @@ namespace CircuitSimulator
 			return target + QStringLiteral(": ") + (states.isEmpty() ? tr("(no states)") : states.join(QStringLiteral("; ")));
 		}
 		case SymbolRule::Kind::Proportional:
+			if (rule.target == SymbolRule::Target::Text)
+				return target + QStringLiteral(": \"") + rule.format + QStringLiteral("\", ") + valueText(rule.base) + QStringLiteral(" + ")
+					+ valueText(rule.factor) + timesText() + rule.signal;
 			return target + QStringLiteral(": ") + valueText(rule.base) + QStringLiteral(" + ") + valueText(rule.factor) + timesText() + rule.signal;
 		case SymbolRule::Kind::Rate:
 			return target + QStringLiteral(": ") + valueText(rule.factor) + timesText() + rule.signal + tr(" per second");
@@ -438,6 +443,7 @@ namespace CircuitSimulator
 			return QPointF(1, 1);
 		case SymbolRule::Target::Glow:
 			return 1.0;
+		case SymbolRule::Target::Text:	// the base of base + factor * signal
 		case SymbolRule::Target::Rotation:
 		case SymbolRule::Target::DashOffset:
 			break;
@@ -489,6 +495,7 @@ namespace CircuitSimulator
 		case SymbolRule::Target::Rotation:
 		case SymbolRule::Target::DashOffset:
 		case SymbolRule::Target::Glow:
+		case SymbolRule::Target::Text:	// base and factor
 			break;
 		}
 		const std::optional<double> number = numberOf(trimmed);
@@ -541,6 +548,8 @@ namespace CircuitSimulator
 				if (rule.kind == kind)
 					return;
 				rule.kind = kind;
+				if (rule.target == SymbolRule::Target::Text && kind != SymbolRule::Kind::Proportional)
+					rule.target = SymbolRule::Target::Visible;	// a value text is proportional only (T-178)
 				if (kind == SymbolRule::Kind::State)
 				{
 					rule.signal.clear();
@@ -568,10 +577,26 @@ namespace CircuitSimulator
 			m_target->addItem(targetName(target), int(target));
 		connect(m_target, &QComboBox::activated, this, [this](int index) {
 			const SymbolRule::Target target = SymbolRule::Target(m_target->itemData(index).toInt());
-			changeRule([target](SymbolRule& rule) {
+			const QStringList names = signalNames();
+			const QString valueSignal = names.contains(QStringLiteral("value")) ? QStringLiteral("value") : names.isEmpty() ? QStringLiteral("on") : names.front();
+			changeRule([target, valueSignal](SymbolRule& rule) {
 				if (rule.target == target)
 					return;
 				rule.target = target;
+				if (target == SymbolRule::Target::Text)
+				{
+					// A value text (T-178): base + factor * signal into the format, proportional only.
+					rule.kind = SymbolRule::Kind::Proportional;
+					rule.states.clear();
+					if (rule.signal.isEmpty())
+						rule.signal = valueSignal;
+					rule.base = 0.0;
+					rule.factor = 1.0;
+					if (rule.format.isEmpty())
+						rule.format = QStringLiteral("{value}");
+					return;
+				}
+				rule.format.clear();
 				for (SymbolState& state : rule.states)
 					state.value = defaultValue(target);
 				if (rule.kind == SymbolRule::Kind::Proportional)
@@ -624,9 +649,20 @@ namespace CircuitSimulator
 				if (!value || !changeRule([value, base](SymbolRule& changed) { (base ? changed.base : changed.factor) = *value; }))
 					refresh();	// back to the stored value
 			});
+		m_format = new QLineEdit(m_ruleBox);
+		m_format->setObjectName(m_name + QStringLiteral(".format"));
+		m_format->setToolTip(tr("The text of the text shape: {value} is base + factor * signal with 3 significant digits ({value:4}: 4), "
+								"with an SI prefix before the unit after it (\"{value} V\" reads 12.3 mV); {name} is the signal name. "
+								"Without a value it shows a dash."));
+		connect(m_format, &QLineEdit::editingFinished, this, [this]() {
+			const QString format = m_format->text();
+			if (!m_loading && rule() && !changeRule([format](SymbolRule& changed) { changed.format = format; }))
+				refresh();
+		});
 		m_ruleForm->addRow(tr("Signal"), m_signal);
 		m_ruleForm->addRow(tr("Base"), m_base);
 		m_ruleForm->addRow(tr("Factor"), m_factor);
+		m_ruleForm->addRow(tr("Format"), m_format);
 
 		m_duration = new QDoubleSpinBox(m_ruleBox);
 		m_duration->setObjectName(m_name + QStringLiteral(".duration"));
@@ -886,6 +922,9 @@ namespace CircuitSimulator
 		m_ruleForm->setRowVisible(m_signal, known && !state);
 		m_ruleForm->setRowVisible(m_base, proportional);
 		m_ruleForm->setRowVisible(m_factor, known && !state);
+		const bool text = proportional && current->target == SymbolRule::Target::Text;
+		m_ruleForm->setRowVisible(m_format, text);
+		m_format->setText(text ? current->format : QString());
 		const QStringList names = signalNames();
 		m_signal->clear();
 		m_signal->addItems(names);

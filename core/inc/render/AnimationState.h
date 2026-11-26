@@ -31,7 +31,9 @@ namespace CircuitSimulator
 	// - state: the first matching state's value, else the drawn value. Entering state S takes S's duration;
 	//   going back to the drawn value takes the left state's `leave`; a state without its own transition uses the
 	//   rule's. (Between two states, entering wins.)
-	// - proportional: base + factor * signal; a rule transition eases every change of that value.
+	// - proportional: base + factor * signal; a rule transition eases every change of that value. On target text
+	//   (T-178) the value is that number formatted into the rule's `format` (valueRuleText()), a QString; it never
+	//   eases and is formatted again only when one of the signals it reads changed.
 	// - rate: drawn value + the integral of factor * signal over simulation time (rotation wraps at 360).
 	// - Signals read as numbers: bool 0/1, choice 0. A missing signal reads as 0 / off.
 	// - The first evaluation of a rule takes its value at once; a jump back in time starts over.
@@ -67,6 +69,25 @@ namespace CircuitSimulator
 		struct Data;
 		std::unique_ptr<Data> m_data;
 	};
+
+	// The no-value text of a value-text rule: an em dash.
+	CIRCUIT_SIMULATOR_API QString noValueText();
+
+	// The text of a value-text rule (target text, T-178). `value` is base + factor * the rule's signal.
+	// - "{value}" is the number with 3 significant digits, "{value:N}" with N (1 to 9), zeros kept: 24 -> "24.0". From
+	//   1000 up and below 1 the number takes an SI prefix (n µ m k M G, mantissa 1 to below 1000; below 1e-9 it reads 0).
+	//   When the placeholder is followed by one space and a unit, the prefix joins the unit ("{value} V" -> "12.3 mV"),
+	//   else it follows the number (as the symbol texts of T-181). The decimal separator is a point.
+	// - Any other "{name}" is the signal `name` as text (`other`: nullptr or a missing signal -> empty), filled in first,
+	//   so "{value} {unit}" with unit "Ω" reads "470 Ω".
+	// - Without a number the whole text is noValueText(); a text value that is not empty (an instrument's "OL") is shown
+	//   as it is. A bool reads 0 or 1.
+	CIRCUIT_SIMULATOR_API QString valueRuleText(const QString& format, const std::optional<SignalValue>& value,
+												const AnimationState::Signals& other = {});
+
+	// The text a text shape shows: the value of its text rule (`value`, from AnimationState::value(); its last one when
+	// it has several), noValueText() when it has a text rule without a value (not simulating), else its own text.
+	CIRCUIT_SIMULATOR_API QString shownText(const SymbolShape& shape, const AnimatedValue* value);
 
 	// The symbol of `definition` in `standard`, else its IEC symbol; nullptr when it has neither.
 	CIRCUIT_SIMULATOR_API const Symbol* symbolOf(const Definition& definition, const QString& standard = QStringLiteral("IEC"));

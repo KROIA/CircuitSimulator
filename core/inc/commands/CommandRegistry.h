@@ -74,6 +74,20 @@ namespace CircuitSimulator
 		int revision = 1;
 	};
 
+	// One Pause When entry (sim.pauseWhen, T-182): a signal condition or any protection trip.
+	struct PauseWhen
+	{
+		bool protectionTrip = false;	// any part signal `tripped` turns true; the fields below are unused then
+		QString signal;					// notation, e.g. Q1.output
+		SignalValue value = false;
+		double tolerance = 0;
+
+		bool operator==(const PauseWhen& other) const
+		{
+			return protectionTrip == other.protectionTrip && signal == other.signal && value == other.value && tolerance == other.tolerance;
+		}
+	};
+
 	struct CommandContext
 	{
 		Project project;
@@ -89,6 +103,8 @@ namespace CircuitSimulator
 		std::unique_ptr<SimulationRunner> runner;	// simulation mode while set (sim.start)
 		QUuid simulationRoot;						// the block sim.start compiled: the root, or a block standalone
 		std::vector<Diagnostic> findings;			// ERC findings of the compile at sim.start
+		// The Pause When list (T-182): kept across runs, handed to each new runner by sim.start; cleared with the project.
+		std::vector<PauseWhen> pauseWhen;
 		// Set by the focused view before each run (05 section 2). Commands run without `elements` (`instance`,
 		// `element`) act on the selection; edit.place without x, y places at the cursor. file.open clears the selection.
 		std::vector<Id> selection;	// instances and wires of the current block

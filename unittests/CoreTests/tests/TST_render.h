@@ -237,6 +237,30 @@ private:
 		const std::vector<Id> cut = elementsIn(project, *block, sheet, around.adjusted(0.2, 0, 0, 0));
 		TEST_ASSERT(std::find(cut.begin(), cut.end(), coil) == cut.end());
 		TEST_ASSERT(std::find(cut.begin(), cut.end(), coilLead) != cut.end());
+		// A crossing (T-170) takes the cut coil and its lead; the rail stays out.
+		const std::vector<Id> crossing = elementsIn(project, *block, sheet, around.adjusted(0.2, 0, 0, 0), AreaSelection::Crossing);
+		TEST_ASSERT(std::find(crossing.begin(), crossing.end(), coil) != crossing.end());
+		TEST_ASSERT(std::find(crossing.begin(), crossing.end(), coilLead) != crossing.end());
+		TEST_ASSERT(std::find(crossing.begin(), crossing.end(), topRail) == crossing.end());
+		// A small frame on the rail's middle, both its ends outside: only a crossing takes the rail.
+		const QRectF onRail(QPointF(12.5, 3.5), QPointF(13.5, 4.5));
+		const std::vector<Id> railWindow = elementsIn(project, *block, sheet, onRail);
+		const std::vector<Id> railCrossing = elementsIn(project, *block, sheet, onRail, AreaSelection::Crossing);
+		TEST_ASSERT(std::find(railWindow.begin(), railWindow.end(), topRail) == railWindow.end());
+		TEST_ASSERT(std::find(railCrossing.begin(), railCrossing.end(), topRail) != railCrossing.end());
+		// A frame on K1's tag only (outside its body): a crossing takes K1, a window does not.
+		const std::vector<InstanceLabel> coilTexts = instanceLabels(project, *block, sheet, QStringLiteral("IEC"), coil);
+		const auto tag = std::find_if(coilTexts.begin(), coilTexts.end(), [](const InstanceLabel& text) { return text.kind == InstanceLabel::Kind::Tag; });
+		TEST_ASSERT(tag != coilTexts.end());
+		if (tag != coilTexts.end())
+		{
+			const QRectF onTag(tag->box.center() - QPointF(0.1, 0.1), tag->box.center() + QPointF(0.1, 0.1));
+			TEST_ASSERT(!onTag.intersects(coilBounds));
+			const std::vector<Id> tagged = elementsIn(project, *block, sheet, onTag, AreaSelection::Crossing);
+			TEST_ASSERT(std::find(tagged.begin(), tagged.end(), coil) != tagged.end());
+			const std::vector<Id> tagWindow = elementsIn(project, *block, sheet, onTag);
+			TEST_ASSERT(std::find(tagWindow.begin(), tagWindow.end(), coil) == tagWindow.end());
+		}
 
 		// Nearest pin: the coil's upper pin at (8, 15), nothing far away.
 		const std::optional<PinHit> pin = nearestPin(project, *block, sheet, QPointF(8.2, 15.3));

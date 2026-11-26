@@ -16,6 +16,8 @@ namespace CircuitSimulator
 	//   - edit.copy, edit.cut and edit.duplicate are enabled only with a selection.
 	// Also adds to the hub's session registry (absent in the CLI; edit and simulation mode):
 	//   edit.copyImage (Ctrl+Shift+C) -> image   the selection's box (no selection: the whole sheet) with a margin of
-	//     2 grid, in the print theme, as PNG-able image and as SVG (image/svg+xml) on the clipboard
+	//     2 grid, in the print theme, as PNG-able image and as SVG (image/svg+xml) on the clipboard; while simulating
+	//     with the live state of the shown instance (the latest frame; contacts as switched, energised colours, value
+	//     texts; no flow dots), unlike export and print, which always draw the rest position (D-061 G4)
 	CIRCUIT_SIMULATOR_API void setUpClipboard(ActionHub& hub);
 }

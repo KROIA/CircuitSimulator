@@ -22,9 +22,11 @@
 #include <QPaintEngine>
 #include <QPainter>
 #include <QPolygonF>
+#include <QRegularExpression>
 #include <QSvgGenerator>
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -43,7 +45,7 @@ namespace CircuitSimulator
 		constexpr double kJunctionRadius = 4 * kPixel;
 		constexpr double kGridDot = 1.6 * kPixel;
 		constexpr double kGridDotMajor = 3 * kPixel;
-		constexpr double kTerminalAlong = 11 * kPixel;	// terminal designation: along the lead from the pin
+		constexpr double kTerminalAlong = 10 * kPixel;	// terminal designation: along the lead from the pin (0.72 high, T-189)
 		constexpr double kTerminalAside = 6 * kPixel;	// and beside it
 		constexpr double kSelectedWire = 4 * kPixel;	// selected wire width
 		constexpr int kBackdropAlpha = 0x2a;			// selection backdrop, as the web app's colour + '2a'
@@ -54,9 +56,19 @@ namespace CircuitSimulator
 		constexpr double kWarningSize = 14 * kPixel;		// its side
 		constexpr double kLinkWidth = 1.5 * kPixel;			// dashed link line from a selected coil to its contacts
 
+		constexpr double kGlyphDelayScale = 0.5;	// the delay mark on a contact mirror's glyph, of its symbol size (T-190)
+
+		// The delay mark on a glyph's blade from `pivot` to `tip`, with the painter's pen (T-190).
+		void drawGlyphDelayMark(QPainter& painter, const QPointF& pivot, const QPointF& tip, ContactDelay delay)
+		{
+			for (const SymbolShape& shape : delayMarkShapes(pivot, tip, delay, kGlyphDelayScale))
+				painter.drawPath(shapeOutline(shape));
+		}
+
 		// The head of a contact mirror column (T-111) in `box`, with the painter's pen: a make contact (NO), a break
-		// contact with its seat (NC), a main contact as a make contact with the arc of a main pole.
-		void drawContactGlyph(QPainter& painter, const QRectF& box, CrossReferenceContact::Kind kind)
+		// contact with its seat (NC), a main contact as a make contact with the arc of a main pole. The blade of a
+		// timer's mirror carries the delay mark (T-190).
+		void drawContactGlyph(QPainter& painter, const QRectF& box, CrossReferenceContact::Kind kind, ContactDelay delay)
 		{
 			const double x = box.center().x();
 			const double top = box.top();
@@ -66,16 +78,36 @@ namespace CircuitSimulator
 			painter.drawLine(QPointF(x, bottom), QPointF(x, bottom - stub));
 			if (kind == CrossReferenceContact::Kind::NormallyClosed)
 			{
+				const QPointF pivot(x, bottom - stub);
+				const QPointF tip(x + box.width() * 0.42, top + stub * 0.7);
 				painter.drawLine(QPointF(x, top + stub), QPointF(x + box.width() / 3, top + stub));
-				painter.drawLine(QPointF(x, bottom - stub), QPointF(x + box.width() * 0.42, top + stub * 0.7));
+				painter.drawLine(pivot, tip);
+				drawGlyphDelayMark(painter, pivot, tip, delay);
 				return;
 			}
-			painter.drawLine(QPointF(x, bottom - stub), QPointF(x - box.width() * 0.38, top + stub * 1.2));
+			const QPointF pivot(x, bottom - stub);
+			const QPointF tip(x - box.width() * 0.38, top + stub * 1.2);
+			painter.drawLine(pivot, tip);
+			drawGlyphDelayMark(painter, pivot, tip, delay);
 			if (kind == CrossReferenceContact::Kind::Main)
 			{
 				const double radius = box.width() / 8;
 				painter.drawArc(QRectF(x - radius, top + stub - radius, 2 * radius, 2 * radius), 180 * 16, 180 * 16);
 			}
+		}
+
+		// The symbol `instance` is drawn with (T-190): for a follower bound to a device in `delays` (deviceDelays()) its
+		// symbol with the delay mark, built into `delayed`; else `symbol`.
+		const Symbol* withDelayMark(const Symbol* symbol, const Definition* definition, const Instance& instance,
+									const std::map<Id, ContactDelay>& delays, Symbol& delayed)
+		{
+			if (!symbol || !definition || instance.device() == 0 || !isFollower(*definition))
+				return symbol;
+			const auto found = delays.find(instance.device());
+			if (found == delays.end())
+				return symbol;
+			delayed = delayedContactSymbol(*symbol, found->second);
+			return &delayed;
 		}
 
 		// The backdrop of an instance: its box grown by 4 px across and 2 px along, rounded.
@@ -263,7 +295,29 @@ namespace CircuitSimulator
 			return valueText(*literalOf(value));
 		}
 
-		// Replaces every "{name}" of `text` by lookup(name).
+		// A number parameter in a text (T-181): from 0.01 to below 10000 in magnitude (and 0) as valueText(), so the texts
+		// of the usual values read as before; outside that range the mantissa of the engineering notation, with its SI
+		// prefix (p n µ m k M G) in `prefix`: 1e-05 -> "10" and "µ", 22000 -> "22" and "k".
+		QString parameterNumberText(double value, QString& prefix)
+		{
+			const double magnitude = std::abs(value);
+			if (magnitude == 0 || !std::isfinite(value) || (magnitude >= 0.01 && magnitude < 10000))
+				return QString::number(value, 'g', 12);
+			static const QString prefixes[] = { QStringLiteral("p"), QStringLiteral("n"), QString(QChar(0x00B5)), QStringLiteral("m"),
+												QString(),			  QStringLiteral("k"), QStringLiteral("M"),		  QStringLiteral("G") };
+			int exponent = std::clamp(int(std::floor(std::log10(magnitude) / 3)) * 3, -12, 9);
+			QString text = QString::number(value / std::pow(10.0, exponent), 'g', 9);
+			if (std::abs(text.toDouble()) >= 1000 && exponent < 9)	// rounded up to the next prefix
+			{
+				exponent += 3;
+				text = QString::number(value / std::pow(10.0, exponent), 'g', 9);
+			}
+			prefix = prefixes[(exponent + 12) / 3];
+			return text;
+		}
+
+		// Replaces every "{name}" of `text` by lookup(name, prefix). A lookup that sets an SI prefix (T-181) joins it to
+		// the unit that follows after one space: "{capacitance} F" -> "10 µF"; without a unit it follows the number.
 		template <typename Lookup>
 		QString filled(const QString& text, Lookup lookup)
 		{
@@ -279,8 +333,18 @@ namespace CircuitSimulator
 					break;
 				}
 				out += text.mid(i, open - i);
-				out += lookup(text.mid(open + 1, close - open - 1));
+				QString prefix;
+				out += lookup(text.mid(open + 1, close - open - 1), prefix);
 				i = close + 1;
+				if (prefix.isEmpty())
+					continue;
+				const bool unit = i + 1 < text.size() && text[i] == QLatin1Char(' ') && !text[i + 1].isSpace() && text[i + 1] != QLatin1Char('{');
+				if (unit)
+				{
+					out += QLatin1Char(' ');
+					++i;
+				}
+				out += prefix;
 			}
 			return out;
 		}
@@ -314,6 +378,180 @@ namespace CircuitSimulator
 		constexpr std::size_t kColourSets = 32;
 		std::atomic<bool> flowDotStampsOn{ true };
 		std::atomic<bool> junctionDotStampsOn{ true };
+		std::atomic<bool> gridDirectOn{ true };
+
+		// Grid dots written straight into a raster image (I-039), with the pixels QPainter::fillRect(QRectF, QColor) gives
+		// an antialiased square under a scale (Qt 6 QRasterPaintEngine::fillRect -> QRasterizer::rasterizeLine: a coverage
+		// per column in 16.16 fixed point times the row's covered height; an opaque colour blended as Source,
+		// c + BYTE_MUL(dest, 255 - coverage) for spans up to 16 pixels), without the painter's cost per call (about 0.4 us
+		// a dot, 5000 dots on an A3 page). Used only where that is exactly what the raster engine does: an
+		// ARGB32_Premultiplied image of its own (not shared), no clipping, full opacity, SourceOver, antialiasing, an opaque
+		// colour, a device transform that only scales and moves. A dot not wholly inside the image, a pixel off its edge,
+		// or wider than 14 pixels is left to fillRect(). TST_staticLayerCache::directGridPixelIdentical compares both ways.
+		class GridWriter
+		{
+		public:
+			// Not active() when the painter does not qualify.
+			GridWriter(QPainter& painter, const QColor& colour)
+			{
+				QPaintDevice* device = painter.device();
+				const QPaintEngine* engine = painter.paintEngine();
+				if (!gridDirectOn.load(std::memory_order_relaxed) || !device || device->devType() != QInternal::Image || !engine
+					|| engine->type() != QPaintEngine::Raster || painter.hasClipping() || !engine->systemClip().isEmpty() || painter.opacity() != 1.0
+					|| painter.compositionMode() != QPainter::CompositionMode_SourceOver || !painter.testRenderHint(QPainter::Antialiasing)
+					|| colour.alpha() != 255 || painter.deviceTransform().type() > QTransform::TxScale)
+					return;
+				QImage* image = static_cast<QImage*>(device);
+				if (image->format() != QImage::Format_ARGB32_Premultiplied || !image->isDetached() || image->width() < 4 || image->height() < 4)
+					return;
+				m_image = image;
+				m_matrix = painter.deviceTransform();
+				m_colour = colour.rgba();
+				m_bits = image->bits();
+				m_stride = image->bytesPerLine();
+			}
+
+			bool active() const { return m_image != nullptr; }
+
+			// Draws the square `rect` (grid units); false when the caller must fill it with the painter.
+			bool fill(const QRectF& rect)
+			{
+				using Fixed = qint64;	// QScFixed on a 64-bit build: 16.16
+				constexpr Fixed kOne = 65536;
+				const auto toFixed = [](qreal x) -> Fixed
+				{
+					const qreal scaled = x * kOne;
+					if (scaled > qreal(INT_MAX) * kOne)
+						return Fixed(INT_MAX) * kOne;
+					if (scaled < qreal(INT_MIN) * kOne)
+						return Fixed(INT_MIN) * kOne;
+					return Fixed(scaled);
+				};
+				const auto same26Dot6 = [](qreal a, qreal b) { return int((b - a) * 64.) == 0; };
+
+				// QRasterPaintEngine::fillRect(const QRectF&, QSpanData*), antialiased, no shear.
+				const QRectF nr = rect.normalized();
+				if (nr.isEmpty())
+					return true;
+				const QPointF a = m_matrix.map((nr.topLeft() + nr.bottomLeft()) * 0.5f);
+				const QPointF b = m_matrix.map((nr.topRight() + nr.bottomRight()) * 0.5f);
+				qreal width = nr.height() / nr.width();
+				// QRasterizer::rasterizeLine(a, b, width): within the image no clipping changes the line.
+				if (a == b || !(width > 0.0))
+					return true;
+				const qreal half = qAbs(b.x() - a.x()) * width * 0.5;
+				if (std::min(a.x(), b.x()) < 1 || std::max(a.x(), b.x()) > m_image->width() - 1 || a.y() - half < 1 || a.y() + half > m_image->height() - 1
+					|| qAbs(b.x() - a.x()) > 14 || 2 * half > 14 || !same26Dot6(a.y(), b.y()))
+					return false;
+				QPointF pa = a;
+				QPointF pb = b;
+				{
+					const qreal x = (pa.x() + pb.x()) * 0.5f;
+					const qreal dx = qAbs(pb.x() - pa.x()) * 0.5f;
+					const qreal y = pa.y();
+					const qreal dy = width * dx;
+					pa = QPointF(x, y - dy);
+					pb = QPointF(x, y + dy);
+					width = 1 / width;
+				}
+				if (!same26Dot6(pa.x(), pb.x()))
+					return false;
+				if (pa.y() > pb.y())
+					std::swap(pa, pb);
+				const qreal dy = pb.y() - pa.y();
+				const qreal halfWidth = 0.5f * width * dy;
+				const qreal left = pa.x() - halfWidth;
+				const qreal right = pa.x() + halfWidth;
+				if (same26Dot6(left, right) || same26Dot6(pa.y(), pb.y()))
+					return true;
+				const int iLeft = int(left);
+				const int iRight = int(right);
+				const Fixed leftWidth = Fixed(iLeft + 1) * kOne - toFixed(left);
+				const Fixed rightWidth = toFixed(right) - Fixed(iRight) * kOne;
+				Fixed coverage[3];
+				int x[3];
+				int len[3];
+				int n = 1;
+				if (iLeft == iRight)
+				{
+					coverage[0] = leftWidth == kOne ? rightWidth * 255 : (rightWidth + leftWidth - kOne) * 255;
+					x[0] = iLeft;
+					len[0] = 1;
+				}
+				else
+				{
+					coverage[0] = leftWidth * 255;
+					x[0] = iLeft;
+					len[0] = 1;
+					if (leftWidth == kOne)
+						len[0] = iRight - iLeft;
+					else if (iRight - iLeft > 1)
+					{
+						coverage[1] = Fixed(255) * kOne;
+						x[1] = iLeft + 1;
+						len[1] = iRight - iLeft - 1;
+						++n;
+					}
+					if (rightWidth)
+					{
+						coverage[n] = rightWidth * 255;
+						x[n] = iRight;
+						len[n] = 1;
+						++n;
+					}
+				}
+				const Fixed top = Fixed(int(pa.y())) * kOne;
+				const Fixed bottom = Fixed(int(pb.y())) * kOne;
+				const Fixed yPa = toFixed(pa.y());
+				const Fixed yPb = toFixed(pb.y());
+				for (Fixed yFP = top; yFP <= bottom; yFP += kOne)
+				{
+					const Fixed rowHeight = std::min(yFP + kOne, yPb) - std::max(yFP, yPa);
+					quint32* row = reinterpret_cast<quint32*>(m_bits + qsizetype(yFP >> 16) * m_stride);
+					for (int i = 0; i < n; ++i)
+					{
+						const int cover = int((qint64(rowHeight) * qint64(coverage[i])) >> 16 >> 16);
+						if (cover <= 0 || len[i] <= 0)
+							continue;
+						blend(row + x[i], len[i], cover);
+					}
+				}
+				return true;
+			}
+
+		private:
+			// Qt's BYTE_MUL: each 8-bit channel of `x` times `a` / 255, rounded as the raster engine rounds.
+			static quint32 byteMul(quint32 x, quint32 a)
+			{
+				quint32 t = (x & 0xff00ff) * a;
+				t = (t + ((t >> 8) & 0xff00ff) + 0x800080) >> 8;
+				t &= 0xff00ff;
+				x = ((x >> 8) & 0xff00ff) * a;
+				x = (x + ((x >> 8) & 0xff00ff) + 0x800080);
+				x &= 0xff00ff00;
+				return x | t;
+			}
+
+			// blend_color_argb() for an opaque colour (Source): a span of `length` pixels at `coverage`.
+			void blend(quint32* target, int length, int coverage) const
+			{
+				if (coverage >= 255)
+				{
+					std::fill(target, target + length, m_colour);
+					return;
+				}
+				const quint32 c = byteMul(m_colour, quint32(coverage));
+				const quint32 inverse = quint32(255 - coverage);
+				for (int i = 0; i < length; ++i)
+					target[i] = c + byteMul(target[i], inverse);
+			}
+
+			QImage* m_image = nullptr;
+			QTransform m_matrix;
+			quint32 m_colour = 0;
+			uchar* m_bits = nullptr;
+			qsizetype m_stride = 0;
+		};
 
 		// A flow dot is a point of a round-capped pen, a junction dot a filled disc; `size` across (grid units).
 		enum class DotShape
@@ -352,7 +590,9 @@ namespace CircuitSimulator
 				double size = 0;
 				double scale = 0;
 				int half = 0;				// the centre pixel, with room for the antialiasing
-				std::vector<QImage> masks;	// row-major by phase: y * kStampPhases + x; white, alpha = coverage
+				// Row-major by phase: y * kStampPhases + x; white, alpha = coverage. Null until a dot needs the phase
+				// (T-184): the first frame of a new zoom draws only the phases it shows.
+				std::vector<QImage> masks;
 			};
 			struct Stamps
 			{
@@ -361,54 +601,57 @@ namespace CircuitSimulator
 				std::vector<QImage> stamps;	// as `masks`; null until a dot needs the phase
 			};
 			static std::mutex mutex;
-			static std::vector<std::shared_ptr<const Masks>> maskCache;	// most recently used first
+			static std::vector<std::shared_ptr<Masks>> maskCache;	// most recently used first
 			static std::vector<Stamps> stampCache;						// most recently used first
 			const std::lock_guard<std::mutex> lock(mutex);
-			auto masksFound = std::find_if(maskCache.begin(), maskCache.end(), [&](const std::shared_ptr<const Masks>& set)
+			auto masksFound = std::find_if(maskCache.begin(), maskCache.end(), [&](const std::shared_ptr<Masks>& set)
 										   { return set->shape == shape && set->size == size && set->scale == scale; });
 			if (masksFound == maskCache.end())
 			{
-				CS_RENDER_PROFILING_BLOCK("dot stamp masks", CS_COLOR_STAGE_4);
 				auto set = std::make_shared<Masks>();
 				set->shape = shape;
 				set->size = size;
 				set->scale = scale;
 				set->half = int(std::ceil(size * scale / 2)) + 2;
-				const int side = 2 * set->half + 1;
-				set->masks.reserve(kStampPhases * kStampPhases);
-				for (int y = 0; y < kStampPhases; ++y)
-					for (int x = 0; x < kStampPhases; ++x)
-					{
-						QImage mask(side, side, QImage::Format_ARGB32_Premultiplied);
-						mask.fill(Qt::transparent);
-						QPainter drawn(&mask);
-						drawn.setRenderHint(QPainter::Antialiasing);
-						drawn.translate(set->half + double(x) / kStampPhases, set->half + double(y) / kStampPhases);
-						drawn.scale(scale, scale);
-						if (shape == DotShape::Point)
-						{
-							QPen pen(Qt::white, size);
-							pen.setCapStyle(Qt::RoundCap);
-							drawn.setPen(pen);
-							drawn.drawPoint(QPointF(0, 0));
-						}
-						else
-						{
-							drawn.setPen(Qt::NoPen);
-							drawn.setBrush(Qt::white);
-							drawn.drawEllipse(QPointF(0, 0), size / 2, size / 2);
-						}
-						drawn.end();
-						set->masks.push_back(std::move(mask));
-					}
+				set->masks.resize(kStampPhases * kStampPhases);
 				maskCache.insert(maskCache.begin(), std::move(set));
 				if (maskCache.size() > kMaskSets)
 					maskCache.pop_back();
 			}
 			else
 				std::rotate(maskCache.begin(), masksFound, masksFound + 1);
-			const std::shared_ptr<const Masks> masks = maskCache.front();
+			const std::shared_ptr<Masks> masks = maskCache.front();
 			const int half = masks->half;
+			// The coverage of a dot at sub-pixel phase (x, y), drawn the first time it is needed.
+			const auto maskOf = [&](std::size_t phase) -> const QImage&
+			{
+				QImage& mask = masks->masks[phase];
+				if (!mask.isNull())
+					return mask;
+				CS_RENDER_PROFILING_BLOCK("dot stamp mask", CS_COLOR_STAGE_4);
+				const int side = 2 * half + 1;
+				mask = QImage(side, side, QImage::Format_ARGB32_Premultiplied);
+				mask.fill(Qt::transparent);
+				QPainter drawn(&mask);
+				drawn.setRenderHint(QPainter::Antialiasing);
+				drawn.translate(half + double(phase % kStampPhases) / kStampPhases, half + double(phase / kStampPhases) / kStampPhases);
+				drawn.scale(scale, scale);
+				if (shape == DotShape::Point)
+				{
+					QPen pen(Qt::white, size);
+					pen.setCapStyle(Qt::RoundCap);
+					drawn.setPen(pen);
+					drawn.drawPoint(QPointF(0, 0));
+				}
+				else
+				{
+					drawn.setPen(Qt::NoPen);
+					drawn.setBrush(Qt::white);
+					drawn.drawEllipse(QPointF(0, 0), size / 2, size / 2);
+				}
+				drawn.end();
+				return mask;
+			};
 
 			// The stamps of `colour`, most recently used first; `last` saves the search while the colour stays.
 			Stamps* last = nullptr;
@@ -455,7 +698,7 @@ namespace CircuitSimulator
 				QImage& stamp = stamps.stamps[phase];
 				if (stamp.isNull())
 				{
-					const QImage& mask = masks->masks[phase];
+					const QImage& mask = maskOf(phase);
 					stamp = QImage(mask.size(), QImage::Format_ARGB32_Premultiplied);
 					const QRgb colour = qPremultiply(dot.colour);
 					for (int row = 0; row < mask.height(); ++row)
@@ -501,7 +744,7 @@ namespace CircuitSimulator
 		bool liveTemplate(const Project& project, const Definition& block, const Instance& instance, const Definition* definition, const QString& text)
 		{
 			bool live = false;
-			filled(text, [&](const QString& name)
+			filled(text, [&](const QString& name, QString&)
 				   {
 					   const bool fixed = name == QLatin1String("tag")
 						   || (name == Keys::kName && definition && definition->kind() == Definition::Kind::Part && definition->behaviour == Keys::kPort
@@ -630,7 +873,34 @@ namespace CircuitSimulator
 			return points;
 		}
 
-		Reach shapeReach(const SymbolShape& shape, int turns, bool mirrored)
+		// A circle with a glow rule (T-163).
+		bool glows(const SymbolShape& shape)
+		{
+			return shape.type == SymbolShape::Type::Circle
+				&& std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Glow; });
+		}
+
+		// The widest text a text shape shows, for its reach: its own text, and for a value text (T-178) each format with
+		// every placeholder as a wide reading ("-888.88 M") or the no-value dash.
+		QString widestText(const SymbolShape& shape)
+		{
+			QString widest = shape.text;
+			for (const SymbolRule& rule : shape.rules)
+			{
+				if (rule.kind != SymbolRule::Kind::Proportional || rule.target != SymbolRule::Target::Text)
+					continue;
+				static const QRegularExpression placeholder(QStringLiteral("\\{[^}]*\\}"));
+				QString sample = rule.format;
+				sample.replace(placeholder, QStringLiteral("-888.88 M"));
+				for (const QString& candidate : { sample, noValueText() })
+					if (candidate.size() > widest.size())
+						widest = candidate;
+			}
+			return widest;
+		}
+
+		// `glow` false: without the glow of a lit circle (the caller adds it as a disc).
+		Reach shapeReach(const SymbolShape& shape, int turns, bool mirrored, bool glow = true)
 		{
 			Reach reach;
 			switch (shape.type)
@@ -656,7 +926,7 @@ namespace CircuitSimulator
 				}
 				const double size = shape.size > 0 ? shape.size : kShapeTextSize;
 				const double grow = kPixel;
-				const QRectF box = uprightTextBox(QPointF(), shape.text, anchor, size, shape.bold ? QFont::Bold : QFont::Normal, angle)
+				const QRectF box = uprightTextBox(QPointF(), widestText(shape), anchor, size, shape.bold ? QFont::Bold : QFont::Normal, angle)
 									   .adjusted(-grow, -grow, grow, grow);
 				reach.box = orientationOf(turns, mirrored).inverted().mapRect(box).translated(shape.position);
 				reach.textExtent = std::hypot(box.width(), box.height());
@@ -673,11 +943,10 @@ namespace CircuitSimulator
 				const double half = (shape.width > 0 ? shape.width : kLineWidth) / 2;
 				reach.box = shapeOutline(shape).boundingRect().adjusted(-half, -half, half, half);
 				// The glow of a lit circle (T-163) reaches kGlowReach radii from its centre.
-				if (shape.type == SymbolShape::Type::Circle
-					&& std::any_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule) { return rule.target == SymbolRule::Target::Glow; }))
+				if (glow && glows(shape))
 				{
-					const double glow = shape.radius * kGlowReach + kPixel;
-					reach.box |= QRectF(shape.position - QPointF(glow, glow), QSizeF(2 * glow, 2 * glow));
+					const double halo = shape.radius * kGlowReach + kPixel;
+					reach.box |= QRectF(shape.position - QPointF(halo, halo), QSizeF(2 * halo, 2 * halo));
 				}
 				break;
 			}
@@ -750,14 +1019,32 @@ namespace CircuitSimulator
 					|| (shape.type == SymbolShape::Type::Polyline && shape.closed);
 				if (closed && theme.token(shape.fill).isValid())
 					region = region.united(outline);
-				occupied.add(region.boundingRect(), 0, std::move(region));
+				// The box first: the arguments may be evaluated right to left, the moved path would be empty.
+				const QRectF box = region.boundingRect();
+				occupied.add(box, 0, std::move(region));
 				return true;
 			}
-			const Reach reach = shapeReach(shape, turns, instance.mirrored);
+			// The glow of a lit circle that does not move, scale or turn as the disc it fills (T-184, I-038): the texts
+			// beside a lamp that its box's corners reach stay baked.
+			const bool glowDisc = glows(shape)
+				&& std::none_of(shape.rules.begin(), shape.rules.end(), [](const SymbolRule& rule)
+								{
+									return rule.target == SymbolRule::Target::Offset || rule.target == SymbolRule::Target::Scale
+										|| rule.target == SymbolRule::Target::Rotation;
+								});
+			const Reach reach = shapeReach(shape, turns, instance.mirrored, !glowDisc);
 			if (reach.unbounded)
 				return false;
 			if (!reach.box.isNull())
 				occupied.add(placement.mapRect(reach.box));
+			if (glowDisc)
+			{
+				const double glow = shape.radius * kGlowReach + kPixel;
+				QPainterPath disc;
+				disc.addEllipse(placement.map(shape.position), glow, glow);
+				const QRectF box = disc.boundingRect();
+				occupied.add(box, 0, std::move(disc));
+			}
 			return true;
 		}
 
@@ -1003,17 +1290,17 @@ namespace CircuitSimulator
 			if (m_textsVisible && m_block.device(instance.device()))
 			{
 				if (const QString& designation = designationOf(instance.id()); !designation.isEmpty())
-					tags.push_back({ textKey(instance.id(), kTagText), tagAt, designation, TextAnchor::Left, kLabelSize, QFont::DemiBold, m_theme.label });
+					tags.push_back({ textKey(instance.id(), kTagText), tagAt, designation, TextAnchor::Left, kTagSize, QFont::DemiBold, m_theme.label });
 			}
 			else if (m_textsVisible && isUnboundFollower(m_project, instance))
-				unbound.push_back({ textKey(instance.id(), kUnboundText), tagAt, unboundText(), TextAnchor::Left, kLabelSize, QFont::DemiBold, m_theme.warn });
+				unbound.push_back({ textKey(instance.id(), kUnboundText), tagAt, unboundText(), TextAnchor::Left, kTagSize, QFont::DemiBold, m_theme.warn });
 			if (m_textsVisible && (!definition || definition->kind() == Definition::Kind::Unknown))
 				unknown.push_back({ textKey(instance.id(), kUnknownText), box.center(), QStringLiteral("?"), TextAnchor::Center, kLabelSize, QFont::DemiBold,
 									m_theme.warn });
 			if (m_benchSymbols && definition)
 				if (const std::vector<PinDecl> pins = pinsOf(m_project, *definition); !pins.empty())
 					pinNames.push_back({ textKey(instance.id(), kPinNameText), QPointF(box.left() - kTagGap, box.top()), pins.front().name, TextAnchor::Right,
-										 kTerminalSize, QFont::Normal, m_theme.label });
+										 kPinNameSize, QFont::Normal, m_theme.label });
 		}
 		for (std::vector<LayerText>* part : { &tags, &unbound, &unknown, &pinNames })
 			std::move(part->begin(), part->end(), std::back_inserter(out));
@@ -1046,7 +1333,7 @@ namespace CircuitSimulator
 								markUnbound ? unboundText()
 											: instanceText(m_project, m_block, instance, field.text, m_frame, m_blockPath, &designation).trimmed(),
 								orientAnchor(field.anchor, turns, instance.mirrored),
-								field.size > 0 ? field.size : kLabelSize,
+								fieldTextSize(field),
 								QFont::DemiBold,
 								markUnbound ? m_theme.warn : m_theme.label };
 				text.live = !markUnbound && liveTemplate(m_project, m_block, instance, part.definition, field.text);
@@ -1055,7 +1342,7 @@ namespace CircuitSimulator
 			if (!tagShown && (!designation.isEmpty() || unboundContact) && !labelHidden(instance, QStringLiteral("tag")))
 				out.push_back({ textKey(instance.id(), kSymbolTagText),
 								Geometry::toSheet(instance, QPointF(part.symbol->bounds.right() + kTagGap, 0) + labelOffset(instance, QStringLiteral("tag"))),
-								unboundContact ? unboundText() : designation, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kLabelSize,
+								unboundContact ? unboundText() : designation, orientAnchor(TextAnchor::Left, turns, instance.mirrored), kTagSize,
 								QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label });
 
 			// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
@@ -1139,11 +1426,14 @@ namespace CircuitSimulator
 		for (const QPoint& dot : *junctionDots(m_project, m_block, m_sheet))
 			occupied->add(QRectF(QPointF(dot) - QPointF(dotRadius, dotRadius), QSizeF(2 * dotRadius, 2 * dotRadius)));
 		std::map<QUuid, Symbol> generated;
+		const std::map<Id, ContactDelay> delays = deviceDelays(m_project, m_block);
 		for (const Instance& instance : sheet->instances())
 		{
 			const Definition* definition = m_project.definition(instance.definition);
 			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
-			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated))
+			Symbol delayed;
+			if (const Symbol* symbol =
+					withDelayMark(drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated), definition, instance, delays, delayed))
 			{
 				for (const SymbolShape& shape : symbol->shapes)
 					if (!addShapeReach(*occupied, shape, instance, m_theme))
@@ -1404,11 +1694,14 @@ namespace CircuitSimulator
 			painter.fillRect(visible, m_theme.bg);
 		if (gridShown)
 		{
+			GridWriter direct(painter, m_theme.grid);	// raster images: the same pixels without the cost per call (I-039)
 			for (int x = x0; x <= x1; ++x)
 				for (int y = y0; y <= y1; ++y)
 				{
 					const double size = x % 5 == 0 && y % 5 == 0 ? kGridDotMajor : kGridDot;
-					painter.fillRect(QRectF(x - size / 2, y - size / 2, size, size), m_theme.grid);
+					const QRectF dot(x - size / 2, y - size / 2, size, size);
+					if (!direct.active() || !direct.fill(dot))
+						painter.fillRect(dot, m_theme.grid);
 				}
 		}
 		CS_RENDER_PROFILING_END_BLOCK;
@@ -1638,13 +1931,17 @@ namespace CircuitSimulator
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("symbols", CS_COLOR_STAGE_2);
 		std::map<QUuid, BlockLook> blockLooks;
 		std::map<QUuid, Symbol> fanOutLooks;	// fan-outs without a symbol of their own (T-081)
+		const std::map<Id, ContactDelay> delays = deviceDelays(m_project, m_block);	// timer-driven contacts (T-190)
 		for (const Instance& instance : sheet->instances())
 		{
 			const Definition* definition = m_project.definition(instance.definition);
 			const Symbol* symbol = definition ? symbolOf(*definition, m_standard) : nullptr;
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
-			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
+			// A turning group may reach past the box (I-042): the swept reach only for a part near the edge.
+			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)) && !margin.intersects(instanceReach(m_project, instance, m_standard).adjusted(-1, -1, 1, 1)))
 				continue;
+			Symbol delayed;
+			symbol = withDelayMark(symbol, definition, instance, delays, delayed);
 			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
 			const BlockLook* look = nullptr;
 			if (!symbol && definition && definition->kind() == Definition::Kind::Block)
@@ -1836,8 +2133,11 @@ namespace CircuitSimulator
 					continue;
 				for (const QLineF& line : mirror.lines)
 					painter.drawLine(line);
+				const Instance* driver = m_block.instance(mirror.driver);
+				const ContactDelay delay = driver ? driverDelay(m_project, *driver) : ContactDelay::None;
+				painter.setBrush(Qt::NoBrush);
 				for (const auto& [box, kind] : mirror.glyphs)
-					drawContactGlyph(painter, box, kind);
+					drawContactGlyph(painter, box, kind, delay);
 			}
 			for (std::size_t i = 0; i < references->texts.size(); ++i)
 				if (const CrossReferenceText& text = references->texts[i];
@@ -2055,21 +2355,76 @@ namespace CircuitSimulator
 		}
 	}
 
+	QSize StaticLayerCache::devicePixels(const QPainter& painter, qreal* ratio)
+	{
+		const QPaintDevice* device = painter.device();
+		*ratio = device ? device->devicePixelRatioF() : 1;
+		if (!device)
+			return QSize();
+		// The device in logical pixels: a widget measures itself so, an image or pixmap in device pixels.
+		QSizeF logical(device->width(), device->height());
+		if (device->devType() == QInternal::Image || device->devType() == QInternal::Pixmap)
+			logical /= *ratio;
+		return QSize(int(std::lround(logical.width() * *ratio)), int(std::lround(logical.height() * *ratio)));
+	}
+
 	void StaticLayerCache::paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
-		const QPaintDevice* device = painter.device();
 		const QTransform transform = painter.worldTransform();
-		if (!device || !transform.isInvertible())
+		if (!painter.device() || !transform.isInvertible())
 		{
 			renderer.paint(painter, visible);
 			return;
 		}
-		const qreal ratio = device->devicePixelRatioF();
-		// The device in logical pixels: a widget measures itself so, an image or pixmap in device pixels.
-		QSizeF logical(device->width(), device->height());
-		if (device->devType() == QInternal::Image || device->devType() == QInternal::Pixmap)
-			logical /= ratio;
+		qreal ratio = 1;
+		const QSize pixels = devicePixels(painter, &ratio);
+		Key key = keyOf(renderer, transform, pixels, ratio);
+		if (m_image.isNull() || !(key == m_key))
+			update(renderer, std::move(key));
+		// Copied pixel for pixel: the image at ratio 1 under the inverse of the device's ratio is the unscaled blit (an
+		// image at a fractional ratio goes through the scaling path and may come out a hair off).
+		painter.save();
+		painter.setWorldTransform(QTransform::fromScale(1 / ratio, 1 / ratio));
+		painter.drawImage(QPointF(0, 0), m_image);
+		painter.restore();
+		renderer.paintDynamic(painter, visible, &m_baked);
+	}
+
+	void StaticLayerCache::prepare(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		if (!transform.isInvertible() || pixels.isEmpty())
+			return;
+		Key key = keyOf(renderer, transform, pixels, ratio);
+		if (m_image.isNull() || !(key == m_key))
+		{
+			m_image = QImage();	// drawn whole, never shifted: the image is the one a paint() at a new scale draws
+			update(renderer, std::move(key));
+		}
+	}
+
+	bool StaticLayerCache::matches(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio) const
+	{
+		return !m_image.isNull() && keyOf(renderer, transform, pixels, ratio) == m_key;
+	}
+
+	void StaticLayerCache::adopt(StaticLayerCache& other)
+	{
+		m_key = std::move(other.m_key);
+		m_image = std::move(other.m_image);
+		m_baked = std::move(other.m_baked);
+		m_occupied = std::move(other.m_occupied);
+		m_occupiedKey = std::move(other.m_occupiedKey);
+		m_texts = std::move(other.m_texts);
+		m_textsKey = std::move(other.m_textsKey);
+		m_chosen = std::move(other.m_chosen);
+		m_chosenReach = other.m_chosenReach;
+		other.clear();
+	}
+
+	StaticLayerCache::Key StaticLayerCache::keyOf(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio) const
+	{
 		Key key{ &renderer.m_project,
 				 renderer.m_block.id(),
 				 renderer.m_block.stamp(),
@@ -2085,7 +2440,7 @@ namespace CircuitSimulator
 				 renderer.m_pageCount,
 				 renderer.m_language,
 				 transform,
-				 QSize(int(std::lround(logical.width() * ratio)), int(std::lround(logical.height() * ratio))),
+				 pixels,
 				 ratio };
 		key.revisions.reserve(renderer.m_project.definitions().size() + 1);
 		key.revisions.push_back(renderer.m_block.stamp());
@@ -2098,7 +2453,13 @@ namespace CircuitSimulator
 		key.unbound = unboundText();
 		if (renderer.m_textsVisible)
 			key.references = crossReferenceLayout(renderer.m_project, renderer.m_block, renderer.m_sheet, renderer.m_standard);
-		if (m_image.isNull() || !(key == m_key))
+		return key;
+	}
+
+	void StaticLayerCache::update(const SheetRenderer& renderer, Key key)
+	{
+		const QTransform transform = key.transform;
+		const qreal ratio = key.devicePixelRatio;
 		{
 			CS_RENDER_PROFILING_BLOCK("draw static layers", CS_COLOR_STAGE_2);
 			// The texts to bake: what they must not touch and the sheet's texts per content, the choice per zoom.
@@ -2157,13 +2518,24 @@ namespace CircuitSimulator
 			}
 			m_key = std::move(key);
 		}
-		// Copied pixel for pixel: the image at ratio 1 under the inverse of the device's ratio is the unscaled blit (an
-		// image at a fractional ratio goes through the scaling path and may come out a hair off).
-		painter.save();
-		painter.setWorldTransform(QTransform::fromScale(1 / ratio, 1 / ratio));
-		painter.drawImage(QPointF(0, 0), m_image);
-		painter.restore();
-		renderer.paintDynamic(painter, visible, &m_baked);
+	}
+
+	void warmGlyphs(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio, int index, int count)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		if (count <= 0 || index < 0 || index >= count || pixels.isEmpty() || !transform.isInvertible())
+			return;
+		const int top = int(qint64(pixels.height()) * index / count);
+		const int bottom = int(qint64(pixels.height()) * (index + 1) / count);
+		if (bottom <= top)
+			return;
+		// Whole device pixels below the device's top: the glyphs land on the same sub-pixel positions as there.
+		QImage image(pixels.width(), bottom - top, QImage::Format_ARGB32_Premultiplied);
+		image.setDevicePixelRatio(ratio);
+		QPainter painter(&image);
+		const QTransform world = transform * QTransform::fromTranslate(0, -top / ratio);
+		painter.setWorldTransform(world);
+		renderer.paint(painter, world.inverted().mapRect(QRectF(QPointF(0, 0), QSizeF(image.size()) / ratio)));
 	}
 
 	void StaticLayerCache::clear()
@@ -2187,6 +2559,11 @@ namespace CircuitSimulator
 	void setJunctionDotStampsEnabled(bool on)
 	{
 		junctionDotStampsOn = on;
+	}
+
+	void setDirectGridEnabled(bool on)
+	{
+		gridDirectOn = on;
 	}
 
 	std::shared_ptr<const std::vector<QPoint>> junctionDots(const Project& project, const Definition& block, Id sheet)
@@ -2228,7 +2605,13 @@ namespace CircuitSimulator
 						 const InstancePath& blockPath, const QString* tag)
 	{
 		const Definition* definition = project.definition(instance.definition);
-		const auto lookup = [&](const QString& name) -> QString
+		// A number parameter may carry an SI prefix (parameterNumberText, T-181).
+		const auto parameterText = [](const ParameterValue& value, QString& prefix)
+		{
+			const double* number = std::get_if<double>(&value);
+			return number ? parameterNumberText(*number, prefix) : valueText(value);
+		};
+		const auto lookup = [&](const QString& name, QString& prefix) -> QString
 		{
 			if (name == QLatin1String("tag"))
 			{
@@ -2247,9 +2630,9 @@ namespace CircuitSimulator
 					return pin->name;
 			const auto value = instance.parameters.find(name);
 			if (value != instance.parameters.end())
-				return valueText(value->second);
+				return parameterText(value->second, prefix);
 			if (const ParameterDecl* parameter = definition ? definition->parameter(name) : nullptr)
-				return valueText(parameter->defaultValue);
+				return parameterText(parameter->defaultValue, prefix);
 			if (frame)
 			{
 				SignalRef ref;
@@ -2265,7 +2648,8 @@ namespace CircuitSimulator
 		return filled(text, lookup);
 	}
 
-	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode)
+	QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode,
+							const Frame* frame, const InstancePath& blockPath)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const QSize size = (area.size() * pixelsPerGrid).toSize();
@@ -2279,11 +2663,13 @@ namespace CircuitSimulator
 		painter.translate(-area.topLeft());
 		SheetRenderer renderer(project, block, sheet, theme);
 		renderer.setPageMode(pageMode);
+		renderer.setFrame(frame, blockPath);
 		renderer.paint(painter, area);
 		return image;
 	}
 
-	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode)
+	QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area, double pixelsPerGrid, bool pageMode,
+							  const Frame* frame, const InstancePath& blockPath)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		const QSize size = (area.size() * pixelsPerGrid).toSize();
@@ -2302,6 +2688,7 @@ namespace CircuitSimulator
 		painter.translate(-area.topLeft());
 		SheetRenderer renderer(project, block, sheet, theme);
 		renderer.setPageMode(pageMode);
+		renderer.setFrame(frame, blockPath);
 		renderer.paint(painter, area);
 		painter.end();
 		return buffer.data();

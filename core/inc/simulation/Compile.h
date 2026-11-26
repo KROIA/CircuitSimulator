@@ -25,6 +25,15 @@ namespace CircuitSimulator
 			QString drives;				// signal or action that drives the device; empty = drives nothing
 			std::map<QString, LiteralValue> parameters;	// every declared parameter, resolved (resolvedParameters); a failed one is absent
 			std::map<QString, ActionBinding> actions;		// every declared action: instance binding (editable only), else default
+			// The analog actions among them (T-180): range and step, and the starting value (the instance's, else the
+			// minimum; clamped to the range).
+			struct Analog
+			{
+				AnalogRange range;
+				double initial = 0;
+			};
+			std::map<QString, Analog> analog;
+			std::vector<QString> tunable;	// the parameters declared tunable (D8, T-180), sorted
 			std::vector<Id> pins;		// pin ids in declared order
 			std::vector<int> nodes;		// node of each pin, same order
 			int device = -1;			// index into devices
@@ -85,6 +94,10 @@ namespace CircuitSimulator
 		// Potentials and currents are not listed: they are read by node and element.
 		std::vector<SignalRef> signalTable;
 		std::map<InstancePath, QUuid> blocks;	// block instance path -> its definition (the root is the empty path)
+		// Hz of the AC pass (T-175): the `frequency` of the AC sources (Source of kind ac1 or ac3), which compile requires
+		// to agree (compile.mixedFrequencies); kDefaultFrequency without an AC source or parameter.
+		static constexpr double kDefaultFrequency = 50;
+		double frequency = kDefaultFrequency;
 
 		// Lookups; -1 when there is no such thing.
 		int component(const InstancePath& path) const;
@@ -143,6 +156,9 @@ namespace CircuitSimulator
 	//     compile.mixedDomains          pin, domain, pin, domain  a net joining two domains; once per net, at both
 	//                                                         instances (a stale fan-out pin: at the fan-out twice)
 	//     compile.unknownBusType        pin, bus type text    a bus pin whose bus type the project does not have
+	//     compile.mixedFrequencies      Hz, Hz                AC sources of two frequencies in the model (T-175): the
+	//                                                         first AC source's and another one's, at both sources
+	//                                                         (with their instance paths); once per other frequency
 	//   The bus and domain findings also carry the instance path (Location::instancePath): the block instance path
 	//   the definition was first compiled at (walk order), plus the instance's id.
 	//   ERC findings (source Erc, do not block):

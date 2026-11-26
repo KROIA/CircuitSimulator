@@ -30,8 +30,9 @@ namespace CircuitSimulator
 	// Select tool of the canvas:
 	// - a click selects the element under the mouse (Shift or Ctrl: adds or removes it); on nothing it clears the
 	//   selection;
-	// - a press on nothing (or a drag with Shift or Ctrl) starts a rubber band: the release selects what lies wholly
-	//   inside (Shift or Ctrl: adds it);
+	// - a press on nothing (or a drag with Shift or Ctrl) starts a rubber band: the release selects what it takes
+	//   (Shift or Ctrl: adds it). As on the sheet (T-170, SelectTool::paintArea): dragged left to right a window (what
+	//   lies wholly inside), right to left a crossing (also what it touches); the vertical direction does not matter;
 	// - a drag of an element moves the selection (shapes and text fields by kSnap, Alt free; with a pin by whole grid
 	//   steps); a drag of a corner handle of the selection box scales its shapes and text fields about the opposite
 	//   corner. The canvas shows the result while dragging (SymbolEditor::setPreview); the release commits it with one

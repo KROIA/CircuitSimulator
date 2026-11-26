@@ -5,8 +5,10 @@
 #pragma once
 
 #include "simulation/Compile.h"
+#include "simulation/Measurements.h"
 #include "simulation/NetworkSolver.h"
 #include "simulation/ParameterCheck.h"
+#include "simulation/Recorder.h"
 #include "simulation/Runtime.h"
 #include "simulation/SignalNotation.h"
 #include "simulation/SimulationRunner.h"

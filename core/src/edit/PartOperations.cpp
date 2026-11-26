@@ -90,6 +90,12 @@ namespace CircuitSimulator
 					 parameter(Keys::kTripDelay, 0.01, Exposure::ReadOnly, texts(u"Trip delay", u"Ausl\u00f6severz\u00f6gerung"), QStringLiteral("s"), 0.0) };
 		}
 
+		// The power factor of a 1~ or 3~ motor (T-175): the angle of its impedance in the AC pass.
+		ParameterDecl cosPhi(double value)
+		{
+			return parameter(Keys::kCosPhi, value, Exposure::Editable, texts(u"Power factor cos \u03c6", u"Leistungsfaktor cos \u03c6"), QString(), 0.0, 1.0);
+		}
+
 		ActionDecl resetAction()
 		{
 			return action(Keys::kReset, {}, false, Exposure::Editable, texts(u"Reset", u"Zur\u00fccksetzen"));
@@ -151,6 +157,7 @@ namespace CircuitSimulator
 			infos.push_back(coil);
 
 			BehaviourInfo load{ Keys::kLoad, texts(u"Load", u"Verbraucher"), rating(3.0), {}, {}, QStringLiteral("P"), QString(), true };
+			load.parameters.push_back(cosPhi(1.0));
 			load.pins = { pin(QStringLiteral("X1"), 0, -2), pin(QStringLiteral("X2"), 0, 2) };
 			infos.push_back(load);
 
@@ -173,9 +180,115 @@ namespace CircuitSimulator
 
 			BehaviourInfo motor{ Keys::kMotor3, texts(u"Three-phase motor", u"Drehstrommotor"), {}, {}, {}, QStringLiteral("M"), QString(), true };
 			motor.parameters = { parameter(Keys::kWindingResistance, 320.0, Exposure::ReadOnly, texts(u"Winding resistance", u"Wicklungswiderstand"),
-										   QString::fromUtf16(u"\u03a9"), 0.0) };
+										   QString::fromUtf16(u"\u03a9"), 0.0),
+								 parameter(Keys::kRatedVoltage, 400.0, Exposure::Editable, texts(u"Rated voltage (delta)", u"Bemessungsspannung (Dreieck)"),
+										   QStringLiteral("V"), 0.1),
+								 parameter(Keys::kRatedCurrent, 2.2, Exposure::Editable, texts(u"Rated current", u"Bemessungsstrom"), QStringLiteral("A"), 0.01),
+								 parameter(Keys::kLoadFactor, 1.0, Exposure::Editable, texts(u"Load (share of rated load)", u"Last (Anteil der Bemessungslast)"),
+										   QString(), 0.0, 1.5),
+								 cosPhi(0.85) };
 			motor.pins = { pin(QStringLiteral("U"), -2, -2), pin(QStringLiteral("V"), 0, -2), pin(QStringLiteral("W"), 2, -2), pin(QStringLiteral("PE"), 0, 2) };
 			infos.push_back(motor);
+
+			// MCB or motor protection switch (T-165), fuse, RCD, overload relay (T-171): poles pairwise; switchManual (a click)
+			// switches it on or off.
+			BehaviourInfo protection{ Keys::kProtection, texts(u"Protective device", u"Schutzger\u00e4t"), {}, {}, {}, QStringLiteral("F"), Keys::kClosed, true };
+			protection.parameters = {
+				parameter(Keys::kKind, Keys::kMcb, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kMcb, texts(u"Miniature circuit breaker", u"Leitungsschutzschalter")),
+							choice(Keys::kMps, texts(u"Motor protection switch", u"Motorschutzschalter")),
+							choice(Keys::kFuse, texts(u"Fuse", u"Schmelzsicherung")),
+							choice(Keys::kRcd, texts(u"Residual current device", u"Fehlerstromschutzschalter")),
+							choice(Keys::kOverload, texts(u"Thermal overload relay", u"Motorschutzrelais")) }),
+				parameter(Keys::kRatedCurrent, 10.0, Exposure::Editable, texts(u"Rated current", u"Bemessungsstrom"), QStringLiteral("A"), 0.1),
+				parameter(Keys::kCurve, Keys::kCurveB, Exposure::Editable, texts(u"Tripping characteristic", u"Ausl\u00f6secharakteristik"), QString(),
+						  std::nullopt, std::nullopt, { choice(Keys::kCurveB, texts(u"B", u"B")), choice(Keys::kCurveC, texts(u"C", u"C")) }),
+				parameter(Keys::kTimeConstant, 156.0, Exposure::ReadOnly, texts(u"Thermal time constant", u"Thermische Zeitkonstante"), QStringLiteral("s"), 0.0),
+				parameter(Keys::kCurrentSetting, 1.0, Exposure::Hidden, texts(u"Current setting", u"Stromeinstellung"), QStringLiteral("A"), 0.0),
+				parameter(Keys::kTripClass, 10.0, Exposure::Hidden, texts(u"Trip class", u"Ausl\u00f6seklasse"), QString(), 0.0),
+				parameter(Keys::kMagneticTrip, 13.0, Exposure::Hidden,
+						  texts(u"Magnetic trip (multiple of the setting)", u"Magnetausl\u00f6sung (Vielfaches der Einstellung)"), QString(), 0.0),
+				parameter(Keys::kTripRatio, 1.13, Exposure::ReadOnly,
+						  texts(u"Thermal trip (multiple of the setting)", u"Thermische Ausl\u00f6sung (Vielfaches der Einstellung)"), QString(), 1.0),
+				parameter(Keys::kResidualCurrent, 0.03, Exposure::Hidden, texts(u"Rated residual current", u"Bemessungsfehlerstrom"), QStringLiteral("A"), 0.0),
+				parameter(Keys::kTripDelay, 0.02, Exposure::Hidden, texts(u"Residual current trip delay", u"Ausl\u00f6severz\u00f6gerung Fehlerstrom"),
+						  QStringLiteral("s"), 0.0) };
+			protection.actions = { action(Keys::kSwitchManual, { click }, false, Exposure::Editable,
+										  texts(u"Switch on and off by hand", u"Von Hand ein- und ausschalten")),
+								   action(Keys::kReplace, {}, false, Exposure::Editable, texts(u"Replace the fuse links", u"Sicherungseins\u00e4tze ersetzen")),
+								   action(Keys::kTest, {}, false, Exposure::Editable, texts(u"Test button", u"Pr\u00fcftaste")),
+								   action(Keys::kReset, {}, false, Exposure::Editable, texts(u"Reset", u"R\u00fccksetzen")) };
+			protection.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2) };
+			infos.push_back(protection);
+
+			// Resistor, inductor, capacitor, potentiometer (T-175): two pins (three for a potentiometer, wiper 2); the analog
+			// `position` moves a potentiometer's wiper (mouse wheel).
+			BehaviourInfo passive{ Keys::kPassive, texts(u"Passive component", u"Passives Bauelement"), {}, {}, {}, QStringLiteral("R"), QString(), true };
+			passive.parameters = {
+				parameter(Keys::kKind, Keys::kResistor, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kResistor, texts(u"Resistor", u"Widerstand")), choice(Keys::kInductor, texts(u"Inductor", u"Spule")),
+							choice(Keys::kCapacitor, texts(u"Capacitor", u"Kondensator")),
+							choice(Keys::kPotentiometer, texts(u"Potentiometer", u"Potentiometer")) }),
+				parameter(Keys::kResistance, 100.0, Exposure::Editable, texts(u"Resistance", u"Widerstand"), QString::fromUtf16(u"\u03a9"), 0.0),
+				parameter(Keys::kInductance, 0.1, Exposure::Hidden, texts(u"Inductance", u"Induktivit\u00e4t"), QStringLiteral("H"), 0.0),
+				parameter(Keys::kCapacitance, 1e-5, Exposure::Hidden, texts(u"Capacitance", u"Kapazit\u00e4t"), QStringLiteral("F"), 0.0) };
+			ActionSource wheel;
+			wheel.kind = ActionSource::Kind::Mouse;
+			ActionDecl position = action(Keys::kPosition, { wheel }, false, Exposure::Editable, texts(u"Wiper position", u"Schleiferstellung"));
+			position.type = ActionType::Analog;
+			position.minimum = 0.0;
+			position.maximum = 100.0;
+			position.step = 1.0;
+			position.unit = QStringLiteral("%");
+			passive.actions = { position };
+			passive.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2) };
+			infos.push_back(passive);
+
+			// Voltmeter, ammeter, wattmeter, multimeter (T-178): + and - (a wattmeter I+ I- U+ U-, a multimeter COM V/ohm A);
+			// a multimeter's mode (a number) can be switched while running.
+			BehaviourInfo instrument{ Keys::kInstrument, texts(u"Measuring instrument", u"Messger\u00e4t"), {}, {}, {}, QStringLiteral("P"), QString(), true };
+			const auto modeChoice = [](double value, const LocalizedText& label) {
+				ParameterChoice made;
+				made.value = value;
+				made.label = label;
+				return made;
+			};
+			ParameterDecl mode = parameter(Keys::kMode, 0.0, Exposure::Editable, texts(u"Measuring mode", u"Messart"), QString(), 0.0, 4.0,
+										   { modeChoice(0, texts(u"V DC", u"V Gleichspannung")), modeChoice(1, texts(u"V AC", u"V Wechselspannung")),
+											 modeChoice(2, texts(u"A", u"A")), modeChoice(3, texts(u"Resistance \u03a9", u"Widerstand \u03a9")),
+											 modeChoice(4, texts(u"Continuity", u"Durchgang")) });
+			mode.tunable = true;
+			instrument.parameters = {
+				parameter(Keys::kKind, Keys::kVoltmeter, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kVoltmeter, texts(u"Voltmeter", u"Spannungsmesser")), choice(Keys::kAmmeter, texts(u"Ammeter", u"Strommesser")),
+							choice(Keys::kWattmeter, texts(u"Wattmeter", u"Leistungsmesser")), choice(Keys::kMultimeter, texts(u"Multimeter", u"Multimeter")) }),
+				mode };
+			instrument.pins = { pin(QStringLiteral("+"), 0, -2), pin(QStringLiteral("-"), 0, 2) };
+			infos.push_back(instrument);
+
+			// Power supply (T-179): input L N PE, output L+ M; the output voltage, its current limit and the efficiency can
+			// be changed while running; it drives its device with `on` (DC OK).
+			BehaviourInfo supply{ Keys::kPowerSupply, texts(u"Power supply", u"Netzgerät"), {}, {}, {}, QStringLiteral("T"), Keys::kOn, true };
+			ParameterDecl outputVoltage = parameter(Keys::kRatedVoltage, 24.0, Exposure::Editable, texts(u"Output voltage", u"Ausgangsspannung"),
+													QStringLiteral("V"), 0.1);
+			ParameterDecl outputCurrent = parameter(Keys::kRatedCurrent, 5.0, Exposure::Editable, texts(u"Rated output current", u"Ausgangsnennstrom"),
+													QStringLiteral("A"), 0.01);
+			ParameterDecl efficiency = parameter(Keys::kEfficiency, 0.9, Exposure::Editable, texts(u"Efficiency", u"Wirkungsgrad"), QString(), 0.01, 1.0);
+			outputVoltage.tunable = true;
+			outputCurrent.tunable = true;
+			efficiency.tunable = true;
+			supply.parameters = {
+				parameter(Keys::kInputVoltage, 230.0, Exposure::ReadOnly, texts(u"Rated input voltage", u"Eingangsnennspannung"), QStringLiteral("V"), 0.1),
+				outputVoltage,
+				outputCurrent,
+				efficiency,
+				parameter(Keys::kPullInThreshold, 0.85, Exposure::ReadOnly,
+						  texts(u"Switch-on threshold (share of rated input voltage)", u"Einschaltschwelle (Anteil der Eingangsnennspannung)"), QString(), 0.0, 1.0),
+				parameter(Keys::kDropOutThreshold, 0.75, Exposure::ReadOnly,
+						  texts(u"Switch-off threshold (share of rated input voltage)", u"Ausschaltschwelle (Anteil der Eingangsnennspannung)"), QString(), 0.0, 1.0) };
+			supply.pins = { pin(QStringLiteral("L"), -2, -4), pin(QStringLiteral("N"), 0, -4), pin(QStringLiteral("PE"), 2, -4),
+							pin(QStringLiteral("L+"), -2, 4), pin(QStringLiteral("M"), 2, 4) };
+			infos.push_back(supply);
 
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
@@ -431,7 +544,7 @@ namespace CircuitSimulator
 		if (part.kind() != Definition::Kind::Part)
 			return std::nullopt;
 		const QString& behaviour = part.behaviour;
-		if (behaviour == Keys::kContact)
+		if (behaviour == Keys::kContact || behaviour == Keys::kProtection)
 			return PinRule{ {}, 2 };
 		if (behaviour == Keys::kCoil || behaviour == Keys::kLoad)
 			return PinRule{ { 2 }, 0 };
@@ -443,6 +556,12 @@ namespace CircuitSimulator
 			return PinRule{ { 1 }, 0 };
 		if (behaviour == Keys::kSelector)
 			return PinRule{ { 4 }, 0 };
+		if (behaviour == Keys::kPassive)
+			return PinRule{ { 2, 3 }, 0 };
+		if (behaviour == Keys::kInstrument)
+			return PinRule{ { 2, 3, 4 }, 0 };
+		if (behaviour == Keys::kPowerSupply)
+			return PinRule{ { 5 }, 0 };
 		if (behaviour == Keys::kTerminal)
 			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
 		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)

@@ -15,6 +15,13 @@ namespace CircuitSimulator
 		QString stimuli;		// stimulus file (file or resource); empty = none
 		double time = 0.0;		// run at least to this time; the run also reaches the last stimulus and expectation
 		QStringList watch;		// signals printed at the end, in notation
+		// Trace export (T-172): the recorded traces of the `watch` signals over the whole run are written to this CSV
+		// (trace.exportCsv, a row at every change); potentials and pin currents among them are added as traces
+		// (trace.add) before the run starts. Empty = none.
+		QString trace;
+		// Timing diagram (T-173): the `watch` signals over the whole run as an SVG or PNG (trace.exportTiming, by the
+		// suffix), written after the run like `trace`. Empty = none.
+		QString exportTiming;
 		// Report export (T-105): with a kind (bom, wireList, all) the run opens the project, runs report.export to
 		// `reportFile` and stops; there is no simulation.
 		QString reportKind;
@@ -32,12 +39,19 @@ namespace CircuitSimulator
 	//   { "stimuli":      [ { "time": 0.1, "target": "S2.switchManual", "kind": "set", "value": true }, ... ],
 	//     "expectations": [ { "time": 0.2, "signal": "K1.output", "value": true, "tolerance": 0 }, ... ] }
 	// `target` names a part's action in notation; `kind` is "set" (default) or "toggle"; `value` is for "set".
+	// Analog actions and tunable parameters (T-180):
+	//     { "time": 0.5, "target": "R1.position", "kind": "analog", "value": 0.4 }      set an analog action (clamped)
+	//     { "time": 0.6, "target": "R1.position", "kind": "adjust", "steps": -3 }      by steps (clamped)
+	//     { "time": 1.0, "kind": "parameter", "target": "M1", "key": "load", "value": 1.4 }   a tunable parameter
+	// `analog` and `adjust` go to sim.input, `parameter` to sim.setParameter (target = the part).
 	// `expectations` is optional; `value` is a bool, number or choice text; `tolerance` (numbers) defaults to 0.
 	//
 	// Output: plain English text, one line per item, stable and diff-able:
 	//   expect <time> <signal> <expected>: pass | FAIL got <actual>
 	//   time <end time>
 	//   signal <notation> <value>
+	//   trace <signals> signals <rows> rows <file> (with `trace`)
+	//   timing <signals> lanes <file> (with `exportTiming`)
 	//   <diagnostic line> (ERC findings, then the runtime log prefixed event / raised / cleared)
 	//   <diagnostic line> of a command that failed, e.g. "error file.readFailed (...)", then the result
 	//   report <kind> <rows> rows <file> (report export only)

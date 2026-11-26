@@ -33,7 +33,7 @@ include(cmake/utility.cmake)
 set(LIBRARY_NAME CircuitSimulator)                   # <AUTO_REPLACED>
 
 # Library version (used for CMake package version file)
-set(LIBRARY_VERSION "0.4.0")                    # <AUTO_REPLACED>
+set(LIBRARY_VERSION "0.5.0")                    # <AUTO_REPLACED>
 
 # Define is only active if the library is built
 set(LIB_DEFINE CIRCUITSIMULATOR_LIB)                # <AUTO_REPLACED>

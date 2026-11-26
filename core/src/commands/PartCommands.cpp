@@ -9,6 +9,7 @@
 #include "simulation/Compile.h"
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QKeySequence>
 #include <QRegularExpression>
 #include <QStringList>
 #include <cmath>
@@ -176,7 +177,8 @@ namespace CircuitSimulator
 			return QStringLiteral("number");
 		}
 
-		// A list of action sources {kind: mouse|key|device, mode?: hold|toggle, key?}; nullopt for anything else.
+		// A list of action sources {kind: mouse|key|device, mode?: hold|toggle, key?, keyDown?}; nullopt for anything else.
+		// keyDown (T-192) belongs to a key source only: the key that lowers an analog action.
 		std::optional<ActionBinding> bindingArgument(const QVariant& value)
 		{
 			if (value.typeId() != QMetaType::QVariantList)
@@ -188,7 +190,8 @@ namespace CircuitSimulator
 					return std::nullopt;
 				const QVariantMap map = item.toMap();
 				for (auto it = map.begin(); it != map.end(); ++it)
-					if (it.key() != QLatin1String("kind") && it.key() != QLatin1String("mode") && it.key() != QLatin1String("key"))
+					if (it.key() != QLatin1String("kind") && it.key() != QLatin1String("mode") && it.key() != QLatin1String("key")
+						&& it.key() != QLatin1String("keyDown"))
 						return std::nullopt;
 				ActionSource source;
 				const QString kind = map.value(QStringLiteral("kind")).toString();
@@ -207,6 +210,12 @@ namespace CircuitSimulator
 				source.key = map.value(QStringLiteral("key")).toString().trimmed();
 				if ((source.kind == ActionSource::Kind::Key) == source.key.isEmpty())
 					return std::nullopt;	// a key source needs its key, the others have none
+				if (map.contains(QStringLiteral("keyDown")))
+				{
+					if (map.value(QStringLiteral("keyDown")).typeId() != QMetaType::QString || source.kind != ActionSource::Kind::Key)
+						return std::nullopt;
+					source.keyDown = map.value(QStringLiteral("keyDown")).toString().trimmed();
+				}
 				binding.push_back(source);
 			}
 			return binding;
@@ -238,6 +247,81 @@ namespace CircuitSimulator
 					return inner;
 			}
 			return QString();
+		}
+
+		QString numberText(double value)
+		{
+			return QString::number(value, 'g', 12);
+		}
+
+		// The optional number `field` of `record` into `target`: a finite number sets it, null clears it, absent keeps
+		// it. False for anything else.
+		bool optionalNumberField(const QVariantMap& record, const char* field, std::optional<double>& target)
+		{
+			if (!record.contains(QLatin1String(field)))
+				return true;
+			const QVariant value = record.value(QLatin1String(field));
+			if (value.isNull())
+			{
+				target.reset();
+				return true;
+			}
+			bool ok = false;
+			const double number = value.toDouble(&ok);
+			if (!ok || value.typeId() == QMetaType::QString || value.typeId() == QMetaType::Bool || !std::isfinite(number))
+				return false;
+			target = number;
+			return true;
+		}
+
+		// The analog fields of an action record (T-192): type (boolean|analog; it must be the behaviour's), min, max,
+		// step (number, null clears), unit (text, empty clears) and keyDown on the sources. `own` is the behaviour's
+		// declaration (null when it has none). The refusal, else nullopt.
+		std::optional<CommandResult> analogFields(const QString& id, const QVariantMap& record, const ActionDecl* own, const QString& behaviour,
+												  ActionDecl& decl)
+		{
+			if (record.contains(QStringLiteral("type")))
+			{
+				const QVariant value = record.value(QStringLiteral("type"));
+				const QString type = value.typeId() == QMetaType::QString ? value.toString() : QString();
+				if (type != QLatin1String("boolean") && type != QLatin1String("analog"))
+					return badArgument(id, QStringLiteral("actions"));
+				const ActionType wanted = type == QLatin1String("analog") ? ActionType::Analog : ActionType::Boolean;
+				if (own && own->type != wanted)
+					return editFailure(QStringLiteral("edit.actionType"), { decl.key, behaviour, type });
+				decl.type = wanted;
+			}
+			if (!optionalNumberField(record, "min", decl.minimum) || !optionalNumberField(record, "max", decl.maximum)
+				|| !optionalNumberField(record, "step", decl.step))
+				return badArgument(id, QStringLiteral("actions"));
+			if (record.contains(QStringLiteral("unit")))
+			{
+				if (record.value(QStringLiteral("unit")).typeId() != QMetaType::QString)
+					return badArgument(id, QStringLiteral("actions"));
+				decl.unit = record.value(QStringLiteral("unit")).toString().trimmed();
+			}
+			const bool keyPairs =
+				std::any_of(decl.defaultBinding.begin(), decl.defaultBinding.end(), [](const ActionSource& source) { return !source.keyDown.isEmpty(); });
+			if (decl.type != ActionType::Analog)
+			{
+				if (decl.minimum || decl.maximum || decl.step || !decl.unit.isEmpty() || keyPairs)
+					return editFailure(QStringLiteral("edit.notAnalogAction"), { decl.key });
+				return std::nullopt;
+			}
+			for (const ActionSource& source : decl.defaultBinding)
+				if (!source.keyDown.isEmpty() && QKeySequence(source.keyDown) == QKeySequence(source.key))
+					return editFailure(QStringLiteral("edit.badKeyPair"), { decl.key, source.key });
+			// The range is checked when the record touches it, so an action stored before keeps its fields as they are.
+			if (!record.contains(QStringLiteral("min")) && !record.contains(QStringLiteral("max")) && !record.contains(QStringLiteral("step"))
+				&& !record.contains(QStringLiteral("type")))
+				return std::nullopt;
+			const double minimum = decl.minimum.value_or(0.0);
+			const double maximum = decl.maximum ? *decl.maximum : std::max(minimum, 1.0);
+			if (!(minimum < maximum))
+				return editFailure(QStringLiteral("edit.badAnalogRange"), { decl.key, numberText(minimum), numberText(maximum) });
+			if (decl.step && !(*decl.step > 0 && *decl.step <= maximum - minimum))
+				return editFailure(QStringLiteral("edit.badAnalogStep"), { decl.key, numberText(*decl.step), numberText(maximum - minimum) });
+			return std::nullopt;
 		}
 
 		// ---- the commands ----
@@ -431,8 +515,9 @@ namespace CircuitSimulator
 			if (!part)
 				return refused;
 			const BehaviourInfo* info = part->kind() == Definition::Kind::Part ? behaviourInfo(part->behaviour) : nullptr;
-			static const QStringList kFields = { QStringLiteral("key"), QStringLiteral("label"), QStringLiteral("required"), QStringLiteral("exposure"),
-												 QStringLiteral("default") };
+			static const QStringList kFields = { QStringLiteral("key"),	 QStringLiteral("label"), QStringLiteral("required"), QStringLiteral("exposure"),
+												 QStringLiteral("default"), QStringLiteral("type"),	 QStringLiteral("min"),		 QStringLiteral("max"),
+												 QStringLiteral("step"),	 QStringLiteral("unit") };
 			std::vector<ActionDecl> actions;
 			for (const QVariant& item : args.value(QStringLiteral("actions")).toList())
 			{
@@ -444,13 +529,16 @@ namespace CircuitSimulator
 					return badArgument(id, QStringLiteral("actions"));
 				const QString key = record.value(QStringLiteral("key")).toString();
 				ActionDecl decl;
+				const ActionDecl* own = nullptr;
+				if (info)
+					for (const ActionDecl& candidate : info->actions)
+						if (candidate.key == key)
+							own = &candidate;
 				const auto declared = std::find_if(part->actions.begin(), part->actions.end(), [&key](const ActionDecl& a) { return a.key == key; });
 				if (declared != part->actions.end())
 					decl = *declared;
-				else if (info)
-					for (const ActionDecl& own : info->actions)
-						if (own.key == key)
-							decl = own;
+				else if (own)
+					decl = *own;
 				decl.key = key;
 				if (record.contains(QStringLiteral("label")))
 				{
@@ -479,6 +567,8 @@ namespace CircuitSimulator
 						return badArgument(id, QStringLiteral("actions"));
 					decl.defaultBinding = *binding;
 				}
+				if (const std::optional<CommandResult> bad = analogFields(id, record, own, part->behaviour, decl))
+					return *bad;
 				actions.push_back(std::move(decl));
 			}
 			const QUuid target = part->id();
@@ -617,7 +707,8 @@ namespace CircuitSimulator
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Replaces the actions of a part: labels, default bindings, required flags and exposure.")),
 					   { definition,
 						 { QStringLiteral("actions"), Type::Records, true,
-						   QStringLiteral("the new list in order: [{key, label?, required?, exposure?, default?: [{kind: mouse|key|device, mode?, key?}]}]") } },
+						   QStringLiteral("the new list in order: [{key, label?, required?, exposure?, type?: boolean|analog, min?, max?, step?, unit?, "
+										  "default?: [{kind: mouse|key|device, mode?, key?, keyDown?}]}]; analog: min < max, 0 < step <= max - min") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Part Actions")), {}, {} },
 					 projectOpen, setActionsCommand);
 		registry.add({ QStringLiteral("definition.setInfo"),

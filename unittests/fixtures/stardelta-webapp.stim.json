@@ -1,0 +1,33 @@
+{
+    "stimuli": [
+        { "time": 0.1, "target": "S1.switchManual", "kind": "set", "value": true },
+        { "time": 0.2, "target": "S1.switchManual", "kind": "set", "value": false },
+        { "time": 3.6, "target": "S0.switchManual", "kind": "set", "value": true },
+        { "time": 3.7, "target": "S0.switchManual", "kind": "set", "value": false }
+    ],
+    "expectations": [
+        { "time": 0.05, "signal": "K1.output", "value": false },
+        { "time": 0.05, "signal": "M1.on", "value": false },
+        { "time": 0.3, "signal": "K1.output", "value": true },
+        { "time": 0.3, "signal": "K2.output", "value": true },
+        { "time": 0.3, "signal": "K3.output", "value": false },
+        { "time": 0.3, "signal": "M1.on", "value": true },
+        { "time": 0.3, "signal": "M1.mode", "value": "star" },
+        { "time": 0.3, "signal": "M1.speed", "value": 1 },
+        { "time": 3.0, "signal": "K2.output", "value": true },
+        { "time": 3.0, "signal": "K3.output", "value": false },
+        { "time": 3.0, "signal": "M1.mode", "value": "star" },
+        { "time": 3.3, "signal": "T1.output", "value": true },
+        { "time": 3.3, "signal": "K1.output", "value": true },
+        { "time": 3.3, "signal": "K2.output", "value": false },
+        { "time": 3.3, "signal": "K3.output", "value": true },
+        { "time": 3.3, "signal": "M1.on", "value": true },
+        { "time": 3.3, "signal": "M1.mode", "value": "delta" },
+        { "time": 3.3, "signal": "M1.speed", "value": 1 },
+        { "time": 3.8, "signal": "K1.output", "value": false },
+        { "time": 3.8, "signal": "K2.output", "value": false },
+        { "time": 3.8, "signal": "K3.output", "value": false },
+        { "time": 3.8, "signal": "T1.output", "value": false },
+        { "time": 3.8, "signal": "M1.on", "value": false }
+    ]
+}

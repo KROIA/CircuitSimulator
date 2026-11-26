@@ -450,6 +450,7 @@ namespace CircuitSimulator
 			{ "erc.namedNetsJoined", QT_TR_NOOP("Differently named nets joined"), ErcSeverity::Warning },
 			{ "erc.outsideFrame", QT_TR_NOOP("Element outside the frame"), ErcSeverity::Warning },
 			{ "erc.orphanedParameterValue", QT_TR_NOOP("Orphaned parameter value"), ErcSeverity::Warning },
+			{ "erc.parameterOutOfRange", QT_TR_NOOP("Parameter value outside its range"), ErcSeverity::Warning },	// I-040
 		};
 		return checks;
 	}

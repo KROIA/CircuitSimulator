@@ -5,6 +5,8 @@
 
 #include "simulation/Runtime.h"
 #include <cmath>
+#include <memory>
+#include <type_traits>
 
 namespace CircuitSimulator
 {
@@ -42,6 +44,9 @@ namespace CircuitSimulator
 		{}
 
 		int resistance(int a, int b, double ohm);
+		// An impedance (T-175): `dcOhm` in the DC pass (std::numeric_limits<double>::infinity(): open, a capacitor),
+		// `acOhm` in the AC pass, e.g. R + j omega L with omega = 2 pi frequency().
+		int impedance(int a, int b, double dcOhm, NetworkSolver::Complex acOhm);
 		// A closed contact pole between two pins: an ideal connection like a wire (its pins become one solver node);
 		// it carries the potential labels, its current is derived after the solve and checked for over-current.
 		int connection(int a, int b);
@@ -51,6 +56,9 @@ namespace CircuitSimulator
 		int internalNode();
 		// Names the potential of a terminal (L1...L3, N, PE, M); it spreads through wires and connections.
 		void label(int terminal, const QString& name);
+		// Hz of the AC pass: the `frequency` of the model's AC sources (one for the whole model, compile refuses mixed
+		// frequencies with compile.mixedFrequencies; a transformer passes it through). 50 without an AC source.
+		double frequency() const;
 
 	private:
 		SimulationState& m_state;
@@ -70,6 +78,8 @@ namespace CircuitSimulator
 		double dt() const;
 		double time() const;					// start of the step
 		bool action(const QString& key) const;	// value of the action this step; false when the part has no such action
+		// Value of an analog action this step (T-180), within its range; 0 when the part has no such analog action.
+		double analog(const QString& key) const;
 		NetworkSolver::Value potential(int pin) const;
 		NetworkSolver::Value current(int element) const;	// of an element from stamp(); zero for -1
 		void setSignal(const QString& name, const SignalValue& value);
@@ -79,6 +89,11 @@ namespace CircuitSimulator
 		// Runtime condition of this part: raised once, logged, active until cleared (03 section 7).
 		void raise(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
 		void clear(const QString& code);
+		// New arguments for an active condition of this part (a value that moves while it lasts, I-046); the log keeps
+		// the arguments it was raised with. Nothing happens when the condition is not active.
+		void setArguments(const QString& code, const QStringList& arguments);
+		// Runtime event of this part: logged once, never active (e.g. a protective device's trip).
+		void report(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
 		// Short-circuit event (D3): an error naming this part plus the wires and contacts that carry more than
 		// `limit`; those wire segments stay marked in the frames until clearShortCircuit().
 		void reportShortCircuit(double current, double limit);
@@ -89,16 +104,56 @@ namespace CircuitSimulator
 		int m_component;
 	};
 
-	// Every behaviour (02 section 1). One per component; all its state lives in the object.
+	template <typename Derived>
+	class BehaviourOf;
+
+	// Every behaviour (02 section 1). One per component; all its state lives in the object, by value: a snapshot (T-183)
+	// is a clone() of each behaviour. Only BehaviourOf derives from it (its constructor is private), so every behaviour
+	// gets clone() from there and a new one cannot forget it.
 	class Behaviour
 	{
 	public:
 		virtual ~Behaviour() = default;
+		// A copy with the same state (Simulation::snapshot, Q12). BehaviourOf implements it; a behaviour holds no pointer
+		// or reference into the network or other behaviours (element numbers of its last stamp are plain values that
+		// belong to the solution the snapshot copies along).
+		virtual std::unique_ptr<Behaviour> clone() const = 0;
 		// Step 2, right after the actions are set and before the engines solve: react to the actions
 		// (a contact switches here, so it conducts in the same step).
 		virtual void applyActions(StepContext&) {}
 		// Step 4: read the solution and the actions, advance the own state by dt, set the signals.
 		virtual void update(StepContext& ctx) = 0;
+		// Step 1, a SetParameter stimulus for a parameter the definition declares tunable (D8, T-180): takes the new
+		// value and returns true, or returns false when this behaviour cannot change `key` while running (the
+		// Simulation then logs sim.notTunable). A taken value marks the electrical engine dirty, so the step re-solves.
+		virtual bool setParameter(const QString& key, const LiteralValue& value)
+		{
+			CS_UNUSED(key);
+			CS_UNUSED(value);
+			return false;
+		}
+
+	private:
+		template <typename Derived>
+		friend class BehaviourOf;
+
+		Behaviour() = default;
+		Behaviour(const Behaviour&) = default;
+		Behaviour& operator=(const Behaviour&) = default;
+	};
+
+	// The base of every behaviour: `class Coil : public BehaviourOf<Coil>, public ElectricalPart`. Its clone() copies
+	// the whole object, so a member added later is in the snapshot without further code.
+	template <typename Derived>
+	class BehaviourOf : public Behaviour
+	{
+	public:
+		std::unique_ptr<Behaviour> clone() const final
+		{
+			static_assert(std::is_base_of_v<BehaviourOf<Derived>, Derived>, "BehaviourOf<T>: T must derive from BehaviourOf<T>");
+			static_assert(std::is_copy_constructible_v<Derived>, "a behaviour must be copyable (snapshots)");
+			return std::make_unique<Derived>(static_cast<const Derived&>(*this));
+		}
 	};
 
 	// Behaviours with electrical pins.
@@ -108,8 +163,17 @@ namespace CircuitSimulator
 		virtual ~ElectricalPart() = default;
 		// Adds the elements for the current state.
 		virtual void stamp(ElectricalNetwork& net) = 0;
+		// Step 3, after a solve and before any update (I-046): a part whose element values depend on the solution in the
+		// same step (the current limit of a power supply) reads the solution, re-sets its values and calls markDirty();
+		// the engine then solves again, at most Simulation::settlePasses times per step. It must not advance time.
+		virtual void settle(StepContext& ctx)
+		{
+			CS_UNUSED(ctx);
+		}
 	};
 
 	// The behaviour of a component; nullptr when its behaviour has no implementation yet (the component is inert).
 	std::unique_ptr<Behaviour> createBehaviour(const RuntimeModel::Component& component);
+	// The behaviour keys that have an implementation (createBehaviour gives an object), sorted; for the snapshot tests.
+	CIRCUIT_SIMULATOR_API QStringList implementedBehaviours();
 }

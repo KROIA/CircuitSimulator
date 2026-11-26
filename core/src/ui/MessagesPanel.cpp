@@ -48,6 +48,10 @@ namespace CircuitSimulator
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Unknown definition kind \"%1\": the part is kept, but this version cannot simulate it.") },
 			{ "compile.recursiveDefinition", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The block %1 contains itself.") },
 			{ "runtime.overvoltage", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Overvoltage: %1 V at a rating of %2 V.") },
+			{ "runtime.motorOverload", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Motor overload: %1 A at a rated current of %2 A.") },
+			{ "runtime.ohmmeterLive", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Ohmmeter on a live circuit: %1 V on its terminals. Resistance and continuity are measured only with the circuit de-energized.") },	// T-178
+			{ "runtime.supplyOverload", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Power supply overload: the load would draw %1 A at a rated current of %2 A. The output limits the current to the rated current, so its voltage drops.") },	// T-179
+			{ "runtime.fuseBlown", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.") },
 			{ "runtime.shortCircuit", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Short circuit: %1 A over the limit of %2 A; the source tripped.") },
 			{ "runtime.singular", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The circuit has no unique solution.") },
 			{ "runtime.noConvergence", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The solver did not converge.") },
@@ -75,6 +79,7 @@ namespace CircuitSimulator
 			{ "edit.noLinkedContacts", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Select one pushbutton or switch with linked contacts.") },
 			{ "edit.notLinkable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Select one pushbutton or switch to link contacts to.") },
 			{ "edit.noContactVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 contacts.") },
+			{ "edit.noSettingRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with a setting range up to %2 A.") },	// I-040
 			{ "edit.contactWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Contact %1:%2 is wired; remove its wires before removing the contact.") },
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },
@@ -90,6 +95,9 @@ namespace CircuitSimulator
 			{ "compile.busMismatch", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Bus mismatch: %1 carries the bus type %2, %3 carries %4.") },
 			{ "compile.mixedDomains", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Mixed domains on one net: %1 (%2) and %3 (%4).") },
 			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
+			{ "compile.mixedFrequencies", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.") },	// T-175
+			// I-040: messageText() picks the text by the bounds; this is the one with both.
+			{ "erc.parameterOutOfRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1: the parameter %2 is %3, outside its range %4 to %5.") },
 			{ "erc.orphanedParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 keeps a value for the parameter %2, which its definition no longer declares.") },
 			// Full ERC (T-108). tooManyContacts: %2 is the contact kind as in the article (no, nc, main).
 			{ "erc.terminalCollision", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 shows the terminal %2 on more than one pin.") },
@@ -135,6 +143,13 @@ namespace CircuitSimulator
 			{ "edit.badPinCount", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A part with the behaviour %1 cannot have %2 pins (allowed: %3).") },
 			{ "edit.behaviourParameter", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The behaviour %2 has no parameter %1 of this kind.") },
 			{ "edit.behaviourAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The behaviour %2 has no action %1, or it is listed twice.") },
+			{ "edit.actionType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The behaviour %2 does not read the action %1 as %3; its type cannot change.") },	// T-192
+			{ "edit.notAnalogAction",
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an analog action: range, step, unit, a down key and a start value belong to analog actions only.") },
+			{ "edit.badAnalogRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The range of %1 is empty: the minimum %2 must be below the maximum %3.") },
+			{ "edit.badAnalogStep", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The step %2 of %1 must be above 0 and at most the width of the range, %3.") },
+			{ "edit.analogOutOfRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The start value %2 of %1 is outside its range %3 to %4.") },	// T-193
+			{ "edit.badKeyPair",QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The up and down keys of %1 are both %2; choose two different keys.") },
 			{ "edit.unknownBehaviour", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "There is no behaviour %1 a part can be built on.") },
 			{ "edit.notPart", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a part.") },
 			{ "edit.badDrives", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is neither a signal of the behaviour nor an action of the part, so it cannot drive the device.") },
@@ -157,9 +172,12 @@ namespace CircuitSimulator
 			{ "library.upToDate", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 is up to date: its library offers no newer revision.") },	// T-084
 			{ "query.noValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no value.") },
 			{ "sim.notAnAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an action.") },
+			{ "sim.notTunable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The parameter %1 is not tunable: it cannot change while the simulation runs.") },	// T-180
 			{ "sim.notThreaded", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 needs a threaded simulation.") },
 			{ "sim.running", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not possible while the simulation runs.") },
 			{ "sim.timeout", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 timed out.") },
+			{ "sim.unknownSnapshot", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "There is no snapshot named \"%1\".") },	// T-183
+			{ "sim.traceTruncated", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The signal recording reached its limit of %1 points; from now on its oldest points are dropped.") },	// T-172
 			{ "sim.unnamedTarget", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The action %1 has no name a recording can use.") },
 		};
 
@@ -430,6 +448,20 @@ namespace CircuitSimulator
 		// The number of live windings picks the plural form.
 		else if (diagnostic.code == QLatin1String("runtime.phaseMissing"))
 			text = tr("Phase loss: only %n winding(s) are live.", nullptr, diagnostic.arguments.value(0).toInt());
+		// cause, amperes, setting: the cause (thermal or magnetic release, T-165; residual current or a blown fuse, T-171)
+		// picks the text. A residual current comes in milliamperes.
+		else if (diagnostic.code == QLatin1String("runtime.protectionTripped"))
+		{
+			const QString cause = diagnostic.arguments.value(0);
+			if (cause == QLatin1String("magnetic"))
+				text = filled(tr("Tripped by the magnetic release: %2 A at a setting of %3 A."), diagnostic.arguments);
+			else if (cause == QLatin1String("residual"))
+				text = filled(tr("Tripped by the residual current: %2 mA at a rated residual current of %3 mA."), diagnostic.arguments);
+			else if (cause == QLatin1String("blown"))
+				text = filled(tr("Fuse blown: %2 A at a rated current of %3 A."), diagnostic.arguments);
+			else
+				text = filled(tr("Tripped by the thermal release (overload): %2 A at a setting of %3 A."), diagnostic.arguments);
+		}
 		// where, key, entry, position, reason, token: the reason picks the text (T-072).
 		else if (diagnostic.code == QLatin1String("compile.formulaError"))
 		{
@@ -458,6 +490,16 @@ namespace CircuitSimulator
 			if (const std::optional<PinRule> rule = PinRule::fromText(arguments[2]))
 				arguments[2] = rule->text();
 			text = filled(tr("A part with the behaviour %1 cannot have %2 pins (allowed: %3)."), arguments);
+		}
+		// instance, key, value, min, max (I-040): a missing bound picks the text with the other one.
+		else if (diagnostic.code == QLatin1String("erc.parameterOutOfRange"))
+		{
+			if (diagnostic.arguments.value(3).isEmpty())
+				text = filled(tr("%1: the parameter %2 is %3, above its maximum %5."), diagnostic.arguments);
+			else if (diagnostic.arguments.value(4).isEmpty())
+				text = filled(tr("%1: the parameter %2 is %3, below its minimum %4."), diagnostic.arguments);
+			else
+				text = filled(tr("%1: the parameter %2 is %3, outside its range %4 to %5."), diagnostic.arguments);
 		}
 		else if (diagnostic.code == QLatin1String("edit.definitionInUse"))
 			text = tr("The definition is still placed %n time(s).", nullptr, diagnostic.arguments.value(1).toInt());
@@ -670,7 +712,7 @@ namespace CircuitSimulator
 
 	bool MessagesPanel::hasMessage(const QString& code)
 	{
-		static const char* const special[] = { "command.failed", "runtime.phaseMissing", "compile.formulaError", "edit.deviceSplit", "edit.busTypeInUse",
+		static const char* const special[] = { "command.failed", "runtime.phaseMissing", "runtime.protectionTripped", "compile.formulaError", "edit.deviceSplit", "edit.busTypeInUse",
 											   "edit.definitionInUse" };
 		return std::any_of(std::begin(special), std::end(special), [&code](const char* known) { return code == QLatin1String(known); })
 			|| std::any_of(std::begin(kMessages), std::end(kMessages), [&code](const MessageEntry& entry) { return code == QLatin1String(entry.code); });

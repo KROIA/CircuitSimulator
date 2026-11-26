@@ -1,15 +1,22 @@
 // @file OperateTool.cpp
 // @brief OperateTool: mouse and key sources of the action bindings to sim.input, lock-press, reset of a tripped
-// source, selection for inspection, pan on empty space, the hover probe and Ctrl+click on a page reference (T-158).
+// source, selection for inspection, pan on empty space, the hover probe, Ctrl+click on a page reference (T-158) and the
+// part's menu with Add to Scope (T-173); the wheel and key pairs of analog actions (T-181).
 #include "ui/OperateTool.h"
 #include "model/Keys.h"
+#include "simulation/Compile.h"
+#include "simulation/SignalNotation.h"
 #include "ui/CrossReferenceNavigation.h"
 #include "ui/SheetView.h"
+#include "ui/StatusBar.h"
 #include "ui/Translations.h"
 #include <QCoreApplication>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QLocale>
+#include <QMenu>
 #include <QMouseEvent>
+#include <QWheelEvent>
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -20,6 +27,8 @@ namespace CircuitSimulator
 	{
 		constexpr double kPi = 3.14159265358979323846;
 		constexpr double kZero = 1e-9;	// values below this read as 0
+		constexpr int kWheelNotch = 120;	// QWheelEvent::angleDelta of one notch (eighths of a degree)
+		constexpr double kMenuPress = 0.2;	// s of simulated time a momentary action stays on when pressed from the menu
 
 		QString number(double value)
 		{
@@ -74,7 +83,10 @@ namespace CircuitSimulator
 			release(targets);
 		m_keysHeld.clear();
 		m_panning = false;
+		m_menuPress = false;
 		m_pageReference = 0;
+		m_wheelRemainder = 0;
+		m_expected.clear();
 	}
 
 	std::optional<InstancePath> OperateTool::livePathOf(const SheetView& view) const
@@ -91,6 +103,12 @@ namespace CircuitSimulator
 	{
 		const CommandContext& context = m_session.context();
 		const std::optional<InstancePath> path = livePathOf(view);
+		if (event->button() == Qt::RightButton && path)
+		{
+			m_menuPress = true;	// the release opens the menu (T-173)
+			event->accept();
+			return true;
+		}
 		if (event->button() != Qt::LeftButton || !path)
 			return false;
 		releaseHeld();	// a second button while one is held
@@ -140,6 +158,8 @@ namespace CircuitSimulator
 			{
 				const auto custom = instance->actions.find(action.key);
 				const ActionBinding& binding = custom != instance->actions.end() ? custom->second : action.defaultBinding;
+				if (action.type == ActionType::Analog)
+					continue;	// its mouse source is the wheel (T-181)
 				for (const ActionSource& source : binding)
 				{
 					if (source.kind != ActionSource::Kind::Mouse)
@@ -213,6 +233,17 @@ namespace CircuitSimulator
 
 	bool OperateTool::mouseRelease(SheetView& view, QMouseEvent* event)
 	{
+		if (event->button() == Qt::RightButton && m_menuPress)
+		{
+			m_menuPress = false;
+			event->accept();
+			if (QMenu* menu = contextMenu(view, event->position()))
+			{
+				menu->setAttribute(Qt::WA_DeleteOnClose);
+				menu->popup(view.mapToGlobal(event->position().toPoint()));
+			}
+			return true;
+		}
 		if (event->button() != Qt::LeftButton || !simulatingOn(view))
 			return false;
 		releaseHeld();
@@ -229,14 +260,23 @@ namespace CircuitSimulator
 		if (!frame || !frame->model || isKeyOnly(event->key()))
 			return found;
 		const QKeyCombination pressed(event->modifiers() & ~Qt::KeypadModifier, Qt::Key(event->key()));
-		for (const RuntimeModel::Component& component : frame->model->components)
+		const auto matches = [&pressed](const QString& key) {
+			const QKeySequence sequence = QKeySequence::fromString(key, QKeySequence::PortableText);
+			return sequence.count() == 1 && sequence[0] == pressed;
+		};
+		for (std::size_t c = 0; c < frame->model->components.size(); ++c)
+		{
+			const RuntimeModel::Component& component = frame->model->components[c];
 			for (const auto& [action, binding] : component.actions)
+			{
+				const bool analog = component.analog.count(action) != 0;
 				for (const ActionSource& source : binding)
 				{
 					if (source.kind != ActionSource::Kind::Key)
 						continue;
-					const QKeySequence sequence = QKeySequence::fromString(source.key, QKeySequence::PortableText);
-					if (sequence.count() != 1 || sequence[0] != pressed)
+					// An analog action's key pair (T-181): `key` steps up, `keyDown` down.
+					const int steps = !analog ? 0 : matches(source.key) ? 1 : !source.keyDown.isEmpty() && matches(source.keyDown) ? -1 : 0;
+					if (analog ? steps == 0 : !matches(source.key))
 						continue;
 					SignalRef ref;
 					ref.path.assign(component.path.begin(), component.path.end() - 1);
@@ -244,9 +284,11 @@ namespace CircuitSimulator
 					ref.name = action;
 					const QString target = signalToText(context.project, context.simulationRoot, ref);
 					if (!target.isEmpty())
-						found.push_back({ target, source.mode == ActionSource::Mode::Toggle });
+						found.push_back({ target, source.mode == ActionSource::Mode::Toggle, steps, int(c), action });
 					break;	// one matching source per action
 				}
+			}
+		}
 		return found;
 	}
 
@@ -263,11 +305,21 @@ namespace CircuitSimulator
 		if (actions.empty())
 			return false;
 		event->accept();
-		if (event->isAutoRepeat() || m_keysHeld.count(event->key()))
+		// Analog key pairs adjust on every press, auto-repeat included (T-181).
+		bool booleans = false;
+		for (const KeyAction& action : actions)
+		{
+			if (action.steps != 0)
+				adjust(view, action.component, action.action, action.target, action.steps);
+			booleans = booleans || action.steps == 0;
+		}
+		if (!booleans || event->isAutoRepeat() || m_keysHeld.count(event->key()))
 			return true;
 		QStringList& held = m_keysHeld[event->key()];
 		for (const KeyAction& action : actions)
 		{
+			if (action.steps != 0)
+				continue;
 			if (action.toggle)
 				m_session.run(QStringLiteral("sim.input"), { { "target", action.target }, { "kind", QStringLiteral("toggle") } });
 			else if (m_session.run(QStringLiteral("sim.input"), { { "target", action.target }, { "value", true } }).ok)
@@ -288,6 +340,97 @@ namespace CircuitSimulator
 		release(held->second);
 		m_keysHeld.erase(held);
 		return true;
+	}
+
+	bool OperateTool::wheel(SheetView& view, QWheelEvent* event)
+	{
+		const CommandContext& context = m_session.context();
+		const std::optional<InstancePath> path = livePathOf(view);
+		if (!path || event->modifiers() != Qt::NoModifier)
+			return false;
+		const Definition* block = context.project.definition(view.block());
+		const Instance* instance = block ? block->instance(view.elementAt(event->position())) : nullptr;
+		const std::shared_ptr<const Frame> frame = instance ? context.runner->frame() : nullptr;
+		if (!frame || !frame->model)
+			return false;
+		InstancePath componentPath = *path;
+		componentPath.push_back(instance->id());
+		const int component = frame->model->component(componentPath);
+		if (component < 0)
+			return false;
+		// The analog actions with a mouse source in the running model's binding.
+		const RuntimeModel::Component& running = frame->model->components[std::size_t(component)];
+		QStringList actions;
+		for (const auto& [key, analog] : running.analog)
+		{
+			CS_UNUSED(analog);
+			const auto binding = running.actions.find(key);
+			if (binding != running.actions.end()
+				&& std::any_of(binding->second.begin(), binding->second.end(), [](const ActionSource& source) { return source.kind == ActionSource::Kind::Mouse; }))
+				actions.append(key);
+		}
+		if (actions.isEmpty())
+			return false;
+		event->accept();
+		m_wheelRemainder += event->angleDelta().y();
+		const int steps = m_wheelRemainder / kWheelNotch;
+		m_wheelRemainder -= steps * kWheelNotch;
+		if (steps == 0)
+			return true;
+		for (const QString& action : actions)
+		{
+			SignalRef ref;
+			ref.path = *path;
+			ref.instance = instance->id();
+			ref.name = action;
+			const QString notation = signalToText(context.project, context.simulationRoot, ref);
+			adjust(view, component, action, notation.isEmpty() ? partPrefix(*path, instance->id()) + action : notation, steps);
+		}
+		return true;
+	}
+
+	void OperateTool::adjust(const SheetView& view, int component, const QString& action, const QString& target, int steps)
+	{
+		const CommandContext& context = m_session.context();
+		if (!m_session.run(QStringLiteral("sim.input"), { { "target", target }, { "kind", QStringLiteral("adjust") }, { "steps", steps } }).ok)
+			return;
+		const std::shared_ptr<const Frame> frame = context.runner ? context.runner->frame() : nullptr;
+		if (!frame || !frame->model || component < 0 || std::size_t(component) >= frame->model->components.size())
+			return;
+		const RuntimeModel::Component& running = frame->model->components[std::size_t(component)];
+		const auto analog = running.analog.find(action);
+		if (analog == running.analog.end())
+			return;
+		// The value expected once a step applies the stimuli: the frame's, plus what was sent since the last step.
+		SignalRef ref;
+		ref.path.assign(running.path.begin(), running.path.end() - 1);
+		ref.instance = running.path.back();
+		ref.name = action;
+		const std::optional<SignalValue> shown = frame->value(ref);
+		const double* number = shown ? std::get_if<double>(&*shown) : nullptr;
+		double value = number ? *number : analog->second.initial;
+		if (const auto expected = m_expected.find(target); expected != m_expected.end() && expected->second.frameTime == frame->time)
+			value = expected->second.value;
+		value = analog->second.range.clamped(value + steps * analog->second.range.step);
+		m_expected[target] = { value, frame->time };
+
+		// "R1 Wiper position: 45 %"
+		const Definition* part = context.project.definition(running.definition);
+		QString label;
+		QString unit;
+		if (part)
+			for (const ActionDecl& decl : part->actions)
+				if (decl.key == action)
+				{
+					label = localized(decl.label, uiLanguage());
+					unit = decl.unit;
+				}
+		const qsizetype dot = target.lastIndexOf(QLatin1Char('.'));
+		const QString name = dot > 0 ? target.left(dot) : target;
+		QString text = QLocale().toString(std::abs(value) < kZero ? 0.0 : value, 'g', 6);
+		if (!unit.isEmpty())
+			text += QLatin1Char(' ') + unit;
+		StatusBar::showValue(&view, tr("%1 %2: %3").arg(name, label.isEmpty() ? action : label, text));
 	}
 
 	void OperateTool::mouseLeave(SheetView& view)
@@ -377,6 +520,129 @@ namespace CircuitSimulator
 			lines.append(tr("Current into the pin: %1").arg(quantityText(*probe.current, QStringLiteral("A"))));
 		for (const auto& [name, value] : probe.values)
 			lines.append(name + QStringLiteral(": ") + valueText(value));
+		// T-176: the power of a part that takes or delivers some; P, Q, S and cos phi when it carries AC.
+		if (probe.power && probe.power->s >= 1e-6)
+		{
+			const PartPower& power = *probe.power;
+			if (power.ac)
+				lines.append(tr("Power: P %1, Q %2, S %3, cos φ %4")
+								 .arg(measurementText(power.p, QStringLiteral("W")), measurementText(power.q, QStringLiteral("var")),
+									  measurementText(power.s, QStringLiteral("VA")), measurementText(power.pf, QString())));
+			else
+				lines.append(tr("Power: P %1").arg(measurementText(power.p, QStringLiteral("W"))));
+		}
 		return lines.join(QLatin1Char('\n'));
+	}
+
+	QMenu* OperateTool::contextMenu(SheetView& view, const QPointF& viewport)
+	{
+		const CommandContext& context = m_session.context();
+		const std::optional<InstancePath> path = livePathOf(view);
+		const Definition* block = path ? context.project.definition(view.block()) : nullptr;
+		const Instance* instance = block ? block->instance(view.elementAt(viewport)) : nullptr;
+		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+		if (!part)
+			return nullptr;
+		const QStringList* signalNames = behaviourSignals(part->behaviour);
+		const QStringList noSignals;
+		const QStringList& signalList = signalNames ? *signalNames : noSignals;
+
+		// The notation of a signal or action of the part ("Q1.output"; "#17.output" for a part without a tag).
+		const auto notationOf = [&](const QString& name) {
+			SignalRef ref;
+			ref.path = *path;
+			ref.instance = instance->id();
+			ref.name = name;
+			const QString text = signalToText(context.project, context.simulationRoot, ref);
+			return text.isEmpty() ? partPrefix(*path, instance->id()) + name : text;
+		};
+
+		// The on/off actions a hand operates (I-048), bound or not: not hidden and not driven by the device. Toggle when
+		// a mouse or key source of the binding toggles, else momentary; a bound key shows as the entry's shortcut text.
+		struct Operable
+		{
+			QString key;
+			QString text;
+			QString shortcut;
+			bool toggle = false;
+		};
+		std::vector<Operable> operable;
+		for (const ActionDecl& action : part->actions)
+		{
+			if (action.type != ActionType::Boolean || action.exposure == Exposure::Hidden)
+				continue;
+			const auto custom = action.exposure == Exposure::Editable ? instance->actions.find(action.key) : instance->actions.end();
+			const ActionBinding& binding = custom != instance->actions.end() ? custom->second : action.defaultBinding;
+			if (std::any_of(binding.begin(), binding.end(), [](const ActionSource& source) { return source.kind == ActionSource::Kind::Device; }))
+				continue;
+			Operable entry;
+			entry.key = action.key;
+			entry.text = localized(action.label, uiLanguage());
+			if (entry.text.isEmpty())
+				entry.text = action.key;
+			for (const ActionSource& source : binding)
+			{
+				entry.toggle = entry.toggle || source.mode == ActionSource::Mode::Toggle;
+				if (source.kind == ActionSource::Kind::Key && entry.shortcut.isEmpty())
+					entry.shortcut = QKeySequence(source.key, QKeySequence::PortableText).toString(QKeySequence::NativeText);
+			}
+			operable.push_back(entry);
+		}
+		if (operable.empty() && signalList.isEmpty())
+			return nullptr;
+		m_session.setSelection({ instance->id() });	// the Properties panel shows its live values
+
+		QMenu* menu = new QMenu(&view);
+		menu->setObjectName(QStringLiteral("operate.contextMenu"));
+		ProjectSession& session = m_session;
+		for (const Operable& entry : operable)
+		{
+			QAction* item = menu->addAction(entry.shortcut.isEmpty() ? entry.text : entry.text + QLatin1Char('\t') + entry.shortcut);
+			item->setObjectName(QStringLiteral("operate.menu.action.") + entry.key);
+			const QString target = notationOf(entry.key);
+			if (entry.toggle)
+				QObject::connect(item, &QAction::triggered, menu, [&session, target]() {
+					session.run(QStringLiteral("sim.input"), { { "target", target }, { "kind", QStringLiteral("toggle") } });
+				});
+			else
+				QObject::connect(item, &QAction::triggered, menu, [&session, target]() {
+					// A short press: on at the next step, off kMenuPress simulated seconds after the time shown.
+					if (!session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok)
+						return;
+					const std::shared_ptr<const Frame> frame = session.context().runner ? session.context().runner->frame() : nullptr;
+					session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false }, { "time", (frame ? frame->time : 0.0) + kMenuPress } });
+				});
+		}
+		if (signalList.isEmpty())
+			return menu;
+		if (!operable.empty())
+			menu->addSeparator();
+
+		// The notations, as the Scope panel shows them.
+		QStringList notations;
+		for (const QString& signal : signalList)
+			notations.append(notationOf(signal));
+		QMenu* scope = menu->addMenu(tr("Add to Scope"));
+		scope->setObjectName(QStringLiteral("operate.menu.scope"));
+		scope->menuAction()->setObjectName(QStringLiteral("operate.menu.scope"));
+		const auto add = [&session](const QStringList& names) {
+			for (const QString& name : names)
+				session.run(QStringLiteral("scope.add"), { { QStringLiteral("signal"), name } });
+		};
+		if (notations.size() > 1)
+		{
+			QAction* all = scope->addAction(tr("All Signals"));
+			all->setObjectName(QStringLiteral("operate.menu.scope.all"));
+			QObject::connect(all, &QAction::triggered, menu, [add, notations]() { add(notations); });
+			scope->addSeparator();
+		}
+		for (qsizetype k = 0; k < notations.size(); ++k)
+		{
+			QAction* entry = scope->addAction(notations[k]);
+			entry->setObjectName(QStringLiteral("operate.menu.scope.") + signalList.at(k));
+			const QString notation = notations[k];
+			QObject::connect(entry, &QAction::triggered, menu, [add, notation]() { add({ notation }); });
+		}
+		return menu;
 	}
 }

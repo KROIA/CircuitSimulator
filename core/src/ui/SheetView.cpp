@@ -9,6 +9,7 @@
 #include <QComboBox>
 #include <QCompleter>
 #include <QDropEvent>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -180,6 +181,14 @@ namespace CircuitSimulator
 		setContextMenuPolicy(Qt::PreventContextMenu);	// right clicks belong to the tool (its context menu)
 		setCursor(m_tool->cursor());
 		setAcceptDrops(true);	// parts from the library panel
+		m_prebuildIdle = new QTimer(this);	// I-039
+		m_prebuildIdle->setSingleShot(true);
+		m_prebuildIdle->setInterval(kPrebuildIdleMs);
+		connect(m_prebuildIdle, &QTimer::timeout, this, &SheetView::startPrebuild);
+		m_prebuildSlice = new QTimer(this);
+		m_prebuildSlice->setSingleShot(true);
+		m_prebuildSlice->setInterval(0);
+		connect(m_prebuildSlice, &QTimer::timeout, this, &SheetView::prebuildSlice);
 	}
 
 	SheetView::~SheetView()
@@ -931,17 +940,108 @@ namespace CircuitSimulator
 		update();
 	}
 
-	QPointF SheetView::clampedOrigin(const QPointF& origin) const
+	QPointF SheetView::clampedOrigin(const QPointF& origin, std::optional<double> zoom) const
 	{
 		if (!m_project || size().isEmpty())
 			return origin;
 		const SheetLayout layout = sheetLayout(*m_project, block(), sheet());
 		if (!layout.hasPaper())
 			return origin;
-		const QPointF half = QPointF(width(), height()) / (2 * pixelsPerGrid());
+		const QPointF half = QPointF(width(), height()) / (2 * (zoom ? kPixelsPerGrid * *zoom : pixelsPerGrid()));
 		const QPointF centre = origin + half;
 		const QPointF kept(std::clamp(centre.x(), layout.paper.left(), layout.paper.right()), std::clamp(centre.y(), layout.paper.top(), layout.paper.bottom()));
 		return kept - half;
+	}
+
+	void SheetView::startPrebuild()
+	{
+		cancelPrebuild();
+		const Definition* definition = blockDefinition();
+		if (!definition || !isVisible() || size().isEmpty() || m_tool->previewBlock() || QGuiApplication::mouseButtons() != Qt::NoButton)
+			return;
+		// The zooms and origins setZoom gives for one wheel notch in and out at the mouse, computed the same way (an
+		// image fits only bit for bit).
+		const QPointF anchor = m_wheelAnchor;
+		const QPointF fixed = toGrid(anchor);
+		for (const double notches : { 1.0, -1.0 })
+		{
+			const double zoom = std::clamp(m_zoom * std::pow(kWheelFactor, notches), std::min(kMinZoom, m_zoom), kMaxZoom);
+			if (zoom != m_zoom)
+				m_prebuildTargets.push_back({ zoom, clampedOrigin(fixed - anchor / (kPixelsPerGrid * zoom), zoom) });
+		}
+		m_prebuildStep = 0;
+		m_prebuildZoom = m_zoom;
+		m_prebuildOrigin = m_origin;
+		m_prebuildSize = size();
+		if (!m_prebuildTargets.empty())
+			m_prebuildSlice->start();
+	}
+
+	void SheetView::prebuildSlice()
+	{
+		CS_UI_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		const Definition* definition = blockDefinition();
+		if (m_prebuildTargets.empty() || !definition || m_zoom != m_prebuildZoom || m_origin != m_prebuildOrigin || size() != m_prebuildSize
+			|| m_tool->previewBlock())
+		{
+			cancelPrebuild();	// the view changed since the start: the targets are wrong
+			return;
+		}
+		// Per target kPrebuildBands warm-up slices, then the image.
+		const int perTarget = kPrebuildBands + 1;
+		const std::size_t index = std::size_t(m_prebuildStep / perTarget);
+		const int step = m_prebuildStep % perTarget;
+		const PrebuildTarget target = m_prebuildTargets[index];
+		const qreal ratio = devicePixelRatioF();
+		const QSize pixels(int(std::lround(width() * ratio)), int(std::lround(height() * ratio)));
+		const double scale = kPixelsPerGrid * target.zoom;
+		QTransform transform;
+		transform.scale(scale, scale);
+		transform.translate(-target.origin.x(), -target.origin.y());
+		SheetRenderer renderer(*m_project, *definition, sheet(), Theme::get(m_theme));
+		configureRenderer(renderer, *definition, target.zoom);
+		if (step < kPrebuildBands)
+			warmGlyphs(renderer, transform, pixels, ratio, step, kPrebuildBands);
+		else
+			m_prepared[index].prepare(renderer, transform, pixels, ratio);
+		if (++m_prebuildStep < int(m_prebuildTargets.size()) * perTarget)
+			m_prebuildSlice->start();
+		else
+			m_prebuildTargets.clear();	// done
+	}
+
+	void SheetView::cancelPrebuild()
+	{
+		m_prebuildIdle->stop();
+		m_prebuildSlice->stop();
+		m_prebuildTargets.clear();
+		m_prebuildStep = 0;
+	}
+
+	void SheetView::prebuildNow()
+	{
+		startPrebuild();
+		while (!m_prebuildTargets.empty())
+			prebuildSlice();
+		m_prebuildSlice->stop();
+	}
+
+	int SheetView::preparedImages() const
+	{
+		return int(m_prepared[0].hasImage()) + int(m_prepared[1].hasImage());
+	}
+
+	void SheetView::configureRenderer(SheetRenderer& renderer, const Definition& definition, double zoom) const
+	{
+		renderer.setFrame(m_frame.get(), m_blockPath);
+		if (m_frame && definition.id() == m_animatedBlock)
+			renderer.setAnimation(&m_animation);
+		renderer.setGridVisible(zoom >= kGridMinZoom);
+		renderer.setTextsVisible(zoom >= kTextMinZoom);
+		renderer.setSelection(selection());
+		renderer.setFlowVisible(m_flowVisible);
+		renderer.setLanguage(uiLanguage());
+		renderer.setDocumentPage(m_pageNumber, m_pageCount);
 	}
 
 	void SheetView::requestFit()
@@ -1340,7 +1440,23 @@ namespace CircuitSimulator
 	bool SheetView::event(QEvent* event)
 	{
 		if (event->type() == QEvent::Hide)
+		{
 			m_staticLayers.clear();	// a view in a background tab keeps no image (T-122)
+			m_prepared[0].clear();	// nor prepared ones (I-039)
+			m_prepared[1].clear();
+		}
+		switch (event->type())
+		{
+		case QEvent::Hide:
+		case QEvent::Resize:
+		case QEvent::KeyPress:
+		case QEvent::MouseButtonPress:
+		case QEvent::MouseButtonDblClick:
+			cancelPrebuild();	// input goes first (I-039)
+			break;
+		default:
+			break;
+		}
 		if (event->type() == QEvent::ShortcutOverride && (m_netPicking || netHighlight())
 			&& static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape && static_cast<QKeyEvent*>(event)->modifiers() == Qt::NoModifier)
 		{
@@ -1396,15 +1512,24 @@ namespace CircuitSimulator
 			if (const Definition* preview = m_tool->previewBlock())	// a drag shown as it will end (T-093)
 				definition = preview;
 			SheetRenderer renderer(*m_project, *definition, sheet(), theme);
-			renderer.setFrame(m_frame.get(), m_blockPath);
-			if (m_frame && definition->id() == m_animatedBlock)
-				renderer.setAnimation(&m_animation);
-			renderer.setGridVisible(m_zoom >= kGridMinZoom);
-			renderer.setTextsVisible(m_zoom >= kTextMinZoom);
-			renderer.setSelection(selection());
-			renderer.setFlowVisible(m_flowVisible);
-			renderer.setLanguage(uiLanguage());
-			renderer.setDocumentPage(m_pageNumber, m_pageCount);
+			configureRenderer(renderer, *definition, m_zoom);
+			if (m_zoom != m_paintedZoom)
+			{
+				// A new zoom: an image the prebuild prepared for it, when it fits exactly (I-039); the others are of no use
+				// any more.
+				qreal ratio = 1;
+				const QSize pixels = StaticLayerCache::devicePixels(painter, &ratio);
+				for (StaticLayerCache& prepared : m_prepared)
+					if (prepared.matches(renderer, painter.worldTransform(), pixels, ratio))
+					{
+						m_staticLayers.adopt(prepared);
+						++m_adopted;
+						break;
+					}
+				m_prepared[0].clear();
+				m_prepared[1].clear();
+				m_paintedZoom = m_zoom;
+			}
 			m_staticLayers.paint(painter, renderer, visible);	// layers 1-3 from the image while they are unchanged (T-122)
 		}
 		else
@@ -1483,6 +1608,12 @@ namespace CircuitSimulator
 
 	void SheetView::mouseMoveEvent(QMouseEvent* event)
 	{
+		if (m_prebuildIdle->isActive() || prebuilding())
+		{
+			cancelPrebuild();	// the next wheel zoom will be about the new mouse position (I-039)
+			m_wheelAnchor = event->position();
+			m_prebuildIdle->start();
+		}
 		if (!m_cursorMouse)
 			m_pointer = event->position();
 		setSessionCursor(event->position());	// edit.paste, edit.place and the keyboard cursor go to the mouse
@@ -1546,6 +1677,9 @@ namespace CircuitSimulator
 		}
 		setZoom(m_zoom * std::pow(kWheelFactor, notches), event->position());
 		event->accept();
+		cancelPrebuild();
+		m_wheelAnchor = event->position();	// the next notch zooms about the same point while the mouse stays (I-039)
+		m_prebuildIdle->start();
 	}
 
 	void SheetView::keyPressEvent(QKeyEvent* event)

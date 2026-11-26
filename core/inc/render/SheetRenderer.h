@@ -203,12 +203,26 @@ namespace CircuitSimulator
 	// (the old image's edge) in a small image of its own, so no pixel lies near an edge the whole image does not have.
 	// Qt's rasterizer is not exactly translation-invariant (a glyph's sub-pixel position, the pattern start of a thin
 	// dashed line where the device clips it), so a shifted image may differ from a whole redraw in a few pixels.
+	// Prebuild (I-039): prepare() draws the image a view will need under a given world transform, device size and ratio
+	// without a painter (the sheet view does so for the next wheel zoom while idle); matches() tells whether paint()
+	// would take an image as it is, and adopt() takes over another cache's image with what goes with it.
 	class CIRCUIT_SIMULATOR_API StaticLayerCache
 	{
 	public:
 		void paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible);
+		// The image for a device of `pixels` device pixels at `ratio` whose painter has the world transform
+		// `transform` (logical pixels; the ratio is applied after it), drawn now as paint() would draw it.
+		void prepare(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio);
+		// paint() on such a device would take the image as it is (nothing drawn).
+		bool matches(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio) const;
+		// Takes the image of `other` and what was chosen for it (its counters stay); `other` is cleared.
+		void adopt(StaticLayerCache& other);
 		// Drops the image (a hidden view); the next paint() draws it again.
 		void clear();
+		// The image is drawn (prepare() or paint() ran since the last clear()).
+		bool hasImage() const { return !m_image.isNull(); }
+		// The transform, device pixels and ratio of a painter: what paint() and prepare() take.
+		static QSize devicePixels(const QPainter& painter, qreal* ratio);
 		// Test hook: how often the static layers were drawn into the whole image.
 		std::size_t renders() const { return m_renders; }
 		// Test hook: how often the image was shifted and only its new strips drawn (I-024).
@@ -261,6 +275,9 @@ namespace CircuitSimulator
 			bool sameTexts(const Key& other) const;
 		};
 
+		Key keyOf(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio) const;
+		// Draws the image again for `key` (a scroll shifts it): the work of paint() when the key changed.
+		void update(const SheetRenderer& renderer, Key key);
 		// Draws the static layers and the chosen texts into `image` (device pixels, cleared here), whose top-left is the
 		// device pixel `offset` of the view under `key`.
 		void drawStatic(const SheetRenderer& renderer, const Key& key, QImage& image, const QPoint& offset) const;
@@ -280,6 +297,15 @@ namespace CircuitSimulator
 		std::size_t m_scrolls = 0;
 	};
 
+	// Glyph warm-up (I-039): draws band `index` of `count` (horizontal bands of whole device pixels) of what a device of
+	// `pixels` device pixels at `ratio` under the world transform `transform` shows of `renderer`'s sheet into a
+	// throwaway image of the raster backing store's format. Qt's raster engine keeps the glyphs it rasterizes per font
+	// and scale (the translation does not count), so a view that draws the sheet at that scale afterwards finds its
+	// texts' glyphs cached; nothing else is kept. The sheet view calls it for the next wheel zoom while idle, one band
+	// per event loop pass.
+	CIRCUIT_SIMULATOR_API void warmGlyphs(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio, int index,
+										  int count);
+
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
 	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. A net label or a
 	// potential (T-109) carries its net on like a wire: it counts 2 where a wire touches its point (a segment end there
@@ -295,23 +321,29 @@ namespace CircuitSimulator
 	// instance's sheet: "-Q1", "=A1+S2-Q1"; T-111), or `tag` when given (the renderer passes its cached one), "{key}" the
 	// instance's parameter (else the definition's default), else, with a frame, the part's signal; any other name is
 	// empty. On a Port part "{name}" is the name of the block pin it makes (pinOf(): its default name IN1, OUT1, ... when
-	// unnamed). Numbers are written without trailing zeros ("24", "0.5").
+	// unnamed). Numbers are written without trailing zeros ("24", "0.5"); a number parameter below 0.01 or from 10000 up
+	// in engineering units, its SI prefix joined to the unit after one space: "{capacitance} F" reads "10 µF" (T-181).
 	CIRCUIT_SIMULATOR_API QString instanceText(const Project& project, const Definition& block, const Instance& instance,
 											   const QString& text, const Frame* frame = nullptr, const InstancePath& blockPath = {},
 											   const QString* tag = nullptr);
 
 	// The area `area` (grid units) of a sheet drawn into an opaque image at `pixelsPerGrid`, always in the print
-	// theme whatever the app theme is (A15; T-050): the entry point for copy as image, print and export (B8). Edit
-	// mode: no frame, no selection, no flow dots. Null for an empty area. `pageMode` (T-104) draws the paper, frame and
-	// title block of a sheet with a format (SheetRenderer::setPageMode); off by default, so a copied selection shows
-	// only its content. Export passes the paper (sheetLayout()) as `area` with `pageMode` on.
+	// theme whatever the app theme is (A15; T-050): the entry point for copy as image (B8). No selection, no flow
+	// dots. Without `frame` (the default) in edit mode: the rest position. With a frame (copy as image while
+	// simulating, D-061 G4) the live state of `blockPath` in it: contact positions, energised colours, value texts
+	// (SheetRenderer::setFrame; the rules evaluated from the frame alone). Null for an empty area. `pageMode` (T-104)
+	// draws the paper, frame and title block of a sheet with a format (SheetRenderer::setPageMode); off by default,
+	// so a copied selection shows only its content. Document pages (export and print) are drawn by paintPage()
+	// (PageRenderer.h), always at rest.
 	CIRCUIT_SIMULATOR_API QImage renderSheetImage(const Project& project, const Definition& block, Id sheet, const QRectF& area,
-												  double pixelsPerGrid, bool pageMode = false);
+												  double pixelsPerGrid, bool pageMode = false, const Frame* frame = nullptr,
+												  const InstancePath& blockPath = {});
 
-	// The same as SVG text (QSvgGenerator; copy as image, export): `area` maps to a view box of its size at
-	// `pixelsPerGrid`. Empty for an empty area.
+	// The same as SVG text (QSvgGenerator; copy as image): `area` maps to a view box of its size at `pixelsPerGrid`.
+	// Empty for an empty area.
 	CIRCUIT_SIMULATOR_API QByteArray renderSheetSvg(const Project& project, const Definition& block, Id sheet, const QRectF& area,
-													double pixelsPerGrid, bool pageMode = false);
+													double pixelsPerGrid, bool pageMode = false, const Frame* frame = nullptr,
+													const InstancePath& blockPath = {});
 
 	// The image of `resource` decoded (PNG, JPEG, GIF, ... as the Qt image plug-ins allow; SVG rendered to 512 px on its
 	// long side); null when it is empty or does not decode. Decoded once per content (T-109): kept in a cache of 32
@@ -329,6 +361,22 @@ namespace CircuitSimulator
 	// scale, coloured per net colour); print, PDF and SVG fill them as ellipses. Test hook: off fills them as ellipses
 	// (on by default).
 	CIRCUIT_SIMULATOR_API void setJunctionDotStampsEnabled(bool on);
+	// The glow of a lit lamp (T-163) on a raster device is copied from an image of it drawn once per place, transform,
+	// colour and strength (T-184, I-038), with the same pixels as the radial gradient drawn directly; a glow is given
+	// its image the second time it is drawn the same, so zoom frames draw it directly. Print, PDF and SVG draw the
+	// gradient. Test hook: off draws every glow directly (on by default).
+	CIRCUIT_SIMULATOR_API void setGlowStampsEnabled(bool on);
+	// Test hook: how many glows were copied from their image since the start.
+	CIRCUIT_SIMULATOR_API std::size_t glowStampsDrawn();
+	// Grid dots on an ARGB32_Premultiplied image (the static-layer cache's) are written straight into its pixels with
+	// exactly the values the raster engine's antialiased fillRect() gives them, without its cost per dot (I-039); other
+	// devices, and dots at the image's edge, go through fillRect(). Test hook: off fills every dot (on by default).
+	CIRCUIT_SIMULATOR_API void setDirectGridEnabled(bool on);
+	// Upright texts on a raster device are laid out once per text, font and device kind and drawn from that layout,
+	// exactly as QPainter::drawText() draws them (I-039: a zoom no longer lays out every text again); print, PDF and SVG,
+	// texts over one line or wider than their box call drawText(). Test hook: off calls drawText() for every text (on by
+	// default).
+	CIRCUIT_SIMULATOR_API void setTextLayoutCacheEnabled(bool on);
 
 	// The symbol of `definition` in `standard` (else IEC) drawn to fit a transparent image of `size` with a small
 	// margin, in its drawn state (no text fields, no animation); a part without a symbol shows its stand-in box, a

@@ -1,0 +1,1182 @@
+{
+    "definitions": [
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "label": {
+                        "de": "Zurücksetzen",
+                        "en": "Reset"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "category": "sources",
+            "categoryName": {
+                "de": "Quellen",
+                "en": "Sources"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Gleichspannungsquelle mit L+ und M (0 V); löst bei Kurzschluss aus.",
+                "en": "DC power supply with L+ and M (0 V); trips on a short circuit."
+            },
+            "drives": "",
+            "id": "4b09b051-b238-513a-9539-39ffd9d43662",
+            "kind": "part",
+            "name": {
+                "de": "Gleichspannungsquelle",
+                "en": "DC supply"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Gleichspannung",
+                                "en": "DC"
+                            },
+                            "value": "dc"
+                        },
+                        {
+                            "label": {
+                                "de": "Wechselspannung",
+                                "en": "AC single-phase"
+                            },
+                            "value": "ac1"
+                        },
+                        {
+                            "label": {
+                                "de": "Drehstrom",
+                                "en": "AC three-phase"
+                            },
+                            "value": "ac3"
+                        }
+                    ],
+                    "default": "dc",
+                    "exposure": "readOnly",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "voltage",
+                    "label": {
+                        "de": "Spannung",
+                        "en": "Voltage"
+                    },
+                    "min": 0.1,
+                    "tunable": true,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit",
+                    "label": {
+                        "de": "Kurzschlussstromgrenze",
+                        "en": "Short-circuit current limit"
+                    },
+                    "min": 0,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "tripDelay",
+                    "label": {
+                        "de": "Auslöseverzögerung",
+                        "en": "Trip delay"
+                    },
+                    "min": 0,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L+",
+                    "id": 1,
+                    "name": "L+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "M",
+                    "id": 2,
+                    "name": "M",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 3,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.2,
+                        "x": -1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.7,-0.2 0.7,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.45,-0.8 0.75,-0.8",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.6,-0.95 0.6,-0.65",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.35,0.2 0.35,0.2",
+                            "type": "line",
+                            "width": 0.2
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.5,1",
+                            "key": "volt",
+                            "text": "{voltage} V DC"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "G"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Passive",
+            "category": "passive",
+            "categoryName": {
+                "de": "Passive Bauelemente",
+                "en": "Passive components"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Spule (Drossel): 1-2. An Gleichspannung nur ihr Wicklungswiderstand; an Wechselspannung R + jωL, der Strom eilt der Spannung nach.",
+                "en": "Inductor (choke): 1-2. On DC only its winding resistance; on AC R + jωL, so the current lags the voltage."
+            },
+            "drives": "",
+            "id": "5f2089e8-2344-5c5d-8ef5-14ce19a115ed",
+            "kind": "part",
+            "name": {
+                "de": "Spule (Drossel)",
+                "en": "Inductor"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "inductor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.1,
+                    "exposure": "editable",
+                    "key": "inductance",
+                    "label": {
+                        "de": "Induktivität",
+                        "en": "Inductance"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "H"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1,
+                    "exposure": "editable",
+                    "key": "resistance",
+                    "label": {
+                        "de": "Wicklungswiderstand",
+                        "en": "Winding resistance"
+                    },
+                    "min": 0,
+                    "unit": "Ω"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 1.2,
+                        "x": -0.6,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,-0.9",
+                            "radius": 0.3,
+                            "start": 270,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,-0.3",
+                            "radius": 0.3,
+                            "start": 270,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,0.3",
+                            "radius": 0.3,
+                            "start": 270,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,0.9",
+                            "radius": 0.3,
+                            "start": 270,
+                            "sweep": 180,
+                            "type": "arc"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "0.9,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "0.9,1",
+                            "key": "value",
+                            "text": "{inductance} H"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "R"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "label": {
+                        "de": "Zurücksetzen",
+                        "en": "Reset"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "category": "sources",
+            "categoryName": {
+                "de": "Quellen",
+                "en": "Sources"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Frequenz als Eigenschaft (50 Hz, oder 60 Hz); Spulen und Kondensatoren rechnen damit. Alle Wechselspannungsquellen einer Schaltung müssen dieselbe Frequenz haben.",
+                        "en": "Frequency as a property (50 Hz, or 60 Hz); inductors and capacitors use it. All AC sources of a circuit must have the same frequency."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Einphasennetz L mit N und PE, 230 V.",
+                "en": "Single-phase mains L with N and PE, 230 V."
+            },
+            "drives": "",
+            "id": "6dc0010d-51ae-5bce-aec9-c01012c95513",
+            "kind": "part",
+            "name": {
+                "de": "Netz 1/N/PE 230 V",
+                "en": "Mains 1/N/PE 230 V"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Gleichspannung",
+                                "en": "DC"
+                            },
+                            "value": "dc"
+                        },
+                        {
+                            "label": {
+                                "de": "Wechselspannung",
+                                "en": "AC single-phase"
+                            },
+                            "value": "ac1"
+                        },
+                        {
+                            "label": {
+                                "de": "Drehstrom",
+                                "en": "AC three-phase"
+                            },
+                            "value": "ac3"
+                        }
+                    ],
+                    "default": "ac1",
+                    "exposure": "readOnly",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 230,
+                    "exposure": "readOnly",
+                    "key": "voltage",
+                    "label": {
+                        "de": "Spannung",
+                        "en": "Voltage"
+                    },
+                    "min": 0.1,
+                    "tunable": true,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 50
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 60
+                        }
+                    ],
+                    "default": 50,
+                    "exposure": "editable",
+                    "key": "frequency",
+                    "label": {
+                        "de": "Frequenz",
+                        "en": "Frequency"
+                    },
+                    "min": 1,
+                    "unit": "Hz"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit",
+                    "label": {
+                        "de": "Kurzschlussstromgrenze",
+                        "en": "Short-circuit current limit"
+                    },
+                    "min": 0,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "tripDelay",
+                    "label": {
+                        "de": "Auslöseverzögerung",
+                        "en": "Trip delay"
+                    },
+                    "min": 0,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L",
+                    "id": 1,
+                    "name": "L",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "N",
+                    "id": 2,
+                    "name": "N",
+                    "x": 2,
+                    "y": 0
+                },
+                {
+                    "designation": "PE",
+                    "id": 3,
+                    "name": "PE",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "revision": 4,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 5.8,
+                        "width": 4.1,
+                        "x": -1.9,
+                        "y": -2.9
+                    },
+                    "shapes": [
+                        {
+                            "points": "2,-2 0.7,-2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 0.7,0",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 0.7,2",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-1.8,-2.6 0.7,2.6",
+                            "radius": 0.3,
+                            "type": "rect"
+                        },
+                        {
+                            "angle": -90,
+                            "at": "-0.55,0",
+                            "size": 0.55,
+                            "text": "1/N/PE ~ 230 V",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "right",
+                            "at": "-2.3,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "X"
+        },
+        {
+            "actions": [
+            ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
+            "devices": [
+                {
+                    "id": 3,
+                    "tag": "X1"
+                },
+                {
+                    "id": 5,
+                    "tag": "R1"
+                },
+                {
+                    "id": 7,
+                    "tag": "L1"
+                },
+                {
+                    "id": 9,
+                    "tag": "C1"
+                },
+                {
+                    "id": 11,
+                    "tag": "G1"
+                },
+                {
+                    "id": 13,
+                    "tag": "R2"
+                }
+            ],
+            "id": "8a3f61c2-5b0e-4d7a-9c41-2e6f0b7d3a95",
+            "kind": "block",
+            "name": {
+                "en": "Main"
+            },
+            "nextId": 26,
+            "parameters": [
+            ],
+            "sheets": [
+                {
+                    "id": 1,
+                    "instances": [
+                        {
+                            "actions": {
+                            },
+                            "definition": "6dc0010d-51ae-5bce-aec9-c01012c95513",
+                            "device": 3,
+                            "id": 2,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 0,
+                            "y": 10
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "b6b67b35-991a-5f59-bfe0-37809d6d3d10",
+                            "device": 5,
+                            "id": 4,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 6,
+                            "y": 10
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "5f2089e8-2344-5c5d-8ef5-14ce19a115ed",
+                            "device": 7,
+                            "id": 6,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 6,
+                            "y": 16
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "c65c16a0-5434-5414-ad34-c205f1a3924c",
+                            "device": 9,
+                            "id": 8,
+                            "mirrored": false,
+                            "parameters": {
+                                "capacitance": 0.00010132118364233776
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 6,
+                            "y": 22
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "4b09b051-b238-513a-9539-39ffd9d43662",
+                            "device": 11,
+                            "id": 10,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 20,
+                            "y": 10
+                        },
+                        {
+                            "actions": {
+                            },
+                            "analog": {
+                                "position": 25
+                            },
+                            "definition": "ff866c99-ebce-58c1-9f17-30ce6c85e26b",
+                            "device": 13,
+                            "id": 12,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 26,
+                            "y": 10
+                        }
+                    ],
+                    "name": "Main",
+                    "wires": [
+                        {
+                            "id": 14,
+                            "points": "2,8 6,8"
+                        },
+                        {
+                            "id": 15,
+                            "points": "6,12 6,14"
+                        },
+                        {
+                            "id": 16,
+                            "points": "6,18 6,20"
+                        },
+                        {
+                            "id": 17,
+                            "points": "6,24 6,26"
+                        },
+                        {
+                            "id": 18,
+                            "points": "6,26 -2,26"
+                        },
+                        {
+                            "id": 19,
+                            "points": "-2,26 -2,10"
+                        },
+                        {
+                            "id": 20,
+                            "points": "-2,10 2,10"
+                        },
+                        {
+                            "id": 21,
+                            "points": "20,8 26,8"
+                        },
+                        {
+                            "id": 22,
+                            "points": "26,12 26,14"
+                        },
+                        {
+                            "id": 23,
+                            "points": "26,14 18,14"
+                        },
+                        {
+                            "id": 24,
+                            "points": "18,14 18,12"
+                        },
+                        {
+                            "id": 25,
+                            "points": "18,12 20,12"
+                        }
+                    ]
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Passive",
+            "category": "passive",
+            "categoryName": {
+                "de": "Passive Bauelemente",
+                "en": "Passive components"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Widerstand (SN EN 60617): 1-2, für Gleich- und Wechselstrom derselbe Widerstand.",
+                "en": "Resistor (SN EN 60617): 1-2, the same resistance for DC and AC."
+            },
+            "drives": "",
+            "id": "b6b67b35-991a-5f59-bfe0-37809d6d3d10",
+            "kind": "part",
+            "name": {
+                "de": "Widerstand",
+                "en": "Resistor"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "resistor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 100,
+                    "exposure": "editable",
+                    "key": "resistance",
+                    "label": {
+                        "de": "Widerstand",
+                        "en": "Resistance"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "Ω"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 1.2,
+                        "x": -0.6,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-0.4,-1 0.4,1",
+                            "type": "rect"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "0.9,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "0.9,1",
+                            "key": "value",
+                            "text": "{resistance} Ω"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "R"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Passive",
+            "category": "passive",
+            "categoryName": {
+                "de": "Passive Bauelemente",
+                "en": "Passive components"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Kapazität steht neben dem Symbol, z. B. 10 µF.",
+                        "en": "The capacitance shows beside the symbol, e.g. 10 µF."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Kondensator: 1-2. Er sperrt Gleichstrom; an Wechselspannung 1 / (jωC), der Strom eilt der Spannung vor.",
+                "en": "Capacitor: 1-2. It blocks DC; on AC 1 / (jωC), so the current leads the voltage."
+            },
+            "drives": "",
+            "id": "c65c16a0-5434-5414-ad34-c205f1a3924c",
+            "kind": "part",
+            "name": {
+                "de": "Kondensator",
+                "en": "Capacitor"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "capacitor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1e-05,
+                    "exposure": "editable",
+                    "key": "capacitance",
+                    "label": {
+                        "de": "Kapazität",
+                        "en": "Capacitance"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "F"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 3,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 1.6,
+                        "x": -0.8,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.6,-0.2 0.6,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.6,0.2 0.6,0.2",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1,1",
+                            "key": "value",
+                            "text": "{capacitance} F"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "C"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "position",
+                    "label": {
+                        "de": "Schleiferstellung",
+                        "en": "Wiper position"
+                    },
+                    "max": 100,
+                    "min": 0,
+                    "required": false,
+                    "step": 1,
+                    "type": "analog",
+                    "unit": "%"
+                }
+            ],
+            "behaviour": "Passive",
+            "category": "passive",
+            "categoryName": {
+                "de": "Passive Bauelemente",
+                "en": "Passive components"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Schleifer dreht sich mit der Schleiferstellung, während die Simulation läuft.",
+                        "en": "The wiper turns with the wiper position while the simulation runs."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Potentiometer: 1-3 mit dem Schleifer 2. Die Schleiferstellung (0 bis 100 %) teilt den Widerstand: 1-2 hat die Stellung mal den Widerstand, 2-3 den Rest.",
+                "en": "Potentiometer: 1-3 with the wiper 2. The wiper position (0 to 100 %) splits the resistance: 1-2 has the position times the resistance, 2-3 the rest."
+            },
+            "drives": "",
+            "id": "ff866c99-ebce-58c1-9f17-30ce6c85e26b",
+            "kind": "part",
+            "name": {
+                "de": "Potentiometer",
+                "en": "Potentiometer"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "potentiometer",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1000,
+                    "exposure": "editable",
+                    "key": "resistance",
+                    "label": {
+                        "de": "Widerstand (1-3)",
+                        "en": "Resistance (1-3)"
+                    },
+                    "min": 0,
+                    "unit": "Ω"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 2,
+                    "y": 0
+                },
+                {
+                    "designation": "3",
+                    "id": 3,
+                    "name": "3",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.8,
+                        "x": -0.6,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-0.4,-1 0.4,1",
+                            "type": "rect"
+                        },
+                        {
+                            "pivot": "2,0",
+                            "rules": [
+                                {
+                                    "base": 35,
+                                    "factor": -0.7,
+                                    "kind": "proportional",
+                                    "signal": "position",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0 0.75,0",
+                                    "type": "line"
+                                },
+                                {
+                                    "closed": true,
+                                    "fill": "ink",
+                                    "points": "0.4,0 0.75,-0.18 0.75,0.18",
+                                    "type": "polyline"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "right",
+                            "at": "-0.9,-0.75",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1,0.75",
+                            "key": "value",
+                            "text": "{resistance} Ω"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "R"
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 2,
+    "root": "8a3f61c2-5b0e-4d7a-9c41-2e6f0b7d3a95",
+    "writtenBy": "0.4.0"
+}

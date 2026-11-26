@@ -436,6 +436,19 @@ namespace CircuitSimulator
 					component.drives = definition->drives;
 					component.parameters = m_parameters.resolve(*definition, instance, block.id(), child, scope).values;
 					component.actions = resolvedActions(*definition, *instance);
+					for (const ActionDecl& decl : definition->actions)
+					{
+						if (decl.type != ActionType::Analog)
+							continue;
+						RuntimeModel::Component::Analog& analog = component.analog[decl.key];
+						analog.range = analogRange(decl);
+						const auto initial = instance->analogValues.find(decl.key);
+						analog.initial = analog.range.clamped(initial != instance->analogValues.end() ? initial->second : analog.range.minimum);
+					}
+					for (const ParameterDecl& decl : definition->parameters)
+						if (decl.tunable)
+							component.tunable.push_back(decl.key);
+					std::sort(component.tunable.begin(), component.tunable.end());
 					for (const PinDecl& pin : pinsOf(m_project, *definition))
 					{
 						component.pins.push_back(pin.id());
@@ -1316,6 +1329,37 @@ namespace CircuitSimulator
 			ref.device = device.device;
 			ref.name = Keys::kActuated;
 			addSignal(ref);
+		}
+
+		// The frequency of the AC pass (T-175, D-060 Q7): every AC source of the model must have the same; a transformer
+		// passes it on. The first AC source in walk order sets it.
+		const RuntimeModel::Component* firstAc = nullptr;
+		std::set<double> mixed;
+		auto sourceAt = [&model](const RuntimeModel::Component& component) -> Diagnostic::Location
+		{
+			const InstancePath block(component.path.begin(), component.path.end() - 1);
+			const auto found = model->blocks.find(block);
+			return { found == model->blocks.end() ? QUuid() : found->second, component.path.back(), component.path };
+		};
+		for (const RuntimeModel::Component& component : model->components)
+		{
+			if (component.behaviour != Keys::kSource)
+				continue;
+			const auto kind = component.parameters.find(Keys::kKind);
+			const QString* kindText = kind == component.parameters.end() ? nullptr : std::get_if<QString>(&kind->second);
+			if (!kindText || (*kindText != Keys::kAc1 && *kindText != Keys::kAc3))
+				continue;
+			const auto frequency = component.parameters.find(Keys::kFrequency);
+			const double* hertz = frequency == component.parameters.end() ? nullptr : std::get_if<double>(&frequency->second);
+			const double hz = hertz ? *hertz : RuntimeModel::kDefaultFrequency;
+			if (!firstAc)
+			{
+				firstAc = &component;
+				model->frequency = hz;
+			}
+			else if (hz != model->frequency && mixed.insert(hz).second)
+				result.diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.mixedFrequencies"),
+													 { QString::number(model->frequency), QString::number(hz) }, { sourceAt(*firstAc), sourceAt(component) }));
 		}
 
 		applyErcSettings(project.settings, result.diagnostics);

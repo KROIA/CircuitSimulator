@@ -43,6 +43,8 @@ namespace CircuitSimulator
 	class PagesPanel;
 	class ProjectNavigator;
 	class PropertiesPanel;
+	class PhasorPanel;
+	class ScopePanel;
 	class ReportPageView;
 	class SheetFormatBox;
 	class SheetView;
@@ -229,6 +231,10 @@ namespace CircuitSimulator
 		ProjectNavigator& projectNavigator() { return *m_navigator; }
 		// The Pages panel and the report view (T-157); null while no report page was opened.
 		PagesPanel& pagesPanel() { return *m_pages; }
+		// The Scope panel (dock.scope, T-173).
+		ScopePanel& scopePanel() { return *m_scope; }
+		// The Phasors panel (dock.phasor, T-177).
+		PhasorPanel& phasorPanel() { return *m_phasor; }
 		ReportPageView* reportView() const;
 		// Opens page `index` (0-based) of the document (PagesPanel::pages()), see above; false for no such page.
 		bool showDocumentPage(int index);
@@ -341,6 +347,9 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_blockTab = nullptr;
 		ProjectNavigator* m_navigator = nullptr;
 		PagesPanel* m_pages = nullptr;
+		ScopePanel* m_scope = nullptr;
+		PhasorPanel* m_phasor = nullptr;
+		bool m_phasorPlaced = false;	// T-177: tabbed with Properties on its first show, or placed by a saved layout
 		bool m_pageNumbersPending = false;
 		bool m_dockTitleBarsPending = false;
 		bool m_destroying = false;	// set first in the destructor

@@ -3,7 +3,8 @@
 // filter narrows all groups (name, tag letter, category) and restores them; groups and categories collapse and the
 // collapsed ones are kept with the layout; a click on a tile then a click on the sheet places the part; a dropped part
 // is placed with one undo step; the grid has 3 or 4 columns; the Insert tab's recently used parts follow placing;
-// thumbnails are drawn again on a theme switch. Synthetic input, no sleeps.
+// thumbnails are drawn again on a theme switch; placing a part keeps the scroll position and the tiles (I-051).
+// Synthetic input, no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -19,6 +20,8 @@
 #include <QLineEdit>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QTabWidget>
 #include <QToolButton>
 #include <memory>
@@ -150,6 +153,7 @@ public:
 		ADD_TEST(TST_componentBrowser::thumbnailsFollowTheme);
 		ADD_TEST(TST_componentBrowser::ribbonHasNoParts);
 		ADD_TEST(TST_componentBrowser::ampersandShownLiterally);
+		ADD_TEST(TST_componentBrowser::placingKeepsScrollAndTiles);
 	}
 
 private:
@@ -168,11 +172,11 @@ private:
 		TEST_ASSERT(dock != nullptr && dock->widget() == &window.componentBrowser());
 		TEST_ASSERT(UnitTest::Gui::find<QLineEdit>("componentBrowser.filter") != nullptr);
 		ComponentBrowser& browser = window.componentBrowser();
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(30));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(50));	// Motor 1~: T-189
 
 		// Group, category and tile names; no second level.
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical") != nullptr);
-		for (const char* category : { "sources", "manualControls", "contactorsTimers", "loads", "transformers", "terminals" })
+		for (const char* category : { "sources", "manualControls", "contactorsTimers", "loads", "transformers", "terminals", "protection" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QWidget>(QStringLiteral("componentBrowser.group.electrical.") + QLatin1String(category)) != nullptr, category);
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.contactorsTimers.timers") == nullptr);
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical.loads.motors") == nullptr);
@@ -279,7 +283,7 @@ private:
 		TEST_ASSERT(!sectionShown(browser, QStringLiteral("domain:electrical")));
 
 		filter->clear();
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(30));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(50));	// Motor 1~: T-189
 		TEST_ASSERT(empty->isHidden());
 		TEST_ASSERT(sectionShown(browser, sources) && !sectionOpen(browser, sources));
 		TEST_ASSERT(browser.collapsedSections() == QStringList{ sources });
@@ -288,7 +292,7 @@ private:
 
 		// With a project open its parts from the library are listed once, under the library's group.
 		TEST_ASSERT(openLatch(window));
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(30));
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(50));	// Motor 1~: T-189
 	}
 
 	// A click on a header collapses its section (group or category) and opens it again; the collapsed
@@ -614,6 +618,82 @@ private:
 		TEST_COMPARE(tabs->tabText(index), mnemonicSafe(name));
 		TEST_ASSERT(QKeySequence::mnemonic(tabs->tabText(index)).isEmpty());
 		TEST_COMPARE(tabs->tabToolTip(index), name);
+	}
+
+	// I-051: placing a library part (embedded into the project with its id) changes nothing the browser shows, so it
+	// keeps its widgets: the scroll position, the open and collapsed sections, the tiles (the one clicked stays the same
+	// widget). A rebuild (refresh) keeps the scroll position and the focused tile.
+	TEST_FUNCTION(placingKeepsScrollAndTiles)
+	{
+		TEST_START;
+		using namespace ComponentBrowserTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		ComponentBrowser& browser = window.componentBrowser();
+		QScrollArea* scroll = UnitTest::Gui::find<QScrollArea>("componentBrowser.scroll");
+		TEST_ASSERT(scroll != nullptr);
+		if (!scroll)
+			return;
+		QScrollBar* bar = scroll->verticalScrollBar();
+		// All sections open and the window not too tall: the tiles need the scroll bar.
+		browser.setCollapsedSections({});
+		window.resize(1100, 600);
+		UnitTest::Gui::waitFor([bar]() { return bar->maximum() > 100; }, 3000);
+		TEST_ASSERT_M(bar->maximum() > 100, QStringLiteral("scroll range %1, viewport %2, content %3")
+												.arg(bar->maximum())
+												.arg(scroll->viewport()->height())
+												.arg(scroll->widget() ? scroll->widget()->height() : -1)
+												.toStdString());
+		// A library part the latch does not have yet (placing embeds it).
+		QString part;
+		for (const QString& candidate : { kMotor, kTimerOff, kTimerOn, kPushbuttonNo, kEarth, kLamp })
+			if (part.isEmpty() && window.session().context().project.definitions().count(QUuid::fromString(candidate)) == 0 && browser.tile(candidate))
+				part = candidate;
+		TEST_ASSERT(!part.isEmpty());
+		const QUuid motorId = QUuid::fromString(part);
+		QToolButton* motor = browser.tile(part);
+		TEST_ASSERT(motor != nullptr);
+		if (!motor)
+			return;
+		// Scrolled down so far that the motor's tile is in view.
+		scroll->ensureWidgetVisible(motor);
+		QApplication::processEvents();
+		const int scrolled = bar->value();
+		TEST_ASSERT_M(scrolled > 0, QStringLiteral("scrolled %1").arg(scrolled).toStdString());
+		const QStringList collapsed = browser.collapsedSections();
+		const std::multiset<QString> shown = browser.shownParts();
+
+		TEST_ASSERT(UnitTest::Gui::click(motor));
+		PlaceTool* place = dynamic_cast<PlaceTool*>(&window.sheetView().tool());
+		TEST_ASSERT(place != nullptr && place->definition() == motorId);
+		const int steps = window.session().undoStack().count();
+		clickGrid(window.sheetView(), QPointF(40, 30));
+		QApplication::processEvents();
+		TEST_COMPARE(window.session().undoStack().count(), steps + 1);
+		TEST_ASSERT(window.session().context().project.definitions().count(motorId) == 1);	// embedded
+		TEST_COMPARE(bar->value(), scrolled);
+		TEST_ASSERT(browser.tile(part) == motor);	// the same widget: no rebuild
+		TEST_ASSERT(browser.collapsedSections() == collapsed);
+		TEST_ASSERT(browser.shownParts() == shown);
+		TEST_ASSERT(browser.section(QStringLiteral("project")) == nullptr || !sectionShown(browser, QStringLiteral("project")));
+		// Undo takes the part out again: still nothing changes.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("edit.undo")).ok);
+		QApplication::processEvents();
+		TEST_COMPARE(bar->value(), scrolled);
+		TEST_ASSERT(browser.tile(part) == motor);
+
+		// A rebuild keeps the position and the focused tile (a new widget for the same part).
+		motor->setFocus(Qt::OtherFocusReason);
+		TEST_ASSERT(window.focusWidget() == motor);
+		browser.refresh();
+		UnitTest::Gui::waitFor([bar, scrolled]() { return bar->value() == scrolled; }, 3000);	// the new content is laid out over a few passes
+		TEST_COMPARE(bar->value(), scrolled);
+		QToolButton* rebuilt = browser.tile(part);
+		TEST_ASSERT(rebuilt != nullptr && window.focusWidget() == rebuilt);
+		TEST_ASSERT(browser.collapsedSections() == collapsed);
 	}
 };
 

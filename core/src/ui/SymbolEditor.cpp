@@ -321,20 +321,20 @@ namespace CircuitSimulator
 		return block ? itemOf(elementAt(m_project, *block, m_sheet, point, tolerance)) : std::nullopt;
 	}
 
-	std::vector<SymbolItem> SymbolScene::itemsIn(const QRectF& rect) const
+	std::vector<SymbolItem> SymbolScene::itemsIn(const QRectF& rect, AreaSelection mode) const
 	{
 		const Definition* block = m_project.definition(m_block);
 		if (!block)
 			return {};
-		const std::vector<Id> inside = elementsIn(m_project, *block, m_sheet, rect.normalized());
+		const std::vector<Id> inside = elementsIn(m_project, *block, m_sheet, rect.normalized(), mode);
 		const std::set<Id> in(inside.begin(), inside.end());
-		std::set<SymbolItem> out;	// items with a graphic outside
+		std::set<SymbolItem> out;	// items with a graphic not taken
 		std::set<SymbolItem> found;
 		for (const auto& [id, item] : m_items)
 			(in.count(id) ? found : out).insert(item);
 		std::vector<SymbolItem> items;
 		for (const SymbolItem& item : found)
-			if (!out.count(item))
+			if (mode == AreaSelection::Crossing || !out.count(item))
 				items.push_back(item);
 		return items;
 	}

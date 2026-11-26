@@ -9,6 +9,7 @@
         <file>icons/commands/dialog.exportReports.svg</file>
         <file>icons/commands/dialog.projectSettings.svg</file>
         <file>icons/commands/dialog.renumber.svg</file>
+        <file>icons/commands/dialog.runUntil.svg</file>
         <file>icons/commands/dialog.settings.svg</file>
         <file>icons/commands/edit.addWire.svg</file>
         <file>icons/commands/edit.copy.svg</file>
@@ -22,6 +23,7 @@
         <file>icons/commands/edit.place.svg</file>
         <file>icons/commands/edit.redo.svg</file>
         <file>icons/commands/edit.rotate.svg</file>
+        <file>icons/commands/edit.selectAll.svg</file>
         <file>icons/commands/edit.undo.svg</file>
         <file>icons/commands/erc.run.svg</file>
         <file>icons/commands/file.close.svg</file>
@@ -42,9 +44,16 @@
         <file>icons/commands/library.update.svg</file>
         <file>icons/commands/project.setProperties.svg</file>
         <file>icons/commands/project.setSettings.svg</file>
+        <file>icons/commands/scope.add.svg</file>
+        <file>icons/commands/scope.clear.svg</file>
+        <file>icons/commands/phasor.export.svg</file>
+        <file>icons/commands/scope.export.svg</file>
         <file>icons/commands/sheet.add.svg</file>
         <file>icons/commands/sim.pause.svg</file>
+        <file>icons/commands/sim.pauseWhen.svg</file>
+        <file>icons/commands/sim.restore.svg</file>
         <file>icons/commands/sim.saveRecording.svg</file>
+        <file>icons/commands/sim.snapshot.svg</file>
         <file>icons/commands/sim.speed.svg</file>
         <file>icons/commands/sim.start.svg</file>
         <file>icons/commands/sim.step.svg</file>
@@ -77,6 +86,8 @@
         <file>icons/commands/view.lastPage.svg</file>
         <file>icons/commands/view.panel.project.svg</file>
         <file>icons/commands/view.panel.properties.svg</file>
+        <file>icons/commands/view.panel.phasor.svg</file>
+        <file>icons/commands/view.panel.scope.svg</file>
         <file>icons/commands/view.toggleFlow.svg</file>
         <file>icons/commands/view.theme.dark.svg</file>
         <file>icons/commands/view.theme.light.svg</file>

@@ -164,6 +164,30 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool setContactCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count,
 											   const std::vector<Project>& libraries);
 
+	// Setting-range variants (I-040; 02 section 7d): a family as for contacts (a base part and the parts whose variantOf
+	// names it, same behaviour, same pins), whose members differ in the range (min..max) of the current setting Ir
+	// (Keys::kCurrentSetting), e.g. the motor protection switch in the ranges of a real series. A member is known by its
+	// maximum; one member per maximum: the project's definition first, then each library in order.
+	struct SettingRangeVariant
+	{
+		double minimum = 0;
+		double maximum = 0;
+		const Definition* definition = nullptr;
+		const Project* source = nullptr;		// the project or the library it is listed from
+	};
+	// The setting-range family of `part`, by maximum ascending; empty for a Contact part (contactVariants), for a part
+	// without a current setting bounded on both sides and for a part alone in its family.
+	CIRCUIT_SIMULATOR_API std::vector<SettingRangeVariant> settingRangeVariants(const Project& project, const std::vector<Project>& libraries,
+																				const Definition& part);
+	// edit.setSettingRange: each instance places the member of its family whose range ends at `maximum` (from the
+	// project, else embedded from the library that offers it). The instance keeps its id, place, device, values,
+	// bindings, texts and wires (the members share their pins); a literal current setting outside the new range is
+	// limited to it. An instance that already has that member is left alone. Refused:
+	//   edit.noElements: an empty list;
+	//   edit.noSettingRange (English part name, maximum): the family has no member with that maximum.
+	CIRCUIT_SIMULATOR_API bool setSettingRange(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, double maximum,
+											   const std::vector<Project>& libraries);
+
 	// Whether `value` fits the type of `parameter` as setParameter checks it: a formula only on a number or integer
 	// parameter; a literal of the default's literal type (a number for a formula default); an integer a whole number.
 	CIRCUIT_SIMULATOR_API bool parameterValueFits(const ParameterDecl& parameter, const ParameterValue& value);
@@ -187,6 +211,16 @@ namespace CircuitSimulator
 	// The same for several instances (B4). Refused for an empty list (edit.noElements) or when one of them refuses.
 	CIRCUIT_SIMULATOR_API bool setActionBinding(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
 												const std::optional<ActionBinding>& binding);
+
+	// The starting value of an editable analog action of the instance's definition (Instance::analogValues, C3; T-193):
+	// the simulation starts the action at it. nullopt removes it (the action starts at its minimum). Refused like
+	// setActionBinding for an unknown or not editable action (edit.unknownKey, edit.notEditable), for an on/off action
+	// (edit.notAnalogAction, the key) and for a value outside the action's range (analogRange) or not finite
+	// (edit.analogOutOfRange: key, value, minimum, maximum). A value between steps is kept as given.
+	CIRCUIT_SIMULATOR_API bool setAnalogValue(Transaction& transaction, const QUuid& block, Id instance, const QString& key, std::optional<double> value);
+	// The same for several instances (B4). Refused for an empty list (edit.noElements) or when one of them refuses.
+	CIRCUIT_SIMULATOR_API bool setAnalogValue(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const QString& key,
+											  std::optional<double> value);
 
 	// Overrides a pin's terminal designation; empty removes the override. Refused when the designation collides with
 	// one the device shows (D-031) (edit.terminalCollision, the designation and the device tag, empty if unbound).

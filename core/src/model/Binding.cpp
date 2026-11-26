@@ -69,4 +69,45 @@ namespace CircuitSimulator
 	{
 		return instance.device() == 0 && bindRole(project, instance) == BindRole::Follower;
 	}
+
+	ContactDelay driverDelay(const Project& project, const Instance& instance)
+	{
+		const Definition* definition = project.definition(instance.definition);
+		if (!definition || !isDriver(*definition) || definition->behaviour != Keys::kCoil)
+			return ContactDelay::None;
+		const ParameterValue* timing = nullptr;
+		if (const auto own = instance.parameters.find(Keys::kTiming); own != instance.parameters.end())
+			timing = &own->second;
+		else if (const ParameterDecl* decl = definition->parameter(Keys::kTiming))
+			timing = &decl->defaultValue;
+		const QString* text = timing ? std::get_if<QString>(timing) : nullptr;
+		if (text && *text == Keys::kOnDelay)
+			return ContactDelay::OnDelay;
+		if (text && *text == Keys::kOffDelay)
+			return ContactDelay::OffDelay;
+		return ContactDelay::None;
+	}
+
+	std::map<Id, ContactDelay> deviceDelays(const Project& project, const Definition& block)
+	{
+		std::map<Id, ContactDelay> delays;
+		for (const Sheet& sheet : block.sheets())
+			for (const Instance& instance : sheet.instances())
+				if (instance.device() != 0 && delays.count(instance.device()) == 0)
+					if (const ContactDelay delay = driverDelay(project, instance); delay != ContactDelay::None)
+						delays.emplace(instance.device(), delay);
+		return delays;
+	}
+
+	ContactDelay contactDelay(const Project& project, const Definition& block, const Instance& instance)
+	{
+		if (instance.device() == 0 || bindRole(project, instance) != BindRole::Follower)
+			return ContactDelay::None;
+		for (const Sheet& sheet : block.sheets())
+			for (const Instance& candidate : sheet.instances())
+				if (candidate.device() == instance.device())
+					if (const ContactDelay delay = driverDelay(project, candidate); delay != ContactDelay::None)
+						return delay;
+		return ContactDelay::None;
+	}
 }

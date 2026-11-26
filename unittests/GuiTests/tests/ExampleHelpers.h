@@ -55,10 +55,22 @@ namespace ExampleTestHelpers
 		return !window.session().context().project.root.isNull();
 	}
 
-	// A built-in example by its resource name ("latch", "stardelta", "stardelta-doc", "nested"). GuiTests/main.cpp
-	// points the data folder at an empty temporary folder, so the menu lists the built-in examples.
+	// A built-in example by its resource name ("latch", "stardelta", "stardelta-doc", "nested", "protection",
+	// "measurement", "timing"). GuiTests/main.cpp points the data folder at an empty temporary folder, so the menu
+	// lists the built-in examples.
 	inline bool openExample(MainWindow& window, const QString& name)
 	{
 		return openExamplePath(window, QStringLiteral(":/examples/%1.csim").arg(name));
+	}
+
+	// Switches on the motor protection switch Q0 of the star-delta example (T-195) in a running simulation, as a click
+	// does (a rising switchManual); protective devices start switched off, and Q0's aux contact feeds the control circuit.
+	inline bool switchOnQ0(ProjectSession& session)
+	{
+		bool ok = session.run(QStringLiteral("sim.input"), { { "target", "Q0.switchManual" }, { "value", true } }).ok;
+		ok = session.run(QStringLiteral("sim.advance"), { { "seconds", 0.01 } }).ok && ok;
+		ok = session.run(QStringLiteral("sim.input"), { { "target", "Q0.switchManual" }, { "value", false } }).ok && ok;
+		ok = session.run(QStringLiteral("sim.advance"), { { "seconds", 0.01 } }).ok && ok;
+		return ok && session.run(QStringLiteral("query.signal"), { { "signal", "Q0.closed" } }).data.toBool();
 	}
 }

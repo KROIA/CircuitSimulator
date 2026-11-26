@@ -145,7 +145,7 @@ private:
 			return;
 		const ReportLayout& bom = *pages.front().report;
 		TEST_COMPARE(bom.pageCount(), 1);
-		TEST_COMPARE(int(bom.rows.size()), 7);	// as query.bom (article grouping, no articles: by part)
+		TEST_COMPARE(int(bom.rows.size()), 8);	// as query.bom (article grouping, no articles: by part)
 		TEST_ASSERT(bom.rightAligned.size() == 6 && bom.rightAligned[0] && !bom.rightAligned[1]);	// Quantity is a number
 
 		const QString svg = svgOf(project, pages, 0);

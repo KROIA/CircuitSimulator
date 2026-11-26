@@ -15,6 +15,8 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "ui/PhasorPanel.h"
+#include "ui/ScopePanel.h"
 // The helpers of the other suites (tests.h includes this file last): ExampleHelpers, M3/M4 helpers, latch slice,
 // label drag, devices UI, output UI, settings, symbol editor (pages), library (update) UI, component browser.
 #include <QApplication>
@@ -24,6 +26,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDockWidget>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QHelpEvent>
 #include <QImage>
@@ -34,6 +37,8 @@
 #include <QPointer>
 #include <QRegularExpression>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QTemporaryDir>
@@ -41,6 +46,7 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QTreeWidget>
+#include <cmath>
 #include <functional>
 #include <memory>
 
@@ -532,6 +538,12 @@ public:
 		ADD_TEST(TST_docScreenshots::simulationFlow);
 		ADD_TEST(TST_docScreenshots::simulationProbe);
 		ADD_TEST(TST_docScreenshots::starDelta);
+		ADD_TEST(TST_docScreenshots::simulationScope);
+		ADD_TEST(TST_docScreenshots::starDeltaProtection);
+		ADD_TEST(TST_docScreenshots::simulationTunable);
+		ADD_TEST(TST_docScreenshots::phasors);
+		ADD_TEST(TST_docScreenshots::protectionTrip);
+		ADD_TEST(TST_docScreenshots::acMeasurement);
 		ADD_TEST(TST_docScreenshots::docSheetFrame);
 		ADD_TEST(TST_docScreenshots::docContactMirror);
 		ADD_TEST(TST_docScreenshots::docSheetProperties);
@@ -554,6 +566,7 @@ public:
 		ADD_TEST(TST_docScreenshots::partsLinkedContacts);
 		ADD_TEST(TST_docScreenshots::partsLampColours);
 		ADD_TEST(TST_docScreenshots::partsNewParts);
+		ADD_TEST(TST_docScreenshots::partsProtection);
 	}
 
 private:
@@ -645,7 +658,7 @@ private:
 	{
 		DOC_SHOT_START;
 		const InstalledExamples installed;
-		TEST_COMPARE(installed.count(), 4);
+		TEST_COMPARE(installed.count(), 7);
 		MainWindow window;
 		TEST_ASSERT(showWindow(window));
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
@@ -654,7 +667,7 @@ private:
 		TEST_ASSERT(ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.file")));
 		QToolButton* button = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.file.openExample"));
 		QMenu* menu = ExampleTestHelpers::filledExampleMenu(window);
-		TEST_ASSERT(button && menu && menu->actions().size() == 4);
+		TEST_ASSERT(button && menu && menu->actions().size() == 7);
 		if (!button || !menu)
 			return;
 		QStringList names;
@@ -818,6 +831,7 @@ private:
 		fitView(view);
 		TEST_ASSERT(startSimulation(window));
 		view.setFlowVisible(true);
+		TEST_ASSERT(ExampleTestHelpers::switchOnQ0(window.session()));
 		TEST_ASSERT(tap(window, view, anyTagged(window, QStringLiteral("S1"))));
 		TEST_ASSERT(advance(window, 1.3));
 		TEST_ASSERT(flag(window, QStringLiteral("K2.on")));
@@ -828,6 +842,296 @@ private:
 		fitView(view);
 		TEST_ASSERT(saveWindow(window, QStringLiteral("stardelta-delta")));
 		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// simulation-scope.png (T-173): the star-delta example after S1 and the change to delta, the Scope panel below the
+	// sheet with K1, K2, K3, T1 and M1.mode, cursor 1 on K1 pulling in and cursor 2 on K3 (Δt about 3 s).
+	TEST_FUNCTION(simulationScope)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("stardelta")));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView& view = window.sheetView();
+		TEST_ASSERT(startSimulation(window));
+		for (const char* signal : { "K1.output", "K2.output", "K3.output", "T1.output", "M1.mode" })
+			TEST_ASSERT(window.session().run(QStringLiteral("scope.add"), { { "signal", QString::fromLatin1(signal) } }).ok);
+		QDockWidget* scopeDock = dock(window, QStringLiteral("scope"));
+		TEST_ASSERT(scopeDock && scopeDock->isVisible());
+		if (scopeDock)
+			window.resizeDocks({ scopeDock }, { 260 }, Qt::Vertical);
+		settle();
+		fitView(view);
+		TEST_ASSERT(ExampleTestHelpers::switchOnQ0(window.session()));
+		TEST_ASSERT(tap(window, view, anyTagged(window, QStringLiteral("S1"))));
+		TEST_ASSERT(advance(window, 4.0));
+		ScopePanel& scope = window.scopePanel();
+		scope.setTimeWindow(5.0);
+		const std::shared_ptr<const Frame> frame = window.session().context().runner->frame();
+		const Project& project = window.session().context().project;
+		for (int cursor = 0; cursor < 2; ++cursor)
+		{
+			const Trace* trace = frame->trace(signalFromText(project, project.root, cursor == 0 ? QStringLiteral("K1.output") : QStringLiteral("K3.output")).ref);
+			if (trace)
+				for (const TracePoint& point : *trace)
+					if (point.value == LiteralValue(true))
+					{
+						scope.setCursor(cursor, point.time);
+						break;
+					}
+		}
+		TEST_ASSERT(scope.delta().has_value());
+		scope.refresh();
+		settle();
+		fitView(view);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("simulation-scope")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// stardelta-protection-scope.png (T-174): the documentation example's Power sheet after the overload trip of Q0;
+	// the Scope panel below with the eight saved lanes (window All): star, delta and Q0.tripped about 200 s after
+	// M1.load was raised to 1.5.
+	TEST_FUNCTION(starDeltaProtection)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		SheetView* view = M4TestHelpers::showSheet(window, QStringLiteral("Power"));
+		TEST_ASSERT(view != nullptr);
+		if (!view)
+			return;
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.scope"), { { "visible", true } }).ok);
+		QDockWidget* scopeDock = dock(window, QStringLiteral("scope"));
+		TEST_ASSERT(scopeDock && scopeDock->isVisible());
+		if (scopeDock)
+			window.resizeDocks({ scopeDock }, { 330 }, Qt::Vertical);
+		TEST_ASSERT(startSimulation(window));
+		ProjectSession& session = window.session();
+		for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+		{
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok);
+			TEST_ASSERT(advance(window, 0.01));
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true } }).ok);
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false } }).ok);
+		TEST_ASSERT(advance(window, 3.9));
+		TEST_ASSERT(session.run(QStringLiteral("sim.setParameter"), { { "target", "M1" }, { "key", "load" }, { "value", 1.5 } }).ok);
+		TEST_ASSERT(advance(window, 211.0));
+		TEST_ASSERT(session.run(QStringLiteral("query.signal"), { { "signal", "Q0.tripped" } }).data.toBool());
+		window.scopePanel().refresh();
+		settle(10);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("stardelta-protection-scope")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// simulation-tunable.png (T-181): the documentation example running in delta, Power sheet; M1 selected and its
+	// Load raised to 1.5 in the Properties panel while the simulation runs (the spin box is editable, the other
+	// parameters are greyed out).
+	TEST_FUNCTION(simulationTunable)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library", "properties" }));
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		TEST_ASSERT(startSimulation(window));
+		ProjectSession& session = window.session();
+		for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+		{
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok);
+			TEST_ASSERT(advance(window, 0.01));
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true } }).ok);
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false } }).ok);
+		TEST_ASSERT(advance(window, 3.9));
+		const Id motor = anyTagged(window, QStringLiteral("M1"));
+		TEST_ASSERT(motor != 0);
+		session.setSelection({ motor });
+		QDoubleSpinBox* load = DevicesUiTestHelpers::waitFind<QDoubleSpinBox>(QStringLiteral("properties.parameter.load"));
+		TEST_ASSERT(load != nullptr && load->isEnabled());
+		if (load)
+			load->setValue(1.5);
+		TEST_ASSERT(advance(window, 1.0));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		settle(10);
+		TEST_ASSERT(saveWindow(window, QStringLiteral("simulation-tunable")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// phasors.png (T-177): the documentation example's Power sheet (Fit Page) running in delta after F1, Q0 and S1;
+	// M1 selected, the Phasors panel on the right (tabbed with Properties) with M1's winding voltages against N and its
+	// line currents.
+	TEST_FUNCTION(phasors)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.phasor"), { { "visible", true } }).ok);
+		QApplication::processEvents();	// joins the Properties panel's place on its first show
+		QDockWidget* phasorDock = dock(window, QStringLiteral("phasor"));
+		TEST_ASSERT(phasorDock && phasorDock->isVisible());
+		if (phasorDock)
+			window.resizeDocks({ phasorDock }, { 460 }, Qt::Horizontal);
+		TEST_ASSERT(startSimulation(window));
+		ProjectSession& session = window.session();
+		for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+		{
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok);
+			TEST_ASSERT(advance(window, 0.01));
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true } }).ok);
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false } }).ok);
+		TEST_ASSERT(advance(window, 3.9));
+		const Id motor = anyTagged(window, QStringLiteral("M1"));
+		TEST_ASSERT(motor != 0);
+		session.setSelection({ motor });
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
+		settle(10);
+		window.phasorPanel().refresh();
+		TEST_ASSERT(window.phasorPanel().shownCount(Phasor::Kind::Current) > 0);
+		settle();
+		TEST_ASSERT(saveWindow(window, QStringLiteral("phasors")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// protection-trip.png (T-185): the documentation example's Power sheet (zoomed to the feeder) with Pause When > On a protection
+	// trip set; F1, Q0 and S1 on, M1.load raised to 1.5 in delta: the run pauses on the step Q0 trips thermally (status
+	// bar "paused at condition"), the Messages panel below names the release and the current.
+	TEST_FUNCTION(protectionTrip)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
+		TEST_ASSERT(showPanels(window, { "messages" }));
+		SheetView* power = M4TestHelpers::showSheet(window, QStringLiteral("Power"));
+		TEST_ASSERT(power != nullptr);
+		ProjectSession& session = window.session();
+		TEST_ASSERT(session.run(QStringLiteral("sim.pauseWhen"), { { "protectionTrip", true } }).ok);
+		TEST_ASSERT(startSimulation(window));
+		for (const char* target : { "F1.switchManual", "Q0.switchManual" })
+		{
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", true } }).ok);
+			TEST_ASSERT(advance(window, 0.01));
+			TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false } }).ok);
+		}
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", true } }).ok);
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(session.run(QStringLiteral("sim.input"), { { "target", "S1.switchManual" }, { "value", false } }).ok);
+		TEST_ASSERT(advance(window, 3.9));
+		TEST_ASSERT(session.run(QStringLiteral("sim.setParameter"), { { "target", "M1" }, { "key", "load" }, { "value", 1.5 } }).ok);
+		// One advance: the condition stops it on the step of the trip (a second advance would run on past it).
+		const CommandResult advanced = session.run(QStringLiteral("sim.advance"), { { "seconds", 300.0 } });
+		TEST_ASSERT_M(advanced.ok && advanced.data.toDouble() < 250.0, std::to_string(advanced.data.toDouble()));
+		settle(10);
+		TEST_ASSERT(session.run(QStringLiteral("query.signal"), { { "signal", "Q0.tripped" } }).data.toBool());
+		TEST_ASSERT(session.run(QStringLiteral("query.pauseWhen")).data.toMap().contains(QStringLiteral("hit")));
+		// Zoomed to the tripped Q0 and the main contactor Q1 below it, with the mains above (T-187): Q0's trip indicator
+		// and setting are readable. The motor sits three rows lower; a view down to it (or the whole feeder, or the page)
+		// draws them too small, the Messages panel names it.
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(root != nullptr);
+		if (!root || !power)
+			return;
+		const Id sheet = power->sheet();
+		std::vector<Id> feeder;
+		for (const QString tag : { QStringLiteral("Q0"), QStringLiteral("Q1") })
+		{
+			const Id driver = tagged(window, tag, true, sheet);
+			if (const Id id = driver ? driver : tagged(window, tag, false, sheet))
+				feeder.push_back(id);
+		}
+		TEST_COMPARE(feeder.size(), std::size_t(2));
+		showArea(*power, boundsOf(window, *root, feeder).adjusted(-8, -5, 12, 3));
+		tidyWindow(window);
+		if (QWidget* frame = window.findChild<QWidget*>(QStringLiteral("focusFrame")))
+			frame->hide();	// the sheet pane's focus frame stays on here after the jump to the Power sheet
+		TEST_ASSERT(saveWidget(&window, QStringLiteral("protection-trip")));
+		session.run(QStringLiteral("sim.stop"));
+		session.run(QStringLiteral("sim.clearPauseWhen"));
+	}
+
+	// ac-measurement.png (T-185): a new project on mains 1~ 230 V: R1 (100 ohm) and the inductor R2 (0.1 H, 1 ohm; tag
+	// letter R after IEC 81346-2) in series behind the ammeter P1 and the current path of the wattmeter P2; the
+	// voltmeter P3 across R1, the multimeter P4 (V AC) across R2. Simulating, the symbols read 2.17 A, 478 W, 217 V and 68.3 V; R2 selected, the Properties panel shows
+	// its Power group (scrolled down to cos phi).
+	TEST_FUNCTION(acMeasurement)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "properties" }));
+		ProjectSession& session = window.session();
+		// X1 (20,24): L (22,22), N (22,24); P1 (28,24): + (28,22), - (28,26); P2 (28,32): I+ (28,30), I- (28,34),
+		// U+ (26,31), U- (26,33); R1 (28,40): (28,38), (28,42); R2 (28,46): (28,44), (28,48); P3 (34,40): + (34,38),
+		// - (34,42); P4 (40,46): V/Ohm (40,44), COM (40,48).
+		const std::vector<Id> parts{
+			M4TestHelpers::place(session, QStringLiteral("Mains 1/N/PE 230 V"), 20, 24),
+			M4TestHelpers::place(session, QStringLiteral("Ammeter"), 28, 24),
+			M4TestHelpers::place(session, QStringLiteral("Wattmeter 1~"), 28, 32),
+			M4TestHelpers::place(session, QStringLiteral("Resistor"), 28, 40),
+			M4TestHelpers::place(session, QStringLiteral("Inductor"), 28, 46),
+			M4TestHelpers::place(session, QStringLiteral("Voltmeter"), 34, 40),
+			M4TestHelpers::place(session, QStringLiteral("Multimeter"), 40, 46),
+		};
+		for (const Id id : parts)
+			TEST_ASSERT(id != 0);
+		const Definition* root = rootBlock(window);
+		if (!root || std::find(parts.begin(), parts.end(), Id(0)) != parts.end())
+			return;
+		const std::vector<std::vector<QPoint>> wires{
+			{ QPoint(22, 22), QPoint(28, 22) },
+			{ QPoint(28, 26), QPoint(28, 30) },
+			{ QPoint(26, 31), QPoint(26, 26), QPoint(28, 26) },
+			{ QPoint(28, 34), QPoint(28, 38) },
+			{ QPoint(26, 33), QPoint(26, 48), QPoint(28, 48) },
+			{ QPoint(28, 38), QPoint(34, 38) },
+			{ QPoint(28, 42), QPoint(28, 44) },
+			{ QPoint(28, 42), QPoint(34, 42) },
+			{ QPoint(28, 44), QPoint(40, 44) },
+			{ QPoint(28, 48), QPoint(40, 48) },
+			{ QPoint(28, 48), QPoint(28, 50), QPoint(24, 50), QPoint(24, 24), QPoint(22, 24) },
+		};
+		for (const std::vector<QPoint>& points : wires)
+			TEST_ASSERT(M4TestHelpers::addWire(session, points));
+		TEST_ASSERT(session.run(QStringLiteral("edit.setParameter"), { { "instance", qulonglong(parts[6]) }, { "key", "mode" }, { "value", 1.0 } }).ok);
+		session.setSelection({});
+		// Tight around the parts (T-187): the larger zoom makes the wattmeter's close pin names (U+ I+, U- I-) easier to read.
+		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-2, -1, 5, 2));
+		TEST_ASSERT(startSimulation(window));
+		TEST_ASSERT(advance(window, 0.5));
+		const double expected = 230.0 / std::hypot(101.0, 2 * std::acos(-1.0) * 50 * 0.1);	// 2.174 A
+		const double current = session.run(QStringLiteral("query.signal"), { { "signal", "P1.value" } }).data.toDouble();
+		TEST_ASSERT_M(std::abs(current - expected) < 1e-3, std::to_string(current));
+		const double power = session.run(QStringLiteral("query.signal"), { { "signal", "P2.value" } }).data.toDouble();
+		TEST_ASSERT_M(std::abs(power - expected * expected * 101.0) < 0.1, std::to_string(power));	// 477.6 W
+		session.setSelection({ parts[4] });
+		TEST_ASSERT(advance(window, 0.1));
+		settle(10);
+		// The Power group (P, Q, S, cos phi) is at the end of the panel: scrolled down so its last row shows (T-187).
+		QScrollArea* scroll = window.propertiesPanel().findChild<QScrollArea*>();
+		TEST_ASSERT(scroll != nullptr);
+		if (scroll)
+			scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+		settle();
+		TEST_ASSERT(saveWindow(window, QStringLiteral("ac-measurement")));
+		session.run(QStringLiteral("sim.stop"));
 	}
 
 	// doc-sheet-frame.png: the documentation example's Power sheet, Fit Page.
@@ -1505,6 +1809,38 @@ private:
 		session.setSelection({});
 		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-3, -3, 3, 3));
 		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-new-parts")));
+	}
+
+	// parts-protection.png: a new project with the protective devices side by side: MCB 1-pole, 1+N and 3-pole and the
+	// motor protection switch 3-pole (T-165); below them the fuse 1-pole, the fuse switch-disconnector 3-pole, the RCDs
+	// 1+N and 3+N and the thermal overload relay (T-171).
+	TEST_FUNCTION(partsProtection)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		ProjectSession& session = window.session();
+		std::vector<Id> parts{
+			M4TestHelpers::place(session, QStringLiteral("MCB 1-pole"), 26, 24),
+			M4TestHelpers::place(session, QStringLiteral("MCB 1+N"), 35, 24),
+			M4TestHelpers::place(session, QStringLiteral("MCB 3-pole"), 46, 24),
+			M4TestHelpers::place(session, QStringLiteral("Motor protection switch 3-pole"), 59, 24),
+			M4TestHelpers::place(session, QStringLiteral("Fuse gG 1-pole"), 26, 34),
+			M4TestHelpers::place(session, QStringLiteral("Fuse switch-disconnector 3-pole"), 33, 34),
+			M4TestHelpers::place(session, QStringLiteral("RCD 2-pole (1+N)"), 47, 34),
+			M4TestHelpers::place(session, QStringLiteral("RCD 4-pole (3+N)"), 61, 34),
+			M4TestHelpers::place(session, QStringLiteral("Thermal overload relay"), 28, 44),
+		};
+		for (const Id id : parts)
+			TEST_ASSERT(id != 0);
+		const Definition* root = rootBlock(window);
+		if (!root || std::find(parts.begin(), parts.end(), Id(0)) != parts.end())
+			return;
+		session.setSelection({});
+		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-3, -3, 3, 3));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-protection")));
 	}
 #undef DOC_SHOT_START
 };

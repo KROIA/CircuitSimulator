@@ -20,8 +20,12 @@ namespace CircuitSimulator
 		inline const QString kMotor3 = QStringLiteral("Motor3");
 		inline const QString kSelector = QStringLiteral("Selector");	// selector switch 0-I-II (T-164): pole k closed in position k
 		inline const QString kTerminal = QStringLiteral("Terminal");	// terminal, socket outlet (T-164): pins are connection points
+		inline const QString kProtection = QStringLiteral("Protection");	// MCB, motor protection switch (T-165), fuse, RCD, overload relay (T-171)
 		inline const QString kPort = QStringLiteral("Port");	// block port (01 rule 5): its instances are the block's pins
 		inline const QString kFanOut = QStringLiteral("FanOut");	// generated per bus type (T-079): bus pin and member pins
+		inline const QString kPassive = QStringLiteral("Passive");	// resistor, inductor, capacitor, potentiometer, rheostat (T-175)
+		inline const QString kInstrument = QStringLiteral("Instrument");	// voltmeter, ammeter, wattmeter, multimeter (T-178)
+		inline const QString kPowerSupply = QStringLiteral("PowerSupply");	// behavioural power supply, AC in, DC out (T-179)
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -30,6 +34,7 @@ namespace CircuitSimulator
 		inline const QString kAc1 = QStringLiteral("ac1");
 		inline const QString kAc3 = QStringLiteral("ac3");
 		inline const QString kVoltage = QStringLiteral("voltage");
+		inline const QString kFrequency = QStringLiteral("frequency");	// Source kAc1, kAc3: Hz (T-175)
 		inline const QString kShortCircuitLimit = QStringLiteral("shortCircuitLimit");
 		inline const QString kTripDelay = QStringLiteral("tripDelay");	// s an over-current lasts before the source trips
 		inline const QString kPrimaryVoltage = QStringLiteral("primaryVoltage");
@@ -46,7 +51,49 @@ namespace CircuitSimulator
 		inline const QString kDropOutThreshold = QStringLiteral("dropOutThreshold");
 		inline const QString kPullInDelay = QStringLiteral("pullInDelay");
 		inline const QString kDropOutDelay = QStringLiteral("dropOutDelay");
-		inline const QString kWindingResistance = QStringLiteral("windingResistance");
+		inline const QString kWindingResistance = QStringLiteral("windingResistance");	// Motor3 without rated data (before T-165)
+		// Motor3 rated data (T-165, D-060 Q2): delta voltage and line current, star voltage, power (W), cos phi, load share.
+		inline const QString kStarVoltage = QStringLiteral("starVoltage");
+		inline const QString kRatedCurrent = QStringLiteral("ratedCurrent");	// also Protection kMcb: In
+		inline const QString kRatedPower = QStringLiteral("ratedPower");
+		inline const QString kCosPhi = QStringLiteral("cosPhi");
+		inline const QString kLoadFactor = QStringLiteral("load");	// also the PowerSupply signal: output current / rated current, 0..1
+		// Protection (T-165): kind kMcb or kMps; the trip model's constants (D-060 Q1).
+		inline const QString kMcb = QStringLiteral("mcb");
+		inline const QString kMps = QStringLiteral("mps");
+		inline const QString kCurrentSetting = QStringLiteral("currentSetting");	// kMps: Ir
+		inline const QString kCurve = QStringLiteral("curve");	// kMcb: kCurveB, kCurveC
+		inline const QString kCurveB = QStringLiteral("B");
+		inline const QString kCurveC = QStringLiteral("C");
+		inline const QString kTimeConstant = QStringLiteral("timeConstant");	// kMcb: s of the thermal release
+		inline const QString kTripClass = QStringLiteral("tripClass");	// kMps: time constant 24 s x class
+		inline const QString kTripRatio = QStringLiteral("tripRatio");	// thermal trip at this multiple of the setting
+		inline const QString kMagneticTrip = QStringLiteral("magneticTrip");	// kMps: magnetic trip at this multiple of Ir
+		// Protection (T-171, D-060 Q1/Q3): kinds kFuse (gG fuse link), kRcd (residual current device), kOverload (thermal
+		// overload relay); the RCD trips at kResidualCurrent (A) held for kTripDelay.
+		inline const QString kFuse = QStringLiteral("fuse");
+		inline const QString kRcd = QStringLiteral("rcd");
+		inline const QString kOverload = QStringLiteral("overload");
+		inline const QString kResidualCurrent = QStringLiteral("residualCurrent");	// kRcd: rated residual current I delta n (A)
+		// Passive (T-175): kind kResistor, kInductor, kCapacitor or kPotentiometer (a potentiometer with two pins is a
+		// rheostat); resistance (ohm; an inductor's series resistance), inductance (H), capacitance (F).
+		inline const QString kResistor = QStringLiteral("resistor");
+		inline const QString kInductor = QStringLiteral("inductor");
+		inline const QString kCapacitor = QStringLiteral("capacitor");
+		inline const QString kPotentiometer = QStringLiteral("potentiometer");
+		inline const QString kResistance = QStringLiteral("resistance");
+		inline const QString kInductance = QStringLiteral("inductance");
+		inline const QString kCapacitance = QStringLiteral("capacitance");
+		// Instrument (T-178): kind kVoltmeter, kAmmeter, kWattmeter or kMultimeter; a multimeter's kMode is a number
+		// (0 V DC, 1 V AC, 2 A, 3 ohm, 4 continuity), tunable.
+		inline const QString kVoltmeter = QStringLiteral("voltmeter");
+		inline const QString kAmmeter = QStringLiteral("ammeter");
+		inline const QString kWattmeter = QStringLiteral("wattmeter");
+		inline const QString kMultimeter = QStringLiteral("multimeter");
+		// PowerSupply (T-179, D-060 Q10): rated input voltage (V; on from kPullInThreshold of it, off below
+		// kDropOutThreshold), output kRatedVoltage and kRatedCurrent, efficiency (0..1).
+		inline const QString kInputVoltage = QStringLiteral("inputVoltage");
+		inline const QString kEfficiency = QStringLiteral("efficiency");
 		// Port: the pin's name, direction (kIn, kOut, kBidir), domain (kElectrical, ...) and bus type (empty = none).
 		inline const QString kName = QStringLiteral("name");
 		inline const QString kDirection = QStringLiteral("direction");
@@ -60,7 +107,9 @@ namespace CircuitSimulator
 		inline const QString kElectrical = QStringLiteral("electrical");
 
 		// Actions (02 section 4).
-		inline const QString kReset = QStringLiteral("reset");
+		inline const QString kReset = QStringLiteral("reset");	// also Protection kOverload: resets the relay after a trip
+		inline const QString kReplace = QStringLiteral("replace");	// Protection kFuse: new fuse links for the blown ones (T-171)
+		inline const QString kTest = QStringLiteral("test");	// Protection kRcd: the test button (T-171)
 		inline const QString kSwitch = QStringLiteral("switch");
 		inline const QString kSwitchManual = QStringLiteral("switchManual");
 		// Selector (T-164): select0, select1, select2 select that position on a rising edge; switchManual steps on.
@@ -79,7 +128,16 @@ namespace CircuitSimulator
 		inline const QString kMode = QStringLiteral("mode");	// Motor3: kStar, kDelta, or empty when not running
 		inline const QString kStar = QStringLiteral("star");
 		inline const QString kDelta = QStringLiteral("delta");
-		inline const QString kPosition = QStringLiteral("position");	// Selector: 0, 1, 2, ...
+		inline const QString kPosition = QStringLiteral("position");	// Selector: 0, 1, 2, ...; Passive kPotentiometer: the wiper's travel from pin 1 (analog action, T-175)
+		inline const QString kCurrent = QStringLiteral("current");	// Motor3, Protection: largest line or pole current (A, RMS); PowerSupply: output current (A)
+		inline const QString kThermal = QStringLiteral("thermal");	// Protection: heat, 0..1 of the trip level; also a cause
+		inline const QString kCause = QStringLiteral("cause");	// Protection: kThermal, kMagnetic, kResidual, kBlown, or empty
+		inline const QString kMagnetic = QStringLiteral("magnetic");
+		inline const QString kResidual = QStringLiteral("residual");	// Protection: residual current (A, RMS; kRcd); also a cause
+		inline const QString kValue = QStringLiteral("value");	// Instrument: the reading (a number; "OL" over range, "" none)
+		inline const QString kUnit = QStringLiteral("unit");	// Instrument: the reading's unit (V, A, W, ohm sign)
+		inline const QString kContinuity = QStringLiteral("continuity");	// Instrument kMultimeter: below 50 ohm in mode continuity
+		inline const QString kBlown = QStringLiteral("blown");	// Protection: blown fuse links, bit k for pole k + 1 (kFuse); also a cause
 
 		// The one device command for now (02 section 5).
 		inline const QString kActuated = QStringLiteral("actuated");

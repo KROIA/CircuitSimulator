@@ -150,17 +150,27 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(48));	// 30 parts and 18 contact variants (T-162, T-164)
+		TEST_COMPARE(library.definitions().size(), std::size_t(118));	// 50 parts (Motor 1~: T-189), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
 		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
 		const std::map<QString, std::vector<const char*>> categories = {
-			{ "sources", { "grid3", "grid1", "supply", "earth" } },
+			{ "sources", { "grid3", "grid1", "supply", "earth", "psu" } },	// psu: T-179
 			{ "transformers", { "tr1", "tr3" } },
 			{ "manualControls", { "pb_no", "pb_nc", "sw_no", "sw_nc", "sw3", "pb_no_2", "pb_no_3", "pb_no_4", "pb_nc_2", "pb_nc_3", "pb_nc_4",
 								   "sw_no_2", "sw_no_3", "sw_no_4", "sw_nc_2", "sw_nc_3", "sw_nc_4", "ps_no", "ps_nc", "ps_no_2", "ps_no_3",
 								   "ps_no_4", "ps_nc_2", "ps_nc_3", "ps_nc_4", "selector" } },
 			{ "contactorsTimers", { "coil", "no", "nc", "main3", "ton", "tof" } },
-			{ "loads", { "lamp", "motor", "motor3", "motor3yd", "horn" } },
+			{ "loads", { "lamp", "motor", "motor1", "motor3", "motor3yd", "horn" } },	// motor1: T-189
 			{ "terminals", { "terminal", "socket" } },
+			{ "protection", { "mcb1", "mcb1n", "mcb3", "mps3", "fuse1", "fuse3", "rcd2", "rcd4", "olr3", "mps3_0.11_0.16", "mps3_0.14_0.2",
+							  "mps3_0.18_0.25", "mps3_0.22_0.32", "mps3_0.28_0.4", "mps3_0.35_0.5", "mps3_0.45_0.63", "mps3_0.55_0.8", "mps3_0.7_1",
+							  "mps3_0.9_1.25", "mps3_1.1_1.6", "mps3_1.4_2", "mps3_2.2_3.2", "mps3_2.8_4", "mps3_3.5_5", "mps3_4.5_6.3", "mps3_5.5_8",
+							  "mps3_7_10", "mps3_9_12.5", "mps3_11_16", "mps3_14_20", "mps3_17_22", "mps3_20_25",
+							  "olr3_0.11_0.16", "olr3_0.14_0.2", "olr3_0.18_0.25", "olr3_0.22_0.32", "olr3_0.28_0.4", "olr3_0.35_0.5", "olr3_0.45_0.63", "olr3_0.55_0.8",
+							  "olr3_0.7_1", "olr3_0.9_1.25", "olr3_1.4_2", "olr3_1.8_2.5", "olr3_2.2_3.2", "olr3_2.8_4", "olr3_3.5_5", "olr3_4.5_6.3",
+							  "olr3_5.5_8", "olr3_7_10", "olr3_9_12.5", "olr3_11_16", "olr3_14_20", "olr3_17_22", "olr3_20_25", "olr3_23_28",
+							  "olr3_27_32", "olr3_30_36", "olr3_34_40" } },	// I-040, I-049: setting-range variants
+			{ "passive", { "resistor", "inductor", "capacitor", "potentiometer", "rheostat" } },
+			{ "measuring", { "voltmeter", "ammeter", "wattmeter", "multimeter" } },	// T-178
 			{ "blocks", { "port_in", "port_out", "port_bidir" } },
 		};
 		std::string problems;
@@ -199,7 +209,7 @@ private:
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
 			}
 		}
-		TEST_COMPARE(parts, std::size_t(48));
+		TEST_COMPARE(parts, std::size_t(118));
 		// The category names of T-161 (D-058).
 		TEST_COMPARE(localized(library.definition(stableId("pb_no"))->categoryName, "en"), QString("Switches and pushbuttons"));
 		TEST_COMPARE(localized(library.definition(stableId("coil"))->categoryName, "de"), QString("Schütze und Relais"));
@@ -260,7 +270,8 @@ private:
 		TEST_ASSERT(!missing.ok && !missing.diagnostics.empty() && missing.diagnostics.front().code == "file.readFailed");
 	}
 
-	// The examples embed copies of library parts (they were synced with file.updateDefinitions): each copy equals the library's.
+	// The examples embed copies of library parts (they were synced with file.updateDefinitions, last in T-187): each copy
+	// equals the library's; a part the library has at a newer revision later is one file.updateDefinitions replaces.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
@@ -268,26 +279,38 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
+		const Project embedded = asInExamples(library);
 		CommandRegistry registry;
 		addStandardCommands(registry);
 		for (const QString& path : { kLatchPath, kStarDeltaPath })
 		{
 			const Project example = loadOrEmpty(path);
 			std::size_t parts = 0;
+			QStringList newer;
 			for (const auto& [id, definition] : example.definitions())
 			{
 				if (definition.kind() != Definition::Kind::Part)
 					continue;
 				++parts;
-				const Definition* original = library.definition(id);
+				const Definition* original = embedded.definition(id);
 				TEST_ASSERT_M(original && *original == definition, path.toStdString() + ": part " + id.toString().toStdString());
+				if (library.definition(id) && library.definition(id)->revision > definition.revision)
+					newer << id.toString(QUuid::WithoutBraces);
 			}
+			// None since the re-sync of T-187 (it brought the latch's supply, motor DC, coil, pushbuttons and timer and the
+			// star-delta's supply, mains, motor3yd, coil, pushbuttons, main contacts and timer to the library's revisions).
+			TEST_COMPARE(newer.size(), qsizetype(0));
 			TEST_ASSERT(parts > 0);
 
 			CommandContext context;
 			TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", path } }).ok);
 			const CommandResult update = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", kLibraryPath } });
-			TEST_ASSERT_M(update.ok && update.data.toStringList().isEmpty(), path.toStdString() + " not synced: " + update.data.toStringList().join(' ').toStdString());
+			QStringList replaced = update.data.toStringList();
+			for (QString& id : replaced)
+				id = QUuid::fromString(id).toString(QUuid::WithoutBraces);
+			replaced.sort();
+			newer.sort();
+			TEST_ASSERT_M(update.ok && replaced == newer, path.toStdString() + " not synced: " + replaced.join(' ').toStdString());
 		}
 	}
 };

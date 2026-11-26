@@ -37,6 +37,12 @@ namespace CircuitSimulator
 	//     sources {kind: mouse|key|device, mode?: hold|toggle, key?}. A key the part declares keeps the fields not
 	//     given; a new one starts from the behaviour's declaration. Refusals: edit.behaviourAction (key, behaviour),
 	//     edit.badDrives (drives).
+	//     Analog actions (T-192; 02 section 4a): a record may also give type (boolean|analog, it must be the behaviour's:
+	//     edit.actionType (key, behaviour, type)), min, max, step (numbers, null clears) and unit (empty clears); a key
+	//     source may give keyDown, the key that lowers the value. Refusals: edit.notAnalogAction (key) for a range, unit
+	//     or keyDown on a boolean action; edit.badAnalogRange (key, min, max) unless min < max (unset: 0 and max(min, 1));
+	//     edit.badAnalogStep (key, step, max - min) unless 0 < step <= max - min; edit.badKeyPair (key, key text) when
+	//     both keys of a pair are the same. The range is checked when the record gives type, min, max or step.
 	//   definition.setInfo {definition, name?, description?, category?, categoryName?, tagLetter?, drives?}
 	//     name, description, categoryName: {language: text}, name with "en"; tagLetter: letters (upper-cased) or empty;
 	//     drives (part only): a signal of the behaviour, an action of the part, or empty (edit.badDrives otherwise).

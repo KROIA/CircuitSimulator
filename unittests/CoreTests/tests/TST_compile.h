@@ -99,7 +99,12 @@ private:
 			std::size_t parts;
 			std::string findings;
 		};
-		for (const Example& example : { Example{ kLatchPath, 11, "" }, Example{ kStarDeltaPath, 17, "erc.danglingWireEnd 24,12,X1:N " } })
+		// The shipped star-delta example adds Q0 and its aux contact (T-195); the T-195 demos have no findings.
+		for (const Example& example : { Example{ kLatchPath, 11, "" }, Example{ kStarDeltaPath, 17, "erc.danglingWireEnd 24,12,X1:N " },
+										Example{ kStarDeltaExamplePath, 19, "erc.danglingWireEnd 24,12,X1:N " },
+										Example{ QStringLiteral(":/examples/protection.csim"), 22, "" },
+										Example{ QStringLiteral(":/examples/measurement.csim"), 17, "" },
+										Example{ QStringLiteral(":/examples/timing.csim"), 13, "" } })
 		{
 			const Project project = loadOrEmpty(example.path);
 			const CompileResult result = compile(project, project.root);
@@ -362,7 +367,8 @@ private:
 			TEST_ASSERT_M(readProject(writeProject(example), reloaded, error), describe(error));
 			TEST_ASSERT(dump(compile(reloaded, reloaded.root)) == first);
 		}
-		TEST_ASSERT(dump(compile(starDelta(library), stableId("example:stardelta"))) == dump(compile(loadOrEmpty(kStarDeltaPath), stableId("example:stardelta"))));
+		TEST_ASSERT(dump(compile(starDelta(asInExamples(library)), stableId("example:stardelta")))
+					== dump(compile(loadOrEmpty(kStarDeltaPath), stableId("example:stardelta"))));
 	}
 };
 

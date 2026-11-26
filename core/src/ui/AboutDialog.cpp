@@ -21,7 +21,7 @@ namespace CircuitSimulator
 
 		QVBoxLayout* layout = new QVBoxLayout(this);
 		QLabel* heading = new QLabel(tr("<h2>Circuit Simulator</h2><p>Version %1</p>")
-										 .arg(QString::fromStdString(LibraryInfo::version.toString())),
+										 .arg(QString::fromStdString(LibraryInfo::versionText())),
 									 this);
 		heading->setObjectName("dialog.about.heading");
 		layout->addWidget(heading);

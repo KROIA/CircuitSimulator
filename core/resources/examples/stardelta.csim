@@ -160,6 +160,13 @@
                         "de": "Kennbuchstabe Q statt K (IEC 81346-2: Schütz). Vorhandene Kennzeichen bleiben.",
                         "en": "Tag letter Q instead of K (IEC 81346-2: contactor). Existing tags stay."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Bemessungsspannung steht unter dem Kennzeichen neben der Spule; das Spulenrechteck bleibt leer (SN EN 60617).",
+                        "en": "The rated voltage is written under the tag beside the coil; the coil outline stays empty (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -348,7 +355,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -393,9 +400,9 @@
                     ],
                     "texts": [
                         {
-                            "at": "0,0",
+                            "anchor": "left",
+                            "at": "1.4,1",
                             "key": "volt",
-                            "size": 0.45,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -458,6 +465,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -502,7 +516,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -589,8 +603,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         }
                     ],
                     "texts": [
@@ -625,6 +639,22 @@
                 "de": "Quellen",
                 "en": "Sources"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Gleichspannungsquelle mit L+ und M (0 V); löst bei Kurzschluss aus.",
                 "en": "DC power supply with L+ and M (0 V); trips on a short circuit."
@@ -682,6 +712,7 @@
                         "en": "Voltage"
                     },
                     "min": 0.1,
+                    "tunable": true,
                     "unit": "V"
                 },
                 {
@@ -727,6 +758,7 @@
                     "y": 2
                 }
             ],
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -771,7 +803,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.5,0.75",
+                            "at": "1.5,1",
                             "key": "volt",
                             "text": "{voltage} V DC"
                         }
@@ -824,6 +856,10 @@
                 {
                     "id": 27,
                     "tag": "G1"
+                },
+                {
+                    "id": 89,
+                    "tag": "Q0"
                 }
             ],
             "id": "5a274a3d-5c4e-5385-afb7-73e4e23b2ffb",
@@ -832,9 +868,10 @@
                 "de": "Stern-Dreieck-Anlauf (Motor 3~)",
                 "en": "Star-delta starter (3~ motor)"
             },
-            "nextId": 87,
+            "nextId": 105,
             "parameters": [
             ],
+            "revision": 2,
             "sheets": [
                 {
                     "id": 1,
@@ -867,7 +904,7 @@
                             "terminals": {
                             },
                             "x": 10,
-                            "y": 20
+                            "y": 32
                         },
                         {
                             "actions": {
@@ -882,7 +919,7 @@
                             "terminals": {
                             },
                             "x": 20,
-                            "y": 20
+                            "y": 32
                         },
                         {
                             "actions": {
@@ -897,7 +934,7 @@
                             "terminals": {
                             },
                             "x": 10,
-                            "y": 34
+                            "y": 46
                         },
                         {
                             "actions": {
@@ -912,7 +949,7 @@
                             "terminals": {
                             },
                             "x": 10,
-                            "y": 48
+                            "y": 60
                         },
                         {
                             "actions": {
@@ -1094,6 +1131,36 @@
                             },
                             "x": 28,
                             "y": 35
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "a5c69f51-0a3d-54b4-9ea8-e8b6ff0633bd",
+                            "device": 89,
+                            "id": 88,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 8,
+                            "y": 20
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "0851a98f-c79d-5ff2-881b-035d11a1f750",
+                            "device": 89,
+                            "id": 102,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 28,
+                            "y": 26
                         }
                     ],
                     "name": "Main",
@@ -1132,91 +1199,75 @@
                         },
                         {
                             "id": 36,
-                            "points": "8,22 8,32"
+                            "points": "8,34 8,44"
                         },
                         {
                             "id": 37,
-                            "points": "10,22 10,32"
+                            "points": "10,34 10,44"
                         },
                         {
                             "id": 38,
-                            "points": "12,22 12,32"
-                        },
-                        {
-                            "id": 39,
-                            "points": "18,6 18,18"
-                        },
-                        {
-                            "id": 40,
-                            "points": "20,8 20,18"
-                        },
-                        {
-                            "id": 41,
-                            "points": "22,10 22,18"
+                            "points": "12,34 12,44"
                         },
                         {
                             "id": 42,
-                            "points": "18,22 18,40"
+                            "points": "18,34 18,52"
                         },
                         {
                             "id": 43,
-                            "points": "18,40 12,40"
+                            "points": "18,52 12,52"
                         },
                         {
                             "id": 44,
-                            "points": "12,40 12,36"
+                            "points": "12,52 12,48"
                         },
                         {
                             "id": 45,
-                            "points": "20,22 20,42"
+                            "points": "20,34 20,54"
                         },
                         {
                             "id": 46,
-                            "points": "20,42 8,42"
+                            "points": "20,54 8,54"
                         },
                         {
                             "id": 47,
-                            "points": "8,42 8,36"
+                            "points": "8,54 8,48"
                         },
                         {
                             "id": 48,
-                            "points": "22,22 22,44"
+                            "points": "22,34 22,56"
                         },
                         {
                             "id": 49,
-                            "points": "22,44 10,44"
+                            "points": "22,56 10,56"
                         },
                         {
                             "id": 50,
-                            "points": "10,44 10,36"
+                            "points": "10,56 10,48"
                         },
                         {
                             "id": 51,
-                            "points": "8,46 8,42"
+                            "points": "8,58 8,54"
                         },
                         {
                             "id": 52,
-                            "points": "10,46 10,44"
+                            "points": "10,58 10,56"
                         },
                         {
                             "id": 53,
-                            "points": "12,46 12,40"
+                            "points": "12,58 12,52"
                         },
                         {
                             "id": 54,
-                            "points": "8,50 12,50"
+                            "points": "8,62 12,62"
                         },
                         {
                             "id": 55,
-                            "points": "26,14 26,34"
+                            "points": "26,14 26,46"
                         },
                         {
                             "id": 56,
-                            "points": "26,34 13,34"
-                        },
-                        {
-                            "id": 57,
-                            "points": "28,33 28,20"
+                            "points": "26,46 13,46"
                         },
                         {
                             "id": 58,
@@ -1307,18 +1358,6 @@
                             "points": "34,50 42,50"
                         },
                         {
-                            "id": 80,
-                            "points": "8,6 18,6"
-                        },
-                        {
-                            "id": 81,
-                            "points": "10,8 20,8"
-                        },
-                        {
-                            "id": 82,
-                            "points": "12,10 22,10"
-                        },
-                        {
                             "id": 83,
                             "points": "42,32 50,32"
                         },
@@ -1333,6 +1372,62 @@
                         {
                             "id": 86,
                             "points": "50,50 58,50"
+                        },
+                        {
+                            "id": 90,
+                            "points": "8,22 8,24"
+                        },
+                        {
+                            "id": 91,
+                            "points": "8,24 18,24"
+                        },
+                        {
+                            "id": 92,
+                            "points": "18,24 18,30"
+                        },
+                        {
+                            "id": 93,
+                            "points": "8,24 8,30"
+                        },
+                        {
+                            "id": 94,
+                            "points": "10,22 10,26"
+                        },
+                        {
+                            "id": 95,
+                            "points": "10,26 20,26"
+                        },
+                        {
+                            "id": 96,
+                            "points": "20,26 20,30"
+                        },
+                        {
+                            "id": 97,
+                            "points": "10,26 10,30"
+                        },
+                        {
+                            "id": 98,
+                            "points": "12,22 12,28"
+                        },
+                        {
+                            "id": 99,
+                            "points": "12,28 22,28"
+                        },
+                        {
+                            "id": 100,
+                            "points": "22,28 22,30"
+                        },
+                        {
+                            "id": 101,
+                            "points": "12,28 12,30"
+                        },
+                        {
+                            "id": 103,
+                            "points": "28,33 28,28"
+                        },
+                        {
+                            "id": 104,
+                            "points": "28,24 28,20"
                         }
                     ]
                 }
@@ -1355,11 +1450,39 @@
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Bemessungsdaten (400 V Dreieck, 2,2 A, 1,1 kW, cos φ 0,85) und Belastung statt Wicklungswiderstand; neues Signal current (Leiterstrom).",
+                        "en": "Rated data (400 V delta, 2.2 A, 1.1 kW, cos φ 0.85) and load instead of the winding resistance; new signal current (line current)."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Die Last lässt sich während der Simulation ändern.",
+                        "en": "The load can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "cos φ wird verwendet: der Strom eilt der Spannung um φ nach (sein Betrag bleibt der Bemessungsstrom).",
+                        "en": "cos φ is used: the current lags the voltage by φ (its magnitude stays the rated current)."
+                    }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Die äusseren Anschlussleitungen beginnen gerade an den Klemmen, damit die Anschlussbezeichnungen daneben frei bleiben.",
+                        "en": "The corner leads start straight from the terminals, so the terminal designations beside them stay clear."
+                    }
                 }
             ],
             "description": {
-                "de": "Drehstrommotor mit sechs Klemmen für den Stern-Dreieck-Anlauf.",
-                "en": "Three-phase motor with six terminals for star-delta starting."
+                "de": "Drehstrommotor mit sechs Klemmen für den Stern-Dreieck-Anlauf. Im Stern nimmt er ein Drittel des Stroms im Dreieck auf.",
+                "en": "Three-phase motor with six terminals for star-delta starting. In star it draws a third of the current in delta."
             },
             "drives": "",
             "id": "8ba13d3f-2dc3-567f-9c16-ef1b19343d2e",
@@ -1373,15 +1496,83 @@
                 {
                     "choices": [
                     ],
-                    "default": 320,
-                    "exposure": "readOnly",
-                    "key": "windingResistance",
+                    "default": 400,
+                    "exposure": "editable",
+                    "key": "ratedVoltage",
                     "label": {
-                        "de": "Wicklungswiderstand",
-                        "en": "Winding resistance"
+                        "de": "Bemessungsspannung (Dreieck)",
+                        "en": "Rated voltage (delta)"
+                    },
+                    "min": 1,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 690,
+                    "exposure": "editable",
+                    "key": "starVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung (Stern)",
+                        "en": "Rated voltage (star)"
+                    },
+                    "min": 1,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 2.2,
+                    "exposure": "editable",
+                    "key": "ratedCurrent",
+                    "label": {
+                        "de": "Bemessungsstrom (Dreieck)",
+                        "en": "Rated current (delta)"
+                    },
+                    "min": 0.01,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1100,
+                    "exposure": "editable",
+                    "key": "ratedPower",
+                    "label": {
+                        "de": "Bemessungsleistung",
+                        "en": "Rated power"
                     },
                     "min": 0,
-                    "unit": "Ω"
+                    "unit": "W"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.85,
+                    "exposure": "editable",
+                    "key": "cosPhi",
+                    "label": {
+                        "de": "Leistungsfaktor cos φ",
+                        "en": "Power factor cos φ"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1,
+                    "exposure": "editable",
+                    "key": "load",
+                    "label": {
+                        "de": "Belastung (Anteil der Bemessungslast)",
+                        "en": "Load (share of the rated load)"
+                    },
+                    "max": 1.5,
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -1435,7 +1626,7 @@
                     "y": 0
                 }
             ],
-            "revision": 2,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1446,28 +1637,28 @@
                     },
                     "shapes": [
                         {
-                            "points": "-2,-2 -0.85,-0.85",
-                            "type": "line"
+                            "points": "-2,-2 -2,-1.1 -1.04,-0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "0,-2 0,-1.2",
                             "type": "line"
                         },
                         {
-                            "points": "2,-2 0.85,-0.85",
-                            "type": "line"
+                            "points": "2,-2 2,-1.1 1.04,-0.6",
+                            "type": "polyline"
                         },
                         {
-                            "points": "-2,2 -0.85,0.85",
-                            "type": "line"
+                            "points": "-2,2 -2,1.1 -1.04,0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "0,2 0,1.2",
                             "type": "line"
                         },
                         {
-                            "points": "2,2 0.85,0.85",
-                            "type": "line"
+                            "points": "2,2 2,1.1 1.04,0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "3,0 1.2,0",
@@ -1648,6 +1839,570 @@
                 {
                     "default": [
                         {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand ein- und ausschalten",
+                        "en": "Switch on and off by hand"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Protection",
+            "category": "protection",
+            "categoryName": {
+                "de": "Schutzgeräte",
+                "en": "Protection"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Einstellstrom Ir lässt sich während der Simulation ändern.",
+                        "en": "The current setting Ir can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Einstellbereich 1,8–2,5 A wie in der Baureihe (bisher 1,6–2,5 A); die anderen Einstellbereiche von 0,11–0,16 A bis 20–25 A sind Varianten, die Eigenschaften wählen sie unter Einstellbereich.",
+                        "en": "Setting range 1.8–2.5 A as in the series (was 1.6–2.5 A); the other setting ranges from 0.11–0.16 A to 20–25 A are variants, chosen under Setting range in Properties."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Motorschutzschalter mit einstellbarem Bemessungsstrom Ir (Stromeinstellung). Ein Klick schaltet ihn ein oder aus. Er löst thermisch nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und magnetisch sofort ab 13 × Ir; solange er heiss ist, lässt er sich nicht wieder einschalten. Einstellbereich 1,8–2,5 A; die anderen Bereiche der Baureihe stehen in den Eigenschaften unter Einstellbereich.",
+                "en": "Motor protection switch with an adjustable current setting Ir. A click switches it on or off. It trips thermally to trip class 10 (7.2 × Ir after about 6 s) and magnetically at once from 13 × Ir; while it is hot, it cannot be switched on again. Setting range 1.8–2.5 A; the other ranges of the series are under Setting range in Properties."
+            },
+            "drives": "closed",
+            "id": "a5c69f51-0a3d-54b4-9ea8-e8b6ff0633bd",
+            "kind": "part",
+            "name": {
+                "de": "Motorschutzschalter 3-polig",
+                "en": "Motor protection switch 3-pole"
+            },
+            "nextId": 7,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 4
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "mps",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 2.2,
+                    "exposure": "editable",
+                    "key": "currentSetting",
+                    "label": {
+                        "de": "Stromeinstellung Ir",
+                        "en": "Current setting Ir"
+                    },
+                    "max": 2.5,
+                    "min": 1.8,
+                    "tunable": true,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 10,
+                    "exposure": "readOnly",
+                    "key": "tripClass",
+                    "label": {
+                        "de": "Auslöseklasse",
+                        "en": "Trip class"
+                    },
+                    "min": 1,
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 13,
+                    "exposure": "readOnly",
+                    "key": "magneticTrip",
+                    "label": {
+                        "de": "Magnetische Auslösung (× Ir)",
+                        "en": "Magnetic trip (× Ir)"
+                    },
+                    "min": 1,
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1.13,
+                    "exposure": "readOnly",
+                    "key": "tripRatio",
+                    "label": {
+                        "de": "Thermische Auslöseschwelle (× Ir)",
+                        "en": "Thermal trip threshold (× Ir)"
+                    },
+                    "min": 1,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "3",
+                    "id": 3,
+                    "name": "3",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "4",
+                    "id": 4,
+                    "name": "4",
+                    "x": 2,
+                    "y": 2
+                },
+                {
+                    "designation": "5",
+                    "id": 5,
+                    "name": "5",
+                    "x": 4,
+                    "y": -2
+                },
+                {
+                    "designation": "6",
+                    "id": 6,
+                    "name": "6",
+                    "x": 4,
+                    "y": 2
+                }
+            ],
+            "revision": 4,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 7.7,
+                        "x": -3.1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.2,-0.8 0.2,-0.4",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.2,-0.4 0.2,-0.8",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "2,-2 2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 2,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "1.8,-0.8 2.2,-0.4",
+                            "type": "line"
+                        },
+                        {
+                            "points": "1.8,-0.4 2.2,-0.8",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "2,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "2,0.6 1.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "4,-2 4,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "4,2 4,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "3.8,-0.8 4.2,-0.4",
+                            "type": "line"
+                        },
+                        {
+                            "points": "3.8,-0.4 4.2,-0.8",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "4,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "4,0.6 3.4,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.067164,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 3.672727,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-1,-0.35 -1.2,-0.35 -1.2,0.35 -1.4,0.35",
+                            "type": "polyline"
+                        },
+                        {
+                            "dash": [
+                                0.15,
+                                0.15
+                            ],
+                            "points": "-2.4,-0.7 -2.4,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "dash": [
+                                0.15,
+                                0.15
+                            ],
+                            "points": "-2.4,0 -1.2,0",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-2.9,-1.5 -1.9,-0.7",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "cause",
+                                                "test": "==",
+                                                "value": "magnetic"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "type": "rect"
+                        },
+                        {
+                            "at": "-2.4,-1.1",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "cause",
+                                                "test": "==",
+                                                "value": "magnetic"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "size": 0.45,
+                            "text": "I>",
+                            "type": "text"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-2.9,0.4 -1.9,1.6",
+                            "type": "rect"
+                        },
+                        {
+                            "pivot": "-2.4,1.55",
+                            "rules": [
+                                {
+                                    "base": "1,0",
+                                    "factor": "0,1",
+                                    "kind": "proportional",
+                                    "signal": "thermal",
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-2.85,0.45 -1.95,1.55",
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "warn",
+                                                    "when": {
+                                                        "signal": "thermal",
+                                                        "test": ">",
+                                                        "value": 0
+                                                    }
+                                                }
+                                            ],
+                                            "target": "fill"
+                                        }
+                                    ],
+                                    "stroke": "",
+                                    "type": "rect"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-2.9,0.4 -1.9,1.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "cause",
+                                                "test": "==",
+                                                "value": "thermal"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-2.4,0.4 -2.4,0.75 -2.1,0.75 -2.1,1.25 -2.4,1.25 -2.4,1.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "cause",
+                                                "test": "==",
+                                                "value": "thermal"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "-1.2,-0.35 -1.2,-1.3",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "tripped"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "line"
+                        },
+                        {
+                            "closed": true,
+                            "points": "-1.2,-1.3 -1.7,-1.1 -1.2,-0.9",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "tripped"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                },
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "tripped"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "4.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "4.5,1",
+                            "key": "rating",
+                            "text": "{currentSetting} A"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "Q"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
                             "kind": "device"
                         }
                     ],
@@ -1683,6 +2438,13 @@
                     "text": {
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schützzeichen (Halbkreis) an jedem Festkontakt (SN EN 60617).",
+                        "en": "Contactor mark (semicircle) on each fixed contact (SN EN 60617)."
                     }
                 }
             ],
@@ -1756,7 +2518,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1905,6 +2667,27 @@
                                 }
                             ],
                             "type": "group"
+                        },
+                        {
+                            "center": "-2,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "2,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
                         }
                     ],
                     "texts": [
@@ -1968,6 +2751,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -2012,7 +2802,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2091,8 +2881,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         }
                     ],
                     "texts": [
@@ -2133,6 +2923,20 @@
                     "text": {
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Frequenz als Eigenschaft (50 Hz, oder 60 Hz); Spulen und Kondensatoren rechnen damit. Alle Wechselspannungsquellen einer Schaltung müssen dieselbe Frequenz haben.",
+                        "en": "Frequency as a property (50 Hz, or 60 Hz); inductors and capacitors use it. All AC sources of a circuit must have the same frequency."
                     }
                 }
             ],
@@ -2193,7 +2997,31 @@
                         "en": "Voltage"
                     },
                     "min": 0.1,
+                    "tunable": true,
                     "unit": "V"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 50
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 60
+                        }
+                    ],
+                    "default": 50,
+                    "exposure": "editable",
+                    "key": "frequency",
+                    "label": {
+                        "de": "Frequenz",
+                        "en": "Frequency"
+                    },
+                    "min": 1,
+                    "unit": "Hz"
                 },
                 {
                     "choices": [
@@ -2259,7 +3087,7 @@
                     "y": 4
                 }
             ],
-            "revision": 2,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2474,6 +3302,15 @@
                 "de": "Schütze und Relais",
                 "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Anzugsverzögerte Spule: Seitenkästchen mit Kreuz (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
+                        "en": "Slow-operating coil: side box with a cross (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
+                    }
+                }
+            ],
             "description": {
                 "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",
                 "en": "Timing relay that switches its contacts once it has been energised for the delay."
@@ -2660,6 +3497,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2740,13 +3578,21 @@
                         {
                             "points": "-0.8,-0.5 -0.4,-0.5 -0.4,0.5 -0.8,0.5",
                             "type": "polyline"
+                        },
+                        {
+                            "points": "-0.8,-0.5 -0.4,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.8,0.5 -0.4,-0.5",
+                            "type": "line"
                         }
                     ],
                     "texts": [
                         {
-                            "at": "0.2,0",
+                            "anchor": "left",
+                            "at": "1.4,1.75",
                             "key": "volt",
-                            "size": 0.4,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -2757,7 +3603,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.4,0.75",
+                            "at": "1.4,1",
                             "key": "preset",
                             "text": "{preset} s"
                         }
@@ -2770,5 +3616,5 @@
     "format": "CircuitSimulator",
     "formatVersion": 2,
     "root": "5a274a3d-5c4e-5385-afb7-73e4e23b2ffb",
-    "writtenBy": "0.0.0"
+    "writtenBy": "0.4.0"
 }

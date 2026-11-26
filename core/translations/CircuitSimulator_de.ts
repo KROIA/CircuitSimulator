@@ -744,6 +744,30 @@
         <translation>Beispiel öffnen: zwei verzögerte Lichter aus einem verschachtelten Block mit unterschiedlicher Verzögerung</translation>
     </message>
     <message>
+        <source>Protective devices</source>
+        <translation>Schutzgeräte</translation>
+    </message>
+    <message>
+        <source>Open the example: fuse, circuit breaker, residual current device and overload relay with an overload and a short-circuit trip</source>
+        <translation>Beispiel öffnen: Sicherung, Leitungsschutzschalter, Fehlerstrom-Schutzschalter und Motorschutzrelais mit Überlast- und Kurzschlussauslösung</translation>
+    </message>
+    <message>
+        <source>AC measurement</source>
+        <translation>Wechselstrommessung</translation>
+    </message>
+    <message>
+        <source>Open the example: resistor, inductor, capacitor and motor measured with a multimeter, voltmeter, ammeter and wattmeter</source>
+        <translation>Beispiel öffnen: Widerstand, Spule, Kondensator und Motor, gemessen mit Multimeter, Voltmeter, Amperemeter und Wattmeter</translation>
+    </message>
+    <message>
+        <source>Timer relays</source>
+        <translation>Zeitrelais</translation>
+    </message>
+    <message>
+        <source>Open the example: on-delay and off-delay timer relays with a lamp and a horn</source>
+        <translation>Beispiel öffnen: anzugs- und abfallverzögerte Zeitrelais mit Leuchte und Hupe</translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation>%1 ist auf %2 von %3 geöffnet und kann daher nicht überschrieben werden.</translation>
     </message>
@@ -955,6 +979,14 @@
         <translation>Seiten</translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation>Oszilloskop</translation>
+    </message>
+    <message>
+        <source>Phasors</source>
+        <translation>Zeiger</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 fehlgeschlagen</translation>
     </message>
@@ -969,6 +1001,10 @@
     <message>
         <source>New Block</source>
         <translation>Neuer Block</translation>
+    </message>
+    <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation>Zurück zum Zustand bei %1 s</translation>
     </message>
     <message>
         <source>Ribbon</source>
@@ -1001,6 +1037,10 @@
     <message>
         <source>History</source>
         <translation>Verlauf</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation>Auswahl</translation>
     </message>
     <message>
         <source>Tools</source>
@@ -1073,6 +1113,14 @@
     <message>
         <source>Recording</source>
         <translation>Aufzeichnung</translation>
+    </message>
+    <message>
+        <source>Snapshots</source>
+        <translation>Momentaufnahmen</translation>
+    </message>
+    <message>
+        <source>Measuring</source>
+        <translation>Messen</translation>
     </message>
     <message>
         <source>Check</source>
@@ -1171,6 +1219,22 @@
     <message>
         <source>Overvoltage: %1 V at a rating of %2 V.</source>
         <translation>Überspannung: %1 V bei einer Bemessungsspannung von %2 V.</translation>
+    </message>
+    <message>
+        <source>Motor overload: %1 A at a rated current of %2 A.</source>
+        <translation>Motorüberlast: %1 A bei einem Bemessungsstrom von %2 A.</translation>
+    </message>
+    <message>
+        <source>Ohmmeter on a live circuit: %1 V on its terminals. Resistance and continuity are measured only with the circuit de-energized.</source>
+        <translation>Ohmmeter an einem Kreis unter Spannung: %1 V an seinen Anschlüssen. Widerstand und Durchgang werden nur im spannungsfreien Kreis gemessen.</translation>
+    </message>
+    <message>
+        <source>Power supply overload: the load would draw %1 A at a rated current of %2 A. The output limits the current to the rated current, so its voltage drops.</source>
+        <translation>Überlast am Netzgerät: Die Last würde %1 A bei einem Bemessungsstrom von %2 A ziehen. Der Ausgang begrenzt den Strom auf den Bemessungsstrom, deshalb sinkt seine Spannung.</translation>
+    </message>
+    <message>
+        <source>Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.</source>
+        <translation>Sicherung durchgebrannt (%1 A bei einem Bemessungsstrom von %2 A): zum Wiedereinschalten ersetzen.</translation>
     </message>
     <message>
         <source>Short circuit: %1 A over the limit of %2 A; the source tripped.</source>
@@ -1273,6 +1337,10 @@
         <translation>%1 gibt es nicht mit %2 Kontakten.</translation>
     </message>
     <message>
+        <source>%1 is not available with a setting range up to %2 A.</source>
+        <translation>%1 gibt es nicht mit einem Einstellbereich bis %2 A.</translation>
+    </message>
+    <message>
         <source>Contact %1:%2 is wired; remove its wires before removing the contact.</source>
         <translation>Kontakt %1:%2 ist verdrahtet; vor dem Entfernen des Kontakts seine Leitungen löschen.</translation>
     </message>
@@ -1319,6 +1387,10 @@
     <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation>Der Bustyp %2 von %1 existiert nicht.</translation>
+    </message>
+    <message>
+        <source>AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.</source>
+        <translation>Wechselspannungsquellen mit verschiedenen Frequenzen: %1 Hz und %2 Hz. Alle Wechselspannungsquellen müssen dieselbe Frequenz haben.</translation>
     </message>
     <message>
         <source>%1 keeps a value for the parameter %2, which its definition no longer declares.</source>
@@ -1497,6 +1569,30 @@
         <translation>Das Verhalten %2 hat keine Aktion %1, oder sie ist doppelt aufgeführt.</translation>
     </message>
     <message>
+        <source>The behaviour %2 does not read the action %1 as %3; its type cannot change.</source>
+        <translation>Das Verhalten %2 liest die Aktion %1 nicht als %3; ihr Typ kann sich nicht ändern.</translation>
+    </message>
+    <message>
+        <source>%1 is not an analog action: range, step, unit, a down key and a start value belong to analog actions only.</source>
+        <translation>%1 ist keine analoge Aktion: Bereich, Schrittweite, Einheit, eine Ab-Taste und ein Startwert gibt es nur bei analogen Aktionen.</translation>
+    </message>
+    <message>
+        <source>The range of %1 is empty: the minimum %2 must be below the maximum %3.</source>
+        <translation>Der Bereich von %1 ist leer: Das Minimum %2 muss unter dem Maximum %3 liegen.</translation>
+    </message>
+    <message>
+        <source>The step %2 of %1 must be above 0 and at most the width of the range, %3.</source>
+        <translation>Die Schrittweite %2 von %1 muss größer als 0 und höchstens so groß wie der Bereich sein, %3.</translation>
+    </message>
+    <message>
+        <source>The start value %2 of %1 is outside its range %3 to %4.</source>
+        <translation>Der Startwert %2 von %1 liegt außerhalb seines Bereichs %3 bis %4.</translation>
+    </message>
+    <message>
+        <source>The up and down keys of %1 are both %2; choose two different keys.</source>
+        <translation>Auf- und Ab-Taste von %1 sind beide %2; wählen Sie zwei verschiedene Tasten.</translation>
+    </message>
+    <message>
         <source>There is no behaviour %1 a part can be built on.</source>
         <translation>Es gibt kein Verhalten %1, auf dem ein Bauteil aufbauen kann.</translation>
     </message>
@@ -1585,6 +1681,10 @@
         <translation>%1 ist keine Aktion.</translation>
     </message>
     <message>
+        <source>The parameter %1 is not tunable: it cannot change while the simulation runs.</source>
+        <translation>Der Parameter %1 ist nicht einstellbar: Er kann sich während der Simulation nicht ändern.</translation>
+    </message>
+    <message>
         <source>%1 needs a threaded simulation.</source>
         <translation>%1 braucht eine Simulation in einem eigenen Thread.</translation>
     </message>
@@ -1595,6 +1695,14 @@
     <message>
         <source>%1 timed out.</source>
         <translation>%1: Zeitüberschreitung.</translation>
+    </message>
+    <message>
+        <source>There is no snapshot named &quot;%1&quot;.</source>
+        <translation>Es gibt keine Momentaufnahme namens „%1“.</translation>
+    </message>
+    <message>
+        <source>The signal recording reached its limit of %1 points; from now on its oldest points are dropped.</source>
+        <translation>Die Signalaufzeichnung hat ihre Grenze von %1 Punkten erreicht; ab jetzt werden ihre ältesten Punkte verworfen.</translation>
     </message>
     <message>
         <source>The action %1 has no name a recording can use.</source>
@@ -1664,6 +1772,22 @@
         </translation>
     </message>
     <message>
+        <source>Tripped by the magnetic release: %2 A at a setting of %3 A.</source>
+        <translation>Vom magnetischen Auslöser ausgelöst: %2 A bei einer Einstellung von %3 A.</translation>
+    </message>
+    <message>
+        <source>Tripped by the residual current: %2 mA at a rated residual current of %3 mA.</source>
+        <translation>Vom Fehlerstrom ausgelöst: %2 mA bei einem Bemessungsfehlerstrom von %3 mA.</translation>
+    </message>
+    <message>
+        <source>Fuse blown: %2 A at a rated current of %3 A.</source>
+        <translation>Sicherung durchgebrannt: %2 A bei einem Bemessungsstrom von %3 A.</translation>
+    </message>
+    <message>
+        <source>Tripped by the thermal release (overload): %2 A at a setting of %3 A.</source>
+        <translation>Vom thermischen Auslöser ausgelöst (Überlast): %2 A bei einer Einstellung von %3 A.</translation>
+    </message>
+    <message>
         <source>Parameter %2: the formula %3 divides by zero.</source>
         <translation>Parameter %2: die Formel %3 teilt durch null.</translation>
     </message>
@@ -1689,6 +1813,18 @@
             <numerusform>Der Bustyp wird noch an %n Stelle verwendet.</numerusform>
             <numerusform>Der Bustyp wird noch an %n Stellen verwendet.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, above its maximum %5.</source>
+        <translation>%1: Der Parameter %2 ist %3 und liegt über seinem Maximum %5.</translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, below its minimum %4.</source>
+        <translation>%1: Der Parameter %2 ist %3 und liegt unter seinem Minimum %4.</translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, outside its range %4 to %5.</source>
+        <translation>%1: Der Parameter %2 ist %3 und liegt außerhalb seines Bereichs %4 bis %5.</translation>
     </message>
     <message numerus="yes">
         <source>The definition is still placed %n time(s).</source>
@@ -1788,6 +1924,10 @@
 <context>
     <name>CircuitSimulator::OperateTool</name>
     <message>
+        <source>%1 %2: %3</source>
+        <translation>%1 %2: %3</translation>
+    </message>
+    <message>
         <source>Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan</source>
         <translation>Bauteil anklicken, um es zu betätigen (Umschalt+Klick hält es) oder zu untersuchen; leere Fläche ziehen, um zu verschieben</translation>
     </message>
@@ -1810,6 +1950,22 @@
     <message>
         <source>Current into the pin: %1</source>
         <translation>Strom in den Anschluss: %1</translation>
+    </message>
+    <message>
+        <source>Power: P %1, Q %2, S %3, cos φ %4</source>
+        <translation>Leistung: P %1, Q %2, S %3, cos φ %4</translation>
+    </message>
+    <message>
+        <source>Power: P %1</source>
+        <translation>Leistung: P %1</translation>
+    </message>
+    <message>
+        <source>Add to Scope</source>
+        <translation>Zum Oszilloskop hinzufügen</translation>
+    </message>
+    <message>
+        <source>All Signals</source>
+        <translation>Alle Signale</translation>
     </message>
 </context>
 <context>
@@ -1874,6 +2030,29 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::PhasorPanel</name>
+    <message>
+        <source>Start the simulation and select a part or a wire.</source>
+        <translation>Simulation starten und ein Bauteil oder eine Leitung auswählen.</translation>
+    </message>
+    <message>
+        <source>Export Phasors</source>
+        <translation>Zeiger exportieren</translation>
+    </message>
+    <message>
+        <source>SVG image (*.svg);;PNG image (*.png)</source>
+        <translation>SVG-Bild (*.svg);;PNG-Bild (*.png)</translation>
+    </message>
+    <message>
+        <source>Select a part or a wire in the simulated circuit.</source>
+        <translation>Ein Bauteil oder eine Leitung in der simulierten Schaltung auswählen.</translation>
+    </message>
+    <message>
+        <source>%1 carries no AC voltage or current.</source>
+        <translation>%1 führt keine Wechselspannung und keinen Wechselstrom.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::PinRule</name>
     <message>
         <source>even, at least %1</source>
@@ -1913,6 +2092,18 @@
     <message>
         <source>Terminals and sockets</source>
         <translation>Klemmen und Steckdosen</translation>
+    </message>
+    <message>
+        <source>Protection</source>
+        <translation>Schutzgeräte</translation>
+    </message>
+    <message>
+        <source>Passive components</source>
+        <translation>Passive Bauelemente</translation>
+    </message>
+    <message>
+        <source>Measuring instruments</source>
+        <translation>Messgeräte</translation>
     </message>
     <message>
         <source>Blocks</source>
@@ -2245,6 +2436,10 @@
     <message>
         <source>Orphaned parameter value</source>
         <translation>Verwaister Parameterwert</translation>
+    </message>
+    <message>
+        <source>Parameter value outside its range</source>
+        <translation>Parameterwert außerhalb des Bereichs</translation>
     </message>
     <message>
         <source>Off</source>
@@ -2589,6 +2784,18 @@
         <translation>Kontakte</translation>
     </message>
     <message>
+        <source>%1 to %2 A</source>
+        <translation>%1 bis %2 A</translation>
+    </message>
+    <message>
+        <source>Setting range of the current setting Ir; each range is a device of its own</source>
+        <translation>Einstellbereich der Stromeinstellung Ir; jeder Bereich ist ein eigenes Gerät</translation>
+    </message>
+    <message>
+        <source>Setting range</source>
+        <translation>Einstellbereich</translation>
+    </message>
+    <message>
         <source>Designation</source>
         <translation>Kennzeichnung</translation>
     </message>
@@ -2665,6 +2872,14 @@
         <translation>Andere Farbe...</translation>
     </message>
     <message>
+        <source>Tunable: select only this part, in a view of the running circuit, to change it while the simulation runs.</source>
+        <translation>Einstellbar: Nur dieses Teil in einer Ansicht der laufenden Schaltung auswählen, um den Wert während der Simulation zu ändern.</translation>
+    </message>
+    <message>
+        <source>Not tunable: this value cannot change while the simulation runs. Stop the simulation to edit it.</source>
+        <translation>Nicht einstellbar: Dieser Wert kann sich während der Simulation nicht ändern. Die Simulation beenden, um ihn zu bearbeiten.</translation>
+    </message>
+    <message>
         <source>Orphaned values</source>
         <translation>Verwaiste Werte</translation>
     </message>
@@ -2673,12 +2888,64 @@
         <translation>Das Bauteil deklariert diesen Parameter nicht mehr; der Wert bleibt erhalten, bis er entfernt wird.</translation>
     </message>
     <message>
+        <source>The value the simulation starts with. The selected parts start with different values; a change sets all of them.</source>
+        <translation>Der Wert, mit dem die Simulation startet. Die gewählten Teile starten mit unterschiedlichen Werten; eine Änderung setzt alle.</translation>
+    </message>
+    <message>
+        <source>The value the simulation starts with.</source>
+        <translation>Der Wert, mit dem die Simulation startet.</translation>
+    </message>
+    <message>
+        <source>%1 at start</source>
+        <translation>%1 beim Start</translation>
+    </message>
+    <message>
+        <source>Tunable: a change applies to the running simulation at once; the document does not change.</source>
+        <translation>Einstellbar: Eine Änderung wirkt sofort auf die laufende Simulation; das Dokument ändert sich nicht.</translation>
+    </message>
+    <message>
+        <source>Sets the value in the running simulation. The mouse wheel over the symbol, or a bound key pair, changes it by one step.</source>
+        <translation>Setzt den Wert in der laufenden Simulation. Das Mausrad über dem Symbol oder ein zugeordnetes Tastenpaar ändert ihn um einen Schritt.</translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation>Mausrad</translation>
+    </message>
+    <message>
+        <source>Key pair</source>
+        <translation>Tastenpaar</translation>
+    </message>
+    <message>
+        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. Device: a value of the part&apos;s device.</source>
+        <translation>Mausrad: über dem Symbol, ein Schritt pro Raste. Tastenpaar: Eine Taste erhöht den Wert um einen Schritt, die andere verringert ihn. Betriebsmittel: ein Wert des Betriebsmittels des Teils.</translation>
+    </message>
+    <message>
+        <source>Press the key that lowers the value</source>
+        <translation>Taste drücken, die den Wert verringert</translation>
+    </message>
+    <message>
+        <source>Press the key that raises the value</source>
+        <translation>Taste drücken, die den Wert erhöht</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Ab</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Auf</translation>
+    </message>
+    <message>
         <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
         <translation>Die ausgewählten Bauteile haben unterschiedliche Belegungen; eine Änderung setzt bei allen dieselbe Belegung.</translation>
     </message>
     <message>
         <source>Add key</source>
         <translation>Taste hinzufügen</translation>
+    </message>
+    <message>
+        <source>Add key pair</source>
+        <translation>Tastenpaar hinzufügen</translation>
     </message>
     <message>
         <source>Reset to default</source>
@@ -2715,6 +2982,26 @@
     <message>
         <source>U %1</source>
         <translation>U %1</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Leistung</translation>
+    </message>
+    <message>
+        <source>Active power P</source>
+        <translation>Wirkleistung P</translation>
+    </message>
+    <message>
+        <source>Reactive power Q</source>
+        <translation>Blindleistung Q</translation>
+    </message>
+    <message>
+        <source>Apparent power S</source>
+        <translation>Scheinleistung S</translation>
+    </message>
+    <message>
+        <source>Power factor cos φ</source>
+        <translation>Leistungsfaktor cos φ</translation>
     </message>
     <message>
         <source>closed</source>
@@ -3058,6 +3345,97 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ScopePanel</name>
+    <message>
+        <source>&amp;Window:</source>
+        <translation>&amp;Zeitfenster:</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alles</translation>
+    </message>
+    <message>
+        <source>&amp;Follow</source>
+        <translation>&amp;Mitlaufen</translation>
+    </message>
+    <message>
+        <source>The window ends at the latest time; scrolling turns this off.</source>
+        <translation>Das Zeitfenster endet bei der aktuellen Zeit; Scrollen schaltet das aus.</translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation>Signal</translation>
+    </message>
+    <message>
+        <source>Cursor 1</source>
+        <translation>Cursor 1</translation>
+    </message>
+    <message>
+        <source>Cursor 2</source>
+        <translation>Cursor 2</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Nach oben</translation>
+    </message>
+    <message>
+        <source>Moves the lane up.</source>
+        <translation>Verschiebt die Spur nach oben.</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Nach unten</translation>
+    </message>
+    <message>
+        <source>Moves the lane down.</source>
+        <translation>Verschiebt die Spur nach unten.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Removes the lane from the scope.</source>
+        <translation>Entfernt die Spur aus dem Oszilloskop.</translation>
+    </message>
+    <message>
+        <source>Export Scope</source>
+        <translation>Oszilloskop exportieren</translation>
+    </message>
+    <message>
+        <source>SVG image (*.svg);;PNG image (*.png);;CSV table (*.csv)</source>
+        <translation>SVG-Bild (*.svg);;PNG-Bild (*.png);;CSV-Tabelle (*.csv)</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Δt = %1</source>
+        <translation>Δt = %1</translation>
+    </message>
+    <message>
+        <source>Click: cursor 1, Shift+click: cursor 2</source>
+        <translation>Klick: Cursor 1, Umschalt+Klick: Cursor 2</translation>
+    </message>
+    <message>
+        <source>Clear Cursors</source>
+        <translation>Cursor entfernen</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>%1 entfernen</translation>
+    </message>
+    <message>
+        <source>Add %1 to Scope</source>
+        <translation>%1 zum Oszilloskop hinzufügen</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
         <source>Stopped at the frame: nothing goes outside it. %1</source>
@@ -3076,14 +3454,6 @@
         <translation>Verschieben um %1, %2 Raster: Klick platziert, %3 dreht, %4 spiegelt, Esc oder Rechtsklick bricht ab</translation>
     </message>
     <message>
-        <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
-        <translation>Gelöst verschieben um %1, %2 Raster (die Leitungen bleiben liegen); Loslassen platziert, Esc bricht ab</translation>
-    </message>
-    <message>
-        <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
-        <translation>Verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
-    </message>
-    <message>
         <source>Moving the wire corner by %1, %2 grid; release to place, Esc cancels</source>
         <translation>Verschieben der Leitungsecke um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
     </message>
@@ -3092,12 +3462,24 @@
         <translation>Text verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
     </message>
     <message>
-        <source>Release to select what lies inside the frame; Esc cancels</source>
-        <translation>Loslassen wählt aus, was im Rahmen liegt; Esc bricht ab</translation>
+        <source>Crossing (dragged to the left): release to select everything the frame touches; Esc cancels</source>
+        <translation>Kreuzend (nach links gezogen): Loslassen wählt alles aus, was der Rahmen berührt; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels</source>
+        <translation>Fenster (nach rechts gezogen): Loslassen wählt aus, was ganz im Rahmen liegt; Esc bricht ab</translation>
     </message>
     <message>
         <source>Page reference %1: Ctrl+click goes to its counterpart, Back returns</source>
         <translation>Unterbrechungspunkt %1: Strg+Klick springt zur Gegenseite, Zurück kehrt zurück</translation>
+    </message>
+    <message>
+        <source>Moving detached by %1, %2 grid (the wires stay); release to place, %3 rotates, %4 mirrors, Esc cancels</source>
+        <translation>Gelöst verschieben um %1, %2 Raster (die Leitungen bleiben liegen); Loslassen platziert, %3 dreht, %4 spiegelt, Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Moving by %1, %2 grid; release to place, %3 rotates, %4 mirrors, Esc cancels</source>
+        <translation>Verschieben um %1, %2 Raster; Loslassen platziert, %3 dreht, %4 spiegelt, Esc bricht ab</translation>
     </message>
     <message>
         <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net</source>
@@ -3329,12 +3711,108 @@
 <context>
     <name>CircuitSimulator::SimulationControls</name>
     <message>
+        <source>e.g. Q1.output</source>
+        <translation>z. B. Q1.output</translation>
+    </message>
+    <message>
+        <source>Signal:</source>
+        <translation>Signal:</translation>
+    </message>
+    <message>
+        <source>true, false, a number or a choice text</source>
+        <translation>true, false, eine Zahl oder ein Auswahltext</translation>
+    </message>
+    <message>
+        <source>Value:</source>
+        <translation>Wert:</translation>
+    </message>
+    <message>
+        <source>For numbers: how far the value may be from the given one</source>
+        <translation>Bei Zahlen: wie weit der Wert vom angegebenen abweichen darf</translation>
+    </message>
+    <message>
+        <source>Tolerance:</source>
+        <translation>Toleranz:</translation>
+    </message>
+    <message>
+        <source>As fast as possible</source>
+        <translation>So schnell wie möglich</translation>
+    </message>
+    <message>
+        <source>as fast as possible</source>
+        <translation>so schnell wie möglich</translation>
+    </message>
+    <message>
         <source>Speed %1</source>
         <translation>Geschwindigkeit %1</translation>
     </message>
     <message>
         <source>Simulation speed (real-time factor): %1</source>
         <translation>Simulationsgeschwindigkeit (Echtzeitfaktor): %1</translation>
+    </message>
+    <message>
+        <source>Run Until</source>
+        <translation>Ausführen bis</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Ausführen</translation>
+    </message>
+    <message>
+        <source>Until the time</source>
+        <translation>Bis zur Zeit</translation>
+    </message>
+    <message>
+        <source>Time:</source>
+        <translation>Zeit:</translation>
+    </message>
+    <message>
+        <source>Until a signal has a value</source>
+        <translation>Bis ein Signal einen Wert hat</translation>
+    </message>
+    <message>
+        <source>Pause When</source>
+        <translation>Anhalten bei</translation>
+    </message>
+    <message>
+        <source>Pause the run on the step where the signal comes to have the value.</source>
+        <translation>Hält die Simulation in dem Schritt an, in dem das Signal den Wert annimmt.</translation>
+    </message>
+    <message>
+        <source>Any protection trip</source>
+        <translation>Jede Schutzauslösung</translation>
+    </message>
+    <message>
+        <source>%1 = %2</source>
+        <translation>%1 = %2</translation>
+    </message>
+    <message>
+        <source>%1 (%2 %3)</source>
+        <translation>%1 (%2 %3)</translation>
+    </message>
+    <message>
+        <source>%1 tripped</source>
+        <translation>%1 ausgelöst</translation>
+    </message>
+    <message>
+        <source>On a protection trip</source>
+        <translation>Bei Schutzauslösung</translation>
+    </message>
+    <message>
+        <source>Pauses on the step where a protection device or a source&apos;s breaker trips</source>
+        <translation>Hält in dem Schritt an, in dem eine Schutzeinrichtung oder der Schutzschalter einer Quelle auslöst</translation>
+    </message>
+    <message>
+        <source>Uncheck to remove the condition</source>
+        <translation>Abhaken, um die Bedingung zu entfernen</translation>
+    </message>
+    <message>
+        <source>Add Condition...</source>
+        <translation>Bedingung hinzufügen...</translation>
+    </message>
+    <message>
+        <source>Clear All</source>
+        <translation>Alle entfernen</translation>
     </message>
     <message>
         <source>Save Recording</source>
@@ -3402,6 +3880,10 @@
         <translation>Bearbeiten</translation>
     </message>
     <message>
+        <source>Simulation (paused at condition: %1)</source>
+        <translation>Simulation (pausiert bei Bedingung: %1)</translation>
+    </message>
+    <message>
         <source>Simulation (paused)</source>
         <translation>Simulation (pausiert)</translation>
     </message>
@@ -3461,8 +3943,68 @@
         <translation>Standardbelegung</translation>
     </message>
     <message>
-        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</source>
-        <translation>Standardbelegung: Quellen durch Kommas getrennt, z. B. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</translation>
+        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;. For an analog action &quot;mouse&quot; is the mouse wheel and &quot;key Up Down&quot; a key pair.</source>
+        <translation>Standardbelegung: Quellen durch Kommas getrennt, z. B. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;. Bei einer analogen Aktion ist &quot;mouse&quot; das Mausrad und &quot;key Up Down&quot; ein Tastenpaar.</translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation>Minimum</translation>
+    </message>
+    <message>
+        <source>The lowest value; SI prefixes such as 4.7k are accepted. Empty: 0.</source>
+        <translation>Der kleinste Wert; SI-Vorsätze wie 4,7k sind erlaubt. Leer: 0.</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>Maximum</translation>
+    </message>
+    <message>
+        <source>The highest value; it must be above the minimum. Empty: 1 (or the minimum).</source>
+        <translation>Der größte Wert; er muss über dem Minimum liegen. Leer: 1 (oder das Minimum).</translation>
+    </message>
+    <message>
+        <source>Step</source>
+        <translation>Schrittweite</translation>
+    </message>
+    <message>
+        <source>The change of one wheel notch or key press, above 0 and at most the range. Empty: a hundredth of the range.</source>
+        <translation>Die Änderung je Rastung des Mausrads oder Tastendruck, größer als 0 und höchstens der Bereich. Leer: ein Hundertstel des Bereichs.</translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation>Einheit</translation>
+    </message>
+    <message>
+        <source>The unit shown with the value, e.g. % or V.</source>
+        <translation>Die Einheit, die mit dem Wert angezeigt wird, z. B. % oder V.</translation>
+    </message>
+    <message>
+        <source>Key up</source>
+        <translation>Taste auf</translation>
+    </message>
+    <message>
+        <source>The key that raises the value by one step, e.g. Up or PgUp; saved once both keys are set.</source>
+        <translation>Die Taste, die den Wert um einen Schritt erhöht, z. B. Up oder PgUp; gespeichert, sobald beide Tasten gesetzt sind.</translation>
+    </message>
+    <message>
+        <source>Key down</source>
+        <translation>Taste ab</translation>
+    </message>
+    <message>
+        <source>The key that lowers the value by one step, e.g. Down or PgDown; clear both keys to remove the pair.</source>
+        <translation>Die Taste, die den Wert um einen Schritt verringert, z. B. Down oder PgDown; beide Tasten leeren entfernt das Paar.</translation>
+    </message>
+    <message>
+        <source>Analog range: the part has no actions.</source>
+        <translation>Analoger Bereich: Das Bauteil hat keine Aktionen.</translation>
+    </message>
+    <message>
+        <source>Analog range of %1: the mouse wheel or the key pair changes it by one step.</source>
+        <translation>Analoger Bereich von %1: Mausrad oder Tastenpaar ändern den Wert um einen Schritt.</translation>
+    </message>
+    <message>
+        <source>%1 is an on/off action; range, step, unit and key pair apply to analog actions.</source>
+        <translation>%1 ist eine Ein/Aus-Aktion; Bereich, Schrittweite, Einheit und Tastenpaar gelten für analoge Aktionen.</translation>
     </message>
     <message>
         <source>Add Action</source>
@@ -3753,6 +4295,14 @@
         <translation>Sichtbarkeit</translation>
     </message>
     <message>
+        <source>Tunable</source>
+        <translation>Änderbar im Lauf</translation>
+    </message>
+    <message>
+        <source>A tunable parameter can be changed in Properties while the simulation runs.</source>
+        <translation>Ein im Lauf änderbarer Parameter kann während der Simulation im Eigenschaften-Panel geändert werden.</translation>
+    </message>
+    <message>
         <source>Edit Parameters...</source>
         <translation>Parameter bearbeiten...</translation>
     </message>
@@ -3817,6 +4367,10 @@
     <message>
         <source>Glow</source>
         <translation>Leuchten</translation>
+    </message>
+    <message>
+        <source>Value text</source>
+        <translation>Werttext</translation>
     </message>
     <message>
         <source>Dash offset</source>
@@ -3939,12 +4493,20 @@
         <translation>Zustand entfernen</translation>
     </message>
     <message>
+        <source>The text of the text shape: {value} is base + factor * signal with 3 significant digits ({value:4}: 4), with an SI prefix before the unit after it (&quot;{value} V&quot; reads 12.3 mV); {name} is the signal name. Without a value it shows a dash.</source>
+        <translation>Der Text der Textform: {value} ist Basis + Faktor * Signal mit 3 gültigen Stellen ({value:4}: 4), mit einem SI-Vorsatz vor der Einheit danach (&quot;{value} V&quot; zeigt 12.3 mV); {name} ist das Signal dieses Namens. Ohne Wert zeigt er einen Strich.</translation>
+    </message>
+    <message>
         <source>Base</source>
         <translation>Basis</translation>
     </message>
     <message>
         <source>Factor</source>
         <translation>Faktor</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
     </message>
     <message>
         <source>As entering</source>
@@ -4029,6 +4591,14 @@
 </context>
 <context>
     <name>CircuitSimulator::SymbolSelectTool</name>
+    <message>
+        <source>Crossing (dragged to the left): release to select everything the frame touches; Esc cancels</source>
+        <translation>Kreuzend (nach links gezogen): Loslassen wählt alles aus, was der Rahmen berührt; Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels</source>
+        <translation>Fenster (nach rechts gezogen): Loslassen wählt aus, was ganz im Rahmen liegt; Esc bricht ab</translation>
+    </message>
     <message>
         <source>Select: click or drag a box; drag to move, drag a corner to resize; double-click a text to edit it; Delete removes</source>
         <translation>Auswählen: klicken oder einen Rahmen ziehen; ziehen verschiebt, eine Ecke ziehen ändert die Größe; Doppelklick auf einen Text bearbeitet ihn; Entf löscht</translation>
@@ -4186,6 +4756,14 @@
         <translation>Spiegeln</translation>
     </message>
     <message>
+        <source>Selects every instance, wire, label and graphic of the current sheet.</source>
+        <translation>Wählt alle Instanzen, Leitungen, Netznamen und Grafiken des aktuellen Blatts aus.</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>Alles auswählen</translation>
+    </message>
+    <message>
         <source>Draws a wire through grid points.</source>
         <translation>Zeichnet eine Leitung durch Rasterpunkte.</translation>
     </message>
@@ -4254,12 +4832,28 @@
         <translation>Kontakte setzen</translation>
     </message>
     <message>
+        <source>Sets the setting range of motor protection switches and overload relays in one step; a current setting outside the new range is limited to it.</source>
+        <translation>Setzt den Einstellbereich von Motorschutzschaltern und Motorschutzrelais in einem Schritt; eine Stromeinstellung außerhalb des neuen Bereichs wird auf ihn begrenzt.</translation>
+    </message>
+    <message>
+        <source>Set Setting Range</source>
+        <translation>Einstellbereich setzen</translation>
+    </message>
+    <message>
         <source>Replaces an action&apos;s binding of instances in one step; without binding it returns to the default.</source>
         <translation>Ersetzt die Belegung einer Aktion von Instanzen in einem Schritt; ohne Belegung gilt wieder die Standardbelegung.</translation>
     </message>
     <message>
         <source>Set Action Binding</source>
         <translation>Aktionsbelegung setzen</translation>
+    </message>
+    <message>
+        <source>Sets the value an analog action of instances starts the simulation with, in one step; without value it starts at its minimum.</source>
+        <translation>Setzt den Wert, mit dem eine analoge Aktion von Instanzen die Simulation startet, in einem Schritt; ohne Wert startet sie bei ihrem Minimum.</translation>
+    </message>
+    <message>
+        <source>Set Start Value</source>
+        <translation>Startwert setzen</translation>
     </message>
     <message>
         <source>Overrides a pin&apos;s terminal designation; empty removes the override.</source>
@@ -4298,8 +4892,80 @@
         <translation>Prüft den aktuellen Block oder das ganze Projekt: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
     </message>
     <message>
+        <source>Operates an action of a part (`S1.switchManual`) at the next step, or at `time`: set or toggle a boolean action, set an analog one to a value or adjust it by steps.</source>
+        <translation>Betätigt eine Aktion eines Bauteils (`S1.switchManual`) im nächsten Schritt oder zur Zeit `time`: setzt oder schaltet eine boolesche Aktion, setzt eine analoge auf einen Wert oder verstellt sie um Schritte.</translation>
+    </message>
+    <message>
+        <source>Changes a tunable parameter of a part (`M1`, key `load`) while the simulation runs, at the next step or at `time`.</source>
+        <translation>Ändert einen einstellbaren Parameter eines Bauteils (`M1`, Schlüssel `load`) während der Simulation, im nächsten Schritt oder zur Zeit `time`.</translation>
+    </message>
+    <message>
+        <source>Change Parameter While Running</source>
+        <translation>Parameter während der Simulation ändern</translation>
+    </message>
+    <message>
+        <source>Runs at the set speed to time `to`, or until `signal` matches `value`, then pauses. Threaded it returns at once; returns the time.</source>
+        <translation>Läuft mit der eingestellten Geschwindigkeit bis zur Zeit `to` oder bis `signal` den Wert `value` hat und pausiert dann. Im Thread kehrt der Befehl sofort zurück; liefert die Zeit.</translation>
+    </message>
+    <message>
+        <source>Run Until</source>
+        <translation>Ausführen bis</translation>
+    </message>
+    <message>
+        <source>Adds a Pause When condition: a run pauses on the step where `signal` comes to match `value`, or with `protectionTrip` where any protection trips. Kept across runs; returns its index.</source>
+        <translation>Fügt eine Anhalten-bei-Bedingung hinzu: Die Simulation pausiert in dem Schritt, in dem `signal` den Wert `value` annimmt, oder mit `protectionTrip` dort, wo eine Schutzeinrichtung auslöst. Bleibt über Simulationsläufe erhalten; liefert ihren Index.</translation>
+    </message>
+    <message>
+        <source>Pause When</source>
+        <translation>Anhalten bei</translation>
+    </message>
+    <message>
+        <source>Removes the Pause When condition `index`, or all of them.</source>
+        <translation>Entfernt die Anhalten-bei-Bedingung `index` oder alle.</translation>
+    </message>
+    <message>
+        <source>Clear Pause When</source>
+        <translation>Anhalten-bei-Bedingungen entfernen</translation>
+    </message>
+    <message>
+        <source>While paused: keeps a copy of the simulation state under `name` (default &quot;t = 3.200 s&quot;, the time), up to 20 per run; returns the name.</source>
+        <translation>Im Pausenzustand: speichert eine Kopie des Simulationszustands unter `name` (Standard „t = 3.200 s“, die Zeit), bis zu 20 je Lauf; gibt den Namen zurück.</translation>
+    </message>
+    <message>
+        <source>Take Snapshot</source>
+        <translation>Momentaufnahme erstellen</translation>
+    </message>
+    <message>
+        <source>t = %1 s</source>
+        <translation>t = %1 s</translation>
+    </message>
+    <message>
+        <source>While paused: goes back to the snapshot `name`; the recording and the logs are cut to its time. Returns the time.</source>
+        <translation>Im Pausenzustand: kehrt zur Momentaufnahme `name` zurück; Aufzeichnung und Protokolle werden auf deren Zeit gekürzt. Gibt die Zeit zurück.</translation>
+    </message>
+    <message>
+        <source>Restore Snapshot</source>
+        <translation>Momentaufnahme wiederherstellen</translation>
+    </message>
+    <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
         <translation>ID des Projekts, das ältere Format, aus dem es geöffnet wurde (0 = aktuell), Eigenschaften und Einstellungen.</translation>
+    </message>
+    <message>
+        <source>The snapshots of the run, oldest first: name and time; empty while editing.</source>
+        <translation>Die Momentaufnahmen des Laufs, älteste zuerst: Name und Zeit; leer während der Bearbeitung.</translation>
+    </message>
+    <message>
+        <source>List Snapshots</source>
+        <translation>Momentaufnahmen auflisten</translation>
+    </message>
+    <message>
+        <source>P, Q, S and cos φ of a part, or of every part that takes or delivers power with the total of the sources; a source reads negative.</source>
+        <translation>P, Q, S und cos φ eines Teils oder aller Teile, die Leistung aufnehmen oder abgeben, mit der Summe der Quellen; eine Quelle liest negativ.</translation>
+    </message>
+    <message>
+        <source>Power Table</source>
+        <translation>Leistungstabelle</translation>
     </message>
     <message>
         <source>Project Properties</source>
@@ -4402,10 +5068,6 @@
         <translation>Aufzeichnung speichern</translation>
     </message>
     <message>
-        <source>Sets or toggles an action of a part (`S1.switchManual`) at the next step, or at `time`.</source>
-        <translation>Setzt oder schaltet eine Aktion eines Bauteils (`S1.switchManual`) im nächsten Schritt oder zur Zeit `time`.</translation>
-    </message>
-    <message>
         <source>Operate Action</source>
         <translation>Aktion betätigen</translation>
     </message>
@@ -4444,6 +5106,14 @@
     <message>
         <source>Speed Status</source>
         <translation>Geschwindigkeitsstatus</translation>
+    </message>
+    <message>
+        <source>The Pause When conditions (index, text, signal, value, tolerance or protectionTrip) and, while simulating, the one the last run paused at (hit: index, time, signal).</source>
+        <translation>Die Anhalten-bei-Bedingungen (index, text, signal, value, tolerance oder protectionTrip) und während der Simulation die, bei der der letzte Lauf pausiert hat (hit: index, time, signal).</translation>
+    </message>
+    <message>
+        <source>List Pause When</source>
+        <translation>Anhalten-bei-Bedingungen auflisten</translation>
     </message>
     <message>
         <source>The value of a signal in the latest frame.</source>
@@ -4560,6 +5230,22 @@
     <message>
         <source>Shows or hides the Pages panel, the list of the document&apos;s pages; without `visible` it toggles.</source>
         <translation>Zeigt oder verbirgt das Seiten-Panel, die Liste der Seiten des Dokuments; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation>Oszilloskop</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt das Oszilloskop, das Zeitdiagramm ausgewählter Signale; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Phasors</source>
+        <translation>Zeiger</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt den Bereich Zeiger, das Zeigerdiagramm des ausgewählten Bauteils oder der ausgewählten Leitung; ohne `visible` wird umgeschaltet.</translation>
     </message>
     <message>
         <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
@@ -5529,6 +6215,98 @@
         <source>Highlight Net</source>
         <translation>Netz hervorheben</translation>
     </message>
+    <message>
+        <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>
+        <translation>Läuft mit der eingestellten Geschwindigkeit bis zu einer Zeit oder bis ein Signal einen Wert hat und pausiert dann.</translation>
+    </message>
+    <message>
+        <source>Records a potential, pin current or measurement quantity from now on; signals, actions and device commands are always recorded.</source>
+        <translation>Zeichnet ab jetzt ein Potenzial, einen Anschlussstrom oder eine Messgröße auf; Signale, Aktionen und Gerätebefehle werden immer aufgezeichnet.</translation>
+    </message>
+    <message>
+        <source>Add Trace</source>
+        <translation>Spur hinzufügen</translation>
+    </message>
+    <message>
+        <source>Stops recording a potential, pin current or measurement quantity that was added as a trace.</source>
+        <translation>Beendet die Aufzeichnung eines als Spur hinzugefügten Potenzials, Anschlussstroms oder einer Messgröße.</translation>
+    </message>
+    <message>
+        <source>Remove Trace</source>
+        <translation>Spur entfernen</translation>
+    </message>
+    <message>
+        <source>The recorded traces: signal, number of points and whether it was added as a trace.</source>
+        <translation>Die aufgezeichneten Spuren: Signal, Anzahl Punkte und ob es als Spur hinzugefügt wurde.</translation>
+    </message>
+    <message>
+        <source>List Traces</source>
+        <translation>Spuren auflisten</translation>
+    </message>
+    <message>
+        <source>The recorded changes of a signal (time, value) from `from` to `to`, with the value at `from`.</source>
+        <translation>Die aufgezeichneten Änderungen eines Signals (Zeit, Wert) von `from` bis `to`, mit dem Wert bei `from`.</translation>
+    </message>
+    <message>
+        <source>Signal Trace</source>
+        <translation>Signalverlauf</translation>
+    </message>
+    <message>
+        <source>Writes recorded traces as CSV: a time column and one column per signal, every `step` seconds or at every change.</source>
+        <translation>Schreibt aufgezeichnete Spuren als CSV: eine Zeitspalte und eine Spalte pro Signal, alle `step` Sekunden oder bei jeder Änderung.</translation>
+    </message>
+    <message>
+        <source>Export Traces</source>
+        <translation>Spuren exportieren</translation>
+    </message>
+    <message>
+        <source>Writes recorded traces as a timing diagram (SVG or PNG): one lane per signal over the time from `from` to `to`.</source>
+        <translation>Schreibt Aufzeichnungen als Zeitdiagramm (SVG oder PNG): eine Spur je Signal über die Zeit von `from` bis `to`.</translation>
+    </message>
+    <message>
+        <source>Export Timing Diagram</source>
+        <translation>Zeitdiagramm exportieren</translation>
+    </message>
+    <message>
+        <source>Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.</source>
+        <translation>Fügt dem Oszilloskop ein Signal als Spur hinzu, z. B. K1.output, M1.mode oder ein Potential Q1.13; das Oszilloskop wird angezeigt.</translation>
+    </message>
+    <message>
+        <source>Add to Scope</source>
+        <translation>Zum Oszilloskop hinzufügen</translation>
+    </message>
+    <message>
+        <source>Removes a lane from the Scope panel.</source>
+        <translation>Entfernt eine Spur aus dem Oszilloskop.</translation>
+    </message>
+    <message>
+        <source>Remove from Scope</source>
+        <translation>Aus dem Oszilloskop entfernen</translation>
+    </message>
+    <message>
+        <source>Removes every lane and both cursors from the Scope panel.</source>
+        <translation>Entfernt alle Spuren und beide Cursor aus dem Oszilloskop.</translation>
+    </message>
+    <message>
+        <source>Clear Scope</source>
+        <translation>Oszilloskop leeren</translation>
+    </message>
+    <message>
+        <source>Writes the Scope panel&apos;s lanes, time window and cursors as a timing diagram (SVG, PNG) or a table (CSV).</source>
+        <translation>Schreibt die Spuren, das Zeitfenster und die Cursor des Oszilloskops als Zeitdiagramm (SVG, PNG) oder als Tabelle (CSV).</translation>
+    </message>
+    <message>
+        <source>Export Scope</source>
+        <translation>Oszilloskop exportieren</translation>
+    </message>
+    <message>
+        <source>Writes the phasor diagram of the selected part or wire as an image (SVG, PNG).</source>
+        <translation>Schreibt das Zeigerdiagramm des ausgewählten Bauteils oder der ausgewählten Leitung als Bild (SVG, PNG).</translation>
+    </message>
+    <message>
+        <source>Export Phasors</source>
+        <translation>Zeiger exportieren</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
@@ -5559,6 +6337,61 @@
     <message>
         <source>DC 0 V (M)</source>
         <translation>DC 0 V (M)</translation>
+    </message>
+</context>
+<context>
+    <name>PhasorRenderer</name>
+    <message>
+        <source>Net</source>
+        <translation>Netz</translation>
+    </message>
+    <message>
+        <source>Net %1</source>
+        <translation>Netz %1</translation>
+    </message>
+    <message>
+        <source>No AC values</source>
+        <translation>Keine Wechselgrößen</translation>
+    </message>
+    <message>
+        <source>Full scale: U %1, I %2</source>
+        <translation>Vollausschlag: U %1, I %2</translation>
+    </message>
+    <message>
+        <source>Full scale: U %1</source>
+        <translation>Vollausschlag: U %1</translation>
+    </message>
+    <message>
+        <source>Full scale: I %1</source>
+        <translation>Vollausschlag: I %1</translation>
+    </message>
+    <message>
+        <source>Potential against the reference (0 V)</source>
+        <translation>Potenzial gegen den Bezug (0 V)</translation>
+    </message>
+    <message>
+        <source>Voltages against N</source>
+        <translation>Spannungen gegen N</translation>
+    </message>
+    <message>
+        <source>Voltages against the reference (0 V)</source>
+        <translation>Spannungen gegen den Bezug (0 V)</translation>
+    </message>
+    <message>
+        <source>Phasor</source>
+        <translation>Zeiger</translation>
+    </message>
+    <message>
+        <source>Magnitude</source>
+        <translation>Betrag</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Winkel</translation>
+    </message>
+    <message>
+        <source>+ %1 more</source>
+        <translation>+ %1 weitere</translation>
     </message>
 </context>
 </TS>

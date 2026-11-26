@@ -12,6 +12,7 @@
 #include "ui/CrossReferenceNavigation.h"
 #include "ui/MoveMode.h"
 #include "ui/SheetTool.h"
+#include <QColor>
 #include <QMetaObject>
 #include <QPoint>
 #include <QPointF>
@@ -28,6 +29,7 @@ namespace CircuitSimulator
 {
 	class Project;
 	class Transaction;
+	struct Theme;
 
 	// Left button, edit mode only (in simulation mode it takes nothing):
 	// - press on an element (instance or wire) not selected: it becomes the selection; on one already selected the
@@ -56,7 +58,11 @@ namespace CircuitSimulator
 	//   texts are not hit.
 	// - press on empty space: a drag pans the sheet (the web app's behaviour); a click without moving clears the
 	//   selection (with Ctrl it keeps it).
-	// - Shift+press anywhere: rubber band; the release selects what lies wholly inside (HitTest elementsIn).
+	// - Shift+press anywhere: rubber band; the release selects what it takes (HitTest elementsIn). As in KiCad (T-170)
+	//   the horizontal direction decides (areaSelectionOf): dragged left to right it is a window (what lies wholly
+	//   inside: a part's body and pins, not its movable texts), right to left a crossing (also what it touches: a
+	//   part's body, a pin or a movable text, a wire segment, a label or a graphic's stroke). The vertical direction
+	//   does not matter. paintArea draws a window solid, a crossing dashed with another tint.
 	//   Ctrl+Shift adds to the selection. A Shift+click without moving acts as a click.
 	// - double click on a part (instance): it becomes the only selection and the view reports it
 	//   (SheetView::activateElement; the main window shows the Properties panel and focuses the tag field). On a
@@ -86,6 +92,12 @@ namespace CircuitSimulator
 	// opens it at the mouse. On a block instance it also
 	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096), and
 	// first Open in New Tab (the action of view.openInNewTab, T-145), when that command is registered.
+	// While the selection is pressed or dragged, the keys of edit.rotate (R) and edit.mirror (Shift+M) turn and mirror
+	// the dragged selection at once (I-050), as move mode does: the preview shows it turned about the pivot the
+	// commands use, moved by the drag's offset; the release runs edit.mirror, edit.rotate {steps} and edit.move as one
+	// undo step "edit.move" (in page mode the move goes first when a turn alone would leave the frame; a refused turned
+	// move changes nothing); Esc cancels the drag with its turns. During a wire vertex or part text drag these keys do
+	// nothing (they do not reach the window's shortcuts either).
 	// Keys: Esc cancels a drag or rubber band, else clears the selection (with nothing selected the view pops out of a
 	// block instance, SheetView). The keys of edit.rotate (R), edit.mirror (Shift+M), edit.delete (Del) and
 	// edit.selectConnection (U) and edit.moveSelection (M) trigger these actions when the window's shortcuts did not take
@@ -158,8 +170,19 @@ namespace CircuitSimulator
 		// A move is being dragged (past the drag distance and not cancelled) and its grid offset.
 		bool dragging() const { return m_state == State::Drag; }
 		QPoint dragOffset() const { return m_offset; }
-		// A rubber band is being drawn (Shift+drag or a right-button drag).
+		// The turns of the dragged selection (I-050): quarter turns clockwise (0 to 3) after mirroring when
+		// dragMirrored(), as move mode keeps them.
+		int dragTurns() const { return m_turns; }
+		bool dragMirrored() const { return m_mirrored; }
+		// A rubber band is being drawn (Shift+drag or a right-button drag), and how it selects (T-170).
 		bool banding() const { return m_state == State::Band && m_moved; }
+		AreaSelection bandMode() const { return areaSelectionOf(m_pressGrid, m_currentGrid); }
+
+		// Draws a rubber band from `from` to `to` (grid units; `pixel` = one pixel in them) as both select tools show it
+		// (T-170): a window with a solid `sel` outline and a `sel` tint, a crossing with a dashed outline and a green
+		// tint (areaFill).
+		static void paintArea(QPainter& painter, const Theme& theme, const QPointF& from, const QPointF& to, double pixel);
+		static QColor areaFill(const Theme& theme, AreaSelection mode);
 		// A part's text is being dragged (T-134), and the offset (part frame) the release will set.
 		bool draggingLabel() const { return m_state == State::LabelDrag; }
 		QPointF labelOffset() const { return m_labelOffset; }
@@ -227,6 +250,18 @@ namespace CircuitSimulator
 		void cancelFloat();
 		// The key of a command's action (edit.rotate, ...) was pressed.
 		bool isCommandKey(const QKeyEvent* event, const char* id) const;
+		// The key of edit.rotate or edit.mirror during a press or drag of the left button (I-050).
+		bool isDragTurnKey(const QKeyEvent* event) const;
+		// R or Shift+M while dragging the selection (I-050): turns or mirrors it about the pivot the release uses.
+		void turnDrag(SheetView& view, bool mirror);
+		// The dragged offset from the mouse, kept inside the frame (as turned), and the preview run again when it changed
+		// or `force`.
+		void updateDrag(SheetView& view, bool force);
+		// Mirror and turn `ids` on the scratch copy as the drag's turns say, each step within the frame rule.
+		bool turnScratch(const SheetView& view, const std::vector<Id>& ids);
+		void ensureScratch(const SheetView& view);
+		// The release of a turned drag: edit.mirror, edit.rotate and edit.move as one undo step "edit.move".
+		void commitTurnedDrag(const SheetView& view);
 
 		ActionHub& m_hub;
 		State m_state = State::Idle;
@@ -236,6 +271,10 @@ namespace CircuitSimulator
 		QPointF m_panFrom;
 		QPoint m_offset;			// of the drag, kept inside the frame in page mode (T-136)
 		bool m_clamped = false;		// m_offset is less than the mouse moved: the frame stopped it
+		int m_turns = 0;			// of the dragged selection: quarter turns clockwise after mirroring (I-050)
+		bool m_mirrored = false;
+		bool m_moveFirst = false;	// the turned drag moves before it turns (a turn alone would leave the frame)
+		std::optional<QRectF> m_turnedBounds;	// frame points of the selection as turned, in place (clamping, I-052)
 		Id m_hit = 0;
 		bool m_moved = false;		// past the drag distance since the press
 		bool m_collapse = false;	// a click without moving makes m_hit the only selection

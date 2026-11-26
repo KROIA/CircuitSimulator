@@ -744,6 +744,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Protective devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: fuse, circuit breaker, residual current device and overload relay with an overload and a short-circuit trip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AC measurement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: resistor, inductor, capacitor and motor measured with a multimeter, voltmeter, ammeter and wattmeter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timer relays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: on-delay and off-delay timer relays with a lamp and a horn</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -955,6 +979,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phasors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -968,6 +1000,10 @@
     </message>
     <message>
         <source>New Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes back to the state at %1 s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1000,6 +1036,10 @@
     </message>
     <message>
         <source>History</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1072,6 +1112,14 @@
     </message>
     <message>
         <source>Recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snapshots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measuring</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1170,6 +1218,22 @@
     </message>
     <message>
         <source>Overvoltage: %1 V at a rating of %2 V.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Motor overload: %1 A at a rated current of %2 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ohmmeter on a live circuit: %1 V on its terminals. Resistance and continuity are measured only with the circuit de-energized.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Power supply overload: the load would draw %1 A at a rated current of %2 A. The output limits the current to the rated current, so its voltage drops.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fuse blown (%1 A at a rated current of %2 A): replace it to switch on again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1273,6 +1337,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is not available with a setting range up to %2 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Contact %1:%2 is wired; remove its wires before removing the contact.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1318,6 +1386,10 @@
     </message>
     <message>
         <source>The bus type %2 of %1 does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1497,6 +1569,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The behaviour %2 does not read the action %1 as %3; its type cannot change.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not an analog action: range, step, unit, a down key and a start value belong to analog actions only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The range of %1 is empty: the minimum %2 must be below the maximum %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The step %2 of %1 must be above 0 and at most the width of the range, %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The start value %2 of %1 is outside its range %3 to %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The up and down keys of %1 are both %2; choose two different keys.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>There is no behaviour %1 a part can be built on.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1585,6 +1681,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The parameter %1 is not tunable: it cannot change while the simulation runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 needs a threaded simulation.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1594,6 +1694,14 @@
     </message>
     <message>
         <source>%1 timed out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no snapshot named &quot;%1&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The signal recording reached its limit of %1 points; from now on its oldest points are dropped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1664,6 +1772,22 @@
         </translation>
     </message>
     <message>
+        <source>Tripped by the magnetic release: %2 A at a setting of %3 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tripped by the residual current: %2 mA at a rated residual current of %3 mA.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fuse blown: %2 A at a rated current of %3 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tripped by the thermal release (overload): %2 A at a setting of %3 A.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Parameter %2: the formula %3 divides by zero.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1689,6 +1813,18 @@
             <numerusform>The bus type is still used in %n place.</numerusform>
             <numerusform>The bus type is still used in %n places.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, above its maximum %5.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, below its minimum %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the parameter %2 is %3, outside its range %4 to %5.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>The definition is still placed %n time(s).</source>
@@ -1788,6 +1924,10 @@
 <context>
     <name>CircuitSimulator::OperateTool</name>
     <message>
+        <source>%1 %2: %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Click a part to operate it (Shift+click holds it), or to inspect it; drag empty space to pan</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1809,6 +1949,22 @@
     </message>
     <message>
         <source>Current into the pin: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Power: P %1, Q %2, S %3, cos φ %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Power: P %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All Signals</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1874,6 +2030,29 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::PhasorPanel</name>
+    <message>
+        <source>Start the simulation and select a part or a wire.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Phasors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SVG image (*.svg);;PNG image (*.png)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a part or a wire in the simulated circuit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 carries no AC voltage or current.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::PinRule</name>
     <message>
         <source>even, at least %1</source>
@@ -1912,6 +2091,18 @@
     </message>
     <message>
         <source>Terminals and sockets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Protection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Passive components</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measuring instruments</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2244,6 +2435,10 @@
     </message>
     <message>
         <source>Orphaned parameter value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameter value outside its range</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2589,6 +2784,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 to %2 A</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Setting range of the current setting Ir; each range is a device of its own</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Setting range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Designation</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2665,6 +2872,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tunable: select only this part, in a view of the running circuit, to change it while the simulation runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not tunable: this value cannot change while the simulation runs. Stop the simulation to edit it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Orphaned values</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2673,11 +2888,63 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The value the simulation starts with. The selected parts start with different values; a change sets all of them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The value the simulation starts with.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 at start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tunable: a change applies to the running simulation at once; the document does not change.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the value in the running simulation. The mouse wheel over the symbol, or a bound key pair, changes it by one step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key pair</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. Device: a value of the part&apos;s device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press the key that lowers the value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press the key that raises the value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The selected parts have different bindings; a change sets the same binding on all of them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Add key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add key pair</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2714,6 +2981,26 @@
     </message>
     <message>
         <source>U %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active power P</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reactive power Q</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apparent power S</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Power factor cos φ</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3058,6 +3345,97 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ScopePanel</name>
+    <message>
+        <source>&amp;Window:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Follow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The window ends at the latest time; scrolling turns this off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cursor 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cursor 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the lane up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the lane down.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the lane from the scope.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SVG image (*.svg);;PNG image (*.png);;CSV table (*.csv)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Δt = %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click: cursor 1, Shift+click: cursor 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Cursors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add %1 to Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
         <source>Stopped at the frame: nothing goes outside it. %1</source>
@@ -3076,14 +3454,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Moving the wire corner by %1, %2 grid; release to place, Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3092,11 +3462,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Release to select what lies inside the frame; Esc cancels</source>
+        <source>Crossing (dragged to the left): release to select everything the frame touches; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Page reference %1: Ctrl+click goes to its counterpart, Back returns</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moving detached by %1, %2 grid (the wires stay); release to place, %3 rotates, %4 mirrors, Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moving by %1, %2 grid; release to place, %3 rotates, %4 mirrors, Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3329,11 +3711,107 @@
 <context>
     <name>CircuitSimulator::SimulationControls</name>
     <message>
+        <source>e.g. Q1.output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>true, false, a number or a choice text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For numbers: how far the value may be from the given one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tolerance:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As fast as possible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>as fast as possible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Speed %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Simulation speed (real-time factor): %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Until</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Until the time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Until a signal has a value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause When</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause the run on the step where the signal comes to have the value.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Any protection trip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 = %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2 %3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 tripped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On a protection trip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pauses on the step where a protection device or a source&apos;s breaker trips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Uncheck to remove the condition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Condition...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3402,6 +3880,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Simulation (paused at condition: %1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Simulation (paused)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3461,7 +3943,67 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;.</source>
+        <source>Default binding: sources separated by commas, e.g. &quot;mouse&quot;, &quot;mouse toggle&quot;, &quot;key F5&quot;, &quot;device&quot;. For an analog action &quot;mouse&quot; is the mouse wheel and &quot;key Up Down&quot; a key pair.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The lowest value; SI prefixes such as 4.7k are accepted. Empty: 0.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The highest value; it must be above the minimum. Empty: 1 (or the minimum).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The change of one wheel notch or key press, above 0 and at most the range. Empty: a hundredth of the range.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The unit shown with the value, e.g. % or V.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key that raises the value by one step, e.g. Up or PgUp; saved once both keys are set.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key that lowers the value by one step, e.g. Down or PgDown; clear both keys to remove the pair.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analog range: the part has no actions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analog range of %1: the mouse wheel or the key pair changes it by one step.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is an on/off action; range, step, unit and key pair apply to analog actions.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3753,6 +4295,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tunable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A tunable parameter can be changed in Properties while the simulation runs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit Parameters...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3816,6 +4366,10 @@
     </message>
     <message>
         <source>Glow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3939,11 +4493,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The text of the text shape: {value} is base + factor * signal with 3 significant digits ({value:4}: 4), with an SI prefix before the unit after it (&quot;{value} V&quot; reads 12.3 mV); {name} is the signal name. Without a value it shows a dash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Base</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Factor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Format</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4029,6 +4591,14 @@
 </context>
 <context>
     <name>CircuitSimulator::SymbolSelectTool</name>
+    <message>
+        <source>Crossing (dragged to the left): release to select everything the frame touches; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Window (dragged to the right): release to select what lies wholly inside the frame; Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Select: click or drag a box; drag to move, drag a corner to resize; double-click a text to edit it; Delete removes</source>
         <translation type="unfinished"></translation>
@@ -4186,6 +4756,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Selects every instance, wire, label and graphic of the current sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Draws a wire through grid points.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4254,11 +4832,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Set Setting Range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Replaces an action&apos;s binding of instances in one step; without binding it returns to the default.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Set Action Binding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the value an analog action of instances starts the simulation with, in one step; without value it starts at its minimum.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Start Value</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4298,7 +4888,79 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Operates an action of a part (`S1.switchManual`) at the next step, or at `time`: set or toggle a boolean action, set an analog one to a value or adjust it by steps.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes a tunable parameter of a part (`M1`, key `load`) while the simulation runs, at the next step or at `time`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change Parameter While Running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs at the set speed to time `to`, or until `signal` matches `value`, then pauses. Threaded it returns at once; returns the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Until</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a Pause When condition: a run pauses on the step where `signal` comes to match `value`, or with `protectionTrip` where any protection trips. Kept across runs; returns its index.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause When</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the Pause When condition `index`, or all of them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Pause When</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>While paused: keeps a copy of the simulation state under `name` (default &quot;t = 3.200 s&quot;, the time), up to 20 per run; returns the name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take Snapshot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>t = %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>While paused: goes back to the snapshot `name`; the recording and the logs are cut to its time. Returns the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore Snapshot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The project&apos;s id, the older format it was opened from (0 = current), properties and settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The snapshots of the run, oldest first: name and time; empty while editing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Snapshots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>P, Q, S and cos φ of a part, or of every part that takes or delivers power with the total of the sources; a source reads negative.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Power Table</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4319,6 +4981,10 @@
     </message>
     <message>
         <source>Deletes sheets, instances, wires, labels, graphics or devices.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the setting range of motor protection switches and overload relays in one step; a current setting outside the new range is limited to it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4402,10 +5068,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets or toggles an action of a part (`S1.switchManual`) at the next step, or at `time`.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Operate Action</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4443,6 +5105,14 @@
     </message>
     <message>
         <source>Speed Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Pause When conditions (index, text, signal, value, tolerance or protectionTrip) and, while simulating, the one the last run paused at (hit: index, time, signal).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Pause When</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4559,6 +5229,22 @@
     </message>
     <message>
         <source>Shows or hides the Pages panel, the list of the document&apos;s pages; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phasors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5529,6 +6215,98 @@
         <source>Highlight Net</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Records a potential, pin current or measurement quantity from now on; signals, actions and device commands are always recorded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Trace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stops recording a potential, pin current or measurement quantity that was added as a trace.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Trace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The recorded traces: signal, number of points and whether it was added as a trace.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Traces</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The recorded changes of a signal (time, value) from `from` to `to`, with the value at `from`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal Trace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes recorded traces as CSV: a time column and one column per signal, every `step` seconds or at every change.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Traces</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes recorded traces as a timing diagram (SVG or PNG): one lane per signal over the time from `from` to `to`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Timing Diagram</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes a lane from the Scope panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes every lane and both cursors from the Scope panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes the Scope panel&apos;s lanes, time window and cursors as a timing diagram (SVG, PNG) or a table (CSV).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writes the phasor diagram of the selected part or wire as an image (SVG, PNG).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Phasors</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
@@ -5558,6 +6336,61 @@
     </message>
     <message>
         <source>DC 0 V (M)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PhasorRenderer</name>
+    <message>
+        <source>Net</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Net %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No AC values</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full scale: U %1, I %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full scale: U %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full scale: I %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Potential against the reference (0 V)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voltages against N</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voltages against the reference (0 V)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phasor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Magnitude</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>+ %1 more</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

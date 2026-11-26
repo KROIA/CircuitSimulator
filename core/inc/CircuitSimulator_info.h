@@ -122,7 +122,12 @@ namespace CircuitSimulator
 		static QWidget *createInfoWidget(QWidget* parent = nullptr, bool disableHyperlink = false);
 
 /// USER_SECTION_START 5
-
+		// The version as users see it, "major.minor.patch" without padding (0.5.0): the CLI's --version, the About
+		// dialog and crash reports (T-187). Version::toString keeps the template's "MM.mm.pppp".
+		static std::string versionText()
+		{
+			return std::to_string(versionMajor) + "." + std::to_string(versionMinor) + "." + std::to_string(versionPatch);
+		}
 /// USER_SECTION_END
 	};
 

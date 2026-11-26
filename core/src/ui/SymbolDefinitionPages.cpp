@@ -2,6 +2,7 @@
 // @brief The symbol editor's Parameters, Actions and Info pages, and addSymbolPages.
 #include "ui/SymbolDefinitionPages.h"
 #include "edit/PartOperations.h"
+#include "model/Quantity.h"
 #include "simulation/Compile.h"
 #include "ui/ActionHub.h"
 #include "ui/BlockParametersDialog.h"
@@ -13,6 +14,7 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -133,8 +135,15 @@ namespace CircuitSimulator
 		const QString name = editor.objectName() + QStringLiteral(".parameters");
 		setObjectName(editor.objectName() + QStringLiteral(".page.parameters"));
 		QVBoxLayout* layout = new QVBoxLayout(this);
-		m_table = newTable(this, name + QStringLiteral(".table"), { tr("Key"), tr("Label"), tr("Default"), tr("Unit"), tr("Exposure") });
+		m_table = newTable(this, name + QStringLiteral(".table"), { tr("Key"), tr("Label"), tr("Default"), tr("Unit"), tr("Exposure"), tr("Tunable") });
 		m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+		m_table->horizontalHeaderItem(TunableColumn)->setToolTip(tr("A tunable parameter can be changed in Properties while the simulation runs."));
+		connect(m_table, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
+			if (m_loading || !item || item->column() != TunableColumn || !m_table->item(item->row(), KeyColumn))
+				return;
+			if (!setTunable(m_table->item(item->row(), KeyColumn)->text(), item->checkState() == Qt::Checked))
+				refresh();
+		});
 		layout->addWidget(m_table, 1);
 		m_behaviour = new QLabel(this);
 		m_behaviour->setObjectName(name + QStringLiteral(".behaviour"));
@@ -175,18 +184,54 @@ namespace CircuitSimulator
 		return m_dialog;
 	}
 
-	void SymbolParametersPage::refresh()
+	bool SymbolParametersPage::setTunable(const QString& key, bool tunable)
 	{
 		const Definition* part = m_editor.part();
+		const ParameterDecl* decl = part ? part->parameter(key) : nullptr;
+		if (!decl || !m_editor.editable() || decl->tunable == tunable)
+			return false;
+		// Declared keys keep the fields not given (definition.setParameters).
+		QVariantList records;
+		for (const ParameterDecl& each : part->parameters)
+		{
+			QVariantMap record{ { QStringLiteral("key"), each.key } };
+			if (each.key == key)
+				record.insert(QStringLiteral("tunable"), tunable);
+			records.append(record);
+		}
+		const bool ok =
+			m_editor.hub().run(QStringLiteral("definition.setParameters"), { { QStringLiteral("definition"), idOf(m_editor) }, { QStringLiteral("parameters"), records } }).ok;
+		refresh();
+		return ok;
+	}
+
+	void SymbolParametersPage::refresh()
+	{
+		m_loading = true;
+		const Definition* part = m_editor.part();
 		const std::vector<ParameterDecl> parameters = part ? part->parameters : std::vector<ParameterDecl>();
+		const bool editing = part && m_editor.editable();
 		m_table->setRowCount(int(parameters.size()));
 		for (int row = 0; row < int(parameters.size()); ++row)
 		{
 			const ParameterDecl& decl = parameters[std::size_t(row)];
 			const QString cells[] = { decl.key, localized(decl.label, uiLanguage()), parameterValueText(decl.defaultValue), decl.unit, exposureName(decl.exposure) };
-			for (int column = 0; column < 5; ++column)
-				m_table->setItem(row, column, fixedItem(cells[column]));
+			// Cells are updated in place, so no item goes while its own itemChanged runs (the tunable check box).
+			for (int column = 0; column < TunableColumn; ++column)
+				if (QTableWidgetItem* item = m_table->item(row, column))
+					item->setText(cells[column]);
+				else
+					m_table->setItem(row, column, fixedItem(cells[column]));
+			QTableWidgetItem* tunable = m_table->item(row, TunableColumn);
+			if (!tunable)
+			{
+				tunable = new QTableWidgetItem;
+				m_table->setItem(row, TunableColumn, tunable);
+			}
+			tunable->setFlags(editing ? Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable : Qt::ItemIsSelectable);
+			tunable->setCheckState(decl.tunable ? Qt::Checked : Qt::Unchecked);
 		}
+		m_loading = false;
 		QStringList keys;
 		if (const BehaviourInfo* info = part ? behaviourInfo(part->behaviour) : nullptr)
 			for (const ParameterDecl& decl : info->parameters)
@@ -206,7 +251,8 @@ namespace CircuitSimulator
 		QVBoxLayout* layout = new QVBoxLayout(this);
 		m_table = newTable(this, name + QStringLiteral(".table"), { tr("Key"), tr("Label (English)"), tr("Label (German)"), tr("Required"), tr("Exposure"),
 																	tr("Default binding") });
-		m_table->setToolTip(tr("Default binding: sources separated by commas, e.g. \"mouse\", \"mouse toggle\", \"key F5\", \"device\"."));
+		m_table->setToolTip(tr("Default binding: sources separated by commas, e.g. \"mouse\", \"mouse toggle\", \"key F5\", \"device\". "
+							   "For an analog action \"mouse\" is the mouse wheel and \"key Up Down\" a key pair."));
 		connect(m_table, &QTableWidget::itemChanged, this, [this]() {
 			if (!m_loading)
 				commitTable();
@@ -225,6 +271,40 @@ namespace CircuitSimulator
 		buttons->addWidget(m_add);
 		buttons->addWidget(m_remove);
 		layout->addLayout(buttons);
+
+		// The analog range and key pair of the current action (T-192).
+		m_analog = new QWidget(this);
+		m_analog->setObjectName(name + QStringLiteral(".analog"));
+		QVBoxLayout* analogLayout = new QVBoxLayout(m_analog);
+		analogLayout->setContentsMargins(0, 0, 0, 0);
+		m_analogTitle = new QLabel(m_analog);
+		m_analogTitle->setObjectName(name + QStringLiteral(".analog.title"));
+		m_analogTitle->setWordWrap(true);
+		analogLayout->addWidget(m_analogTitle);
+		QFormLayout* analogForm = new QFormLayout;
+		const auto field = [this, &name, analogForm](const QString& suffix, const QString& label, const QString& tip) {
+			QLineEdit* edit = new QLineEdit(m_analog);
+			edit->setObjectName(name + QLatin1Char('.') + suffix);
+			edit->setToolTip(tip);
+			connect(edit, &QLineEdit::editingFinished, this, [this]() {
+				if (!m_loading)
+					commitAnalog();
+			});
+			analogForm->addRow(label, edit);
+			return edit;
+		};
+		m_minimum = field(QStringLiteral("min"), tr("Minimum"), tr("The lowest value; SI prefixes such as 4.7k are accepted. Empty: 0."));
+		m_maximum = field(QStringLiteral("max"), tr("Maximum"), tr("The highest value; it must be above the minimum. Empty: 1 (or the minimum)."));
+		m_step = field(QStringLiteral("step"), tr("Step"), tr("The change of one wheel notch or key press, above 0 and at most the range. Empty: a hundredth of the range."));
+		m_unit = field(QStringLiteral("unit"), tr("Unit"), tr("The unit shown with the value, e.g. % or V."));
+		m_keyUp = field(QStringLiteral("keyUp"), tr("Key up"), tr("The key that raises the value by one step, e.g. Up or PgUp; saved once both keys are set."));
+		m_keyDown = field(QStringLiteral("keyDown"), tr("Key down"), tr("The key that lowers the value by one step, e.g. Down or PgDown; clear both keys to remove the pair."));
+		analogLayout->addLayout(analogForm);
+		layout->addWidget(m_analog);
+		connect(m_table, &QTableWidget::currentCellChanged, this, [this]() {
+			if (!m_loading)
+				refreshAnalog();
+		});
 		connect(&editor, &SymbolEditor::stateChanged, this, &SymbolActionsPage::refresh);
 		refresh();
 	}
@@ -241,7 +321,7 @@ namespace CircuitSimulator
 				sources.append(QStringLiteral("mouse") + mode);
 				break;
 			case ActionSource::Kind::Key:
-				sources.append(QStringLiteral("key ") + source.key + mode);
+				sources.append(QStringLiteral("key ") + source.key + (source.keyDown.isEmpty() ? QString() : QLatin1Char(' ') + source.keyDown) + mode);
 				break;
 			case ActionSource::Kind::Device:
 				sources.append(QStringLiteral("device"));
@@ -273,6 +353,10 @@ namespace CircuitSimulator
 			}
 			else
 				return std::nullopt;
+			// "key Up Down": the second key of a pair (analog actions).
+			const auto isMode = [](const QString& word) { return word.compare(QLatin1String("toggle"), Qt::CaseInsensitive) == 0 || word.compare(QLatin1String("hold"), Qt::CaseInsensitive) == 0; };
+			if (source.kind == ActionSource::Kind::Key && !words.isEmpty() && !isMode(words.front()))
+				source.keyDown = words.takeFirst();
 			if (!words.isEmpty() && source.kind != ActionSource::Kind::Device)
 			{
 				const QString mode = words.takeFirst().toLower();
@@ -306,18 +390,37 @@ namespace CircuitSimulator
 					record.insert(QStringLiteral("mode"), source.mode == ActionSource::Mode::Toggle ? QStringLiteral("toggle") : QStringLiteral("hold"));
 				if (source.kind == ActionSource::Kind::Key)
 					record.insert(QStringLiteral("key"), source.key);
+				if (source.kind == ActionSource::Kind::Key && !source.keyDown.isEmpty())
+					record.insert(QStringLiteral("keyDown"), source.keyDown);
 				sources.append(record);
 			}
-			records.append(QVariantMap{ { QStringLiteral("key"), decl.key },
-										{ QStringLiteral("label"), localizedVariant(decl.label) },
-										{ QStringLiteral("required"), decl.required },
-										{ QStringLiteral("exposure"), exposureKey(decl.exposure) },
-										{ QStringLiteral("default"), sources } });
+			QVariantMap record{ { QStringLiteral("key"), decl.key },
+								{ QStringLiteral("label"), localizedVariant(decl.label) },
+								{ QStringLiteral("required"), decl.required },
+								{ QStringLiteral("exposure"), exposureKey(decl.exposure) },
+								{ QStringLiteral("default"), sources } };
+			// Only a changed range is sent, so it is checked only when this edit touches it.
+			const auto stored = std::find_if(part->actions.begin(), part->actions.end(), [&decl](const ActionDecl& a) { return a.key == decl.key; });
+			const auto number = [](const std::optional<double>& value) { return value ? QVariant(*value) : QVariant::fromValue(nullptr); };
+			if (stored == part->actions.end() || stored->minimum != decl.minimum || stored->maximum != decl.maximum || stored->step != decl.step)
+			{
+				record.insert(QStringLiteral("min"), number(decl.minimum));
+				record.insert(QStringLiteral("max"), number(decl.maximum));
+				record.insert(QStringLiteral("step"), number(decl.step));
+			}
+			if (stored == part->actions.end() || stored->unit != decl.unit)
+				record.insert(QStringLiteral("unit"), decl.unit);
+			records.append(record);
 		}
+		const auto sameSources = [](const ActionBinding& a, const ActionBinding& b) {
+			return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](const ActionSource& x, const ActionSource& y) {
+					   return x.kind == y.kind && x.key == y.key && x.keyDown == y.keyDown && (x.kind == ActionSource::Kind::Device || x.mode == y.mode);
+				   });
+		};
 		const bool same = actions.size() == part->actions.size()
-			&& std::equal(actions.begin(), actions.end(), part->actions.begin(), [](const ActionDecl& a, const ActionDecl& b) {
-				   return a.key == b.key && a.label == b.label && a.required == b.required && a.exposure == b.exposure
-					   && bindingText(a.defaultBinding) == bindingText(b.defaultBinding);
+			&& std::equal(actions.begin(), actions.end(), part->actions.begin(), [&sameSources](const ActionDecl& a, const ActionDecl& b) {
+				   return a.key == b.key && a.label == b.label && a.required == b.required && a.exposure == b.exposure && sameSources(a.defaultBinding, b.defaultBinding)
+					   && a.minimum == b.minimum && a.maximum == b.maximum && a.step == b.step && a.unit == b.unit;
 			   });
 		if (same)
 			return false;
@@ -439,6 +542,109 @@ namespace CircuitSimulator
 		m_add->setEnabled(editing && m_addKey->count() > 0);
 		m_remove->setEnabled(editing && !actions.empty());
 		m_loading = false;
+		refreshAnalog();
+	}
+
+	int SymbolActionsPage::analogRow() const
+	{
+		const Definition* part = m_editor.part();
+		if (!part || part->actions.empty())
+			return -1;
+		const int current = m_table->currentRow();
+		if (current >= 0 && current < int(part->actions.size()))
+			return current;
+		const auto analog = std::find_if(part->actions.begin(), part->actions.end(), [](const ActionDecl& decl) { return decl.type == ActionType::Analog; });
+		return analog != part->actions.end() ? int(analog - part->actions.begin()) : 0;
+	}
+
+	void SymbolActionsPage::refreshAnalog()
+	{
+		m_loading = true;
+		const Definition* part = m_editor.part();
+		const int row = analogRow();
+		const ActionDecl* decl = row >= 0 ? &part->actions[std::size_t(row)] : nullptr;
+		const bool analog = decl && decl->type == ActionType::Analog;
+		const auto number = [](const std::optional<double>& value) { return value ? QString::number(*value, 'g', 12) : QString(); };
+		const auto pair = decl ? std::find_if(decl->defaultBinding.begin(), decl->defaultBinding.end(), [](const ActionSource& s) { return s.kind == ActionSource::Kind::Key; })
+							   : ActionBinding::const_iterator();
+		const bool paired = decl && pair != decl->defaultBinding.end();
+		if (!decl)
+			m_analogTitle->setText(tr("Analog range: the part has no actions."));
+		else if (analog)
+			m_analogTitle->setText(tr("Analog range of %1: the mouse wheel or the key pair changes it by one step.").arg(decl->key));
+		else
+			m_analogTitle->setText(tr("%1 is an on/off action; range, step, unit and key pair apply to analog actions.").arg(decl->key));
+		m_minimum->setText(analog ? number(decl->minimum) : QString());
+		m_maximum->setText(analog ? number(decl->maximum) : QString());
+		m_step->setText(analog ? number(decl->step) : QString());
+		m_unit->setText(analog ? decl->unit : QString());
+		m_keyUp->setText(analog && paired ? pair->key : QString());
+		m_keyDown->setText(analog && paired ? pair->keyDown : QString());
+		const bool enabled = analog && m_editor.editable();
+		for (QLineEdit* edit : { m_minimum, m_maximum, m_step, m_unit, m_keyUp, m_keyDown })
+			edit->setEnabled(enabled);
+		m_loading = false;
+	}
+
+	void SymbolActionsPage::commitAnalog()
+	{
+		const Definition* part = m_editor.part();
+		const int row = analogRow();
+		if (!part || row < 0 || part->actions[std::size_t(row)].type != ActionType::Analog)
+			return;
+		std::vector<ActionDecl> actions = part->actions;
+		ActionDecl& decl = actions[std::size_t(row)];
+		bool readable = true;
+		const auto read = [&readable](const QLineEdit* edit, std::optional<double>& target) {
+			const QString text = edit->text().trimmed();
+			if (text.isEmpty())
+				target.reset();
+			else if (const std::optional<double> value = parseQuantity(text))
+				target = *value;
+			else
+				readable = false;
+		};
+		read(m_minimum, decl.minimum);
+		read(m_maximum, decl.maximum);
+		read(m_step, decl.step);
+		decl.unit = m_unit->text().trimmed();
+		// The key pair: set once both keys are given, removed when both are cleared; one key alone waits for the other.
+		// Key texts in the portable form the Properties panel stores ("pgup" -> "PgUp"); one that does not read is refused.
+		const auto keyText = [](const QLineEdit* edit) {
+			const QString text = edit->text().trimmed();
+			return text.isEmpty() ? QString() : QKeySequence::fromString(text, QKeySequence::PortableText).toString(QKeySequence::PortableText);
+		};
+		const QString up = keyText(m_keyUp);
+		const QString down = keyText(m_keyDown);
+		readable = readable && up.isEmpty() == m_keyUp->text().trimmed().isEmpty() && down.isEmpty() == m_keyDown->text().trimmed().isEmpty();
+		const auto pair = std::find_if(decl.defaultBinding.begin(), decl.defaultBinding.end(), [](const ActionSource& s) { return s.kind == ActionSource::Kind::Key; });
+		if (up.isEmpty() && down.isEmpty())
+		{
+			if (pair != decl.defaultBinding.end())
+				decl.defaultBinding.erase(pair);
+		}
+		else if (!up.isEmpty() && !down.isEmpty())
+		{
+			if (pair != decl.defaultBinding.end())
+			{
+				pair->key = up;
+				pair->keyDown = down;
+			}
+			else
+			{
+				ActionSource source;
+				source.kind = ActionSource::Kind::Key;
+				source.key = up;
+				source.keyDown = down;
+				decl.defaultBinding.push_back(source);
+			}
+		}
+		if (!readable)
+		{
+			refreshAnalog();	// the stored values again
+			return;
+		}
+		setActions(actions);
 	}
 
 	// ---- SymbolInfoPage ----

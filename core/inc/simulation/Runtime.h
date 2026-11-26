@@ -5,35 +5,45 @@
 
 #include "simulation/Compile.h"
 #include "simulation/NetworkSolver.h"
+#include "simulation/Recorder.h"
 #include <memory>
 #include <optional>
 
 namespace CircuitSimulator
 {
 	struct SimulationState;
+	struct SimulationSnapshot;
 
 	// A signal value: boolean, number or choice (03 section 6).
 	using SignalValue = LiteralValue;
 
 	// A timed input (03 section 5). Scripts and tests set the action by name: the input level is OR-ed into the
-	// action whatever its binding holds.
+	// action whatever its binding holds. An analog action (T-180) holds a number within its range: SetAnalog sets it,
+	// Adjust moves it by whole steps (a wheel notch or a key press each), both clamped to the range. SetParameter changes
+	// a tunable parameter (D8): applied only when the definition declares it tunable and the behaviour takes it, else
+	// the event sim.notTunable is logged and the stimulus is not.
 	struct Stimulus
 	{
 		enum class Kind
 		{
-			SetInput,		// press or release (`value`)
-			ToggleInput		// flip
+			SetInput,		// press or release (`value`); boolean actions
+			ToggleInput,	// flip; boolean actions
+			SetAnalog,		// analog action to `amount`
+			Adjust,			// analog action by `amount` steps (negative: down)
+			SetParameter	// tunable parameter `action` to `amount`
 		};
 
 		double time = 0.0;		// applied by the first step that starts at or after it
 		InstancePath target;	// the part
-		QString action;
+		QString action;			// the action key; SetParameter: the parameter key
 		Kind kind = Kind::SetInput;
 		bool value = false;		// SetInput only
+		double amount = 0.0;	// SetAnalog, Adjust, SetParameter
 
 		bool operator==(const Stimulus& other) const
 		{
-			return time == other.time && target == other.target && action == other.action && kind == other.kind && value == other.value;
+			return time == other.time && target == other.target && action == other.action && kind == other.kind && value == other.value
+				&& amount == other.amount;
 		}
 	};
 
@@ -90,6 +100,10 @@ namespace CircuitSimulator
 		std::vector<NetworkSolver::Value> currents;
 		std::vector<std::vector<NetworkSolver::Value>> pinCurrents;	// per component: current into each pin
 		int solverNodes = 0;	// unknown potentials of the solve: one per wire net, internal and fault nodes (not per point)
+		// The ideal net (D-053) of each RuntimeModel node, as solved: points with the same number are joined by wires,
+		// labels, ports and the closed contacts of this solve (I-045, the Phasors panel's net). Numbers are not stable
+		// across solves.
+		std::vector<int> nets;
 	};
 
 	// Everything at one time (03 section 6). The only thing views read.
@@ -102,9 +116,19 @@ namespace CircuitSimulator
 		std::vector<int> overCurrentSegments;	// wire segments marked by a short circuit, sorted
 		std::vector<Diagnostic> active;			// raised runtime conditions
 		RuntimeLog log;							// everything raised, cleared or reported so far
+		// The recording (03 section 6, D-060 Q5; T-172), shared with the simulation without copying: one trace per
+		// RuntimeModel::signalTable entry from the start of the run, then one per added trace (Simulation::addTrace).
+		// A point at time t holds the value the frame at t shows.
+		std::vector<Trace> traces;
+		std::vector<SignalRef> addedTraces;		// the potentials, pin currents and measurements of the added traces, in order
+
+		// The trace of `ref`: its signal-table entry, or an added potential, pin current or measurement; nullptr when not
+		// recorded.
+		const Trace* trace(const SignalRef& ref) const;
 
 		// Value of a signal; a potential or a pin current reads as a number (volt, ampere): the signed DC value
-		// without an AC part, otherwise the RMS of both. nullopt when the reference names nothing in the model.
+		// without an AC part, otherwise the RMS of both. A measurement (`M1.p`, T-176) reads as Measurements.h computes
+		// it from the solution. nullopt when the reference names nothing in the model.
 		std::optional<SignalValue> value(const SignalRef& ref) const;
 		// The same by notation (03 section 6), e.g. "H1.on", "Q1.13.i".
 		std::optional<SignalValue> value(const Project& project, const QUuid& root, const QString& notation) const;
@@ -116,15 +140,29 @@ namespace CircuitSimulator
 	//   conditions (raised and cleared):
 	//     runtime.overvoltage     volts, rated volts         warning, at the load or coil
 	//     runtime.phaseMissing    live windings              warning, at the three-phase motor
+	//     runtime.motorOverload   amperes, rated amperes     warning, at the three-phase motor (above 1.05 x rated current)
 	//   events (stay in the log):
 	//     runtime.shortCircuit    amperes, limit amperes     error, at the source or transformer, then the over-current wires and contacts
 	//                                                        (a source looped by ideal connections draws voltage / faultResistance)
+	//     runtime.protectionTripped cause, amperes, setting  warning, at the MCB or motor protection switch (cause thermal
+	//                                                        or magnetic; amperes = largest pole current of the trip step)
+	//     sim.notTunable          parameter key              warning, at the part: a SetParameter stimulus for a parameter
+	//                                                        that is not tunable (not declared so, or the behaviour does not take it)
 	//     runtime.singular        -                          error, at the elements of the failing equation
 	//     runtime.noConvergence   -                          error, at the element that moved most
+	//     sim.traceTruncated      limit points               info, no location: the recording reached its limit and
+	//                                                        drops its oldest points from now on (once per simulation)
+	// Recording (T-172, D-060 Q5): every signal-table entry (behaviour signals, action values, device commands) is
+	// recorded from the start, one point per change (exact), appended at the end of each step and stamped with the
+	// time after it; added potentials and pin currents are sampled every step and stored on a relative change above
+	// 1e-9. At most TraceRecorder::defaultLimit points over all traces (TraceRecorder::enforceLimit()).
 	class CIRCUIT_SIMULATOR_API Simulation
 	{
 	public:
 		static constexpr double defaultStep = 1e-3;	// s; becomes a project simulation setting
+		// Extra solves per step for parts that settle on the solution (ElectricalPart::settle, I-046); a part still
+		// moving after them is solved at the next step.
+		static constexpr int settlePasses = 3;
 
 		// `model` is a compile result without errors (not null).
 		explicit Simulation(std::shared_ptr<const RuntimeModel> model, double step = defaultStep);
@@ -145,6 +183,28 @@ namespace CircuitSimulator
 		const std::vector<Stimulus>& stimulusLog() const;
 		// Solves of the electrical engine so far.
 		int solveCount() const;
+
+		// Records a potential, a pin current or a measurement (SignalRef::sampled()) from now on, starting with its value
+		// now; publishes a frame that has it. A signal-table entry is recorded anyway: true and nothing changes. False
+		// when `ref` names nothing in the model.
+		bool addTrace(const SignalRef& ref);
+		// Stops an added trace and publishes a frame without it; false when `ref` is not an added trace.
+		bool removeTrace(const SignalRef& ref);
+		std::vector<SignalRef> addedTraces() const;
+		// The cap on the recorded points (default TraceRecorder::defaultLimit); for tests.
+		void setTraceLimit(std::size_t points);
+
+		// Snapshots (Q12, T-183). snapshot(): a copy of the state at the current time: a clone of every behaviour, the
+		// inputs and analog values, the signal values and device commands, the queued stimuli, the last solution with its
+		// elements, the active conditions and short-circuit marks, and the solver's pattern (not its factorisation). The
+		// recording, the stimulus log and the runtime log are not copied: they only grow, so the snapshot keeps their
+		// length at its time.
+		std::shared_ptr<const SimulationSnapshot> snapshot() const;
+		// Back to the time of `saved` (taken from this simulation): its state, the stimulus log and runtime log cut to
+		// their length then and every trace cut to its time (so a saved recording replays the restored history). The
+		// electrical engine is marked dirty, so the first step after it solves again, and a frame is published. The added
+		// traces stay as they are now; one left without a point starts again with its value at that time.
+		void restore(const SimulationSnapshot& saved);
 
 	private:
 		void publish();
