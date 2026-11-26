@@ -269,6 +269,23 @@ namespace CircuitSimulator
 		}
 		else
 			m_turns = (m_turns + 1) % 4;
+
+		// The frame points of the selection as turned, in place: what the frame clamps the turned drag by (as
+		// MoveMode::update). Computed once per turn on the scratch copy, which the forced update below then puts back to
+		// the preview; a mouse move must not touch the scratch copy, which the view draws (I-052).
+		m_turnedBounds.reset();
+		if ((m_turns != 0 || m_mirrored) && shownSheet(view) && drawingArea(*view.project(), view.block(), view.sheet()))
+		{
+			ensureScratch(view);
+			m_scratchEdit->rollBack();
+			const Definition* turned = turnScratch(view, selection()) ? m_scratch->definition(view.block()) : nullptr;
+			const Sheet* sheet = turned ? turned->sheet(view.sheet()) : nullptr;
+			std::vector<Id> ids;
+			for (Id id : selection())
+				if (turned && (turned->instance(id) || turned->wire(id) || turned->label(id) || turned->graphic(id)))
+					ids.push_back(id);
+			m_turnedBounds = sheet ? framePointBounds(*m_scratch, *sheet, ids) : std::nullopt;
+		}
 		updateDrag(view, true);
 	}
 
@@ -279,21 +296,10 @@ namespace CircuitSimulator
 		QPoint offset = keptInFrame(view, selection(), vertex, wanted);
 		if (m_state == State::Drag && (m_turns != 0 || m_mirrored))
 		{
-			// Clamped for the elements as turned (as MoveMode::update).
+			// Clamped for the elements as turned (as MoveMode::update), with the bounds turnDrag() took.
 			offset = wanted;
-			if (const std::optional<QRectF> area = shownSheet(view) ? drawingArea(*view.project(), view.block(), view.sheet()) : std::nullopt)
-			{
-				ensureScratch(view);
-				m_scratchEdit->rollBack();
-				const Definition* turned = turnScratch(view, selection()) ? m_scratch->definition(view.block()) : nullptr;
-				const Sheet* sheet = turned ? turned->sheet(view.sheet()) : nullptr;
-				std::vector<Id> ids;
-				for (Id id : selection())
-					if (turned && (turned->instance(id) || turned->wire(id) || turned->label(id) || turned->graphic(id)))
-						ids.push_back(id);
-				if (const std::optional<QRectF> bounds = sheet ? framePointBounds(*m_scratch, *sheet, ids) : std::nullopt)
-					offset = clampOffset(*area, *bounds, wanted);
-			}
+			if (const std::optional<QRectF> area = m_turnedBounds && shownSheet(view) ? drawingArea(*view.project(), view.block(), view.sheet()) : std::nullopt)
+				offset = clampOffset(*area, *m_turnedBounds, wanted);
 		}
 		if (force || offset != m_offset || (offset != wanted) != m_clamped)
 		{

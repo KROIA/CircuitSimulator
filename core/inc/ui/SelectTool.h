@@ -274,6 +274,7 @@ namespace CircuitSimulator
 		int m_turns = 0;			// of the dragged selection: quarter turns clockwise after mirroring (I-050)
 		bool m_mirrored = false;
 		bool m_moveFirst = false;	// the turned drag moves before it turns (a turn alone would leave the frame)
+		std::optional<QRectF> m_turnedBounds;	// frame points of the selection as turned, in place (clamping, I-052)
 		Id m_hit = 0;
 		bool m_moved = false;		// past the drag distance since the press
 		bool m_collapse = false;	// a click without moving makes m_hit the only selection
