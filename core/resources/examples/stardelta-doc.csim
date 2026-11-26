@@ -160,6 +160,13 @@
                         "de": "Kennbuchstabe Q statt K (IEC 81346-2: Schütz). Vorhandene Kennzeichen bleiben.",
                         "en": "Tag letter Q instead of K (IEC 81346-2: contactor). Existing tags stay."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Bemessungsspannung steht unter dem Kennzeichen neben der Spule; das Spulenrechteck bleibt leer (SN EN 60617).",
+                        "en": "The rated voltage is written under the tag beside the coil; the coil outline stays empty (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -348,7 +355,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -393,9 +400,9 @@
                     ],
                     "texts": [
                         {
-                            "at": "0,0",
+                            "anchor": "left",
+                            "at": "1.4,1",
                             "key": "volt",
-                            "size": 0.45,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -458,6 +465,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -502,7 +516,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -589,8 +603,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         }
                     ],
                     "texts": [
@@ -631,6 +645,13 @@
                     "text": {
                         "de": "Die Spannung lässt sich während der Simulation ändern.",
                         "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
                 }
             ],
@@ -737,7 +758,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -782,7 +803,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.5,0.75",
+                            "at": "1.5,1",
                             "key": "volt",
                             "text": "{voltage} V DC"
                         }
@@ -1059,6 +1080,20 @@
                         "de": "Die Last lässt sich während der Simulation ändern.",
                         "en": "The load can be changed while the simulation runs."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "cos φ wird verwendet: der Strom eilt der Spannung um φ nach (sein Betrag bleibt der Bemessungsstrom).",
+                        "en": "cos φ is used: the current lags the voltage by φ (its magnitude stays the rated current)."
+                    }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Die äusseren Anschlussleitungen beginnen gerade an den Klemmen, damit die Anschlussbezeichnungen daneben frei bleiben.",
+                        "en": "The corner leads start straight from the terminals, so the terminal designations beside them stay clear."
+                    }
                 }
             ],
             "description": {
@@ -1207,7 +1242,7 @@
                     "y": 0
                 }
             ],
-            "revision": 4,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1218,28 +1253,28 @@
                     },
                     "shapes": [
                         {
-                            "points": "-2,-2 -0.85,-0.85",
-                            "type": "line"
+                            "points": "-2,-2 -2,-1.1 -1.04,-0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "0,-2 0,-1.2",
                             "type": "line"
                         },
                         {
-                            "points": "2,-2 0.85,-0.85",
-                            "type": "line"
+                            "points": "2,-2 2,-1.1 1.04,-0.6",
+                            "type": "polyline"
                         },
                         {
-                            "points": "-2,2 -0.85,0.85",
-                            "type": "line"
+                            "points": "-2,2 -2,1.1 -1.04,0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "0,2 0,1.2",
                             "type": "line"
                         },
                         {
-                            "points": "2,2 0.85,0.85",
-                            "type": "line"
+                            "points": "2,2 2,1.1 1.04,0.6",
+                            "type": "polyline"
                         },
                         {
                             "points": "3,0 1.2,0",
@@ -1439,6 +1474,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Motorschutzschalter mit einstellbarem Bemessungsstrom Ir (Stromeinstellung). Ein Klick schaltet ihn ein oder aus. Er löst thermisch nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und magnetisch sofort ab 13 × Ir; solange er heiss ist, lässt er sich nicht wieder einschalten. Einstellbereich 17–22 A.",
                 "en": "Motor protection switch with an adjustable current setting Ir. A click switches it on or off. It trips thermally to trip class 10 (7.2 × Ir after about 6 s) and magnetically at once from 13 × Ir; while it is hot, it cannot be switched on again. Setting range 17–22 A."
@@ -1563,6 +1607,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1941,7 +1986,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "4.5,0.75",
+                            "at": "4.5,1",
                             "key": "rating",
                             "text": "{currentSetting} A"
                         }
@@ -3168,6 +3213,13 @@
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schützzeichen (Halbkreis) an jedem Festkontakt (SN EN 60617).",
+                        "en": "Contactor mark (semicircle) on each fixed contact (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -3240,7 +3292,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3389,6 +3441,27 @@
                                 }
                             ],
                             "type": "group"
+                        },
+                        {
+                            "center": "-2,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "2,-0.6",
+                            "radius": 0.2,
+                            "start": 0,
+                            "sweep": 180,
+                            "type": "arc"
                         }
                     ],
                     "texts": [
@@ -3452,6 +3525,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -3496,7 +3576,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3575,8 +3655,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         }
                     ],
                     "texts": [
@@ -3624,6 +3704,13 @@
                     "text": {
                         "de": "Die Spannung lässt sich während der Simulation ändern.",
                         "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Frequenz als Eigenschaft (50 Hz, oder 60 Hz); Spulen und Kondensatoren rechnen damit. Alle Wechselspannungsquellen einer Schaltung müssen dieselbe Frequenz haben.",
+                        "en": "Frequency as a property (50 Hz, or 60 Hz); inductors and capacitors use it. All AC sources of a circuit must have the same frequency."
                     }
                 }
             ],
@@ -3689,6 +3776,29 @@
                 },
                 {
                     "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 50
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 60
+                        }
+                    ],
+                    "default": 50,
+                    "exposure": "editable",
+                    "key": "frequency",
+                    "label": {
+                        "de": "Frequenz",
+                        "en": "Frequency"
+                    },
+                    "min": 1,
+                    "unit": "Hz"
+                },
+                {
+                    "choices": [
                     ],
                     "default": 50,
                     "exposure": "readOnly",
@@ -3751,7 +3861,7 @@
                     "y": 4
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3831,6 +3941,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Leitungsschutzschalter (LS) für einen Aussenleiter. Ein Klick schaltet ihn ein oder aus. Er löst thermisch bei Überlast aus (2 × In nach etwa 60 s) und magnetisch sofort ab 5 × In (B) oder 10 × In (C); danach ist er aus, bis er wieder eingeschaltet wird.",
                 "en": "Miniature circuit breaker for one line conductor. A click switches it on or off. It trips thermally on overload (2 × In after about 60 s) and magnetically at once from 5 × In (B) or 10 × In (C); then it is off until it is switched on again."
@@ -3983,6 +4102,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4273,7 +4393,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "0.5,0.75",
+                            "at": "0.5,1",
                             "key": "rating",
                             "text": "{curve}{ratedCurrent}"
                         }
@@ -4441,6 +4561,15 @@
                 "de": "Schütze und Relais",
                 "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Anzugsverzögerte Spule: Seitenkästchen mit Kreuz (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
+                        "en": "Slow-operating coil: side box with a cross (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
+                    }
+                }
+            ],
             "description": {
                 "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",
                 "en": "Timing relay that switches its contacts once it has been energised for the delay."
@@ -4627,6 +4756,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4707,13 +4837,21 @@
                         {
                             "points": "-0.8,-0.5 -0.4,-0.5 -0.4,0.5 -0.8,0.5",
                             "type": "polyline"
+                        },
+                        {
+                            "points": "-0.8,-0.5 -0.4,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.8,0.5 -0.4,-0.5",
+                            "type": "line"
                         }
                     ],
                     "texts": [
                         {
-                            "at": "0.2,0",
+                            "anchor": "left",
+                            "at": "1.4,1.75",
                             "key": "volt",
-                            "size": 0.4,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -4724,7 +4862,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.4,0.75",
+                            "at": "1.4,1",
                             "key": "preset",
                             "text": "{preset} s"
                         }
@@ -4786,5 +4924,5 @@
         ],
         "window": 0
     },
-    "writtenBy": "0.3.0"
+    "writtenBy": "0.4.0"
 }

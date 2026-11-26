@@ -160,6 +160,13 @@
                         "de": "Kennbuchstabe Q statt K (IEC 81346-2: Schütz). Vorhandene Kennzeichen bleiben.",
                         "en": "Tag letter Q instead of K (IEC 81346-2: contactor). Existing tags stay."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Bemessungsspannung steht unter dem Kennzeichen neben der Spule; das Spulenrechteck bleibt leer (SN EN 60617).",
+                        "en": "The rated voltage is written under the tag beside the coil; the coil outline stays empty (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -348,7 +355,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -393,9 +400,9 @@
                     ],
                     "texts": [
                         {
-                            "at": "0,0",
+                            "anchor": "left",
+                            "at": "1.4,1",
                             "key": "volt",
-                            "size": 0.45,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -458,6 +465,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -502,7 +516,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -589,8 +603,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         }
                     ],
                     "texts": [
@@ -625,6 +639,22 @@
                 "de": "Quellen",
                 "en": "Sources"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
             "description": {
                 "de": "Gleichspannungsquelle mit L+ und M (0 V); löst bei Kurzschluss aus.",
                 "en": "DC power supply with L+ and M (0 V); trips on a short circuit."
@@ -682,6 +712,7 @@
                         "en": "Voltage"
                     },
                     "min": 0.1,
+                    "tunable": true,
                     "unit": "V"
                 },
                 {
@@ -727,6 +758,7 @@
                     "y": 2
                 }
             ],
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -771,7 +803,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.5,0.75",
+                            "at": "1.5,1",
                             "key": "volt",
                             "text": "{voltage} V DC"
                         }
@@ -1391,6 +1423,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
+                        "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -1435,7 +1474,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1514,8 +1553,8 @@
                             "type": "group"
                         },
                         {
-                            "points": "-1.2,-0.35 -1.2,0.35",
-                            "type": "line"
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
                         }
                     ],
                     "texts": [
@@ -1539,16 +1578,32 @@
                 "de": "Verbraucher",
                 "en": "Loads"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Leistungsfaktor cos φ 0,8 an Wechselspannung: der Strom eilt der Spannung um φ nach. An Gleichspannung ändert sich nichts.",
+                        "en": "Power factor cos φ 0.8 on AC: the current lags the voltage by φ. On DC nothing changes."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Jetzt der Gleichstrommotor: Anschlüsse A1-A2 (EN 60034-8) und das Gleichstromzeichen unter M. Für Einphasen-Wechselstrom gibt es das neue Teil Motor 1~.",
+                        "en": "Now the DC motor: terminals A1-A2 (EN 60034-8) and the DC mark under M. For single-phase AC use the new part Motor 1~."
+                    }
+                }
+            ],
             "description": {
-                "de": "Gleichstrom- oder Einphasenmotor.",
-                "en": "DC or single-phase motor."
+                "de": "Gleichstrommotor, Anker A1-A2.",
+                "en": "DC motor, armature A1-A2."
             },
             "drives": "",
             "id": "bec06456-8384-5d27-a455-ed51c254350a",
             "kind": "part",
             "name": {
-                "de": "Motor DC / 1~",
-                "en": "Motor DC / 1~"
+                "de": "Motor DC",
+                "en": "Motor DC"
             },
             "nextId": 3,
             "parameters": [
@@ -1607,24 +1662,39 @@
                     },
                     "min": 0.1,
                     "unit": "W"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.8,
+                    "exposure": "editable",
+                    "key": "cosPhi",
+                    "label": {
+                        "de": "Leistungsfaktor cos φ (an Wechselspannung)",
+                        "en": "Power factor cos φ (on AC)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
                 }
             ],
             "pins": [
                 {
-                    "designation": "1",
+                    "designation": "A1",
                     "id": 1,
-                    "name": "1",
+                    "name": "A1",
                     "x": 0,
                     "y": -2
                 },
                 {
-                    "designation": "2",
+                    "designation": "A2",
                     "id": 2,
-                    "name": "2",
+                    "name": "A2",
                     "x": 0,
                     "y": 2
                 }
             ],
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1635,17 +1705,17 @@
                     },
                     "shapes": [
                         {
-                            "points": "0,-2 0,-0.75",
+                            "points": "0,-2 0,-1",
                             "type": "line"
                         },
                         {
-                            "points": "0,2 0,0.75",
+                            "points": "0,2 0,1",
                             "type": "line"
                         },
                         {
                             "center": "0,0",
                             "fill": "fill",
-                            "radius": 0.75,
+                            "radius": 1,
                             "rules": [
                                 {
                                     "kind": "state",
@@ -1663,11 +1733,15 @@
                             "type": "circle"
                         },
                         {
-                            "at": "0,0.05",
+                            "at": "0,-0.2",
                             "bold": true,
-                            "size": 0.7,
+                            "size": 0.75,
                             "text": "M",
                             "type": "text"
+                        },
+                        {
+                            "points": "-0.35,0.45 0.35,0.45",
+                            "type": "line"
                         },
                         {
                             "pivot": "0,0",
@@ -1682,7 +1756,7 @@
                             "shapes": [
                                 {
                                     "center": "0,0",
-                                    "radius": 1,
+                                    "radius": 1.3,
                                     "rules": [
                                         {
                                             "kind": "state",
@@ -1727,6 +1801,15 @@
                 "de": "Schütze und Relais",
                 "en": "Contactors and relays"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Anzugsverzögerte Spule: Seitenkästchen mit Kreuz (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
+                        "en": "Slow-operating coil: side box with a cross (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
+                    }
+                }
+            ],
             "description": {
                 "de": "Zeitrelais, das seine Kontakte umschaltet, wenn es die Verzögerungszeit lang eingeschaltet ist.",
                 "en": "Timing relay that switches its contacts once it has been energised for the delay."
@@ -1913,6 +1996,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1993,13 +2077,21 @@
                         {
                             "points": "-0.8,-0.5 -0.4,-0.5 -0.4,0.5 -0.8,0.5",
                             "type": "polyline"
+                        },
+                        {
+                            "points": "-0.8,-0.5 -0.4,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.8,0.5 -0.4,-0.5",
+                            "type": "line"
                         }
                     ],
                     "texts": [
                         {
-                            "at": "0.2,0",
+                            "anchor": "left",
+                            "at": "1.4,1.75",
                             "key": "volt",
-                            "size": 0.4,
                             "text": "{ratedVoltage} V"
                         },
                         {
@@ -2010,7 +2102,7 @@
                         },
                         {
                             "anchor": "left",
-                            "at": "1.4,0.75",
+                            "at": "1.4,1",
                             "key": "preset",
                             "text": "{preset} s"
                         }
@@ -2023,5 +2115,5 @@
     "format": "CircuitSimulator",
     "formatVersion": 2,
     "root": "5b03043d-246c-5439-a522-4a530afd77d1",
-    "writtenBy": "0.0.0"
+    "writtenBy": "0.4.0"
 }

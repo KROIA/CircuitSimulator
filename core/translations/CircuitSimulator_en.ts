@@ -744,6 +744,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Protective devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: fuse, circuit breaker, residual current device and overload relay with an overload and a short-circuit trip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AC measurement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: resistor, inductor, capacitor and motor measured with a multimeter, voltmeter, ammeter and wattmeter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timer relays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: on-delay and off-delay timer relays with a lamp and a horn</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation type="unfinished"></translation>
     </message>

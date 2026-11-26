@@ -1,0 +1,3001 @@
+{
+    "definitions": [
+        {
+            "actions": [
+            ],
+            "behaviour": "Earth",
+            "category": "sources",
+            "categoryName": {
+                "de": "Quellen",
+                "en": "Sources"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Schutzerde: das Erdungszeichen im Kreis (SN EN 60617).",
+                        "en": "Protective earth: the earth symbol in a circle (SN EN 60617)."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Anschlusspunkt Schutzleiter (PE).",
+                "en": "Protective earth (PE) connection point."
+            },
+            "drives": "",
+            "id": "1be89187-d939-5169-a9ab-1d018ad736dc",
+            "kind": "part",
+            "name": {
+                "de": "Erde (PE)",
+                "en": "Earth (PE)"
+            },
+            "nextId": 2,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 2
+            },
+            "parameters": [
+            ],
+            "pins": [
+                {
+                    "designation": "PE",
+                    "id": 1,
+                    "name": "PE",
+                    "x": 0,
+                    "y": -2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 3.4,
+                        "width": 2.2,
+                        "x": -1.1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.7,-0.2 0.7,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.45,0.1 0.45,0.1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.2,0.4 0.2,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0.1",
+                            "radius": 0.9,
+                            "type": "circle"
+                        }
+                    ],
+                    "texts": [
+                    ]
+                }
+            },
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Instrument",
+            "category": "measuring",
+            "categoryName": {
+                "de": "Messgeräte",
+                "en": "Measuring instruments"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Messwert steht unter dem Betriebsmittelkennzeichen, frei vom Symbol und von den Anschlussbezeichnungen; Beschriftungen, die die Anschlussbezeichnungen wiederholten, sind entfernt.",
+                        "en": "The measured value is written under the device tag, clear of the symbol and the terminal designations; labels that repeated the terminal designations are removed."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Multimeter: COM, V/Ω und A. Die Messart lässt sich während der Simulation umschalten: V Gleich- und Wechselspannung zwischen V/Ω und COM (10 MΩ), A von A nach COM (eine ideale Verbindung, nur in dieser Messart), Widerstand und Durchgang zwischen V/Ω und COM mit einer Prüfspannung von 3 V hinter 1 kΩ. Widerstand und Durchgang werden nur im spannungsfreien Kreis gemessen: liegt Spannung an, zeigt es einen Strich und eine Meldung. Durchgang lässt den Punkt unter 50 Ω leuchten; über 40 MΩ zeigt es OL.",
+                "en": "Multimeter: COM, V/Ω and A. The measuring mode can be switched while the simulation runs: V DC and V AC between V/Ω and COM (10 MΩ), A from A to COM (an ideal connection, only in this mode), resistance and continuity between V/Ω and COM with a test voltage of 3 V behind 1 kΩ. Resistance and continuity are measured only with the circuit de-energized: with voltage present it shows a dash and a message. Continuity lights the dot below 50 Ω; above 40 MΩ it reads OL."
+            },
+            "drives": "",
+            "id": "30336352-4a77-5c17-a913-b0b2915d0a02",
+            "kind": "part",
+            "name": {
+                "de": "Multimeter",
+                "en": "Multimeter"
+            },
+            "nextId": 4,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 2
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "multimeter",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "V Gleichspannung",
+                                "en": "V DC"
+                            },
+                            "value": 0
+                        },
+                        {
+                            "label": {
+                                "de": "V Wechselspannung",
+                                "en": "V AC"
+                            },
+                            "value": 1
+                        },
+                        {
+                            "label": {
+                                "de": "A",
+                                "en": "A"
+                            },
+                            "value": 2
+                        },
+                        {
+                            "label": {
+                                "de": "Widerstand Ω",
+                                "en": "Resistance Ω"
+                            },
+                            "value": 3
+                        },
+                        {
+                            "label": {
+                                "de": "Durchgang",
+                                "en": "Continuity"
+                            },
+                            "value": 4
+                        }
+                    ],
+                    "default": 0,
+                    "exposure": "editable",
+                    "key": "mode",
+                    "label": {
+                        "de": "Messart",
+                        "en": "Measuring mode"
+                    },
+                    "max": 4,
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "COM",
+                    "id": 1,
+                    "name": "COM",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "V/Ω",
+                    "id": 2,
+                    "name": "V/Ω",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "A",
+                    "id": 3,
+                    "name": "A",
+                    "x": -2,
+                    "y": 0
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 3.4,
+                        "x": -2.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-2,0 -1.2,0",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,-0.15",
+                            "bold": true,
+                            "size": 0.5,
+                            "text": "V A Ω",
+                            "type": "text"
+                        },
+                        {
+                            "center": "0,0.6",
+                            "radius": 0.18,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "ink",
+                                            "when": {
+                                                "signal": "continuity"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0.5",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value} {unit}",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.6,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Instrument",
+            "category": "measuring",
+            "categoryName": {
+                "de": "Messgeräte",
+                "en": "Measuring instruments"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Messwert steht unter dem Betriebsmittelkennzeichen, frei vom Symbol und von den Anschlussbezeichnungen; Beschriftungen, die die Anschlussbezeichnungen wiederholten, sind entfernt.",
+                        "en": "The measured value is written under the device tag, clear of the symbol and the terminal designations; labels that repeated the terminal designations are removed."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Spannungsmesser (SN EN 60617): + nach -, parallel angeschlossen. Er hat einen Eingangswiderstand von 10 MΩ und zeigt die Spannung während der Simulation am Symbol: Gleichspannung mit Vorzeichen, Wechselspannung als Effektivwert.",
+                "en": "Voltmeter (SN EN 60617): + to -, connected in parallel. It has an input resistance of 10 MΩ and shows the voltage on the symbol while the simulation runs: the DC value with its sign, an AC voltage as its RMS value."
+            },
+            "drives": "",
+            "id": "33b01959-ba3a-540c-a9b5-80f13ce0aed9",
+            "kind": "part",
+            "name": {
+                "de": "Spannungsmesser",
+                "en": "Voltmeter"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 2
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "voltmeter",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "+",
+                    "id": 1,
+                    "name": "+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "-",
+                    "id": 2,
+                    "name": "-",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.8,
+                        "x": -1.4,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,0",
+                            "bold": true,
+                            "size": 1,
+                            "text": "V",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0.5",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value} V",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.6,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Load",
+            "category": "loads",
+            "categoryName": {
+                "de": "Verbraucher",
+                "en": "Loads"
+            },
+            "description": {
+                "de": "Einphasen-Wechselstrommotor, Anschlüsse U1-U2.",
+                "en": "Single-phase AC motor, terminals U1-U2."
+            },
+            "drives": "",
+            "id": "5e34bc56-aaab-51e5-96a7-64a02f4781be",
+            "kind": "part",
+            "name": {
+                "de": "Motor 1~",
+                "en": "Motor 1~"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 1
+            },
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 12
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 24
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 48
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 110
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 230
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 400
+                        }
+                    ],
+                    "default": 230,
+                    "exposure": "editable",
+                    "key": "ratedVoltage",
+                    "label": {
+                        "de": "Bemessungsspannung",
+                        "en": "Rated voltage"
+                    },
+                    "min": 0.1,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 60,
+                    "exposure": "readOnly",
+                    "key": "power",
+                    "label": {
+                        "de": "Leistung",
+                        "en": "Power"
+                    },
+                    "min": 0.1,
+                    "unit": "W"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.8,
+                    "exposure": "editable",
+                    "key": "cosPhi",
+                    "label": {
+                        "de": "Leistungsfaktor cos φ (an Wechselspannung)",
+                        "en": "Power factor cos φ (on AC)"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "U1",
+                    "id": 1,
+                    "name": "U1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "U2",
+                    "id": 2,
+                    "name": "U2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.4,
+                        "x": -1.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,-0.2",
+                            "bold": true,
+                            "size": 0.75,
+                            "text": "M",
+                            "type": "text"
+                        },
+                        {
+                            "at": "0,0.45",
+                            "size": 0.5,
+                            "text": "1~",
+                            "type": "text"
+                        },
+                        {
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "factor": 380,
+                                    "kind": "rate",
+                                    "signal": "on",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "center": "0,0",
+                                    "radius": 1.3,
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "ink",
+                                                    "when": {
+                                                        "signal": "on"
+                                                    }
+                                                }
+                                            ],
+                                            "target": "stroke"
+                                        }
+                                    ],
+                                    "start": 0,
+                                    "stroke": "",
+                                    "sweep": 68.75,
+                                    "type": "arc"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "M"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Passive",
+            "category": "passive",
+            "categoryName": {
+                "de": "Passive Bauelemente",
+                "en": "Passive components"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Spule (Drossel): 1-2. An Gleichspannung nur ihr Wicklungswiderstand; an Wechselspannung R + jωL, der Strom eilt der Spannung nach.",
+                "en": "Inductor (choke): 1-2. On DC only its winding resistance; on AC R + jωL, so the current lags the voltage."
+            },
+            "drives": "",
+            "id": "5f2089e8-2344-5c5d-8ef5-14ce19a115ed",
+            "kind": "part",
+            "name": {
+                "de": "Spule (Drossel)",
+                "en": "Inductor"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 2
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "inductor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.1,
+                    "exposure": "editable",
+                    "key": "inductance",
+                    "label": {
+                        "de": "Induktivität",
+                        "en": "Inductance"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "H"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1,
+                    "exposure": "editable",
+                    "key": "resistance",
+                    "label": {
+                        "de": "Wicklungswiderstand",
+                        "en": "Winding resistance"
+                    },
+                    "min": 0,
+                    "unit": "Ω"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 1.2,
+                        "x": -0.6,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,-0.9",
+                            "radius": 0.3,
+                            "start": 270,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,-0.3",
+                            "radius": 0.3,
+                            "start": 270,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,0.3",
+                            "radius": 0.3,
+                            "start": 270,
+                            "sweep": 180,
+                            "type": "arc"
+                        },
+                        {
+                            "center": "0,0.9",
+                            "radius": 0.3,
+                            "start": 270,
+                            "sweep": 180,
+                            "type": "arc"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "0.9,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "0.9,1",
+                            "key": "value",
+                            "text": "{inductance} H"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "R"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "label": {
+                        "de": "Zurücksetzen",
+                        "en": "Reset"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "category": "sources",
+            "categoryName": {
+                "de": "Quellen",
+                "en": "Sources"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Spannung lässt sich während der Simulation ändern.",
+                        "en": "The voltage can be changed while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Frequenz als Eigenschaft (50 Hz, oder 60 Hz); Spulen und Kondensatoren rechnen damit. Alle Wechselspannungsquellen einer Schaltung müssen dieselbe Frequenz haben.",
+                        "en": "Frequency as a property (50 Hz, or 60 Hz); inductors and capacitors use it. All AC sources of a circuit must have the same frequency."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Einphasennetz L mit N und PE, 230 V.",
+                "en": "Single-phase mains L with N and PE, 230 V."
+            },
+            "drives": "",
+            "id": "6dc0010d-51ae-5bce-aec9-c01012c95513",
+            "kind": "part",
+            "name": {
+                "de": "Netz 1/N/PE 230 V",
+                "en": "Mains 1/N/PE 230 V"
+            },
+            "nextId": 4,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 4
+            },
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Gleichspannung",
+                                "en": "DC"
+                            },
+                            "value": "dc"
+                        },
+                        {
+                            "label": {
+                                "de": "Wechselspannung",
+                                "en": "AC single-phase"
+                            },
+                            "value": "ac1"
+                        },
+                        {
+                            "label": {
+                                "de": "Drehstrom",
+                                "en": "AC three-phase"
+                            },
+                            "value": "ac3"
+                        }
+                    ],
+                    "default": "ac1",
+                    "exposure": "readOnly",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 230,
+                    "exposure": "readOnly",
+                    "key": "voltage",
+                    "label": {
+                        "de": "Spannung",
+                        "en": "Voltage"
+                    },
+                    "min": 0.1,
+                    "tunable": true,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 50
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 60
+                        }
+                    ],
+                    "default": 50,
+                    "exposure": "editable",
+                    "key": "frequency",
+                    "label": {
+                        "de": "Frequenz",
+                        "en": "Frequency"
+                    },
+                    "min": 1,
+                    "unit": "Hz"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit",
+                    "label": {
+                        "de": "Kurzschlussstromgrenze",
+                        "en": "Short-circuit current limit"
+                    },
+                    "min": 0,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "tripDelay",
+                    "label": {
+                        "de": "Auslöseverzögerung",
+                        "en": "Trip delay"
+                    },
+                    "min": 0,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "L",
+                    "id": 1,
+                    "name": "L",
+                    "x": 2,
+                    "y": -2
+                },
+                {
+                    "designation": "N",
+                    "id": 2,
+                    "name": "N",
+                    "x": 2,
+                    "y": 0
+                },
+                {
+                    "designation": "PE",
+                    "id": 3,
+                    "name": "PE",
+                    "x": 2,
+                    "y": 2
+                }
+            ],
+            "revision": 4,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 5.8,
+                        "width": 4.1,
+                        "x": -1.9,
+                        "y": -2.9
+                    },
+                    "shapes": [
+                        {
+                            "points": "2,-2 0.7,-2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 0.7,0",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,2 0.7,2",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-1.8,-2.6 0.7,2.6",
+                            "radius": 0.3,
+                            "type": "rect"
+                        },
+                        {
+                            "angle": -90,
+                            "at": "-0.55,0",
+                            "size": 0.55,
+                            "text": "1/N/PE ~ 230 V",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "right",
+                            "at": "-2.3,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "X"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Instrument",
+            "category": "measuring",
+            "categoryName": {
+                "de": "Messgeräte",
+                "en": "Measuring instruments"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Messwert steht unter dem Betriebsmittelkennzeichen, frei vom Symbol und von den Anschlussbezeichnungen; Beschriftungen, die die Anschlussbezeichnungen wiederholten, sind entfernt.",
+                        "en": "The measured value is written under the device tag, clear of the symbol and the terminal designations; labels that repeated the terminal designations are removed."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Strommesser (SN EN 60617): + nach -, in Reihe angeschlossen. Er ist eine ideale Verbindung ohne Widerstand und zeigt den Strom von + nach - während der Simulation am Symbol: Gleichstrom mit Vorzeichen, Wechselstrom als Effektivwert.",
+                "en": "Ammeter (SN EN 60617): + to -, connected in series. It is an ideal connection without resistance and shows the current from + to - on the symbol while the simulation runs: the DC value with its sign, an AC current as its RMS value."
+            },
+            "drives": "",
+            "id": "75885b43-7c2e-5de9-8c1a-b42fdb998a84",
+            "kind": "part",
+            "name": {
+                "de": "Strommesser",
+                "en": "Ammeter"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 2
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ammeter",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "+",
+                    "id": 1,
+                    "name": "+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "-",
+                    "id": 2,
+                    "name": "-",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.8,
+                        "x": -1.4,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,0",
+                            "bold": true,
+                            "size": 1,
+                            "text": "A",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0.5",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value} A",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.6,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "position",
+                    "label": {
+                        "de": "Schleiferstellung",
+                        "en": "Wiper position"
+                    },
+                    "max": 100,
+                    "min": 0,
+                    "required": false,
+                    "step": 1,
+                    "type": "analog",
+                    "unit": "%"
+                }
+            ],
+            "behaviour": "Passive",
+            "category": "passive",
+            "categoryName": {
+                "de": "Passive Bauelemente",
+                "en": "Passive components"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Pfeil dreht sich mit der Stellung, während die Simulation läuft.",
+                        "en": "The arrow turns with the position while the simulation runs."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Stellwiderstand (veränderbarer Widerstand): 1-2. Die Stellung (0 bis 100 %) stellt den Widerstand zwischen 1 und 2 als Anteil des ganzen Widerstands ein.",
+                "en": "Rheostat (variable resistor): 1-2. The position (0 to 100 %) sets the resistance between 1 and 2 as a share of the full resistance."
+            },
+            "drives": "",
+            "id": "7722c994-1c8c-54fd-be56-d6195d620371",
+            "kind": "part",
+            "name": {
+                "de": "Stellwiderstand",
+                "en": "Rheostat"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 3
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "potentiometer",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 100,
+                    "exposure": "editable",
+                    "key": "resistance",
+                    "label": {
+                        "de": "Widerstand (bei 100 %)",
+                        "en": "Resistance (at 100 %)"
+                    },
+                    "min": 0,
+                    "unit": "Ω"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 3,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2,
+                        "x": -1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-0.4,-1 0.4,1",
+                            "type": "rect"
+                        },
+                        {
+                            "pivot": "0,0",
+                            "rules": [
+                                {
+                                    "base": 20,
+                                    "factor": -0.4,
+                                    "kind": "proportional",
+                                    "signal": "position",
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-0.8,0.8 0.6,-0.6",
+                                    "type": "line"
+                                },
+                                {
+                                    "closed": true,
+                                    "fill": "ink",
+                                    "points": "0.8,-0.8 0.659,-0.447 0.447,-0.659",
+                                    "type": "polyline"
+                                }
+                            ],
+                            "type": "group"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.3,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.3,1",
+                            "key": "value",
+                            "text": "{resistance} Ω"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "R"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Passive",
+            "category": "passive",
+            "categoryName": {
+                "de": "Passive Bauelemente",
+                "en": "Passive components"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Widerstand (SN EN 60617): 1-2, für Gleich- und Wechselstrom derselbe Widerstand.",
+                "en": "Resistor (SN EN 60617): 1-2, the same resistance for DC and AC."
+            },
+            "drives": "",
+            "id": "b6b67b35-991a-5f59-bfe0-37809d6d3d10",
+            "kind": "part",
+            "name": {
+                "de": "Widerstand",
+                "en": "Resistor"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 2
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "resistor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 100,
+                    "exposure": "editable",
+                    "key": "resistance",
+                    "label": {
+                        "de": "Widerstand",
+                        "en": "Resistance"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "Ω"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 1.2,
+                        "x": -0.6,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-0.4,-1 0.4,1",
+                            "type": "rect"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "0.9,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "0.9,1",
+                            "key": "value",
+                            "text": "{resistance} Ω"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "R"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "toggle"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betätigen",
+                        "en": "Operate by hand"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
+                        "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Rastender Schalter mit Schliesser; jeder Klick schaltet um.",
+                "en": "Latching switch with a normally open contact; each click toggles it."
+            },
+            "drives": "switchManual",
+            "id": "bdd1aa7c-137c-518e-b17d-21b73daf42ed",
+            "kind": "part",
+            "name": {
+                "de": "Schalter Schliesser",
+                "en": "Switch NO"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 3
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": true,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 3,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.25,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 -0.3,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-1,-0.35 -1.2,-0.35 -1.2,0.35 -1.4,0.35",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "0.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+            ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
+            "devices": [
+                {
+                    "id": 3,
+                    "tag": "X1"
+                },
+                {
+                    "id": 6,
+                    "tag": "F1"
+                },
+                {
+                    "id": 8,
+                    "tag": "P1"
+                },
+                {
+                    "id": 10,
+                    "tag": "P2"
+                },
+                {
+                    "id": 12,
+                    "tag": "P3"
+                },
+                {
+                    "id": 14,
+                    "tag": "S1"
+                },
+                {
+                    "id": 16,
+                    "tag": "R1"
+                },
+                {
+                    "id": 18,
+                    "tag": "R2"
+                },
+                {
+                    "id": 20,
+                    "tag": "S2"
+                },
+                {
+                    "id": 22,
+                    "tag": "R3"
+                },
+                {
+                    "id": 24,
+                    "tag": "S3"
+                },
+                {
+                    "id": 26,
+                    "tag": "C1"
+                },
+                {
+                    "id": 28,
+                    "tag": "P4"
+                },
+                {
+                    "id": 30,
+                    "tag": "S4"
+                },
+                {
+                    "id": 32,
+                    "tag": "P5"
+                },
+                {
+                    "id": 34,
+                    "tag": "M1"
+                }
+            ],
+            "id": "c5a4e62a-ed7f-486f-b890-4e110e2048f3",
+            "kind": "block",
+            "name": {
+                "de": "Wechselstrommessung mit R, L, C und Motor",
+                "en": "AC measurement with R, L, C and a motor"
+            },
+            "nextId": 88,
+            "parameters": [
+            ],
+            "revision": 2,
+            "sheets": [
+                {
+                    "format": "A3-landscape",
+                    "id": 1,
+                    "instances": [
+                        {
+                            "actions": {
+                            },
+                            "definition": "6dc0010d-51ae-5bce-aec9-c01012c95513",
+                            "device": 3,
+                            "id": 2,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 14,
+                            "y": 20
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "1be89187-d939-5169-a9ab-1d018ad736dc",
+                            "device": 0,
+                            "id": 4,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 18,
+                            "y": 28
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "c8fda0c8-6020-5ebb-a50d-eaa6a50d9d80",
+                            "device": 6,
+                            "id": 5,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 26,
+                            "y": 22
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "75885b43-7c2e-5de9-8c1a-b42fdb998a84",
+                            "device": 8,
+                            "id": 7,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 26,
+                            "y": 30
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "ef90b1da-375f-5c10-8fcf-45a2b5781162",
+                            "device": 10,
+                            "id": 9,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 26,
+                            "y": 38
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "33b01959-ba3a-540c-a9b5-80f13ce0aed9",
+                            "device": 12,
+                            "id": 11,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 32,
+                            "y": 66
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "bdd1aa7c-137c-518e-b17d-21b73daf42ed",
+                            "device": 14,
+                            "id": 13,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 46,
+                            "y": 52
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "b6b67b35-991a-5f59-bfe0-37809d6d3d10",
+                            "device": 16,
+                            "id": 15,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 46,
+                            "y": 62
+                        },
+                        {
+                            "actions": {
+                            },
+                            "analog": {
+                                "position": 50
+                            },
+                            "definition": "7722c994-1c8c-54fd-be56-d6195d620371",
+                            "device": 18,
+                            "id": 17,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 46,
+                            "y": 72
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "bdd1aa7c-137c-518e-b17d-21b73daf42ed",
+                            "device": 20,
+                            "id": 19,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 64,
+                            "y": 52
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "5f2089e8-2344-5c5d-8ef5-14ce19a115ed",
+                            "device": 22,
+                            "id": 21,
+                            "mirrored": false,
+                            "parameters": {
+                                "inductance": 1,
+                                "resistance": 10
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 64,
+                            "y": 66
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "bdd1aa7c-137c-518e-b17d-21b73daf42ed",
+                            "device": 24,
+                            "id": 23,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 82,
+                            "y": 52
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "c65c16a0-5434-5414-ad34-c205f1a3924c",
+                            "device": 26,
+                            "id": 25,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 82,
+                            "y": 66
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "30336352-4a77-5c17-a913-b0b2915d0a02",
+                            "device": 28,
+                            "id": 27,
+                            "mirrored": false,
+                            "parameters": {
+                                "mode": 1
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 90,
+                            "y": 66
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "bdd1aa7c-137c-518e-b17d-21b73daf42ed",
+                            "device": 30,
+                            "id": 29,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 110,
+                            "y": 52
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "30336352-4a77-5c17-a913-b0b2915d0a02",
+                            "device": 32,
+                            "id": 31,
+                            "mirrored": false,
+                            "parameters": {
+                                "mode": 2
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 112,
+                            "y": 62
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "5e34bc56-aaab-51e5-96a7-64a02f4781be",
+                            "device": 34,
+                            "id": 33,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 112,
+                            "y": 74
+                        }
+                    ],
+                    "name": "Main",
+                    "wires": [
+                        {
+                            "id": 35,
+                            "points": "16,22 18,22"
+                        },
+                        {
+                            "id": 36,
+                            "points": "18,22 18,26"
+                        },
+                        {
+                            "id": 37,
+                            "points": "16,18 26,18"
+                        },
+                        {
+                            "id": 38,
+                            "points": "26,18 26,20"
+                        },
+                        {
+                            "id": 39,
+                            "points": "16,20 20,20"
+                        },
+                        {
+                            "id": 40,
+                            "points": "20,20 20,39"
+                        },
+                        {
+                            "id": 41,
+                            "points": "20,88 32,88"
+                        },
+                        {
+                            "id": 42,
+                            "points": "26,24 26,28"
+                        },
+                        {
+                            "id": 43,
+                            "points": "26,32 26,34"
+                        },
+                        {
+                            "id": 44,
+                            "points": "24,37 22,37"
+                        },
+                        {
+                            "id": 45,
+                            "points": "22,37 22,34"
+                        },
+                        {
+                            "id": 46,
+                            "points": "22,34 26,34"
+                        },
+                        {
+                            "id": 47,
+                            "points": "26,34 26,36"
+                        },
+                        {
+                            "id": 48,
+                            "points": "24,39 20,39"
+                        },
+                        {
+                            "id": 49,
+                            "points": "20,39 20,88"
+                        },
+                        {
+                            "id": 50,
+                            "points": "26,40 26,46"
+                        },
+                        {
+                            "id": 51,
+                            "points": "26,46 32,46"
+                        },
+                        {
+                            "id": 52,
+                            "points": "110,46 110,50"
+                        },
+                        {
+                            "id": 53,
+                            "points": "32,46 32,64"
+                        },
+                        {
+                            "id": 54,
+                            "points": "32,46 46,46"
+                        },
+                        {
+                            "id": 55,
+                            "points": "32,68 32,88"
+                        },
+                        {
+                            "id": 56,
+                            "points": "32,88 46,88"
+                        },
+                        {
+                            "id": 57,
+                            "points": "46,46 46,50"
+                        },
+                        {
+                            "id": 58,
+                            "points": "46,46 64,46"
+                        },
+                        {
+                            "id": 59,
+                            "points": "46,54 46,60"
+                        },
+                        {
+                            "id": 60,
+                            "points": "46,64 46,70"
+                        },
+                        {
+                            "id": 61,
+                            "points": "46,74 46,88"
+                        },
+                        {
+                            "id": 62,
+                            "points": "46,88 64,88"
+                        },
+                        {
+                            "id": 63,
+                            "points": "64,46 64,50"
+                        },
+                        {
+                            "id": 64,
+                            "points": "64,46 82,46"
+                        },
+                        {
+                            "id": 65,
+                            "points": "64,54 64,64"
+                        },
+                        {
+                            "id": 66,
+                            "points": "64,68 64,88"
+                        },
+                        {
+                            "id": 67,
+                            "points": "64,88 82,88"
+                        },
+                        {
+                            "id": 68,
+                            "points": "82,46 82,50"
+                        },
+                        {
+                            "id": 69,
+                            "points": "82,46 110,46"
+                        },
+                        {
+                            "id": 70,
+                            "points": "82,54 82,58"
+                        },
+                        {
+                            "id": 71,
+                            "points": "82,68 82,72"
+                        },
+                        {
+                            "id": 72,
+                            "points": "82,88 112,88"
+                        },
+                        {
+                            "id": 73,
+                            "points": "82,58 90,58"
+                        },
+                        {
+                            "id": 74,
+                            "points": "90,58 90,64"
+                        },
+                        {
+                            "id": 75,
+                            "points": "82,58 82,64"
+                        },
+                        {
+                            "id": 76,
+                            "points": "90,68 90,72"
+                        },
+                        {
+                            "id": 77,
+                            "points": "90,72 88,72"
+                        },
+                        {
+                            "id": 78,
+                            "points": "82,72 82,88"
+                        },
+                        {
+                            "id": 79,
+                            "points": "88,66 88,72"
+                        },
+                        {
+                            "id": 80,
+                            "points": "88,72 82,72"
+                        },
+                        {
+                            "id": 81,
+                            "points": "110,54 110,62"
+                        },
+                        {
+                            "id": 82,
+                            "points": "112,64 112,68"
+                        },
+                        {
+                            "id": 83,
+                            "points": "112,60 116,60"
+                        },
+                        {
+                            "id": 84,
+                            "points": "116,60 116,68"
+                        },
+                        {
+                            "id": 85,
+                            "points": "116,68 112,68"
+                        },
+                        {
+                            "id": 86,
+                            "points": "112,68 112,72"
+                        },
+                        {
+                            "id": 87,
+                            "points": "112,76 112,88"
+                        }
+                    ]
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Passive",
+            "category": "passive",
+            "categoryName": {
+                "de": "Passive Bauelemente",
+                "en": "Passive components"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Kapazität steht neben dem Symbol, z. B. 10 µF.",
+                        "en": "The capacitance shows beside the symbol, e.g. 10 µF."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Kondensator: 1-2. Er sperrt Gleichstrom; an Wechselspannung 1 / (jωC), der Strom eilt der Spannung vor.",
+                "en": "Capacitor: 1-2. It blocks DC; on AC 1 / (jωC), so the current leads the voltage."
+            },
+            "drives": "",
+            "id": "c65c16a0-5434-5414-ad34-c205f1a3924c",
+            "kind": "part",
+            "name": {
+                "de": "Kondensator",
+                "en": "Capacitor"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 3
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "capacitor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1e-05,
+                    "exposure": "editable",
+                    "key": "capacitance",
+                    "label": {
+                        "de": "Kapazität",
+                        "en": "Capacitance"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "F"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 3,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 1.6,
+                        "x": -0.8,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.6,-0.2 0.6,-0.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.6,0.2 0.6,0.2",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1,1",
+                            "key": "value",
+                            "text": "{capacitance} F"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "C"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand ein- und ausschalten",
+                        "en": "Switch on and off by hand"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Protection",
+            "category": "protection",
+            "categoryName": {
+                "de": "Schutzgeräte",
+                "en": "Protection"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
+                        "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Leitungsschutzschalter (LS) für einen Aussenleiter. Ein Klick schaltet ihn ein oder aus. Er löst thermisch bei Überlast aus (2 × In nach etwa 60 s) und magnetisch sofort ab 5 × In (B) oder 10 × In (C); danach ist er aus, bis er wieder eingeschaltet wird.",
+                "en": "Miniature circuit breaker for one line conductor. A click switches it on or off. It trips thermally on overload (2 × In after about 60 s) and magnetically at once from 5 × In (B) or 10 × In (C); then it is off until it is switched on again."
+            },
+            "drives": "closed",
+            "id": "c8fda0c8-6020-5ebb-a50d-eaa6a50d9d80",
+            "kind": "part",
+            "name": {
+                "de": "Leitungsschutzschalter 1-polig",
+                "en": "MCB 1-pole"
+            },
+            "nextId": 3,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 2
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "mcb",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 2
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 4
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 6
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 10
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 13
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 16
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 20
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 25
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 32
+                        }
+                    ],
+                    "default": 10,
+                    "exposure": "editable",
+                    "key": "ratedCurrent",
+                    "label": {
+                        "de": "Bemessungsstrom In",
+                        "en": "Rated current In"
+                    },
+                    "min": 0.1,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "B (magnetisch 5 × In)",
+                                "en": "B (magnetic 5 × In)"
+                            },
+                            "value": "B"
+                        },
+                        {
+                            "label": {
+                                "de": "C (magnetisch 10 × In)",
+                                "en": "C (magnetic 10 × In)"
+                            },
+                            "value": "C"
+                        }
+                    ],
+                    "default": "B",
+                    "exposure": "editable",
+                    "key": "curve",
+                    "label": {
+                        "de": "Auslösecharakteristik",
+                        "en": "Tripping curve"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 156,
+                    "exposure": "readOnly",
+                    "key": "timeConstant",
+                    "label": {
+                        "de": "Thermische Zeitkonstante",
+                        "en": "Thermal time constant"
+                    },
+                    "min": 0.001,
+                    "unit": "s"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1.13,
+                    "exposure": "readOnly",
+                    "key": "tripRatio",
+                    "label": {
+                        "de": "Thermische Auslöseschwelle (× In)",
+                        "en": "Thermal trip threshold (× In)"
+                    },
+                    "min": 1,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "1",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "2",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 3.7,
+                        "x": -3.1,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.2,-0.8 0.2,-0.4",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.2,-0.4 0.2,-0.8",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.375,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 -0.327273,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-1.2,-0.35 -1.2,0.35",
+                            "type": "line"
+                        },
+                        {
+                            "dash": [
+                                0.15,
+                                0.15
+                            ],
+                            "points": "-2.4,-0.7 -2.4,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "dash": [
+                                0.15,
+                                0.15
+                            ],
+                            "points": "-2.4,0 -1.2,0",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-2.9,-1.5 -1.9,-0.7",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "cause",
+                                                "test": "==",
+                                                "value": "magnetic"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "type": "rect"
+                        },
+                        {
+                            "at": "-2.4,-1.1",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "cause",
+                                                "test": "==",
+                                                "value": "magnetic"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "size": 0.45,
+                            "text": "I>",
+                            "type": "text"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-2.9,0.4 -1.9,1.6",
+                            "type": "rect"
+                        },
+                        {
+                            "pivot": "-2.4,1.55",
+                            "rules": [
+                                {
+                                    "base": "1,0",
+                                    "factor": "0,1",
+                                    "kind": "proportional",
+                                    "signal": "thermal",
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-2.85,0.45 -1.95,1.55",
+                                    "rules": [
+                                        {
+                                            "kind": "state",
+                                            "states": [
+                                                {
+                                                    "value": "warn",
+                                                    "when": {
+                                                        "signal": "thermal",
+                                                        "test": ">",
+                                                        "value": 0
+                                                    }
+                                                }
+                                            ],
+                                            "target": "fill"
+                                        }
+                                    ],
+                                    "stroke": "",
+                                    "type": "rect"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-2.9,0.4 -1.9,1.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "cause",
+                                                "test": "==",
+                                                "value": "thermal"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-2.4,0.4 -2.4,0.75 -2.1,0.75 -2.1,1.25 -2.4,1.25 -2.4,1.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "cause",
+                                                "test": "==",
+                                                "value": "thermal"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "-1.2,-0.35 -1.2,-1.3",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "tripped"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "line"
+                        },
+                        {
+                            "closed": true,
+                            "points": "-1.2,-1.3 -1.7,-1.1 -1.2,-0.9",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "tripped"
+                                            }
+                                        }
+                                    ],
+                                    "target": "stroke"
+                                },
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "warn",
+                                            "when": {
+                                                "signal": "tripped"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "0.5,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "0.5,1",
+                            "key": "rating",
+                            "text": "{curve}{ratedCurrent}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "F"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Instrument",
+            "category": "measuring",
+            "categoryName": {
+                "de": "Messgeräte",
+                "en": "Measuring instruments"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Messwert steht unter dem Betriebsmittelkennzeichen, frei vom Symbol und von den Anschlussbezeichnungen; Beschriftungen, die die Anschlussbezeichnungen wiederholten, sind entfernt. Die Spannungsanschlüsse führen gerade zum Kreis, unter ihren Bezeichnungen.",
+                        "en": "The measured value is written under the device tag, clear of the symbol and the terminal designations; labels that repeated the terminal designations are removed. The voltage leads run straight to the circle, below their designations."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Einphasiger Leistungsmesser (SN EN 60617): der Strompfad I+ nach I- in Reihe (eine ideale Verbindung), der Spannungspfad U+ nach U- parallel (10 MΩ). Er zeigt die Wirkleistung P während der Simulation am Symbol.",
+                "en": "Single-phase wattmeter (SN EN 60617): the current path I+ to I- in series (an ideal connection), the voltage path U+ to U- in parallel (10 MΩ). It shows the active power P on the symbol while the simulation runs."
+            },
+            "drives": "",
+            "id": "ef90b1da-375f-5c10-8fcf-45a2b5781162",
+            "kind": "part",
+            "name": {
+                "de": "Leistungsmesser 1~",
+                "en": "Wattmeter 1~"
+            },
+            "nextId": 5,
+            "origin": {
+                "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
+                "name": "Electrical basics",
+                "revision": 2
+            },
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "wattmeter",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "I+",
+                    "id": 1,
+                    "name": "I+",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "I-",
+                    "id": 2,
+                    "name": "I-",
+                    "x": 0,
+                    "y": 2
+                },
+                {
+                    "designation": "U+",
+                    "id": 3,
+                    "name": "U+",
+                    "x": -2,
+                    "y": -1
+                },
+                {
+                    "designation": "U-",
+                    "id": 4,
+                    "name": "U-",
+                    "x": -2,
+                    "y": 1
+                }
+            ],
+            "revision": 2,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 3.4,
+                        "x": -2.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-1.2",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,1.2",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "fill",
+                            "radius": 1.2,
+                            "type": "circle"
+                        },
+                        {
+                            "at": "0,0",
+                            "bold": true,
+                            "size": 1,
+                            "text": "W",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-2,-1 -0.663,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-2,1 -0.663,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "1.5,0.5",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value} W",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.6,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1.5,-0.5",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 2,
+    "properties": {
+        "modified": "2026-11-26T00:00:00Z",
+        "title": "AC measurement"
+    },
+    "root": "c5a4e62a-ed7f-486f-b890-4e110e2048f3",
+    "scope": {
+        "traces": [
+            {
+                "instance": 7,
+                "name": "value"
+            },
+            {
+                "instance": 9,
+                "name": "value"
+            },
+            {
+                "instance": 33,
+                "kind": "measure",
+                "name": "pf"
+            },
+            {
+                "instance": 25,
+                "kind": "measure",
+                "name": "q"
+            }
+        ]
+    },
+    "writtenBy": "0.4.0"
+}

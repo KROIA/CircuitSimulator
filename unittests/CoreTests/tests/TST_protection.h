@@ -415,8 +415,9 @@ private:
 		TEST_ASSERT(active.size() == 1 && active.front().code == "runtime.motorOverload");
 	}
 
-	// The motor3yd of revision 2 (as the star-delta example embeds it: windingResistance 320 ohm, no rated data) runs
-	// as before: star on 230 V windings, 230 / 320 A, no overload warning.
+	// The motor3yd of revision 2 (as the star-delta example embedded it until T-187: windingResistance 320 ohm, no rated
+	// data; kept as the fixture stardelta-before-t187.csim) runs as before: star on 230 V windings, 230 / 320 A, no
+	// overload warning.
 	TEST_FUNCTION(oldMotorUnchanged)
 	{
 		TEST_START;
@@ -424,7 +425,13 @@ private:
 		using namespace ProtectionTestHelpers;
 		using namespace BehaviourTestHelpers;
 
-		const Project library = asInExamples(loadOrEmpty(kLibraryPath));
+		Project library = loadOrEmpty(kLibraryPath);
+		const Project before = loadOrEmpty(QStringLiteral(CS_FIXTURES_DIR "/stardelta-before-t187.csim"));
+		if (const Definition* embedded = before.definition(stableId("motor3yd")))
+		{
+			library.removeDefinition(embedded->id());
+			library.addDefinition(*embedded);
+		}
 		const Definition* old = library.definition(stableId("motor3yd"));
 		TEST_ASSERT(old && old->revision == 2 && old->parameter(Keys::kWindingResistance) && !old->parameter(Keys::kRatedCurrent));
 		const Project project = motorCircuit(library, "motor3yd", { 0, 1, 2 });

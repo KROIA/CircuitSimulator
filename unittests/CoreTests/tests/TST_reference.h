@@ -15,7 +15,10 @@ namespace ReferenceTestHelpers
 	using namespace CircuitSimulator;
 	using namespace BehaviourTestHelpers;
 
-	const QString kStarDeltaStimuliPath = QStringLiteral(":/examples/stardelta.stim.json");
+	// The web app's star-delta stimuli, for the parity fixture kStarDeltaPath (TST_library); the shipped example's own
+	// file also switches on its motor protection switch Q0 (T-195).
+	const QString kStarDeltaStimuliPath = QStringLiteral(CS_FIXTURES_DIR "/stardelta-webapp.stim.json");
+	const QString kStarDeltaExampleStimuliPath = QStringLiteral(":/examples/stardelta.stim.json");
 	const QString kNestedStimuliPath = QStringLiteral(":/examples/nested.stim.json");
 
 	inline NetworkSolver::Value potential(const Frame& frame, const Project& project, const char* pin)
@@ -931,6 +934,11 @@ private:
 		const Run runs[] = {
 			{ kLatchPath, kLatchStimuliPath, 10, { "K1.output", "M1.on", "T1.progress", "H1.on", "H1.X1", "G1.L+.i" } },
 			{ kStarDeltaPath, kStarDeltaStimuliPath, 23, { "K1.output", "K2.output", "K3.output", "M1.on", "M1.mode", "M1.speed", "T1.progress", "M1.U1.i" } },
+			{ kStarDeltaExamplePath, kStarDeltaExampleStimuliPath, 26, { "Q0.closed", "K1.output", "K3.output", "M1.mode", "M1.U1.i" } },
+			// The T-195 demos: protective devices, AC measurement, timer relays.
+			{ ":/examples/protection.csim", ":/examples/protection.stim.json", 28, { "F2.tripped", "F3.cause", "F4.cause", "M1.current" } },
+			{ ":/examples/measurement.csim", ":/examples/measurement.stim.json", 19, { "P1.value", "P2.value", "M1.pf" } },
+			{ ":/examples/timing.csim", ":/examples/timing.stim.json", 17, { "K1.output", "K2.output", "P3.on" } },
 			{ kNestedPath, kNestedStimuliPath, 12, { "A1/H1.on", "A2/H1.on", "A1/A3/T1.progress", "A2/A3/T1.progress", "A2/H1.X1" } },
 		};
 		for (const Run& run : runs)

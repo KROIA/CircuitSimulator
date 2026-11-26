@@ -18,12 +18,15 @@ namespace TimingDiagramTestHelpers
 {
 	using namespace CircuitSimulator;
 
-	// The star-delta example after its stimulus run (S1 pressed 0.1 .. 0.2 s) to 4 s, through the commands.
+	// The star-delta example after its stimulus run (Q0 switched on at 0 s, T-195; S1 pressed 0.1 .. 0.2 s) to 4 s,
+	// through the commands.
 	inline std::shared_ptr<const Frame> starDeltaRun(CommandRegistry& registry, CommandContext& context)
 	{
 		if (!registry.run(QStringLiteral("file.open"), context, { { "path", TraceTestHelpers::kStarDeltaProject } }).ok
 			|| !registry.run(QStringLiteral("sim.start"), context).ok)
 			return nullptr;
+		registry.run(QStringLiteral("sim.input"), context, { { "target", "Q0.switchManual" }, { "value", true }, { "time", 0.0 } });
+		registry.run(QStringLiteral("sim.input"), context, { { "target", "Q0.switchManual" }, { "value", false }, { "time", 0.01 } });
 		registry.run(QStringLiteral("sim.input"), context, { { "target", "S1.switchManual" }, { "value", true }, { "time", 0.1 } });
 		registry.run(QStringLiteral("sim.input"), context, { { "target", "S1.switchManual" }, { "value", false }, { "time", 0.2 } });
 		if (!registry.run(QStringLiteral("sim.advance"), context, { { "to", 4.0 } }).ok || !context.runner)

@@ -270,10 +270,8 @@ private:
 		TEST_ASSERT(!missing.ok && !missing.diagnostics.empty() && missing.diagnostics.front().code == "file.readFailed");
 	}
 
-	// The examples embed copies of library parts (they were synced with file.updateDefinitions): each copy equals the library's,
-	// except a part the library has at a newer revision since (motor3yd with rated data, T-165; the sources and the motor
-	// made tunable, T-180; cos phi and the source frequency, T-175; the symbols to SN EN 60617, T-189), which
-	// file.updateDefinitions replaces.
+	// The examples embed copies of library parts (they were synced with file.updateDefinitions, last in T-187): each copy
+	// equals the library's; a part the library has at a newer revision later is one file.updateDefinitions replaces.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
@@ -299,10 +297,9 @@ private:
 				if (library.definition(id) && library.definition(id)->revision > definition.revision)
 					newer << id.toString(QUuid::WithoutBraces);
 			}
-			// latch: the supply (T-180), the motor DC (T-175, T-189), the coil, both pushbuttons and the on-delay timer (T-189);
-			// star-delta: the supply, the mains (T-175), motor3yd (T-180, T-189), the coil, both pushbuttons, the main contacts
-			// and the on-delay timer (T-189).
-			TEST_COMPARE(newer.size(), qsizetype(path == kStarDeltaPath ? 8 : 6));
+			// None since the re-sync of T-187 (it brought the latch's supply, motor DC, coil, pushbuttons and timer and the
+			// star-delta's supply, mains, motor3yd, coil, pushbuttons, main contacts and timer to the library's revisions).
+			TEST_COMPARE(newer.size(), qsizetype(0));
 			TEST_ASSERT(parts > 0);
 
 			CommandContext context;

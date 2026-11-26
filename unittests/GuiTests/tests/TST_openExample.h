@@ -1,7 +1,7 @@
 // @file TST_openExample.h
 // @brief File > Open Example (T-146) and the user data folder in the GUI (T-147): the File tab has the Open Example
 // menu button instead of the four example buttons; its menu lists the *.csim files of `<data>/Examples` (a temporary
-// data folder through AppFolders::setUserDataOverride), else the four built-in examples; an entry opens an untitled
+// data folder through AppFolders::setUserDataOverride), else the built-in examples; an entry opens an untitled
 // copy and Save starts in the data folder; the Open dialog starts in the data folder (through the path prompt hook,
 // no real file dialog); Settings shows and changes the data folder. The menu is never shown (aboutToShow fills it).
 #pragma once
@@ -96,7 +96,7 @@ private:
 			TEST_ASSERT_M(label->text() != QStringLiteral("Examples"), "no Examples group");
 	}
 
-	// No .csim in `<data>/Examples` (missing, or only other files): the four built-in examples with today's names.
+	// No .csim in `<data>/Examples` (missing, or only other files): the seven built-in examples with today's names.
 	TEST_FUNCTION(menuListsBuiltInWhenFolderEmpty)
 	{
 		TEST_START;
@@ -106,8 +106,9 @@ private:
 		DataFolder data;
 		MainWindow window;
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
-		const QStringList paths = { ":/examples/latch.csim", ":/examples/stardelta.csim", ":/examples/stardelta-doc.csim", ":/examples/nested.csim" };
-		const QStringList texts = { "Latch", "Star-delta", "Star-delta (documentation)", "Nested blocks" };
+		const QStringList paths = { ":/examples/latch.csim",	  ":/examples/stardelta.csim",	 ":/examples/stardelta-doc.csim", ":/examples/nested.csim",
+									":/examples/protection.csim", ":/examples/measurement.csim", ":/examples/timing.csim" };
+		const QStringList texts = { "Latch", "Star-delta", "Star-delta (documentation)", "Nested blocks", "Protective devices", "AC measurement", "Timer relays" };
 		for (int round = 0; round < 2; ++round)
 		{
 			if (round == 1)	// a folder with no project in it
@@ -119,8 +120,8 @@ private:
 			TEST_ASSERT(menu);
 			if (!menu)
 				return;
-			TEST_COMPARE(menu->actions().size(), qsizetype(4));
-			for (int i = 0; i < menu->actions().size() && i < 4; ++i)
+			TEST_COMPARE(menu->actions().size(), paths.size());
+			for (int i = 0; i < menu->actions().size() && i < paths.size(); ++i)
 			{
 				QAction* entry = menu->actions().at(i);
 				TEST_COMPARE(entry->data().toString(), paths.at(i));

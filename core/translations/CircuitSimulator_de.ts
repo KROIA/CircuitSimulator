@@ -744,6 +744,30 @@
         <translation>Beispiel öffnen: zwei verzögerte Lichter aus einem verschachtelten Block mit unterschiedlicher Verzögerung</translation>
     </message>
     <message>
+        <source>Protective devices</source>
+        <translation>Schutzgeräte</translation>
+    </message>
+    <message>
+        <source>Open the example: fuse, circuit breaker, residual current device and overload relay with an overload and a short-circuit trip</source>
+        <translation>Beispiel öffnen: Sicherung, Leitungsschutzschalter, Fehlerstrom-Schutzschalter und Motorschutzrelais mit Überlast- und Kurzschlussauslösung</translation>
+    </message>
+    <message>
+        <source>AC measurement</source>
+        <translation>Wechselstrommessung</translation>
+    </message>
+    <message>
+        <source>Open the example: resistor, inductor, capacitor and motor measured with a multimeter, voltmeter, ammeter and wattmeter</source>
+        <translation>Beispiel öffnen: Widerstand, Spule, Kondensator und Motor, gemessen mit Multimeter, Voltmeter, Amperemeter und Wattmeter</translation>
+    </message>
+    <message>
+        <source>Timer relays</source>
+        <translation>Zeitrelais</translation>
+    </message>
+    <message>
+        <source>Open the example: on-delay and off-delay timer relays with a lamp and a horn</source>
+        <translation>Beispiel öffnen: anzugs- und abfallverzögerte Zeitrelais mit Leuchte und Hupe</translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation>%1 ist auf %2 von %3 geöffnet und kann daher nicht überschrieben werden.</translation>
     </message>

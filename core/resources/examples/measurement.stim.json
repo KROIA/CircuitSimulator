@@ -1,0 +1,32 @@
+{
+    "stimuli": [
+        { "time": 0.0, "target": "F1.switchManual", "kind": "set", "value": true },
+        { "time": 0.01, "target": "F1.switchManual", "kind": "set", "value": false },
+        { "time": 0.5, "target": "S1.switchManual", "kind": "set", "value": true },
+        { "time": 1.0, "target": "S2.switchManual", "kind": "set", "value": true },
+        { "time": 1.5, "target": "S3.switchManual", "kind": "set", "value": true },
+        { "time": 2.0, "target": "S4.switchManual", "kind": "set", "value": true },
+        { "time": 2.5, "target": "R2.position", "kind": "analog", "value": 100 }
+    ],
+    "expectations": [
+        { "time": 0.4, "signal": "F1.closed", "value": true },
+        { "time": 0.4, "signal": "P3.value", "value": 230, "tolerance": 0.01 },
+        { "time": 0.4, "signal": "P1.value", "value": 0, "tolerance": 0.001 },
+        { "time": 0.9, "signal": "P1.value", "value": 1.5334, "tolerance": 0.001 },
+        { "time": 0.9, "signal": "P2.value", "value": 352.67, "tolerance": 0.01 },
+        { "time": 1.4, "signal": "P1.value", "value": 1.7199, "tolerance": 0.001 },
+        { "time": 1.4, "signal": "P2.value", "value": 358.03, "tolerance": 0.01 },
+        { "time": 1.4, "signal": "R3.q", "value": 168.22, "tolerance": 0.01 },
+        { "time": 1.9, "signal": "P4.value", "value": 230, "tolerance": 0.01 },
+        { "time": 1.9, "signal": "P1.value", "value": 1.5567, "tolerance": 0.001 },
+        { "time": 1.9, "signal": "C1.q", "value": -166.19, "tolerance": 0.01 },
+        { "time": 2.4, "signal": "P5.value", "value": 0.2609, "tolerance": 0.001 },
+        { "time": 2.4, "signal": "M1.pf", "value": 0.8, "tolerance": 0.001 },
+        { "time": 2.4, "signal": "M1.p", "value": 48, "tolerance": 0.01 },
+        { "time": 2.4, "signal": "P1.value", "value": 1.7731, "tolerance": 0.001 },
+        { "time": 2.4, "signal": "P2.value", "value": 406.03, "tolerance": 0.01 },
+        { "time": 3.0, "signal": "R1.p", "value": 132.25, "tolerance": 0.01 },
+        { "time": 3.0, "signal": "P2.value", "value": 317.87, "tolerance": 0.01 },
+        { "time": 3.0, "signal": "P1.value", "value": 1.3919, "tolerance": 0.001 }
+    ]
+}

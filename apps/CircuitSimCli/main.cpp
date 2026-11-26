@@ -619,7 +619,7 @@ int main(int argc, char* argv[])
 	}
 	if (arguments.hasArgument("version"))
 	{
-		std::cout << CircuitSimulator::LibraryInfo::name << " " << CircuitSimulator::LibraryInfo::version.toString() << "\n";
+		std::cout << CircuitSimulator::LibraryInfo::name << " " << CircuitSimulator::LibraryInfo::versionText() << "\n";
 		return 0;
 	}
 

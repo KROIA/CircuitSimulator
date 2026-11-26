@@ -723,6 +723,7 @@ private:
 		TEST_ASSERT(startSimulation(window));
 		view.setFlowVisible(true);
 		view.setLegendEnabled(false);	// the legend's corner is outside the crop
+		TEST_ASSERT(ExampleTestHelpers::switchOnQ0(window.session()));	// before the recording: Q0 is on throughout
 		TEST_ASSERT(advance(window, 0.1));
 		prepare(window);
 		const Id s0 = anyTagged(window, QStringLiteral("S0"));
@@ -775,6 +776,7 @@ private:
 		fitView(view);
 		view.setFlowVisible(true);
 		view.setLegendEnabled(false);
+		TEST_ASSERT(ExampleTestHelpers::switchOnQ0(window.session()));
 		TEST_ASSERT(advance(window, 0.1));
 		prepare(window);
 		const Id s0 = anyTagged(window, QStringLiteral("S0"));

@@ -37,6 +37,8 @@
 #include <QPointer>
 #include <QRegularExpression>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QTemporaryDir>
@@ -656,7 +658,7 @@ private:
 	{
 		DOC_SHOT_START;
 		const InstalledExamples installed;
-		TEST_COMPARE(installed.count(), 4);
+		TEST_COMPARE(installed.count(), 7);
 		MainWindow window;
 		TEST_ASSERT(showWindow(window));
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
@@ -665,7 +667,7 @@ private:
 		TEST_ASSERT(ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.file")));
 		QToolButton* button = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.file.openExample"));
 		QMenu* menu = ExampleTestHelpers::filledExampleMenu(window);
-		TEST_ASSERT(button && menu && menu->actions().size() == 4);
+		TEST_ASSERT(button && menu && menu->actions().size() == 7);
 		if (!button || !menu)
 			return;
 		QStringList names;
@@ -829,6 +831,7 @@ private:
 		fitView(view);
 		TEST_ASSERT(startSimulation(window));
 		view.setFlowVisible(true);
+		TEST_ASSERT(ExampleTestHelpers::switchOnQ0(window.session()));
 		TEST_ASSERT(tap(window, view, anyTagged(window, QStringLiteral("S1"))));
 		TEST_ASSERT(advance(window, 1.3));
 		TEST_ASSERT(flag(window, QStringLiteral("K2.on")));
@@ -860,6 +863,7 @@ private:
 			window.resizeDocks({ scopeDock }, { 260 }, Qt::Vertical);
 		settle();
 		fitView(view);
+		TEST_ASSERT(ExampleTestHelpers::switchOnQ0(window.session()));
 		TEST_ASSERT(tap(window, view, anyTagged(window, QStringLiteral("S1"))));
 		TEST_ASSERT(advance(window, 4.0));
 		ScopePanel& scope = window.scopePanel();
@@ -1005,7 +1009,7 @@ private:
 		session.run(QStringLiteral("sim.stop"));
 	}
 
-	// protection-trip.png (T-185): the documentation example's Power sheet (Fit Page) with Pause When > On a protection
+	// protection-trip.png (T-185): the documentation example's Power sheet (zoomed to the feeder) with Pause When > On a protection
 	// trip set; F1, Q0 and S1 on, M1.load raised to 1.5 in delta: the run pauses on the step Q0 trips thermally (status
 	// bar "paused at condition"), the Messages panel below names the release and the current.
 	TEST_FUNCTION(protectionTrip)
@@ -1014,8 +1018,9 @@ private:
 		MainWindow window;
 		TEST_ASSERT(showWindow(window));
 		TEST_ASSERT(M4TestHelpers::openStarDeltaDoc(window));
-		TEST_ASSERT(showPanels(window, { "library", "messages" }));
-		TEST_ASSERT(M4TestHelpers::showSheet(window, QStringLiteral("Power")) != nullptr);
+		TEST_ASSERT(showPanels(window, { "messages" }));
+		SheetView* power = M4TestHelpers::showSheet(window, QStringLiteral("Power"));
+		TEST_ASSERT(power != nullptr);
 		ProjectSession& session = window.session();
 		TEST_ASSERT(session.run(QStringLiteral("sim.pauseWhen"), { { "protectionTrip", true } }).ok);
 		TEST_ASSERT(startSimulation(window));
@@ -1036,9 +1041,27 @@ private:
 		settle(10);
 		TEST_ASSERT(session.run(QStringLiteral("query.signal"), { { "signal", "Q0.tripped" } }).data.toBool());
 		TEST_ASSERT(session.run(QStringLiteral("query.pauseWhen")).data.toMap().contains(QStringLiteral("hit")));
-		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.fitPage")).ok);
-		settle(10);
-		TEST_ASSERT(saveWindow(window, QStringLiteral("protection-trip")));
+		// Zoomed to the tripped Q0 and the main contactor Q1 below it, with the mains above (T-187): Q0's trip indicator
+		// and setting are readable. The motor sits three rows lower; a view down to it (or the whole feeder, or the page)
+		// draws them too small, the Messages panel names it.
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(root != nullptr);
+		if (!root || !power)
+			return;
+		const Id sheet = power->sheet();
+		std::vector<Id> feeder;
+		for (const QString tag : { QStringLiteral("Q0"), QStringLiteral("Q1") })
+		{
+			const Id driver = tagged(window, tag, true, sheet);
+			if (const Id id = driver ? driver : tagged(window, tag, false, sheet))
+				feeder.push_back(id);
+		}
+		TEST_COMPARE(feeder.size(), std::size_t(2));
+		showArea(*power, boundsOf(window, *root, feeder).adjusted(-8, -5, 12, 3));
+		tidyWindow(window);
+		if (QWidget* frame = window.findChild<QWidget*>(QStringLiteral("focusFrame")))
+			frame->hide();	// the sheet pane's focus frame stays on here after the jump to the Power sheet
+		TEST_ASSERT(saveWidget(&window, QStringLiteral("protection-trip")));
 		session.run(QStringLiteral("sim.stop"));
 		session.run(QStringLiteral("sim.clearPauseWhen"));
 	}
@@ -1046,7 +1069,7 @@ private:
 	// ac-measurement.png (T-185): a new project on mains 1~ 230 V: R1 (100 ohm) and the inductor R2 (0.1 H, 1 ohm; tag
 	// letter R after IEC 81346-2) in series behind the ammeter P1 and the current path of the wattmeter P2; the
 	// voltmeter P3 across R1, the multimeter P4 (V AC) across R2. Simulating, the symbols read 2.17 A, 478 W, 217 V and 68.3 V; R2 selected, the Properties panel shows
-	// its Power group.
+	// its Power group (scrolled down to cos phi).
 	TEST_FUNCTION(acMeasurement)
 	{
 		DOC_SHOT_START;
@@ -1089,7 +1112,8 @@ private:
 			TEST_ASSERT(M4TestHelpers::addWire(session, points));
 		TEST_ASSERT(session.run(QStringLiteral("edit.setParameter"), { { "instance", qulonglong(parts[6]) }, { "key", "mode" }, { "value", 1.0 } }).ok);
 		session.setSelection({});
-		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-3, -3, 6, 3));
+		// Tight around the parts (T-187): the larger zoom makes the wattmeter's close pin names (U+ I+, U- I-) easier to read.
+		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-2, -1, 5, 2));
 		TEST_ASSERT(startSimulation(window));
 		TEST_ASSERT(advance(window, 0.5));
 		const double expected = 230.0 / std::hypot(101.0, 2 * std::acos(-1.0) * 50 * 0.1);	// 2.174 A
@@ -1100,6 +1124,12 @@ private:
 		session.setSelection({ parts[4] });
 		TEST_ASSERT(advance(window, 0.1));
 		settle(10);
+		// The Power group (P, Q, S, cos phi) is at the end of the panel: scrolled down so its last row shows (T-187).
+		QScrollArea* scroll = window.propertiesPanel().findChild<QScrollArea*>();
+		TEST_ASSERT(scroll != nullptr);
+		if (scroll)
+			scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+		settle();
 		TEST_ASSERT(saveWindow(window, QStringLiteral("ac-measurement")));
 		session.run(QStringLiteral("sim.stop"));
 	}

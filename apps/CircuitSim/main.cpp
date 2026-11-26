@@ -65,7 +65,7 @@ int main(int argc, char* argv[])
 #endif
 
 	const QDir appData(CircuitSimulator::AppFolders::dataDirectory());
-	const std::string version = CircuitSimulator::LibraryInfo::version.toString();
+	const std::string version = CircuitSimulator::LibraryInfo::versionText();
 
 #ifdef Q_OS_WIN
 	const QString crashes = appData.filePath(QStringLiteral("crashes"));

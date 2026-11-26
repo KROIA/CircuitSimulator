@@ -1,0 +1,25 @@
+{
+    "stimuli": [
+        { "time": 0.5, "target": "S1.switchManual", "kind": "set", "value": true },
+        { "time": 6.0, "target": "S1.switchManual", "kind": "set", "value": false }
+    ],
+    "expectations": [
+        { "time": 0.4, "signal": "P2.on", "value": true },
+        { "time": 0.4, "signal": "P3.on", "value": false },
+        { "time": 1.0, "signal": "K2.output", "value": true },
+        { "time": 1.0, "signal": "P3.on", "value": true },
+        { "time": 3.0, "signal": "K1.output", "value": false },
+        { "time": 3.0, "signal": "P1.on", "value": false },
+        { "time": 3.0, "signal": "P2.on", "value": true },
+        { "time": 4.0, "signal": "K1.output", "value": true },
+        { "time": 4.0, "signal": "P1.on", "value": true },
+        { "time": 4.0, "signal": "P2.on", "value": false },
+        { "time": 6.5, "signal": "K1.output", "value": false },
+        { "time": 6.5, "signal": "P2.on", "value": true },
+        { "time": 6.5, "signal": "K2.output", "value": true },
+        { "time": 6.5, "signal": "P3.on", "value": true },
+        { "time": 8.5, "signal": "P3.on", "value": true },
+        { "time": 9.5, "signal": "K2.output", "value": false },
+        { "time": 9.5, "signal": "P3.on", "value": false }
+    ]
+}

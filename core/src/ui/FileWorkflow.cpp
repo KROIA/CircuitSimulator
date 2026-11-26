@@ -406,6 +406,11 @@ namespace CircuitSimulator
 			{ QStringLiteral(":/examples/stardelta-doc.csim"), tr("Star-delta (documentation)"),
 			  tr("Open the example: star-delta starter as a documentation project with power, control and lamp sheets, cross-references and a BOM") },
 			{ QStringLiteral(":/examples/nested.csim"), tr("Nested blocks"), tr("Open the example: two delayed lights from one nested block with different delays") },
+			{ QStringLiteral(":/examples/protection.csim"), tr("Protective devices"),
+			  tr("Open the example: fuse, circuit breaker, residual current device and overload relay with an overload and a short-circuit trip") },
+			{ QStringLiteral(":/examples/measurement.csim"), tr("AC measurement"),
+			  tr("Open the example: resistor, inductor, capacitor and motor measured with a multimeter, voltmeter, ammeter and wattmeter") },
+			{ QStringLiteral(":/examples/timing.csim"), tr("Timer relays"), tr("Open the example: on-delay and off-delay timer relays with a lamp and a horn") },
 		};
 	}
 

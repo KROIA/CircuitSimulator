@@ -15,7 +15,11 @@ namespace LibraryTestHelpers
 
 	const QString kLibraryPath = QStringLiteral(":/library/electrical-basics.csim");
 	const QString kLatchPath = QStringLiteral(":/examples/latch.csim");
-	const QString kStarDeltaPath = QStringLiteral(":/examples/stardelta.csim");
+	// The web app's EXAMPLES.stardelta (starDelta() below) as a file: the parity reference. The shipped example
+	// (kStarDeltaExamplePath) has had the motor protection switch Q0 in its feeder since T-195, so it no longer equals the
+	// web app's circuit; this fixture is that example before T-195, at the library revisions of T-187.
+	const QString kStarDeltaPath = QStringLiteral(CS_FIXTURES_DIR "/stardelta-webapp.csim");
+	const QString kStarDeltaExamplePath = QStringLiteral(":/examples/stardelta.csim");
 	const QString kNestedPath = QStringLiteral(":/examples/nested.csim");
 
 	// The library's parts and the examples' root blocks have name-based ids: stableId("pb_no") is the part
@@ -597,7 +601,7 @@ private:
 			{ "A1", "A2" },		// coil K1
 			{ "13", "14" },		// no K1
 			{ "23", "24" },		// no K1
-			{ "1", "2" },		// motor M1
+			{ "A1", "A2" },		// motor M1: the web app's "1", "2"; the DC motor's armature is A1-A2 since its revision 3 (T-187 re-sync)
 			{ "33", "34" },		// no K1
 			{ "A1", "A2" },		// ton T1
 			{ "17", "18" },		// no T1: driven by a timer

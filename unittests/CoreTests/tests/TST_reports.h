@@ -79,10 +79,11 @@ private:
 		ProjectSession session;
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kStarDelta } }).ok);
 
-		// By part: the three contactors share the coil part; every one of the 9 devices is counted once.
+		// By part: the three contactors share the coil part; every one of the 10 devices (with the motor protection
+		// switch Q0, T-195) is counted once.
 		const QVariantList byPart = session.run(QStringLiteral("query.bom"), { { "grouping", "part" } }).data.toList();
-		TEST_COMPARE(totalQuantity(byPart), 9);
-		TEST_COMPARE(byPart.size(), 7);
+		TEST_COMPARE(totalQuantity(byPart), 10);
+		TEST_COMPARE(byPart.size(), 8);
 		const QVariantMap coils = bomRowWith(byPart, "-K1");
 		TEST_COMPARE(coils.value("quantity").toInt(), 3);
 		TEST_COMPARE(coils.value("tags").toStringList(), QStringList({ "-K1", "-K2", "-K3" }));
@@ -95,8 +96,8 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("device.setArticle"), { { "device", "K2" }, { "manufacturer", "Siemens" }, { "orderNumber", "3RT2015" } }).ok);
 		TEST_ASSERT(session.run(QStringLiteral("device.setArticle"), { { "device", "K3" }, { "manufacturer", "Siemens" }, { "orderNumber", "3RT2016" } }).ok);
 		const QVariantList byArticle = session.run(QStringLiteral("query.bom")).data.toList();	// article is the default
-		TEST_COMPARE(totalQuantity(byArticle), 9);
-		TEST_COMPARE(byArticle.size(), 8);
+		TEST_COMPARE(totalQuantity(byArticle), 10);
+		TEST_COMPARE(byArticle.size(), 9);
 		const QVariantMap shared = bomRowWith(byArticle, "-K1");
 		TEST_COMPARE(shared.value("quantity").toInt(), 2);
 		TEST_COMPARE(shared.value("tags").toStringList(), QStringList({ "-K1", "-K2" }));
@@ -304,7 +305,7 @@ private:
 		options.reportFile = dir.filePath("bom.csv");
 		int exitCode = -1;
 		const QString output = cliOutput(options, exitCode);
-		TEST_ASSERT_M(exitCode == 0 && output.contains("report bom 7 rows") && output.endsWith("result pass\n"), output.toStdString());
+		TEST_ASSERT_M(exitCode == 0 && output.contains("report bom 8 rows") && output.endsWith("result pass\n"), output.toStdString());
 		const QByteArray csv = contentOf(options.reportFile);
 		TEST_ASSERT(csv.startsWith("\xEF\xBB\xBF" "Quantity;Device tags;Part;Manufacturer;Order number;Description\r\n"));
 		TEST_ASSERT(csv.contains("3;-K1, -K2, -K3;Contactor / relay coil;;;\r\n"));
