@@ -303,6 +303,10 @@ namespace CircuitSimulator
 							choice(QStringLiteral("mechanical"), texts(u"Mechanical", u"Mechanik")),
 							choice(QStringLiteral("electronics"), texts(u"Electronics", u"Elektronik")) }),
 				parameter(Keys::kBusType, QString(), Exposure::Editable, texts(u"Bus type", u"Bustyp")),
+				// T-196: the signal type of a logic port (ignored on the other domains).
+				parameter(Keys::kSignalType, Keys::kBit, Exposure::Editable, texts(u"Signal type", u"Signaltyp"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kBit, texts(u"Bit", u"Bit")), choice(Keys::kInt, texts(u"Integer", u"Ganzzahl")),
+							choice(Keys::kReal, texts(u"Real", u"Gleitkommazahl")) }),
 			};
 			infos.push_back(port);
 			return infos;

@@ -318,6 +318,7 @@ namespace CircuitSimulator
 		QLineEdit* m_text = nullptr;
 		QLineEdit* m_pinName = nullptr;
 		QLineEdit* m_pinDesignation = nullptr;
+		QComboBox* m_pinSignalType = nullptr;	// T-196: bit, int or real; enabled for a logic pin of a part
 		std::map<Theme::Kind, QLabel*> m_previews;
 		QLabel* m_readOnly = nullptr;
 		QLabel* m_appearance = nullptr;

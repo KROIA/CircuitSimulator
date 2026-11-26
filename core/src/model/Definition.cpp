@@ -586,6 +586,7 @@ namespace CircuitSimulator
 			QString direction;
 			QString domain;
 			QString busType;
+			QString signalType;
 		};
 
 		// A text parameter of an instance: its own value where the definition lets it have one, else the default.
@@ -643,6 +644,11 @@ namespace CircuitSimulator
 					port.busType = textOf(*part, instance, Keys::kBusType);
 					if (port.busType.isEmpty() && own)
 						port.busType = own->busType;
+					// Signal type (T-196): the parameter (also an instance value the port part does not declare yet),
+					// else the port part's own pin.
+					port.signalType = textOf(*part, instance, Keys::kSignalType);
+					if (port.signalType.isEmpty())
+						port.signalType = own ? own->signalType : QString(Keys::kBit);
 					ports.push_back(port);
 				}
 			std::sort(ports.begin(), ports.end(), [](const Port& a, const Port& b) { return a.instance->id() < b.instance->id(); });
@@ -785,6 +791,7 @@ namespace CircuitSimulator
 			pin.position = layout.positions.at(port.instance->id());
 			pin.domain = port.domain;
 			pin.busType = port.busType;
+			pin.signalType = port.signalType;
 			pins.push_back(pin);
 		}
 		return pins;

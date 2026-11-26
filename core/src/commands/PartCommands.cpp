@@ -421,7 +421,8 @@ namespace CircuitSimulator
 			if (!part)
 				return refused;
 			static const QStringList kFields = { QStringLiteral("id"),			QStringLiteral("name"),	  QStringLiteral("x"),		 QStringLiteral("y"),
-												 QStringLiteral("designation"), QStringLiteral("domain"), QStringLiteral("busType") };
+												 QStringLiteral("designation"), QStringLiteral("domain"), QStringLiteral("busType"), QStringLiteral("signalType") };
+			static const QStringList kSignalTypes = { Keys::kBit, Keys::kInt, Keys::kReal };
 			std::vector<std::pair<Id, PinDecl>> pins;
 			const QVariantList records = args.value(QStringLiteral("pins")).toList();
 			for (qsizetype k = 0; k < records.size(); ++k)
@@ -457,6 +458,12 @@ namespace CircuitSimulator
 				}
 				if (record.contains(QStringLiteral("busType")))
 					p.busType = record.value(QStringLiteral("busType")).toString().trimmed();
+				if (record.contains(QStringLiteral("signalType")))
+				{
+					p.signalType = record.value(QStringLiteral("signalType")).toString();
+					if (!kSignalTypes.contains(p.signalType))
+						return badArgument(id, QStringLiteral("pins"));
+				}
 				if (record.contains(QStringLiteral("name")))
 					p.name = record.value(QStringLiteral("name")).toString().trimmed();
 				if (p.name.isEmpty())
@@ -690,8 +697,8 @@ namespace CircuitSimulator
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Replaces the pins of a part; pins keep their ids and wires on moved pins follow.")),
 					   { definition,
 						 { QStringLiteral("pins"), Type::Records, true,
-						   QStringLiteral("the new list in order: [{id?, name?, x?, y?, designation?, domain?, busType?}]; a listed id keeps the fields not given, "
-										  "a new pin needs x and y") },
+						   QStringLiteral("the new list in order: [{id?, name?, x?, y?, designation?, domain?, busType?, signalType?}] (signalType bit, int or real: "
+										  "the type of a logic pin); a listed id keeps the fields not given, a new pin needs x and y") },
 						 { QStringLiteral("symbol"), Type::Record, false, QStringLiteral("{bounds, shapes, texts}: also replaces the symbol of `standard` in the same step") },
 						 { QStringLiteral("standard"), Type::Text, false, QStringLiteral("IEC (default) or ANSI; with symbol") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Pins")), {}, {} },

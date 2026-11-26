@@ -1,5 +1,6 @@
 // @file Runtime.cpp
 // @brief Simulation step (03 section 4), stimuli, electrical engine (section 3), runtime diagnostics (section 7), frames.
+#include "model/Keys.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Measurements.h"
 #include <Eigen/SparseCholesky>
@@ -121,8 +122,9 @@ namespace CircuitSimulator
 		std::vector<ElementInfo> elements;
 		NetworkSolver net;										// kept across rebuilds: same stamps, no new pattern analysis
 		std::vector<int> solverOwner;							// per solver element: the element it stands for
-		std::vector<int> wireNet;								// per RuntimeModel node: its net through the wire segments
+		std::vector<int> wireNet;								// per RuntimeModel node: its net through the wire segments; -1 off the electrical domain
 		int wireNets = 0;										// solver nodes 0 .. wireNets - 1, fixed for the model
+		std::vector<char> electricalSegments;					// per RuntimeModel segment: 1 when it joins electrical nodes (T-196)
 		int internalNodes = 0;									// of the current rebuild
 		std::vector<std::pair<int, QString>> labelRequests;		// runtime node, label; only during a rebuild
 
@@ -227,9 +229,13 @@ namespace CircuitSimulator
 		}
 
 		// The wire nets: runtime nodes joined by wire segments, numbered in the order of their lowest node. Fixed
-		// for the model.
+		// for the model. Only electrical nodes and segments (T-196): a logic net is no unknown of the electrical engine, so an
+		// electrical-only model keeps its numbering.
 		void findWireNets()
 		{
+			electricalSegments.assign(model->segments.size(), 1);
+			for (std::size_t s = 0; s < model->segments.size(); ++s)
+				electricalSegments[s] = model->nodes[std::size_t(model->segments[s].a)].domain == Keys::kElectrical ? 1 : 0;
 			std::vector<int> parent(model->nodes.size());
 			std::iota(parent.begin(), parent.end(), 0);
 			auto find = [&parent](int x)
@@ -238,16 +244,20 @@ namespace CircuitSimulator
 					x = parent[std::size_t(x)] = parent[std::size_t(parent[std::size_t(x)])];
 				return x;
 			};
-			for (const RuntimeModel::WireSegment& segment : model->segments)
+			for (std::size_t s = 0; s < model->segments.size(); ++s)
 			{
-				const int a = find(segment.a);
-				const int b = find(segment.b);
+				if (!electricalSegments[s])
+					continue;
+				const int a = find(model->segments[s].a);
+				const int b = find(model->segments[s].b);
 				parent[std::size_t(std::max(a, b))] = std::min(a, b);
 			}
 			wireNet.assign(model->nodes.size(), -1);
 			wireNets = 0;
 			for (std::size_t n = 0; n < model->nodes.size(); ++n)
 			{
+				if (model->nodes[n].domain != Keys::kElectrical)
+					continue;
 				const int root = find(int(n));
 				wireNet[n] = root == int(n) ? wireNets++ : wireNet[std::size_t(root)];
 			}
@@ -542,13 +552,19 @@ namespace CircuitSimulator
 			elements.clear();
 			labelRequests.clear();
 			internalNodes = 0;
-			for (const RuntimeModel::WireSegment& segment : model->segments)
+			for (std::size_t s = 0; s < model->segments.size(); ++s)
 			{
+				// A segment of another domain (T-196) keeps its element number (= segment index) but stamps nothing: no
+				// nodes, no connection, current 0.
 				ElementInfo info;
-				info.nodes[0] = segment.a;
-				info.nodes[1] = segment.b;
-				info.value = segment.share > 0 ? 1 / segment.share : 1;
-				info.connection = true;
+				if (electricalSegments[s])
+				{
+					const RuntimeModel::WireSegment& segment = model->segments[s];
+					info.nodes[0] = segment.a;
+					info.nodes[1] = segment.b;
+					info.value = segment.share > 0 ? 1 / segment.share : 1;
+					info.connection = true;
+				}
 				elements.push_back(info);
 			}
 			for (std::size_t c = 0; c < electricalParts.size(); ++c)
@@ -576,6 +592,8 @@ namespace CircuitSimulator
 				if (info.connection && info.component >= 0 && info.nodes[0] >= 0 && std::size_t(info.nodes[0]) < modelNodes && info.nodes[1] >= 0
 					&& std::size_t(info.nodes[1]) < modelNodes)
 				{
+					if (wireNet[std::size_t(info.nodes[0])] < 0 || wireNet[std::size_t(info.nodes[1])] < 0)
+						continue;	// a pin of another domain: not in the electrical engine (T-196)
 					const int a = findNet(wireNet[std::size_t(info.nodes[0])]);
 					const int b = findNet(wireNet[std::size_t(info.nodes[1])]);
 					joined[std::size_t(std::max(a, b))] = std::min(a, b);
@@ -585,7 +603,10 @@ namespace CircuitSimulator
 			{
 				if (node < 0)
 					return NetworkSolver::reference;
-				return std::size_t(node) < modelNodes ? findNet(wireNet[std::size_t(node)]) : wireNets + node - int(modelNodes);
+				if (std::size_t(node) >= modelNodes)
+					return wireNets + node - int(modelNodes);
+				const int wire = wireNet[std::size_t(node)];
+				return wire < 0 ? NetworkSolver::reference : findNet(wire);	// another domain (T-196): no unknown
 			};
 
 			// A voltage source or a transformer secondary in a loop of ideal sources and connections has no finite
@@ -697,7 +718,11 @@ namespace CircuitSimulator
 			next->solverNodes = int(result.nodes.size());
 			next->nodes.resize(runtimeNodes);
 			for (std::size_t n = 0; n < runtimeNodes; ++n)
-				next->nodes[n] = result.nodes[std::size_t(solverNode(int(n)))];
+			{
+				const int solved = solverNode(int(n));
+				if (solved >= 0)
+					next->nodes[n] = result.nodes[std::size_t(solved)];	// a node of another domain stays 0 (T-196)
+			}
 			next->nets.resize(modelNodes);
 			for (std::size_t n = 0; n < modelNodes; ++n)
 				next->nets[n] = solverNode(int(n));

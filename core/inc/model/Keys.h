@@ -26,6 +26,9 @@ namespace CircuitSimulator
 		inline const QString kPassive = QStringLiteral("Passive");	// resistor, inductor, capacitor, potentiometer, rheostat (T-175)
 		inline const QString kInstrument = QStringLiteral("Instrument");	// voltmeter, ammeter, wattmeter, multimeter (T-178)
 		inline const QString kPowerSupply = QStringLiteral("PowerSupply");	// behavioural power supply, AC in, DC out (T-179)
+		// Logic gate (M6): declared by T-196 with its output pin (behaviourLogicOutputs), inert until the logic engine
+		// (T-197) implements it.
+		inline const QString kGate = QStringLiteral("Gate");
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -102,9 +105,15 @@ namespace CircuitSimulator
 		inline const QString kBidir = QStringLiteral("bidir");
 		inline const QString kDomain = QStringLiteral("domain");
 		inline const QString kBusType = QStringLiteral("busType");
+		// Signal type of a logic pin or port (T-196, D-065 Q2): kBit (default), kInt (32-bit signed) or kReal (double).
+		inline const QString kSignalType = QStringLiteral("signalType");
+		inline const QString kBit = QStringLiteral("bit");
+		inline const QString kInt = QStringLiteral("int");
+		inline const QString kReal = QStringLiteral("real");
 
 		// Domains of pins (01): electrical is the default.
 		inline const QString kElectrical = QStringLiteral("electrical");
+		inline const QString kLogic = QStringLiteral("logic");
 
 		// Actions (02 section 4).
 		inline const QString kReset = QStringLiteral("reset");	// also Protection kOverload: resets the relay after a trip

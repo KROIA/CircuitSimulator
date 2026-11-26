@@ -255,7 +255,18 @@ namespace CircuitSimulator
 		QString designation;	// default terminal designation; empty = numbered from the device
 		QString domain = QStringLiteral("electrical");	// Keys::kElectrical, logic, pneumatic, ... (01)
 		QString busType;		// id of a bus type of the project; empty = a single conductor
+		// Signal type of a logic pin (T-196, D-065 Q2): Keys::kBit, kInt or kReal; ignored on the other domains
+		// (signalTypeOf()).
+		QString signalType = QStringLiteral("bit");
 	};
+
+	// The signal type a pin carries: its signalType on a logic pin (bit when empty), empty on the other domains.
+	inline QString signalTypeOf(const PinDecl& pin)
+	{
+		if (pin.domain != QLatin1String("logic"))
+			return QString();
+		return pin.signalType.isEmpty() ? QStringLiteral("bit") : pin.signalType;
+	}
 
 	// Side of the block symbol an outer pin sits on.
 	enum class PinSide
@@ -645,7 +656,7 @@ namespace CircuitSimulator
 	//   - Part: its declared pins().
 	//   - Block (01 rule 5): one pin per Port instance on its sheets, in instance id order. Id = the port instance id;
 	//     name = its `name` parameter (empty: IN<n>, OUT<n> or IO<n> by direction, the lowest n no other port of the
-	//     block shows); domain and bus type from its parameters. The position comes from the appearance placement. A
+	//     block shows); domain, bus type and signal type (T-196) from its parameters. The position comes from the appearance placement. A
 	//     port without one is placed automatically: inputs left, outputs right, bidirectional ones at the bottom; evenly
 	//     spaced on a side without placed pins, else on the first free grid offsets. A side of the body that is 0 in the
 	//     appearance is sized from the ports: 2 grid per pin plus 2, at least 4, and beyond the farthest placed offset.
@@ -696,8 +707,8 @@ namespace CircuitSimulator
 	inline bool operator==(const PinDecl& a, const PinDecl& b)
 	{
 		return a.id() == b.id()
-			&& std::tie(a.name, a.position, a.designation, a.domain, a.busType, a.extra)
-				   == std::tie(b.name, b.position, b.designation, b.domain, b.busType, b.extra);
+			&& std::tie(a.name, a.position, a.designation, a.domain, a.busType, a.signalType, a.extra)
+				   == std::tie(b.name, b.position, b.designation, b.domain, b.busType, b.signalType, b.extra);
 	}
 	inline bool operator==(const PinPlacement& a, const PinPlacement& b)
 	{

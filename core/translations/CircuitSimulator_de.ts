@@ -1385,6 +1385,18 @@
         <translation>Gemischte Domänen in einem Netz: %1 (%2) und %3 (%4).</translation>
     </message>
     <message>
+        <source>Different signal types on one logic net: %1 (%2) and %3 (%4).</source>
+        <translation>Unterschiedliche Signaltypen an einem Logiknetz: %1 (%2) und %3 (%4).</translation>
+    </message>
+    <message>
+        <source>A logic net is driven by more than one output: %1 and %2.</source>
+        <translation>Ein Logiknetz wird von mehr als einem Ausgang getrieben: %1 und %2.</translation>
+    </message>
+    <message>
+        <source>Logic input %1: no output drives its net.</source>
+        <translation>Logikeingang %1: Kein Ausgang treibt sein Netz.</translation>
+    </message>
+    <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation>Der Bustyp %2 von %1 existiert nicht.</translation>
     </message>
@@ -2432,6 +2444,14 @@
     <message>
         <source>Element outside the frame</source>
         <translation>Element außerhalb des Rahmens</translation>
+    </message>
+    <message>
+        <source>Logic net with several outputs</source>
+        <translation>Logiknetz mit mehreren Ausgängen</translation>
+    </message>
+    <message>
+        <source>Logic net without an output</source>
+        <translation>Logiknetz ohne Ausgang</translation>
     </message>
     <message>
         <source>Orphaned parameter value</source>
@@ -4098,6 +4118,22 @@
         <translation>Fett</translation>
     </message>
     <message>
+        <source>Bit</source>
+        <translation>Bit</translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation>Ganzzahl</translation>
+    </message>
+    <message>
+        <source>Real</source>
+        <translation>Gleitkommazahl</translation>
+    </message>
+    <message>
+        <source>Signal type of a logic pin: all pins on one logic net must have the same type.</source>
+        <translation>Signaltyp eines Logikanschlusses: Alle Anschlüsse an einem Logiknetz müssen denselben Typ haben.</translation>
+    </message>
+    <message>
         <source>Stroke</source>
         <translation>Linienfarbe</translation>
     </message>
@@ -4124,6 +4160,10 @@
     <message>
         <source>Terminal designation</source>
         <translation>Anschlussbezeichnung</translation>
+    </message>
+    <message>
+        <source>Signal type</source>
+        <translation>Signaltyp</translation>
     </message>
     <message>
         <source>Preview</source>

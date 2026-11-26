@@ -94,6 +94,10 @@ namespace CircuitSimulator
 			{ "compile.notInteger", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Parameter %2 must be a whole number, not %3.") },
 			{ "compile.busMismatch", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Bus mismatch: %1 carries the bus type %2, %3 carries %4.") },
 			{ "compile.mixedDomains", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Mixed domains on one net: %1 (%2) and %3 (%4).") },
+			// Logic domain (T-196).
+			{ "compile.logicTypeMismatch", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Different signal types on one logic net: %1 (%2) and %3 (%4).") },
+			{ "erc.logicMultipleDrivers", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A logic net is driven by more than one output: %1 and %2.") },
+			{ "erc.logicUndriven", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic input %1: no output drives its net.") },
 			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
 			{ "compile.mixedFrequencies", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.") },	// T-175
 			// I-040: messageText() picks the text by the bounds; this is the one with both.

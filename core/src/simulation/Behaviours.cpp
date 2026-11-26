@@ -360,11 +360,12 @@ namespace CircuitSimulator
 			return std::make_unique<Type>(component);
 		}
 
-		// The signals a behaviour declares and how it is created.
+		// The signals a behaviour declares, how it is created and the names of its logic output pins (T-196).
 		struct BehaviourType
 		{
 			QStringList signalNames;
 			std::unique_ptr<Behaviour> (*create)(const RuntimeModel::Component&);
+			QStringList logicOutputs = {};
 		};
 
 		const std::map<QString, BehaviourType>& behaviourTypes()
@@ -387,6 +388,9 @@ namespace CircuitSimulator
 				{ Keys::kPort, { {}, nullptr } },
 				// A fan-out neither: compile merges its member pins with the bus net's member nodes (T-080).
 				{ Keys::kFanOut, { {}, nullptr } },
+				// A logic gate (M6): its output pin is declared for compile (logic nets, drivers, T-196); inert until the
+				// logic engine implements it (T-197).
+				{ Keys::kGate, { {}, nullptr, { QStringLiteral("OUT") } } },
 			};
 			return types;
 		}
@@ -396,6 +400,12 @@ namespace CircuitSimulator
 	{
 		const auto it = behaviourTypes().find(behaviour);
 		return it == behaviourTypes().end() ? nullptr : &it->second.signalNames;
+	}
+
+	QStringList behaviourLogicOutputs(const QString& behaviour)
+	{
+		const auto it = behaviourTypes().find(behaviour);
+		return it == behaviourTypes().end() ? QStringList() : it->second.logicOutputs;
 	}
 
 	QStringList implementedBehaviours()

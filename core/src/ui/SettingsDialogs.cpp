@@ -449,6 +449,8 @@ namespace CircuitSimulator
 			{ "erc.unpairedPageReference", QT_TR_NOOP("Page reference without a partner"), ErcSeverity::Warning },
 			{ "erc.namedNetsJoined", QT_TR_NOOP("Differently named nets joined"), ErcSeverity::Warning },
 			{ "erc.outsideFrame", QT_TR_NOOP("Element outside the frame"), ErcSeverity::Warning },
+			{ "erc.logicMultipleDrivers", QT_TR_NOOP("Logic net with several outputs"), ErcSeverity::Error },	// T-196
+			{ "erc.logicUndriven", QT_TR_NOOP("Logic net without an output"), ErcSeverity::Warning },
 			{ "erc.orphanedParameterValue", QT_TR_NOOP("Orphaned parameter value"), ErcSeverity::Warning },
 			{ "erc.parameterOutOfRange", QT_TR_NOOP("Parameter value outside its range"), ErcSeverity::Warning },	// I-040
 		};

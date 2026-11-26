@@ -1385,6 +1385,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Different signal types on one logic net: %1 (%2) and %3 (%4).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A logic net is driven by more than one output: %1 and %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic input %1: no output drives its net.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2431,6 +2443,14 @@
     </message>
     <message>
         <source>Element outside the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic net with several outputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic net without an output</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4098,6 +4118,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Real</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal type of a logic pin: all pins on one logic net must have the same type.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stroke</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4123,6 +4159,10 @@
     </message>
     <message>
         <source>Terminal designation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal type</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -103,3 +103,4 @@
 #include "tests/TST_symbolStyle.h"
 #include "tests/TST_restExport.h"
 #include "tests/TST_rotationReach.h"
+#include "tests/TST_logicDomain.h"

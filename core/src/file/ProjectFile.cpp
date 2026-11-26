@@ -20,6 +20,9 @@
 // `appearance` (only when not empty; each key only when set) and a definition's `resources` (only when there are any,
 // sorted by id, data as base64) are optional when read, so files without them keep their bytes. A resource above the I6
 // caps refuses the file with file.tooLarge.
+// Logic signal types (T-196, D-065 Q2/Q15, still version 2): a pin's `signalType` is optional when read (bit by default;
+// an empty text is file.invalid) and written only on a logic pin whose type is not bit, so files without logic pins keep
+// their bytes; a locked block's readable `ports` list carries it the same way. A Port's signal type is its parameter.
 // Definition identity (T-069): `revision` (written only when not 1), `changeNotes` (only when there are any, sorted by
 // revision) and `origin` (only when not empty; each key only when set) are optional when read, and so is a sheet's
 // `kind` (written only for a kind other than schematic). A sheet of an unknown kind is kept as its raw JSON object (id
@@ -1196,6 +1199,12 @@ namespace CircuitSimulator
 							refuse("file.invalid", item["domain"].path);
 					}
 					pin.busType = readOptionalString(item["busType"]);
+					if (item["signalType"].present())
+					{
+						pin.signalType = item["signalType"].string();
+						if (pin.signalType.isEmpty())
+							refuse("file.invalid", item["signalType"].path);
+					}
 					const Id pinId = item["id"].id();
 					pin.extra = extrasOf(item);
 					require(definition.addPin(pin, pinId), item["id"]);
@@ -1807,6 +1816,8 @@ namespace CircuitSimulator
 						item["domain"] = pin->domain;
 					if (!pin->busType.isEmpty())
 						item["busType"] = pin->busType;
+					if (!signalTypeOf(*pin).isEmpty() && signalTypeOf(*pin) != Keys::kBit)
+						item["signalType"] = pin->signalType;
 					pins.append(withExtras(item, pin->extra));
 				}
 				object["pins"] = pins;
@@ -1879,6 +1890,8 @@ namespace CircuitSimulator
 							item["domain"] = pin.domain;
 						if (!pin.busType.isEmpty())
 							item["busType"] = pin.busType;
+						if (!signalTypeOf(pin).isEmpty() && signalTypeOf(pin) != Keys::kBit)
+							item["signalType"] = pin.signalType;
 						ports.append(item);
 					}
 					object["ports"] = ports;

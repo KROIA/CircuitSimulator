@@ -1,5 +1,5 @@
 // @file Compile.cpp
-// @brief Compile step: instance tree walk, per-instance parameter resolution, point nodes and wire segments per definition, bus nets, port and fan-out node merge, ERC with severity overrides, lookup tables.
+// @brief Compile step: instance tree walk, per-instance parameter resolution, point nodes and wire segments per definition, bus nets, port and fan-out node merge, node domains and logic nets, ERC with severity overrides, lookup tables.
 #include "simulation/Compile.h"
 #include "model/Bus.h"
 #include "model/Keys.h"
@@ -234,6 +234,16 @@ namespace CircuitSimulator
 			};
 			std::vector<Potential> potentials;
 
+			// What the pins of a node's net say about it (T-196), per node after busNets(): their domain and, on a logic
+			// net, their signal type; a bus member node its member's domain (a logic member: bit). Empty domain: no pin
+			// on the net, so the net takes the domain of what the node merge joins it to (electrical without any).
+			struct NodeKind
+			{
+				QString domain;
+				QString signalType;
+			};
+			std::vector<NodeKind> kinds;
+
 			// The nodes of the point whose member-0 node is `node`: one per member on a bus net, else `node` alone.
 			std::vector<int> membersOf(int node) const
 			{
@@ -332,6 +342,8 @@ namespace CircuitSimulator
 
 			// Node pairs the ports and fan-outs join, (inner, outer); applied by mergeNodes() after the walk.
 			const std::vector<std::pair<int, int>>& merges() const { return m_merges; }
+			// Per node of the walk (before the merge): what its definition's net says about it (Topology::kinds).
+			const std::vector<Topology::NodeKind>& kinds() const { return m_kinds; }
 
 		private:
 			// `outerPins`: port instance id -> the nodes at the matching outer pin of the block instance (one per member
@@ -348,6 +360,7 @@ namespace CircuitSimulator
 					node.block = path;
 					m_model.nodes.push_back(node);
 				}
+				m_kinds.insert(m_kinds.end(), topology.kinds.begin(), topology.kinds.end());
 				for (RuntimeModel::WireSegment segment : topology.segments)
 				{
 					segment.block = path;
@@ -643,6 +656,7 @@ namespace CircuitSimulator
 					QString domain;
 					QString busText;	// empty = a single conductor
 					const BusType* bus = nullptr;
+					QString signalType;	// on a logic pin (signalTypeOf()); empty otherwise
 				};
 				std::map<QUuid, std::vector<PinDecl>> pinsByPart;
 				std::optional<std::vector<PinDecl>> ports;	// the block's own pins: domain and bus of its Port instances
@@ -660,7 +674,7 @@ namespace CircuitSimulator
 					const auto decl = std::find_if(known->second.begin(), known->second.end(), [pinId](const PinDecl& pin) { return pin.id() == pinId; });
 					if (decl == known->second.end())
 						continue;
-					NetPin pin{ instance->id(), pinText(block, *instance, decl->name), domainOf(decl->domain), decl->busType, nullptr };
+					NetPin pin{ instance->id(), pinText(block, *instance, decl->name), domainOf(decl->domain), decl->busType, nullptr, signalTypeOf(*decl) };
 					if (part->kind() == Definition::Kind::Part && part->behaviour == Keys::kPort)
 					{
 						if (!ports)
@@ -670,6 +684,7 @@ namespace CircuitSimulator
 							{
 								pin.domain = domainOf(port.domain);
 								pin.busText = port.busType;
+								pin.signalType = signalTypeOf(port);
 							}
 					}
 					if (!pin.busText.isEmpty())
@@ -700,8 +715,17 @@ namespace CircuitSimulator
 					const QString domain = pins.front().domain;
 					const auto other = std::find_if(pins.begin(), pins.end(), [&domain](const NetPin& pin) { return pin.domain != domain; });
 					if (other != pins.end())
+					{
 						report(QStringLiteral("compile.mixedDomains"), { pins.front().text, domain, other->text, other->domain },
 							   { at(pins.front().instance), at(other->instance) });
+						continue;
+					}
+					// One signal type per logic net (T-196).
+					const QString& type = pins.front().signalType;
+					const auto mismatch = std::find_if(pins.begin(), pins.end(), [&type](const NetPin& pin) { return pin.signalType != type; });
+					if (mismatch != pins.end())
+						report(QStringLiteral("compile.logicTypeMismatch"), { pins.front().text, type, mismatch->text, mismatch->signalType },
+							   { at(pins.front().instance), at(mismatch->instance) });
 				}
 
 				// A fan-out member pin whose domain is not its member's (a part not regenerated since the bus changed).
@@ -770,6 +794,26 @@ namespace CircuitSimulator
 					const std::vector<int> b = topology.membersOf(topology.joins[j].second);
 					for (std::size_t k = 1; k < a.size() && k < b.size(); ++k)
 						topology.joins.emplace_back(a[k], b[k]);
+				}
+
+				// What each node's net says about its domain and signal type (T-196): its pins', a bus member node its member's.
+				topology.kinds.assign(topology.nodes.size(), {});
+				for (std::size_t node = 0; node < points; ++node)
+				{
+					const auto bus = busOf.find(root(node));
+					if (bus != busOf.end())
+					{
+						const std::vector<int> members = topology.membersOf(int(node));
+						for (std::size_t k = 0; k < members.size() && k < bus->second->members.size(); ++k)
+						{
+							const QString domain = domainOf(bus->second->members[k].domain);
+							topology.kinds[std::size_t(members[k])] = { domain, domain == Keys::kLogic ? Keys::kBit : QString() };
+						}
+						continue;
+					}
+					const auto pins = pinsOfNet.find(root(node));
+					if (pins != pinsOfNet.end())
+						topology.kinds[node] = { pins->second.front().domain, pins->second.front().signalType };
 				}
 
 				// The domain and bus of each potential's net, for the join across the instance tree (visit()).
@@ -1121,6 +1165,7 @@ namespace CircuitSimulator
 			std::map<QUuid, Topology> m_topologies;
 			std::set<QUuid> m_open;	// blocks on the walk's current branch
 			std::vector<std::pair<int, int>> m_merges;
+			std::vector<Topology::NodeKind> m_kinds;	// parallel to the model's nodes during the walk
 			ParameterResolver m_parameters;
 
 			// The first occurrence of a potential name in walk order (joinPotential()).
@@ -1138,12 +1183,15 @@ namespace CircuitSimulator
 
 		// The port and fan-out merge: each set of joined nodes becomes one node, its lowest (for a port the outermost
 		// point, as the walk numbers a block's nodes before its children's). The other points leave the node list and stay as aliases of
-		// it; the nodes after them move up, and pins and segments are renumbered.
-		void mergeNodes(RuntimeModel& model, const std::vector<std::pair<int, int>>& merges)
+		// it; the nodes after them move up, and pins and segments are renumbered. Returns the new index of every node of the
+		// walk.
+		std::vector<int> mergeNodes(RuntimeModel& model, const std::vector<std::pair<int, int>>& merges)
 		{
 			CS_COMPILE_PROFILING_BLOCK("port merge", CS_COLOR_STAGE_2);
+			std::vector<int> index(model.nodes.size());
+			std::iota(index.begin(), index.end(), 0);
 			if (merges.empty())
-				return;
+				return index;
 			std::vector<int> parent(model.nodes.size());
 			std::iota(parent.begin(), parent.end(), 0);
 			const auto root = [&parent](int node) {
@@ -1158,7 +1206,6 @@ namespace CircuitSimulator
 				parent[std::size_t(std::max(a, b))] = std::min(a, b);	// the root of a set stays its lowest node
 			}
 
-			std::vector<int> index(model.nodes.size());
 			std::vector<RuntimeModel::Node> kept;
 			for (std::size_t node = 0; node < model.nodes.size(); ++node)
 			{
@@ -1182,6 +1229,138 @@ namespace CircuitSimulator
 			{
 				segment.a = index[std::size_t(segment.a)];
 				segment.b = index[std::size_t(segment.b)];
+			}
+			return index;
+		}
+
+		// The domain of every node (T-196): nodes joined by wire segments and the node merge (labels, ports, fan-outs,
+		// potentials) form one net, which takes the domain and signal type of its first node, in walk order, whose own
+		// definition's net has pins; electrical without any. Run before mergeNodes() (`merges` in walk numbering), so the
+		// aliases keep the domain too. Returns the signal type per node (empty off the logic domain).
+		std::vector<QString> assignDomains(RuntimeModel& model, const std::vector<std::pair<int, int>>& merges, const std::vector<Topology::NodeKind>& kinds)
+		{
+			std::vector<int> parent(model.nodes.size());
+			std::iota(parent.begin(), parent.end(), 0);
+			const auto root = [&parent](int node) {
+				while (parent[std::size_t(node)] != node)
+					node = parent[std::size_t(node)] = parent[std::size_t(parent[std::size_t(node)])];
+				return node;
+			};
+			const auto join = [&](int a, int b) {
+				const int x = root(a);
+				const int y = root(b);
+				parent[std::size_t(std::max(x, y))] = std::min(x, y);
+			};
+			for (const RuntimeModel::WireSegment& segment : model.segments)
+				join(segment.a, segment.b);
+			for (const auto& [a, b] : merges)
+				join(a, b);
+			std::map<int, const Topology::NodeKind*> netKinds;	// net root -> its first node with pins
+			for (std::size_t node = 0; node < model.nodes.size() && node < kinds.size(); ++node)
+				if (!kinds[node].domain.isEmpty())
+					netKinds.emplace(root(int(node)), &kinds[node]);
+			std::vector<QString> types(model.nodes.size());
+			for (std::size_t node = 0; node < model.nodes.size(); ++node)
+			{
+				const auto found = netKinds.find(root(int(node)));
+				model.nodes[node].domain = found == netKinds.end() ? Keys::kElectrical : found->second->domain;
+				if (found != netKinds.end() && found->second->domain == Keys::kLogic)
+					types[node] = found->second->signalType.isEmpty() ? Keys::kBit : found->second->signalType;
+			}
+			return types;
+		}
+
+		// The logic nets of the merged model (T-196): `index` from mergeNodes(), `types` from assignDomains() (both in walk
+		// numbering). Logic nodes joined by wire segments are one net (the merge has joined the rest); its pins are the
+		// components' logic pins on it, outputs by behaviourLogicOutputs(). Then the logic ERC of Compile.h.
+		void buildLogicNets(const Project& project, const QUuid& root, RuntimeModel& model, const std::vector<int>& index, const std::vector<QString>& types,
+							std::vector<Diagnostic>& diagnostics)
+		{
+			model.logicNetOfNode.assign(model.nodes.size(), -1);
+			if (std::none_of(model.nodes.begin(), model.nodes.end(), [](const RuntimeModel::Node& node) { return node.domain == Keys::kLogic; }))
+				return;
+			std::vector<QString> typeOf(model.nodes.size());
+			for (std::size_t node = 0; node < index.size() && node < types.size(); ++node)
+				if (!types[node].isEmpty())
+					typeOf[std::size_t(index[node])] = types[node];
+			std::vector<int> parent(model.nodes.size());
+			std::iota(parent.begin(), parent.end(), 0);
+			const auto find = [&parent](int node) {
+				while (parent[std::size_t(node)] != node)
+					node = parent[std::size_t(node)] = parent[std::size_t(parent[std::size_t(node)])];
+				return node;
+			};
+			for (const RuntimeModel::WireSegment& segment : model.segments)
+			{
+				const int a = find(segment.a);
+				const int b = find(segment.b);
+				parent[std::size_t(std::max(a, b))] = std::min(a, b);
+			}
+			for (std::size_t node = 0; node < model.nodes.size(); ++node)
+			{
+				if (model.nodes[node].domain != Keys::kLogic)
+					continue;
+				const int net = find(int(node));
+				if (net == int(node))
+				{
+					model.logicNetOfNode[node] = int(model.logicNets.size());
+					RuntimeModel::LogicNet added;
+					added.type = typeOf[node].isEmpty() ? Keys::kBit : typeOf[node];
+					model.logicNets.push_back(added);
+				}
+				else
+					model.logicNetOfNode[node] = model.logicNetOfNode[std::size_t(net)];	// net < node: numbered already
+				model.logicNets[std::size_t(model.logicNetOfNode[node])].nodes.push_back(int(node));
+			}
+
+			// The logic pins of the components, and a pin text per pin for the findings.
+			const ParameterResolver names(project, root, nullptr);
+			std::map<std::pair<int, int>, QString> pinTexts;
+			for (std::size_t c = 0; c < model.components.size(); ++c)
+			{
+				const RuntimeModel::Component& component = model.components[c];
+				const Definition* part = project.definition(component.definition);
+				if (!part)
+					continue;
+				const std::vector<PinDecl> decls = pinsOf(project, *part);
+				const QStringList outputs = behaviourLogicOutputs(component.behaviour);
+				for (std::size_t k = 0; k < component.pins.size() && k < component.nodes.size(); ++k)
+				{
+					const int net = model.logicNet(component.nodes[k]);
+					const Id pinId = component.pins[k];
+					const auto decl = std::find_if(decls.begin(), decls.end(), [pinId](const PinDecl& pin) { return pin.id() == pinId; });
+					if (net < 0 || decl == decls.end() || decl->domain != Keys::kLogic)
+						continue;	// a pin of another domain on a logic net: compile.mixedDomains
+					RuntimeModel::LogicNet& logic = model.logicNets[std::size_t(net)];
+					(outputs.contains(decl->name) ? logic.outputs : logic.inputs).push_back({ int(c), int(k) });
+					pinTexts[{ int(c), int(k) }] = names.pathText(component.path) + QLatin1Char(':') + decl->name;
+				}
+			}
+
+			const auto at = [&model](const RuntimeModel::LogicPin& pin) -> Diagnostic::Location {
+				const InstancePath& path = model.components[std::size_t(pin.component)].path;
+				const auto block = model.blocks.find(InstancePath(path.begin(), path.end() - 1));
+				return { block == model.blocks.end() ? QUuid() : block->second, path.back(), path };
+			};
+			const auto text = [&pinTexts](const RuntimeModel::LogicPin& pin) { return pinTexts[{ pin.component, pin.pin }]; };
+			std::vector<char> wired(model.logicNets.size(), 0);	// a wire segment on the net
+			for (const RuntimeModel::WireSegment& segment : model.segments)
+				if (model.logicNet(segment.a) >= 0)
+					wired[std::size_t(model.logicNet(segment.a))] = 1;
+			for (std::size_t n = 0; n < model.logicNets.size(); ++n)
+			{
+				const RuntimeModel::LogicNet& net = model.logicNets[n];
+				if (net.outputs.size() > 1)
+				{
+					std::vector<Diagnostic::Location> where;
+					for (const RuntimeModel::LogicPin& output : net.outputs)
+						where.push_back(at(output));
+					diagnostics.push_back(finding(Diagnostic::Source::Erc, Diagnostic::Severity::Error, QStringLiteral("erc.logicMultipleDrivers"),
+												  { text(net.outputs[0]), text(net.outputs[1]) }, std::move(where)));
+				}
+				else if (net.outputs.empty() && !net.inputs.empty() && (net.inputs.size() > 1 || wired[n]))	// one open input: erc.unconnectedPin
+					diagnostics.push_back(finding(Diagnostic::Source::Erc, Diagnostic::Severity::Warning, QStringLiteral("erc.logicUndriven"), { text(net.inputs[0]) },
+												  { at(net.inputs[0]) }));
 			}
 		}
 	}
@@ -1226,6 +1405,11 @@ namespace CircuitSimulator
 	{
 		const auto it = signalIndex.find(ref);
 		return it == signalIndex.end() ? -1 : it->second;
+	}
+
+	int RuntimeModel::logicNet(int node) const
+	{
+		return node >= 0 && std::size_t(node) < logicNetOfNode.size() ? logicNetOfNode[std::size_t(node)] : -1;
 	}
 
 	std::map<QString, LiteralValue> resolvedParameters(const Project& project, const QUuid& root, const InstancePath& path, std::vector<Diagnostic>* diagnostics)
@@ -1289,7 +1473,9 @@ namespace CircuitSimulator
 		auto model = std::make_shared<RuntimeModel>();
 		Compiler compiler(project, root, *model, result.diagnostics);
 		compiler.visitRoot(*rootDefinition);
-		mergeNodes(*model, compiler.merges());
+		const std::vector<QString> types = assignDomains(*model, compiler.merges(), compiler.kinds());
+		const std::vector<int> merged = mergeNodes(*model, compiler.merges());
+		buildLogicNets(project, root, *model, merged, types, result.diagnostics);
 		for (std::size_t n = 0; n < model->nodes.size(); ++n)
 		{
 			const RuntimeModel::Node& node = model->nodes[n];

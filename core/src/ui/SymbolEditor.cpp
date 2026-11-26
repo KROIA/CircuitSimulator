@@ -4,6 +4,7 @@
 #include "../render/SymbolPainter.h"
 #include "edit/PartOperations.h"
 #include "file/ProjectFile.h"
+#include "model/Keys.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
 #include "ui/ActionHub.h"
@@ -64,7 +65,7 @@ namespace CircuitSimulator
 			return a.size() == b.size()
 				&& std::equal(a.begin(), a.end(), b.begin(), [](const PinDecl& x, const PinDecl& y) {
 					   return x.id() == y.id() && x.position == y.position && x.name == y.name && x.designation == y.designation && x.domain == y.domain
-						   && x.busType == y.busType;
+						   && x.busType == y.busType && x.signalType == y.signalType;
 				   });
 		}
 
@@ -575,6 +576,8 @@ namespace CircuitSimulator
 				record.insert(QStringLiteral("id"), qulonglong(pin.id()));
 				record.insert(QStringLiteral("name"), pin.name);
 				record.insert(QStringLiteral("designation"), pin.designation);
+				if (!signalTypeOf(pin).isEmpty())
+					record.insert(QStringLiteral("signalType"), signalTypeOf(pin));
 			}
 			pins.append(record);
 		}
@@ -1121,6 +1124,14 @@ namespace CircuitSimulator
 		m_pinDesignation->setObjectName(name + QStringLiteral(".pin.designation"));
 		connect(m_pinName, &QLineEdit::editingFinished, this, [this]() { commitPin(); });
 		connect(m_pinDesignation, &QLineEdit::editingFinished, this, [this]() { commitPin(); });
+		// T-196: the signal type of a logic pin.
+		m_pinSignalType = new QComboBox(m_selectionBox);
+		m_pinSignalType->setObjectName(name + QStringLiteral(".pin.signalType"));
+		m_pinSignalType->addItem(tr("Bit"), Keys::kBit);
+		m_pinSignalType->addItem(tr("Integer"), Keys::kInt);
+		m_pinSignalType->addItem(tr("Real"), Keys::kReal);
+		m_pinSignalType->setToolTip(tr("Signal type of a logic pin: all pins on one logic net must have the same type."));
+		connect(m_pinSignalType, &QComboBox::activated, this, [this](int) { commitPin(); });
 		style->addRow(tr("Stroke"), m_stroke);
 		style->addRow(tr("Fill"), m_fill);
 		style->addRow(tr("Line width"), m_width);
@@ -1129,6 +1140,7 @@ namespace CircuitSimulator
 		style->addRow(tr("Text"), m_text);
 		style->addRow(tr("Pin name"), m_pinName);
 		style->addRow(tr("Terminal designation"), m_pinDesignation);
+		style->addRow(tr("Signal type"), m_pinSignalType);
 		pageLayout->addWidget(m_selectionBox);
 
 		// The previews in the three themes.
@@ -1271,6 +1283,9 @@ namespace CircuitSimulator
 			m_pinDesignation->setText(pin ? pin->designation : QString());
 		m_pinName->setEnabled(editing && pin != nullptr);
 		m_pinDesignation->setEnabled(editing && pin != nullptr);
+		const QString signalType = pin ? signalTypeOf(*pin) : QString();
+		m_pinSignalType->setCurrentIndex(signalType.isEmpty() ? 0 : std::max(0, m_pinSignalType->findData(signalType)));
+		m_pinSignalType->setEnabled(editing && !block && !signalType.isEmpty());	// a block's pin: its port's parameter
 		m_updating = false;
 	}
 
@@ -1317,6 +1332,8 @@ namespace CircuitSimulator
 				if (!name.isEmpty())
 					pin.name = name;
 				pin.designation = m_pinDesignation->text().trimmed();
+				if (!signalTypeOf(pin).isEmpty())
+					pin.signalType = m_pinSignalType->currentData().toString();
 			}
 		if (!commit(draft))
 			updatePanel();
