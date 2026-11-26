@@ -538,6 +538,37 @@ namespace CircuitSimulator
 							 });
 						 });
 
+			// T-194: Ctrl+A selects the whole current sheet (not the other sheets of the block); edit mode only. Ctrl+A is
+			// QKeySequence::SelectAll on every platform (Qt::CTRL is Cmd on macOS); the standard key itself would need the
+			// platform theme of a QGuiApplication, which CircuitSimCli has not.
+			registry.add({ QStringLiteral("edit.selectAll"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Selects every instance, wire, label and graphic of the current sheet.")),
+						   { { QStringLiteral("sheet"), Type::Id, false, QStringLiteral("sheet id in the current block; default: the current sheet") } },
+						   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Select All")), QKeySequence(Qt::CTRL | Qt::Key_A),
+						   iconOf("edit.selectAll") },
+						 [](const CommandContext& context) { return !context.project.root.isNull(); },
+						 [sheetOf](CommandContext& context, const Args& args) {
+							 const Definition* block = context.project.definition(context.block);
+							 const Id sheetId = sheetOf(context, args);
+							 const Sheet* sheet = block ? block->sheet(sheetId) : nullptr;
+							 if (!sheet)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.selectAll"), QStringLiteral("sheet") });
+							 std::vector<Id> ids;
+							 for (const Instance& instance : sheet->instances())
+								 ids.push_back(instance.id());
+							 for (const Wire& wire : sheet->wires())
+								 ids.push_back(wire.id());
+							 for (const Label& label : sheet->labels())
+								 ids.push_back(label.id());
+							 for (const Graphic& graphic : sheet->graphics())
+								 ids.push_back(graphic.id());
+							 context.selection = ids;
+							 QVariantList data;
+							 for (Id id : ids)
+								 data.append(qulonglong(id));
+							 return success(data);
+						 });
+
 			registry.add({ QStringLiteral("edit.addWire"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Draws a wire through grid points.")),
 						   { { QStringLiteral("points"), Type::Points, true, QStringLiteral("[[x, y], ...]") }, sheet }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Add Wire")), {}, iconOf("edit.addWire") },
 						 {}, [sheetOf](CommandContext& context, const Args& args) {

@@ -1015,6 +1015,10 @@
         <translation>Verlauf</translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation>Auswahl</translation>
+    </message>
+    <message>
         <source>Tools</source>
         <translation>Werkzeuge</translation>
     </message>
@@ -3426,14 +3430,6 @@
         <translation>Verschieben um %1, %2 Raster: Klick platziert, %3 dreht, %4 spiegelt, Esc oder Rechtsklick bricht ab</translation>
     </message>
     <message>
-        <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
-        <translation>Gelöst verschieben um %1, %2 Raster (die Leitungen bleiben liegen); Loslassen platziert, Esc bricht ab</translation>
-    </message>
-    <message>
-        <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
-        <translation>Verschieben um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
-    </message>
-    <message>
         <source>Moving the wire corner by %1, %2 grid; release to place, Esc cancels</source>
         <translation>Verschieben der Leitungsecke um %1, %2 Raster; Loslassen platziert, Esc bricht ab</translation>
     </message>
@@ -3452,6 +3448,14 @@
     <message>
         <source>Page reference %1: Ctrl+click goes to its counterpart, Back returns</source>
         <translation>Unterbrechungspunkt %1: Strg+Klick springt zur Gegenseite, Zurück kehrt zurück</translation>
+    </message>
+    <message>
+        <source>Moving detached by %1, %2 grid (the wires stay); release to place, %3 rotates, %4 mirrors, Esc cancels</source>
+        <translation>Gelöst verschieben um %1, %2 Raster (die Leitungen bleiben liegen); Loslassen platziert, %3 dreht, %4 spiegelt, Esc bricht ab</translation>
+    </message>
+    <message>
+        <source>Moving by %1, %2 grid; release to place, %3 rotates, %4 mirrors, Esc cancels</source>
+        <translation>Verschieben um %1, %2 Raster; Loslassen platziert, %3 dreht, %4 spiegelt, Esc bricht ab</translation>
     </message>
     <message>
         <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net</source>
@@ -4726,6 +4730,14 @@
     <message>
         <source>Mirror</source>
         <translation>Spiegeln</translation>
+    </message>
+    <message>
+        <source>Selects every instance, wire, label and graphic of the current sheet.</source>
+        <translation>Wählt alle Instanzen, Leitungen, Netznamen und Grafiken des aktuellen Blatts aus.</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>Alles auswählen</translation>
     </message>
     <message>
         <source>Draws a wire through grid points.</source>

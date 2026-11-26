@@ -1015,6 +1015,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Tools</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3426,14 +3430,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Moving detached by %1, %2 grid (the wires stay); release to place, Esc cancels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Moving by %1, %2 grid; release to place, Esc cancels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Moving the wire corner by %1, %2 grid; release to place, Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3451,6 +3447,14 @@
     </message>
     <message>
         <source>Page reference %1: Ctrl+click goes to its counterpart, Back returns</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moving detached by %1, %2 grid (the wires stay); release to place, %3 rotates, %4 mirrors, Esc cancels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moving by %1, %2 grid; release to place, %3 rotates, %4 mirrors, Esc cancels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4725,6 +4729,14 @@
     </message>
     <message>
         <source>Mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selects every instance, wire, label and graphic of the current sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -10,7 +10,8 @@
 // and draws only the exposed strips (I-024), close to the direct paint; junction dots from stamps look like filled
 // ellipses (I-024). The glow of lit lamps copied from its image has exactly the pixels of the gradient drawn directly
 // (T-184, I-038). Grid dots written straight into the image and upright texts drawn from their kept layout (I-039)
-// have exactly the pixels of fillRect() and drawText(), at any zoom, origin, ratio and format, directly and cached.
+// have exactly the pixels of fillRect() and drawText(), at any zoom, origin, ratio and format, directly and cached. An
+// image prepared for the next wheel zoom and adopted is the direct paint there (I-039).
 #pragma once
 
 #include "../../../apps/CircuitSimCli/BenchGenerators.h"
@@ -146,6 +147,7 @@ public:
 		ADD_TEST(TST_staticLayerCache::glowStampsPixelIdentical);
 		ADD_TEST(TST_staticLayerCache::directGridPixelIdentical);
 		ADD_TEST(TST_staticLayerCache::textLayoutCachePixelIdentical);
+		ADD_TEST(TST_staticLayerCache::prebuiltPixelIdentical);
 	}
 
 private:
@@ -823,6 +825,87 @@ private:
 		}
 		setTextLayoutCacheEnabled(true);
 		TEST_COMPARE(compared, 2 * 3 * 6 * 2 * 3);
+	}
+
+	// Prebuild (I-039): an image prepared for the next zoom and adopted by the view's cache gives exactly the pixels of
+	// a direct paint there, without drawing again; it fits only the transform, size and ratio it was prepared for; the
+	// glyph warm-up changes no output.
+	TEST_FUNCTION(prebuiltPixelIdentical)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace StaticLayerCacheTestHelpers;
+
+		Project ladder;
+		Diagnostic error;
+		TEST_ASSERT(Bench::generateDocLadder(20, ladder, error));
+		Project starDelta;
+		TEST_ASSERT_M(loadProject(QStringLiteral(":/examples/stardelta-doc.csim"), starDelta, error), diagnosticLine(error).toStdString());
+		const auto transformOf = [](const View& view) {
+			QTransform transform;
+			transform.scale(20 * view.zoom, 20 * view.zoom);
+			transform.translate(-view.origin.x(), -view.origin.y());
+			return transform;
+		};
+		// From one zoom to the next wheel notch in and out (fractional origins as a zoom about the mouse gives them), and
+		// to a zoom without grid.
+		const View from{ QPointF(10.37, 7.91), 0.8 };
+		const View next[] = { { QPointF(13.0412, 10.1987), 0.8 * 1.2 }, { QPointF(6.9233, 4.8817), 0.8 / 1.2 }, { QPointF(-4, -4), 0.35 } };
+		int compared = 0;
+		for (const Project* project : { &ladder, &starDelta })
+		{
+			const Definition& root = *project->definition(project->root);
+			const Id sheet = root.sheets().front().id();
+			for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light })
+				for (const double ratio : { 1.0, 1.5 })
+					for (const View& view : next)
+					{
+						const QString where = QStringLiteral("theme %1, zoom %2, ratio %3").arg(int(kind)).arg(view.zoom).arg(ratio);
+						SheetRenderer renderer(*project, root, sheet, Theme::get(kind));
+						renderer.setGridVisible(from.zoom >= SheetView::kGridMinZoom);
+						renderer.setTextsVisible(from.zoom >= SheetView::kTextMinZoom);
+						StaticLayerCache shown;
+						QImage before = device(ratio, QImage::Format_ARGB32_Premultiplied);
+						draw(before, renderer, from, &shown);
+						TEST_COMPARE(int(shown.renders()), 1);
+
+						renderer.setGridVisible(view.zoom >= SheetView::kGridMinZoom);
+						renderer.setTextsVisible(view.zoom >= SheetView::kTextMinZoom);
+						QImage direct = device(ratio, QImage::Format_ARGB32_Premultiplied);
+						draw(direct, renderer, view, nullptr);
+						const QSize pixels = direct.size();
+						for (int band = 0; band < 6; ++band)
+							warmGlyphs(renderer, transformOf(view), pixels, ratio, band, 6);
+						QImage warmed = device(ratio, QImage::Format_ARGB32_Premultiplied);
+						draw(warmed, renderer, view, nullptr);
+						TEST_ASSERT_M(warmed == direct, (where + QStringLiteral(" warmed: ") + difference(warmed, direct).text()).toStdString());
+
+						StaticLayerCache prepared;
+						TEST_ASSERT(!prepared.hasImage());
+						prepared.prepare(renderer, transformOf(view), pixels, ratio);
+						TEST_ASSERT(prepared.hasImage());
+						TEST_COMPARE(int(prepared.renders()), 1);
+						TEST_ASSERT(prepared.matches(renderer, transformOf(view), pixels, ratio));
+						TEST_ASSERT(!prepared.matches(renderer, transformOf({ view.origin + QPointF(0.013, 0), view.zoom }), pixels, ratio));
+						TEST_ASSERT(!prepared.matches(renderer, transformOf(view), pixels, ratio == 1 ? 1.5 : 1));
+						TEST_ASSERT(!prepared.matches(renderer, transformOf(view), pixels + QSize(1, 0), ratio));
+						shown.adopt(prepared);
+						TEST_ASSERT(!prepared.hasImage());
+						QImage adopted = device(ratio, QImage::Format_ARGB32_Premultiplied);
+						draw(adopted, renderer, view, &shown);
+						TEST_COMPARE(int(shown.renders()), 1);	// taken, not drawn again
+						TEST_ASSERT_M(adopted == direct, (where + QStringLiteral(" adopted: ") + difference(adopted, direct).text()).toStdString());
+						// A selection draws the dynamic layers as over an image of its own.
+						renderer.setSelection({ root.sheets().front().instances().front().id() });
+						QImage selected = device(ratio, QImage::Format_ARGB32_Premultiplied);
+						draw(selected, renderer, view, &shown);
+						QImage selectedDirect = device(ratio, QImage::Format_ARGB32_Premultiplied);
+						draw(selectedDirect, renderer, view, nullptr);
+						TEST_ASSERT(selected == selectedDirect);
+						++compared;
+					}
+		}
+		TEST_COMPARE(compared, 2 * 2 * 2 * 3);
 	}
 };
 

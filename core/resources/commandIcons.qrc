@@ -23,6 +23,7 @@
         <file>icons/commands/edit.place.svg</file>
         <file>icons/commands/edit.redo.svg</file>
         <file>icons/commands/edit.rotate.svg</file>
+        <file>icons/commands/edit.selectAll.svg</file>
         <file>icons/commands/edit.undo.svg</file>
         <file>icons/commands/erc.run.svg</file>
         <file>icons/commands/file.close.svg</file>

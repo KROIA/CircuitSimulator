@@ -106,6 +106,15 @@ namespace CircuitSimulator
 		static constexpr double kGridMinZoom = 0.4;
 		static constexpr double kTextMinZoom = 0.05;
 		static constexpr double kWheelFactor = 1.2;	// zoom step per wheel notch
+		// Prebuild for the next wheel zoom (I-039, 05 section 8 step 2f): kPrebuildIdleMs after the last wheel zoom the
+		// view prepares the zoom one notch in and one out, about the mouse (else the last wheel position), in slices of
+		// one event loop pass each: kPrebuildBands glyph warm-up bands (warmGlyphs) and then the static-layer image
+		// (StaticLayerCache::prepare) per zoom. A paint at a new zoom takes a prepared image that fits exactly
+		// (StaticLayerCache::adopt; the mouse stayed), else draws its own with the glyphs already cached. Any key, mouse
+		// button or wheel event, a resize, hiding, a drag preview or another zoom or origin stops it. At most two
+		// prepared images are kept besides the view's own; hiding drops them.
+		static constexpr int kPrebuildIdleMs = 150;
+		static constexpr int kPrebuildBands = 6;
 		static constexpr int kCursorBigStep = 5;	// grid steps of Shift+arrow
 		static constexpr double kAttentionSeconds = 4;	// how long attend() pulses
 		static constexpr double kAttentionPeriod = 0.8;	// s per pulse
@@ -252,6 +261,12 @@ namespace CircuitSimulator
 		double pixelsPerGrid() const { return kPixelsPerGrid * m_zoom; }
 		// Zooms to `zoom` (clamped to 20-300 %) keeping the grid point under `anchor` (viewport) in place.
 		void setZoom(double zoom, const QPointF& anchor);
+		// Test hooks of the prebuild (I-039): starts it now and runs all its slices at once; it is running; the prepared
+		// images kept (0 to 2); how many paints took one.
+		void prebuildNow();
+		bool prebuilding() const { return !m_prebuildTargets.empty(); }
+		int preparedImages() const;
+		int adoptedImages() const { return m_adopted; }
 		void setOrigin(const QPointF& origin);
 		// Fits the sheet's content into the view (zoom 100 % on an empty sheet). Without the mouse over the view, the
 		// session's cursor goes to the middle of the view. F, the pending fit after setDocument/setSession/setLocation
@@ -352,7 +367,14 @@ namespace CircuitSimulator
 	private:
 		const Definition* blockDefinition() const;
 		// `origin` moved so that the view's centre lies on the paper of the shown sheet (T-136); unchanged without one.
-		QPointF clampedOrigin(const QPointF& origin) const;
+		// At `zoom` when given (the prebuild), else the view's.
+		QPointF clampedOrigin(const QPointF& origin, std::optional<double> zoom = std::nullopt) const;
+		// The renderer settings of a paint at `zoom` (grid and text switches) as paintEvent sets them.
+		void configureRenderer(SheetRenderer& renderer, const Definition& definition, double zoom) const;
+		// The prebuild (I-039): its targets from the view and the mouse, one slice, and stopping it.
+		void startPrebuild();
+		void prebuildSlice();
+		void cancelPrebuild();
 		void attachSession(ProjectSession* session);
 		// Current and the session is at this view's location: the session's selection is the view's.
 		bool sharesSelection() const;
@@ -429,6 +451,24 @@ namespace CircuitSimulator
 		AnimationState m_animation;	// advanced by setFrame
 		QUuid m_animatedBlock;		// the block m_animation holds values of
 		StaticLayerCache m_staticLayers;	// layers 1-3 as an image (T-122)
+		// The prebuild (I-039): the zooms one notch in and out with their origins, the slice it is at, the view it was
+		// started from (another zoom, origin or size stops it), and the images prepared for the targets.
+		struct PrebuildTarget
+		{
+			double zoom = 1;
+			QPointF origin;
+		};
+		std::vector<PrebuildTarget> m_prebuildTargets;
+		int m_prebuildStep = 0;
+		double m_prebuildZoom = 0;
+		QPointF m_prebuildOrigin;
+		QSize m_prebuildSize;
+		StaticLayerCache m_prepared[2];
+		QTimer* m_prebuildIdle = nullptr;	// single shot, kPrebuildIdleMs after the last wheel zoom
+		QTimer* m_prebuildSlice = nullptr;	// 0 ms: one slice per event loop pass
+		QPointF m_wheelAnchor;				// the last wheel zoom's position
+		double m_paintedZoom = 0;			// the zoom of the last paint (a new one may take a prepared image)
+		int m_adopted = 0;
 		int m_pageNumber = 0;	// setDocumentPage
 		int m_pageCount = 0;
 		Theme::Kind m_theme = Theme::Kind::Dark;

@@ -298,7 +298,8 @@ With the **Select** tool (V):
 - **Highlight Net** (H) only marks the net, it selects nothing. When the mouse is not on a wire, pin or label, H waits for your next click on one (press H again or Esc to cancel); with the keyboard, move the cursor there with the arrow keys and press Enter. With the mouse outside the sheet (for example from the right-click menu), H takes the selected wire or label. Esc, or your next click anywhere, removes the highlight; so do editing the drawing, switching sheets and starting or stopping the simulation. It also works while the simulation runs.
 - The end of a wire on a pin can be dragged off the pin. This disconnects it.
 - When you move a part, the wires on its pins come along and get new corners where needed. Labels on a dragged wire move with it. Hold **Alt** while dragging to move the part without its wires.
-- Esc during a drag cancels it.
+- **R** during a drag turns the dragged elements and **Shift+M** mirrors them, at once and where they are; releasing places them moved and turned in one undo step.
+- Esc during a drag cancels it, the turn included.
 
 ### Moving with the mouse, pasting and duplicating
 
@@ -328,6 +329,7 @@ A short circuit, for example a wire straight across a source, draws its current 
 | Esc | cancel, clear the selection, then up one level |
 | Alt+Left / Alt+Right, mouse Back / Forward buttons | Back / Forward |
 | Ctrl+F | Find |
+| Ctrl+A | Select All: every part, wire, label and graphic of the shown sheet (edit mode; in a text field it selects the text) |
 | Ctrl+F4 | Close tab |
 | W | Wire tool |
 | / | while drawing a wire: switch the corner |

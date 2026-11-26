@@ -2355,21 +2355,76 @@ namespace CircuitSimulator
 		}
 	}
 
+	QSize StaticLayerCache::devicePixels(const QPainter& painter, qreal* ratio)
+	{
+		const QPaintDevice* device = painter.device();
+		*ratio = device ? device->devicePixelRatioF() : 1;
+		if (!device)
+			return QSize();
+		// The device in logical pixels: a widget measures itself so, an image or pixmap in device pixels.
+		QSizeF logical(device->width(), device->height());
+		if (device->devType() == QInternal::Image || device->devType() == QInternal::Pixmap)
+			logical /= *ratio;
+		return QSize(int(std::lround(logical.width() * *ratio)), int(std::lround(logical.height() * *ratio)));
+	}
+
 	void StaticLayerCache::paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible)
 	{
 		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
-		const QPaintDevice* device = painter.device();
 		const QTransform transform = painter.worldTransform();
-		if (!device || !transform.isInvertible())
+		if (!painter.device() || !transform.isInvertible())
 		{
 			renderer.paint(painter, visible);
 			return;
 		}
-		const qreal ratio = device->devicePixelRatioF();
-		// The device in logical pixels: a widget measures itself so, an image or pixmap in device pixels.
-		QSizeF logical(device->width(), device->height());
-		if (device->devType() == QInternal::Image || device->devType() == QInternal::Pixmap)
-			logical /= ratio;
+		qreal ratio = 1;
+		const QSize pixels = devicePixels(painter, &ratio);
+		Key key = keyOf(renderer, transform, pixels, ratio);
+		if (m_image.isNull() || !(key == m_key))
+			update(renderer, std::move(key));
+		// Copied pixel for pixel: the image at ratio 1 under the inverse of the device's ratio is the unscaled blit (an
+		// image at a fractional ratio goes through the scaling path and may come out a hair off).
+		painter.save();
+		painter.setWorldTransform(QTransform::fromScale(1 / ratio, 1 / ratio));
+		painter.drawImage(QPointF(0, 0), m_image);
+		painter.restore();
+		renderer.paintDynamic(painter, visible, &m_baked);
+	}
+
+	void StaticLayerCache::prepare(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		if (!transform.isInvertible() || pixels.isEmpty())
+			return;
+		Key key = keyOf(renderer, transform, pixels, ratio);
+		if (m_image.isNull() || !(key == m_key))
+		{
+			m_image = QImage();	// drawn whole, never shifted: the image is the one a paint() at a new scale draws
+			update(renderer, std::move(key));
+		}
+	}
+
+	bool StaticLayerCache::matches(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio) const
+	{
+		return !m_image.isNull() && keyOf(renderer, transform, pixels, ratio) == m_key;
+	}
+
+	void StaticLayerCache::adopt(StaticLayerCache& other)
+	{
+		m_key = std::move(other.m_key);
+		m_image = std::move(other.m_image);
+		m_baked = std::move(other.m_baked);
+		m_occupied = std::move(other.m_occupied);
+		m_occupiedKey = std::move(other.m_occupiedKey);
+		m_texts = std::move(other.m_texts);
+		m_textsKey = std::move(other.m_textsKey);
+		m_chosen = std::move(other.m_chosen);
+		m_chosenReach = other.m_chosenReach;
+		other.clear();
+	}
+
+	StaticLayerCache::Key StaticLayerCache::keyOf(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio) const
+	{
 		Key key{ &renderer.m_project,
 				 renderer.m_block.id(),
 				 renderer.m_block.stamp(),
@@ -2385,7 +2440,7 @@ namespace CircuitSimulator
 				 renderer.m_pageCount,
 				 renderer.m_language,
 				 transform,
-				 QSize(int(std::lround(logical.width() * ratio)), int(std::lround(logical.height() * ratio))),
+				 pixels,
 				 ratio };
 		key.revisions.reserve(renderer.m_project.definitions().size() + 1);
 		key.revisions.push_back(renderer.m_block.stamp());
@@ -2398,7 +2453,13 @@ namespace CircuitSimulator
 		key.unbound = unboundText();
 		if (renderer.m_textsVisible)
 			key.references = crossReferenceLayout(renderer.m_project, renderer.m_block, renderer.m_sheet, renderer.m_standard);
-		if (m_image.isNull() || !(key == m_key))
+		return key;
+	}
+
+	void StaticLayerCache::update(const SheetRenderer& renderer, Key key)
+	{
+		const QTransform transform = key.transform;
+		const qreal ratio = key.devicePixelRatio;
 		{
 			CS_RENDER_PROFILING_BLOCK("draw static layers", CS_COLOR_STAGE_2);
 			// The texts to bake: what they must not touch and the sheet's texts per content, the choice per zoom.
@@ -2457,13 +2518,24 @@ namespace CircuitSimulator
 			}
 			m_key = std::move(key);
 		}
-		// Copied pixel for pixel: the image at ratio 1 under the inverse of the device's ratio is the unscaled blit (an
-		// image at a fractional ratio goes through the scaling path and may come out a hair off).
-		painter.save();
-		painter.setWorldTransform(QTransform::fromScale(1 / ratio, 1 / ratio));
-		painter.drawImage(QPointF(0, 0), m_image);
-		painter.restore();
-		renderer.paintDynamic(painter, visible, &m_baked);
+	}
+
+	void warmGlyphs(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio, int index, int count)
+	{
+		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		if (count <= 0 || index < 0 || index >= count || pixels.isEmpty() || !transform.isInvertible())
+			return;
+		const int top = int(qint64(pixels.height()) * index / count);
+		const int bottom = int(qint64(pixels.height()) * (index + 1) / count);
+		if (bottom <= top)
+			return;
+		// Whole device pixels below the device's top: the glyphs land on the same sub-pixel positions as there.
+		QImage image(pixels.width(), bottom - top, QImage::Format_ARGB32_Premultiplied);
+		image.setDevicePixelRatio(ratio);
+		QPainter painter(&image);
+		const QTransform world = transform * QTransform::fromTranslate(0, -top / ratio);
+		painter.setWorldTransform(world);
+		renderer.paint(painter, world.inverted().mapRect(QRectF(QPointF(0, 0), QSizeF(image.size()) / ratio)));
 	}
 
 	void StaticLayerCache::clear()

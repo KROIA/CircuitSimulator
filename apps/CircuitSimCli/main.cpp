@@ -357,6 +357,87 @@ namespace
 		const auto zoomWheel = [&](int k) { return centred(fitZoom * std::pow(SheetView::kWheelFactor, k % 8)); };
 		scenario("pan fit", 100, false, panFit);
 		scenario("zoom wheel", frames, false, zoomWheel, 8);
+		// The first frame of a wheel notch in after the view was idle (I-039), at scales drawn nowhere else (each variant
+		// its own factor): "zoom idle" without a prebuild; "idle warm" after the glyph warm-up of both next wheel scales in
+		// kWarmBands bands (the mouse moved, so the prebuilt image does not fit); "idle prebuilt" after the warm-up and
+		// the prebuilt static image of both next scales, taken by the frame (the mouse stayed). The slices are what the
+		// sheet view runs per event loop pass while idle; their worst time is how long an input event may wait.
+		const auto zoomIdle = [&](const char* label, double factor, int mode)
+		{
+			constexpr int kSteps = 8;
+			constexpr int kWarmBands = 6;
+			std::vector<double> ms;
+			std::vector<double> slices;
+			StaticLayerCache prebuilt[2];
+			const auto transformOf = [&](const View& view)
+			{
+				const double scale = kPixelsPerGrid * view.zoom;
+				QTransform transform;
+				transform.scale(scale, scale);
+				transform.translate(-view.origin.x(), -view.origin.y());
+				return transform;
+			};
+			const auto configure = [&](const View& view)
+			{
+				renderer.setFrame(nullptr, generated.path);
+				renderer.setAnimation(nullptr);
+				renderer.setGridVisible(view.zoom >= SheetView::kGridMinZoom);
+				renderer.setTextsVisible(view.zoom >= SheetView::kTextMinZoom);
+			};
+			for (int k = 0; k < kSteps; ++k)
+			{
+				const double zoom = fitZoom * factor * std::pow(SheetView::kWheelFactor, k);
+				draw(centred(zoom), nullptr);
+				if (mode > 0)
+				{
+					int slot = 0;
+					for (const double next : { zoom * std::pow(SheetView::kWheelFactor, 1.0), zoom * std::pow(SheetView::kWheelFactor, -1.0) })
+					{
+						const View view = centred(next);
+						configure(view);
+						for (int band = 0; band < kWarmBands; ++band)
+						{
+							const Clock::time_point begin = Clock::now();
+							warmGlyphs(renderer, transformOf(view), image.size(), 1, band, kWarmBands);
+							slices.push_back(msSince(begin));
+						}
+						if (mode > 1)
+						{
+							const Clock::time_point begin = Clock::now();
+							prebuilt[slot].prepare(renderer, transformOf(view), image.size(), 1);
+							slices.push_back(msSince(begin));
+						}
+						++slot;
+					}
+				}
+				const View view = centred(zoom * std::pow(SheetView::kWheelFactor, 1.0));
+				const Clock::time_point begin = Clock::now();
+				if (mode > 1)
+				{
+					configure(view);
+					for (StaticLayerCache& cache : prebuilt)
+						if (cache.matches(renderer, transformOf(view), image.size(), 1))
+						{
+							staticLayers.adopt(cache);
+							break;
+						}
+				}
+				const double adoptMs = msSince(begin);
+				ms.push_back(adoptMs + draw(view, nullptr));
+			}
+			std::sort(ms.begin(), ms.end());
+			std::sort(slices.begin(), slices.end());
+			out << "  " << QString::fromLatin1(label).leftJustified(16) << " first frame after idle: median " << QString::number(ms[ms.size() / 2], 'f', 2)
+				<< ", max " << QString::number(ms.back(), 'f', 2) << " (" << kSteps << " frames)";
+			if (!slices.empty())
+				out << ", idle slices median " << QString::number(slices[slices.size() / 2], 'f', 2) << ", max " << QString::number(slices.back(), 'f', 2)
+					<< " (" << slices.size() << ")";
+			out << '\n';
+			out.flush();
+		};
+		zoomIdle("zoom idle", 1.013, 0);
+		zoomIdle("idle warm", 1.029, 1);
+		zoomIdle("idle prebuilt", 1.047, 2);
 		scenario("zoom 25%", frames, false, [&](int) { return centred(0.25); });
 		scenario("zoom 100%", frames, false, [&](int) { return centred(1); });
 		scenario("zoom 300%", frames, false, [&](int) { return centred(3); });

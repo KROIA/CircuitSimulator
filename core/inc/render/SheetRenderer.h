@@ -203,12 +203,26 @@ namespace CircuitSimulator
 	// (the old image's edge) in a small image of its own, so no pixel lies near an edge the whole image does not have.
 	// Qt's rasterizer is not exactly translation-invariant (a glyph's sub-pixel position, the pattern start of a thin
 	// dashed line where the device clips it), so a shifted image may differ from a whole redraw in a few pixels.
+	// Prebuild (I-039): prepare() draws the image a view will need under a given world transform, device size and ratio
+	// without a painter (the sheet view does so for the next wheel zoom while idle); matches() tells whether paint()
+	// would take an image as it is, and adopt() takes over another cache's image with what goes with it.
 	class CIRCUIT_SIMULATOR_API StaticLayerCache
 	{
 	public:
 		void paint(QPainter& painter, const SheetRenderer& renderer, const QRectF& visible);
+		// The image for a device of `pixels` device pixels at `ratio` whose painter has the world transform
+		// `transform` (logical pixels; the ratio is applied after it), drawn now as paint() would draw it.
+		void prepare(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio);
+		// paint() on such a device would take the image as it is (nothing drawn).
+		bool matches(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio) const;
+		// Takes the image of `other` and what was chosen for it (its counters stay); `other` is cleared.
+		void adopt(StaticLayerCache& other);
 		// Drops the image (a hidden view); the next paint() draws it again.
 		void clear();
+		// The image is drawn (prepare() or paint() ran since the last clear()).
+		bool hasImage() const { return !m_image.isNull(); }
+		// The transform, device pixels and ratio of a painter: what paint() and prepare() take.
+		static QSize devicePixels(const QPainter& painter, qreal* ratio);
 		// Test hook: how often the static layers were drawn into the whole image.
 		std::size_t renders() const { return m_renders; }
 		// Test hook: how often the image was shifted and only its new strips drawn (I-024).
@@ -261,6 +275,9 @@ namespace CircuitSimulator
 			bool sameTexts(const Key& other) const;
 		};
 
+		Key keyOf(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio) const;
+		// Draws the image again for `key` (a scroll shifts it): the work of paint() when the key changed.
+		void update(const SheetRenderer& renderer, Key key);
 		// Draws the static layers and the chosen texts into `image` (device pixels, cleared here), whose top-left is the
 		// device pixel `offset` of the view under `key`.
 		void drawStatic(const SheetRenderer& renderer, const Key& key, QImage& image, const QPoint& offset) const;
@@ -279,6 +296,15 @@ namespace CircuitSimulator
 		std::size_t m_renders = 0;
 		std::size_t m_scrolls = 0;
 	};
+
+	// Glyph warm-up (I-039): draws band `index` of `count` (horizontal bands of whole device pixels) of what a device of
+	// `pixels` device pixels at `ratio` under the world transform `transform` shows of `renderer`'s sheet into a
+	// throwaway image of the raster backing store's format. Qt's raster engine keeps the glyphs it rasterizes per font
+	// and scale (the translation does not count), so a view that draws the sheet at that scale afterwards finds its
+	// texts' glyphs cached; nothing else is kept. The sheet view calls it for the next wheel zoom while idle, one band
+	// per event loop pass.
+	CIRCUIT_SIMULATOR_API void warmGlyphs(const SheetRenderer& renderer, const QTransform& transform, const QSize& pixels, qreal ratio, int index,
+										  int count);
 
 	// The junction dots of a sheet (web app draw()): the grid points where 3+ connections meet, sorted by x, then y.
 	// Each segment end and each pin counts 1, a segment end inside another segment counts 2 more. A net label or a
