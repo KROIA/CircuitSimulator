@@ -4,12 +4,15 @@
 // empty, and the motor is split into Motor DC (A1-A2, the old id) and Motor 1~ (U1-U2, new). M5 bug batch A (I-047,
 // I-044, I-049): the 41 parts it changed keep their pins too (second list); every data line sits 1.0 below its tag;
 // the instruments draw no label that repeats a terminal designation and write their value under the tag; the fuse
-// bodies of the fuse switch-disconnector stay clear of the lower terminal numbers.
+// bodies of the fuse switch-disconnector stay clear of the lower terminal numbers. I-054: the horn is drawn as the IEC
+// horn (a funnel opening to the right), not as the buzzer half circle.
 #pragma once
 
 #include "CircuitSimulator.h"
 #include "UnitTest.h"
 #include "tests/TST_library.h"
+#include <QtMath>
+#include <cmath>
 
 namespace SymbolStyleTestHelpers
 {
@@ -141,6 +144,7 @@ public:
 		ADD_TEST(TST_symbolStyle::dataLinesBelowTag);
 		ADD_TEST(TST_symbolStyle::instrumentTexts);
 		ADD_TEST(TST_symbolStyle::fuseBodiesClear);
+		ADD_TEST(TST_symbolStyle::hornIsFunnel);
 	}
 
 private:
@@ -350,6 +354,70 @@ private:
 						TEST_ASSERT_M(point.y() <= 1.0, std::to_string(point.x()) + "," + std::to_string(point.y()));
 				}
 		TEST_COMPARE(bodies, 3);
+	}
+
+	// The horn (I-054) at revision 3 with an English and German note: one closed, paper-filled funnel whose narrow
+	// throat sits on the leads (x 0) and whose mouth opens to the right; no filled half disc (the buzzer form). The two
+	// sound arcs lie right of the mouth and are invisible at rest; the tag sits right of them. Pins as before.
+	TEST_FUNCTION(hornIsFunnel)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		const Definition* part = library.definition(stableId("horn"));
+		const Symbol* symbol = part ? symbolOf(*part) : nullptr;
+		TEST_ASSERT(symbol != nullptr);
+		if (!symbol)
+			return;
+		TEST_COMPARE(part->revision, 3);
+		bool noted = false;
+		for (const ChangeNote& note : part->changeNotes)
+			noted = noted || (note.revision == 3 && note.text.count("en") && note.text.count("de") && !note.text.at("de").isEmpty());
+		TEST_ASSERT(noted);
+		TEST_ASSERT(part->pins().size() == 2 && part->pins()[0].position == QPoint(0, -2) && part->pins()[1].position == QPoint(0, 2));
+
+		const SymbolShape* funnel = nullptr;
+		double mouth = 0.0;
+		int arcs = 0;
+		for (const SymbolShape& shape : symbol->shapes)
+		{
+			if (shape.type == SymbolShape::Type::Polyline && shape.closed)
+			{
+				TEST_ASSERT(funnel == nullptr);
+				funnel = &shape;
+			}
+			if (shape.type == SymbolShape::Type::Arc)
+			{
+				TEST_ASSERT_M(shape.fill.isEmpty() && shape.stroke.isEmpty() && !shape.rules.empty(), "sound arcs only");
+				++arcs;
+			}
+		}
+		TEST_ASSERT(funnel != nullptr);
+		if (!funnel)
+			return;
+		TEST_COMPARE(funnel->fill, QStringLiteral("fill"));
+		double throat = 0.0;
+		for (const QPointF& point : funnel->points)
+		{
+			mouth = std::max(mouth, point.x());
+			if (std::abs(point.x()) < 0.3)
+				throat = std::max(throat, std::abs(point.y()));
+		}
+		double rim = 0.0;
+		for (const QPointF& point : funnel->points)
+			if (std::abs(point.x() - mouth) < 1e-9)
+				rim = std::max(rim, std::abs(point.y()));
+		TEST_ASSERT(mouth >= 1.0 && throat <= 0.3 && rim >= 2.5 * throat);
+		TEST_COMPARE(arcs, 2);
+		for (const SymbolShape& shape : symbol->shapes)
+			if (shape.type == SymbolShape::Type::Arc)
+				TEST_ASSERT(shape.position.x() + shape.radius * std::cos(qDegreesToRadians(shape.startAngle)) > mouth);
+		const SymbolText* tag = nullptr;
+		for (const SymbolText& field : symbol->texts)
+			tag = field.key == QStringLiteral("tag") ? &field : tag;
+		TEST_ASSERT(tag && tag->anchor == TextAnchor::Left && tag->position.x() >= symbol->bounds.right());
 	}
 };
 

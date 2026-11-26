@@ -20303,6 +20303,13 @@
                         "de": "Als IEC-Akustikmelder (Halbkreis an den Anschlüssen) statt als Lautsprecher (SN EN 60617).",
                         "en": "Drawn as the IEC acoustic signal device (half circle on the leads) instead of a loudspeaker (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Als IEC-Hupe gezeichnet: Trichter mit schmalem Hals an den Anschlüssen und Schallöffnung nach rechts, statt des Summer-Halbkreises (SN EN 60617).",
+                        "en": "Drawn as the IEC horn: a funnel with a narrow throat on the leads and its mouth to the right, instead of the buzzer half circle (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -20391,38 +20398,32 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
                         "height": 4.4,
-                        "width": 3.3,
-                        "x": -0.7,
+                        "width": 2.65,
+                        "x": -0.45,
                         "y": -2.2
                     },
                     "shapes": [
                         {
-                            "points": "0,-2 0,-0.7",
+                            "points": "0,-2 0,-0.25",
                             "type": "line"
                         },
                         {
-                            "points": "0,2 0,0.7",
+                            "points": "0,2 0,0.25",
                             "type": "line"
                         },
                         {
-                            "center": "0,0",
+                            "closed": true,
                             "fill": "fill",
-                            "radius": 0.7,
-                            "start": -90,
-                            "sweep": 180,
-                            "type": "arc"
+                            "points": "-0.25,-0.25 0.25,-0.25 0.55,-0.3 0.85,-0.4 1.05,-0.55 1.2,-0.8 1.2,0.8 1.05,0.55 0.85,0.4 0.55,0.3 0.25,0.25 -0.25,0.25",
+                            "type": "polyline"
                         },
                         {
-                            "points": "0,-0.7 0,0.7",
-                            "type": "line"
-                        },
-                        {
-                            "center": "0,0",
+                            "center": "0.5,0",
                             "dash": [
                                 0.2,
                                 0.12
@@ -20448,13 +20449,13 @@
                                     "target": "dashOffset"
                                 }
                             ],
-                            "start": -40,
+                            "start": -30,
                             "stroke": "",
-                            "sweep": 80,
+                            "sweep": 60,
                             "type": "arc"
                         },
                         {
-                            "center": "0,0",
+                            "center": "0.5,0",
                             "dash": [
                                 0.2,
                                 0.12
@@ -20480,16 +20481,16 @@
                                     "target": "dashOffset"
                                 }
                             ],
-                            "start": -40,
+                            "start": -30,
                             "stroke": "",
-                            "sweep": 80,
+                            "sweep": 60,
                             "type": "arc"
                         }
                     ],
                     "texts": [
                         {
                             "anchor": "left",
-                            "at": "2.1,0",
+                            "at": "2.5,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
