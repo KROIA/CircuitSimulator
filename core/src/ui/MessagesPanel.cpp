@@ -104,6 +104,8 @@ namespace CircuitSimulator
 			// Logic engine (T-197).
 			{ "runtime.logicConflict", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic conflict: the outputs drive %1 and %2; the net is undefined (X).") },
 			{ "runtime.logicOscillation", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic oscillation: the nets still change after %1 delta cycles; the last values are kept.") },
+			// Bridges (T-200).
+			{ "runtime.outputOverload", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Digital output overload: %1 A at a rated current of %2 A. The output has switched off; it switches on again after its logic input has returned to 0.") },
 			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
 			{ "compile.mixedFrequencies", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.") },	// T-175
 			// I-040: messageText() picks the text by the bounds; this is the one with both.

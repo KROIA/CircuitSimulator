@@ -1436,6 +1436,10 @@
         <translation>Logikoszillation: Die Netze ändern sich nach %1 Delta-Zyklen noch; die letzten Werte bleiben.</translation>
     </message>
     <message>
+        <source>Digital output overload: %1 A at a rated current of %2 A. The output has switched off; it switches on again after its logic input has returned to 0.</source>
+        <translation>Überlast am Digitalausgang: %1 A bei einem Nennstrom von %2 A. Der Ausgang hat abgeschaltet; er schaltet wieder ein, nachdem sein Logikeingang auf 0 zurückgegangen ist.</translation>
+    </message>
+    <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation>Der Bustyp %2 von %1 existiert nicht.</translation>
     </message>
@@ -2187,6 +2191,10 @@
     <message>
         <source>Operating and display</source>
         <translation>Bedienen und Anzeigen</translation>
+    </message>
+    <message>
+        <source>Inputs and outputs</source>
+        <translation>Ein-/Ausgänge</translation>
     </message>
     <message>
         <source>Blocks</source>

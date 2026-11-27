@@ -1436,6 +1436,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Digital output overload: %1 A at a rated current of %2 A. The output has switched off; it switches on again after its logic input has returned to 0.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2186,6 +2190,10 @@
     </message>
     <message>
         <source>Operating and display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs and outputs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

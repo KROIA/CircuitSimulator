@@ -36,6 +36,9 @@ namespace CircuitSimulator
 		inline const QString kLogicSwitch = QStringLiteral("LogicSwitch");
 		inline const QString kIndicator = QStringLiteral("Indicator");
 		inline const QString kDisplay = QStringLiteral("Display");
+		// Electrical <-> logic bridge (T-200, D-065 Q8): kind kDi, kDo, kRelay, kAi or kAo; its electrical pins first, its
+		// logic pin last (OUT of an input, IN of an output).
+		inline const QString kBridge = QStringLiteral("Bridge");
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -132,6 +135,19 @@ namespace CircuitSimulator
 		inline const QString kDataType = QStringLiteral("dataType");
 		inline const QString kInitialState = QStringLiteral("initialState");
 		inline const QString kDecimals = QStringLiteral("decimals");
+		// Bridge (T-200): kinds digital input, digital output (high-side), relay output, analog input and output 0-10 V. A
+		// digital input is 1 from kHighThreshold (V) and 0 at kLowThreshold, holding in between, through its kResistance
+		// (ohm, also the analog input's); a digital output switches off above kRatedCurrent; a relay output closes its
+		// contact after kPullInDelay and opens it after kDropOutDelay; the analog parts map 0..10 V to kScaleMin..kScaleMax.
+		inline const QString kDi = QStringLiteral("di");
+		inline const QString kDo = QStringLiteral("do");
+		inline const QString kRelay = QStringLiteral("relay");
+		inline const QString kAi = QStringLiteral("ai");
+		inline const QString kAo = QStringLiteral("ao");
+		inline const QString kHighThreshold = QStringLiteral("highThreshold");
+		inline const QString kLowThreshold = QStringLiteral("lowThreshold");
+		inline const QString kScaleMin = QStringLiteral("scaleMin");
+		inline const QString kScaleMax = QStringLiteral("scaleMax");
 
 		// Domains of pins (01): electrical is the default.
 		inline const QString kElectrical = QStringLiteral("electrical");

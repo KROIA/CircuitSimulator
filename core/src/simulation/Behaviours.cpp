@@ -396,6 +396,8 @@ namespace CircuitSimulator
 				{ Keys::kLogicSwitch, { { Keys::kOn }, &createLogicSwitch, { QStringLiteral("OUT") } } },
 				{ Keys::kIndicator, { { Keys::kOn }, &createIndicator } },
 				{ Keys::kDisplay, { { Keys::kValue }, &createDisplay } },
+				// Electrical <-> logic bridges (T-200, BridgeBehaviours.cpp): an input drives OUT, an output reads IN.
+				{ Keys::kBridge, { { Keys::kOn }, &createBridge, { QStringLiteral("OUT") } } },
 			};
 			return types;
 		}

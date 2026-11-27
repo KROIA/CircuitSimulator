@@ -352,6 +352,25 @@ namespace CircuitSimulator
 			display.pins = { logicPin(QStringLiteral("IN"), -3, 0, Keys::kInt) };
 			infos.push_back(display);
 
+			// Electrical <-> logic bridge (T-200, D-065 Q8): electrical pins first, the logic pin last; a new part is a digital
+			// input (I, M -> OUT).
+			BehaviourInfo bridge{ Keys::kBridge, texts(u"Electrical/logic bridge", u"Brücke Elektrik/Logik"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			bridge.parameters = {
+				parameter(Keys::kKind, Keys::kDi, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kDi, texts(u"Digital input", u"Digitaleingang")), choice(Keys::kDo, texts(u"Digital output", u"Digitalausgang")),
+							choice(Keys::kRelay, texts(u"Relay output", u"Relaisausgang")), choice(Keys::kAi, texts(u"Analog input", u"Analogeingang")),
+							choice(Keys::kAo, texts(u"Analog output", u"Analogausgang")) }),
+				parameter(Keys::kHighThreshold, 15.0, Exposure::ReadOnly, texts(u"Switch-on threshold", u"Einschaltschwelle"), QStringLiteral("V")),
+				parameter(Keys::kLowThreshold, 5.0, Exposure::ReadOnly, texts(u"Switch-off threshold", u"Ausschaltschwelle"), QStringLiteral("V")),
+				parameter(Keys::kResistance, 3300.0, Exposure::ReadOnly, texts(u"Input resistance", u"Eingangswiderstand"), QString::fromUtf16(u"Ω"), 0.0),
+				parameter(Keys::kRatedCurrent, 0.5, Exposure::Hidden, texts(u"Rated current", u"Bemessungsstrom"), QStringLiteral("A"), 0.0),
+				parameter(Keys::kPullInDelay, 0.01, Exposure::Hidden, texts(u"Pull-in delay", u"Anzugsverzögerung"), QStringLiteral("s"), 0.0),
+				parameter(Keys::kDropOutDelay, 0.005, Exposure::Hidden, texts(u"Drop-out delay", u"Abfallverzögerung"), QStringLiteral("s"), 0.0),
+				parameter(Keys::kScaleMin, 0.0, Exposure::Hidden, texts(u"Value at 0 V", u"Wert bei 0 V")),
+				parameter(Keys::kScaleMax, 10.0, Exposure::Hidden, texts(u"Value at 10 V", u"Wert bei 10 V")) };
+			bridge.pins = { pin(QStringLiteral("I"), 0, -3), pin(QStringLiteral("M"), 0, 3), logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(bridge);
+
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
 			port.parameters = {
@@ -639,6 +658,9 @@ namespace CircuitSimulator
 			return PinRule{ { 1, 2 }, 0 };
 		if (behaviour == Keys::kConstant || behaviour == Keys::kLogicSwitch || behaviour == Keys::kIndicator || behaviour == Keys::kDisplay)
 			return PinRule{ { 1 }, 0 };
+		// Bridges (T-200): two electrical pins and the logic pin (di, relay, ai, ao), three and the logic pin (do).
+		if (behaviour == Keys::kBridge)
+			return PinRule{ { 3, 4 }, 0 };
 		if (behaviour == Keys::kSource)
 		{
 			// The behaviour reads `kind` with dc as its fallback; an instance cannot change it unless it is editable.

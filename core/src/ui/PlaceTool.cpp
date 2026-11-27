@@ -112,6 +112,11 @@ namespace CircuitSimulator
 			{ "e830ec5c-857b-5c97-9599-3bb8ec78a181", "" },		// Indicator
 			{ "33a168bb-06ec-5a82-a3a2-b9506252e348", "" },		// Numeric display
 			{ "d32d8c6e-2655-55f3-984b-ac7d7227c13a", "" },		// Numeric display (real)
+			{ "145d2189-94b2-5749-95ed-772365a482f5", "" },		// Digital input 24 V DC (T-200)
+			{ "00d17b70-e403-5a18-b98b-858bcaaf5c2b", "" },		// Digital output 24 V DC
+			{ "5e40d9b6-0ce5-5b62-93c2-4b1fecb95295", "" },		// Relay output
+			{ "decd5cfa-3da7-55bd-a103-1b463e7da4dd", "" },		// Analog input 0-10 V
+			{ "5dec8307-372b-5b92-ac57-8cd54e8a1dd1", "" },		// Analog output 0-10 V
 		};
 		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
 		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
@@ -133,6 +138,7 @@ namespace CircuitSimulator
 			{ "measuring", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Measuring instruments"), "Messgeräte" },	// T-178
 			{ "logic.gates", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Gates"), "Gatter" },	// T-198
 			{ "logic.operate", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Operating and display"), "Bedienen und Anzeigen" },
+			{ "logic.io", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Inputs and outputs"), "Ein-/Ausgänge" },	// T-200
 			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
 		};
 

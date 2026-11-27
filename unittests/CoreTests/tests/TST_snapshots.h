@@ -195,6 +195,36 @@ namespace SnapshotTestHelpers
 		return time;
 	}
 
+	// The electrical and the logic library in one project, for circuits with bridges (T-200).
+	inline Project bothLibraries()
+	{
+		Project library = LibraryTestHelpers::loadOrEmpty(LibraryTestHelpers::kLibraryPath);
+		const Project logic = LibraryTestHelpers::loadOrEmpty(QStringLiteral(":/library/logic-basics.csim"));
+		for (const auto& [id, definition] : logic.definitions())
+			library.addDefinition(definition);
+		return library;
+	}
+
+	// The round-trip circuit of the bridges (T-200), see roundTripCircuits(); TST_bridges runs it too.
+	inline Project bridgeCircuit()
+	{
+		using LibraryTestHelpers::buildCircuit;
+		return buildCircuit(bothLibraries(),
+			{ { "supply", 0, 10, "G1" }, { "pb_no", 6, 10, "S1" }, { "logic_di", 6, 16, "K1" }, { "logic_not", 14, 16, "K2" }, { "logic_do", 22, 16, "K3" },
+			  { "lamp", 21, 22, "H1" }, { "logic_switch", 30, 16, "S2" }, { "logic_relay", 38, 16, "K4" }, { "lamp", 39, 22, "H2" }, { "no", 46, 16, "K4" },
+			  { "lamp", 46, 22, "H3" }, { "logic_const_real", 2, 34, "", { { Keys::kValue, 4.0 } } }, { "logic_ao", 10, 34, "K5" }, { "logic_ai", 18, 34, "K6" },
+			  { "logic_display_real", 26, 34, "P1" } },
+			{ // L+ and M rails
+			  { 0, 8, 6, 8 }, { 6, 8, 21, 8 }, { 21, 8, 21, 13 }, { 21, 8, 39, 8 }, { 39, 8, 39, 13 }, { 39, 8, 46, 8 }, { 46, 8, 46, 14 },
+			  { 0, 12, 0, 24 }, { 0, 24, 6, 24 }, { 6, 24, 21, 24 }, { 21, 24, 23, 24 }, { 23, 24, 39, 24 }, { 39, 24, 46, 24 },
+			  // the chain: S1 -> K1 (I, M), K1.OUT -> K2 -> K3.IN, K3 (Q, M) -> H1
+			  { 6, 12, 6, 13 }, { 6, 19, 6, 24 }, { 9, 16, 11, 16 }, { 17, 16, 19, 16 }, { 21, 19, 21, 20 }, { 23, 19, 23, 24 },
+			  // S2 -> K4.IN; K4 14 -> H2; the aux contact -> H3
+			  { 33, 16, 35, 16 }, { 39, 19, 39, 20 }, { 46, 18, 46, 20 },
+			  // the constant -> K5.IN; K5 (U, M) -> K6 (U, M); K6.OUT -> P1
+			  { 5, 34, 7, 34 }, { 10, 31, 18, 31 }, { 10, 37, 18, 37 }, { 21, 34, 23, 34 } });
+	}
+
 	// The circuits of the round-trip table: name -> project.
 	inline std::map<std::string, std::function<Project()>> roundTripCircuits()
 	{
@@ -237,6 +267,10 @@ namespace SnapshotTestHelpers
 					   { "logic_clock", 0, 26, "G1", { { Keys::kPeriod, 0.02 } } }, { "logic_indicator", 8, 26, "P3" } },
 					 { { 3, 9, 7, 9 }, { 3, 14, 5, 14 }, { 5, 14, 5, 11 }, { 5, 11, 7, 11 }, { 13, 10, 16, 10 }, { 3, 20, 7, 20 }, { 3, 26, 6, 26 } });
 			 } },
+			// The bridges (T-200): button S1 -> digital input K1 -> NOT K2 -> digital output K3 -> lamp H1; logic switch S2 on the
+			// relay output K4, whose contact 11-14 lights H2 and whose bound aux contact lights H3; a real constant on the analog
+			// output K5, read back by the analog input K6 into a display.
+			{ "bridges", [] { return bridgeCircuit(); } },
 		};
 	}
 
@@ -249,7 +283,7 @@ namespace SnapshotTestHelpers
 				 { Keys::kEarth, "transformer" },	 { Keys::kSelector, "selector" },	   { Keys::kTerminal, "terminal" },
 				 { Keys::kInstrument, "multimeter" }, { Keys::kGate, "logic" },		   { Keys::kClock, "logic" },
 				 { Keys::kConstant, "logicLibrary" }, { Keys::kLogicSwitch, "logicLibrary" }, { Keys::kIndicator, "logicLibrary" },
-				 { Keys::kDisplay, "logicLibrary" } };
+				 { Keys::kDisplay, "logicLibrary" }, { Keys::kBridge, "bridges" } };
 	}
 
 	inline QString firstCode(const CommandResult& result)
@@ -346,7 +380,7 @@ private:
 		const std::map<QString, std::string> cases = roundTripCases();
 		std::map<std::string, std::string> outcomes;	// circuit -> failure (empty: repeats)
 		const QStringList behaviours = implementedBehaviours();
-		TEST_COMPARE(behaviours.size(), qsizetype(19));	// T-197: Gate and Clock; T-198: Constant, LogicSwitch, Indicator, Display
+		TEST_COMPARE(behaviours.size(), qsizetype(20));	// T-197: Gate and Clock; T-198: Constant, LogicSwitch, Indicator, Display; T-200: Bridge
 		for (const QString& behaviour : behaviours)
 		{
 			const std::string name = behaviour.toStdString();

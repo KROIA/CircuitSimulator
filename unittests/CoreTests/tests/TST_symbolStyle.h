@@ -423,10 +423,13 @@ private:
 		TEST_ASSERT(tag && tag->anchor == TextAnchor::Left && tag->position.x() >= symbol->bounds.right());
 	}
 
-	// The logic library (T-198, D-065 Q5): every pin on the integer grid and inside the bounds; inputs (IN*, EN) at
-	// x < 0, outputs (OUT) at x > 0, so signals flow left to right. Gates: a box from x -2 to 2, 2 x max(inputs, 2)
+	// The logic library (T-198, D-065 Q5): every pin on the integer grid and inside the bounds; logic inputs (IN*, EN) at
+	// x < 0, logic outputs (OUT) at x > 0, so signals flow left to right. Gates: a box from x -2 to 2, 2 x max(inputs, 2)
 	// high from y -2, inputs on the pitch of 2 from y -1 (top-aligned, 1 grid unit lead each), OUT at (3, 0); the
 	// qualifier text (&, >=1, =1, 1) inside the box; a negation circle at the output of NOT, NAND and NOR; the tag above.
+	// Bridges (T-200): an I/O module box from (-2, -2) to (2, 2), the electrical terminals at the top and the bottom
+	// (y -3 and 3), the logic pin at the side (3, 0) or (-3, 0); the tag beside the box. Constants: the tag above the box,
+	// clear of the output wire and the value (I-057).
 	TEST_FUNCTION(logicSymbols)
 	{
 		TEST_START;
@@ -449,9 +452,36 @@ private:
 			{
 				if (!symbol->bounds.contains(QPointF(pin.position)))
 					problems += "\npin " + pin.name.toStdString() + " outside the bounds of " + name;
+				if (pin.domain != Keys::kLogic)
+				{
+					if (std::abs(pin.position.y()) != 3)
+						problems += "\nelectrical pin " + pin.name.toStdString() + " not at the top or the bottom of " + name;
+					continue;
+				}
 				const bool output = pin.name == QStringLiteral("OUT");
 				if (output ? pin.position.x() <= 0 : pin.position.x() >= 0)
 					problems += "\npin " + pin.name.toStdString() + " on the wrong side of " + name;
+			}
+			const SymbolText* tag = nullptr;
+			for (const SymbolText& field : symbol->texts)
+				tag = field.key == QStringLiteral("tag") ? &field : tag;
+			if (part.behaviour == Keys::kConstant && (!tag || tag->anchor != TextAnchor::Bottom || tag->position.x() != 0 || tag->position.y() >= -1))
+				problems += "\ntag of " + name;
+			if (part.behaviour == Keys::kBridge)
+			{
+				const SymbolShape* box = nullptr;
+				for (const SymbolShape& shape : symbol->shapes)
+					if (shape.type == SymbolShape::Type::Rect && !box)
+						box = &shape;
+				if (!box || box->points.size() != 2 || box->points[0] != QPointF(-2, -2) || box->points[1] != QPointF(2, 2))
+					problems += "\nbox of " + name;
+				const QPoint logic = part.pins().back().position;
+				if (logic != QPoint(3, 0) && logic != QPoint(-3, 0))
+					problems += "\nlogic pin of " + name;
+				// The tag on the side away from the logic pin, clear of the box.
+				const bool left = logic.x() > 0;
+				if (!tag || tag->anchor != (left ? TextAnchor::Right : TextAnchor::Left) || std::abs(tag->position.x()) <= 2 || (tag->position.x() < 0) != left)
+					problems += "\ntag of " + name;
 			}
 			if (part.behaviour != Keys::kGate)
 				continue;
@@ -487,9 +517,6 @@ private:
 				if (pin.position != at)
 					problems += "\nposition of " + pin.name.toStdString() + " of " + name;
 			}
-			const SymbolText* tag = nullptr;
-			for (const SymbolText& field : symbol->texts)
-				tag = field.key == QStringLiteral("tag") ? &field : tag;
 			if (!tag || tag->anchor != TextAnchor::Bottom || tag->position.y() >= -2)
 				problems += "\ntag of " + name;
 		}

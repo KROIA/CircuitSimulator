@@ -1,6 +1,6 @@
 // @file TST_logicLibrary.h
 // @brief Tests of the second standard library, logic-basics.csim (T-198): its parts and metadata, load and save byte for
-// byte, every gate's truth table from the library parts, the constants, the logic switch and button, the indicator and
+// byte, every gate's truth table from the library parts (the electrical/logic bridges of T-200 in TST_bridges), the constants, the logic switch and button, the indicator and
 // the numeric displays, the pins the variants keep, the clock's period and duty to within one step, the clock with
 // enable, file.updateDefinitions from the logic library and the Insert-tab listing. No sleeps, no wall-clock time.
 #pragma once
@@ -29,6 +29,7 @@ namespace LogicLibraryTestHelpers
 							   "logic_nand2", "logic_nand3", "logic_nand4", "logic_nor2", "logic_nor3", "logic_nor4" } },
 			{ "logic.operate", { "logic_switch", "logic_button", "logic_const_bit", "logic_const_int", "logic_const_real", "logic_clock",
 								 "logic_clock_en", "logic_indicator", "logic_display_int", "logic_display_real" } },
+			{ "logic.io", { "logic_di", "logic_do", "logic_relay", "logic_ai", "logic_ao" } },	// T-200
 		};
 		return categories;
 	}
@@ -171,8 +172,9 @@ private:
 		}
 	}
 
-	// The library holds 24 parts: 14 gates (8 of them input-count variants) and 10 operating and display parts (the clock
-	// with enable a variant of the clock), every one compiles: each behaviour is simulated and pin rule satisfied.
+	// The library holds 29 parts: 14 gates (8 of them input-count variants), 10 operating and display parts (the clock
+	// with enable a variant of the clock) and 5 electrical/logic bridges (T-200), every one compiles: each behaviour is
+	// simulated and pin rule satisfied. Only a bridge has electrical pins; it has one logic pin, the last.
 	TEST_FUNCTION(libraryLoads)
 	{
 		TEST_START;
@@ -183,9 +185,9 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLogicLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(24));
+		TEST_COMPARE(library.definitions().size(), std::size_t(29));
 		TEST_COMPARE(library.properties.title, QString("Logic basics"));
-		const QStringList behaviours = { Keys::kGate, Keys::kClock, Keys::kConstant, Keys::kLogicSwitch, Keys::kIndicator, Keys::kDisplay };
+		const QStringList behaviours = { Keys::kGate, Keys::kClock, Keys::kConstant, Keys::kLogicSwitch, Keys::kIndicator, Keys::kDisplay, Keys::kBridge };
 		std::string problems;
 		for (const auto& [id, part] : library.definitions())
 		{
@@ -197,9 +199,17 @@ private:
 			const std::optional<PinRule> rule = behaviourPinRule(part);
 			if (!rule || !rule->allows(int(part.pins().size())))
 				problems += "\n  pin count of " + name;
+			const bool bridge = part.behaviour == Keys::kBridge;
+			int logicPins = 0;
 			for (const PinDecl& pin : part.pins())
-				if (pin.domain != Keys::kLogic || pin.designation != pin.name)
+			{
+				const bool logic = pin.domain == Keys::kLogic;
+				logicPins += logic ? 1 : 0;
+				if ((!logic && !(bridge && pin.domain == Keys::kElectrical)) || pin.designation != pin.name)
 					problems += "\n  pin " + pin.name.toStdString() + " of " + name;
+			}
+			if (bridge && (logicPins != 1 || part.pins().empty() || part.pins().back().domain != Keys::kLogic))
+				problems += "\n  logic pin of " + name;
 		}
 		TEST_ASSERT_M(problems.empty(), "logic library:" + problems);
 		// One instance of each part compiles on its own.
@@ -230,7 +240,8 @@ private:
 	}
 
 	// Names and descriptions in both languages, the categories and their names, the device tag letters (IEC 81346-2:
-	// gates K, switch and button S, indicator and displays P, clocks G, constants none), revision 1, the variants.
+	// gates and bridges K, switch and button S, indicator and displays P, clocks G, constants none), revision 1 (the
+	// constants revision 2 with a note in both languages: their device tag moved above the box, I-057), the variants.
 	TEST_FUNCTION(metadata)
 	{
 		TEST_START;
@@ -259,15 +270,18 @@ private:
 				categoryName = part->categoryName;
 				if (!both(part->name) || !both(part->description))
 					problems += std::string("\n  name or description of ") + type;
-				if (part->revision != 1)
+				const bool constant = part->behaviour == Keys::kConstant;
+				if (part->revision != (constant ? 2 : 1))
 					problems += std::string("\n  revision of ") + type;
+				if (constant && (part->changeNotes.size() != 1 || part->changeNotes.front().revision != 2 || !both(part->changeNotes.front().text)))
+					problems += std::string("\n  change note of ") + type;
 				for (const ParameterDecl& parameter : part->parameters)
 					if (!both(parameter.label))
 						problems += std::string("\n  label of ") + type + "." + parameter.key.toStdString();
 				for (const ActionDecl& action : part->actions)
 					if (!both(action.label))
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
-				const QString letter = part->behaviour == Keys::kGate ? "K"
+				const QString letter = part->behaviour == Keys::kGate || part->behaviour == Keys::kBridge ? "K"
 									   : part->behaviour == Keys::kLogicSwitch ? "S"
 									   : part->behaviour == Keys::kIndicator || part->behaviour == Keys::kDisplay ? "P"
 									   : part->behaviour == Keys::kClock ? "G"
