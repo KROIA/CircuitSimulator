@@ -1196,6 +1196,18 @@
 <context>
     <name>CircuitSimulator::MessagesPanel</name>
     <message>
+        <source>Test failed: %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The test %1 stopped with an error: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project has no test named &quot;%1&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Pin %1 is not connected.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4738,6 +4750,46 @@
 </context>
 <context>
     <name>Commands</name>
+    <message>
+        <source>Adds a scenario test to the project, or replaces the script of the test with that name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes a scenario test from the project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scenario tests of the project (name, code), sorted by name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Tests</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs one scenario test on a private copy of the project (an embedded test by `name`, script `code` or a .test.js `file`); returns its results.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs every scenario test of the project, each on a private copy; returns their results.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run All Tests</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Undoes the last edit; its block and sheet become current.</source>
         <translation type="unfinished"></translation>

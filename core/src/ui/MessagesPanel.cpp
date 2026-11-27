@@ -186,6 +186,9 @@ namespace CircuitSimulator
 			{ "sim.unknownSnapshot", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "There is no snapshot named \"%1\".") },	// T-183
 			{ "sim.traceTruncated", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The signal recording reached its limit of %1 points; from now on its oldest points are dropped.") },	// T-172
 			{ "sim.unnamedTarget", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The action %1 has no name a recording can use.") },
+			{ "test.failed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Test failed: %1 (%2).") },	// T-203
+			{ "test.scriptError", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The test %1 stopped with an error: %2") },	// T-203
+			{ "test.unknownTest", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The project has no test named \"%1\".") },	// T-203
 		};
 
 		// Fills %1, %2, ... from `arguments`; placeholders without an argument stay as they are.

@@ -2,6 +2,7 @@
 // @brief ScenarioRunner: a script against a private copy of the project, on a worker thread with its own event loop.
 #include "commands/ScenarioRunner.h"
 #include "commands/ScriptFrontEnd.h"
+#include "TestCommands.h"
 #include "ScriptEngine.h"
 #include <QEventLoop>
 #include <QJsonObject>
@@ -56,6 +57,7 @@ namespace CircuitSimulator
 		ScenarioResult runHere(const ScenarioInput& input)
 		{
 			ScenarioResult result;
+			result.testName = input.name;
 			CommandRegistry registry;
 			addStandardCommands(registry);
 			CommandContext context;
@@ -73,10 +75,19 @@ namespace CircuitSimulator
 				}
 			}
 
-			const double timeLimit = input.limits.simulatedSeconds;
-			const ScriptCommandRunner runCommand = [&](const QString& id, const QVariantMap& given) {
-				++result.calls;
+			double timeLimit = input.limits.simulatedSeconds;	// test.timeLimit lowers it
+			// A command for a script call or a test method: the time limit applies; a test run starts the simulation for
+			// a command that needs it (T-203, Q9).
+			const ScriptCommandRunner execute = [&](const QString& id, const QVariantMap& given) {
 				QVariantMap arguments = given;
+				const CommandInfo* info = registry.info(id);
+				if (input.test && !context.runner && info && (info->flags & CommandFlag::SimulationMode) && !(info->flags & CommandFlag::EditMode)
+					&& !context.project.root.isNull())
+				{
+					const CommandResult started = registry.run(QStringLiteral("sim.start"), context, { { QStringLiteral("threaded"), false } });
+					if (!started.ok)
+						return started;
+				}
 				if (id == QLatin1String("sim.start"))
 					arguments.insert(QStringLiteral("threaded"), false);	// deterministic: sim.advance drives the run
 				if (id == QLatin1String("sim.advance") && context.runner)
@@ -92,6 +103,10 @@ namespace CircuitSimulator
 					return timeLimitFailure(timeLimit);
 				return commandResult;
 			};
+			const ScriptCommandRunner runCommand = [&](const QString& id, const QVariantMap& given) {
+				++result.calls;
+				return execute(id, given);
+			};
 
 			ScriptHost::ScriptEngine engine;
 			ScriptHost::ScriptEngine::Limits limits = engine.limits();
@@ -100,6 +115,17 @@ namespace CircuitSimulator
 			engine.setLimits(limits);
 			installScriptMethods(engine, registry.all(), runCommand);
 			engine.setMethodGroupEnabled(ScriptGroup::files, input.allowFiles);
+			// The scenario test methods and helpers (T-203); a run inside a run is refused.
+			TestRunState testState;
+			testState.context = &context;
+			testState.execute = execute;
+			testState.countCall = [&result]() { ++result.calls; };
+			testState.result = &result;
+			testState.timeLimit = &timeLimit;
+			testState.maxTimeLimit = input.limits.simulatedSeconds;
+			installTestMethods(engine, testState);
+			engine.setMethodEnabled(QStringLiteral("test.run"), false);
+			engine.setMethodEnabled(QStringLiteral("test.runAll"), false);
 			QObject::connect(&engine, &ScriptHost::ScriptEngine::runLog, [&result](ScriptHost::ScriptEngine::RunId, const QString& text) {
 				if (result.log.size() < kMaxLogLines)
 					result.log.append(text);

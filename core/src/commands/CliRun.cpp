@@ -3,6 +3,7 @@
 #include "commands/CliRun.h"
 #include "commands/CommandRegistry.h"
 #include "commands/ScenarioRunner.h"
+#include "TestCommands.h"
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -99,6 +100,73 @@ namespace CircuitSimulator
 				out << result.errorLine() << '\n';
 			return finish(result.ok);
 		}
+
+		// The test run of the CLI (T-203): a .test.js file, an embedded test by name, or all embedded tests, each private.
+		int runTests(const CliOptions& options, QTextStream& out)
+		{
+			const auto finish = [&out](bool passed) {
+				out << (passed ? "result pass\n" : "result fail\n");
+				out.flush();
+				return passed ? 0 : 1;
+			};
+			const auto refuse = [&out, &finish](const QString& code, const QStringList& arguments, Diagnostic::Source source) {
+				Diagnostic bad;
+				bad.source = source;
+				bad.code = code;
+				bad.arguments = arguments;
+				out << diagnosticLine(bad) << '\n';
+				return finish(false);
+			};
+			CommandRegistry registry;
+			addStandardCommands(registry);
+			CommandContext context;
+			if (!options.project.isEmpty())
+			{
+				const CommandResult opened = registry.run(QStringLiteral("file.open"), context, { { QStringLiteral("path"), options.project } });
+				if (!opened.ok)
+				{
+					for (const Diagnostic& diagnostic : opened.diagnostics)
+						out << diagnosticLine(diagnostic) << '\n';
+					return finish(false);
+				}
+			}
+
+			// What runs: name and code of each test.
+			std::vector<std::pair<QString, QString>> tests;
+			const bool all = options.test == QLatin1String("all");
+			if (all)
+			{
+				for (const ProjectTest& test : context.project.tests)
+					tests.emplace_back(test.name, test.code);
+				std::sort(tests.begin(), tests.end());
+			}
+			else if (QFileInfo(options.test).isFile())
+			{
+				QFile file(options.test);
+				if (!file.open(QIODevice::ReadOnly))
+					return refuse(QStringLiteral("file.readFailed"), { options.test, file.errorString() }, Diagnostic::Source::File);
+				// One byte past the limit is enough for the runner to refuse a script that is too large.
+				tests.emplace_back(QFileInfo(options.test).fileName(), QString::fromUtf8(file.read(qint64(ScenarioLimits::defaultMaxScriptBytes) + 1)));
+			}
+			else if (const ProjectTest* embedded = context.project.test(options.test))
+				tests.emplace_back(embedded->name, embedded->code);
+			else
+				return refuse(QStringLiteral("test.unknownTest"), { options.test }, Diagnostic::Source::Test);
+
+			bool passed = true;
+			for (const auto& [name, code] : tests)
+			{
+				ScenarioInput input = testInput(context, name, code);
+				input.limits.timeoutMs = options.timeoutMs;
+				const ScenarioResult result = ScenarioRunner::run(input);
+				if (all)
+					out << "test " << name << '\n';
+				for (const QString& line : result.testLines())
+					out << line << '\n';
+				passed = passed && result.passed();
+			}
+			return finish(passed);
+		}
 	}
 
 	int runCli(const CliOptions& options, QTextStream& out)
@@ -106,6 +174,8 @@ namespace CircuitSimulator
 		CS_COMMAND_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
 		if (!options.script.isEmpty())
 			return runScript(options, out);
+		if (!options.test.isEmpty())
+			return runTests(options, out);
 		CommandRegistry registry;
 		addStandardCommands(registry);
 		CommandContext context;

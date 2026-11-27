@@ -164,6 +164,17 @@ namespace CircuitSimulator
 		bool operator!=(const ProjectScope& other) const { return !(*this == other); }
 	};
 
+	// A scenario test kept in the project (T-203, D-065 Q10/Q15, optional key `tests`): a JavaScript test script run by
+	// test.run / test.runAll or CircuitSimCli --test, never on open.
+	struct ProjectTest
+	{
+		QString name;		// unique in the project (case-insensitive), not empty after trimming
+		QString code;		// the script
+		QJsonObject extra;	// unknown keys (T-022)
+
+		bool operator==(const ProjectTest& other) const { return name == other.name && code == other.code && extra == other.extra; }
+	};
+
 	class Project
 	{
 	public:
@@ -173,7 +184,17 @@ namespace CircuitSimulator
 		ProjectSettings settings;
 		ProjectScope scope;	// saved Scope lanes (T-174); not an undo step, the Scope panel keeps it current
 		std::vector<BusType> busTypes;	// ids unique; the file writes them sorted by id (T-079)
+		// Embedded scenario tests (T-203): names unique (case-insensitive); the file writes them sorted by name, and only
+		// when there is at least one. Like the Scope, test.add / test.remove are no undo step.
+		std::vector<ProjectTest> tests;
 		QJsonObject extra;	// unknown top-level keys (T-022)
+
+		// nullptr when the project has no test of that name (case-insensitive).
+		const ProjectTest* test(const QString& name) const
+		{
+			const auto it = std::find_if(tests.begin(), tests.end(), [&name](const ProjectTest& test) { return test.name.compare(name, Qt::CaseInsensitive) == 0; });
+			return it == tests.end() ? nullptr : &*it;
+		}
 
 		// nullptr when the project has no bus type with that id.
 		const BusType* busType(const QUuid& busTypeId) const

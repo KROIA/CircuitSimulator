@@ -1196,6 +1196,18 @@
 <context>
     <name>CircuitSimulator::MessagesPanel</name>
     <message>
+        <source>Test failed: %1 (%2).</source>
+        <translation>Test fehlgeschlagen: %1 (%2).</translation>
+    </message>
+    <message>
+        <source>The test %1 stopped with an error: %2</source>
+        <translation>Der Test %1 wurde mit einem Fehler beendet: %2</translation>
+    </message>
+    <message>
+        <source>The project has no test named &quot;%1&quot;.</source>
+        <translation>Das Projekt hat keinen Test namens „%1“.</translation>
+    </message>
+    <message>
         <source>Pin %1 is not connected.</source>
         <translation>Anschluss %1 ist nicht verbunden.</translation>
     </message>
@@ -4738,6 +4750,46 @@
 </context>
 <context>
     <name>Commands</name>
+    <message>
+        <source>Adds a scenario test to the project, or replaces the script of the test with that name.</source>
+        <translation>Fügt dem Projekt einen Szenariotest hinzu oder ersetzt das Skript des Tests mit diesem Namen.</translation>
+    </message>
+    <message>
+        <source>Add Test</source>
+        <translation>Test hinzufügen</translation>
+    </message>
+    <message>
+        <source>Removes a scenario test from the project.</source>
+        <translation>Entfernt einen Szenariotest aus dem Projekt.</translation>
+    </message>
+    <message>
+        <source>Remove Test</source>
+        <translation>Test entfernen</translation>
+    </message>
+    <message>
+        <source>The scenario tests of the project (name, code), sorted by name.</source>
+        <translation>Die Szenariotests des Projekts (Name, Code), nach Namen sortiert.</translation>
+    </message>
+    <message>
+        <source>List Tests</source>
+        <translation>Tests auflisten</translation>
+    </message>
+    <message>
+        <source>Runs one scenario test on a private copy of the project (an embedded test by `name`, script `code` or a .test.js `file`); returns its results.</source>
+        <translation>Führt einen Szenariotest auf einer privaten Kopie des Projekts aus (ein eingebetteter Test per `name`, Skript `code` oder eine .test.js-Datei `file`); gibt seine Ergebnisse zurück.</translation>
+    </message>
+    <message>
+        <source>Run Test</source>
+        <translation>Test ausführen</translation>
+    </message>
+    <message>
+        <source>Runs every scenario test of the project, each on a private copy; returns their results.</source>
+        <translation>Führt jeden Szenariotest des Projekts aus, jeden auf einer privaten Kopie; gibt ihre Ergebnisse zurück.</translation>
+    </message>
+    <message>
+        <source>Run All Tests</source>
+        <translation>Alle Tests ausführen</translation>
+    </message>
     <message>
         <source>Undoes the last edit; its block and sheet become current.</source>
         <translation>Macht die letzte Bearbeitung rückgängig; ihr Block und Blatt werden aktuell.</translation>

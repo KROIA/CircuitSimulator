@@ -480,6 +480,30 @@ namespace CircuitSimulator
 			return busTypes;
 		}
 
+		// The embedded scenario tests (T-203, optional key `tests`): objects with a non-empty `name` (unique,
+		// case-insensitive) and the `code` text; unknown keys kept. Any other shape is file.invalid.
+		std::vector<ProjectTest> readTests(const Node& node)
+		{
+			std::vector<ProjectTest> tests;
+			if (!node.present())
+				return tests;
+			QSet<QString> names;
+			for (qsizetype k = 0; k < node.size(); ++k)
+			{
+				const Node item = node[k];
+				item.object();
+				ProjectTest test;
+				test.name = item["name"].string();
+				if (test.name.trimmed().isEmpty() || names.contains(test.name.toCaseFolded()))
+					refuse("file.invalid", item["name"].path);
+				names.insert(test.name.toCaseFolded());
+				test.code = item["code"].string();
+				test.extra = extrasOf(item);
+				tests.push_back(test);
+			}
+			return tests;
+		}
+
 		// The saved Scope (T-174): `traces` (lanes by ids: kind signal (default) and measure need instance and name,
 		// command device and name, potential and current instance and pin; `path` the block instances) and `window` (s,
 		// >= 0, 0 = all).
@@ -1982,6 +2006,7 @@ namespace CircuitSimulator
 			loaded.settings = readSettings(root["settings"]);
 			loaded.busTypes = readBusTypes(root["busTypes"]);
 			loaded.scope = readScope(root["scope"]);
+			loaded.tests = readTests(root["tests"]);
 			const Node definitions = root["definitions"];
 			for (qsizetype k = 0; k < definitions.size(); ++k)
 				if (!loaded.addDefinition(readDefinition(definitions[k])))
@@ -2121,6 +2146,21 @@ namespace CircuitSimulator
 		if (!scope.isEmpty())
 			root["scope"] = scope;
 
+		std::vector<const ProjectTest*> sortedTests;
+		for (const ProjectTest& test : project.tests)
+			sortedTests.push_back(&test);
+		std::sort(sortedTests.begin(), sortedTests.end(), [](const ProjectTest* a, const ProjectTest* b) { return a->name < b->name; });
+		QJsonArray tests;
+		for (const ProjectTest* test : sortedTests)
+		{
+			QJsonObject item;
+			item["name"] = test->name;
+			item["code"] = test->code;
+			tests.append(withExtras(item, test->extra));
+		}
+		if (!tests.isEmpty())
+			root["tests"] = tests;
+
 		QJsonArray definitions;
 		for (const auto& entry : project.definitions())	// std::map: sorted by id
 			definitions.append(writeDefinition(project, entry.second));
@@ -2128,6 +2168,8 @@ namespace CircuitSimulator
 		root = withExtras(root, project.extra);
 		if (busTypes.isEmpty())	// a known key omitted at its default wins over an extra of that name
 			root.remove(QStringLiteral("busTypes"));
+		if (tests.isEmpty())
+			root.remove(QStringLiteral("tests"));
 		return QJsonDocument(root).toJson(QJsonDocument::Indented);
 	}
 

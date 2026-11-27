@@ -11,7 +11,9 @@
 // The generated circuits are in BenchGenerators.h. `--trace <file.csv>` writes the recorded traces of the `--signals` (T-172),
 // `--export-timing <file.svg|png>` their timing diagram (T-173; `--scope <lanes>` adds one to the --bench-render frames);
 // `--script <file.js>` runs a JavaScript macro against a private copy of the project (T-202: ScenarioRunner; file-writing
-// commands only with `--allow-files`, wall time `--timeout <s>`, default 60 s). `--help` prints the usage.
+// commands only with `--allow-files`, wall time `--timeout <s>`, default 60 s). `--test <file.test.js | name | all>` runs
+// scenario tests, each against a private copy (T-203: a test file, a test embedded in the project, or all of them).
+// `--help` prints the usage.
 #include "BenchGenerators.h"
 #include "CircuitSimulator.h"
 #include "CommandLineParser.h"
@@ -58,6 +60,7 @@ namespace
 		"       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
 		"       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
 		"       CircuitSimCli [--project <file>] --script <file.js> [--allow-files] [--timeout <s>]\n"
+		"       CircuitSimCli [--project <file>] --test (<file.test.js> | <embedded test name> | all) [--timeout <s>]\n"
 		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout> | --generate-logic <chains>) [--steps <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
@@ -76,7 +79,10 @@ namespace
 		"  every command is a method named by its id with one object argument, e.g.\n"
 		"  sim.input({target: \"S1.switchManual\", value: true}). Prints the script's log and `result pass | fail`.\n"
 		"  --allow-files: the script may write files (file.save*, file.export*, report.export, trace.export*,\n"
-		"  sim.saveRecording, library.export). --timeout <s>: wall time limit of the script, default 60, 0 = none.\n";
+		"  sim.saveRecording, library.export). --timeout <s>: wall time limit of the script, default 60, 0 = none.\n"
+		"  --test: runs a scenario test against a private copy of the project, with test.expect, test.check, press, wait,\n"
+		"  waitUntil, ... (files group off): a .test.js file, a test embedded in the project by name, or all embedded tests.\n"
+		"  Prints one line per result (expect ...: pass | FAIL got ...), `points <got>/<max>` and `result pass | fail`.\n";
 
 	// Median, min and max of `values` (sorted in place) as "median (min - max)" with two decimals.
 	QString spread(std::vector<double>& values)
@@ -723,6 +729,7 @@ int main(int argc, char* argv[])
 	options.reports = !arguments.hasArgument("no-reports");	// T-112: the BOM and wire list pages by default (--reports states it)
 	options.script = value(arguments, "script");	// T-202
 	options.allowFiles = arguments.hasArgument("allow-files");
+	options.test = value(arguments, "test");	// T-203
 	if (arguments.hasArgument("timeout"))
 		options.timeoutMs = int(std::max(0.0, value(arguments, "timeout").toDouble()) * 1000.0);
 	const int rungs = value(arguments, "generate").toInt();
@@ -731,7 +738,7 @@ int main(int argc, char* argv[])
 	const bool editRun = arguments.hasArgument("bench-edit");
 	const int logicChains = value(arguments, "generate-logic").toInt();	// T-197
 	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0 || logicChains > 0)) || ((renderRun || editRun || docRun) && rungs > 0);
-	if (options.project.isEmpty() && !generatedRun && options.script.isEmpty())
+	if (options.project.isEmpty() && !generatedRun && options.script.isEmpty() && options.test.isEmpty())
 	{
 		std::cerr << kUsage;
 		return 1;

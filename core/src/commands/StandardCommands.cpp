@@ -17,6 +17,7 @@
 #include "ReportCommands.h"
 #include "PartCommands.h"
 #include "SheetContentCommands.h"
+#include "TestCommands.h"
 #include "TraceCommands.h"
 #include "WireCommands.h"
 #include "commands/CommandRegistry.h"
@@ -1773,5 +1774,6 @@ namespace CircuitSimulator
 		addCrossReferenceCommands(registry);
 		addExportCommands(registry);
 		addTraceCommands(registry);
+		addTestCommands(registry);
 	}
 }

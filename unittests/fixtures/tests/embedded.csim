@@ -1,0 +1,49 @@
+{
+    "definitions": [
+        {
+            "actions": [
+            ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+            },
+            "devices": [
+            ],
+            "id": "7a203000-0000-4000-8000-000000000203",
+            "kind": "block",
+            "name": {
+                "en": "Main"
+            },
+            "nextId": 2,
+            "parameters": [
+            ],
+            "sheets": [
+                {
+                    "id": 1,
+                    "instances": [
+                    ],
+                    "name": "Main",
+                    "wires": [
+                    ]
+                }
+            ],
+            "tagLetter": ""
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 2,
+    "root": "7a203000-0000-4000-8000-000000000203",
+    "tests": [
+        {
+            "code": "press('S2.switchManual');\ntest.expect('K1.output', true);\n",
+            "name": "start"
+        },
+        {
+            "code": "test.check('always', true);\n",
+            "name": "stop",
+            "plugin": "kept"
+        }
+    ],
+    "writtenBy": "0.4.0"
+}

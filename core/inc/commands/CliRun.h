@@ -40,6 +40,10 @@ namespace CircuitSimulator
 		QString script;
 		bool allowFiles = false;
 		int timeoutMs = 60000;
+		// Scenario tests (T-203): a .test.js file (or resource), the name of a test embedded in `project`, or "all" for
+		// every embedded test (sorted by name). Each runs privately (test mode, files group off, wall time `timeoutMs`);
+		// nothing else of the run happens then. An existing file wins over an embedded test of the same name.
+		QString test;
 	};
 
 	// Stimulus file (JSON; also the format a recording is saved in):
@@ -68,6 +72,16 @@ namespace CircuitSimulator
 	// `error <phase> line <n>: <message>` when it failed (ScenarioResult::errorLine; a failed command gives its
 	// diagnostic lines as the message), a script file that cannot be read `error cli.badScriptFile (<file>, <why>)`,
 	// and the result line.
+	// A test run (`test`) prints per test ScenarioResult::testLines(): the script log, then one line per result
+	//   expect <time> <signal> <expected>[ (<label>)]: pass | FAIL got <actual>
+	//   check <label>: pass | FAIL
+	//   never|always <from>..<to> <signal> <value>[ (<label>)]: pass | FAIL at <time> got <actual>
+	//   waitUntil <time> <signal> <value>[ (<label>)]: pass | FAIL got <actual>
+	//   points <got>/<max>
+	// then the script's error line, and the diagnostic line of each failure (error test.failed (<what>, <why>) at
+	// <location>); with `all` each test's lines follow "test <name>". A test that cannot be found prints
+	// "error test.unknownTest (<name>)", an unreadable file "error file.readFailed (<file>, <why>)". The run ends with
+	// the result line: pass when every test ran without a script error and every result passed.
 	// Returns 0 when every command ran and every expectation passed, else 1.
 	CIRCUIT_SIMULATOR_API int runCli(const CliOptions& options, QTextStream& out);
 }
