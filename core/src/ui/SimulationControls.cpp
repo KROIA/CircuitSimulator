@@ -165,6 +165,23 @@ namespace CircuitSimulator
 		m_hub.setHandler(QStringLiteral("sim.speed"), [this](bool) { m_speedMenu->popup(QCursor::pos()); });
 		m_hub.setHandler(QStringLiteral("sim.start"), [this](bool) { m_hub.run(QStringLiteral("sim.start"), { { "speed", m_speed } }); });
 		m_hub.setHandler(QStringLiteral("sim.saveRecording"), [this](bool) { saveRecording(); });
+		// T-204: Replay... asks for a stimulus file; Save as Test Script... for a .test.js.
+		m_hub.setHandler(QStringLiteral("sim.replay"), [this](bool) {
+			const QString path = QFileDialog::getOpenFileName(m_window, tr("Replay"), QString(), tr("Stimulus files (*.stim.json);;JSON files (*.json)"));
+			if (!path.isEmpty())
+				replay(path);
+		});
+		m_hub.session().registry().add(
+			{ QStringLiteral("dialog.saveTestScript"),
+			  QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Saves the recording as a scenario test script (.test.js) with checks of the Scope lanes at the current time.")), {},
+			  CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save as Test Script")), {},
+			  QStringLiteral(":/icons/commands/dialog.saveTestScript.svg") },
+			{}, [this](CommandContext&, const QVariantMap&) {
+				const QString path = QFileDialog::getSaveFileName(m_window, tr("Save as Test Script"), QString(), tr("Test scripts (*.test.js);;JavaScript files (*.js)"));
+				if (!path.isEmpty())
+					saveTestScript(path);
+				return CommandResult();
+			});
 		updateSpeedText();
 
 		// Run Until (T-182): a dialog in front of sim.runUntil.
@@ -387,6 +404,19 @@ namespace CircuitSimulator
 		clear->setEnabled(!list.empty());
 		connect(clear, &QAction::triggered, this, [this]() { m_hub.run(QStringLiteral("sim.clearPauseWhen")); });
 		m_pauseWhenMenu->addAction(clear);
+	}
+
+	CommandResult SimulationControls::replay(const QString& path)
+	{
+		QVariantMap arguments{ { "path", path }, { "speed", m_speed } };
+		if (m_hub.session().context().simulating())
+			arguments.insert(QStringLiteral("restart"), true);
+		return m_hub.run(QStringLiteral("sim.replay"), arguments);
+	}
+
+	CommandResult SimulationControls::saveTestScript(const QString& path)
+	{
+		return m_hub.run(QStringLiteral("sim.saveRecording"), { { "path", path }, { "format", QStringLiteral("script") } });
 	}
 
 	void SimulationControls::saveRecording()

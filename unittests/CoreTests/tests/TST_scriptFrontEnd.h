@@ -132,7 +132,7 @@ private:
 			TEST_COMPARE(scriptGroupOf(*registry.info(id)), ScriptGroup::files);
 		}
 		const QStringList readers{ "file.open", "file.updateDefinitions", "library.update", "query.libraryDefinitions", "query.outdatedDefinitions",
-								   "block.setImage", "view.open", "test.run" };	// an image file; an instance path
+								   "block.setImage", "view.open", "test.run", "sim.replay" };	// an image file; an instance path
 		QStringList unexpected;
 		for (const CommandInfo& info : registry.all())
 		{

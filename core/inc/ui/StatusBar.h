@@ -21,6 +21,8 @@ namespace CircuitSimulator
 	//   statusBar.mode      Edit / Simulation / Simulation (paused) / Simulation (paused at condition: Q1.output = true)
 	//                       (T-182: the Pause When condition the run paused at; follows every frame)
 	//   statusBar.time      while simulating: the simulation time, and while a run goes on the speed reached
+	//   statusBar.replay    while a replay (sim.replay, T-204) is not finished: "replaying (n of m)", n = stimuli applied
+	//                       plus expectations checked, m = all of them; hidden otherwise
 	//   statusBar.short     shown while a short circuit is active (a frame has over-current wire segments)
 	//   statusBar.warning   while simulating and a runtime warning is active (I-006, the web app's status line):
 	//                       "<warning sign> M1: <message>" of the first active one, elided to kWarningChars characters;
@@ -66,6 +68,7 @@ namespace CircuitSimulator
 		void showFrame(const std::shared_ptr<const Frame>& frame);
 		void setShortCircuit(bool active);
 		void showWarnings(const Frame* frame);
+		void showReplay(const Frame* frame);
 		void updateStyle();
 		QLabel* addField(const char* name, const QString& toolTip);
 
@@ -76,6 +79,7 @@ namespace CircuitSimulator
 		QLabel* m_zoom = nullptr;
 		QLabel* m_mode = nullptr;
 		QLabel* m_time = nullptr;
+		QLabel* m_replay = nullptr;
 		QLabel* m_short = nullptr;
 		QLabel* m_warning = nullptr;
 		QToolButton* m_counts = nullptr;

@@ -121,7 +121,8 @@ namespace CircuitSimulator
 	// App theme (T-050): view.theme and the View tab's group "Theme" with the buttons "ribbon.view.theme.<system|
 	// light|dark>"; a switch repaints the view and the panels (application palette) and re-colours the ribbon tabs.
 	// The Simulation tab's Run group also has the speed menu button "ribbon.sim.speed" and a Recording group with
-	// "ribbon.sim.saveRecording" (SimulationControls).
+	// "ribbon.sim.saveRecording", "ribbon.sim.replay" (Replay...) and "ribbon.dialog.saveTestScript" (Save as Test
+	// Script..., T-204; SimulationControls).
 	// Keyboard-only operation (T-056, I9): the panes are, in this order, the ribbon, the component browser, the Project panel, the sheet view,
 	// the Properties panel and the Messages panel (hidden panels are left out). view.nextPanel (F6) and
 	// view.previousPanel (Shift+F6) move the focus to the next or previous pane: to the widget there that had it last,

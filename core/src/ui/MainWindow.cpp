@@ -1110,7 +1110,7 @@ namespace CircuitSimulator
 		for (const char* menu : { "ribbon.sim.speed", "ribbon.sim.pauseWhen" })
 			if (QToolButton* button = run->findChild<QToolButton*>(QString::fromLatin1(menu)))
 				button->setPopupMode(QToolButton::InstantPopup);
-		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording" });
+		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording", "sim.replay", "dialog.saveTestScript" });	// T-204
 		// T-183: take a snapshot (named after the time), restore one from the list.
 		RibbonButtonGroup* snapshots = new RibbonButtonGroup(tr("Snapshots"), m_simulationTab);
 		addButtons(snapshots, { "sim.snapshot", "sim.restore" });

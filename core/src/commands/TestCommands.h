@@ -39,6 +39,9 @@ namespace CircuitSimulator
 	ScenarioInput testInput(const CommandContext& context, const QString& name, const QString& code);
 	// test.run's result data for one run.
 	QVariantMap testResultData(const ScenarioResult& result);
+	// TestResult::locations of a signal check: the part (or device) `notation` names in the context's simulated block
+	// (its root when not simulating), as a compile location; empty when it names nothing (T-204: sim.replay's results).
+	std::vector<Diagnostic::Location> testLocations(const CommandContext& context, const QString& notation);
 
 	// What the test methods of one run work with; ScenarioRunner fills it.
 	struct TestRunState

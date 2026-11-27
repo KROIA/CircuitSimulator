@@ -1,6 +1,7 @@
 // @file StatusBar.cpp
 // @brief StatusBar: the fields, their updates from the view and the session, the counts button and the short state.
 #include "ui/StatusBar.h"
+#include "commands/StimulusFile.h"
 #include "ui/MessagesPanel.h"
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
@@ -36,6 +37,8 @@ namespace CircuitSimulator
 		m_mode = addField("statusBar.mode", tr("Mode"));
 		m_time = addField("statusBar.time", tr("Simulation time and the speed reached (real-time factor)"));
 		m_time->hide();
+		m_replay = addField("statusBar.replay", tr("Progress of the replayed stimulus file: stimuli applied and expectations checked"));
+		m_replay->hide();
 		m_short = addField("statusBar.short", tr("A source tripped because of a short circuit"));
 		m_short->setText(tr("Short circuit"));
 		m_short->setStyleSheet(QStringLiteral("font-weight: bold;"));
@@ -121,6 +124,23 @@ namespace CircuitSimulator
 		m_time->setVisible(simulating);
 		if (simulating)
 			showFrame(context.runner->frame());
+		else
+			showReplay(nullptr);
+	}
+
+	void StatusBar::showReplay(const Frame* frame)
+	{
+		const ReplayState* replay = frame ? m_session.context().replay.get() : nullptr;
+		const int done = replay ? replay->done(frame->time) : 0;
+		if (!replay || done >= replay->total())
+		{
+			m_replay->hide();
+			return;
+		}
+		const QString text = tr("replaying (%1 of %2)").arg(done).arg(replay->total());
+		if (m_replay->text() != text)
+			m_replay->setText(text);
+		m_replay->show();
 	}
 
 	void StatusBar::updateModeText()
@@ -155,6 +175,7 @@ namespace CircuitSimulator
 		updateModeText();	// a run that paused by itself (time reached, a pause condition)
 		setShortCircuit(!frame->overCurrentSegments.empty());
 		showWarnings(frame.get());
+		showReplay(frame.get());
 	}
 
 	void StatusBar::showWarnings(const Frame* frame)

@@ -3,6 +3,7 @@
 #include "commands/CliRun.h"
 #include "commands/CommandRegistry.h"
 #include "commands/ScenarioRunner.h"
+#include "commands/StimulusFile.h"
 #include "TestCommands.h"
 #include <QFile>
 #include <QFileInfo>
@@ -16,51 +17,6 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		struct Expectation
-		{
-			double time = 0.0;
-			QString signal;
-			SignalValue value;
-			double tolerance = 0.0;
-		};
-
-		// Reads the stimulus file: the stimuli as sim.input arguments, the expectations sorted by time.
-		// On failure returns the problem: the JSON pointer of the bad entry, or the read / parse message.
-		QString readStimulusFile(const QString& path, std::vector<QVariantMap>& stimuli, std::vector<Expectation>& expectations)
-		{
-			QFile file(path);
-			if (!file.open(QIODevice::ReadOnly))
-				return file.errorString();
-			QJsonParseError parseError;
-			const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-			if (!document.isObject())
-				return parseError.error != QJsonParseError::NoError ? parseError.errorString() : QStringLiteral("/");
-			const QJsonObject root = document.object();
-			const QJsonArray stimulusList = root.value(QStringLiteral("stimuli")).toArray();
-			for (int i = 0; i < stimulusList.size(); ++i)
-			{
-				if (!stimulusList[i].isObject())
-					return QStringLiteral("/stimuli/%1").arg(i);
-				stimuli.push_back(stimulusList[i].toObject().toVariantMap());	// sim.input checks the fields
-			}
-			const QJsonArray expectationList = root.value(QStringLiteral("expectations")).toArray();
-			for (int i = 0; i < expectationList.size(); ++i)
-			{
-				const QJsonObject entry = expectationList[i].toObject();
-				Expectation expectation;
-				const std::optional<SignalValue> value = toSignalValue(entry.value(QStringLiteral("value")).toVariant());
-				if (!entry.value(QStringLiteral("time")).isDouble() || !entry.value(QStringLiteral("signal")).isString() || !value)
-					return QStringLiteral("/expectations/%1").arg(i);
-				expectation.time = entry.value(QStringLiteral("time")).toDouble();
-				expectation.signal = entry.value(QStringLiteral("signal")).toString();
-				expectation.value = *value;
-				expectation.tolerance = entry.value(QStringLiteral("tolerance")).toDouble(0.0);
-				expectations.push_back(expectation);
-			}
-			std::stable_sort(expectations.begin(), expectations.end(), [](const Expectation& a, const Expectation& b) { return a.time < b.time; });
-			return {};
-		}
-
 		QString seconds(double time)
 		{
 			return QString::number(time, 'f', 3);
@@ -232,11 +188,10 @@ namespace CircuitSimulator
 			return finish(passed);
 		}
 
-		std::vector<QVariantMap> stimuli;
-		std::vector<Expectation> expectations;
+		StimulusFile stimulusFile;
 		if (!options.stimuli.isEmpty())
 		{
-			const QString problem = readStimulusFile(options.stimuli, stimuli, expectations);
+			const QString problem = readStimulusFile(options.stimuli, stimulusFile);
 			if (!problem.isEmpty())
 			{
 				Diagnostic bad;
@@ -256,7 +211,7 @@ namespace CircuitSimulator
 				if (!run(QStringLiteral("trace.add"), { { QStringLiteral("signal"), notation } }).ok)
 					return finish(false);
 		double end = options.time;
-		for (const QVariantMap& stimulus : stimuli)
+		for (const QVariantMap& stimulus : stimulusFile.stimuli)
 		{
 			// Kind `parameter` (T-180) is sim.setParameter {target, key, value, time}; the other kinds are sim.input.
 			QVariantMap arguments = stimulus;
@@ -269,7 +224,7 @@ namespace CircuitSimulator
 		}
 
 		bool passed = true;
-		for (const Expectation& expectation : expectations)
+		for (const StimulusExpectation& expectation : stimulusFile.expectations)
 		{
 			if (!run(QStringLiteral("sim.advance"), { { QStringLiteral("to"), expectation.time } }).ok)
 				return finish(false);

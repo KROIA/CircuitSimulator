@@ -1,6 +1,7 @@
 // @file MessagesPanel.cpp
 // @brief MessagesPanel: diagnostics table, message texts, location texts, source filter and jump to the location.
 #include "ui/MessagesPanel.h"
+#include "commands/StimulusFile.h"
 #include "edit/PartOperations.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
@@ -188,6 +189,9 @@ namespace CircuitSimulator
 			{ "sim.unknownSnapshot", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "There is no snapshot named \"%1\".") },	// T-183
 			{ "sim.traceTruncated", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The signal recording reached its limit of %1 points; from now on its oldest points are dropped.") },	// T-172
 			{ "sim.unnamedTarget", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The action %1 has no name a recording can use.") },
+			{ "sim.replayAfterStart", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A replay starts at time 0, but the simulation is at %1 s; restart it to replay.") },	// T-204
+			{ "sim.badStimulusFile", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a valid stimulus file (%2).") },	// T-204
+			{ "test.passed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Test passed: %1.") },	// T-204
 			{ "test.failed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Test failed: %1 (%2).") },	// T-203
 			{ "test.scriptError", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The test %1 stopped with an error: %2") },	// T-203
 			{ "test.unknownTest", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The project has no test named \"%1\".") },	// T-203
@@ -294,6 +298,8 @@ namespace CircuitSimulator
 				m_check.push_back({ diagnostic, {}, m_session.context().simulationRoot });
 			m_runtime.clear();
 			m_logRead = 0;
+			m_replay.reset();	// a replay that started the run is read again from its first result
+			m_replayRead = 0;
 			rebuild();
 		});
 		connect(&m_session, &ProjectSession::framePublished, this, [this](const std::shared_ptr<const Frame>& frame) { readFrame(frame); });
@@ -357,6 +363,11 @@ namespace CircuitSimulator
 		if (const SimulationRunner* runner = m_session.context().runner.get())
 			if (const std::shared_ptr<const Frame> frame = runner->frame())
 				m_logRead = std::max(m_logRead, frame->log.size());
+		if (const std::shared_ptr<ReplayState>& replay = m_session.context().replay)
+		{
+			m_replay = replay;
+			m_replayRead = replay->results.size();
+		}
 		rebuild();
 	}
 
@@ -532,15 +543,34 @@ namespace CircuitSimulator
 
 	void MessagesPanel::readFrame(const std::shared_ptr<const Frame>& frame)
 	{
-		if (!frame || frame->log.size() <= m_logRead)
-			return;
-		for (std::size_t i = m_logRead; i < frame->log.size(); ++i)
+		bool changed = false;
+		if (frame && frame->log.size() > m_logRead)
 		{
-			const LogEntry& entry = frame->log[i];
-			if (entry.kind != LogEntry::Kind::Cleared)
-				m_runtime.push_back({ entry.diagnostic, {}, m_session.context().simulationRoot });
+			for (std::size_t i = m_logRead; i < frame->log.size(); ++i)
+			{
+				const LogEntry& entry = frame->log[i];
+				if (entry.kind != LogEntry::Kind::Cleared)
+					m_runtime.push_back({ entry.diagnostic, {}, m_session.context().simulationRoot });
+			}
+			m_logRead = frame->log.size();
+			changed = true;
 		}
-		m_logRead = frame->log.size();
+		// T-204: the replay's checked expectations, pass and fail, as they come.
+		const std::shared_ptr<ReplayState>& replay = m_session.context().replay;
+		if (replay && m_replay.lock() != replay)
+		{
+			m_replay = replay;
+			m_replayRead = 0;
+		}
+		if (replay && replay->results.size() > m_replayRead)
+		{
+			for (std::size_t i = m_replayRead; i < replay->results.size(); ++i)
+				m_runtime.push_back({ replayDiagnostic(replay->results[i]), {}, m_session.context().simulationRoot });
+			m_replayRead = replay->results.size();
+			changed = true;
+		}
+		if (!changed)
+			return;
 		if (m_runtime.size() > std::size_t(kMaxRuntimeRows))
 			m_runtime.erase(m_runtime.begin(), m_runtime.end() - kMaxRuntimeRows);
 		rebuild();

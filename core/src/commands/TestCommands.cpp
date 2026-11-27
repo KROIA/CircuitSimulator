@@ -604,6 +604,11 @@ namespace CircuitSimulator
 		return input;
 	}
 
+	std::vector<Diagnostic::Location> testLocations(const CommandContext& context, const QString& notation)
+	{
+		return locationsOf(context, notation);
+	}
+
 	QVariantMap testResultData(const ScenarioResult& result)
 	{
 		QVariantList results;

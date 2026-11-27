@@ -1760,6 +1760,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A replay starts at time 0, but the simulation is at %1 s; restart it to replay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a valid stimulus file (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test passed: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Compile</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3830,6 +3842,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Replay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as Test Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test scripts (*.test.js);;JavaScript files (*.js)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>as fast as possible</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3933,6 +3957,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Progress of the replayed stimulus file: stimuli applied and expectations checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A source tripped because of a short circuit</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3964,6 +3992,10 @@
     </message>
     <message>
         <source>Click to open the Messages panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>replaying (%1 of %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5039,6 +5071,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Replays a stimulus file from time 0 and checks its expectations at their times (Messages, query.replay). Starts the simulation when editing; while simulating only at t = 0 unless `restart`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The progress and the expectation results of the replay in the current run (sim.replay).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replay Results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run, or as a scenario test script; returns their number.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Operates an action of a part (`S1.switchManual`) at the next step, or at `time`: set or toggle a boolean action, set an analog one to a value or adjust it by steps.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5208,10 +5260,6 @@
     </message>
     <message>
         <source>Simulation Speed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run; returns their number.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6372,6 +6420,14 @@
     </message>
     <message>
         <source>Highlight Net</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the recording as a scenario test script (.test.js) with checks of the Scope lanes at the current time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as Test Script</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

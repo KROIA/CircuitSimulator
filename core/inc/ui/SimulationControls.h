@@ -31,6 +31,9 @@ namespace CircuitSimulator
 	//                        "sim.pauseWhen.add" (the dialog "dialog.pauseWhen": signal, value, tolerance; OK runs
 	//                        sim.pauseWhen) and "sim.pauseWhen.clear" (sim.clearPauseWhen)
 	//   sim.saveRecording    asks for a file (*.stim.json) and runs the command with that path
+	//   sim.replay           (T-204, Simulation > Recording "Replay...") asks for a stimulus file and runs replay()
+	//   dialog.saveTestScript (registered here; simulation mode; "Save as Test Script...") asks for a .test.js file and
+	//                        runs saveTestScript()
 	// When a run stops by itself (time reached, a pause condition), the hub refreshes, so Pause and Single Step follow.
 	class CIRCUIT_SIMULATOR_API SimulationControls : public QObject
 	{
@@ -52,6 +55,11 @@ namespace CircuitSimulator
 		QDialog* openRunUntil();
 		// Opens the dialog that adds a Pause When signal condition.
 		QDialog* openAddPauseWhen();
+		// Replays the stimulus file `path` at the chosen speed (sim.replay): when editing it starts the run, while
+		// simulating it restarts it from 0. What the file dialog of Replay... runs.
+		CommandResult replay(const QString& path);
+		// Saves the recording as a scenario test script (sim.saveRecording {format: script}).
+		CommandResult saveTestScript(const QString& path);
 
 		// The text of a Pause When entry in the UI language: "Q1.output = true", "Any protection trip".
 		static QString conditionText(const PauseWhen& entry);

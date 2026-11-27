@@ -23,7 +23,9 @@ namespace CircuitSimulator
 	//   check:   compile errors and ERC findings; replaced by setCheckResults (Simulation > Check), by the findings of a
 	//            successful sim.start (ERC warnings do not block, D1) and by the compile and ERC part of a failure;
 	//   runtime: the runtime log of the current simulation (events and raised conditions, not the clearing), read from
-	//            the session's frames (and the latest frame after every command); reset when a simulation starts;
+	//            the session's frames (and the latest frame after every command); reset when a simulation starts; with it
+	//            the results of a replay (sim.replay, T-204) as they are checked: info test.passed or error test.failed
+	//            (source Test, so the Command filter shows them), at the part the signal names;
 	//   command: failed commands and file diagnostics (addFailure); the newest kMaxCommandRows are kept.
 	// file.open, file.new and file.close clear all of them. The filter hides rows by category; the counts are over all rows, filtered or not.
 	// Activating a row (double-click, Enter) goes to the deepest of its locations that is an element of a block, the
@@ -134,5 +136,7 @@ namespace CircuitSimulator
 		std::vector<Row> m_command;
 		std::vector<const Row*> m_shown;	// table row -> row (rebuild)
 		std::size_t m_logRead = 0;			// runtime log entries read so far
+		std::weak_ptr<ReplayState> m_replay;	// the replay whose results were read (T-204)
+		std::size_t m_replayRead = 0;			// its results read so far
 	};
 }

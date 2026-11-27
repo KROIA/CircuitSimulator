@@ -1760,6 +1760,18 @@
         <translation>Die Aktion %1 hat keinen Namen, den eine Aufzeichnung verwenden kann.</translation>
     </message>
     <message>
+        <source>A replay starts at time 0, but the simulation is at %1 s; restart it to replay.</source>
+        <translation>Eine Wiedergabe beginnt bei Zeit 0, die Simulation steht aber bei %1 s; starten Sie sie zur Wiedergabe neu.</translation>
+    </message>
+    <message>
+        <source>%1 is not a valid stimulus file (%2).</source>
+        <translation>%1 ist keine gültige Stimulusdatei (%2).</translation>
+    </message>
+    <message>
+        <source>Test passed: %1.</source>
+        <translation>Test bestanden: %1.</translation>
+    </message>
+    <message>
         <source>Compile</source>
         <translation>Kompilierung</translation>
     </message>
@@ -3830,6 +3842,18 @@
         <translation>So schnell wie möglich</translation>
     </message>
     <message>
+        <source>Replay</source>
+        <translation>Wiedergabe</translation>
+    </message>
+    <message>
+        <source>Save as Test Script</source>
+        <translation>Als Testskript speichern</translation>
+    </message>
+    <message>
+        <source>Test scripts (*.test.js);;JavaScript files (*.js)</source>
+        <translation>Testskripte (*.test.js);;JavaScript-Dateien (*.js)</translation>
+    </message>
+    <message>
         <source>as fast as possible</source>
         <translation>so schnell wie möglich</translation>
     </message>
@@ -3933,6 +3957,10 @@
         <translation>Simulationszeit und erreichte Geschwindigkeit (Echtzeitfaktor)</translation>
     </message>
     <message>
+        <source>Progress of the replayed stimulus file: stimuli applied and expectations checked</source>
+        <translation>Fortschritt der wiedergegebenen Stimulusdatei: angewendete Stimuli und geprüfte Erwartungen</translation>
+    </message>
+    <message>
         <source>A source tripped because of a short circuit</source>
         <translation>Eine Quelle hat wegen eines Kurzschlusses ausgelöst</translation>
     </message>
@@ -3965,6 +3993,10 @@
     <message>
         <source>Click to open the Messages panel.</source>
         <translation>Klicken, um den Bereich Meldungen zu öffnen.</translation>
+    </message>
+    <message>
+        <source>replaying (%1 of %2)</source>
+        <translation>Wiedergabe (%1 von %2)</translation>
     </message>
     <message>
         <source>Edit</source>
@@ -5043,6 +5075,26 @@
         <translation>Prüft den aktuellen Block oder das ganze Projekt: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
     </message>
     <message>
+        <source>Replays a stimulus file from time 0 and checks its expectations at their times (Messages, query.replay). Starts the simulation when editing; while simulating only at t = 0 unless `restart`.</source>
+        <translation>Gibt eine Stimulusdatei ab Zeit 0 wieder und prüft ihre Erwartungen zu ihren Zeiten (Meldungen, query.replay). Startet die Simulation im Bearbeitungsmodus; während der Simulation nur bei t = 0, außer mit `restart`.</translation>
+    </message>
+    <message>
+        <source>Replay</source>
+        <translation>Wiedergabe</translation>
+    </message>
+    <message>
+        <source>The progress and the expectation results of the replay in the current run (sim.replay).</source>
+        <translation>Fortschritt und Erwartungsergebnisse der Wiedergabe im aktuellen Lauf (sim.replay).</translation>
+    </message>
+    <message>
+        <source>Replay Results</source>
+        <translation>Wiedergabeergebnisse</translation>
+    </message>
+    <message>
+        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run, or as a scenario test script; returns their number.</source>
+        <translation>Speichert die angewendeten Stimuli als Stimulusdatei (CliOptions), die den Lauf wiederholt, oder als Szenario-Testskript; gibt ihre Anzahl zurück.</translation>
+    </message>
+    <message>
         <source>Operates an action of a part (`S1.switchManual`) at the next step, or at `time`: set or toggle a boolean action, set an analog one to a value or adjust it by steps.</source>
         <translation>Betätigt eine Aktion eines Bauteils (`S1.switchManual`) im nächsten Schritt oder zur Zeit `time`: setzt oder schaltet eine boolesche Aktion, setzt eine analoge auf einen Wert oder verstellt sie um Schritte.</translation>
     </message>
@@ -5209,10 +5261,6 @@
     <message>
         <source>Simulation Speed</source>
         <translation>Simulationsgeschwindigkeit</translation>
-    </message>
-    <message>
-        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run; returns their number.</source>
-        <translation>Speichert die angewendeten Stimuli als Stimulusdatei (CliOptions), die den Lauf wiederholt; gibt ihre Anzahl zurück.</translation>
     </message>
     <message>
         <source>Save Recording</source>
@@ -6373,6 +6421,14 @@
     <message>
         <source>Highlight Net</source>
         <translation>Netz hervorheben</translation>
+    </message>
+    <message>
+        <source>Saves the recording as a scenario test script (.test.js) with checks of the Scope lanes at the current time.</source>
+        <translation>Speichert die Aufzeichnung als Szenario-Testskript (.test.js) mit Prüfungen der Scope-Spuren zur aktuellen Zeit.</translation>
+    </message>
+    <message>
+        <source>Save as Test Script</source>
+        <translation>Als Testskript speichern</translation>
     </message>
     <message>
         <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>

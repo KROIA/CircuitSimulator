@@ -18,6 +18,8 @@
 
 namespace CircuitSimulator
 {
+	struct ReplayState;
+
 	struct ArgumentInfo
 	{
 		enum class Type
@@ -103,6 +105,13 @@ namespace CircuitSimulator
 		std::unique_ptr<SimulationRunner> runner;	// simulation mode while set (sim.start)
 		QUuid simulationRoot;						// the block sim.start compiled: the root, or a block standalone
 		std::vector<Diagnostic> findings;			// ERC findings of the compile at sim.start
+		double simulationStep = 0;					// s, the fixed step of the current run (sim.start; sim.replay's restart)
+		// Counts the runners made (sim.start, sim.replay); a new value means a new run, also when the new runner reuses
+		// the old one's address (sim.replay {restart} frees the old runner first). Never reset.
+		unsigned long long runId = 0;
+		// The replay of a stimulus file in the current run (sim.replay, T-204; commands/StimulusFile.h); null when none.
+		// Dropped by sim.stop, sim.start, another sim.replay, sim.restore and file.open/new/close.
+		std::shared_ptr<ReplayState> replay;
 		// The Pause When list (T-182): kept across runs, handed to each new runner by sim.start; cleared with the project.
 		std::vector<PauseWhen> pauseWhen;
 		// Set by the focused view before each run (05 section 2). Commands run without `elements` (`instance`,
@@ -208,7 +217,18 @@ namespace CircuitSimulator
 	//   sim.advance {seconds | to, signal?, value?, tolerance?} -> time (restores the speed and a running run)
 	//   sim.input {target, kind?, value?, time?}
 	//   sim.pause {paused?} -> time          sim.step {count?} -> time          sim.speed {factor}
-	//   sim.saveRecording {path} -> number of stimuli
+	//   sim.saveRecording {path, format?} -> number of stimuli (format stim, default: a stimulus file; script: a .test.js
+	//     scenario test, T-204: test.name, then the stimuli as press/set/sim.input/sim.setParameter lines with wait
+	//     between them, then one test.expect per Scope lane at the end time)
+	//   sim.replay {path, restart?, threaded?, speed?, stepMs?, root?} -> {stimuli, expectations} (T-204, D-065 Q10/Q11):
+	//     posts the stimuli of a stimulus file into the run at time 0 and checks its expectations at their times
+	//     (checkReplay). In edit mode it starts the run first (the arguments of sim.start); while simulating it is refused
+	//     after t > 0 (sim.replayAfterStart) unless restart is true, which starts the run again from 0 (same model, step,
+	//     threading and speed; a threaded run then runs). Unreadable file: file.readFailed; bad content:
+	//     sim.badStimulusFile (path, JSON pointer); a stimulus that names nothing: its diagnostics, nothing posted.
+	//   query.replay -> {path, active, total, done, stimuli, applied, expectations, checked, passed, failed, results}
+	//     (checks what is due first; results: [{time, signal, expected, actual, pass, line}]; the failures also as
+	//     diagnostics; {active: false} without a replay; active stays true until every expectation is checked)
 	//   query.parts  query.devices  query.diagnostics -> lines  query.signal {signal} -> value
 	//   query.speed -> {speed, reached, running}
 	//   query.project -> {id, olderFormat, properties {title, author, modified, company, customer, drawingNumber,

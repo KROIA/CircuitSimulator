@@ -1,6 +1,7 @@
 // @file ProjectSession.cpp
 // @brief ProjectSession: commands through the registry, undo steps from DefinitionChanges, frames to the session thread.
 #include "commands/ProjectSession.h"
+#include "commands/StimulusFile.h"
 #include <QUndoCommand>
 #include <algorithm>
 #include <atomic>
@@ -66,11 +67,12 @@ namespace CircuitSimulator
 	CommandResult ProjectSession::run(const QString& id, const QVariantMap& arguments)
 	{
 		QVariantMap args = arguments;
-		if (id == QLatin1String("sim.start") && !args.contains(QStringLiteral("threaded")))
+		// sim.replay starts the run too when editing (T-204).
+		if ((id == QLatin1String("sim.start") || id == QLatin1String("sim.replay")) && !args.contains(QStringLiteral("threaded")))
 			args.insert(QStringLiteral("threaded"), m_threaded);
 
 		const bool wasSimulating = m_context.simulating();
-		const SimulationRunner* runnerBefore = m_context.runner.get();
+		const unsigned long long runBefore = m_context.runId;	// a new runner may reuse the old address (restart)
 		const QUuid block = m_context.block;
 		const Id sheet = m_context.sheet;
 		const InstancePath path = m_context.instancePath;
@@ -78,7 +80,7 @@ namespace CircuitSimulator
 
 		CommandResult result = m_registry.run(id, m_context, args);
 
-		if (m_context.runner.get() != runnerBefore)
+		if (m_context.runId != runBefore || m_context.simulating() != wasSimulating)
 			watchRunner();
 		// Commands that replace the document start a new history (file.open, file.new, file.close).
 		if (result.ok && (id == QLatin1String("file.open") || id == QLatin1String("file.new") || id == QLatin1String("file.close")))
@@ -109,8 +111,16 @@ namespace CircuitSimulator
 			result.project = {};
 			emit documentChanged(changed);
 		}
+		checkReplay(m_context);	// T-204: the replay's expectations due now, before the receivers read them
 		if (m_context.simulating() != wasSimulating)
 			emit modeChanged(m_context.simulating());
+		else if (wasSimulating && m_context.simulating() && m_context.runId != runBefore)
+		{
+			// A new run without leaving simulation mode (sim.replay {restart}): the views start over as after a stop
+			// and a start.
+			emit modeChanged(false);
+			emit modeChanged(true);
+		}
 		if (m_context.selection != selection)	// file.open, edit.delete, undo and redo drop ids
 			emit selectionChanged();
 		const bool navigated = result.ok && (id == QLatin1String("view.open") || id == QLatin1String("edit.undo") || id == QLatin1String("edit.redo"));
@@ -239,7 +249,9 @@ namespace CircuitSimulator
 		if (relay != m_relay || !m_context.runner)
 			return;
 		relay->pending = false;	// before reading the frame: a newer one queues the next call
-		emit framePublished(m_context.runner->frame());
+		const std::shared_ptr<const Frame> frame = m_context.runner->frame();
+		checkReplay(m_context);	// T-204: up to this frame (or a newer one; the traces hold the values at their times)
+		emit framePublished(frame);
 	}
 
 	QUuid blockAtPath(const Project& project, const QUuid& from, const InstancePath& path)

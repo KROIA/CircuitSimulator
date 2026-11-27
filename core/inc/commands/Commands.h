@@ -11,6 +11,7 @@
 #include "commands/ProjectSession.h"
 #include "commands/ScenarioRunner.h"
 #include "commands/ScriptFrontEnd.h"
+#include "commands/StimulusFile.h"
 
 namespace CircuitSimulator
 {

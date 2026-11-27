@@ -109,3 +109,4 @@
 #include "tests/TST_logicLibrary.h"
 #include "tests/TST_logicVisuals.h"
 #include "tests/TST_scenarioTests.h"
+#include "tests/TST_replay.h"

@@ -56,6 +56,7 @@ namespace CircuitSimulator
 	//     { "time": 1.0, "kind": "parameter", "target": "M1", "key": "load", "value": 1.4 }   a tunable parameter
 	// `analog` and `adjust` go to sim.input, `parameter` to sim.setParameter (target = the part).
 	// `expectations` is optional; `value` is a bool, number or choice text; `tolerance` (numbers) defaults to 0.
+	// The reader is shared with sim.replay (commands/StimulusFile.h, T-204).
 	//
 	// Output: plain English text, one line per item, stable and diff-able:
 	//   expect <time> <signal> <expected>: pass | FAIL got <actual>
