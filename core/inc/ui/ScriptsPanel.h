@@ -30,7 +30,10 @@ namespace CircuitSimulator
 	// marked), Run, Dry run, Debug and Stop, the output and the calls of the run, and the reference of the methods a
 	// script can call. Its name, description and parameter rows and its Save (library) and Close buttons are hidden; Esc
 	// does not close it. The output tabs get a third tab "API" ("scripts.api": ScriptEngine::apiDefinition, the
-	// TypeScript declarations of every enabled method).
+	// TypeScript declarations of every enabled method), filled only while it is visible (I-058).
+	// The methods are installed on first use (I-058): the panel's first show, the first run(), or installMethods() (the
+	// window calls it before the settings dialog's Scripts page). Every window makes this panel, and installing a few
+	// hundred methods with the editor's reference rebuilt on each of them cost seconds per window.
 	// One run is one undo step "Run Script" (ProjectSession::beginUndoGroup from runStarted to runFinished); a script
 	// that runs file.open, file.new, file.close, edit.undo or edit.redo closes the step before that command and opens a
 	// new one after it. A failed command throws in the script (its diagnostic lines; the script stops there unless it
@@ -48,9 +51,11 @@ namespace CircuitSimulator
 		ScriptHost::ScriptEngine& engine() const { return *m_engine; }
 		ScriptHost::ScriptEditorDialog& editor() const { return *m_editor; }
 
-		// (Re)registers one method per command of the session's registry (the window registers its commands after the
-		// panel is made), locks the methods named above off and applies the saved user settings.
+		// Registers one method per command of the session's registry (the window registers its commands after the
+		// panel is made), locks the methods named above off and applies the saved user settings; once (later calls do
+		// nothing). The engine emits methodsChanged once for all of it.
 		void installMethods();
+		bool methodsInstalled() const { return m_installed; }
 
 		QString code() const;
 		void setCode(const QString& code);
@@ -71,6 +76,10 @@ namespace CircuitSimulator
 		// A macro run ended: ScriptEngine's result ({"status": "ok" | "error", "phase", "line", "message", ...}).
 		void finished(const QJsonObject& result);
 
+	protected:
+		void showEvent(QShowEvent* event) override;
+		bool eventFilter(QObject* watched, QEvent* event) override;
+
 	private:
 		void openDialog();
 		void saveDialog(bool ask);
@@ -85,5 +94,7 @@ namespace CircuitSimulator
 		QLabel* m_file = nullptr;
 		QString m_path;
 		bool m_inGroup = false;		// this panel opened the session's undo group of the running macro
+		bool m_installed = false;	// installMethods ran (I-058)
+		bool m_apiStale = true;		// the API tab is filled on its next show (I-058)
 	};
 }

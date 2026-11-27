@@ -19,6 +19,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QSignalBlocker>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -111,6 +112,7 @@ namespace CircuitSimulator
 		m_api->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
 		if (auto* tabs = m_editor->findChild<QTabWidget*>(QStringLiteral("scripthost_scriptEditorOutputTabs")))
 			tabs->addTab(m_api, tr("API"));
+		m_api->installEventFilter(this);
 
 		connect(open, &QToolButton::clicked, this, &ScriptsPanel::openDialog);
 		connect(save, &QToolButton::clicked, this, [this]() { saveDialog(false); });
@@ -140,21 +142,42 @@ namespace CircuitSimulator
 
 	void ScriptsPanel::installMethods()
 	{
-		// Every command of the session's registry: the scenario API (addStandardCommands; T-203) plus the window's tools.
-		installScriptMethods(*m_engine, m_session.registry().all(), [this](const QString& id, const QVariantMap& arguments) {
-			return runCommand(id, arguments);
-		});
-		for (const ScriptHost::ScriptMethod& method : m_engine->methods())
+		if (m_installed)
+			return;
+		m_installed = true;
 		{
-			if (lockedOff(method.name()))
+			// Each registration emits methodsChanged, and the editor's reference rebuilds on every one of them (I-058):
+			// quiet until all are in, then one methodsChanged.
+			const QSignalBlocker quiet(m_engine);
+			// Every command of the session's registry: the scenario API (addStandardCommands; T-203) plus the window's tools.
+			installScriptMethods(*m_engine, m_session.registry().all(), [this](const QString& id, const QVariantMap& arguments) {
+				return runCommand(id, arguments);
+			});
+			for (const ScriptHost::ScriptMethod& method : m_engine->methods())
 			{
-				m_engine->setMethodEnabled(method.name(), false);
-				m_engine->setMethodUserConfigurable(method.name(), false);
+				if (lockedOff(method.name()))
+				{
+					m_engine->setMethodEnabled(method.name(), false);
+					m_engine->setMethodUserConfigurable(method.name(), false);
+				}
 			}
 		}
+		emit m_engine->methodsChanged();
 		if (AppSettingsStore::exists())
 			m_engine->applyUserSettings(AppSettingsStore::instance().scriptSettings());
-		fillApi();
+	}
+
+	void ScriptsPanel::showEvent(QShowEvent* event)
+	{
+		installMethods();	// I-058: on first show
+		QWidget::showEvent(event);
+	}
+
+	bool ScriptsPanel::eventFilter(QObject* watched, QEvent* event)
+	{
+		if (watched == m_api && event->type() == QEvent::Show && m_apiStale)
+			fillApi();
+		return QWidget::eventFilter(watched, event);
 	}
 
 	CommandResult ScriptsPanel::runCommand(const QString& id, const QVariantMap& arguments)
@@ -209,6 +232,7 @@ namespace CircuitSimulator
 
 	bool ScriptsPanel::run()
 	{
+		installMethods();
 		return m_editor->runScript(false);
 	}
 
@@ -248,6 +272,9 @@ namespace CircuitSimulator
 
 	void ScriptsPanel::fillApi()
 	{
-		m_api->setPlainText(m_engine->apiDefinition());
+		// Only while the API tab is visible (I-058); a hidden one is filled when it is shown.
+		m_apiStale = !m_api->isVisible();
+		if (!m_apiStale)
+			m_api->setPlainText(m_engine->apiDefinition());
 	}
 }

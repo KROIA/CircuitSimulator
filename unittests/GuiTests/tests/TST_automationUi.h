@@ -17,7 +17,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPlainTextEdit>
 #include <QProgressBar>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QToolButton>
@@ -96,6 +98,8 @@ private:
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		for (const char* id : { "ribbon.view.panel.scripts", "ribbon.view.panel.tests", "ribbon.test.runAll" })
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QString::fromLatin1(id)) != nullptr, id);
+		// I-058: the macro methods are installed on the Scripts panel's first show, not in every window.
+		TEST_ASSERT(!window.scriptsPanel().methodsInstalled());
 		for (const char* name : { "scripts", "tests" })
 		{
 			QDockWidget* dock = window.findChild<QDockWidget*>(QStringLiteral("dock.") + QString::fromLatin1(name));
@@ -110,7 +114,16 @@ private:
 		TEST_ASSERT(engine.isMethodEnabled(QStringLiteral("view.fit")));
 		TEST_ASSERT(!engine.isMethodEnabled(QStringLiteral("test.run")));
 		TEST_ASSERT(!engine.isMethodEnabled(QStringLiteral("dialog.settings")));
-		TEST_ASSERT(UnitTest::Gui::find<QWidget>("scripts.api") != nullptr);
+		// The API tab is filled when it is shown (I-058).
+		QPlainTextEdit* api = UnitTest::Gui::find<QPlainTextEdit>("scripts.api");
+		QTabWidget* tabs = UnitTest::Gui::find<QTabWidget>("scripthost_scriptEditorOutputTabs");
+		TEST_ASSERT(api != nullptr && tabs != nullptr);
+		if (!api || !tabs)
+			return;
+		window.findChild<QDockWidget*>(QStringLiteral("dock.scripts"))->raise();
+		tabs->setCurrentWidget(api);
+		TEST_ASSERT(api->isVisible());
+		TEST_ASSERT(api->toPlainText().contains(QStringLiteral("declare namespace edit {")));
 	}
 
 	// A macro places two lamps and wires them: one undo step "Run Script", and one undo removes all of it.

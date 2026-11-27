@@ -325,7 +325,7 @@ namespace CircuitSimulator
 			scopeDock->raise();
 		});
 		// Scripts and Tests (T-206, Tools > Automation): the macro editor and the scenario tests, tabs of the Messages
-		// panel's dock area; hidden at start. The macro methods are installed at the end, when every command exists.
+		// panel's dock area; hidden at start. The macro methods are installed on first use (I-058).
 		QDockWidget* scriptsDock = new QDockWidget(tr("Scripts"), this);
 		scriptsDock->setObjectName(QStringLiteral("dock.scripts"));
 		m_scripts = new ScriptsPanel(*m_session, scriptsDock);
@@ -423,7 +423,6 @@ namespace CircuitSimulator
 				showMessages();	// compile errors keep the project in edit mode (D1)
 		});
 		updateMode();
-		m_scripts->installMethods();	// T-206: every command is registered now
 		statusBar()->showMessage(tr("Open a project, or an example through File > Open Example."), kMessageTimeout);
 
 		// Keyboard-only operation: Tab leaves the panels' item views (F6 and Tab move between panes).
@@ -732,6 +731,7 @@ namespace CircuitSimulator
 		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the application settings: general, appearance, language and shortcuts.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Settings")), {}, iconPath("dialog.settings") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
+						 m_scripts->installMethods();	// I-058: installed on first use
 						 SettingsDialog dialog(this, &m_scripts->engine());	// T-206: the Scripts page
 						 dialog.exec();
 						 return success();
