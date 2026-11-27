@@ -53,7 +53,8 @@ namespace CircuitSimulator
 	// a momentary one is a short press, sim.input {value true} at the next step and {value false} at the shown frame's
 	// time + 0.2 s of simulated time (so it acts while paused and at any speed, and lands in the stimulus log; the
 	// document does not change). Then "Add to Scope" with the part's signals (the behaviour's, compile's
-	// behaviourSignals), each running scope.add {signal} with its notation; "All Signals" adds them all. The menu itself
+	// behaviourSignals) and its logic pins (T-201: "K1.OUT", the pin's net), each running scope.add {signal} with its
+	// notation; "All Signals" adds them all. The menu itself
 	// operates nothing; a right click elsewhere, or on a part with neither, opens no menu.
 	// In edit mode, and on a view that shows no instance of the simulated tree (livePath is nullopt), it takes nothing.
 	class CIRCUIT_SIMULATOR_API OperateTool : public SheetTool
@@ -85,7 +86,7 @@ namespace CircuitSimulator
 		// The menu of the part at `viewport` (see above; the caller owns it); nullptr when there is no part with signals
 		// or operable actions there or the view shows nothing simulated. Object names: the menu "operate.contextMenu",
 		// the actions "operate.menu.action.<action>", the submenu "operate.menu.scope", its entries
-		// "operate.menu.scope.<signal>" and "operate.menu.scope.all".
+		// "operate.menu.scope.<signal>", "operate.menu.scope.pin.<pin name>" (a logic pin, T-201) and "operate.menu.scope.all".
 		QMenu* contextMenu(SheetView& view, const QPointF& viewport);
 
 	private:

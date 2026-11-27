@@ -23,6 +23,7 @@ namespace CircuitSimulator
 		// Sizes in grid units, from the web app's pixels at 20 px per grid.
 		constexpr double kPixel = 1.0 / 20.0;
 		constexpr double kLineWidth = 2 * kPixel;
+		constexpr double kLogicWireScale = 0.7;	// a logic wire's and a logic lead's width, of the plain width (T-201, D-065 Q6)
 		constexpr double kShapeTextSize = 10 * kPixel;	// text shapes with size 0
 		constexpr double kLabelSize = 12 * kPixel;		// text fields with size 0 other than the tag
 		// Print sizes at 2.5 mm per grid (D-061 G2, T-189): device tags 2.5 mm, terminal designations 1.8 mm.
@@ -49,6 +50,8 @@ namespace CircuitSimulator
 			QColor colour;
 			bool pe = false;
 			double alpha = 1.0;
+			bool dashed = false;	// a logic net at Z (T-201): dashed
+			bool logic = false;		// a logic net while simulating (T-201): a lead is kLogicWireScale as wide
 		};
 
 		QPen linePen(const QColor& colour, double width = kLineWidth);
@@ -60,7 +63,13 @@ namespace CircuitSimulator
 			QColor colour = stroke.colour;
 			if (stroke.alpha < 1.0)
 				colour.setAlphaF(float(colour.alphaF() * stroke.alpha));
-			painter.setPen(linePen(colour, width));
+			QPen pen = linePen(colour, width);
+			if (stroke.dashed)
+			{
+				pen.setCapStyle(Qt::FlatCap);
+				pen.setDashPattern({ 3, 2 });	// in pen widths
+			}
+			painter.setPen(pen);
 			draw();
 			if (!stroke.pe)
 				return;

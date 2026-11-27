@@ -4,20 +4,48 @@
 #include "model/Bus.h"
 #include "render/BusNets.h"
 #include "Geometry.h"
+#include <QLocale>
 
 namespace CircuitSimulator
 {
 	namespace
 	{
-		// Potential and label of a model node; nothing when the frame has no solution for it.
+		// Potential and label of a model node; nothing when the frame has no solution for it. A node of a logic net
+		// (T-201) gives the net's value and type instead.
 		void readNode(const Frame& frame, int node, ProbeResult& result)
 		{
+			const int net = frame.model ? frame.model->logicNet(node) : -1;
+			if (net >= 0)
+			{
+				if (std::size_t(net) < frame.logicValues.size())
+					result.logic = frame.logicValues[std::size_t(net)];
+				result.logicType = frame.model->logicNets[std::size_t(net)].type;
+				return;
+			}
 			const ElectricalSolution* electrical = frame.electrical.get();
 			if (!electrical || node < 0 || std::size_t(node) >= electrical->nodes.size())
 				return;
 			result.potential = electrical->nodes[std::size_t(node)];
 			if (std::size_t(node) < electrical->labels.size())
 				result.label = electrical->labels[std::size_t(node)];
+		}
+	}
+
+	QString logicValueText(const LogicValue& value, int digits)
+	{
+		switch (value.kind)
+		{
+		case LogicValue::Kind::Bit:
+			return value.integer != 0 ? QStringLiteral("1") : QStringLiteral("0");
+		case LogicValue::Kind::Int:
+			return QLocale().toString(value.integer);
+		case LogicValue::Kind::Real:
+			return QLocale().toString(value.real, 'g', digits);
+		case LogicValue::Kind::X:
+			return QStringLiteral("X");
+		case LogicValue::Kind::Z:
+		default:
+			return QStringLiteral("Z");
 		}
 	}
 
@@ -47,7 +75,7 @@ namespace CircuitSimulator
 						continue;
 					readNode(frame, part.nodes[k], result);
 					const ElectricalSolution* electrical = frame.electrical.get();
-					if (electrical && std::size_t(component) < electrical->pinCurrents.size() && k < electrical->pinCurrents[std::size_t(component)].size())
+					if (electrical && !result.logic && std::size_t(component) < electrical->pinCurrents.size() && k < electrical->pinCurrents[std::size_t(component)].size())
 						result.current = electrical->pinCurrents[std::size_t(component)][k];
 				}
 			}

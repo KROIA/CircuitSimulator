@@ -15,6 +15,7 @@
 #include "model/Formula.h"
 #include "model/Keys.h"
 #include "model/Quantity.h"
+#include "render/Probe.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Compile.h"
 #include "simulation/Measurements.h"
@@ -381,6 +382,7 @@ namespace CircuitSimulator
 			SignalRef ref;
 			QPointer<QLabel> label;
 			bool potential = false;
+			bool logic = false;		// a logic pin (T-201): its net's value
 		};
 
 		// An analog action's spin box (T-181): set from the frame unless a value sent from it is not applied yet.
@@ -1088,6 +1090,29 @@ namespace CircuitSimulator
 			});
 			form->addRow(tr("Contacts"), contacts);
 			addEditor(contacts);
+		}
+		// Inputs (T-201, D-065 Q4): a gate with input variants shows its input count; a change runs edit.setInputs, which
+		// swaps the instance to the variant with that many inputs (IN1, IN2 and OUT stay where they are).
+		if (const std::vector<InputVariant> variants = inputVariants(project, m_session.context().libraries, *definition); !variants.empty())
+		{
+			if (!header)
+				form->addRow(sectionLabel(tr("Parameters"), parent));
+			header = true;
+			QSpinBox* inputs = new QSpinBox(parent);
+			inputs->setObjectName(QStringLiteral("properties.inputs"));
+			inputs->setRange(variants.front().inputs, variants.back().inputs);
+			inputs->setValue(inputCount(project, *definition));
+			inputs->setKeyboardTracking(false);
+			inputs->setToolTip(tr("Inputs of this gate"));
+			connect(inputs, &QSpinBox::valueChanged, this, [this, id](int count) {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Instance* current = now ? now->instance(id) : nullptr;
+				const Definition* part = current ? m_session.context().project.definition(current->definition) : nullptr;
+				if (part && count != inputCount(m_session.context().project, *part))
+					edit(QStringLiteral("edit.setInputs"), { { "instance", QVariantList{ qulonglong(id) } }, { "inputs", count } });
+			});
+			form->addRow(tr("Inputs"), inputs);
+			addEditor(inputs);
 		}
 		// Setting range (I-040, I-049): a part with setting-range variants (motor protection switch, thermal overload
 		// relay) shows the range of its current setting Ir; a change runs edit.setSettingRange, which swaps the instance to that variant.
@@ -2152,12 +2177,12 @@ namespace CircuitSimulator
 				m_live->timer = addText("timer", tr("Timer"));
 		}
 		m_live->warning = addText("warning", tr("Warning"));
-		const auto addEntry = [&](SignalRef ref, const QString& name, const QString& label, bool potential) {
+		const auto addEntry = [&](SignalRef ref, const QString& name, const QString& label, bool potential, bool logic = false) {
 			QLabel* value = new QLabel(parent);
 			value->setObjectName(name);
 			form->addRow(mnemonicSafe(label), value);	// a signal or pin name (I-026)
 			ref.path = m_live->path;
-			m_live->entries.push_back({ ref, value, potential });
+			m_live->entries.push_back({ ref, value, potential, logic });
 			// T-173: the row's context menu adds the signal to the Scope panel; dragging it carries the notation there.
 			const QString notation = signalToText(project, m_session.context().simulationRoot, ref);
 			ScopePanel::makeSignalSource(value, m_session, notation);
@@ -2179,14 +2204,23 @@ namespace CircuitSimulator
 			ref.kind = SignalRef::Kind::Potential;
 			ref.instance = instance.id();
 			ref.pin = pin.id();
+			if (pin.domain == Keys::kLogic)
+			{
+				// T-201: a logic pin shows its net's value, with the signal type ("OUT (bit)").
+				addEntry(ref, QStringLiteral("properties.live.pin.") + pin.name, tr("%1 (%2)").arg(pin.name, signalTypeOf(pin)), false, true);
+				continue;
+			}
 			const QString terminal = block.terminal(project, { instance.id(), pin.id() });
 			addEntry(ref, QStringLiteral("properties.live.pin.") + pin.name, tr("U %1").arg(terminal.isEmpty() ? pin.name : terminal), true);
 		}
 
 		// T-176: the Power group of a part that can take or deliver power (not a contact, terminal, earth, protective
 		// device or selector, which are ideal connections). Each row is a signal source for the Scope panel (`M1.p`).
+		const std::vector<PinDecl> declared = pinsOf(project, *definition);
+		const bool logicOnly = !declared.empty()
+							   && std::all_of(declared.begin(), declared.end(), [](const PinDecl& pin) { return pin.domain == Keys::kLogic; });	// T-201
 		const bool connection = behaviour == Keys::kContact || behaviour == Keys::kTerminal || behaviour == Keys::kEarth
-								|| behaviour == Keys::kProtection || behaviour == Keys::kSelector;
+								|| behaviour == Keys::kProtection || behaviour == Keys::kSelector || logicOnly;
 		if (!connection && m_live->component >= 0 && !frame->model->components[std::size_t(m_live->component)].pins.empty())
 		{
 			form->addRow(sectionLabel(tr("Power"), parent));
@@ -2233,8 +2267,18 @@ namespace CircuitSimulator
 		{
 			if (!entry.label)
 				continue;
-			const std::optional<SignalValue> value = m_frame->value(entry.ref);
-			const QString text = !value ? QStringLiteral("-") : entry.potential ? valueText(*value) + QStringLiteral(" V") : valueText(*value);
+			QString text;
+			if (entry.logic)
+			{
+				const int net = m_frame->logicNet(entry.ref);
+				text = net >= 0 && std::size_t(net) < m_frame->logicValues.size() ? logicValueText(m_frame->logicValues[std::size_t(net)])
+																				   : QStringLiteral("-");
+			}
+			else
+			{
+				const std::optional<SignalValue> value = m_frame->value(entry.ref);
+				text = !value ? QStringLiteral("-") : entry.potential ? valueText(*value) + QStringLiteral(" V") : valueText(*value);
+			}
 			if (entry.label->text() != text)
 				entry.label->setText(text);
 		}

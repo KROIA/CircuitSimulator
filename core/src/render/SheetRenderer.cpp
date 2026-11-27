@@ -10,6 +10,7 @@
 #include "render/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
+#include "render/Probe.h"
 #include "CrossReferenceLayout.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
@@ -55,6 +56,7 @@ namespace CircuitSimulator
 		constexpr double kWarningInset = 4 * kPixel;		// the warning sign: its centre from the top-right corner of the part
 		constexpr double kWarningSize = 14 * kPixel;		// its side
 		constexpr double kLinkWidth = 1.5 * kPixel;			// dashed link line from a selected coil to its contacts
+		constexpr double kBadgeSize = 0.5;					// the value badge's text height on an int or real net (T-201)
 
 		constexpr double kGlyphDelayScale = 0.5;	// the delay mark on a contact mirror's glyph, of its symbol size (T-190)
 
@@ -212,6 +214,33 @@ namespace CircuitSimulator
 		};
 		constexpr std::size_t kJunctionCacheSize = 8;	// sheets kept; a view draws one, a session has a few open
 
+		// The stroke of a logic net with `value` while simulating (T-201, D-065 Q6): a bit by logicHigh / logicLow, an int
+		// or real net in logicData, X in `warn`, Z dashed in `dead`.
+		Stroke logicStroke(const Theme& theme, const LogicValue& value)
+		{
+			Stroke stroke;
+			stroke.logic = true;
+			switch (value.kind)
+			{
+			case LogicValue::Kind::Bit:
+				stroke.colour = value.integer != 0 ? theme.logicHigh : theme.logicLow;
+				break;
+			case LogicValue::Kind::Int:
+			case LogicValue::Kind::Real:
+				stroke.colour = theme.logicData;
+				break;
+			case LogicValue::Kind::X:
+				stroke.colour = theme.warn;
+				break;
+			case LogicValue::Kind::Z:
+			default:
+				stroke.colour = theme.dead;
+				stroke.dashed = true;
+				break;
+			}
+			return stroke;
+		}
+
 		// Potential colours of the grid points of one sheet in one frame. A point of a bus net (T-080: one node per
 		// member) has several potentials: it is drawn in ink, and only member 0 is kept as its node, so the members do
 		// not overwrite each other; the members show their colours past the fan-out.
@@ -239,6 +268,9 @@ namespace CircuitSimulator
 				if (!m_frame || m_bus.count(keyOf(p)) != 0)
 					return { m_theme.ink };
 				const auto it = m_nodes.find(keyOf(p));
+				if (it != m_nodes.end())
+					if (const LogicValue* value = logicValue(it->second))
+						return logicStroke(m_theme, *value);
 				const ElectricalSolution* electrical = m_frame->electrical.get();
 				if (it == m_nodes.end() || !electrical)
 					return { m_theme.dead };
@@ -250,6 +282,13 @@ namespace CircuitSimulator
 			}
 
 		private:
+			// The value of the logic net of `node` (T-201); nullptr off logic nets.
+			const LogicValue* logicValue(int node) const
+			{
+				const int net = m_frame->model ? m_frame->model->logicNet(node) : -1;
+				return net >= 0 && std::size_t(net) < m_frame->logicValues.size() ? &m_frame->logicValues[std::size_t(net)] : nullptr;
+			}
+
 			void note(const RuntimeModel::Node& at, int node)
 			{
 				if (at.member != 0)
@@ -1351,6 +1390,10 @@ namespace CircuitSimulator
 			for (std::size_t k = 0; k < pins.size(); ++k)
 			{
 				const PinDecl& pin = pins[k];
+				// Logic pins carry no terminal designation on the sheet (D-065 Q5: no pin names on gates; an FBD box draws
+				// its pin names inside, T-201).
+				if (pin.domain == Keys::kLogic)
+					continue;
 				QString name;
 				if (instance.device() != 0)
 				{
@@ -1628,7 +1671,8 @@ namespace CircuitSimulator
 
 	double SheetRenderer::wireWidth(Id wire) const
 	{
-		return busNets(m_project, m_block)->isBusWire(wire) ? m_theme.busWidth : kLineWidth;
+		const std::shared_ptr<const BusNets> nets = busNets(m_project, m_block);
+		return nets->isBusWire(wire) ? m_theme.busWidth : nets->isLogicWire(wire) ? kLogicWireScale * kLineWidth : kLineWidth;
 	}
 
 	QString defaultLanguage()
@@ -1826,8 +1870,9 @@ namespace CircuitSimulator
 			const bool bus = buses->isBusWire(wire.id());
 			if (bus)
 				busWiresInView.push_back(&wire);
+			const bool logic = !bus && buses->isLogicWire(wire.id());
 			stroked(painter, potentials.at(wire.points.front()), m_theme, [&painter, &line]() { painter.drawPolyline(line); },
-					bus ? m_theme.busWidth : kLineWidth);
+					bus ? m_theme.busWidth : logic ? kLogicWireScale * kLineWidth : kLineWidth);
 			if (selected(wire.id()))
 			{
 				painter.setPen(QPen(m_theme.sel, bus ? m_theme.busWidth + kSelectedWire - kLineWidth : kSelectedWire, Qt::SolidLine, Qt::RoundCap,
@@ -2005,7 +2050,7 @@ namespace CircuitSimulator
 						const PinDecl& pin = pins[k];
 						const QPointF start(instance.pinPosition(pin));
 						const QPointF end = Geometry::toSheet(instance, leadEnd(*symbol, QPointF(pin.position)));
-						if (carries((*currents)[k]) && end != start)
+						if (carries((*currents)[k]) && end != start && pin.domain != Keys::kLogic)	// no flow on logic (T-201)
 							flow.push_back({ start, end, (*currents)[k] });
 					}
 				continue;
@@ -2020,7 +2065,7 @@ namespace CircuitSimulator
 					continue;
 				stroked(painter, potentials.at(position), m_theme,
 						[&painter, &position, &end]() { painter.drawLine(QPointF(position), end); });
-				if (currents && k < currents->size() && carries((*currents)[k]))
+				if (currents && k < currents->size() && carries((*currents)[k]) && pins[k].domain != Keys::kLogic)
 					flow.push_back({ QPointF(position), end, (*currents)[k] });
 			}
 
@@ -2179,7 +2224,8 @@ namespace CircuitSimulator
 			if (flowing)
 			{
 				for (std::size_t i = 0; i < model->segments.size() && i < electrical->currents.size(); ++i)
-					if (carries(electrical->currents[i]) && onSheet(model->segments[i]) && busWires.count(model->segments[i].wire) == 0)
+					if (carries(electrical->currents[i]) && onSheet(model->segments[i]) && busWires.count(model->segments[i].wire) == 0
+						&& !buses->isLogicWire(model->segments[i].wire))
 						flow.push_back({ QPointF(model->segments[i].from), QPointF(model->segments[i].to), electrical->currents[i] });
 				std::vector<QPointF> flowDots;
 				for (const FlowPiece& piece : flow)
@@ -2211,6 +2257,54 @@ namespace CircuitSimulator
 				}
 			}
 		}
+		// Value badges (T-201, D-065 Q6): an int or real logic net shows its value at each driving output on this sheet, in
+		// a small box in `logicData` (X in `warn`); none below the text zoom.
+		if (model && m_textsVisible && !model->logicNets.empty())
+		{
+			CS_RENDER_PROFILING_BLOCK("logic badges", CS_COLOR_STAGE_3);
+			QFont badgeFont(Theme::fontFamily());
+			badgeFont.setPixelSize(int(std::lround(kBadgeSize / kPixel)));
+			const QFontMetricsF metrics(badgeFont);
+			for (std::size_t n = 0; n < model->logicNets.size() && n < m_frame->logicValues.size(); ++n)
+			{
+				const RuntimeModel::LogicNet& net = model->logicNets[n];
+				if (net.type != Keys::kInt && net.type != Keys::kReal)
+					continue;
+				const LogicValue& value = m_frame->logicValues[n];
+				for (const RuntimeModel::LogicPin& output : net.outputs)
+				{
+					const RuntimeModel::Component& component = model->components[std::size_t(output.component)];
+					if (component.path.size() != m_blockPath.size() + 1 || !std::equal(m_blockPath.begin(), m_blockPath.end(), component.path.begin()))
+						continue;
+					const Sheet* holder = m_block.sheetOf(component.path.back());
+					const Instance* instance = holder && holder->id() == m_sheet ? m_block.instance(component.path.back()) : nullptr;
+					const Definition* part = instance ? m_project.definition(instance->definition) : nullptr;
+					if (!part || std::size_t(output.pin) >= component.pins.size())
+						continue;
+					const Id pinId = component.pins[std::size_t(output.pin)];
+					for (const PinDecl& pin : pinsOf(m_project, *part))
+					{
+						if (pin.id() != pinId)
+							continue;
+						const QString text = logicValueText(value, 4);
+						const double width = metrics.horizontalAdvance(text) * kPixel + 0.3;
+						const double height = kBadgeSize + 0.16;
+						const QPointF at = QPointF(instance->pinPosition(pin)) + QPointF(0.2, -0.15);
+						const QRectF box(at.x(), at.y() - height, width, height);
+						if (!margin.intersects(box))
+							break;
+						const QColor colour = value.isX() || value.isZ() ? m_theme.warn : m_theme.logicData;
+						painter.setPen(linePen(colour, kPixel));
+						painter.setBrush(m_theme.bg);
+						painter.drawRoundedRect(box, 0.12, 0.12);
+						painter.setBrush(Qt::NoBrush);
+						drawUprightText(painter, fonts, base, box.center(), text, TextAnchor::Center, kBadgeSize, QFont::DemiBold, colour);
+						break;
+					}
+				}
+			}
+		}
+
 		// The web app's warning sign as a filled triangle with a "!" in the paper colour (a glyph may fall back to a colour
 		// emoji): at the top-right corner of a warned part, and in the middle of a net with a bus or domain mismatch
 		// (busNets(); T-081), edit mode too.

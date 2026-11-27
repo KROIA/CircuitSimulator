@@ -1904,6 +1904,14 @@
         <source>wire #%1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 is not available with %2 inputs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Input %1:%2 is wired; remove its wires before removing the input.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::NewPartDialog</name>
@@ -2016,6 +2024,10 @@
     </message>
     <message>
         <source>All Signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic (%1): %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3164,6 +3176,18 @@
     </message>
     <message>
         <source>The formula %1 is not valid: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs of this gate</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -6442,6 +6466,14 @@
         <source>Export Phasors</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
@@ -6471,6 +6503,30 @@
     </message>
     <message>
         <source>DC 0 V (M)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>0</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>int/real</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Z</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

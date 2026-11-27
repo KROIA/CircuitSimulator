@@ -43,6 +43,11 @@ namespace CircuitSimulator
 		QColor flow;	// current-flow dots
 		QColor panel;	// overlay panels on the sheet (legend)
 		QColor border;	// their outline
+		// Logic nets while simulating (T-201, D-065 Q6): a bit at 1, a bit at 0, an int or real net. X is drawn in
+		// `warn`, Z dashed in `dead`. Each at least 3:1 against `bg` (TST_logicVisuals::themeContrast).
+		QColor logicHigh;
+		QColor logicLow;
+		QColor logicData;
 		double busWidth = 0.3;	// line width of a bus wire and a fan-out's bus bar, grid units (T-081)
 		bool showGrid = true;
 

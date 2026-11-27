@@ -4,7 +4,8 @@
 // wire list instead of simulating, T-105). `--bench` measures compile, solve and step
 // times instead (T-021; `--generate-nested` a block hierarchy against the flat ladder, T-089; `--generate-logic` gate
 // chains with a clock, T-197), `--bench-render` frame
-// times of the sheet renderer (T-030; `--instance` the view of a block instance, T-089), `--bench-edit` the cost of
+// times of the sheet renderer (T-030; `--instance` the view of a block instance, T-089; `--generate-logic` the gate
+// chains animating, T-201), `--bench-edit` the cost of
 // busNets() and block.fromSelection (T-089); `--profile` writes an easy_profiler capture of any run (profile build only).
 // `--doc` generates the ladder as an M4 document (T-122: A3 sheets with frame, title block, labels, cross-references
 // and graphics) for --bench, --bench-render and `--bench-doc`, which times crossReferences, query.bom and PDF export.
@@ -62,11 +63,12 @@ namespace
 		"       CircuitSimCli [--project <file>] --script <file.js> [--allow-files] [--timeout <s>]\n"
 		"       CircuitSimCli [--project <file>] --test (<file.test.js> | <embedded test name> | all) [--timeout <s>]\n"
 		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout> | --generate-logic <chains>) [--steps <n>] [--profile <out.prof>]\n"
-		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
+		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc] | --generate-logic <chains>) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-doc (--project <file> | --generate <rungs>) [--repeat <n>] [--profile <out.prof>]\n"
 		"       (--bench --generate <rungs> --doc: the ladder as a documented project)\n"
-		"       (--bench --generate-logic <chains>: that many chains of 10 logic gates fed by one clock, idle and toggling)\n"
+		"       (--bench --generate-logic <chains>: that many chains of 10 logic gates fed by one clock, idle and toggling;\n"
+		"        --bench-render --generate-logic <chains>: the sheet of them with the clock toggling every 2 ms, T-201)\n"
 		"       CircuitSimCli --version | --help\n"
 		"  --trace <file.csv>: the recorded values of the --signals over the whole run, a row at every change (time column,\n"
 		"  one column per signal, decimal point); potentials (Q1.13) and pin currents (Q1.13.i) are recorded on request.\n"
@@ -737,7 +739,7 @@ int main(int argc, char* argv[])
 	const bool benchRun = arguments.hasArgument("bench");
 	const bool editRun = arguments.hasArgument("bench-edit");
 	const int logicChains = value(arguments, "generate-logic").toInt();	// T-197
-	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0 || logicChains > 0)) || ((renderRun || editRun || docRun) && rungs > 0);
+	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0 || logicChains > 0)) || ((renderRun || editRun || docRun) && rungs > 0) || (renderRun && logicChains > 0);
 	if (options.project.isEmpty() && !generatedRun && options.script.isEmpty() && options.test.isEmpty())
 	{
 		std::cerr << kUsage;
@@ -778,7 +780,13 @@ int main(int argc, char* argv[])
 		}
 		else
 		{
-			if (rungs > 0 && (docRun || arguments.hasArgument("doc")))
+			if (renderRun && logicChains > 0)	// T-201: the logic visuals animating
+			{
+				CircuitSimulator::Bench::generateLogic(logicChains, 0.002, project, &generated);
+				loaded = true;
+				name = QStringLiteral("logic %1 gates").arg(generated.rungs);
+			}
+			else if (rungs > 0 && (docRun || arguments.hasArgument("doc")))
 			{
 				loaded = CircuitSimulator::Bench::generateDocLadder(rungs, project, error, &generated);
 				name = QStringLiteral("documented ladder %1").arg(rungs);

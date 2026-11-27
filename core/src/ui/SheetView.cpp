@@ -1556,7 +1556,7 @@ namespace CircuitSimulator
 		if (legendVisible())
 		{
 			painter.resetTransform();
-			drawLegend(painter, QRectF(rect()), theme);
+			drawLegend(painter, QRectF(rect()), theme, m_frame->model && !m_frame->model->logicNets.empty());	// Logic row: T-201
 		}
 	}
 

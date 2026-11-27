@@ -81,6 +81,8 @@ namespace CircuitSimulator
 			{ "edit.noContactVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 contacts.") },
 			{ "edit.noSettingRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with a setting range up to %2 A.") },	// I-040
 			{ "edit.contactWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Contact %1:%2 is wired; remove its wires before removing the contact.") },
+			{ "edit.noInputVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 inputs.") },
+			{ "edit.inputWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Input %1:%2 is wired; remove its wires before removing the input.") },
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },
 			{ "edit.badParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This value does not fit the parameter %1.") },

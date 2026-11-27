@@ -111,6 +111,8 @@ namespace CircuitSimulator
 	//   properties.note                  info note of the last successful edit (edit.unusualTag); hidden otherwise
 	//   properties.tag                   QLineEdit, device tag
 	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
+	//   properties.inputs                QSpinBox, the input count of a logic gate with input variants (T-201); runs
+	//                                    edit.setInputs
 	//   properties.settingRange          QComboBox, the setting range of a part with setting-range variants (motor
 	//                                    protection switch, I-040), item data = maximum in A; runs edit.setSettingRange
 	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit
@@ -147,7 +149,8 @@ namespace CircuitSimulator
 	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
 	//   properties.analog.<action>       QDoubleSpinBox, the value of an analog action (simulation only, T-181)
 	//   properties.analogStart.<action>  QDoubleSpinBox, the start value of an analog action (edit.setAnalogValue; T-193)
-	//   properties.live.pin.<pin name>   QLabel, live potential of a pin (simulation only)
+	//   properties.live.pin.<pin name>   QLabel, live potential of a pin; of a logic pin its value ("1", "0", a number,
+	//                                    "X", "Z"; T-201) (simulation only)
 	//   properties.sheet.name            QLineEdit, name of the current sheet (read-only on a sheet of an unknown kind)
 	//   properties.sheet.format          QComboBox, item data the format (none, A0-portrait .. A4-landscape)
 	//   properties.sheet.frame           QLabel, the frame and title block the format draws, or "None"

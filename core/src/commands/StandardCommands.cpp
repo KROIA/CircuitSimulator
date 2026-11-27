@@ -712,6 +712,23 @@ namespace CircuitSimulator
 							 });
 						 }));
 
+			// Gate inputs (T-201, D-065 Q4): the instances place the member of their gate family with that many inputs.
+			registry.add({ QStringLiteral("edit.setInputs"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.")),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation K1, #17); default: the selection") },
+							 { QStringLiteral("inputs"), Type::Number, true, QStringLiteral("2 to the largest variant, e.g. 3") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Inputs")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setInputs"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 const double requested = args.value(QStringLiteral("inputs")).toDouble();
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setInputs"), QStringLiteral("instance") });
+							 if (requested < 1 || requested != std::floor(requested))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setInputs"), QStringLiteral("inputs") });
+							 return commitEdit(context, QStringLiteral("edit.setInputs"), [&](Transaction& t) {
+								 return done(setInputCount(t, context.block, *ids, int(requested), context.libraries));
+							 });
+						 }));
+
 			// Setting range (I-040, I-049): the instances place the member of their setting-range family (motor
 			// protection switch, thermal overload relay) whose current setting Ir ends at `maximum`.
 			registry.add({ QStringLiteral("edit.setSettingRange"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the setting range of motor protection switches and overload relays in one step; a current setting outside the new range is limited to it.")),

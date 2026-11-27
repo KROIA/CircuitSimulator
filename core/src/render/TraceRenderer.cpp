@@ -155,6 +155,97 @@ namespace CircuitSimulator
 			double m_high = 0.0;
 		};
 
+		// A logic lane (T-201, D-065 Q6) from `start` (in effect at `left`) through the points before `stop`: the step line
+		// in `colour` (a bit high at `top` while 1, low at `bottom` while 0; an int or real `number` scaled to `scale`), a
+		// bit's high time filled; X as a hatched full-height bar in `warn` (the line breaks there), Z at mid-level.
+		void paintLogicLane(QPainter& painter, const Theme& theme, const QColor& colour, const TraceRenderer::Layout& box, const TracePoint* start,
+							const TracePoint* point, const TracePoint* stop, double left, double right, double top, double bottom, bool number,
+							const std::pair<double, double>& scale, bool dense)
+		{
+			const double middle = (top + bottom) / 2;
+			const auto unknown = [](const LiteralValue& value) {
+				const QString* text = std::get_if<QString>(&value);
+				return text && *text == QLatin1String("X");
+			};
+			const auto high = [number](const LiteralValue& value) { return !number && !std::holds_alternative<QString>(value) && numberOf(value) != 0.0; };
+			const auto yOf = [&](const LiteralValue& value) {
+				if (std::holds_alternative<QString>(value))
+					return middle;	// Z
+				if (!number)
+					return numberOf(value) != 0.0 ? top : bottom;
+				return bottom - (numberOf(value) - scale.first) / (scale.second - scale.first) * (bottom - top);
+			};
+			QColor fill = colour;
+			fill.setAlpha(48);
+			std::vector<std::pair<double, double>> hatches;	// x from, to
+			std::vector<std::vector<QPointF>> runs;
+			std::optional<StepLine> line;
+			double unknownFrom = -1.0;
+			double highFrom = high(start->value) ? left : -1.0;
+			if (unknown(start->value))
+				unknownFrom = left;
+			else
+				line.emplace(left, yOf(start->value));
+			for (; point != stop; ++point)
+			{
+				const double x = box.xOf(point->time);
+				const LiteralValue& value = point->value;
+				if (highFrom >= 0 && !high(value))
+				{
+					painter.fillRect(QRectF(QPointF(highFrom, top), QPointF(x, bottom)), fill);
+					highFrom = -1.0;
+				}
+				else if (highFrom < 0 && high(value))
+					highFrom = x;
+				if (unknown(value))
+				{
+					if (line)
+					{
+						runs.push_back(line->finish(x));
+						line.reset();
+						unknownFrom = x;
+					}
+					continue;
+				}
+				if (!line)
+				{
+					hatches.emplace_back(unknownFrom, x);
+					line.emplace(x, yOf(value));
+					continue;
+				}
+				line->change(x, yOf(value), dense);
+			}
+			if (highFrom >= 0)
+				painter.fillRect(QRectF(QPointF(highFrom, top), QPointF(right, bottom)), fill);
+			if (line)
+				runs.push_back(line->finish(right));
+			else
+				hatches.emplace_back(unknownFrom, right);
+
+			QColor shade = theme.warn;
+			shade.setAlpha(40);
+			const double height = bottom - top;
+			for (const auto& [from, to] : hatches)
+			{
+				if (to <= from)
+					continue;
+				const QRectF bar(QPointF(from, top), QPointF(to, bottom));
+				painter.fillRect(bar, shade);
+				painter.save();
+				painter.setClipRect(bar, Qt::IntersectClip);
+				painter.setPen(QPen(theme.warn, 1));
+				for (double x = from - height; x < to; x += 6)
+					painter.drawLine(QPointF(x, bottom), QPointF(x + height, top));
+				painter.restore();
+				painter.setPen(QPen(theme.warn, 1.5));
+				painter.drawLine(bar.topLeft(), bar.topRight());
+				painter.drawLine(bar.bottomLeft(), bar.bottomRight());
+			}
+			painter.setPen(QPen(colour, 1.5));
+			for (const std::vector<QPointF>& run : runs)
+				painter.drawPolyline(run.data(), int(run.size()));
+		}
+
 		QString csvCell(const QString& text)
 		{
 			if (!text.contains(QLatin1Char(',')) && !text.contains(QLatin1Char('"')) && !text.contains(QLatin1Char('\r')) && !text.contains(QLatin1Char('\n')))
@@ -202,7 +293,13 @@ namespace CircuitSimulator
 		, m_theme(Theme::get(theme))
 	{
 		for (const TimingLane& lane : m_lanes)
-			m_kinds.push_back(kindOf(lane.trace));
+		{
+			// A logic lane (T-201) by its net's type, not by its last point (which may be X or Z).
+			if (lane.logic.isEmpty() || lane.trace.empty())
+				m_kinds.push_back(kindOf(lane.trace));
+			else
+				m_kinds.push_back(lane.logic == QLatin1String("bit") ? LaneKind::Logic : LaneKind::Number);
+		}
 	}
 
 	TraceRenderer::LaneKind TraceRenderer::kindOf(const Trace& trace)
@@ -311,6 +408,8 @@ namespace CircuitSimulator
 			const TracePoint* first = pointAt(trace, box.from);
 			for (const TracePoint* point = first ? first : trace.begin(); point != trace.end() && point->time <= end + kTimeEpsilon; ++point)
 			{
+				if (std::holds_alternative<QString>(point->value))
+					continue;	// X or Z on a logic lane (T-201)
 				const double value = numberOf(point->value);
 				low = std::min(low, value);
 				high = std::max(high, value);
@@ -343,6 +442,15 @@ namespace CircuitSimulator
 			const double left = std::max(box.plot.left(), box.xOf(start->time));
 			const std::size_t inside = std::size_t(trace.after(end) - point);
 			const bool dense = double(inside) > box.plot.width();
+
+			if (!m_lanes[k].logic.isEmpty())
+			{
+				const bool number = m_kinds[k] == LaneKind::Number;
+				const double top = row.top() + (number ? kNumberInset + metrics.height() : kBarInset);
+				const double bottom = row.bottom() - (number ? kNumberInset : kBarInset);
+				paintLogicLane(painter, m_theme, colour, box, start, point, trace.after(end), left, right, top, bottom, number, scales[k], dense);
+				continue;
+			}
 
 			if (m_kinds[k] == LaneKind::Choice)
 			{
@@ -477,6 +585,14 @@ namespace CircuitSimulator
 		const TracePoint* point = pointAt(m_lanes[lane].trace, time);
 		if (!point)
 			return QStringLiteral("-");
+		if (!m_lanes[lane].logic.isEmpty())	// T-201: 1, 0, the number, X, Z
+		{
+			if (const QString* text = std::get_if<QString>(&point->value))
+				return *text;
+			if (m_kinds[lane] == LaneKind::Number)
+				return numberText(numberOf(point->value), QString());
+			return numberOf(point->value) != 0.0 ? QStringLiteral("1") : QStringLiteral("0");
+		}
 		switch (m_kinds[lane])
 		{
 		case LaneKind::Number:
@@ -484,6 +600,7 @@ namespace CircuitSimulator
 		case LaneKind::Choice:
 			return choiceOf(point->value).isEmpty() ? QStringLiteral("-") : choiceOf(point->value);
 		case LaneKind::Bool:
+		case LaneKind::Logic:
 		case LaneKind::Empty:
 			break;
 		}
@@ -577,6 +694,12 @@ namespace CircuitSimulator
 															 : QString();
 		if (const Trace* trace = frame.trace(ref))
 			lane.trace = *trace;
+		// A logic pin (T-201): its net's type, no unit.
+		if (const int net = frame.logicNet(ref); net >= 0 && frame.model && std::size_t(net) < frame.model->logicNets.size())
+		{
+			lane.unit.clear();
+			lane.logic = frame.model->logicNets[std::size_t(net)].type;
+		}
 		return lane;
 	}
 

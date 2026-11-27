@@ -23,6 +23,7 @@ namespace CircuitSimulator
 			const BusType* bus = nullptr;
 			QPointF position;
 			Id sheet = 0;
+			QString signalType;	// a logic pin's (signalTypeOf()); empty on other domains
 		};
 
 		BusNets compute(const Project& project, const Definition& block)
@@ -58,7 +59,8 @@ namespace CircuitSimulator
 					const auto decl = std::find_if(known->second.begin(), known->second.end(), [&ref](const PinDecl& pin) { return pin.id() == ref.pin; });
 					if (decl == known->second.end())
 						continue;
-					NetPin pin{ domainOf(decl->domain), decl->busType, nullptr, QPointF(instance.pinPosition(*decl)), placed->second.first };
+					NetPin pin{ domainOf(decl->domain), decl->busType, nullptr, QPointF(instance.pinPosition(*decl)), placed->second.first,
+								signalTypeOf(*decl) };
 					if (part->kind() == Definition::Kind::Part && part->behaviour == Keys::kPort)
 					{
 						if (!ports)
@@ -68,6 +70,7 @@ namespace CircuitSimulator
 							{
 								pin.domain = domainOf(port.domain);
 								pin.busText = port.busType;
+								pin.signalType = signalTypeOf(port);
 							}
 					}
 					if (!pin.busText.isEmpty())
@@ -110,6 +113,9 @@ namespace CircuitSimulator
 				const QString& domain = pins.front().domain;
 				if (std::any_of(pins.begin(), pins.end(), [&domain](const NetPin& pin) { return pin.domain != domain; }))
 					marker(QStringLiteral("compile.mixedDomains"));
+				else if (domain == Keys::kLogic)
+					for (const Id id : net.wires)
+						result.logicWires.emplace(id, pins.front().signalType);
 			}
 			return result;
 		}

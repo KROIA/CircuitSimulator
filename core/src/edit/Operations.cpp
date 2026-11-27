@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 
 namespace CircuitSimulator
@@ -1304,100 +1305,180 @@ namespace CircuitSimulator
 		return result;
 	}
 
+	namespace
+	{
+		// A family member an instance changes to (T-162 contacts, T-201 gate inputs).
+		struct FamilyMember
+		{
+			const Definition* definition = nullptr;
+			const Project* source = nullptr;
+		};
+
+		// Swaps each instance to the member of its family `choose` gives (nullopt: refused by `choose`): from the project,
+		// else embedded from the library that offers it. The instance keeps its id, place, device, values, bindings and
+		// texts; the pins it shares with the new member by id keep their wires; terminal overrides of pins that go are
+		// dropped; a wire that a new pin lands inside is split there. A pin that would go but is connected refuses it
+		// with `wiredCode` (device tag or part name, terminal). Every instance is checked first, so a refusal changes
+		// nothing.
+		template <typename Choose>
+		bool swapToFamilyMember(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, Choose choose, const QString& wiredCode)
+		{
+			if (instances.empty())
+			{
+				transaction.refuse(QStringLiteral("edit.noElements"));
+				return false;
+			}
+			const Project& project = transaction.project();
+			const Definition* shown = project.definition(block);
+			if (!shown)
+			{
+				refuseUnknownDefinition(transaction, block);
+				return false;
+			}
+			struct Swap
+			{
+				Id instance;
+				FamilyMember to;
+				std::set<Id> keptPins;
+			};
+			std::vector<Swap> swaps;
+			const std::vector<Net> nets = shown->nets(project);
+			for (Id id : instances)
+			{
+				const Instance* instance = shown->instance(id);
+				if (!instance)
+				{
+					refuseUnknownElement(transaction, id);
+					return false;
+				}
+				const Definition* part = project.definition(instance->definition);
+				if (!part)
+				{
+					refuseUnknownDefinition(transaction, instance->definition);
+					return false;
+				}
+				const std::optional<FamilyMember> found = choose(*part);
+				if (!found)
+					return false;
+				if (found->definition->id() == part->id())
+					continue;
+				std::set<Id> kept;
+				for (const PinDecl& pin : pinsOf(*found->source, *found->definition))
+					kept.insert(pin.id());
+				for (const PinDecl& pin : pinsOf(project, *part))
+				{
+					if (kept.count(pin.id()))
+						continue;
+					const PinRef ref{ id, pin.id() };
+					const auto net = std::find_if(nets.begin(), nets.end(), [&ref](const Net& n) { return std::find(n.pins.begin(), n.pins.end(), ref) != n.pins.end(); });
+					if (net != nets.end() && (net->pins.size() > 1 || !net->wires.empty() || !net->labels.empty()))
+					{
+						const Device* device = shown->device(instance->device());
+						const QString terminal = shown->terminal(project, ref);
+						transaction.refuse(wiredCode, { device ? device->tag : localized(part->name, QStringLiteral("en")), terminal.isEmpty() ? pin.name : terminal });
+						return false;
+					}
+				}
+				swaps.push_back({ id, *found, kept });
+			}
+			for (const Swap& swap : swaps)
+				if (swap.to.source != &project && !embedDefinition(transaction, *swap.to.source, swap.to.definition->id()))
+					return false;
+			Definition* target = edited(transaction, block);
+			if (!target)
+				return false;
+			for (const Swap& swap : swaps)
+			{
+				Instance* instance = target->instance(swap.instance);
+				const std::vector<QPoint> before = pinPoints(project, *instance);
+				instance->definition = swap.to.definition->id();
+				std::map<Id, QString> overrides = instance->terminalOverrides();
+				for (auto it = overrides.begin(); it != overrides.end();)
+					it = swap.keptPins.count(it->first) ? std::next(it) : overrides.erase(it);
+				instance->restoreTerminalOverrides(overrides);
+				std::vector<QPoint> added;
+				for (const QPoint& point : pinPoints(project, *instance))
+					if (std::find(before.begin(), before.end(), point) == before.end())
+						added.push_back(point);
+				const Sheet* sheet = target->sheetOf(swap.instance);
+				if (sheet && !added.empty())
+				{
+					const Id sheetId = sheet->id();
+					splitAtPins(*target, sheetId, added, {});
+					normalizeWires(project, *target, sheetId);
+				}
+			}
+			return true;
+		}
+	}
+
 	bool setContactCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count, const std::vector<Project>& libraries)
 	{
-		if (instances.empty())
-		{
-			transaction.refuse(QStringLiteral("edit.noElements"));
-			return false;
-		}
 		const Project& project = transaction.project();
-		const Definition* shown = project.definition(block);
-		if (!shown)
-		{
-			refuseUnknownDefinition(transaction, block);
-			return false;
-		}
-		// Check every instance first, so a refusal changes nothing.
-		struct Swap
-		{
-			Id instance;
-			ContactVariant to;
-			std::set<Id> keptPins;
-		};
-		std::vector<Swap> swaps;
-		const std::vector<Net> nets = shown->nets(project);
-		for (Id id : instances)
-		{
-			const Instance* instance = shown->instance(id);
-			if (!instance)
-			{
-				refuseUnknownElement(transaction, id);
-				return false;
-			}
-			const Definition* part = project.definition(instance->definition);
-			if (!part)
-			{
-				refuseUnknownDefinition(transaction, instance->definition);
-				return false;
-			}
-			const std::vector<ContactVariant> family = contactVariants(project, libraries, *part);
+		const auto choose = [&](const Definition& part) -> std::optional<FamilyMember> {
+			const std::vector<ContactVariant> family = contactVariants(project, libraries, part);
 			const auto found = std::find_if(family.begin(), family.end(), [count](const ContactVariant& member) { return member.contacts == count; });
 			if (found == family.end())
 			{
-				transaction.refuse(QStringLiteral("edit.noContactVariant"), { localized(part->name, QStringLiteral("en")), QString::number(count) });
-				return false;
+				transaction.refuse(QStringLiteral("edit.noContactVariant"), { localized(part.name, QStringLiteral("en")), QString::number(count) });
+				return std::nullopt;
 			}
-			if (found->definition->id() == part->id())
-				continue;
-			std::set<Id> kept;
-			for (const PinDecl& pin : pinsOf(*found->source, *found->definition))
-				kept.insert(pin.id());
-			for (const PinDecl& pin : pinsOf(project, *part))
+			return FamilyMember{ found->definition, found->source };
+		};
+		return swapToFamilyMember(transaction, block, instances, choose, QStringLiteral("edit.contactWired"));
+	}
+
+	int inputCount(const Project& project, const Definition& part)
+	{
+		int count = 0;
+		for (const PinDecl& pin : pinsOf(project, part))
+			if (pin.domain == Keys::kLogic)
+				++count;
+		return std::max(0, count - 1);	// a gate has one output
+	}
+
+	std::vector<InputVariant> inputVariants(const Project& project, const std::vector<Project>& libraries, const Definition& part)
+	{
+		if (part.kind() != Definition::Kind::Part || part.behaviour != Keys::kGate)
+			return {};
+		const QUuid family = part.variantOf.isNull() ? part.id() : part.variantOf;
+		std::map<int, InputVariant> byCount;
+		const auto collect = [&byCount, &family](const Project& source) {
+			for (const auto& entry : source.definitions())
 			{
-				if (kept.count(pin.id()))
-					continue;
-				const PinRef ref{ id, pin.id() };
-				const auto net = std::find_if(nets.begin(), nets.end(), [&ref](const Net& n) { return std::find(n.pins.begin(), n.pins.end(), ref) != n.pins.end(); });
-				if (net != nets.end() && (net->pins.size() > 1 || !net->wires.empty() || !net->labels.empty()))
+				const Definition& member = entry.second;
+				if (member.kind() == Definition::Kind::Part && member.behaviour == Keys::kGate && (member.id() == family || member.variantOf == family))
 				{
-					const Device* device = shown->device(instance->device());
-					const QString terminal = shown->terminal(project, ref);
-					transaction.refuse(QStringLiteral("edit.contactWired"), { device ? device->tag : localized(part->name, QStringLiteral("en")),
-																			   terminal.isEmpty() ? pin.name : terminal });
-					return false;
+					const int count = inputCount(source, member);
+					byCount.emplace(count, InputVariant{ count, &member, &source });
 				}
 			}
-			swaps.push_back({ id, *found, kept });
-		}
-		for (const Swap& swap : swaps)
-			if (swap.to.source != &project && !embedDefinition(transaction, *swap.to.source, swap.to.definition->id()))
-				return false;
-		Definition* target = edited(transaction, block);
-		if (!target)
-			return false;
-		for (const Swap& swap : swaps)
-		{
-			Instance* instance = target->instance(swap.instance);
-			const std::vector<QPoint> before = pinPoints(project, *instance);
-			instance->definition = swap.to.definition->id();
-			std::map<Id, QString> overrides = instance->terminalOverrides();
-			for (auto it = overrides.begin(); it != overrides.end();)
-				it = swap.keptPins.count(it->first) ? std::next(it) : overrides.erase(it);
-			instance->restoreTerminalOverrides(overrides);
-			std::vector<QPoint> added;
-			for (const QPoint& point : pinPoints(project, *instance))
-				if (std::find(before.begin(), before.end(), point) == before.end())
-					added.push_back(point);
-			const Sheet* sheet = target->sheetOf(swap.instance);
-			if (sheet && !added.empty())
+		};
+		collect(project);
+		for (const Project& library : libraries)
+			collect(library);
+		std::vector<InputVariant> result;
+		if (byCount.size() < 2)
+			return result;
+		for (const auto& entry : byCount)
+			result.push_back(entry.second);
+		return result;
+	}
+
+	bool setInputCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count, const std::vector<Project>& libraries)
+	{
+		const Project& project = transaction.project();
+		const auto choose = [&](const Definition& part) -> std::optional<FamilyMember> {
+			const std::vector<InputVariant> family = inputVariants(project, libraries, part);
+			const auto found = std::find_if(family.begin(), family.end(), [count](const InputVariant& member) { return member.inputs == count; });
+			if (found == family.end())
 			{
-				const Id sheetId = sheet->id();
-				splitAtPins(*target, sheetId, added, {});
-				normalizeWires(project, *target, sheetId);
+				transaction.refuse(QStringLiteral("edit.noInputVariant"), { localized(part.name, QStringLiteral("en")), QString::number(count) });
+				return std::nullopt;
 			}
-		}
-		return true;
+			return FamilyMember{ found->definition, found->source };
+		};
+		return swapToFamilyMember(transaction, block, instances, choose, QStringLiteral("edit.inputWired"));
 	}
 
 	std::vector<SettingRangeVariant> settingRangeVariants(const Project& project, const std::vector<Project>& libraries, const Definition& part)

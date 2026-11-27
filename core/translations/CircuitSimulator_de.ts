@@ -1904,6 +1904,14 @@
         <source>wire #%1</source>
         <translation>Leitung #%1</translation>
     </message>
+    <message>
+        <source>%1 is not available with %2 inputs.</source>
+        <translation>%1 gibt es nicht mit %2 Eingängen.</translation>
+    </message>
+    <message>
+        <source>Input %1:%2 is wired; remove its wires before removing the input.</source>
+        <translation>Eingang %1:%2 ist verdrahtet; vor dem Entfernen des Eingangs seine Leitungen löschen.</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::NewPartDialog</name>
@@ -2017,6 +2025,10 @@
     <message>
         <source>All Signals</source>
         <translation>Alle Signale</translation>
+    </message>
+    <message>
+        <source>Logic (%1): %2</source>
+        <translation>Logik (%1): %2</translation>
     </message>
 </context>
 <context>
@@ -3165,6 +3177,18 @@
     <message>
         <source>The formula %1 is not valid: %2</source>
         <translation>Die Formel %1 ist ungültig: %2</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Eingänge</translation>
+    </message>
+    <message>
+        <source>Inputs of this gate</source>
+        <translation>Eingänge dieses Gatters</translation>
     </message>
 </context>
 <context>
@@ -6442,6 +6466,14 @@
         <source>Export Phasors</source>
         <translation>Zeiger exportieren</translation>
     </message>
+    <message>
+        <source>Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.</source>
+        <translation>Setzt die Anzahl Eingänge von Logikgattern in einem Schritt; ein verdrahteter Eingang, der wegfallen würde, verhindert es.</translation>
+    </message>
+    <message>
+        <source>Set Inputs</source>
+        <translation>Eingänge setzen</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
@@ -6472,6 +6504,30 @@
     <message>
         <source>DC 0 V (M)</source>
         <translation>DC 0 V (M)</translation>
+    </message>
+    <message>
+        <source>Logic:</source>
+        <translation>Logik:</translation>
+    </message>
+    <message>
+        <source>1</source>
+        <translation>1</translation>
+    </message>
+    <message>
+        <source>0</source>
+        <translation>0</translation>
+    </message>
+    <message>
+        <source>int/real</source>
+        <translation>int/real</translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <source>Z</source>
+        <translation>Z</translation>
     </message>
 </context>
 <context>

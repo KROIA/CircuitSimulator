@@ -33,6 +33,10 @@ namespace CircuitSimulator
 		QString member;	// Wire on a bus net: the name of the bus member read (the first); empty on a single conductor
 		std::vector<std::pair<QString, SignalValue>> values;	// Part: behaviour signals and action values, by name
 		std::optional<PartPower> power;	// Part with pins (T-176): the power it takes (consumer sign); none without a solution
+		// Pin and Wire on a logic net (T-201): the net's value and type (Keys::kBit, kInt, kReal); then no potential and
+		// no current.
+		std::optional<LogicValue> logic;
+		QString logicType;
 	};
 
 	// Probes `point` (grid units) on `sheet` of `block`, the block whose instances sit at `blockPath` in the frame's
@@ -42,6 +46,11 @@ namespace CircuitSimulator
 	// that wire (I-016), else None.
 	// A wire of a bus net (T-080: one node per member) reads member 0, the bus type's first member, and names it in
 	// `member`. A bus pin (a fan-out's, a block's or a port's) belongs to no component and gives no potential.
+	// A pin or wire on a logic net (T-201) gives the net's value and type in `logic` and `logicType` instead.
+	// A logic value as the probe, the Properties live rows and the value badges show it (T-201): a bit 1 or 0, an int
+	// as a whole number, a real in the locale with `digits` significant digits, X, Z.
+	CIRCUIT_SIMULATOR_API QString logicValueText(const LogicValue& value, int digits = 6);
+
 	CIRCUIT_SIMULATOR_API ProbeResult probe(const Frame& frame, const Project& project, const Definition& block, Id sheet,
 											const InstancePath& blockPath, const QPointF& point, double tolerance = 0.3,
 											double pinDistance = 0.4);

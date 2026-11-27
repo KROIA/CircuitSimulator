@@ -96,3 +96,4 @@
 #include "tests/TST_m5Acceptance.h"
 #include "tests/TST_commandPalette.h"
 #include "tests/TST_logicParts.h"
+#include "tests/TST_logicVisualsUi.h"
