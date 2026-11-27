@@ -97,8 +97,10 @@ namespace BehaviourCatalogueTestHelpers
 		}
 
 		// The table: { Keys::kSource, { { Keys::kTripped }, &make<Source> } }, { Keys::kLoad, { { ... }, &createLoad } } (a
-		// class in another file) or { Keys::kPort, { {}, nullptr } }.
-		static const QRegularExpression row(QString::fromLatin1(R"(\{ Keys::(k\w+), \{ \{([^}]*)\}, (?:&make<(\w+)>|&create(\w+)|nullptr) \} \})"));
+		// class in another file) or { Keys::kPort, { {}, nullptr } }; a logic part names its output pins as a third element
+		// ({ Keys::kGate, { {}, &createGate, { QStringLiteral("OUT") } } }, T-198).
+		static const QRegularExpression row(
+			QString::fromLatin1(R"(\{ Keys::(k\w+), \{ \{([^}]*)\}, (?:&make<(\w+)>|&create(\w+)|nullptr)(?:, \{[^}]*\})? \} \})"));
 		static const QRegularExpression signalKey(QString::fromLatin1(R"(Keys::(k\w+))"));
 		for (const QRegularExpressionMatch& match : row.globalMatch(source))
 		{
@@ -158,6 +160,10 @@ private:
 		TEST_ASSERT(keys.size() > 20);
 		const Behaviours behaviours = parseBehaviours(keys);
 		TEST_ASSERT(behaviours.table.size() >= 9);
+		// The logic rows with their output pins (T-198): Gate, Clock and the operating and display parts.
+		for (const QString& logic : { Keys::kGate, Keys::kClock, Keys::kConstant, Keys::kLogicSwitch, Keys::kIndicator, Keys::kDisplay })
+			TEST_ASSERT_M(behaviours.table.count(logic) == 1 && !behaviours.table.at(logic).className.isEmpty(), logic.toStdString());
+		TEST_ASSERT(allReads(behaviours, QStringLiteral("LogicSwitch")).actions.count(Keys::kSwitchManual) == 1);
 		TEST_ASSERT(behaviours.classes.count(QStringLiteral("Breaker")) == 1);
 		const ClassReads source = allReads(behaviours, QStringLiteral("Source"));
 		TEST_ASSERT(source.parameters.count(Keys::kVoltage) == 1);

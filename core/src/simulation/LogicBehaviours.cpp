@@ -1,8 +1,11 @@
 // @file LogicBehaviours.cpp
 // @brief Behaviours of the logic domain (T-197, D-065): the gate (and, or, xor, not, nand, nor with any number of
-// inputs) and the clock. Pure logic parts: no electrical pins and no signals; their outputs are the logic nets.
+// inputs) and the clock; the operating and display parts of the logic library (T-198): constant, logic switch or button,
+// indicator and numeric display. No electrical pins; the outputs are the logic nets, the indicator and the display show
+// their input through a signal.
 #include "BehaviourSupport.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace CircuitSimulator
@@ -186,6 +189,151 @@ namespace CircuitSimulator
 			double m_duty;
 			std::int64_t m_ticks = 0;	// steps into the current period
 		};
+
+		// A constant (T-198): its output drives `value` (tunable) as `dataType`: bit (1 when value is not 0), int (rounded
+		// half away from zero, two's-complement wrap like an overflow; X when not finite) or real.
+		class Constant : public BehaviourOf<Constant>, public LogicPart
+		{
+		public:
+			explicit Constant(const RuntimeModel::Component& component)
+				: m_type(text(component, Keys::kDataType, Keys::kBit))
+				, m_value(number(component, Keys::kValue, 0))
+			{}
+
+			void update(StepContext&) override {}
+
+			bool setParameter(const QString& key, const LiteralValue& value) override
+			{
+				const double* number = std::get_if<double>(&value);
+				if (key != Keys::kValue || !number)
+					return false;
+				m_value = *number;
+				return true;
+			}
+
+			void evaluate(LogicContext& ctx) const override
+			{
+				const LogicValue out = valueOf();
+				for (int pin = 0; pin < ctx.pinCount(); ++pin)
+					if (ctx.isOutput(pin))
+						ctx.output(pin, out);
+			}
+
+		private:
+			LogicValue valueOf() const
+			{
+				if (m_type == Keys::kReal)
+					return LogicValue::fromReal(m_value);
+				if (m_type == Keys::kInt)
+				{
+					if (!std::isfinite(m_value))
+						return LogicValue::x();
+					const double clamped = std::clamp(m_value, -9e15, 9e15);
+					return LogicValue::fromInt(std::int32_t(std::uint32_t(std::uint64_t(std::llround(clamped)))));
+				}
+				return LogicValue::bit(m_value != 0);
+			}
+
+			QString m_type;
+			double m_value;
+		};
+
+		// A logic switch or button (T-198): its output is `initialState` while switchManual is off and the opposite while it
+		// is on. The binding makes it a switch (toggle: each click changes it) or a button (hold: on while pressed). Signal
+		// on: the output.
+		class LogicSwitch : public BehaviourOf<LogicSwitch>, public LogicPart
+		{
+		public:
+			explicit LogicSwitch(const RuntimeModel::Component& component)
+				: m_initial(flag(component, Keys::kInitialState, false))
+			{}
+
+			void applyActions(StepContext& ctx) override
+			{
+				const bool operated = ctx.action(Keys::kSwitchManual);
+				if (operated != m_operated)
+				{
+					m_operated = operated;
+					ctx.wakeLogic();	// the new output in this step's settle
+				}
+			}
+
+			void update(StepContext& ctx) override
+			{
+				ctx.setSignal(Keys::kOn, on());
+			}
+
+			void evaluate(LogicContext& ctx) const override
+			{
+				for (int pin = 0; pin < ctx.pinCount(); ++pin)
+					if (ctx.isOutput(pin))
+						ctx.output(pin, LogicValue::bit(on()));
+			}
+
+		private:
+			bool on() const { return m_initial != m_operated; }
+
+			bool m_initial;
+			bool m_operated = false;	// switchManual as applyActions() last saw it
+		};
+
+		// An indicator (T-198): signal on while its first pin reads 1 (Z reads 0; X is off).
+		class Indicator : public BehaviourOf<Indicator>
+		{
+		public:
+			explicit Indicator(const RuntimeModel::Component& component)
+			{
+				CS_UNUSED(component);
+			}
+
+			void update(StepContext& ctx) override
+			{
+				ctx.setSignal(Keys::kOn, ctx.logic(0).high());
+			}
+		};
+
+		// A numeric display (T-198): signal value is the text of its first pin, a number with `decimals` digits after the
+		// point (0 to 6; a bit shows 0 or 1) and the `unit` after a space; "X" while the input is undefined. The text is the
+		// signal, so the symbol's value-text rule shows it as it is.
+		class Display : public BehaviourOf<Display>
+		{
+		public:
+			static constexpr int maximumDecimals = 6;
+
+			explicit Display(const RuntimeModel::Component& component)
+				: m_decimals(int(std::clamp(std::round(number(component, Keys::kDecimals, 0)), 0.0, double(maximumDecimals))))
+				, m_unit(text(component, Keys::kUnit, QString()))
+			{}
+
+			void update(StepContext& ctx) override
+			{
+				const LogicValue in = ctx.logic(0);
+				QString shown;
+				switch (in.kind)
+				{
+				case LogicValue::Kind::Bit:
+					shown = QString::number(in.integer);
+					break;
+				case LogicValue::Kind::Int:
+					shown = QString::number(double(in.integer), 'f', m_decimals);
+					break;
+				case LogicValue::Kind::Real:
+					shown = std::isfinite(in.real) ? QString::number(in.real, 'f', m_decimals) : QString();
+					break;
+				default:
+					break;
+				}
+				if (shown.isEmpty())
+					shown = QStringLiteral("X");
+				else if (!m_unit.isEmpty())
+					shown += QLatin1Char(' ') + m_unit;
+				ctx.setSignal(Keys::kValue, shown);
+			}
+
+		private:
+			int m_decimals;
+			QString m_unit;
+		};
 	}
 
 	std::unique_ptr<Behaviour> BehaviourSupport::createGate(const RuntimeModel::Component& component)
@@ -196,5 +344,25 @@ namespace CircuitSimulator
 	std::unique_ptr<Behaviour> BehaviourSupport::createClock(const RuntimeModel::Component& component)
 	{
 		return std::make_unique<Clock>(component);
+	}
+
+	std::unique_ptr<Behaviour> BehaviourSupport::createConstant(const RuntimeModel::Component& component)
+	{
+		return std::make_unique<Constant>(component);
+	}
+
+	std::unique_ptr<Behaviour> BehaviourSupport::createLogicSwitch(const RuntimeModel::Component& component)
+	{
+		return std::make_unique<LogicSwitch>(component);
+	}
+
+	std::unique_ptr<Behaviour> BehaviourSupport::createIndicator(const RuntimeModel::Component& component)
+	{
+		return std::make_unique<Indicator>(component);
+	}
+
+	std::unique_ptr<Behaviour> BehaviourSupport::createDisplay(const RuntimeModel::Component& component)
+	{
+		return std::make_unique<Display>(component);
 	}
 }

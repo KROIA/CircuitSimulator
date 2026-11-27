@@ -30,6 +30,12 @@ namespace CircuitSimulator
 		inline const QString kGate = QStringLiteral("Gate");
 		// Clock generator (T-197): output OUT high for `duty` of every `period` while its input EN (when it has one) is 1.
 		inline const QString kClock = QStringLiteral("Clock");
+		// Operating and display parts of the logic domain (T-198, D-065 Q4): a constant value (kDataType, kValue), a logic
+		// switch or button (switchManual, kInitialState), an indicator (signal kOn) and a numeric display (signal kValue).
+		inline const QString kConstant = QStringLiteral("Constant");
+		inline const QString kLogicSwitch = QStringLiteral("LogicSwitch");
+		inline const QString kIndicator = QStringLiteral("Indicator");
+		inline const QString kDisplay = QStringLiteral("Display");
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -121,6 +127,11 @@ namespace CircuitSimulator
 		// Clock (T-197): period (s) and duty (share of the period the output is high, 0..1), counted in whole steps.
 		inline const QString kPeriod = QStringLiteral("period");
 		inline const QString kDuty = QStringLiteral("duty");
+		// Constant (T-198): the type of its output (kBit, kInt, kReal) and its value (kValue, tunable; a bit is 1 when not 0).
+		// LogicSwitch: the output with switchManual off. Display: digits after the decimal point and the unit (kUnit).
+		inline const QString kDataType = QStringLiteral("dataType");
+		inline const QString kInitialState = QStringLiteral("initialState");
+		inline const QString kDecimals = QStringLiteral("decimals");
 
 		// Domains of pins (01): electrical is the default.
 		inline const QString kElectrical = QStringLiteral("electrical");

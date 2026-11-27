@@ -69,18 +69,21 @@ namespace CircuitSimulator
 		// (sources, switches and pushbuttons, contactors and relays, loads, transformers; others after them by key),
 		// within a category in the web app's order (contactors and relays: coil, main contacts, aux contacts, timers).
 		// Contact variants (Definition::variantOf, T-162) are not listed: they are reached through the part's contact
-		// count. Object name "tool.place.<definition id without braces>", text
-		// the part name in the UI language, icon a thumbnail of its symbol (renderThumbnail, in the dark or light
-		// theme as the palette is), shortcut: the part's setting in AppSettingsStore (default from defaultPartShortcuts; the
-		// parts are registered there; a changed setting applies at once). A trigger runs tool.place {definition}. Each
-		// action is enabled while tool.place is. `category` is the shown category name.
+		// count; logic variants (gates with 3 or 4 inputs, the clock with enable; T-198) are. The logic library's
+		// categories (logic.gates "Gates", logic.operate "Operating and display") follow the electrical ones. Object
+		// name "tool.place.<definition id without braces>", text the part name in the UI language, icon a thumbnail of
+		// its symbol (renderThumbnail, in the dark or light theme as the palette is), shortcut: the part's setting in
+		// AppSettingsStore (default from defaultPartShortcuts; the parts are registered there; a changed setting applies
+		// at once). A trigger runs tool.place {definition}. Each action is enabled while tool.place is. `category` is
+		// the shown category name.
 		struct PartAction
 		{
 			QString category;
 			QAction* action = nullptr;
 		};
 		static std::vector<PartAction> createPartActions(ActionHub& hub, const Project& library, QObject* parent);
-		// The part definitions of `project` in Insert-tab order (see createPartActions), without contact variants.
+		// The part definitions of `project` in Insert-tab order (see createPartActions), without contact and setting-range
+		// variants (logic variants are listed).
 		static std::vector<const Definition*> sortedParts(const Project& project);
 		// The shown name of a part's category in `language` (D-058, T-161): the standard keys have fixed names (sources
 		// "Sources", manualControls "Switches and pushbuttons", contactorsTimers "Contactors and relays", loads "Loads",

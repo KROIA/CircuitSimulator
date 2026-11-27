@@ -5,7 +5,9 @@
 // I-044, I-049): the 41 parts it changed keep their pins too (second list); every data line sits 1.0 below its tag;
 // the instruments draw no label that repeats a terminal designation and write their value under the tag; the fuse
 // bodies of the fuse switch-disconnector stay clear of the lower terminal numbers. I-054: the horn is drawn as the IEC
-// horn (a funnel opening to the right), not as the buzzer half circle.
+// horn (a funnel opening to the right), not as the buzzer half circle. T-198: the logic library's symbols (08 section
+// 3.8 draft) keep their pins on the grid inside the bounds, inputs left and outputs right (signal flow left to right),
+// the gates as IEC 60617-12 boxes 4 wide with their qualifier and a negation circle at NOT, NAND and NOR.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -145,6 +147,7 @@ public:
 		ADD_TEST(TST_symbolStyle::instrumentTexts);
 		ADD_TEST(TST_symbolStyle::fuseBodiesClear);
 		ADD_TEST(TST_symbolStyle::hornIsFunnel);
+		ADD_TEST(TST_symbolStyle::logicSymbols);
 	}
 
 private:
@@ -418,6 +421,79 @@ private:
 		for (const SymbolText& field : symbol->texts)
 			tag = field.key == QStringLiteral("tag") ? &field : tag;
 		TEST_ASSERT(tag && tag->anchor == TextAnchor::Left && tag->position.x() >= symbol->bounds.right());
+	}
+
+	// The logic library (T-198, D-065 Q5): every pin on the integer grid and inside the bounds; inputs (IN*, EN) at
+	// x < 0, outputs (OUT) at x > 0, so signals flow left to right. Gates: a box from x -2 to 2, 2 x max(inputs, 2)
+	// high from y -2, inputs on the pitch of 2 from y -1 (top-aligned, 1 grid unit lead each), OUT at (3, 0); the
+	// qualifier text (&, >=1, =1, 1) inside the box; a negation circle at the output of NOT, NAND and NOR; the tag above.
+	TEST_FUNCTION(logicSymbols)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(QStringLiteral(":/library/logic-basics.csim"));
+		TEST_ASSERT(!library.definitions().empty());
+		std::string problems;
+		for (const auto& [id, part] : library.definitions())
+		{
+			const std::string name = localized(part.name, "en").toStdString();
+			const Symbol* symbol = symbolOf(part);
+			if (!symbol)
+			{
+				problems += "\nno IEC symbol: " + name;
+				continue;
+			}
+			for (const PinDecl& pin : part.pins())
+			{
+				if (!symbol->bounds.contains(QPointF(pin.position)))
+					problems += "\npin " + pin.name.toStdString() + " outside the bounds of " + name;
+				const bool output = pin.name == QStringLiteral("OUT");
+				if (output ? pin.position.x() <= 0 : pin.position.x() >= 0)
+					problems += "\npin " + pin.name.toStdString() + " on the wrong side of " + name;
+			}
+			if (part.behaviour != Keys::kGate)
+				continue;
+			const int inputs = int(part.pins().size()) - 1;
+			const double height = 2.0 * std::max(inputs, 2);
+			const SymbolShape* box = nullptr;
+			QString qualifier;
+			bool negated = false;
+			for (const SymbolShape& shape : symbol->shapes)
+			{
+				if (shape.type == SymbolShape::Type::Rect && !box)
+					box = &shape;
+				if (shape.type == SymbolShape::Type::Text)
+					qualifier = shape.text;
+				if (shape.type == SymbolShape::Type::Circle && std::abs(shape.position.x() - 2.25) < 1e-9 && std::abs(shape.position.y()) < 1e-9)
+					negated = true;
+			}
+			if (!box || box->points.size() != 2 || box->points[0] != QPointF(-2, -2) || box->points[1] != QPointF(2, -2 + height))
+				problems += "\nbox of " + name;
+			const QString kind = std::get<QString>(part.parameter(Keys::kKind)->defaultValue);
+			const QString want = kind == Keys::kAnd || kind == Keys::kNand ? QStringLiteral("&")
+								 : kind == Keys::kOr || kind == Keys::kNor ? QString::fromUtf8("\xe2\x89\xa5" "1")
+								 : kind == Keys::kXor ? QStringLiteral("=1") : QStringLiteral("1");
+			if (qualifier != want)
+				problems += "\nqualifier of " + name;
+			if (negated != (kind == Keys::kNot || kind == Keys::kNand || kind == Keys::kNor))
+				problems += "\nnegation circle of " + name;
+			for (const PinDecl& pin : part.pins())
+			{
+				const bool output = pin.name == QStringLiteral("OUT");
+				const int k = output ? 0 : pin.name.mid(2).toInt();
+				const QPoint at = output ? QPoint(3, 0) : QPoint(-3, inputs == 1 ? 0 : 2 * k - 3);
+				if (pin.position != at)
+					problems += "\nposition of " + pin.name.toStdString() + " of " + name;
+			}
+			const SymbolText* tag = nullptr;
+			for (const SymbolText& field : symbol->texts)
+				tag = field.key == QStringLiteral("tag") ? &field : tag;
+			if (!tag || tag->anchor != TextAnchor::Bottom || tag->position.y() >= -2)
+				problems += "\ntag of " + name;
+		}
+		TEST_ASSERT_M(problems.empty(), "logic symbols:" + problems);
 	}
 };
 

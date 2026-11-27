@@ -2157,6 +2157,14 @@
         <translation>Messgeräte</translation>
     </message>
     <message>
+        <source>Gates</source>
+        <translation>Gatter</translation>
+    </message>
+    <message>
+        <source>Operating and display</source>
+        <translation>Bedienen und Anzeigen</translation>
+    </message>
+    <message>
         <source>Blocks</source>
         <translation>Blöcke</translation>
     </message>

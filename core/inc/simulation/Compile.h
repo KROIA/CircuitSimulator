@@ -186,7 +186,10 @@ namespace CircuitSimulator
 	//     compile.mixedDomains          pin, domain, pin, domain  a net joining two domains; once per net, at both
 	//                                                         instances (a stale fan-out pin: at the fan-out twice)
 	//     compile.logicTypeMismatch     pin, type, pin, type  a logic net joining pins of two signal types (T-196); once
-	//                                                         per net, at both instances (with their instance paths)
+	//                                                         per net, at both instances (with their instance paths);
+	//                                                         also potential, type, potential, type for a potential
+	//                                                         name joining logic nets of two types in different
+	//                                                         definitions (T-198), once per name, at both labels
 	//     compile.unknownBusType        pin, bus type text    a bus pin whose bus type the project does not have
 	//     compile.mixedFrequencies      Hz, Hz                AC sources of two frequencies in the model (T-175): the
 	//                                                         first AC source's and another one's, at both sources

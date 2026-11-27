@@ -392,6 +392,10 @@ namespace CircuitSimulator
 				// run in the logic engine (T-197, LogicBehaviours.cpp).
 				{ Keys::kGate, { {}, &createGate, { QStringLiteral("OUT") } } },
 				{ Keys::kClock, { {}, &createClock, { QStringLiteral("OUT") } } },
+				{ Keys::kConstant, { {}, &createConstant, { QStringLiteral("OUT") } } },
+				{ Keys::kLogicSwitch, { { Keys::kOn }, &createLogicSwitch, { QStringLiteral("OUT") } } },
+				{ Keys::kIndicator, { { Keys::kOn }, &createIndicator } },
+				{ Keys::kDisplay, { { Keys::kValue }, &createDisplay } },
 			};
 			return types;
 		}

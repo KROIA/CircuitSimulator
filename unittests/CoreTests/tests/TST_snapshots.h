@@ -228,6 +228,15 @@ namespace SnapshotTestHelpers
 				 Bench::generateLogic(2, 0.01, project);
 				 return project;
 			 } },
+			// The logic library's operating and display parts (T-198): a switch and a button into an AND that lights an
+			// indicator, an integer constant on a numeric display, a 20 ms clock on a second indicator.
+			{ "logicLibrary", [] {
+				 return buildCircuit(loadOrEmpty(QStringLiteral(":/library/logic-basics.csim")),
+					 { { "logic_switch", 0, 9, "S1" }, { "logic_button", 0, 14, "S2" }, { "logic_and2", 10, 10, "K1" }, { "logic_indicator", 18, 10, "P1" },
+					   { "logic_const_int", 0, 20, "", { { Keys::kValue, 7.0 } } }, { "logic_display_int", 10, 20, "P2" },
+					   { "logic_clock", 0, 26, "G1", { { Keys::kPeriod, 0.02 } } }, { "logic_indicator", 8, 26, "P3" } },
+					 { { 3, 9, 7, 9 }, { 3, 14, 5, 14 }, { 5, 14, 5, 11 }, { 5, 11, 7, 11 }, { 13, 10, 16, 10 }, { 3, 20, 7, 20 }, { 3, 26, 6, 26 } });
+			 } },
 		};
 	}
 
@@ -238,7 +247,9 @@ namespace SnapshotTestHelpers
 				 { Keys::kLoad, "stardelta-doc" },	 { Keys::kMotor3, "stardelta-doc" },   { Keys::kProtection, "stardelta-doc" },
 				 { Keys::kPassive, "power" },		 { Keys::kPowerSupply, "supply" },	   { Keys::kTransformer, "transformer" },
 				 { Keys::kEarth, "transformer" },	 { Keys::kSelector, "selector" },	   { Keys::kTerminal, "terminal" },
-				 { Keys::kInstrument, "multimeter" }, { Keys::kGate, "logic" },		   { Keys::kClock, "logic" } };
+				 { Keys::kInstrument, "multimeter" }, { Keys::kGate, "logic" },		   { Keys::kClock, "logic" },
+				 { Keys::kConstant, "logicLibrary" }, { Keys::kLogicSwitch, "logicLibrary" }, { Keys::kIndicator, "logicLibrary" },
+				 { Keys::kDisplay, "logicLibrary" } };
 	}
 
 	inline QString firstCode(const CommandResult& result)
@@ -335,7 +346,7 @@ private:
 		const std::map<QString, std::string> cases = roundTripCases();
 		std::map<std::string, std::string> outcomes;	// circuit -> failure (empty: repeats)
 		const QStringList behaviours = implementedBehaviours();
-		TEST_COMPARE(behaviours.size(), qsizetype(15));	// T-197: Gate and Clock
+		TEST_COMPARE(behaviours.size(), qsizetype(19));	// T-197: Gate and Clock; T-198: Constant, LogicSwitch, Indicator, Display
 		for (const QString& behaviour : behaviours)
 		{
 			const std::string name = behaviour.toStdString();

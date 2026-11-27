@@ -2157,6 +2157,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Gates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Operating and display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blocks</source>
         <translation type="unfinished"></translation>
     </message>

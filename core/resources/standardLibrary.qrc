@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>library/electrical-basics.csim</file>
+        <file>library/logic-basics.csim</file>
         <file>examples/latch.csim</file>
         <file>examples/latch.stim.json</file>
         <file>examples/measurement.csim</file>

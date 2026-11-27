@@ -1,0 +1,2874 @@
+{
+    "definitions": [
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "hold"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betätigen",
+                        "en": "Operate by hand"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "LogicSwitch",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Logiktaster: der Ausgang ist 1, solange er gedrückt wird.",
+                "en": "Logic pushbutton: its output is 1 while it is pressed."
+            },
+            "drives": "",
+            "id": "1b0c0a37-f190-5d18-990a-7c9ead700f5f",
+            "kind": "part",
+            "name": {
+                "de": "Logiktaster",
+                "en": "Logic button"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "hidden",
+                    "key": "initialState",
+                    "label": {
+                        "de": "Anfangszustand ein",
+                        "en": "Initial state on"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -2.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-1.5,0.4 -0.8,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.8,0.4 1.5,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "-0.8,0.4",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 26.6,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-0.8,0.4 0.6,-0.3",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "dash": [
+                                0.15,
+                                0.15
+                            ],
+                            "points": "-0.1,0.05 -0.1,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.4,-0.45 -0.4,-0.75 0.2,-0.75 0.2,-0.45",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-1.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "UND-Gatter (&) mit 4 Eingängen: der Ausgang ist 1, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
+                "en": "AND gate (&) with 4 inputs: the output is 1 while every input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "328a770c-7e33-53ca-bbb2-20281f3e77fd",
+            "kind": "part",
+            "name": {
+                "de": "UND (4 Eingänge)",
+                "en": "AND (4 inputs)"
+            },
+            "nextId": 6,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "and",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "IN3",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "IN3",
+                    "x": -3,
+                    "y": 3
+                },
+                {
+                    "designation": "IN4",
+                    "domain": "logic",
+                    "id": 5,
+                    "name": "IN4",
+                    "x": -3,
+                    "y": 5
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 8.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,6",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "&",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -2,3",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,5 -2,5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K",
+            "variantOf": "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Display",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Zahlenanzeige für eine Ganzzahl: zeigt den Wert ihres Eingangs mit den eingestellten Nachkommastellen und der Einheit; X, solange der Wert undefiniert ist.",
+                "en": "Numeric display for an integer: shows the value of its input with the set decimals and unit; X while the value is undefined."
+            },
+            "drives": "",
+            "id": "33a168bb-06ec-5a82-a3a2-b9506252e348",
+            "kind": "part",
+            "name": {
+                "de": "Zahlenanzeige",
+                "en": "Numeric display"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": 0,
+                    "exposure": "editable",
+                    "key": "decimals",
+                    "label": {
+                        "de": "Nachkommastellen",
+                        "en": "Decimals"
+                    },
+                    "max": 6,
+                    "min": 0,
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "unit",
+                    "label": {
+                        "de": "Einheit",
+                        "en": "Unit"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -3.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,0",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value}",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.6,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-1.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "ODER-Gatter (≥1) mit 4 Eingängen: der Ausgang ist 1, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
+                "en": "OR gate (≥1) with 4 inputs: the output is 1 while at least one input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "395683ff-4cb3-52c0-aabe-81f3bc8e6012",
+            "kind": "part",
+            "name": {
+                "de": "ODER (4 Eingänge)",
+                "en": "OR (4 inputs)"
+            },
+            "nextId": 6,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "or",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "IN3",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "IN3",
+                    "x": -3,
+                    "y": 3
+                },
+                {
+                    "designation": "IN4",
+                    "domain": "logic",
+                    "id": 5,
+                    "name": "IN4",
+                    "x": -3,
+                    "y": 5
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 8.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,6",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "≥1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -2,3",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,5 -2,5",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K",
+            "variantOf": "46dd1f3e-7de6-5b51-9554-40a59dc5daf3"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "NOR-Gatter (≥1 mit negiertem Ausgang) mit 2 Eingängen: der Ausgang ist 0, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
+                "en": "NOR gate (≥1 with a negated output) with 2 inputs: the output is 0 while at least one input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "41820f90-96d7-5661-8c08-95b09234df51",
+            "kind": "part",
+            "name": {
+                "de": "NOR (2 Eingänge)",
+                "en": "NOR (2 inputs)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "nor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "≥1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2.25,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "2.5,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "ODER-Gatter (≥1) mit 2 Eingängen: der Ausgang ist 1, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
+                "en": "OR gate (≥1) with 2 inputs: the output is 1 while at least one input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "46dd1f3e-7de6-5b51-9554-40a59dc5daf3",
+            "kind": "part",
+            "name": {
+                "de": "ODER (2 Eingänge)",
+                "en": "OR (2 inputs)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "or",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "≥1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Clock",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Taktgeber: der Ausgang ist in jeder Periode für Tastgrad × Periodendauer 1, gezählt in ganzen Simulationsschritten. Periodendauer und Tastgrad lassen sich während der Simulation ändern. Er läuft, solange sein Eingang EN 1 ist; bei 0 ist der Ausgang 0, und die nächste Freigabe beginnt eine neue Periode.",
+                "en": "Clock generator: its output is 1 for duty cycle × period of every period, counted in whole simulation steps. Period and duty cycle can be changed while the simulation runs. It runs while its input EN is 1; at 0 the output is 0 and the next enable starts a new period."
+            },
+            "drives": "",
+            "id": "4f7a1623-3025-5076-819c-59993b1ed5f3",
+            "kind": "part",
+            "name": {
+                "de": "Taktgeber mit Freigabe",
+                "en": "Clock generator with enable"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": 1,
+                    "exposure": "editable",
+                    "key": "period",
+                    "label": {
+                        "de": "Periodendauer",
+                        "en": "Period"
+                    },
+                    "min": 0.001,
+                    "tunable": true,
+                    "unit": "s"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.5,
+                    "exposure": "editable",
+                    "key": "duty",
+                    "label": {
+                        "de": "Tastgrad",
+                        "en": "Duty cycle"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "EN",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "EN",
+                    "x": -3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,0",
+                            "size": 0.5,
+                            "text": "EN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-0.6,0.5 -0.05,0.5 -0.05,-0.5 0.5,-0.5 0.5,0.5 1.05,0.5 1.05,-0.5 1.6,-0.5",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "top",
+                            "at": "0,2.4",
+                            "key": "period",
+                            "text": "T {period} s"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "G",
+            "variantOf": "e0af91b9-a046-5fdb-8b90-1bcec2f01542"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "NAND-Gatter (& mit negiertem Ausgang) mit 2 Eingängen: der Ausgang ist 0, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
+                "en": "NAND gate (& with a negated output) with 2 inputs: the output is 0 while every input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "6f6f12e7-8c60-5b8b-9d84-4da93008186a",
+            "kind": "part",
+            "name": {
+                "de": "NAND (2 Eingänge)",
+                "en": "NAND (2 inputs)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "nand",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "&",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2.25,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "2.5,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "NAND-Gatter (& mit negiertem Ausgang) mit 4 Eingängen: der Ausgang ist 0, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
+                "en": "NAND gate (& with a negated output) with 4 inputs: the output is 0 while every input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "762cff4a-9fd9-5b21-868c-de5efc80b35d",
+            "kind": "part",
+            "name": {
+                "de": "NAND (4 Eingänge)",
+                "en": "NAND (4 inputs)"
+            },
+            "nextId": 6,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "nand",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "IN3",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "IN3",
+                    "x": -3,
+                    "y": 3
+                },
+                {
+                    "designation": "IN4",
+                    "domain": "logic",
+                    "id": 5,
+                    "name": "IN4",
+                    "x": -3,
+                    "y": 5
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 8.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,6",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "&",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -2,3",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,5 -2,5",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2.25,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "2.5,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K",
+            "variantOf": "6f6f12e7-8c60-5b8b-9d84-4da93008186a"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Constant",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Konstantes Bit: der Ausgang ist 1, wenn der Wert nicht 0 ist, sonst 0. Der Wert lässt sich während der Simulation ändern.",
+                "en": "Constant bit: its output is 1 when the value is not 0, else 0. The value can be changed while the simulation runs."
+            },
+            "drives": "",
+            "id": "7a2f8fec-e5a3-5a44-ab39-e919075cac80",
+            "kind": "part",
+            "name": {
+                "de": "Konstante",
+                "en": "Constant"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "bit",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 0
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 1
+                        }
+                    ],
+                    "default": 1,
+                    "exposure": "editable",
+                    "key": "value",
+                    "label": {
+                        "de": "Wert",
+                        "en": "Value"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -2.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0,0",
+                            "key": "value",
+                            "text": "{value}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "UND-Gatter (&) mit 3 Eingängen: der Ausgang ist 1, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
+                "en": "AND gate (&) with 3 inputs: the output is 1 while every input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "7b84d453-2292-5033-a6ec-7fcaf70cacdd",
+            "kind": "part",
+            "name": {
+                "de": "UND (3 Eingänge)",
+                "en": "AND (3 inputs)"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "and",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "IN3",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "IN3",
+                    "x": -3,
+                    "y": 3
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 6.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,4",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "&",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -2,3",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K",
+            "variantOf": "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "Inverter (1 mit negiertem Ausgang): der Ausgang ist der negierte Eingang. Ein offener Eingang liest 0, der Ausgang ist dann 1.",
+                "en": "Inverter (1 with a negated output): the output is the input negated. An open input reads 0, so the output is 1."
+            },
+            "drives": "",
+            "id": "82f9f04a-2b17-5ed7-b6bd-4638659787ac",
+            "kind": "part",
+            "name": {
+                "de": "NICHT",
+                "en": "NOT"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "not",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -3,
+                    "y": 0
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2.25,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "2.5,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "NOR-Gatter (≥1 mit negiertem Ausgang) mit 3 Eingängen: der Ausgang ist 0, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
+                "en": "NOR gate (≥1 with a negated output) with 3 inputs: the output is 0 while at least one input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "8675a67b-50f7-5cc8-a1dc-72f84d76afb8",
+            "kind": "part",
+            "name": {
+                "de": "NOR (3 Eingänge)",
+                "en": "NOR (3 inputs)"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "nor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "IN3",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "IN3",
+                    "x": -3,
+                    "y": 3
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 6.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,4",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "≥1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -2,3",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2.25,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "2.5,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K",
+            "variantOf": "41820f90-96d7-5661-8c08-95b09234df51"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "ODER-Gatter (≥1) mit 3 Eingängen: der Ausgang ist 1, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
+                "en": "OR gate (≥1) with 3 inputs: the output is 1 while at least one input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "8d7a993b-4684-5ba8-9b89-816e43130c60",
+            "kind": "part",
+            "name": {
+                "de": "ODER (3 Eingänge)",
+                "en": "OR (3 inputs)"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "or",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "IN3",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "IN3",
+                    "x": -3,
+                    "y": 3
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 6.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,4",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "≥1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -2,3",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K",
+            "variantOf": "46dd1f3e-7de6-5b51-9554-40a59dc5daf3"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "NAND-Gatter (& mit negiertem Ausgang) mit 3 Eingängen: der Ausgang ist 0, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
+                "en": "NAND gate (& with a negated output) with 3 inputs: the output is 0 while every input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "aa381ff0-e3ea-5678-bf43-f51a15d63fd1",
+            "kind": "part",
+            "name": {
+                "de": "NAND (3 Eingänge)",
+                "en": "NAND (3 inputs)"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "nand",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "IN3",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "IN3",
+                    "x": -3,
+                    "y": 3
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 6.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,4",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "&",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -2,3",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2.25,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "2.5,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K",
+            "variantOf": "6f6f12e7-8c60-5b8b-9d84-4da93008186a"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Constant",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Konstante Gleitkommazahl: der Ausgang ist der Wert. Der Wert lässt sich während der Simulation ändern.",
+                "en": "Constant real number: its output is the value. The value can be changed while the simulation runs."
+            },
+            "drives": "",
+            "id": "ce1b3fbd-ccc9-5a37-bc8f-76bf4167bb6b",
+            "kind": "part",
+            "name": {
+                "de": "Konstante (Gleitkomma)",
+                "en": "Constant (real)"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0,
+                    "exposure": "editable",
+                    "key": "value",
+                    "label": {
+                        "de": "Wert",
+                        "en": "Value"
+                    },
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -2.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0,0",
+                            "key": "value",
+                            "text": "{value}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Display",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Zahlenanzeige für eine Gleitkommazahl: zeigt den Wert ihres Eingangs mit den eingestellten Nachkommastellen und der Einheit; X, solange der Wert undefiniert ist.",
+                "en": "Numeric display for a real number: shows the value of its input with the set decimals and unit; X while the value is undefined."
+            },
+            "drives": "",
+            "id": "d32d8c6e-2655-55f3-984b-ac7d7227c13a",
+            "kind": "part",
+            "name": {
+                "de": "Zahlenanzeige (Gleitkomma)",
+                "en": "Numeric display (real)"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": 2,
+                    "exposure": "editable",
+                    "key": "decimals",
+                    "label": {
+                        "de": "Nachkommastellen",
+                        "en": "Decimals"
+                    },
+                    "max": 6,
+                    "min": 0,
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "unit",
+                    "label": {
+                        "de": "Einheit",
+                        "en": "Unit"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -3.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,0",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value}",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.6,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-1.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "UND-Gatter (&) mit 2 Eingängen: der Ausgang ist 1, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
+                "en": "AND gate (&) with 2 inputs: the output is 1 while every input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462",
+            "kind": "part",
+            "name": {
+                "de": "UND (2 Eingänge)",
+                "en": "AND (2 inputs)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "and",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "&",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Clock",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Taktgeber: der Ausgang ist in jeder Periode für Tastgrad × Periodendauer 1, gezählt in ganzen Simulationsschritten. Periodendauer und Tastgrad lassen sich während der Simulation ändern.",
+                "en": "Clock generator: its output is 1 for duty cycle × period of every period, counted in whole simulation steps. Period and duty cycle can be changed while the simulation runs."
+            },
+            "drives": "",
+            "id": "e0af91b9-a046-5fdb-8b90-1bcec2f01542",
+            "kind": "part",
+            "name": {
+                "de": "Taktgeber",
+                "en": "Clock generator"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": 1,
+                    "exposure": "editable",
+                    "key": "period",
+                    "label": {
+                        "de": "Periodendauer",
+                        "en": "Period"
+                    },
+                    "min": 0.001,
+                    "tunable": true,
+                    "unit": "s"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.5,
+                    "exposure": "editable",
+                    "key": "duty",
+                    "label": {
+                        "de": "Tastgrad",
+                        "en": "Duty cycle"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 5.4,
+                        "x": -2.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-1.2,0.5 -0.6,0.5 -0.6,-0.5 0,-0.5 0,0.5 0.6,0.5 0.6,-0.5 1.2,-0.5",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "top",
+                            "at": "0,2.4",
+                            "key": "period",
+                            "text": "T {period} s"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "G"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Indicator",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Logikanzeige: leuchtet in ihrer Farbe, solange ihr Eingang 1 ist.",
+                "en": "Logic indicator: lights in its colour while its input is 1."
+            },
+            "drives": "",
+            "id": "e830ec5c-857b-5c97-9599-3bb8ec78a181",
+            "kind": "part",
+            "name": {
+                "de": "Logikanzeige",
+                "en": "Indicator"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Rot",
+                                "en": "Red"
+                            },
+                            "value": "#e03131"
+                        },
+                        {
+                            "label": {
+                                "de": "Grün",
+                                "en": "Green"
+                            },
+                            "value": "#2f9e44"
+                        },
+                        {
+                            "label": {
+                                "de": "Gelb",
+                                "en": "Yellow"
+                            },
+                            "value": "#fcc419"
+                        },
+                        {
+                            "label": {
+                                "de": "Weiss",
+                                "en": "White"
+                            },
+                            "value": "#f8f9fa"
+                        },
+                        {
+                            "label": {
+                                "de": "Blau",
+                                "en": "Blue"
+                            },
+                            "value": "#1c7ed6"
+                        },
+                        {
+                            "label": {
+                                "de": "Orange",
+                                "en": "Orange"
+                            },
+                            "value": "#f76707"
+                        }
+                    ],
+                    "default": "#2f9e44",
+                    "exposure": "editable",
+                    "format": "colour",
+                    "key": "colour",
+                    "label": {
+                        "de": "Farbe",
+                        "en": "Colour"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -2,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 1.7,
+                        "width": 3.05,
+                        "x": -2.2,
+                        "y": -0.85
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,0 -0.65,0",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "tint",
+                            "radius": 0.65,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": "tintLit",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                },
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": 1,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "glow"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "points": "-0.45,-0.45 0.45,0.45",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.45,-0.45 -0.45,0.45",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "Exklusiv-ODER-Gatter (=1): der Ausgang ist 1, solange genau einer der beiden Eingänge 1 ist. Ein offener Eingang liest 0.",
+                "en": "Exclusive-OR gate (=1): the output is 1 while exactly one of its two inputs is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "f4744d1e-60f4-5733-867c-121ae3c0b565",
+            "kind": "part",
+            "name": {
+                "de": "Exklusiv-ODER",
+                "en": "XOR"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "xor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "=1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Constant",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Konstante Ganzzahl (32 Bit): der Ausgang ist der auf eine ganze Zahl gerundete Wert. Der Wert lässt sich während der Simulation ändern.",
+                "en": "Constant integer (32 bit): its output is the value rounded to a whole number. The value can be changed while the simulation runs."
+            },
+            "drives": "",
+            "id": "f757a88b-f2bb-54cf-9f21-087a0823167e",
+            "kind": "part",
+            "name": {
+                "de": "Konstante (Ganzzahl)",
+                "en": "Constant (integer)"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0,
+                    "exposure": "editable",
+                    "key": "value",
+                    "label": {
+                        "de": "Wert",
+                        "en": "Value"
+                    },
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -2.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "at": "0,0",
+                            "key": "value",
+                            "text": "{value}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "NOR-Gatter (≥1 mit negiertem Ausgang) mit 4 Eingängen: der Ausgang ist 0, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
+                "en": "NOR gate (≥1 with a negated output) with 4 inputs: the output is 0 while at least one input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "fe2a679e-e289-5a94-9ef4-9b21dc560d48",
+            "kind": "part",
+            "name": {
+                "de": "NOR (4 Eingänge)",
+                "en": "NOR (4 inputs)"
+            },
+            "nextId": 6,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "nor",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "IN3",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "IN3",
+                    "x": -3,
+                    "y": 3
+                },
+                {
+                    "designation": "IN4",
+                    "domain": "logic",
+                    "id": 5,
+                    "name": "IN4",
+                    "x": -3,
+                    "y": 5
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 8.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,6",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "≥1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,3 -2,3",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,5 -2,5",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2.25,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "2.5,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K",
+            "variantOf": "41820f90-96d7-5661-8c08-95b09234df51"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "toggle"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betätigen",
+                        "en": "Operate by hand"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "LogicSwitch",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Rastender Logikschalter: jeder Klick schaltet den Ausgang zwischen 0 und 1 um. Der Anfangszustand legt den Ausgang beim Start fest.",
+                "en": "Latching logic switch: each click toggles its output between 0 and 1. The initial state sets the output at the start."
+            },
+            "drives": "",
+            "id": "ff0191ab-5d91-5938-84e3-b69575d01dce",
+            "kind": "part",
+            "name": {
+                "de": "Logikschalter",
+                "en": "Logic switch"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "editable",
+                    "key": "initialState",
+                    "label": {
+                        "de": "Anfangszustand ein",
+                        "en": "Initial state on"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -2.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-1.5,0.4 -0.8,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.8,0.4 1.5,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "-0.8,0.4",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 26.6,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-0.8,0.4 0.6,-0.3",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "dash": [
+                                0.15,
+                                0.15
+                            ],
+                            "points": "-0.1,0.05 -0.1,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.4,-0.6 0.2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-1.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "S"
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 2,
+    "id": "b0ba8918-28e1-5922-bb56-def14978e31a",
+    "properties": {
+        "title": "Logic basics"
+    },
+    "root": "00000000-0000-0000-0000-000000000000",
+    "writtenBy": "0.0.0"
+}

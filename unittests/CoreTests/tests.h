@@ -106,4 +106,5 @@
 #include "tests/TST_logicDomain.h"
 #include "tests/TST_scriptFrontEnd.h"
 #include "tests/TST_logicEngine.h"
+#include "tests/TST_logicLibrary.h"
 #include "tests/TST_scenarioTests.h"

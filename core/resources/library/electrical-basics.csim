@@ -5603,6 +5603,13 @@
                         "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
                         "en": "Port name beside the symbol instead of inside it, no longer covered."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Neuer Parameter Signaltyp (Bit, Ganzzahl, Gleitkommazahl) für Logik-Ports.",
+                        "en": "New parameter signal type (bit, integer, real) for logic ports."
+                    }
                 }
             ],
             "description": {
@@ -5728,6 +5735,39 @@
                         "en": "Bus type"
                     },
                     "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Bit",
+                                "en": "Bit"
+                            },
+                            "value": "bit"
+                        },
+                        {
+                            "label": {
+                                "de": "Ganzzahl",
+                                "en": "Integer"
+                            },
+                            "value": "int"
+                        },
+                        {
+                            "label": {
+                                "de": "Gleitkommazahl",
+                                "en": "Real"
+                            },
+                            "value": "real"
+                        }
+                    ],
+                    "default": "bit",
+                    "exposure": "editable",
+                    "key": "signalType",
+                    "label": {
+                        "de": "Signaltyp",
+                        "en": "Signal type"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -5739,7 +5779,7 @@
                     "y": 0
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -14806,6 +14846,13 @@
                         "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
                         "en": "Port name beside the symbol instead of inside it, no longer covered."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Neuer Parameter Signaltyp (Bit, Ganzzahl, Gleitkommazahl) für Logik-Ports.",
+                        "en": "New parameter signal type (bit, integer, real) for logic ports."
+                    }
                 }
             ],
             "description": {
@@ -14931,6 +14978,39 @@
                         "en": "Bus type"
                     },
                     "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Bit",
+                                "en": "Bit"
+                            },
+                            "value": "bit"
+                        },
+                        {
+                            "label": {
+                                "de": "Ganzzahl",
+                                "en": "Integer"
+                            },
+                            "value": "int"
+                        },
+                        {
+                            "label": {
+                                "de": "Gleitkommazahl",
+                                "en": "Real"
+                            },
+                            "value": "real"
+                        }
+                    ],
+                    "default": "bit",
+                    "exposure": "editable",
+                    "key": "signalType",
+                    "label": {
+                        "de": "Signaltyp",
+                        "en": "Signal type"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -14942,7 +15022,7 @@
                     "y": 0
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -23183,6 +23263,13 @@
                         "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
                         "en": "Port name beside the symbol instead of inside it, no longer covered."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Neuer Parameter Signaltyp (Bit, Ganzzahl, Gleitkommazahl) für Logik-Ports.",
+                        "en": "New parameter signal type (bit, integer, real) for logic ports."
+                    }
                 }
             ],
             "description": {
@@ -23308,6 +23395,39 @@
                         "en": "Bus type"
                     },
                     "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Bit",
+                                "en": "Bit"
+                            },
+                            "value": "bit"
+                        },
+                        {
+                            "label": {
+                                "de": "Ganzzahl",
+                                "en": "Integer"
+                            },
+                            "value": "int"
+                        },
+                        {
+                            "label": {
+                                "de": "Gleitkommazahl",
+                                "en": "Real"
+                            },
+                            "value": "real"
+                        }
+                    ],
+                    "default": "bit",
+                    "exposure": "editable",
+                    "key": "signalType",
+                    "label": {
+                        "de": "Signaltyp",
+                        "en": "Signal type"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -23319,7 +23439,7 @@
                     "y": 0
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {

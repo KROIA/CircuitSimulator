@@ -135,5 +135,9 @@ namespace CircuitSimulator
 		std::unique_ptr<Behaviour> createPowerSupply(const RuntimeModel::Component& component);	// SupplyBehaviours.cpp
 		std::unique_ptr<Behaviour> createGate(const RuntimeModel::Component& component);	// LogicBehaviours.cpp
 		std::unique_ptr<Behaviour> createClock(const RuntimeModel::Component& component);	// LogicBehaviours.cpp
+		std::unique_ptr<Behaviour> createConstant(const RuntimeModel::Component& component);	// LogicBehaviours.cpp
+		std::unique_ptr<Behaviour> createLogicSwitch(const RuntimeModel::Component& component);	// LogicBehaviours.cpp
+		std::unique_ptr<Behaviour> createIndicator(const RuntimeModel::Component& component);	// LogicBehaviours.cpp
+		std::unique_ptr<Behaviour> createDisplay(const RuntimeModel::Component& component);	// LogicBehaviours.cpp
 	}
 }

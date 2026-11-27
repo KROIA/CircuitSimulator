@@ -63,7 +63,18 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
-		const char* const kStandardLibrary = ":/library/electrical-basics.csim";
+		// The standard libraries in browser order (T-198): electrical, then logic.
+		const char* const kStandardLibraries[] = { ":/library/electrical-basics.csim", ":/library/logic-basics.csim" };
+
+		// The standard libraries of the session: its first libraries (the window adds them before any user library).
+		std::vector<const Project*> standardLibraries(const ProjectSession& session)
+		{
+			const std::vector<Project>& libraries = session.context().libraries;
+			std::vector<const Project*> standard;
+			for (std::size_t k = 0; k < libraries.size() && k < std::size(kStandardLibraries); ++k)
+				standard.push_back(&libraries[k]);
+			return standard;
+		}
 
 		using Type = ArgumentInfo::Type;
 
@@ -189,10 +200,13 @@ namespace CircuitSimulator
 		m_session->setUndoLimit(settings.undoLimit());
 		connect(&settings, &AppSettingsStore::undoLimitChanged, m_session, &ProjectSession::setUndoLimit);
 		m_operateTool = std::make_unique<OperateTool>(*m_session);
-		Project library;
-		Diagnostic problem;
-		if (loadProject(QString::fromLatin1(kStandardLibrary), library, problem))
-			m_session->addLibrary(library);
+		for (const char* path : kStandardLibraries)
+		{
+			Project library;
+			Diagnostic problem;
+			if (loadProject(QString::fromLatin1(path), library, problem))
+				m_session->addLibrary(library);
+		}
 
 		// The find bar (T-087) sits above the sheet tabs.
 		QWidget* centre = new QWidget(this);
@@ -994,8 +1008,11 @@ namespace CircuitSimulator
 				for (SheetView* view : m_views)
 					view->addAction(action);
 			}
-		if (!m_session->context().libraries.empty())
-			m_partActions = PlaceTool::createPartActions(*m_hub, m_session->context().libraries.front(), this);
+		for (const Project* library : standardLibraries(*m_session))
+		{
+			std::vector<PlaceTool::PartAction> actions = PlaceTool::createPartActions(*m_hub, *library, this);
+			m_partActions.insert(m_partActions.end(), actions.begin(), actions.end());
+		}
 		for (const PlaceTool::PartAction& part : m_partActions)
 			addAction(part.action);
 		m_library->setPartActions(m_partActions);
@@ -1169,8 +1186,8 @@ namespace CircuitSimulator
 			m_symbolEditors->setTheme(kind);
 			m_scope->setTheme(kind);
 			m_phasor->setTheme(kind);
-			if (!m_session->context().libraries.empty())
-				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
+			for (const Project* library : standardLibraries(*m_session))
+				PlaceTool::setPartIcons(m_partActions, *library, kind);
 			const QPalette colours = AppTheme::palette(kind);
 			tabs->setStyleSheet(libraryStyle
 				+ QStringLiteral("QTabWidget::pane { border-top: 1px solid %3; }"

@@ -231,6 +231,7 @@ namespace CircuitSimulator
 				int node = -1;		// member-0 node
 				QString domain;		// of its net (busNets()): its pins' domain, electrical when it has no pins
 				const BusType* bus = nullptr;	// its net's bus type; null on a single-conductor net
+				QString signalType;	// a logic net with pins: their signal type (T-198); empty otherwise
 			};
 			std::vector<Potential> potentials;
 
@@ -499,9 +500,31 @@ namespace CircuitSimulator
 						added.members = nodes;
 					else
 						added.byDomain.insert(potential.domain, nodes.front());
+					if (!potential.signalType.isEmpty())
+					{
+						added.signalType = potential.signalType;
+						added.typeText = text;
+						added.typeAt = at;
+					}
 					return;
 				}
 				GlobalPotential& first = *known;
+				// One signal type per logic potential across definitions (T-198); the per-net check covers one definition.
+				if (!potential.bus && !potential.signalType.isEmpty())
+				{
+					if (first.signalType.isEmpty())
+					{
+						first.signalType = potential.signalType;
+						first.typeText = text;
+						first.typeAt = at;
+					}
+					else if (first.signalType != potential.signalType && !first.typeMismatch)
+					{
+						first.typeMismatch = true;
+						m_diagnostics.push_back(finding(Diagnostic::Source::Compile, Diagnostic::Severity::Error, QStringLiteral("compile.logicTypeMismatch"),
+														{ first.typeText, first.signalType, text, potential.signalType }, { first.typeAt, at }));
+					}
+				}
 				if (first.bus != potential.bus)
 				{
 					if (!first.mismatch)
@@ -824,6 +847,7 @@ namespace CircuitSimulator
 					potential.bus = bus == busOf.end() ? nullptr : bus->second;
 					const auto pins = pinsOfNet.find(net);
 					potential.domain = pins == pinsOfNet.end() ? domainOf({}) : pins->second.front().domain;
+					potential.signalType = pins != pinsOfNet.end() && potential.domain == Keys::kLogic ? pins->second.front().signalType : QString();
 				}
 			}
 
@@ -1177,6 +1201,12 @@ namespace CircuitSimulator
 				QString text;					// "A1/A2:PE", "PE" on the root
 				Diagnostic::Location at;
 				bool mismatch = false;			// compile.busMismatch reported for this name
+				// The first logic net of this name with pins (T-198): its signal type, text and location; a later one of
+				// another type is compile.logicTypeMismatch, once per name.
+				QString signalType;
+				QString typeText;
+				Diagnostic::Location typeAt;
+				bool typeMismatch = false;
 			};
 			QHash<QString, GlobalPotential> m_potentials;
 		};

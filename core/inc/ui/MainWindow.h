@@ -99,8 +99,9 @@ namespace CircuitSimulator
 	// dialog.projectSettings (ProjectSettingsDialog; OK runs project.setSettings with the changed values, one undo
 	// step), help.about.
 	// The undo limit follows the application settings (AppSettingsStore::undoLimitChanged). The window loads the
-	// standard library (:/library/electrical-basics.csim) as the session's library: edit.place embeds from it.
-	// Each part of the standard library has a window action (PlaceTool::createPartActions) "tool.place.<definition id
+	// standard libraries (:/library/electrical-basics.csim, then :/library/logic-basics.csim, T-198) as the session's
+	// first libraries: edit.place embeds from them.
+	// Each part of the standard libraries has a window action (PlaceTool::createPartActions) "tool.place.<definition id
 	// without braces>"; the part shortcuts (1-0, G, E, T, Q, K, L, M, D) are window shortcuts of these actions. The
 	// parts have no ribbon buttons (T-127) except the three Port parts in the Insert tab's group "Block".
 	// Component browser (T-127, replaces the Library panel of T-044): "dock.library" (title "Component Browser")

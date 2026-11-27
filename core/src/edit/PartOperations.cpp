@@ -74,6 +74,22 @@ namespace CircuitSimulator
 			return made;
 		}
 
+		// A logic pin (T-198): designated by its name, so notation reaches it (K1.OUT).
+		PinDecl logicPin(const QString& name, int x, int y, const QString& signalType = Keys::kBit)
+		{
+			PinDecl made = pin(name, x, y);
+			made.domain = Keys::kLogic;
+			made.signalType = signalType;
+			return made;
+		}
+
+		// The data types of a constant (T-198).
+		std::vector<ParameterChoice> dataTypes()
+		{
+			return { choice(Keys::kBit, texts(u"Bit", u"Bit")), choice(Keys::kInt, texts(u"Integer", u"Ganzzahl")),
+					 choice(Keys::kReal, texts(u"Real", u"Gleitkommazahl")) };
+		}
+
 		// The parameters of the voltage and power rating (Coil, Load).
 		std::vector<ParameterDecl> rating(double power)
 		{
@@ -289,6 +305,52 @@ namespace CircuitSimulator
 			supply.pins = { pin(QStringLiteral("L"), -2, -4), pin(QStringLiteral("N"), 0, -4), pin(QStringLiteral("PE"), 2, -4),
 							pin(QStringLiteral("L+"), -2, 4), pin(QStringLiteral("M"), 2, 4) };
 			infos.push_back(supply);
+
+			// Logic parts (T-197, T-198, D-065 Q4/Q5): signal flow left to right, inputs at x = -3, outputs at x = 3.
+			BehaviourInfo gate{ Keys::kGate, texts(u"Logic gate", u"Logikgatter"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			gate.parameters = { parameter(Keys::kKind, Keys::kAnd, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+										  { choice(Keys::kAnd, texts(u"AND", u"UND")), choice(Keys::kOr, texts(u"OR", u"ODER")),
+											choice(Keys::kXor, texts(u"XOR", u"Exklusiv-ODER")), choice(Keys::kNot, texts(u"NOT", u"NICHT")),
+											choice(Keys::kNand, texts(u"NAND", u"NAND")), choice(Keys::kNor, texts(u"NOR", u"NOR")) }) };
+			gate.pins = { logicPin(QStringLiteral("IN1"), -3, -1), logicPin(QStringLiteral("IN2"), -3, 1), logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(gate);
+
+			BehaviourInfo clock{ Keys::kClock, texts(u"Clock generator", u"Taktgeber"), {}, {}, {}, QStringLiteral("G"), QString(), true };
+			ParameterDecl period = parameter(Keys::kPeriod, 1.0, Exposure::Editable, texts(u"Period", u"Periodendauer"), QStringLiteral("s"), 0.0);
+			ParameterDecl duty = parameter(Keys::kDuty, 0.5, Exposure::Editable, texts(u"Duty cycle", u"Tastgrad"), QString(), 0.0, 1.0);
+			period.tunable = true;
+			duty.tunable = true;
+			clock.parameters = { period, duty };
+			clock.pins = { logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(clock);
+
+			BehaviourInfo constant{ Keys::kConstant, texts(u"Constant", u"Konstante"), {}, {}, {}, QString(), QString(), true };
+			ParameterDecl value = parameter(Keys::kValue, 1.0, Exposure::Editable, texts(u"Value", u"Wert"));
+			value.tunable = true;
+			constant.parameters = { parameter(Keys::kDataType, Keys::kBit, Exposure::ReadOnly, texts(u"Data type", u"Datentyp"), QString(), std::nullopt,
+											  std::nullopt, dataTypes()),
+									value };
+			constant.pins = { logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(constant);
+
+			BehaviourInfo logicSwitch{ Keys::kLogicSwitch, texts(u"Logic switch", u"Logikschalter"), {}, {}, {}, QStringLiteral("S"), QString(), true };
+			logicSwitch.parameters = { parameter(Keys::kInitialState, false, Exposure::Editable, texts(u"Initial state on", u"Anfangszustand ein")) };
+			ActionSource toggle;
+			toggle.kind = ActionSource::Kind::Mouse;
+			toggle.mode = ActionSource::Mode::Toggle;
+			logicSwitch.actions = { action(Keys::kSwitchManual, { toggle }, false, Exposure::Editable, texts(u"Operate by hand", u"Von Hand betätigen")) };
+			logicSwitch.pins = { logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(logicSwitch);
+
+			BehaviourInfo indicator{ Keys::kIndicator, texts(u"Indicator", u"Logikanzeige"), {}, {}, {}, QStringLiteral("P"), QString(), true };
+			indicator.pins = { logicPin(QStringLiteral("IN"), -2, 0) };
+			infos.push_back(indicator);
+
+			BehaviourInfo display{ Keys::kDisplay, texts(u"Numeric display", u"Zahlenanzeige"), {}, {}, {}, QStringLiteral("P"), QString(), true };
+			display.parameters = { parameter(Keys::kDecimals, 0.0, Exposure::Editable, texts(u"Decimals", u"Nachkommastellen"), QString(), 0.0, 6.0),
+								   parameter(Keys::kUnit, QString(), Exposure::Editable, texts(u"Unit", u"Einheit")) };
+			display.pins = { logicPin(QStringLiteral("IN"), -3, 0, Keys::kInt) };
+			infos.push_back(display);
 
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
@@ -570,6 +632,13 @@ namespace CircuitSimulator
 			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
 		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)
 			return PinRule{};
+		// Logic (T-198): a gate has 1 to 4 inputs and OUT; a clock OUT and an optional EN; the others one pin.
+		if (behaviour == Keys::kGate)
+			return PinRule{ { 2, 3, 4, 5 }, 0 };
+		if (behaviour == Keys::kClock)
+			return PinRule{ { 1, 2 }, 0 };
+		if (behaviour == Keys::kConstant || behaviour == Keys::kLogicSwitch || behaviour == Keys::kIndicator || behaviour == Keys::kDisplay)
+			return PinRule{ { 1 }, 0 };
 		if (behaviour == Keys::kSource)
 		{
 			// The behaviour reads `kind` with dc as its fallback; an instance cannot change it unless it is editable.
