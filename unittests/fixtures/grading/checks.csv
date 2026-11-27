@@ -1,0 +1,5 @@
+﻿File;off at start;starts;self-hold;stops;stop dominant
+broken.csim;;;;;
+correct.csim;pass;pass;pass;pass;pass
+missing-self-hold.csim;pass;pass;FAIL got false;pass;pass
+stop-not-dominant.csim;pass;pass;pass;pass;FAIL got true

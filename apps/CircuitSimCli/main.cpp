@@ -14,6 +14,8 @@
 // `--script <file.js>` runs a JavaScript macro against a private copy of the project (T-202: ScenarioRunner; file-writing
 // commands only with `--allow-files`, wall time `--timeout <s>`, default 60 s). `--test <file.test.js | name | all>` runs
 // scenario tests, each against a private copy (T-203: a test file, a test embedded in the project, or all of them).
+// `--grade <test.js> --submissions <folder | pattern> --report <file>` grades student solutions into an XLSX or CSV
+// report (T-205: commands/Grading.h; `--isolate` a child process per submission, `--grade-child` is that child).
 // `--help` prints the usage.
 #include "BenchGenerators.h"
 #include "CircuitSimulator.h"
@@ -62,6 +64,8 @@ namespace
 		"       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
 		"       CircuitSimCli [--project <file>] --script <file.js> [--allow-files] [--timeout <s>]\n"
 		"       CircuitSimCli [--project <file>] --test (<file.test.js> | <embedded test name> | all) [--timeout <s>]\n"
+		"       CircuitSimCli --grade <test.js> --submissions (<folder> | <pattern>) --report <file.xlsx | file.csv> [--report-checks <file.csv>]\n"
+		"                     [--timeout <s>] [--isolate]\n"
 		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout> | --generate-logic <chains>) [--steps <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc] | --generate-logic <chains>) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
@@ -84,7 +88,12 @@ namespace
 		"  sim.saveRecording, library.export). --timeout <s>: wall time limit of the script, default 60, 0 = none.\n"
 		"  --test: runs a scenario test against a private copy of the project, with test.expect, test.check, press, wait,\n"
 		"  waitUntil, ... (files group off): a .test.js file, a test embedded in the project by name, or all embedded tests.\n"
-		"  Prints one line per result (expect ...: pass | FAIL got ...), `points <got>/<max>` and `result pass | fail`.\n";
+		"  Prints one line per result (expect ...: pass | FAIL got ...), `points <got>/<max>` and `result pass | fail`.\n"
+		"  --grade: runs the test script against every submission (the .csim files of a folder, or a pattern such as\n"
+		"  hand-in/*.csim), each on its own, and writes the report: .xlsx with the sheets Summary and Checks, .csv the\n"
+		"  summary (--report-checks <file.csv>: the checks table). A file that does not open, a script error or the\n"
+		"  --timeout scores 0 with the reason. Prints `grade <file> <points>/<max> <pass | fail | error>` per submission\n"
+		"  and `graded <n> submissions <report>`. --isolate: each submission in a child process (a crash scores 0).\n";
 
 	// Median, min and max of `values` (sorted in place) as "median (min - max)" with two decimals.
 	QString spread(std::vector<double>& values)
@@ -734,13 +743,24 @@ int main(int argc, char* argv[])
 	options.test = value(arguments, "test");	// T-203
 	if (arguments.hasArgument("timeout"))
 		options.timeoutMs = int(std::max(0.0, value(arguments, "timeout").toDouble()) * 1000.0);
+	options.grade = value(arguments, "grade");	// T-205
+	options.submissions = value(arguments, "submissions");
+	options.report = value(arguments, "report");
+	options.reportChecks = value(arguments, "report-checks");
+	options.isolate = arguments.hasArgument("isolate");
+	options.gradeChild = value(arguments, "grade-child");	// internal: the child of --isolate
+	if (!options.grade.isEmpty() && options.gradeChild.isEmpty() && (options.submissions.isEmpty() || options.report.isEmpty()))
+	{
+		std::cerr << kUsage;
+		return 1;
+	}
 	const int rungs = value(arguments, "generate").toInt();
 	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
 	const bool editRun = arguments.hasArgument("bench-edit");
 	const int logicChains = value(arguments, "generate-logic").toInt();	// T-197
 	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0 || logicChains > 0)) || ((renderRun || editRun || docRun) && rungs > 0) || (renderRun && logicChains > 0);
-	if (options.project.isEmpty() && !generatedRun && options.script.isEmpty() && options.test.isEmpty())
+	if (options.project.isEmpty() && !generatedRun && options.script.isEmpty() && options.test.isEmpty() && options.grade.isEmpty())
 	{
 		std::cerr << kUsage;
 		return 1;

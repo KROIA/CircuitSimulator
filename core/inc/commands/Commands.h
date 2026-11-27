@@ -7,6 +7,7 @@
 
 #include "commands/CliRun.h"
 #include "commands/CommandRegistry.h"
+#include "commands/Grading.h"
 #include "commands/InstancePaths.h"
 #include "commands/ProjectSession.h"
 #include "commands/ScenarioRunner.h"

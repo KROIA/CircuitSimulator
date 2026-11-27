@@ -44,6 +44,18 @@ namespace CircuitSimulator
 		// every embedded test (sorted by name). Each runs privately (test mode, files group off, wall time `timeoutMs`);
 		// nothing else of the run happens then. An existing file wins over an embedded test of the same name.
 		QString test;
+		// Grading (T-205, Q13): the test script `grade` runs against every submission (`submissions`: a folder of .csim
+		// files or a wildcard pattern; findSubmissions), each in a fresh context (or a child process with `isolate`),
+		// wall time `timeoutMs` each. The summary goes to `report` (.xlsx: sheets Summary and Checks; .csv: the summary),
+		// the checks table to `reportChecks` (.csv) when set. Nothing else of the run happens then.
+		QString grade;
+		QString submissions;
+		QString report;
+		QString reportChecks;
+		bool isolate = false;
+		// The child of an isolated grading run: grades this one submission with `grade` and prints
+		// GradedSubmission::toJson() on one line (no report, no other output).
+		QString gradeChild;
 	};
 
 	// Stimulus file (JSON; also the format a recording is saved in):
@@ -83,6 +95,12 @@ namespace CircuitSimulator
 	// <location>); with `all` each test's lines follow "test <name>". A test that cannot be found prints
 	// "error test.unknownTest (<name>)", an unreadable file "error file.readFailed (<file>, <why>)". The run ends with
 	// the result line: pass when every test ran without a script error and every result passed.
+	// A grading run (`grade`) prints one line per submission, in natural order of the file names
+	//   grade <file> <points>/<max> <status>        (status pass | fail | error; max of GradingReport::maxPoints)
+	// then "graded <n> submissions <report>". It returns 0 when every submission was graded (passed or not) and the
+	// report was written, else 1 with the error line: "error grade.noSubmissions (<submissions>)", "error
+	// grade.badReport (<file>)" for a report that is not .xlsx or .csv (a checks report that is not .csv), the test
+	// file's "error file.readFailed (<file>, <why>)", or the report's "error file.writeFailed (<file>, <why>)".
 	// Returns 0 when every command ran and every expectation passed, else 1.
 	CIRCUIT_SIMULATOR_API int runCli(const CliOptions& options, QTextStream& out);
 }

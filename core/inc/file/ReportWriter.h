@@ -20,6 +20,6 @@ namespace CircuitSimulator
 	// Writes reportCsv() to `path` (writeFileBytes(): all or nothing, tried again while the old file is held, I-015). Fails with file.writeFailed (path, reason).
 	CIRCUIT_SIMULATOR_API bool writeReportCsv(const QString& path, const ReportTable& table, Diagnostic& error);
 	// Writes an XLSX workbook with one worksheet per table, in order, named by the table: the header row, then the rows;
-	// int cells as numbers. An existing file is replaced (tried again while it is held, I-015). Fails with file.writeFailed (path, reason).
+	// int and double cells as numbers. An existing file is replaced (tried again while it is held, I-015). Fails with file.writeFailed (path, reason).
 	CIRCUIT_SIMULATOR_API bool writeReportXlsx(const QString& path, const std::vector<ReportTable>& tables, Diagnostic& error);
 }

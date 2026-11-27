@@ -111,3 +111,4 @@
 #include "tests/TST_bridges.h"
 #include "tests/TST_scenarioTests.h"
 #include "tests/TST_replay.h"
+#include "tests/TST_grading.h"

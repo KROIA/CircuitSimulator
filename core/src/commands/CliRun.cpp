@@ -2,9 +2,11 @@
 // @brief runCli: the CircuitSimCli run through registry commands (file.open, sim.start, sim.input, sim.advance, queries).
 #include "commands/CliRun.h"
 #include "commands/CommandRegistry.h"
+#include "commands/Grading.h"
 #include "commands/ScenarioRunner.h"
 #include "commands/StimulusFile.h"
 #include "TestCommands.h"
+#include "file/ReportWriter.h"
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -123,11 +125,76 @@ namespace CircuitSimulator
 			}
 			return finish(passed);
 		}
+
+		// The grading run of the CLI (T-205, Q13): the test against every submission, then the report files.
+		int runGrade(const CliOptions& options, QTextStream& out)
+		{
+			const auto refuse = [&out](const Diagnostic& diagnostic) {
+				out << diagnosticLine(diagnostic) << '\n';
+				out.flush();
+				return 1;
+			};
+			const auto refusal = [&refuse](Diagnostic::Source source, const QString& code, const QStringList& arguments) {
+				Diagnostic bad;
+				bad.source = source;
+				bad.code = code;
+				bad.arguments = arguments;
+				return refuse(bad);
+			};
+			GradingOptions grading;
+			grading.timeoutMs = options.timeoutMs;
+			grading.isolate = options.isolate && options.gradeChild.isEmpty();
+			GradingReport report;
+			Diagnostic error;
+
+			// The child of an isolated run: one submission, its result as one JSON line.
+			if (!options.gradeChild.isEmpty())
+			{
+				GradedSubmission graded;
+				if (gradeSubmissions(options.grade, { options.gradeChild }, grading, report, error) && !report.submissions.empty())
+					graded = report.submissions.front();
+				else
+				{
+					graded.file = QFileInfo(options.gradeChild).fileName();
+					graded.error = QStringLiteral("open: ") + diagnosticLine(error);
+				}
+				out << QJsonDocument(graded.toJson()).toJson(QJsonDocument::Compact) << '\n';
+				out.flush();
+				return 0;
+			}
+
+			const QString reportSuffix = QFileInfo(options.report).suffix().toLower();
+			if (reportSuffix != QLatin1String("xlsx") && reportSuffix != QLatin1String("csv"))
+				return refusal(Diagnostic::Source::Command, QStringLiteral("grade.badReport"), { options.report });
+			if (!options.reportChecks.isEmpty() && QFileInfo(options.reportChecks).suffix().toLower() != QLatin1String("csv"))
+				return refusal(Diagnostic::Source::Command, QStringLiteral("grade.badReport"), { options.reportChecks });
+			const QStringList submissions = findSubmissions(options.submissions);
+			if (submissions.isEmpty())
+				return refusal(Diagnostic::Source::Command, QStringLiteral("grade.noSubmissions"), { options.submissions });
+			if (!gradeSubmissions(options.grade, submissions, grading, report, error))
+				return refuse(error);
+
+			const auto pointsText = [](double points) { return QString::number(points, 'g', 6); };
+			const double max = report.maxPoints();
+			for (const GradedSubmission& graded : report.submissions)
+				out << "grade " << graded.file << ' ' << pointsText(graded.points()) << '/' << pointsText(max) << ' ' << graded.status() << '\n';
+			const bool written = reportSuffix == QLatin1String("xlsx") ? writeReportXlsx(options.report, { report.summaryTable(), report.checksTable() }, error)
+																		: writeReportCsv(options.report, report.summaryTable(), error);
+			if (!written)
+				return refuse(error);
+			if (!options.reportChecks.isEmpty() && !writeReportCsv(options.reportChecks, report.checksTable(), error))
+				return refuse(error);
+			out << "graded " << report.submissions.size() << " submissions " << options.report << '\n';
+			out.flush();
+			return 0;
+		}
 	}
 
 	int runCli(const CliOptions& options, QTextStream& out)
 	{
 		CS_COMMAND_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		if (!options.grade.isEmpty())
+			return runGrade(options, out);
 		if (!options.script.isEmpty())
 			return runScript(options, out);
 		if (!options.test.isEmpty())
