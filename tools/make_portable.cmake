@@ -335,7 +335,7 @@ library(CrashReport crashreport "" "https://github.com/KROIA/CrashReport" LICENS
 library(Logger logger "" "https://github.com/KROIA/Logger" LICENSE LICENSE.md LICENSE.txt)
 library(QtLLM qtllm "" "https://github.com/KROIA/QtLLM" LICENSE LICENSE.md LICENSE.txt)
 library(RibbonWidget ribbonwidget "" "https://github.com/KROIA/RibbonWidget" LICENSE LICENSE.md LICENSE.txt)
-library(ScriptHost scripthost "MIT" "https://github.com/KROIA/ScriptHost (fetched by QtLLM)" LICENSE LICENSE.md LICENSE.txt)
+library(ScriptHost scripthost "MIT" "https://github.com/KROIA/ScriptHost (fetched by QtLLM; the script engine of the programs, T-202)" LICENSE LICENSE.md LICENSE.txt)
 library(Eigen eigen "Mozilla Public License 2.0 (MPL-2.0); see Eigen/COPYING.README for the few files under other licences"
         "https://gitlab.com/libeigen/eigen (tag 3.4.0; header-only)"
         COPYING.MPL2 COPYING.README COPYING.BSD COPYING.APACHE COPYING.MINPACK COPYING.LGPL COPYING.GPL)

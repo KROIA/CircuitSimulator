@@ -2,7 +2,9 @@
 // @brief runCli: the CircuitSimCli run through registry commands (file.open, sim.start, sim.input, sim.advance, queries).
 #include "commands/CliRun.h"
 #include "commands/CommandRegistry.h"
+#include "commands/ScenarioRunner.h"
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -62,11 +64,48 @@ namespace CircuitSimulator
 		{
 			return QString::number(time, 'f', 3);
 		}
+
+		// The script run of the CLI (T-202): the script against a private copy of the project, on a worker thread.
+		int runScript(const CliOptions& options, QTextStream& out)
+		{
+			const auto finish = [&out](bool passed) {
+				out << (passed ? "result pass\n" : "result fail\n");
+				out.flush();
+				return passed ? 0 : 1;
+			};
+			QFile file(options.script);
+			if (!file.open(QIODevice::ReadOnly))
+			{
+				Diagnostic bad;
+				bad.source = Diagnostic::Source::Command;
+				bad.code = QStringLiteral("cli.badScriptFile");
+				bad.arguments = QStringList{ options.script, file.errorString() };
+				out << diagnosticLine(bad) << '\n';
+				return finish(false);
+			}
+			ScenarioInput input;
+			input.limits.timeoutMs = options.timeoutMs;
+			// One byte past the limit is enough for the runner to refuse a script that is too large.
+			input.code = QString::fromUtf8(file.read(qint64(input.limits.maxScriptBytes) + 1));
+			input.name = QFileInfo(options.script).fileName();
+			input.path = options.project;
+			input.allowFiles = options.allowFiles;
+			const ScenarioResult result = ScenarioRunner::run(input);
+			for (const QString& line : result.log)
+				out << line << '\n';
+			if (result.ok && !result.value.isNull() && !result.value.isUndefined())
+				out << "value " << QJsonDocument(QJsonArray{ result.value }).toJson(QJsonDocument::Compact).mid(1).chopped(1) << '\n';
+			if (!result.ok)
+				out << result.errorLine() << '\n';
+			return finish(result.ok);
+		}
 	}
 
 	int runCli(const CliOptions& options, QTextStream& out)
 	{
 		CS_COMMAND_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		if (!options.script.isEmpty())
+			return runScript(options, out);
 		CommandRegistry registry;
 		addStandardCommands(registry);
 		CommandContext context;

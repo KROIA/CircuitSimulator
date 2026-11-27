@@ -9,7 +9,8 @@
 // and graphics) for --bench, --bench-render and `--bench-doc`, which times crossReferences, query.bom and PDF export.
 // The generated circuits are in BenchGenerators.h. `--trace <file.csv>` writes the recorded traces of the `--signals` (T-172),
 // `--export-timing <file.svg|png>` their timing diagram (T-173; `--scope <lanes>` adds one to the --bench-render frames);
-// `--help` prints the usage.
+// `--script <file.js>` runs a JavaScript macro against a private copy of the project (T-202: ScenarioRunner; file-writing
+// commands only with `--allow-files`, wall time `--timeout <s>`, default 60 s). `--help` prints the usage.
 #include "BenchGenerators.h"
 #include "CircuitSimulator.h"
 #include "CommandLineParser.h"
@@ -55,6 +56,7 @@ namespace
 		"                     [--export-timing <file.svg | file.png>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
 		"       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
+		"       CircuitSimCli [--project <file>] --script <file.js> [--allow-files] [--timeout <s>]\n"
 		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
@@ -67,7 +69,12 @@ namespace
 		"  (booleans and choices as bars, numbers as lines), written after the run.\n"
 		"  --scope <lanes> (--bench-render): the animated frames also draw a timing diagram of that many lanes, as the Scope\n"
 		"  panel does (follow-live, 10 s window), and their frame times include it.\n"
-		"  --plain-paint (--bench-render): grid dots filled one by one and texts laid out on every draw, as before I-039.\n";
+		"  --plain-paint (--bench-render): grid dots filled one by one and texts laid out on every draw, as before I-039.\n"
+		"  --script <file.js>: runs the script against a private copy of the project (the project file is never changed);\n"
+		"  every command is a method named by its id with one object argument, e.g.\n"
+		"  sim.input({target: \"S1.switchManual\", value: true}). Prints the script's log and `result pass | fail`.\n"
+		"  --allow-files: the script may write files (file.save*, file.export*, report.export, trace.export*,\n"
+		"  sim.saveRecording, library.export). --timeout <s>: wall time limit of the script, default 60, 0 = none.\n";
 
 	// Median, min and max of `values` (sorted in place) as "median (min - max)" with two decimals.
 	QString spread(std::vector<double>& values)
@@ -607,7 +614,8 @@ int main(int argc, char* argv[])
 	const bool renderRun = arguments.hasArgument("bench-render");
 	const bool docRun = arguments.hasArgument("bench-doc");	// exports a PDF
 	const bool pageExportRun = arguments.hasArgument("export-pdf") || arguments.hasArgument("export-svg") || arguments.hasArgument("export-png")
-							   || arguments.hasArgument("export-timing");
+							   || arguments.hasArgument("export-timing")
+							   || (arguments.hasArgument("script") && arguments.hasArgument("allow-files"));	// a script may export pages
 	const std::unique_ptr<QCoreApplication> app = renderRun || docRun || pageExportRun ? std::make_unique<QGuiApplication>(argc, argv)
 																			 : std::make_unique<QCoreApplication>(argc, argv);
 	CircuitSimulator::initResources();
@@ -650,12 +658,16 @@ int main(int argc, char* argv[])
 	options.exportSvg = value(arguments, "export-svg");
 	options.exportPng = value(arguments, "export-png");
 	options.reports = !arguments.hasArgument("no-reports");	// T-112: the BOM and wire list pages by default (--reports states it)
+	options.script = value(arguments, "script");	// T-202
+	options.allowFiles = arguments.hasArgument("allow-files");
+	if (arguments.hasArgument("timeout"))
+		options.timeoutMs = int(std::max(0.0, value(arguments, "timeout").toDouble()) * 1000.0);
 	const int rungs = value(arguments, "generate").toInt();
 	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
 	const bool editRun = arguments.hasArgument("bench-edit");
 	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0)) || ((renderRun || editRun || docRun) && rungs > 0);
-	if (options.project.isEmpty() && !generatedRun)
+	if (options.project.isEmpty() && !generatedRun && options.script.isEmpty())
 	{
 		std::cerr << kUsage;
 		return 1;

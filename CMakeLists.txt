@@ -54,6 +54,7 @@ set(QT_MODULES
   Widgets
   Svg
   PrintSupport
+  Qml
 )
 
 # Library file name settings

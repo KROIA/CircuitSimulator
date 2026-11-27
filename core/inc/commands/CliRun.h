@@ -33,6 +33,13 @@ namespace CircuitSimulator
 		QString exportSvg;
 		QString exportPng;
 		bool reports = true;	// the page exports end with the BOM and wire list pages (T-112; `reports` of the commands)
+		// Script run (T-202): the JavaScript file (or resource) runs as a macro against a private copy of `project`
+		// (ScenarioRunner; `project` may be empty: the script starts without one). Nothing else of the run happens then.
+		// The files group (file.save, *.export*, sim.saveRecording, ...) only with `allowFiles`; the wall time limit is
+		// `timeoutMs` (0 = none).
+		QString script;
+		bool allowFiles = false;
+		int timeoutMs = 60000;
 	};
 
 	// Stimulus file (JSON; also the format a recording is saved in):
@@ -57,6 +64,10 @@ namespace CircuitSimulator
 	//   report <kind> <rows> rows <file> (report export only)
 	//   export <pdf|svg|png> <pages> pages <file>[, <file> ...] (page export only; the files written)
 	//   result pass | result fail
+	// A script run prints the script's log lines as they are, then `value <JSON>` when the script returned something,
+	// `error <phase> line <n>: <message>` when it failed (ScenarioResult::errorLine; a failed command gives its
+	// diagnostic lines as the message), a script file that cannot be read `error cli.badScriptFile (<file>, <why>)`,
+	// and the result line.
 	// Returns 0 when every command ran and every expectation passed, else 1.
 	CIRCUIT_SIMULATOR_API int runCli(const CliOptions& options, QTextStream& out);
 }
