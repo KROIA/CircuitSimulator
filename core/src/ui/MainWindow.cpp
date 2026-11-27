@@ -9,6 +9,7 @@
 #include "ui/BlockParametersDialog.h"
 #include "ui/CentreArea.h"
 #include "ui/Clipboard.h"
+#include "ui/CommandPalette.h"
 #include "ui/FileWorkflow.h"
 #include "ui/FindBar.h"
 #include "ui/ComponentBrowser.h"
@@ -238,6 +239,14 @@ namespace CircuitSimulator
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
 		m_properties->setActionHub(m_hub);	// action keys clashing with command shortcuts
+		// The command palette (T-207) floats over the centre area.
+		m_palette = new CommandPalette(*m_hub, centre);
+		m_palette->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
+		connect(m_palette, &CommandPalette::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });
+		connect(m_palette, &CommandPalette::closed, this, [this]() {
+			if (!m_destroying)
+				m_view->setFocus(Qt::OtherFocusReason);
+		});
 		new MouseNavigation(*this, *m_hub);	// mouse buttons of view.back, view.forward, ... (T-094)
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
 		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() {	// fits the new sheets
@@ -416,6 +425,8 @@ namespace CircuitSimulator
 		m_sheetFormat = nullptr;
 		delete m_files;
 		m_files = nullptr;
+		delete m_palette;	// reads the hub
+		m_palette = nullptr;
 		delete m_hub;
 		m_hub = nullptr;
 	}
@@ -461,6 +472,14 @@ namespace CircuitSimulator
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Find")), QKeySequence(Qt::CTRL | Qt::Key_F), iconPath("view.find") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_findBar->open();
+						 return success();
+					 });
+		// Command palette (T-207).
+		registry.add({ QStringLiteral("view.commandPalette"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the command palette: runs a command by its name; @ jumps to a device tag, + places a library part.")), {},
+					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Command Palette")), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P), iconPath("view.commandPalette") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 m_palette->open();
 						 return success();
 					 });
 		// Sheet tabs (T-065).
@@ -1020,7 +1039,7 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Selection"), m_homeTab), { "edit.selectAll" });	// T-194
 		addButtons(new RibbonButtonGroup(tr("Tools"), m_homeTab), { "tool.select", "tool.wire", "tool.bind" });
 		addButtons(new RibbonButtonGroup(tr("Arrange"), m_homeTab), { "edit.rotate", "edit.mirror" });
-		addButtons(new RibbonButtonGroup(tr("Find"), m_homeTab), { "view.find" });
+		addButtons(new RibbonButtonGroup(tr("Find"), m_homeTab), { "view.find", "view.commandPalette" });
 
 		// The parts are in the component browser (T-127); the Insert tab keeps the recently used ones and the Port parts.
 		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));

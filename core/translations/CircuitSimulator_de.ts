@@ -461,6 +461,25 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::CommandPalette</name>
+    <message>
+        <source>Command; @ device tag; + library part</source>
+        <translation>Befehl; @ BMK; + Bibliotheksbauteil</translation>
+    </message>
+    <message>
+        <source>Command palette</source>
+        <translation>Befehlspalette</translation>
+    </message>
+    <message>
+        <source>In a locked block; it cannot be opened.</source>
+        <translation>In einem gesperrten Block; er lässt sich nicht öffnen.</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ComponentBrowser</name>
     <message>
         <source>Electrical</source>
@@ -5286,6 +5305,14 @@
     <message>
         <source>Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles.</source>
         <translation>Zeigt oder verbirgt den Bereich Zeiger, das Zeigerdiagramm des ausgewählten Bauteils oder der ausgewählten Leitung; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Opens the command palette: runs a command by its name; @ jumps to a device tag, + places a library part.</source>
+        <translation>Öffnet die Befehlspalette: führt einen Befehl über seinen Namen aus; @ springt zu einem BMK, + platziert ein Bibliotheksbauteil.</translation>
+    </message>
+    <message>
+        <source>Command Palette</source>
+        <translation>Befehlspalette</translation>
     </message>
     <message>
         <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>

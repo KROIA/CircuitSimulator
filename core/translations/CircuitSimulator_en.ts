@@ -461,6 +461,25 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::CommandPalette</name>
+    <message>
+        <source>Command; @ device tag; + library part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command palette</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In a locked block; it cannot be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::ComponentBrowser</name>
     <message>
         <source>Electrical</source>
@@ -5285,6 +5304,14 @@
     </message>
     <message>
         <source>Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the command palette: runs a command by its name; @ jumps to a device tag, + places a library part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command Palette</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

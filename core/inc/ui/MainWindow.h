@@ -35,6 +35,7 @@ namespace CircuitSimulator
 	class AppearanceEditor;
 	class AppTheme;
 	class CentreArea;
+	class CommandPalette;
 	class FileWorkflow;
 	class FindBar;
 	class FocusFrame;
@@ -146,6 +147,9 @@ namespace CircuitSimulator
 	// Find (T-087): view.find (Ctrl+F; Home tab, group "Find") opens the FindBar "findBar" above the sheet tabs; its
 	// jumps go through showLocation, a refused one (locked block) through the same path as a refused view.open, and
 	// closing it gives the focus back to the current view.
+	// Command palette (T-207): view.commandPalette (Ctrl+Shift+P, rebindable; Home tab, group "Find") opens the
+	// CommandPalette "dialog.commandPalette" over the centre area; its device jumps go through showLocation, a refused
+	// one as the find bar's, and closing it gives the focus back to the current view.
 	// Pages (T-157): the Pages panel "dock.pages" (PagesPanel; view.panel.pages, View tab group Panels) lists the
 	// document's pages; it is docked on the left below the component browser and shows in the default layout and in a
 	// layout saved before it existed. showDocumentPage() opens a page: a sheet in the view that shows it already, else
@@ -239,6 +243,7 @@ namespace CircuitSimulator
 		// Opens page `index` (0-based) of the document (PagesPanel::pages()), see above; false for no such page.
 		bool showDocumentPage(int index);
 		FindBar& findBar() { return *m_findBar; }
+		CommandPalette& commandPalette() { return *m_palette; }
 		// The symbol editor tabs (T-118).
 		SymbolEditors& symbolEditors() { return *m_symbolEditors; }
 		// The Properties dock follows the active centre tab (T-143). The active tab is the page made current by a tab
@@ -355,6 +360,7 @@ namespace CircuitSimulator
 		bool m_destroying = false;	// set first in the destructor
 		QPointer<ReportPageView> m_reportView;
 		FindBar* m_findBar = nullptr;
+		CommandPalette* m_palette = nullptr;
 		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
 		MessagesPanel* m_messages = nullptr;

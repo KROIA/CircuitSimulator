@@ -73,6 +73,7 @@
         <file>icons/commands/tool.image.svg</file>
         <file>icons/commands/view.fit.svg</file>
         <file>icons/commands/view.fitPage.svg</file>
+        <file>icons/commands/view.commandPalette.svg</file>
         <file>icons/commands/view.find.svg</file>
         <file>icons/commands/view.split.svg</file>
         <file>icons/commands/view.splitDown.svg</file>
