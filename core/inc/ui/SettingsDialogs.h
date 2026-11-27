@@ -25,6 +25,12 @@ namespace AppSettings::UI
 	class UI_AppSettingsEditor;
 }
 
+namespace ScriptHost
+{
+	class ScriptEngine;
+	class ScriptsWidget;
+}
+
 namespace CircuitSimulator
 {
 	// The AppSettings editor in a modal dialog "settingsDialog" (editor "settingsDialog.editor"): the groups of
@@ -49,7 +55,11 @@ namespace CircuitSimulator
 		// The sample a key field is wide enough for: about seven characters of a typical key combination.
 		static constexpr const char* kKeyFieldSample = "Ctrl+Sh";
 
-		explicit SettingsDialog(QWidget* parent = nullptr);
+		// With `scripting` (T-206) the dialog has a Scripts page: the root group "Scripts" (AppSettingsStore::
+		// scriptsGroupName) shows ScriptHost's ScriptsWidget ("settings.scripts") instead of the rows: may scripts run,
+		// which methods they may call (pending until Save), the runs of this session. Save applies it and stores the
+		// engine's user settings (AppSettingsStore::setScriptSettings); Cancel drops it.
+		explicit SettingsDialog(QWidget* parent = nullptr, ScriptHost::ScriptEngine* scripting = nullptr);
 
 		AppSettings::UI::UI_AppSettingsEditor& editor() const { return *m_editor; }
 		// The width of a key field: kKeyFieldSample in `field`'s font, plus the line edit's frame and margins.
@@ -74,8 +84,13 @@ namespace CircuitSimulator
 		void makeKeyRow(QWidget* row, QWidget* input);
 		// The key field (or capture field) inside `input` gets its fixed width, also after a reset replaced it.
 		void sizeKeyField(QWidget* input);
+		// The Scripts page (T-206): the widget in the editor's settings column, shown for the Scripts group.
+		void addScriptsPage();
+		void showScriptsPage(bool shown);
 
 		AppSettings::UI::UI_AppSettingsEditor* m_editor = nullptr;
+		ScriptHost::ScriptEngine* m_scripting = nullptr;
+		ScriptHost::ScriptsWidget* m_scripts = nullptr;
 		QWidget* m_rows = nullptr;	// the editor's scroll area content: the rows of the shown group
 		std::vector<QPointer<QLabel>> m_keyLabels;	// the labels of the key rows: one column
 		int m_keyLabelWidth = 0;

@@ -60,6 +60,7 @@
         <file>icons/commands/sim.start.svg</file>
         <file>icons/commands/sim.step.svg</file>
         <file>icons/commands/sim.stop.svg</file>
+        <file>icons/commands/test.runAll.svg</file>
         <file>icons/commands/tool.bind.svg</file>
         <file>icons/commands/tool.select.svg</file>
         <file>icons/commands/tool.wire.svg</file>
@@ -91,6 +92,8 @@
         <file>icons/commands/view.panel.properties.svg</file>
         <file>icons/commands/view.panel.phasor.svg</file>
         <file>icons/commands/view.panel.scope.svg</file>
+        <file>icons/commands/view.panel.scripts.svg</file>
+        <file>icons/commands/view.panel.tests.svg</file>
         <file>icons/commands/view.toggleFlow.svg</file>
         <file>icons/commands/view.theme.dark.svg</file>
         <file>icons/commands/view.theme.light.svg</file>

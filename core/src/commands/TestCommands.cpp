@@ -718,7 +718,7 @@ namespace CircuitSimulator
 		registry.add({ QStringLiteral("test.runAll"),
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Runs every scenario test of the project, each on a private copy; returns their results.")),
 					   {},
-					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Run All Tests")), {}, {} },
+					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Run All Tests")), {}, QStringLiteral(":/icons/commands/test.runAll.svg") },	// T-206: Tools > Automation
 					 {}, [](CommandContext& context, const Args&) {
 						 std::vector<ProjectTest> tests = context.project.tests;
 						 std::sort(tests.begin(), tests.end(), [](const ProjectTest& a, const ProjectTest& b) { return a.name < b.name; });

@@ -197,6 +197,20 @@ if(TARGET ${LIBRARY_NAME}_static_profile)
         target_link_libraries(${LIBRARY_NAME}_static_profile PUBLIC ScriptHost_static)
     endif()
 endif()
+## ScriptHostWidgets (T-206): the ui module's Scripts panel (ScriptEditorDialog) and the Scripts settings page
+## (ScriptsWidget). Only the ui module includes it.
+if(NOT TARGET ScriptHostWidgets_shared OR NOT TARGET ScriptHostWidgets_static)
+    message(FATAL_ERROR "ScriptHostWidgets targets missing: QtLLM must be built with QTLLM_SCRIPTING=ON (T-206)")
+endif()
+target_link_libraries(${LIBRARY_NAME}_shared PUBLIC ScriptHostWidgets_shared)
+target_link_libraries(${LIBRARY_NAME}_static PUBLIC ScriptHostWidgets_static)
+if(TARGET ${LIBRARY_NAME}_static_profile)
+    if(TARGET ScriptHostWidgets_static_profile)
+        target_link_libraries(${LIBRARY_NAME}_static_profile PUBLIC ScriptHostWidgets_static_profile)
+    else()
+        target_link_libraries(${LIBRARY_NAME}_static_profile PUBLIC ScriptHostWidgets_static)
+    endif()
+endif()
 ## USER_SECTION_END
 
 ## USER_SECTION_START 4

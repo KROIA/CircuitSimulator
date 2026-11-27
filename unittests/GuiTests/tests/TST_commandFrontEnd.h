@@ -117,7 +117,8 @@ private:
 									   "symbol.select", "symbol.line", "symbol.polyline", "symbol.rect", "symbol.circle", "symbol.arc", "symbol.text", "symbol.textField", "symbol.pin",
 									   "symbol.toFront", "symbol.toBack", "symbol.forward", "symbol.backward", "symbol.group", "symbol.ungroup", "symbol.fitBounds",
 									   "view.toggleFlow", "view.toggleLegend", "view.theme.system", "view.theme.light", "view.theme.dark", "sim.start", "sim.stop", "sim.pause", "sim.step", "sim.speed", "dialog.runUntil", "sim.pauseWhen", "sim.saveRecording", "sim.replay", "dialog.saveTestScript", "sim.snapshot", "sim.restore", "scope.clear", "scope.export", "phasor.export", "erc.run",
-									   "library.open", "library.export", "library.update", "dialog.renumber" };
+									   "library.open", "library.export", "library.update", "dialog.renumber",
+									   "view.panel.scripts", "view.panel.tests", "test.runAll" };
 		for (const QString& id : expected)
 			TEST_ASSERT_M(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id) != nullptr, "ribbon button " + id.toStdString());
 

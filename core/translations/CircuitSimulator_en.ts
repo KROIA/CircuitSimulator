@@ -173,6 +173,10 @@
         <source>The mouse button %1 is used twice: %2 and %3.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::AppearanceEditor</name>
@@ -1061,6 +1065,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scripts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Phasors</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1206,6 +1218,10 @@
     </message>
     <message>
         <source>Overlays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3606,6 +3622,73 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ScriptsPanel</name>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens a script file (.js).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the script to its file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save As...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the script to a new file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot read %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scripts (*.js);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scripts (*.js)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsaved script</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
         <source>Stopped at the frame: nothing goes outside it. %1</source>
@@ -4822,6 +4905,201 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::TestsPanel</name>
+    <message>
+        <source>Run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs the selected tests privately: your document and simulation stay as they are.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs every test in the list privately.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stops after the running test.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Visibly</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs the selected test and replays it in your simulation, so you can watch it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add from Recording...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Embeds the stimuli of the running simulation as a new test.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a test script file (.test.js) to the list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the selected embedded test from the project, or the file from the list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double click a result to go to its part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Embedded in the project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (file)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot read %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot create a temporary folder for the recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stopping after the running test...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No test to run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running %1 (1 of %2)...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running %1 (%2 of %3)...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>passed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FAILED</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 s simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>pass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FAIL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double click to go to the part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 passed, %2 failed (%3 points)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>; stopped, %1 not run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The test applied no stimuli to replay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot write the recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The replay could not start.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaying %1 in your simulation: the results appear in Messages.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The recording could not be saved as a test.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The test could not be added.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Added test %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Test from Recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recording %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Test Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test scripts (*.test.js *.js);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateFromLibraryDialog</name>
     <message>
         <source>Update from Library</source>
@@ -5503,6 +5781,22 @@
     </message>
     <message>
         <source>Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Scripts panel, the editor of macros that run on the open project; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Tests panel, the project&apos;s scenario tests and their results; without `visible` it toggles.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

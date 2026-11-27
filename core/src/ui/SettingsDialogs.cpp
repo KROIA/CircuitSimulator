@@ -6,6 +6,8 @@
 #include "AppSettings.h"
 #include "ui/DynamicInputWidget.h"
 #include "ui/SettingsWidget.h"
+#include "ScriptEngine.h"
+#include "ScriptsWidget.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -20,6 +22,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QKeySequenceEdit>
 #include <QScrollArea>
 #include <QStyle>
@@ -27,6 +30,7 @@
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QToolButton>
+#include <QTreeWidget>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <set>
@@ -70,8 +74,9 @@ namespace CircuitSimulator
 		}
 	}
 
-	SettingsDialog::SettingsDialog(QWidget* parent)
+	SettingsDialog::SettingsDialog(QWidget* parent, ScriptHost::ScriptEngine* scripting)
 		: QDialog(parent)
+		, m_scripting(scripting)
 	{
 		setObjectName("settingsDialog");
 		setWindowTitle(tr("Settings"));
@@ -87,7 +92,48 @@ namespace CircuitSimulator
 			m_rows = area->widget();
 		if (m_rows)
 			m_rows->installEventFilter(this);
+		if (m_scripting)
+			addScriptsPage();
 		resize(760, 520);
+	}
+
+	void SettingsDialog::addScriptsPage()
+	{
+		QVBoxLayout* rows = m_editor->findChild<QVBoxLayout*>(QStringLiteral("settingsLayout"));
+		QTreeWidget* groups = m_editor->findChild<QTreeWidget*>(QStringLiteral("group_treeWidget"));
+		QPushButton* save = m_editor->findChild<QPushButton*>(QStringLiteral("save_pushButton"));
+		if (!rows || !groups || !save)
+			return;
+		m_scripts = new ScriptHost::ScriptsWidget(m_editor);
+		m_scripts->setObjectName(QStringLiteral("settings.scripts"));
+		m_scripts->setApplyImmediately(false);
+		m_scripts->setLockedVisible(false);
+		m_scripts->setScripting(m_scripting);
+		m_scripts->hide();
+		rows->addWidget(m_scripts, 1);
+		// The editor rebuilds its tree on every show; the Scripts group has no rows of its own.
+		connect(groups, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* current) {
+			showScriptsPage(current && !current->parent() && current->text(0) == AppSettingsStore::scriptsGroupName());
+		});
+		// After the editor's own Save (connected first): it hid itself when the values were valid.
+		connect(save, &QPushButton::clicked, this, [this]() {
+			if (m_editor->isVisible() || !m_scripting)
+				return;
+			m_scripts->apply();
+			AppSettingsStore::instance().setScriptSettings(m_scripting->userSettings());
+		});
+	}
+
+	void SettingsDialog::showScriptsPage(bool shown)
+	{
+		if (!m_scripts)
+			return;
+		for (const char* name : { "scrollArea", "filter_lineEdit" })
+			if (QWidget* widget = m_editor->findChild<QWidget*>(QString::fromLatin1(name)))
+				widget->setVisible(!shown);
+		if (shown)
+			m_scripts->refresh();
+		m_scripts->setVisible(shown);
 	}
 
 	bool SettingsDialog::eventFilter(QObject* watched, QEvent* event)

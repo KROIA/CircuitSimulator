@@ -5,6 +5,7 @@
 
 #include "CircuitSimulator_base.h"
 #include <QByteArray>
+#include <QJsonObject>
 #include <QKeySequence>
 #include <QObject>
 #include <QStringList>
@@ -34,6 +35,8 @@ namespace CircuitSimulator
 	//   shortcuts     one key sequence per registry command (not the queries), key = command id
 	//   partShortcuts one key sequence per part of the standard library, key = definition id without braces
 	//   libraries     libraryFolders (the folders whose .csim files the component browser offers as libraries, T-083)
+	//   scripts       no rows: the settings dialog shows the script settings there (T-206; ScriptHost's ScriptsWidget)
+	//   scriptHost    userSettings: the ScriptHost user settings of the Scripts panel's engine (T-206; not shown)
 	//   window        geometry and state of the main window (base64), the component browser's collapsed sections
 	//                 (componentBrowserCollapsed, keys joined by ';'; not shown in the dialog)
 	// - `recentFiles.json`: the recent files (not shown in the dialog), read again before each change, so windows of
@@ -154,6 +157,12 @@ namespace CircuitSimulator
 		// window layout.
 		QStringList componentBrowserCollapsed() const;
 		void setComponentBrowserCollapsed(const QStringList& sections);
+		// The ScriptHost user settings (T-206): ScriptEngine::userSettings of the Scripts panel's engine, {} when none were
+		// saved. setScriptSettings saves at once (nothing when equal).
+		QJsonObject scriptSettings() const;
+		void setScriptSettings(const QJsonObject& settings);
+		// The translated name of the group "scripts", the settings dialog's page of the script settings.
+		static QString scriptsGroupName();
 
 		QStringList recentFiles();
 		void setRecentFiles(const QStringList& files);

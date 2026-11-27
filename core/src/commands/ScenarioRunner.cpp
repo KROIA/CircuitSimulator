@@ -171,6 +171,8 @@ namespace CircuitSimulator
 				result.line = outcome.value(QStringLiteral("line")).toInt();
 			}
 			result.simulatedTime = simulatedTime(context);
+			if (!input.recordingPath.isEmpty() && context.runner)	// T-206: Run Visibly replays it
+				registry.run(QStringLiteral("sim.saveRecording"), context, { { QStringLiteral("path"), input.recordingPath } });
 			return result;
 		}
 	}

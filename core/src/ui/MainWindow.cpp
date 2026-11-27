@@ -22,6 +22,7 @@
 #include "ui/PagesPanel.h"
 #include "ui/PhasorPanel.h"
 #include "ui/ScopePanel.h"
+#include "ui/ScriptsPanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/RenumberDialog.h"
@@ -31,6 +32,7 @@
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
 #include "ui/SymbolEditors.h"
+#include "ui/TestsPanel.h"
 #include "ui/Translations.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
@@ -322,6 +324,29 @@ namespace CircuitSimulator
 			scopeDock->show();
 			scopeDock->raise();
 		});
+		// Scripts and Tests (T-206, Tools > Automation): the macro editor and the scenario tests, tabs of the Messages
+		// panel's dock area; hidden at start. The macro methods are installed at the end, when every command exists.
+		QDockWidget* scriptsDock = new QDockWidget(tr("Scripts"), this);
+		scriptsDock->setObjectName(QStringLiteral("dock.scripts"));
+		m_scripts = new ScriptsPanel(*m_session, scriptsDock);
+		scriptsDock->setWidget(m_scripts);
+		addDockWidget(Qt::BottomDockWidgetArea, scriptsDock);
+		tabifyDockWidget(messagesDock, scriptsDock);
+		scriptsDock->hide();
+		m_panels.emplace(QStringLiteral("scripts"), scriptsDock);
+		addPanelCommand("scripts", QT_TRANSLATE_NOOP("Commands", "Scripts"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Scripts panel, the editor of macros that run on the open project; without `visible` it toggles."));
+		QDockWidget* testsDock = new QDockWidget(tr("Tests"), this);
+		testsDock->setObjectName(QStringLiteral("dock.tests"));
+		m_tests = new TestsPanel(*m_session, testsDock);
+		m_tests->setJumper([this](const Diagnostic& diagnostic) { return m_messages->jumpTo(diagnostic); });
+		m_tests->setReporter([this](const CommandResult& failures) { m_messages->addFailure(QStringLiteral("test.run"), failures); });
+		m_tests->setReplayer([this](const QString& path) { return m_simulation->replay(path); });
+		testsDock->setWidget(m_tests);
+		addDockWidget(Qt::BottomDockWidgetArea, testsDock);
+		tabifyDockWidget(messagesDock, testsDock);
+		testsDock->hide();
+		m_panels.emplace(QStringLiteral("tests"), testsDock);
+		addPanelCommand("tests", QT_TRANSLATE_NOOP("Commands", "Tests"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Tests panel, the project's scenario tests and their results; without `visible` it toggles."));
 		// Phasors (T-177): the phasor diagram of the selected part or wire while simulating, a tab of the Properties
 		// panel's dock area; hidden at start. It joins the Properties panel on its first show (unless a saved layout
 		// placed it): a tab group holding only hidden docks would give the Properties panel a narrower first width.
@@ -359,6 +384,14 @@ namespace CircuitSimulator
 		}
 		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
 		setUpActions();
+		// test.runAll from the ribbon or the palette runs in the Tests panel, on its worker (T-206).
+		m_hub->setHandler(QStringLiteral("test.runAll"), [this, testsDock](bool) {
+			testsDock->show();
+			testsDock->raise();
+			m_tests->runAll();
+		});
+		m_hub->setEnabledCondition(QStringLiteral("test.runAll"), [this]() { return !m_tests->isBusy() && m_tests->testCount() > 0; });
+		connect(m_tests, &TestsPanel::busyChanged, m_hub, [this]() { m_hub->refresh(); });
 		createRibbon();
 		m_focusFrame = new FocusFrame(this);
 		setUpThemes();
@@ -390,6 +423,7 @@ namespace CircuitSimulator
 				showMessages();	// compile errors keep the project in edit mode (D1)
 		});
 		updateMode();
+		m_scripts->installMethods();	// T-206: every command is registered now
 		statusBar()->showMessage(tr("Open a project, or an example through File > Open Example."), kMessageTimeout);
 
 		// Keyboard-only operation: Tab leaves the panels' item views (F6 and Tab move between panes).
@@ -698,7 +732,7 @@ namespace CircuitSimulator
 		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the application settings: general, appearance, language and shortcuts.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Settings")), {}, iconPath("dialog.settings") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
-						 SettingsDialog dialog(this);
+						 SettingsDialog dialog(this, &m_scripts->engine());	// T-206: the Scripts page
 						 dialog.exec();
 						 return success();
 					 });
@@ -1139,6 +1173,9 @@ namespace CircuitSimulator
 		new LibraryTools(*m_hub, this);
 		addButtons(libraryGroup, { "library.open", "library.export", "library.update" });
 		RenumberDialog::install(*m_hub, this, tools);	// T-117: Devices group, Renumber (dialog.renumber)
+		// Automation (T-206): the Scripts and Tests panels and Run All Tests (test.runAll, in the Tests panel).
+		RibbonButtonGroup* automation = new RibbonButtonGroup(tr("Automation"), tools);
+		addButtons(automation, { "view.panel.scripts", "view.panel.tests", "test.runAll" });
 
 		// Block (T-077): only while a block below the root is shown (updateBlockTab): Appearance, Parameters (T-078) and
 		// the Lock toggle (T-085).
@@ -1292,7 +1329,7 @@ namespace CircuitSimulator
 	{
 		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_panels.at(QStringLiteral("pages")), m_view,
 				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("phasor")), m_panels.at(QStringLiteral("messages")),
-				 m_panels.at(QStringLiteral("scope")) };
+				 m_panels.at(QStringLiteral("scope")), m_panels.at(QStringLiteral("scripts")), m_panels.at(QStringLiteral("tests")) };
 	}
 
 	QWidget* MainWindow::paneOf(const QWidget* widget) const

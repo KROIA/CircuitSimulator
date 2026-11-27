@@ -410,7 +410,17 @@ namespace CircuitSimulator
 	{
 		if (row < 0 || std::size_t(row) >= m_shown.size())
 			return false;
-		const std::optional<Jump> jump = jumpOf(*m_shown[std::size_t(row)]);
+		return go(*m_shown[std::size_t(row)]);
+	}
+
+	bool MessagesPanel::jumpTo(const Diagnostic& diagnostic, const QUuid& root)
+	{
+		return go(Row{ diagnostic, {}, root });
+	}
+
+	bool MessagesPanel::go(const Row& row)
+	{
+		const std::optional<Jump> jump = jumpOf(row);
 		if (!jump)
 			return false;
 		SheetView* view = m_view;

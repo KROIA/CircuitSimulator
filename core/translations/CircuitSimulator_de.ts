@@ -173,6 +173,10 @@
         <source>The mouse button %1 is used twice: %2 and %3.</source>
         <translation>Die Maustaste %1 ist doppelt belegt: %2 und %3.</translation>
     </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::AppearanceEditor</name>
@@ -1061,6 +1065,14 @@
         <translation>Oszilloskop</translation>
     </message>
     <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation>Tests</translation>
+    </message>
+    <message>
         <source>Phasors</source>
         <translation>Zeiger</translation>
     </message>
@@ -1207,6 +1219,10 @@
     <message>
         <source>Overlays</source>
         <translation>Einblendungen</translation>
+    </message>
+    <message>
+        <source>Automation</source>
+        <translation>Automatisierung</translation>
     </message>
     <message>
         <source>Symbol</source>
@@ -3606,6 +3622,73 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ScriptsPanel</name>
+    <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation>Öffnen...</translation>
+    </message>
+    <message>
+        <source>Opens a script file (.js).</source>
+        <translation>Öffnet eine Skriptdatei (.js).</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <source>Saves the script to its file.</source>
+        <translation>Speichert das Skript in seine Datei.</translation>
+    </message>
+    <message>
+        <source>Save As...</source>
+        <translation>Speichern unter...</translation>
+    </message>
+    <message>
+        <source>Saves the script to a new file.</source>
+        <translation>Speichert das Skript in eine neue Datei.</translation>
+    </message>
+    <message>
+        <source>API</source>
+        <translation>API</translation>
+    </message>
+    <message>
+        <source>Run Script</source>
+        <translation>Skript ausführen</translation>
+    </message>
+    <message>
+        <source>Cannot read %1: %2</source>
+        <translation>%1 kann nicht gelesen werden: %2</translation>
+    </message>
+    <message>
+        <source>Cannot write %1: %2</source>
+        <translation>%1 kann nicht geschrieben werden: %2</translation>
+    </message>
+    <message>
+        <source>Open Script</source>
+        <translation>Skript öffnen</translation>
+    </message>
+    <message>
+        <source>Scripts (*.js);;All files (*)</source>
+        <translation>Skripte (*.js);;Alle Dateien (*)</translation>
+    </message>
+    <message>
+        <source>Save Script</source>
+        <translation>Skript speichern</translation>
+    </message>
+    <message>
+        <source>Scripts (*.js)</source>
+        <translation>Skripte (*.js)</translation>
+    </message>
+    <message>
+        <source>Unsaved script</source>
+        <translation>Ungespeichertes Skript</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
         <source>Stopped at the frame: nothing goes outside it. %1</source>
@@ -4822,6 +4905,201 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::TestsPanel</name>
+    <message>
+        <source>Run</source>
+        <translation>Ausführen</translation>
+    </message>
+    <message>
+        <source>Runs the selected tests privately: your document and simulation stay as they are.</source>
+        <translation>Führt die gewählten Tests privat aus: Ihr Dokument und Ihre Simulation bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Run All</source>
+        <translation>Alle ausführen</translation>
+    </message>
+    <message>
+        <source>Runs every test in the list privately.</source>
+        <translation>Führt jeden Test der Liste privat aus.</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Stopp</translation>
+    </message>
+    <message>
+        <source>Stops after the running test.</source>
+        <translation>Hält nach dem laufenden Test an.</translation>
+    </message>
+    <message>
+        <source>Run Visibly</source>
+        <translation>Sichtbar ausführen</translation>
+    </message>
+    <message>
+        <source>Runs the selected test and replays it in your simulation, so you can watch it.</source>
+        <translation>Führt den gewählten Test aus und spielt ihn in Ihrer Simulation ab, damit Sie zusehen können.</translation>
+    </message>
+    <message>
+        <source>Add from Recording...</source>
+        <translation>Aus Aufzeichnung hinzufügen...</translation>
+    </message>
+    <message>
+        <source>Embeds the stimuli of the running simulation as a new test.</source>
+        <translation>Bettet die Stimuli der laufenden Simulation als neuen Test ein.</translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation>Öffnen...</translation>
+    </message>
+    <message>
+        <source>Adds a test script file (.test.js) to the list.</source>
+        <translation>Fügt der Liste eine Testskriptdatei (.test.js) hinzu.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Removes the selected embedded test from the project, or the file from the list.</source>
+        <translation>Entfernt den gewählten eingebetteten Test aus dem Projekt oder die Datei aus der Liste.</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Punkte</translation>
+    </message>
+    <message>
+        <source>Detail</source>
+        <translation>Detail</translation>
+    </message>
+    <message>
+        <source>Double click a result to go to its part.</source>
+        <translation>Doppelklick auf ein Ergebnis springt zu seinem Bauteil.</translation>
+    </message>
+    <message>
+        <source>Embedded in the project</source>
+        <translation>Im Projekt eingebettet</translation>
+    </message>
+    <message>
+        <source>%1 (file)</source>
+        <translation>%1 (Datei)</translation>
+    </message>
+    <message>
+        <source>Cannot read %1.</source>
+        <translation>%1 kann nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <source>Cannot create a temporary folder for the recording.</source>
+        <translation>Für die Aufzeichnung kann kein temporärer Ordner angelegt werden.</translation>
+    </message>
+    <message>
+        <source>Stopping after the running test...</source>
+        <translation>Hält nach dem laufenden Test an...</translation>
+    </message>
+    <message>
+        <source>No test to run.</source>
+        <translation>Kein Test auszuführen.</translation>
+    </message>
+    <message>
+        <source>Running %1 (1 of %2)...</source>
+        <translation>%1 läuft (1 von %2)...</translation>
+    </message>
+    <message>
+        <source>Running %1 (%2 of %3)...</source>
+        <translation>%1 läuft (%2 von %3)...</translation>
+    </message>
+    <message>
+        <source>error</source>
+        <translation>Fehler</translation>
+    </message>
+    <message>
+        <source>passed</source>
+        <translation>bestanden</translation>
+    </message>
+    <message>
+        <source>FAILED</source>
+        <translation>NICHT BESTANDEN</translation>
+    </message>
+    <message>
+        <source>%1 s simulated</source>
+        <translation>%1 s simuliert</translation>
+    </message>
+    <message>
+        <source>pass</source>
+        <translation>ok</translation>
+    </message>
+    <message>
+        <source>FAIL</source>
+        <translation>FEHLER</translation>
+    </message>
+    <message>
+        <source>Double click to go to the part.</source>
+        <translation>Doppelklick springt zum Bauteil.</translation>
+    </message>
+    <message>
+        <source>%1 passed, %2 failed (%3 points)</source>
+        <translation>%1 bestanden, %2 nicht bestanden (%3 Punkte)</translation>
+    </message>
+    <message>
+        <source>; stopped, %1 not run</source>
+        <translation>; angehalten, %1 nicht ausgeführt</translation>
+    </message>
+    <message>
+        <source>The test applied no stimuli to replay.</source>
+        <translation>Der Test hat keine Stimuli zum Abspielen angewendet.</translation>
+    </message>
+    <message>
+        <source>Cannot write the recording.</source>
+        <translation>Die Aufzeichnung kann nicht geschrieben werden.</translation>
+    </message>
+    <message>
+        <source>The replay could not start.</source>
+        <translation>Die Wiedergabe konnte nicht starten.</translation>
+    </message>
+    <message>
+        <source>Replaying %1 in your simulation: the results appear in Messages.</source>
+        <translation>%1 wird in Ihrer Simulation abgespielt: die Ergebnisse erscheinen in den Meldungen.</translation>
+    </message>
+    <message>
+        <source>The recording could not be saved as a test.</source>
+        <translation>Die Aufzeichnung konnte nicht als Test gespeichert werden.</translation>
+    </message>
+    <message>
+        <source>The test could not be added.</source>
+        <translation>Der Test konnte nicht hinzugefügt werden.</translation>
+    </message>
+    <message>
+        <source>Added test %1.</source>
+        <translation>Test %1 hinzugefügt.</translation>
+    </message>
+    <message>
+        <source>Add Test from Recording</source>
+        <translation>Test aus Aufzeichnung hinzufügen</translation>
+    </message>
+    <message>
+        <source>Test name:</source>
+        <translation>Testname:</translation>
+    </message>
+    <message>
+        <source>Recording %1</source>
+        <translation>Aufzeichnung %1</translation>
+    </message>
+    <message>
+        <source>Open Test Script</source>
+        <translation>Testskript öffnen</translation>
+    </message>
+    <message>
+        <source>Test scripts (*.test.js *.js);;All files (*)</source>
+        <translation>Testskripte (*.test.js *.js);;Alle Dateien (*)</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateFromLibraryDialog</name>
     <message>
         <source>Update from Library</source>
@@ -5504,6 +5782,22 @@
     <message>
         <source>Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles.</source>
         <translation>Zeigt oder verbirgt das Oszilloskop, das Zeitdiagramm ausgewählter Signale; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Scripts panel, the editor of macros that run on the open project; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt das Skripte-Fenster, den Editor für Makros, die auf dem offenen Projekt laufen; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation>Tests</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Tests panel, the project&apos;s scenario tests and their results; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt das Tests-Fenster, die Szenariotests des Projekts und ihre Ergebnisse; ohne `visible` wird umgeschaltet.</translation>
     </message>
     <message>
         <source>Phasors</source>

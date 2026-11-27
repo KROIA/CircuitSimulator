@@ -46,10 +46,12 @@ namespace CircuitSimulator
 	class PropertiesPanel;
 	class PhasorPanel;
 	class ScopePanel;
+	class ScriptsPanel;
 	class ReportPageView;
 	class SheetFormatBox;
 	class SheetView;
 	class SimulationControls;
+	class TestsPanel;
 	class StatusBar;
 	class SymbolEditors;
 
@@ -239,6 +241,10 @@ namespace CircuitSimulator
 		PagesPanel& pagesPanel() { return *m_pages; }
 		// The Scope panel (dock.scope, T-173).
 		ScopePanel& scopePanel() { return *m_scope; }
+		// The Scripts panel (dock.scripts, T-206): the macro editor.
+		ScriptsPanel& scriptsPanel() { return *m_scripts; }
+		// The Tests panel (dock.tests, T-206): the scenario tests and their results.
+		TestsPanel& testsPanel() { return *m_tests; }
 		// The Phasors panel (dock.phasor, T-177).
 		PhasorPanel& phasorPanel() { return *m_phasor; }
 		ReportPageView* reportView() const;
@@ -355,6 +361,8 @@ namespace CircuitSimulator
 		ProjectNavigator* m_navigator = nullptr;
 		PagesPanel* m_pages = nullptr;
 		ScopePanel* m_scope = nullptr;
+		ScriptsPanel* m_scripts = nullptr;
+		TestsPanel* m_tests = nullptr;
 		PhasorPanel* m_phasor = nullptr;
 		bool m_phasorPlaced = false;	// T-177: tabbed with Properties on its first show, or placed by a saved layout
 		bool m_pageNumbersPending = false;

@@ -44,6 +44,10 @@ namespace CircuitSimulator
 		// starts it first (sim.start {threaded: false}) when the script did not. A macro run leaves that to the script.
 		bool test = false;
 		ScenarioLimits limits;
+		// When set, the runner writes the run's stimulus log there after the script (sim.saveRecording, a stimulus file),
+		// whatever the files group: the script cannot reach the path. Nothing is written when the run never simulated or
+		// a stimulus has no name. The Tests panel's Run Visibly replays it in the user's simulation (T-206, Q11).
+		QString recordingPath;
 	};
 
 	// One result of a scenario test (T-203, Q9), collected in the order the script made them.

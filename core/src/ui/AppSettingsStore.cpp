@@ -234,11 +234,14 @@ namespace CircuitSimulator
 			settings.add(shortcuts);
 			settings.add(parts);
 			settings.add(libraries);
+			settings.add(scripts);
 			settings.add(window);
+			settings.add(scriptHost);
 			recent.add(files);
 			{
 				Detacher hide;
 				hide.take(window);
+				hide.take(scriptHost);
 				hide.take(files);
 			}
 			general.add(undoLimit);
@@ -251,6 +254,7 @@ namespace CircuitSimulator
 			window.add(geometry);
 			window.add(state);
 			window.add(browserCollapsed);
+			scriptHost.add(scriptUserSettings);
 			files.add(recentList);
 
 			name(general, QStringLiteral("general"));
@@ -260,6 +264,7 @@ namespace CircuitSimulator
 			name(shortcuts, QStringLiteral("shortcuts"));
 			name(parts, QStringLiteral("partShortcuts"));
 			name(libraries, QStringLiteral("libraries"));
+			name(scripts, QStringLiteral("scripts"));
 			name(libraryFolders, QStringLiteral("libraryFolders"));
 			name(undoLimit, QStringLiteral("undoLimit"));
 			name(autosave, QStringLiteral("autosaveMinutes"));
@@ -315,7 +320,10 @@ namespace CircuitSimulator
 		Group shortcuts{ AppSettingsStore::tr("Shortcuts") };
 		Group parts{ AppSettingsStore::tr("Part shortcuts") };
 		Group libraries{ AppSettingsStore::tr("Libraries") };
+		// T-206: the settings dialog's page of the script settings (ScriptHost's ScriptsWidget); no rows of its own.
+		Group scripts{ AppSettingsStore::scriptsGroupName() };
 		Group window{ QStringLiteral("window") };
+		Group scriptHost{ QStringLiteral("scriptHost") };	// T-206: the ScriptHost user settings (not shown in the dialog)
 		Group files{ QStringLiteral("Files") };	// the key of recentFiles.json since T-053
 
 		AS::Setting undoLimit{ AppSettingsStore::tr("Undo steps (0 = unlimited)"), AppSettingsStore::kDefaultUndoLimit };
@@ -329,6 +337,7 @@ namespace CircuitSimulator
 		AS::Setting geometry{ QStringLiteral("geometry"), QString() };
 		AS::Setting state{ QStringLiteral("state"), QString() };
 		AS::Setting browserCollapsed{ QStringLiteral("componentBrowserCollapsed"), QString() };	// section keys, one per line (T-127)
+		AS::Setting scriptUserSettings{ QStringLiteral("userSettings"), QString() };	// ScriptEngine::userSettings as compact JSON (T-206)
 		AS::ListSetting recentList{ QStringLiteral("Recent files") };	// the key since T-053
 
 		std::vector<Named> named;
@@ -374,7 +383,8 @@ namespace CircuitSimulator
 										   static_cast<AS::SettingsGroup*>(&store->m->language), static_cast<AS::SettingsGroup*>(&store->m->navigation),
 										   static_cast<AS::SettingsGroup*>(&store->m->shortcuts),
 										   static_cast<AS::SettingsGroup*>(&store->m->parts), static_cast<AS::SettingsGroup*>(&store->m->libraries),
-										   static_cast<AS::SettingsGroup*>(&store->m->window),
+										   static_cast<AS::SettingsGroup*>(&store->m->scripts), static_cast<AS::SettingsGroup*>(&store->m->window),
+										   static_cast<AS::SettingsGroup*>(&store->m->scriptHost),
 										   static_cast<AS::SettingsGroup*>(&store->m->files) })
 			group->resetToDefault();
 		store->m_busy = false;
@@ -914,6 +924,25 @@ namespace CircuitSimulator
 	void AppSettingsStore::setComponentBrowserCollapsed(const QStringList& sections)
 	{
 		m->browserCollapsed.setValue(sections.join(QLatin1Char(';')));
+		save();
+	}
+
+	QString AppSettingsStore::scriptsGroupName()
+	{
+		return tr("Scripts");
+	}
+
+	QJsonObject AppSettingsStore::scriptSettings() const
+	{
+		return QJsonDocument::fromJson(m->scriptUserSettings.getValue().toString().toUtf8()).object();
+	}
+
+	void AppSettingsStore::setScriptSettings(const QJsonObject& settings)
+	{
+		const QString text = settings.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+		if (text == m->scriptUserSettings.getValue().toString())
+			return;
+		m->scriptUserSettings.setValue(text);
 		save();
 	}
 

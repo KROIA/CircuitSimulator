@@ -83,6 +83,9 @@ namespace CircuitSimulator
 		bool activate(int row);
 		// Brings the location of `row` into view and pulses it (a click on the row); false when the view does not show it.
 		bool attend(int row);
+		// Goes to the location of `diagnostic` as activate() does for a row (T-206: a result of the Tests panel); `root`
+		// is the block it was compiled from (null = the project's root). False when it has no location to go to.
+		bool jumpTo(const Diagnostic& diagnostic, const QUuid& root = {});
 
 		static Category categoryOf(Diagnostic::Source source);
 		// The localized text of a diagnostic: its message with the arguments filled in (code and arguments for an
@@ -123,6 +126,7 @@ namespace CircuitSimulator
 		void rebuild();
 		void applyFilter();
 		std::optional<Jump> jumpOf(const Row& row) const;
+		bool go(const Row& row);
 		// `view` shows the location of `jump`.
 		static bool shows(const SheetView* view, const Jump& jump);
 
