@@ -1416,6 +1416,14 @@
         <translation>Logikeingang %1: Kein Ausgang treibt sein Netz.</translation>
     </message>
     <message>
+        <source>Logic conflict: the outputs drive %1 and %2; the net is undefined (X).</source>
+        <translation>Logikkonflikt: Die Ausgänge treiben %1 und %2; das Netz ist undefiniert (X).</translation>
+    </message>
+    <message>
+        <source>Logic oscillation: the nets still change after %1 delta cycles; the last values are kept.</source>
+        <translation>Logikoszillation: Die Netze ändern sich nach %1 Delta-Zyklen noch; die letzten Werte bleiben.</translation>
+    </message>
+    <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation>Der Bustyp %2 von %1 existiert nicht.</translation>
     </message>

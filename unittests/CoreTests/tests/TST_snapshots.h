@@ -14,6 +14,7 @@
 #include "tests/TST_behaviours.h"
 #include "tests/TST_pushbuttonContacts.h"
 #include "simulation/Behaviour.h"	// clone(), createBehaviour, implementedBehaviours (not in the umbrella header)
+#include "../../../apps/CircuitSimCli/BenchGenerators.h"	// the logic circuit (T-197)
 #include <functional>
 #include <map>
 #include <typeinfo>
@@ -74,6 +75,14 @@ namespace SnapshotTestHelpers
 		{
 			out << k << ":";
 			for (const TracePoint& point : frame.traces[k])
+				out << " " << point.time << "=" << text(point.value);
+			out << "\n";
+		}
+		out << "logic traces " << frame.logicTraces.size() << "\n";	// T-197
+		for (std::size_t k = 0; k < frame.logicTraces.size(); ++k)
+		{
+			out << k << ":";
+			for (const TracePoint& point : frame.logicTraces[k])
 				out << " " << point.time << "=" << text(point.value);
 			out << "\n";
 		}
@@ -213,6 +222,12 @@ namespace SnapshotTestHelpers
 					 { { "resistor", 4, 10, "R1", { { Keys::kResistance, 470.0 } } }, { "multimeter", 10, 10, "P1", { { Keys::kMode, 3.0 } } } },
 					 { { 4, 8, 10, 8 }, { 4, 12, 10, 12 } });
 			 } },
+			// Two gate chains (every gate kind) on a 10 ms clock (T-197): the logic nets toggle all through the run.
+			{ "logic", [] {
+				 Project project;
+				 Bench::generateLogic(2, 0.01, project);
+				 return project;
+			 } },
 		};
 	}
 
@@ -223,7 +238,7 @@ namespace SnapshotTestHelpers
 				 { Keys::kLoad, "stardelta-doc" },	 { Keys::kMotor3, "stardelta-doc" },   { Keys::kProtection, "stardelta-doc" },
 				 { Keys::kPassive, "power" },		 { Keys::kPowerSupply, "supply" },	   { Keys::kTransformer, "transformer" },
 				 { Keys::kEarth, "transformer" },	 { Keys::kSelector, "selector" },	   { Keys::kTerminal, "terminal" },
-				 { Keys::kInstrument, "multimeter" } };
+				 { Keys::kInstrument, "multimeter" }, { Keys::kGate, "logic" },		   { Keys::kClock, "logic" } };
 	}
 
 	inline QString firstCode(const CommandResult& result)
@@ -320,7 +335,7 @@ private:
 		const std::map<QString, std::string> cases = roundTripCases();
 		std::map<std::string, std::string> outcomes;	// circuit -> failure (empty: repeats)
 		const QStringList behaviours = implementedBehaviours();
-		TEST_COMPARE(behaviours.size(), qsizetype(13));
+		TEST_COMPARE(behaviours.size(), qsizetype(15));	// T-197: Gate and Clock
 		for (const QString& behaviour : behaviours)
 		{
 			const std::string name = behaviour.toStdString();

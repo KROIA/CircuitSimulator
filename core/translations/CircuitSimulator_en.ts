@@ -1416,6 +1416,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Logic conflict: the outputs drive %1 and %2; the net is undefined (X).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic oscillation: the nets still change after %1 delta cycles; the last values are kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>

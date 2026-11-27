@@ -26,9 +26,10 @@ namespace CircuitSimulator
 		inline const QString kPassive = QStringLiteral("Passive");	// resistor, inductor, capacitor, potentiometer, rheostat (T-175)
 		inline const QString kInstrument = QStringLiteral("Instrument");	// voltmeter, ammeter, wattmeter, multimeter (T-178)
 		inline const QString kPowerSupply = QStringLiteral("PowerSupply");	// behavioural power supply, AC in, DC out (T-179)
-		// Logic gate (M6): declared by T-196 with its output pin (behaviourLogicOutputs), inert until the logic engine
-		// (T-197) implements it.
+		// Logic gate (M6, T-196/T-197): kind kAnd, kOr, kXor, kNot, kNand or kNor over its inputs; output pin OUT.
 		inline const QString kGate = QStringLiteral("Gate");
+		// Clock generator (T-197): output OUT high for `duty` of every `period` while its input EN (when it has one) is 1.
+		inline const QString kClock = QStringLiteral("Clock");
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -110,6 +111,16 @@ namespace CircuitSimulator
 		inline const QString kBit = QStringLiteral("bit");
 		inline const QString kInt = QStringLiteral("int");
 		inline const QString kReal = QStringLiteral("real");
+		// Gate kinds (T-197, D-065 Q2): AND, OR, XOR over all inputs, NOT of its input (more inputs: NOR), NAND, NOR.
+		inline const QString kAnd = QStringLiteral("and");
+		inline const QString kOr = QStringLiteral("or");
+		inline const QString kXor = QStringLiteral("xor");
+		inline const QString kNot = QStringLiteral("not");
+		inline const QString kNand = QStringLiteral("nand");
+		inline const QString kNor = QStringLiteral("nor");
+		// Clock (T-197): period (s) and duty (share of the period the output is high, 0..1), counted in whole steps.
+		inline const QString kPeriod = QStringLiteral("period");
+		inline const QString kDuty = QStringLiteral("duty");
 
 		// Domains of pins (01): electrical is the default.
 		inline const QString kElectrical = QStringLiteral("electrical");

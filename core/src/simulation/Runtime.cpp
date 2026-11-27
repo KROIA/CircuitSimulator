@@ -1,5 +1,7 @@
 // @file Runtime.cpp
 // @brief Simulation step (03 section 4), stimuli, electrical engine (section 3), runtime diagnostics (section 7), frames.
+// The logic engine (T-197) is LogicEngine.cpp; its phase 3b, commit, findings and recording are driven from here.
+#include "LogicEngine.h"
 #include "model/Keys.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Measurements.h"
@@ -103,6 +105,7 @@ namespace CircuitSimulator
 
 		std::vector<std::unique_ptr<Behaviour>> behaviours;		// per component; nullptr: inert
 		std::vector<ElectricalPart*> electricalParts;			// per component; nullptr: no electrical pins
+		std::vector<LogicPart*> logicParts;						// per component; nullptr: no logic part (T-197)
 		std::vector<std::map<QString, int>> signalSlots;		// per component: signal or action name -> signalTable index
 		std::vector<int> commandSlots;							// per device: signalTable index of `actuated`
 		std::vector<std::map<QString, bool>> inputs;			// per component: input level per action
@@ -127,6 +130,9 @@ namespace CircuitSimulator
 		std::vector<char> electricalSegments;					// per RuntimeModel segment: 1 when it joins electrical nodes (T-196)
 		int internalNodes = 0;									// of the current rebuild
 		std::vector<std::pair<int, QString>> labelRequests;		// runtime node, label; only during a rebuild
+
+		// Logic engine (T-197): net values, the queue, the findings. Copied whole into a snapshot.
+		LogicEngine logic;
 
 		// Diagnostics.
 		std::map<std::pair<int, QString>, Diagnostic> active;	// (component, code)
@@ -178,7 +184,11 @@ namespace CircuitSimulator
 			return reading(value);
 		}
 
-		// Step 6: the changed signals and the added traces at the time after the step, then the cap.
+		// Recorder layout: the signalTable entries, then one trace per logic net (T-197), then the added traces.
+		std::size_t logicTraceBase() const { return model->signalTable.size(); }
+		std::size_t addedTraceBase() const { return model->signalTable.size() + model->logicNets.size(); }
+
+		// Step 6: the changed signals, the changed logic nets and the added traces at the time after the step, then the cap.
 		void recordStep()
 		{
 			CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
@@ -189,13 +199,49 @@ namespace CircuitSimulator
 				recorder.record(std::size_t(slot), time, signalValues[std::size_t(slot)]);
 			}
 			changed.clear();
-			const std::size_t first = model->signalTable.size();
+			if (!logic.empty())
+				for (int net : logic.takeChanged())
+					recorder.record(logicTraceBase() + std::size_t(net), time, Logic::toSignal(logic.netValues()[std::size_t(net)]));
+			const std::size_t first = addedTraceBase();
 			for (std::size_t k = 0; k < added.size(); ++k)
 				recorder.record(first + k, time, SignalValue(addedValue(added[k])), addedTolerance);
 			const bool truncated = recorder.truncated();
 			if (recorder.enforceLimit() && !truncated)
 				event(diagnostic(Diagnostic::Severity::Info, QStringLiteral("sim.traceTruncated"), { QString::number(recorder.limit()) }, {}));
 		}
+
+		// Phase 3b (T-197): the logic settles; its findings are raised and cleared at the parts.
+		void settleLogic()
+		{
+			CS_SIM_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+			const LogicEngine::Findings findings = logic.settle([this](int component) {
+				LogicContext ctx(*this, component, false);
+				logicParts[std::size_t(component)]->evaluate(ctx);
+			});
+			for (int component : findings.oscillationCleared)
+				StepContext(*this, component).clear(kLogicOscillation);
+			for (int component : findings.conflictsCleared)
+				StepContext(*this, component).clear(kLogicConflict);
+			for (const auto& [component, values] : findings.conflictsRaised)
+				StepContext(*this, component).raise(kLogicConflict, values, Diagnostic::Severity::Error);
+			for (int component : findings.oscillationRaised)
+				StepContext(*this, component).raise(kLogicOscillation, { QString::number(LogicEngine::deltaLimit) }, Diagnostic::Severity::Error);
+		}
+
+		// Step 5 (T-197): every logic part evaluated in this step commits its state once; then the parts woken for the next
+		// step are queued.
+		void commitLogic()
+		{
+			for (int component : logic.takeEvaluated())
+			{
+				LogicContext ctx(*this, component, true);
+				logicParts[std::size_t(component)]->commit(ctx);
+			}
+			logic.endStep();
+		}
+
+		static inline const QString kLogicConflict = QStringLiteral("runtime.logicConflict");
+		static inline const QString kLogicOscillation = QStringLiteral("runtime.logicOscillation");
 
 		// Runtime node of a terminal of a component (ElectricalNetwork): a model node, the reference, or an
 		// internal node (numbered after the model nodes).
@@ -475,6 +521,8 @@ namespace CircuitSimulator
 					return false;
 				}
 				dirty = true;
+				if (logicParts[std::size_t(component)])
+					logic.schedule(component);	// a logic preset (T-197): evaluated again in this step
 				return true;
 			}
 			if (!part.actions.count(stimulus.action))
@@ -815,6 +863,7 @@ namespace CircuitSimulator
 		std::map<std::pair<int, QString>, Diagnostic> active;
 		std::size_t logEntries = 0;	// length of the runtime log
 		std::map<int, std::vector<int>> marks;
+		LogicEngine logic;			// net values, driver values, the queue and the findings (T-197)
 	};
 
 	// ---- ElectricalNetwork ----------------------------------------------------
@@ -982,6 +1031,90 @@ namespace CircuitSimulator
 		m_state.marks.erase(m_component);
 	}
 
+	LogicValue StepContext::logic(int pin) const
+	{
+		return m_state.logic.read(m_component, pin);
+	}
+
+	void StepContext::wakeLogic()
+	{
+		if (m_state.logicParts[std::size_t(m_component)])
+			m_state.logic.schedule(m_component);
+	}
+
+	// ---- LogicContext ---------------------------------------------------------
+
+	double LogicContext::dt() const
+	{
+		return m_state.dt;
+	}
+
+	double LogicContext::time() const
+	{
+		return m_state.now();
+	}
+
+	int LogicContext::pinCount() const
+	{
+		return int(m_state.model->components[std::size_t(m_component)].pins.size());
+	}
+
+	bool LogicContext::isLogic(int pin) const
+	{
+		return m_state.logic.netOf(m_component, pin) >= 0;
+	}
+
+	bool LogicContext::isOutput(int pin) const
+	{
+		return m_state.logic.isOutput(m_component, pin);
+	}
+
+	LogicValue LogicContext::input(int pin) const
+	{
+		return m_state.logic.read(m_component, pin);
+	}
+
+	LogicValue LogicContext::value(int pin) const
+	{
+		return m_state.logic.value(m_component, pin);
+	}
+
+	void LogicContext::output(int pin, const LogicValue& value)
+	{
+		if (!m_committing)
+			m_state.logic.write(m_component, pin, value);
+	}
+
+	void LogicContext::wakeNextStep()
+	{
+		m_state.logic.wakeNextStep(m_component);
+	}
+
+	bool LogicContext::action(const QString& key) const
+	{
+		return StepContext(m_state, m_component).action(key);
+	}
+
+	NetworkSolver::Value LogicContext::potential(int pin) const
+	{
+		return StepContext(m_state, m_component).potential(pin);
+	}
+
+	void LogicContext::raise(const QString& code, const QStringList& arguments, Diagnostic::Severity severity)
+	{
+		StepContext(m_state, m_component).raise(code, arguments, severity);
+	}
+
+	void LogicContext::clear(const QString& code)
+	{
+		StepContext(m_state, m_component).clear(code);
+	}
+
+	void LogicContext::report(const QString& code, const QStringList& arguments, Diagnostic::Severity severity)
+	{
+		StepContext(m_state, m_component).report(code, arguments, severity);
+	}
+
 	// ---- Frame ----------------------------------------------------------------
 
 	std::optional<SignalValue> Frame::value(const SignalRef& ref) const
@@ -1005,6 +1138,14 @@ namespace CircuitSimulator
 			if (pin == pins.end())
 				return std::nullopt;
 			const std::size_t k = std::size_t(pin - pins.begin());
+			const int net = model->logicNet(model->components[std::size_t(component)].nodes[k]);
+			if (net >= 0)
+			{
+				// A logic pin (T-197): its net's value; it has no current.
+				if (ref.kind == SignalRef::Kind::Current || std::size_t(net) >= logicValues.size())
+					return std::nullopt;
+				return Logic::toSignal(logicValues[std::size_t(net)]);
+			}
 			NetworkSolver::Value value;
 			if (ref.kind == SignalRef::Kind::Potential)
 			{
@@ -1027,6 +1168,9 @@ namespace CircuitSimulator
 		if (!model)
 			return nullptr;
 		const std::size_t signalCount = model->signalTable.size();
+		const int net = logicNet(ref);
+		if (net >= 0)
+			return std::size_t(net) < logicTraces.size() ? &logicTraces[std::size_t(net)] : nullptr;
 		if (ref.sampled())
 		{
 			const auto found = std::find(addedTraces.begin(), addedTraces.end(), ref);
@@ -1035,6 +1179,15 @@ namespace CircuitSimulator
 		}
 		const int slot = model->signal(ref);
 		return slot >= 0 && std::size_t(slot) < traces.size() ? &traces[std::size_t(slot)] : nullptr;
+	}
+
+	int Frame::logicNet(const SignalRef& ref) const
+	{
+		if (!model || ref.kind != SignalRef::Kind::Potential || model->logicNets.empty())
+			return -1;
+		InstancePath path = ref.path;
+		path.push_back(ref.instance);
+		return model->logicNet(model->node(path, ref.pin));
 	}
 
 	std::optional<SignalValue> Frame::value(const Project& project, const QUuid& root, const QString& notation) const
@@ -1054,11 +1207,17 @@ namespace CircuitSimulator
 		s.dt = step;
 		s.findWireNets();
 		const std::size_t componentCount = s.model->components.size();
+		std::vector<char> logicPart;
+		std::vector<char> electricalReader;
 		for (const RuntimeModel::Component& component : s.model->components)
 		{
 			s.behaviours.push_back(createBehaviour(component));
 			s.electricalParts.push_back(dynamic_cast<ElectricalPart*>(s.behaviours.back().get()));
+			s.logicParts.push_back(dynamic_cast<LogicPart*>(s.behaviours.back().get()));
+			logicPart.push_back(s.logicParts.back() ? 1 : 0);
+			electricalReader.push_back(s.logicParts.back() && s.logicParts.back()->readsElectrical() ? 1 : 0);
 		}
+		s.logic = LogicEngine(*s.model, logicPart, electricalReader);
 		s.signalSlots.resize(componentCount);
 		s.inputs.resize(componentCount);
 		s.analogValues.resize(componentCount);
@@ -1071,6 +1230,8 @@ namespace CircuitSimulator
 		s.changedFlags.assign(s.model->signalTable.size(), 0);
 		for (std::size_t i = 0; i < s.model->signalTable.size(); ++i)
 			s.recorder.record(s.recorder.addTrace(), 0.0, s.signalValues[i]);	// the values the first frame shows
+		for (const LogicValue& value : s.logic.netValues())
+			s.recorder.record(s.recorder.addTrace(), 0.0, Logic::toSignal(value));	// Z until the first settle (T-197)
 		for (std::size_t i = 0; i < s.model->signalTable.size(); ++i)
 		{
 			const SignalRef& ref = s.model->signalTable[i];
@@ -1131,6 +1292,7 @@ namespace CircuitSimulator
 
 		// 3. The electrical engine solves only when something changed. Parts that settle on the solution (a current
 		// limit) may re-set their values and mark it dirty; it then solves again, a bounded number of times.
+		const bool solved = s.dirty;
 		if (s.dirty)
 		{
 			s.solve();
@@ -1149,6 +1311,16 @@ namespace CircuitSimulator
 			}
 		}
 
+		// 3b. The logic settles event-driven on this step's inputs (T-197): the parts that read the electrical solution see
+		// this solve; electrical parts see the logic at the next step's applyActions.
+		if (!s.logic.empty())
+		{
+			if (solved)
+				s.logic.scheduleElectricalReaders();
+			if (!s.logic.idle())
+				s.settleLogic();
+		}
+
 		// 4. Components read the solution and advance.
 		CS_SIM_PROFILING_NONSCOPED_BLOCK("update and commit", CS_COLOR_STAGE_2);
 		for (std::size_t c = 0; c < s.behaviours.size(); ++c)
@@ -1159,8 +1331,11 @@ namespace CircuitSimulator
 			s.behaviours[c]->update(ctx);
 		}
 
-		// 5. Device commands, visible from the next step (one-step rule).
+		// 5. Device commands, visible from the next step (one-step rule); the logic parts evaluated in this step commit
+		// their state.
 		s.commitCommands();
+		if (!s.logic.empty())
+			s.commitLogic();
 		CS_SIM_PROFILING_END_BLOCK;
 
 		// 6. Time, and the recording at the time the next frame shows.
@@ -1201,6 +1376,8 @@ namespace CircuitSimulator
 		SimulationState& s = *m_state;
 		if (!ref.sampled())
 			return s.model->signal(ref) >= 0;
+		if (ref.kind == SignalRef::Kind::Potential && s.frame->logicNet(ref) >= 0)
+			return true;	// a logic pin: its net is recorded anyway (T-197)
 		if (std::any_of(s.added.begin(), s.added.end(), [&ref](const SimulationState::AddedTrace& trace) { return trace.ref == ref; }))
 			return true;
 		InstancePath path = ref.path;
@@ -1236,7 +1413,7 @@ namespace CircuitSimulator
 		const auto found = std::find_if(s.added.begin(), s.added.end(), [&ref](const SimulationState::AddedTrace& trace) { return trace.ref == ref; });
 		if (found == s.added.end())
 			return false;
-		s.recorder.removeTrace(s.model->signalTable.size() + std::size_t(found - s.added.begin()));
+		s.recorder.removeTrace(s.addedTraceBase() + std::size_t(found - s.added.begin()));
 		s.added.erase(found);
 		publish();
 		return true;
@@ -1280,6 +1457,7 @@ namespace CircuitSimulator
 		copy->active = s.active;
 		copy->logEntries = s.log.size();
 		copy->marks = s.marks;
+		copy->logic = s.logic;
 		return copy;
 	}
 
@@ -1295,7 +1473,9 @@ namespace CircuitSimulator
 			const std::unique_ptr<Behaviour>& kept = saved.behaviours[c];
 			s.behaviours[c] = kept ? kept->clone() : nullptr;
 			s.electricalParts[c] = dynamic_cast<ElectricalPart*>(s.behaviours[c].get());	// into the new clones
+			s.logicParts[c] = dynamic_cast<LogicPart*>(s.behaviours[c].get());
 		}
+		s.logic = saved.logic;
 		s.inputs = saved.inputs;
 		s.analogValues = saved.analogValues;
 		s.signalValues = saved.signalValues;
@@ -1321,10 +1501,14 @@ namespace CircuitSimulator
 
 		const double time = s.now();
 		s.recorder.truncate(time);
-		const std::size_t first = s.model->signalTable.size();
+		const std::size_t logicFirst = s.logicTraceBase();
+		const std::size_t first = s.addedTraceBase();
 		for (std::size_t k = 0; k < s.recorder.traceCount(); ++k)
 			if (s.recorder.trace(k).empty())
-				s.recorder.record(k, time, k < first ? s.signalValues[k] : SignalValue(s.addedValue(s.added[k - first])));
+				s.recorder.record(k, time,
+								  k < logicFirst ? s.signalValues[k]
+								  : k < first	 ? Logic::toSignal(s.logic.netValues()[k - logicFirst])
+												 : SignalValue(s.addedValue(s.added[k - first])));
 		publish();
 	}
 
@@ -1344,9 +1528,12 @@ namespace CircuitSimulator
 		for (const auto& entry : s.active)
 			published->active.push_back(entry.second);
 		published->log = s.log.view();
-		published->traces.reserve(s.recorder.traceCount());
+		const std::size_t logicFirst = s.logicTraceBase();
+		const std::size_t addedFirst = s.addedTraceBase();
+		published->traces.reserve(s.recorder.traceCount() - (addedFirst - logicFirst));
 		for (std::size_t k = 0; k < s.recorder.traceCount(); ++k)
-			published->traces.push_back(s.recorder.trace(k));
+			(k >= logicFirst && k < addedFirst ? published->logicTraces : published->traces).push_back(s.recorder.trace(k));
+		published->logicValues = s.logic.netValues();
 		for (const SimulationState::AddedTrace& trace : s.added)
 			published->addedTraces.push_back(trace.ref);
 		m_state->frame = published;

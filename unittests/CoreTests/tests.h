@@ -105,3 +105,4 @@
 #include "tests/TST_rotationReach.h"
 #include "tests/TST_logicDomain.h"
 #include "tests/TST_scriptFrontEnd.h"
+#include "tests/TST_logicEngine.h"

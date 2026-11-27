@@ -114,6 +114,8 @@ namespace SimulationTestHelpers
 		out << "\n";
 		for (const QString& name : frame.electrical->labels)
 			out << name.toStdString() << " ";
+		for (const LogicValue& value : frame.logicValues)	// T-197
+			out << int(value.kind) << ":" << value.integer << ":" << value.real << " ";
 		for (int segment : frame.overCurrentSegments)
 			out << segment << " ";
 		for (const Diagnostic& d : frame.active)

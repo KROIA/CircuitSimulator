@@ -98,6 +98,9 @@ namespace CircuitSimulator
 			{ "compile.logicTypeMismatch", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Different signal types on one logic net: %1 (%2) and %3 (%4).") },
 			{ "erc.logicMultipleDrivers", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A logic net is driven by more than one output: %1 and %2.") },
 			{ "erc.logicUndriven", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic input %1: no output drives its net.") },
+			// Logic engine (T-197).
+			{ "runtime.logicConflict", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic conflict: the outputs drive %1 and %2; the net is undefined (X).") },
+			{ "runtime.logicOscillation", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic oscillation: the nets still change after %1 delta cycles; the last values are kept.") },
 			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
 			{ "compile.mixedFrequencies", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.") },	// T-175
 			// I-040: messageText() picks the text by the bounds; this is the one with both.

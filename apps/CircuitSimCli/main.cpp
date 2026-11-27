@@ -2,7 +2,8 @@
 // @brief CircuitSimCli: command-line front end of the library (runs without a window). Parses the arguments and
 // hands them to runCli, which works through registry commands only (`--export-report <kind> <file>` writes the BOM or
 // wire list instead of simulating, T-105). `--bench` measures compile, solve and step
-// times instead (T-021; `--generate-nested` a block hierarchy against the flat ladder, T-089), `--bench-render` frame
+// times instead (T-021; `--generate-nested` a block hierarchy against the flat ladder, T-089; `--generate-logic` gate
+// chains with a clock, T-197), `--bench-render` frame
 // times of the sheet renderer (T-030; `--instance` the view of a block instance, T-089), `--bench-edit` the cost of
 // busNets() and block.fromSelection (T-089); `--profile` writes an easy_profiler capture of any run (profile build only).
 // `--doc` generates the ladder as an M4 document (T-122: A3 sheets with frame, title block, labels, cross-references
@@ -57,11 +58,12 @@ namespace
 		"       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
 		"       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
 		"       CircuitSimCli [--project <file>] --script <file.js> [--allow-files] [--timeout <s>]\n"
-		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
+		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout> | --generate-logic <chains>) [--steps <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-doc (--project <file> | --generate <rungs>) [--repeat <n>] [--profile <out.prof>]\n"
 		"       (--bench --generate <rungs> --doc: the ladder as a documented project)\n"
+		"       (--bench --generate-logic <chains>: that many chains of 10 logic gates fed by one clock, idle and toggling)\n"
 		"       CircuitSimCli --version | --help\n"
 		"  --trace <file.csv>: the recorded values of the --signals over the whole run, a row at every change (time column,\n"
 		"  one column per signal, decimal point); potentials (Q1.13) and pin currents (Q1.13.i) are recorded on request.\n"
@@ -159,6 +161,67 @@ namespace
 			<< "  first step     " << firstStepMs << " ms (cold solve)\n"
 			<< "  idle step      " << idleUs << " us avg over " << steps << " steps, " << idleSolves << " solves\n"
 			<< "  toggle step    " << toggleMs << " ms avg over " << steps << " steps, " << toggleSolves << " solves\n";
+		out.flush();
+		return 0;
+	}
+
+	// Logic engine cost (T-197): `chains` gate chains (Bench::generateLogic). Idle: the clock's period is far beyond the
+	// run, so only the clock is evaluated and no net changes; toggling: a 2 ms period at the 1 ms step, so every step
+	// flips the clock and the edge runs through every chain (kGatesPerChain delta cycles). Check: the end of chain 1
+	// (U10.OUT) follows the clock, so it differs between two consecutive toggling steps.
+	int benchLogic(int chains, int steps, QTextStream& out)
+	{
+		Project idle;
+		Project toggling;
+		generateLogic(chains, 1e6, idle);
+		generateLogic(chains, 0.002, toggling);
+
+		Clock::time_point start = Clock::now();
+		const CompileResult compiled = compile(idle, idle.root);
+		const double compileMs = msSince(start);
+		const CompileResult compiledToggling = compile(toggling, toggling.root);
+		if (!compiled.model || !compiledToggling.model)
+		{
+			for (const Diagnostic& diagnostic : compiled.diagnostics)
+				out << diagnosticLine(diagnostic) << '\n';
+			return 1;
+		}
+		start = Clock::now();
+		Simulation simulation(compiled.model);
+		const double constructMs = msSince(start);
+		start = Clock::now();
+		simulation.step();	// every logic part evaluated once: the first settle
+		const double firstStepMs = msSince(start);
+		simulation.step();
+		start = Clock::now();
+		for (int k = 0; k < steps; ++k)
+			simulation.step();
+		const double idleUs = 1000 * msSince(start) / steps;
+
+		Simulation flipping(compiledToggling.model);
+		flipping.step();
+		flipping.step();
+		start = Clock::now();
+		for (int k = 0; k < steps; ++k)
+			flipping.step();
+		const double toggleUs = 1000 * msSince(start) / steps;
+		const QString end = QStringLiteral("U%1.OUT").arg(kGatesPerChain);
+		flipping.advance(0);	// publishes the frame
+		const std::optional<SignalValue> before = flipping.frame()->value(toggling, toggling.root, end);
+		flipping.advance(0.001);
+		const std::optional<SignalValue> after = flipping.frame()->value(toggling, toggling.root, end);
+
+		const RuntimeModel& model = *compiled.model;
+		out << "circuit logic " << chains << " chains x " << kGatesPerChain << " gates\n"
+			<< "  components " << model.components.size() << ", logic nets " << model.logicNets.size() << ", compile findings "
+			<< compiled.diagnostics.size() << ", runtime conditions " << flipping.frame()->active.size() << '\n'
+			<< "  check          " << end << " " << (before ? valueText(*before) : QStringLiteral("nothing")) << " then "
+			<< (after ? valueText(*after) : QStringLiteral("nothing")) << (before && after && *before != *after ? " (follows the clock)" : " (STUCK)") << '\n'
+			<< "  compile        " << compileMs << " ms\n"
+			<< "  construct      " << constructMs << " ms\n"
+			<< "  first step     " << firstStepMs << " ms (first settle)\n"
+			<< "  idle step      " << idleUs << " us avg over " << steps << " steps\n"
+			<< "  toggling step  " << toggleUs << " us avg over " << steps << " steps\n";
 		out.flush();
 		return 0;
 	}
@@ -666,7 +729,8 @@ int main(int argc, char* argv[])
 	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
 	const bool editRun = arguments.hasArgument("bench-edit");
-	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0)) || ((renderRun || editRun || docRun) && rungs > 0);
+	const int logicChains = value(arguments, "generate-logic").toInt();	// T-197
+	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0 || logicChains > 0)) || ((renderRun || editRun || docRun) && rungs > 0);
 	if (options.project.isEmpty() && !generatedRun && options.script.isEmpty())
 	{
 		std::cerr << kUsage;
@@ -687,7 +751,12 @@ int main(int argc, char* argv[])
 		const int stepCount = steps.isEmpty() ? 1000 : std::max(1, steps.toInt());
 		bool loaded = false;
 		QString name = options.project;
-		if (benchRun && depth > 0)
+		if (benchRun && logicChains > 0)
+		{
+			loaded = true;
+			exitCode = benchLogic(logicChains, stepCount, out);
+		}
+		else if (benchRun && depth > 0)
 		{
 			// The hierarchy, then the flat ladder of as many rungs (T-089).
 			loaded = CircuitSimulator::Bench::generateNested(depth, fanout, project, error, &generated);

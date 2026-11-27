@@ -388,9 +388,10 @@ namespace CircuitSimulator
 				{ Keys::kPort, { {}, nullptr } },
 				// A fan-out neither: compile merges its member pins with the bus net's member nodes (T-080).
 				{ Keys::kFanOut, { {}, nullptr } },
-				// A logic gate (M6): its output pin is declared for compile (logic nets, drivers, T-196); inert until the
-				// logic engine implements it (T-197).
-				{ Keys::kGate, { {}, nullptr, { QStringLiteral("OUT") } } },
+				// Logic parts (M6): the output pins are declared for compile (logic nets, drivers, T-196); the behaviours
+				// run in the logic engine (T-197, LogicBehaviours.cpp).
+				{ Keys::kGate, { {}, &createGate, { QStringLiteral("OUT") } } },
+				{ Keys::kClock, { {}, &createClock, { QStringLiteral("OUT") } } },
 			};
 			return types;
 		}
