@@ -1,5 +1,5 @@
-﻿File;off at start;starts;self-hold;stops;stop dominant
-broken.csim;;;;;
-correct.csim;pass;pass;pass;pass;pass
-missing-self-hold.csim;pass;pass;FAIL got false;pass;pass
-stop-not-dominant.csim;pass;pass;pass;pass;FAIL got true
+﻿File;Q0 on;Q1 off at start;S1 starts Q1;M1 runs;self-hold;P1 not before 2 s;P1 at 2 s;S2 stops Q1;S2 stops P1;M1 stops;stop dominant;Q1 never on while S2 is pressed
+broken.csim;;;;;;;;;;;;
+correct.csim;pass;pass;pass;pass;pass;pass;pass;pass;pass;pass;pass;pass
+missing-self-hold.csim;pass;pass;pass;pass;FAIL got false;pass;FAIL got false;pass;pass;pass;pass;pass
+stop-not-dominant.csim;pass;pass;pass;pass;pass;pass;pass;pass;pass;pass;FAIL got true;FAIL at 2.280 got true

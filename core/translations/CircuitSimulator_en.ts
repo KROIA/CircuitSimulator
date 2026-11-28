@@ -791,6 +791,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Logic-controlled contactor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: a motor contactor controlled by logic (digital inputs and outputs, an RS flip-flop and an on-delay timer) with its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation type="unfinished"></translation>
     </message>

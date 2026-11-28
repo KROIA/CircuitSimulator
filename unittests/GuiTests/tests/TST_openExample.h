@@ -96,7 +96,7 @@ private:
 			TEST_ASSERT_M(label->text() != QStringLiteral("Examples"), "no Examples group");
 	}
 
-	// No .csim in `<data>/Examples` (missing, or only other files): the seven built-in examples with today's names.
+	// No .csim in `<data>/Examples` (missing, or only other files): the eight built-in examples with today's names.
 	TEST_FUNCTION(menuListsBuiltInWhenFolderEmpty)
 	{
 		TEST_START;
@@ -107,8 +107,9 @@ private:
 		MainWindow window;
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		const QStringList paths = { ":/examples/latch.csim",	  ":/examples/stardelta.csim",	 ":/examples/stardelta-doc.csim", ":/examples/nested.csim",
-									":/examples/protection.csim", ":/examples/measurement.csim", ":/examples/timing.csim" };
-		const QStringList texts = { "Latch", "Star-delta", "Star-delta (documentation)", "Nested blocks", "Protective devices", "AC measurement", "Timer relays" };
+									":/examples/protection.csim", ":/examples/measurement.csim", ":/examples/timing.csim",		  ":/examples/logic-contactor.csim" };
+		const QStringList texts = { "Latch", "Star-delta", "Star-delta (documentation)", "Nested blocks", "Protective devices", "AC measurement", "Timer relays",
+									"Logic-controlled contactor" };
 		for (int round = 0; round < 2; ++round)
 		{
 			if (round == 1)	// a folder with no project in it

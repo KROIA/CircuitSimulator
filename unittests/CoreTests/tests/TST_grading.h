@@ -1,9 +1,9 @@
 // @file TST_grading.h
-// @brief Grading student solutions (T-205, F2, D-065 Q13) on the fixture unittests/fixtures/grading: a gates-only
-// self-hold circuit (logic-basics parts) with the test self-hold.test.js and the submissions correct, missing self-hold,
-// stop not dominant and a broken file (not JSON). Scores and statuses, the summary and checks CSV against their goldens,
-// the XLSX with both sheets (read back with OpenXLSX), a looping script cut by the timeout, --isolate giving the same
-// CSV, the CLI lines and its refusals. T-208 swaps the fixture for the logic-contactor done-when test.
+// @brief Grading student solutions (T-205, F2, D-065 Q13) on the fixture unittests/fixtures/grading: the M6 done-when
+// test logic-contactor.test.js (T-208, the example's embedded test) and the submissions correct (the example),
+// missing self-hold (an AND instead of the RS flip-flop), stop not dominant (the set-dominant SR) and a broken file (not
+// JSON). Scores and statuses, the summary and checks CSV against their goldens, the XLSX with both sheets (read back
+// with OpenXLSX), a looping script cut by the timeout, --isolate giving the same CSV, the CLI lines and its refusals.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -28,7 +28,7 @@ namespace GradingTestHelpers
 
 	inline QString fixture(const QString& name) { return QStringLiteral(CS_FIXTURES_DIR "/grading/") + name; }
 	inline QString submissionsFolder() { return fixture(QStringLiteral("submissions")); }
-	inline QString testScript() { return fixture(QStringLiteral("self-hold.test.js")); }
+	inline QString testScript() { return fixture(QStringLiteral("logic-contactor.test.js")); }
 
 	inline QByteArray contentOf(const QString& path)
 	{
@@ -47,7 +47,7 @@ namespace GradingTestHelpers
 		return report;
 	}
 
-	// The expected grade of each fixture submission: file, points, status (max 8).
+	// The expected grade of each fixture submission: file, points, status (max 16).
 	struct Expected
 	{
 		const char* file;
@@ -58,9 +58,9 @@ namespace GradingTestHelpers
 	inline std::vector<Expected> expectedGrades()
 	{
 		return { { "broken.csim", 0, "error" },
-				 { "correct.csim", 8, "pass" },
-				 { "missing-self-hold.csim", 6, "fail" },
-				 { "stop-not-dominant.csim", 5, "fail" } };
+				 { "correct.csim", 16, "pass" },
+				 { "missing-self-hold.csim", 13, "fail" },
+				 { "stop-not-dominant.csim", 12, "fail" } };
 	}
 
 	inline QString cliProgram()
@@ -86,8 +86,9 @@ public:
 	}
 
 private:
-	// The fixture's scores and statuses: correct 8/8 pass, missing self-hold 6/8 fail, stop not dominant 5/8 fail, the
-	// broken file 0/8 error with the reason (no folder in it); author and title from the project properties.
+	// The fixture's scores and statuses: correct 16/16 pass, missing self-hold 13/16 fail (no self-hold, so P1 never
+	// lights), stop not dominant 12/16 fail (start and stop together switch Q1 on), the broken file 0/16 error with the
+	// reason (no folder in it); author and title from the project properties.
 	TEST_FUNCTION(fixtureScores)
 	{
 		TEST_START;
@@ -99,7 +100,7 @@ private:
 		TEST_ASSERT(report.submissions.size() == expected.size());
 		if (report.submissions.size() != expected.size())
 			return;
-		TEST_COMPARE(report.maxPoints(), 8.0);
+		TEST_COMPARE(report.maxPoints(), 16.0);
 		for (std::size_t k = 0; k < expected.size(); ++k)
 		{
 			const GradedSubmission& submission = report.submissions[k];
@@ -114,14 +115,18 @@ private:
 		const GradedSubmission& correct = report.submissions[1];
 		TEST_ASSERT(correct.ran && correct.error.isEmpty());
 		TEST_COMPARE(correct.author, QString("Student A"));
-		TEST_COMPARE(correct.title, QString("Self-hold, correct"));
-		TEST_COMPARE(correct.checks.size(), std::size_t(5));
-		TEST_COMPARE(correct.checksPassed(), 5);
-		TEST_ASSERT_M(std::abs(correct.simulatedTime - 0.3) < 1e-9, std::to_string(correct.simulatedTime));
+		TEST_COMPARE(correct.title, QString("Logic contactor, correct"));
+		TEST_COMPARE(correct.checks.size(), std::size_t(12));
+		TEST_COMPARE(correct.checksPassed(), 12);
+		TEST_ASSERT_M(std::abs(correct.simulatedTime - 2.563) < 1e-9, std::to_string(correct.simulatedTime));
 		// The failing checks of the two wrong solutions.
-		TEST_ASSERT(report.submissions[2].checks[2].name == "self-hold" && report.submissions[2].checks[2].cell == "FAIL got false");
-		TEST_ASSERT(report.submissions[3].checks[4].name == "stop dominant" && report.submissions[3].checks[4].cell == "FAIL got true");
-		TEST_ASSERT(report.checkNames() == QStringList({ "off at start", "starts", "self-hold", "stops", "stop dominant" }));
+		TEST_ASSERT(report.submissions[2].checks[4].name == "self-hold" && report.submissions[2].checks[4].cell == "FAIL got false");
+		TEST_ASSERT(report.submissions[2].checks[6].name == "P1 at 2 s" && report.submissions[2].checks[6].cell == "FAIL got false");
+		TEST_ASSERT(report.submissions[3].checks[10].name == "stop dominant" && report.submissions[3].checks[10].cell == "FAIL got true");
+		TEST_ASSERT(report.submissions[3].checks[11].name == "Q1 never on while S2 is pressed" && report.submissions[3].checks[11].cell.startsWith("FAIL at "));
+		TEST_ASSERT(report.checkNames()
+					== QStringList({ "Q0 on", "Q1 off at start", "S1 starts Q1", "M1 runs", "self-hold", "P1 not before 2 s", "P1 at 2 s", "S2 stops Q1",
+									 "S2 stops P1", "M1 stops", "stop dominant", "Q1 never on while S2 is pressed" }));
 		// The JSON of a child process reads back unchanged.
 		for (const GradedSubmission& submission : report.submissions)
 		{
@@ -188,10 +193,10 @@ private:
 		int exitCode = -1;
 		const QString output = CommandTestHelpers::cliOutput(options, exitCode);
 		TEST_COMPARE(exitCode, 0);
-		TEST_COMPARE(output, QString("grade broken.csim 0/8 error\n"
-									 "grade correct.csim 8/8 pass\n"
-									 "grade missing-self-hold.csim 6/8 fail\n"
-									 "grade stop-not-dominant.csim 5/8 fail\n"
+		TEST_COMPARE(output, QString("grade broken.csim 0/16 error\n"
+									 "grade correct.csim 16/16 pass\n"
+									 "grade missing-self-hold.csim 13/16 fail\n"
+									 "grade stop-not-dominant.csim 12/16 fail\n"
 									 "graded 4 submissions ")
 								 + options.report + "\n");
 		TEST_ASSERT(contentOf(options.reportChecks) == contentOf(fixture("checks.csv")));
@@ -204,7 +209,7 @@ private:
 		std::string correctStatus;
 		bool pointsIsNumber = false;
 		double correctPoints = 0;
-		double startWinsScore = 0;
+		double noSelfHoldScore = 0;
 		std::string failedCell;
 		try
 		{
@@ -216,18 +221,18 @@ private:
 			summaryRows = summary.lastCell().row();
 			statusHeader = summary.cell("I1").value().getString();
 			correctStatus = summary.cell("I3").value().getString();
-			// A whole double reads back as an integer; 62.5 % as a float.
+			// A whole double reads back as an integer; 81.3 % as a float.
 			const OpenXLSX::XLValueType pointsType = summary.cell("F3").value().type();
 			pointsIsNumber = (pointsType == OpenXLSX::XLValueType::Integer || pointsType == OpenXLSX::XLValueType::Float)
-							 && summary.cell("H5").value().type() == OpenXLSX::XLValueType::Float;
+							 && summary.cell("H4").value().type() == OpenXLSX::XLValueType::Float;
 			correctPoints = !pointsIsNumber ? 0.0
 							: pointsType == OpenXLSX::XLValueType::Float ? summary.cell("F3").value().get<double>()
 																		 : double(summary.cell("F3").value().get<int64_t>());
-			startWinsScore = pointsIsNumber ? summary.cell("H5").value().get<double>() : 0.0;
+			noSelfHoldScore = pointsIsNumber ? summary.cell("H4").value().get<double>() : 0.0;
 			OpenXLSX::XLWorksheet checks = workbook.worksheet("Checks");
 			checksRows = checks.lastCell().row();
 			checksColumns = checks.lastCell().column();
-			failedCell = checks.cell("D4").value().getString();
+			failedCell = checks.cell("F4").value().getString();
 			document.close();
 		}
 		catch (const std::exception& exception)
@@ -237,12 +242,12 @@ private:
 		TEST_ASSERT(names == std::vector<std::string>({ "Summary", "Checks" }));
 		TEST_COMPARE(summaryRows, uint32_t(5));
 		TEST_COMPARE(checksRows, uint32_t(5));
-		TEST_COMPARE(checksColumns, uint16_t(6));
+		TEST_COMPARE(checksColumns, uint16_t(13));
 		TEST_COMPARE(statusHeader, std::string("Status"));
 		TEST_COMPARE(correctStatus, std::string("pass"));
 		TEST_ASSERT(pointsIsNumber);
-		TEST_COMPARE(correctPoints, 8.0);
-		TEST_COMPARE(startWinsScore, 62.5);
+		TEST_COMPARE(correctPoints, 16.0);
+		TEST_ASSERT_M(std::abs(noSelfHoldScore - 81.3) < 1e-9, std::to_string(noSelfHoldScore));	// 13 / 16 = 81.25 %, one decimal
 		TEST_COMPARE(failedCell, std::string("FAIL got false"));
 
 		// A CSV report holds the summary; its last column (wall ms) aside it is the golden.

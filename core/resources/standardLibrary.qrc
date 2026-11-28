@@ -4,6 +4,9 @@
         <file>library/logic-basics.csim</file>
         <file>examples/latch.csim</file>
         <file>examples/latch.stim.json</file>
+        <file>examples/logic-contactor.csim</file>
+        <file>examples/logic-contactor.stim.json</file>
+        <file>examples/logic-contactor.test.js</file>
         <file>examples/measurement.csim</file>
         <file>examples/measurement.stim.json</file>
         <file>examples/nested.csim</file>

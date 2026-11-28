@@ -791,6 +791,14 @@
         <translation>Beispiel öffnen: anzugs- und abfallverzögerte Zeitrelais mit Leuchte und Hupe</translation>
     </message>
     <message>
+        <source>Logic-controlled contactor</source>
+        <translation>Logikgesteuertes Schütz</translation>
+    </message>
+    <message>
+        <source>Open the example: a motor contactor controlled by logic (digital inputs and outputs, an RS flip-flop and an on-delay timer) with its test</source>
+        <translation>Beispiel öffnen: ein logikgesteuertes Motorschütz (digitale Ein- und Ausgänge, ein RS-Flipflop und ein anzugsverzögertes Zeitglied) mit zugehörigem Test</translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation>%1 ist auf %2 von %3 geöffnet und kann daher nicht überschrieben werden.</translation>
     </message>

@@ -411,6 +411,8 @@ namespace CircuitSimulator
 			{ QStringLiteral(":/examples/measurement.csim"), tr("AC measurement"),
 			  tr("Open the example: resistor, inductor, capacitor and motor measured with a multimeter, voltmeter, ammeter and wattmeter") },
 			{ QStringLiteral(":/examples/timing.csim"), tr("Timer relays"), tr("Open the example: on-delay and off-delay timer relays with a lamp and a horn") },
+			{ QStringLiteral(":/examples/logic-contactor.csim"), tr("Logic-controlled contactor"),
+			  tr("Open the example: a motor contactor controlled by logic (digital inputs and outputs, an RS flip-flop and an on-delay timer) with its test") },
 		};
 	}
 

@@ -1,7 +1,7 @@
 // @file TST_automationUi.h
 // @brief Automation UI (T-206): Tools > Automation (Scripts, Tests, Run All Tests); a macro in the Scripts panel places
-// and wires two parts and one undo takes both back; the Tests panel shows an embedded test passing (fixture
-// tests/embedded.csim; T-208 swaps it for the shipped example with tests), a failing result jumps to its part, Run
+// and wires two parts and one undo takes both back; the Tests panel shows an embedded test passing (the shipped
+// example logic-contactor with its test "Start and stop", T-208), a failing result jumps to its part, Run
 // Visibly replays a test in the user's simulation, and the window's event loop keeps ticking while a test runs on the
 // panel's worker. No file dialog opens: the panels' path-taking methods are used.
 #pragma once
@@ -208,8 +208,7 @@ private:
 	}
 
 	// The embedded tests of a project are listed; Run All Tests (the ribbon) runs them privately and shows the passing
-	// one as passed. Fixture: tests/embedded.csim ("start" fails there, "stop" passes); T-208 swaps it for the shipped
-	// example with embedded tests.
+	// one as passed. The shipped example logic-contactor (T-208) with its embedded test "Start and stop" (16 points).
 	TEST_FUNCTION(embeddedTestPasses)
 	{
 		TEST_START;
@@ -219,9 +218,9 @@ private:
 		MainWindow window;
 		ProjectSession& session = window.session();
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
-		TEST_ASSERT(window.openProject(QStringLiteral(CS_FIXTURES_DIR "/tests/embedded.csim")));
+		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/logic-contactor.csim")));
 		TestsPanel& tests = window.testsPanel();
-		TEST_COMPARE(tests.entries(), QStringList({ "start", "stop" }));
+		TEST_COMPARE(tests.entries(), QStringList({ "Start and stop" }));
 		TEST_ASSERT(window.actionHub().isEnabled(QStringLiteral("test.runAll")));
 		const int steps = session.undoStack().count();
 
@@ -233,18 +232,17 @@ private:
 		TEST_ASSERT(window.findChild<QDockWidget*>(QStringLiteral("dock.tests"))->isVisible());
 		TEST_ASSERT(tests.isBusy());
 		TEST_ASSERT(M4TestHelpers::waitUntil([&]() { return !tests.isBusy(); }, 60000));
-		TEST_COMPARE(int(tests.results().size()), 2);
+		TEST_COMPARE(int(tests.results().size()), 1);
 		QTreeWidget* tree = tests.resultTree();
-		TEST_COMPARE(tree->topLevelItemCount(), 2);
-		if (tree->topLevelItemCount() == 2)
+		TEST_COMPARE(tree->topLevelItemCount(), 1);
+		if (tree->topLevelItemCount() == 1)
 		{
-			TEST_COMPARE(tree->topLevelItem(1)->text(0), QStringLiteral("stop"));
-			TEST_COMPARE(tree->topLevelItem(1)->text(1), QStringLiteral("passed"));
-			TEST_COMPARE(tree->topLevelItem(1)->text(2), QStringLiteral("1 / 1"));
-			TEST_COMPARE(tree->topLevelItem(0)->text(1), QStringLiteral("error"));	// "start" presses a switch the sheet does not have
+			TEST_COMPARE(tree->topLevelItem(0)->text(0), QStringLiteral("Start and stop"));
+			TEST_COMPARE(tree->topLevelItem(0)->text(1), QStringLiteral("passed"));
+			TEST_COMPARE(tree->topLevelItem(0)->text(2), QStringLiteral("16 / 16"));
 		}
 		QProgressBar* progress = UnitTest::Gui::find<QProgressBar>("tests.progress");
-		TEST_ASSERT(progress && progress->value() == 2 && progress->maximum() == 2);
+		TEST_ASSERT(progress && progress->value() == 1 && progress->maximum() == 1);
 		// Private: the document, its undo stack and the mode stay as they were.
 		TEST_COMPARE(session.undoStack().count(), steps);
 		TEST_ASSERT(session.isClean());

@@ -939,6 +939,8 @@ private:
 			{ ":/examples/protection.csim", ":/examples/protection.stim.json", 28, { "F2.tripped", "F3.cause", "F4.cause", "M1.current" } },
 			{ ":/examples/measurement.csim", ":/examples/measurement.stim.json", 19, { "P1.value", "P2.value", "M1.pf" } },
 			{ ":/examples/timing.csim", ":/examples/timing.stim.json", 17, { "K1.output", "K2.output", "P3.on" } },
+			// The M6 done-when (T-208): start, self-hold, the 2 s timer, stop, start and stop together.
+			{ ":/examples/logic-contactor.csim", ":/examples/logic-contactor.stim.json", 14, { "Q1.output", "M1.on", "P1.on", "Q0.closed" } },
 			{ kNestedPath, kNestedStimuliPath, 12, { "A1/H1.on", "A2/H1.on", "A1/A3/T1.progress", "A2/A3/T1.progress", "A2/H1.X1" } },
 		};
 		for (const Run& run : runs)

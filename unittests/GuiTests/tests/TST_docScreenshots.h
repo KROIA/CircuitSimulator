@@ -658,7 +658,7 @@ private:
 	{
 		DOC_SHOT_START;
 		const InstalledExamples installed;
-		TEST_COMPARE(installed.count(), 7);
+		TEST_COMPARE(installed.count(), 8);
 		MainWindow window;
 		TEST_ASSERT(showWindow(window));
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
@@ -667,7 +667,7 @@ private:
 		TEST_ASSERT(ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.file")));
 		QToolButton* button = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.file.openExample"));
 		QMenu* menu = ExampleTestHelpers::filledExampleMenu(window);
-		TEST_ASSERT(button && menu && menu->actions().size() == 7);
+		TEST_ASSERT(button && menu && menu->actions().size() == 8);
 		if (!button || !menu)
 			return;
 		QStringList names;
