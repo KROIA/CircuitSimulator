@@ -1,0 +1,28 @@
+{
+    "stimuli": [
+        { "time": 0.1, "target": "B1.switchManual", "kind": "set", "value": true },
+        { "time": 0.15, "target": "B1.switchManual", "kind": "set", "value": false },
+        { "time": 0.2, "target": "B1.switchManual", "kind": "set", "value": true },
+        { "time": 0.25, "target": "B1.switchManual", "kind": "set", "value": false },
+        { "time": 0.3, "target": "B1.switchManual", "kind": "set", "value": true },
+        { "time": 0.35, "target": "B1.switchManual", "kind": "set", "value": false },
+        { "time": 0.4, "target": "B1.switchManual", "kind": "set", "value": true },
+        { "time": 0.45, "target": "B1.switchManual", "kind": "set", "value": false },
+        { "time": 0.5, "target": "B1.switchManual", "kind": "set", "value": true },
+        { "time": 0.55, "target": "B1.switchManual", "kind": "set", "value": false },
+        { "time": 0.8, "target": "S1.switchManual", "kind": "set", "value": true },
+        { "time": 0.9, "target": "S1.switchManual", "kind": "set", "value": false }
+    ],
+    "expectations": [
+        { "time": 0.05, "signal": "P1.on", "value": false },
+        { "time": 0.05, "signal": "K3.Q", "value": false },
+        { "time": 0.48, "signal": "P1.on", "value": false },
+        { "time": 0.48, "signal": "K3.Q", "value": false },
+        { "time": 0.58, "signal": "K3.Q", "value": true },
+        { "time": 0.58, "signal": "P1.on", "value": true },
+        { "time": 0.75, "signal": "P1.on", "value": true },
+        { "time": 0.85, "signal": "K3.Q", "value": false },
+        { "time": 0.85, "signal": "P1.on", "value": false },
+        { "time": 1.0, "signal": "P1.on", "value": false }
+    ]
+}

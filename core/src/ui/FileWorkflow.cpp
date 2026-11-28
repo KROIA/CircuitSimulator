@@ -413,6 +413,14 @@ namespace CircuitSimulator
 			{ QStringLiteral(":/examples/timing.csim"), tr("Timer relays"), tr("Open the example: on-delay and off-delay timer relays with a lamp and a horn") },
 			{ QStringLiteral(":/examples/logic-contactor.csim"), tr("Logic-controlled contactor"),
 			  tr("Open the example: a motor contactor controlled by logic (digital inputs and outputs, an RS flip-flop and an on-delay timer) with its test") },
+			{ QStringLiteral(":/examples/logic-gates.csim"), tr("Logic gates"),
+			  tr("Open the example: two logic switches drive every gate kind (AND, OR, NAND, NOR, XOR, NOT) with indicators, a truth-table board with its test") },
+			{ QStringLiteral(":/examples/logic-counter.csim"), tr("Counter"),
+			  tr("Open the example: a position switch counts pulses through a digital input into an up counter (CTU, preset 5) that lights a lamp, with a reset button and its test") },
+			{ QStringLiteral(":/examples/logic-stardelta.csim"), tr("Star-delta with logic timers"),
+			  tr("Open the example: the star-delta starter controlled by logic (an RS flip-flop and an on-delay timer instead of a timer relay) with its test") },
+			{ QStringLiteral(":/examples/logic-traffic.csim"), tr("Traffic light"),
+			  tr("Open the example: a traffic light from a clock, on-delay and pulse timers and indicators, with its test") },
 		};
 	}
 

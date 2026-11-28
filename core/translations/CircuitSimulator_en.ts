@@ -799,6 +799,38 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Logic gates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: two logic switches drive every gate kind (AND, OR, NAND, NOR, XOR, NOT) with indicators, a truth-table board with its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Counter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: a position switch counts pulses through a digital input into an up counter (CTU, preset 5) that lights a lamp, with a reset button and its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Star-delta with logic timers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: the star-delta starter controlled by logic (an RS flip-flop and an on-delay timer instead of a timer relay) with its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Traffic light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: a traffic light from a clock, on-delay and pulse timers and indicators, with its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation type="unfinished"></translation>
     </message>

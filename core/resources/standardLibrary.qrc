@@ -7,6 +7,18 @@
         <file>examples/logic-contactor.csim</file>
         <file>examples/logic-contactor.stim.json</file>
         <file>examples/logic-contactor.test.js</file>
+        <file>examples/logic-counter.csim</file>
+        <file>examples/logic-counter.stim.json</file>
+        <file>examples/logic-counter.test.js</file>
+        <file>examples/logic-gates.csim</file>
+        <file>examples/logic-gates.stim.json</file>
+        <file>examples/logic-gates.test.js</file>
+        <file>examples/logic-stardelta.csim</file>
+        <file>examples/logic-stardelta.stim.json</file>
+        <file>examples/logic-stardelta.test.js</file>
+        <file>examples/logic-traffic.csim</file>
+        <file>examples/logic-traffic.stim.json</file>
+        <file>examples/logic-traffic.test.js</file>
         <file>examples/measurement.csim</file>
         <file>examples/measurement.stim.json</file>
         <file>examples/nested.csim</file>

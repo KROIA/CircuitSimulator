@@ -316,7 +316,8 @@ private:
 		using namespace CircuitSimulator;
 		using namespace SettingRangeTestHelpers;
 
-		for (const char* name : { "latch", "nested", "stardelta", "stardelta-doc", "protection", "measurement", "timing", "logic-contactor" })
+		for (const char* name : { "latch", "nested", "stardelta", "stardelta-doc", "protection", "measurement", "timing", "logic-contactor",
+								  "logic-gates", "logic-counter", "logic-stardelta", "logic-traffic" })
 		{
 			ProjectSession session;
 			session.addLibrary(loadOrEmpty(kLibraryPath));

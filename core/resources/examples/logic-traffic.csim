@@ -1,0 +1,1681 @@
+{
+    "definitions": [
+        {
+            "actions": [
+            ],
+            "behaviour": "Timer",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Einschaltverzögerung (IEC 61131-3 TON): Q wird 1, wenn IN die Vorgabezeit PT lang 1 war, und geht mit IN auf 0 zurück. ET zeigt die abgelaufene Zeit (s), höchstens PT. Die Zeit wird in ganzen Simulationsschritten gezählt; die Vorgabezeit lässt sich während der Simulation ändern. Ein undefinierter Eingang (X) liest 0.",
+                "en": "On-delay timer (IEC 61131-3 TON): Q becomes 1 when IN has been 1 for the preset time PT and returns to 0 with IN. ET shows the elapsed time (s), up to PT. Times are counted in whole simulation steps; the preset time can be changed while the simulation runs. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "1c9da950-42f8-5824-b856-f3ee799424a7",
+            "kind": "part",
+            "name": {
+                "de": "TON Einschaltverzögerung",
+                "en": "TON on-delay timer"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ton",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "editable",
+                    "key": "preset",
+                    "label": {
+                        "de": "Vorgabezeit PT",
+                        "en": "Preset time PT"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "Q",
+                    "x": 3,
+                    "y": -1
+                },
+                {
+                    "designation": "ET",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "ET",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": 1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "TON",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,1 3,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,1",
+                            "size": 0.5,
+                            "text": "ET",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "at": "0,0",
+                            "key": "preset",
+                            "size": 0.5,
+                            "text": "PT {preset} s"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "ODER-Gatter (≥1) mit 2 Eingängen: der Ausgang ist 1, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
+                "en": "OR gate (≥1) with 2 inputs: the output is 1 while at least one input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "46dd1f3e-7de6-5b51-9554-40a59dc5daf3",
+            "kind": "part",
+            "name": {
+                "de": "ODER (2 Eingänge)",
+                "en": "OR (2 inputs)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "or",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "≥1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Clock",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Taktgeber: der Ausgang ist in jeder Periode für Tastgrad × Periodendauer 1, gezählt in ganzen Simulationsschritten. Periodendauer und Tastgrad lassen sich während der Simulation ändern. Er läuft, solange sein Eingang EN 1 ist; bei 0 ist der Ausgang 0, und die nächste Freigabe beginnt eine neue Periode.",
+                "en": "Clock generator: its output is 1 for duty cycle × period of every period, counted in whole simulation steps. Period and duty cycle can be changed while the simulation runs. It runs while its input EN is 1; at 0 the output is 0 and the next enable starts a new period."
+            },
+            "drives": "",
+            "id": "4f7a1623-3025-5076-819c-59993b1ed5f3",
+            "kind": "part",
+            "name": {
+                "de": "Taktgeber mit Freigabe",
+                "en": "Clock generator with enable"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": 1,
+                    "exposure": "editable",
+                    "key": "period",
+                    "label": {
+                        "de": "Periodendauer",
+                        "en": "Period"
+                    },
+                    "min": 0.001,
+                    "tunable": true,
+                    "unit": "s"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.5,
+                    "exposure": "editable",
+                    "key": "duty",
+                    "label": {
+                        "de": "Tastgrad",
+                        "en": "Duty cycle"
+                    },
+                    "max": 1,
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                },
+                {
+                    "designation": "EN",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "EN",
+                    "x": -3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,0",
+                            "size": 0.5,
+                            "text": "EN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-0.6,0.5 -0.05,0.5 -0.05,-0.5 0.5,-0.5 0.5,0.5 1.05,0.5 1.05,-0.5 1.6,-0.5",
+                            "type": "polyline"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "anchor": "top",
+                            "at": "0,2.4",
+                            "key": "period",
+                            "text": "T {period} s"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "G",
+            "variantOf": "e0af91b9-a046-5fdb-8b90-1bcec2f01542"
+        },
+        {
+            "actions": [
+            ],
+            "category": "",
+            "categoryName": {
+            },
+            "description": {
+                "de": "Der Schalter S1 gibt den Taktgeber G1 frei (Periode 10 s, 5 s ein): Rot leuchtet, solange der Takt 1 ist. Der Einschaltverzögerer K3 (4 s) schaltet Gelb in der letzten Sekunde von Rot dazu (Rot-Gelb). In der Grünphase (Takt 0, K1 und K2) gibt der Impulsgeber K4 3 s Grün und der Einschaltverzögerer K5 danach 2 s Gelb. Test \"Light sequence\" im Testfenster.",
+                "en": "The switch S1 enables the clock G1 (period 10 s, 5 s high): red is on while the clock is 1. The on-delay timer K3 (4 s) adds yellow in the last second of red (red and yellow). In the go phase (clock 0, K1 and K2) the pulse timer K4 gives 3 s of green and the on-delay timer K5 then 2 s of yellow. Test \"Light sequence\" in the Tests panel."
+            },
+            "devices": [
+                {
+                    "id": 2,
+                    "tag": "S1"
+                },
+                {
+                    "id": 4,
+                    "tag": "G1"
+                },
+                {
+                    "id": 7,
+                    "tag": "K1"
+                },
+                {
+                    "id": 9,
+                    "tag": "K2"
+                },
+                {
+                    "id": 11,
+                    "tag": "K3"
+                },
+                {
+                    "id": 13,
+                    "tag": "K4"
+                },
+                {
+                    "id": 15,
+                    "tag": "K5"
+                },
+                {
+                    "id": 17,
+                    "tag": "K6"
+                },
+                {
+                    "id": 19,
+                    "tag": "P1"
+                },
+                {
+                    "id": 21,
+                    "tag": "P2"
+                },
+                {
+                    "id": 23,
+                    "tag": "P3"
+                },
+                {
+                    "id": 40,
+                    "tag": "P4"
+                },
+                {
+                    "id": 44,
+                    "tag": "P5"
+                },
+                {
+                    "id": 48,
+                    "tag": "P6"
+                }
+            ],
+            "id": "6c0a1f3e-2d08-4b6e-9c1a-209000000004",
+            "kind": "block",
+            "name": {
+                "de": "Ampel",
+                "en": "Traffic light"
+            },
+            "nextId": 72,
+            "parameters": [
+            ],
+            "sheets": [
+                {
+                    "format": "A4-landscape",
+                    "graphics": [
+                        {
+                            "anchor": "left",
+                            "at": "103.5,16.4",
+                            "id": 64,
+                            "size": 1,
+                            "text": "red",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "103.5,23.4",
+                            "id": 65,
+                            "size": 1,
+                            "text": "yellow",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "103.5,30.4",
+                            "id": 66,
+                            "size": 1,
+                            "text": "green",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "12,27.6",
+                            "id": 67,
+                            "size": 1,
+                            "text": "on",
+                            "type": "text"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "56.5,32",
+                            "id": 68,
+                            "size": 1,
+                            "text": "go",
+                            "type": "text"
+                        }
+                    ],
+                    "id": 1,
+                    "instances": [
+                        {
+                            "actions": {
+                            },
+                            "definition": "ff0191ab-5d91-5938-84e3-b69575d01dce",
+                            "device": 2,
+                            "id": 3,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 14,
+                            "y": 24
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "4f7a1623-3025-5076-819c-59993b1ed5f3",
+                            "device": 4,
+                            "id": 5,
+                            "mirrored": false,
+                            "parameters": {
+                                "duty": 0.5,
+                                "period": 10
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 26,
+                            "y": 24
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "82f9f04a-2b17-5ed7-b6bd-4638659787ac",
+                            "device": 7,
+                            "id": 8,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 40,
+                            "y": 32
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462",
+                            "device": 9,
+                            "id": 10,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 52,
+                            "y": 33
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "1c9da950-42f8-5824-b856-f3ee799424a7",
+                            "device": 11,
+                            "id": 12,
+                            "mirrored": false,
+                            "parameters": {
+                                "preset": 4
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 62,
+                            "y": 22
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "ae8cf5c6-f1fa-5cfa-a5df-ad3ce7c7ee48",
+                            "device": 13,
+                            "id": 14,
+                            "mirrored": false,
+                            "parameters": {
+                                "preset": 3
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 62,
+                            "y": 34
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "1c9da950-42f8-5824-b856-f3ee799424a7",
+                            "device": 15,
+                            "id": 16,
+                            "mirrored": false,
+                            "parameters": {
+                                "preset": 3
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 62,
+                            "y": 46
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "46dd1f3e-7de6-5b51-9554-40a59dc5daf3",
+                            "device": 17,
+                            "id": 18,
+                            "mirrored": false,
+                            "parameters": {
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 84,
+                            "y": 28
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "e830ec5c-857b-5c97-9599-3bb8ec78a181",
+                            "device": 19,
+                            "id": 20,
+                            "mirrored": false,
+                            "parameters": {
+                                "colour": "#e03131"
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 100,
+                            "y": 16
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "e830ec5c-857b-5c97-9599-3bb8ec78a181",
+                            "device": 21,
+                            "id": 22,
+                            "mirrored": false,
+                            "parameters": {
+                                "colour": "#fcc419"
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 100,
+                            "y": 23
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "e830ec5c-857b-5c97-9599-3bb8ec78a181",
+                            "device": 23,
+                            "id": 24,
+                            "mirrored": false,
+                            "parameters": {
+                                "colour": "#2f9e44"
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 100,
+                            "y": 30
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "d32d8c6e-2655-55f3-984b-ac7d7227c13a",
+                            "device": 40,
+                            "id": 41,
+                            "mirrored": false,
+                            "parameters": {
+                                "decimals": 1,
+                                "unit": "s"
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 69,
+                            "y": 25
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "d32d8c6e-2655-55f3-984b-ac7d7227c13a",
+                            "device": 44,
+                            "id": 45,
+                            "mirrored": false,
+                            "parameters": {
+                                "decimals": 1,
+                                "unit": "s"
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 69,
+                            "y": 37
+                        },
+                        {
+                            "actions": {
+                            },
+                            "definition": "d32d8c6e-2655-55f3-984b-ac7d7227c13a",
+                            "device": 48,
+                            "id": 49,
+                            "mirrored": false,
+                            "parameters": {
+                                "decimals": 1,
+                                "unit": "s"
+                            },
+                            "rotation": 0,
+                            "terminals": {
+                            },
+                            "x": 69,
+                            "y": 49
+                        }
+                    ],
+                    "name": "Traffic light",
+                    "wires": [
+                        {
+                            "id": 6,
+                            "points": "17,24 20,24"
+                        },
+                        {
+                            "id": 25,
+                            "points": "29,24 31,24"
+                        },
+                        {
+                            "id": 26,
+                            "points": "31,24 31,16"
+                        },
+                        {
+                            "id": 27,
+                            "points": "31,16 56,16"
+                        },
+                        {
+                            "id": 28,
+                            "points": "31,24 31,32"
+                        },
+                        {
+                            "id": 29,
+                            "points": "31,32 37,32"
+                        },
+                        {
+                            "id": 30,
+                            "points": "43,32 49,32"
+                        },
+                        {
+                            "id": 31,
+                            "points": "20,24 20,40"
+                        },
+                        {
+                            "id": 32,
+                            "points": "20,40 46,40"
+                        },
+                        {
+                            "id": 33,
+                            "points": "46,40 46,34"
+                        },
+                        {
+                            "id": 34,
+                            "points": "46,34 49,34"
+                        },
+                        {
+                            "id": 35,
+                            "points": "56,16 56,21"
+                        },
+                        {
+                            "id": 36,
+                            "points": "56,21 59,21"
+                        },
+                        {
+                            "id": 37,
+                            "points": "55,33 57,33"
+                        },
+                        {
+                            "id": 38,
+                            "points": "57,33 57,45"
+                        },
+                        {
+                            "id": 39,
+                            "points": "57,45 59,45"
+                        },
+                        {
+                            "id": 42,
+                            "points": "65,23 65,25"
+                        },
+                        {
+                            "id": 43,
+                            "points": "65,25 66,25"
+                        },
+                        {
+                            "id": 46,
+                            "points": "65,35 65,37"
+                        },
+                        {
+                            "id": 47,
+                            "points": "65,37 66,37"
+                        },
+                        {
+                            "id": 50,
+                            "points": "65,47 65,49"
+                        },
+                        {
+                            "id": 51,
+                            "points": "65,49 66,49"
+                        },
+                        {
+                            "id": 52,
+                            "points": "65,21 78,21"
+                        },
+                        {
+                            "id": 53,
+                            "points": "78,21 78,27"
+                        },
+                        {
+                            "id": 54,
+                            "points": "78,27 81,27"
+                        },
+                        {
+                            "id": 55,
+                            "points": "65,45 80,45"
+                        },
+                        {
+                            "id": 56,
+                            "points": "80,45 80,29"
+                        },
+                        {
+                            "id": 57,
+                            "points": "80,29 81,29"
+                        },
+                        {
+                            "id": 58,
+                            "points": "87,28 92,28"
+                        },
+                        {
+                            "id": 59,
+                            "points": "92,28 92,23"
+                        },
+                        {
+                            "id": 60,
+                            "points": "92,23 98,23"
+                        },
+                        {
+                            "id": 61,
+                            "points": "65,33 94,33"
+                        },
+                        {
+                            "id": 62,
+                            "points": "94,33 94,30"
+                        },
+                        {
+                            "id": 63,
+                            "points": "94,30 98,30"
+                        },
+                        {
+                            "id": 69,
+                            "points": "20,24 23,24"
+                        },
+                        {
+                            "id": 70,
+                            "points": "56,16 98,16"
+                        },
+                        {
+                            "id": 71,
+                            "points": "57,33 59,33"
+                        }
+                    ]
+                }
+            ],
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "Inverter (1 mit negiertem Ausgang): der Ausgang ist der negierte Eingang. Ein offener Eingang liest 0, der Ausgang ist dann 1.",
+                "en": "Inverter (1 with a negated output): the output is the input negated. An open input reads 0, so the output is 1."
+            },
+            "drives": "",
+            "id": "82f9f04a-2b17-5ed7-b6bd-4638659787ac",
+            "kind": "part",
+            "name": {
+                "de": "NICHT",
+                "en": "NOT"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "not",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -3,
+                    "y": 0
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "center": "2.25,0",
+                            "fill": "fill",
+                            "radius": 0.25,
+                            "type": "circle"
+                        },
+                        {
+                            "points": "2.5,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Timer",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Impulsgeber (IEC 61131-3 TP): eine steigende Flanke an IN macht Q für genau die Vorgabezeit PT 1, unabhängig davon, was IN währenddessen tut; Flanken während des Impulses werden nicht beachtet. ET zählt während des Impulses und bleibt danach auf PT, bis IN 0 ist. Die Zeit wird in ganzen Simulationsschritten gezählt; die Vorgabezeit lässt sich während der Simulation ändern. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Pulse timer (IEC 61131-3 TP): a rising edge at IN makes Q 1 for exactly the preset time PT, whatever IN does meanwhile; edges during the pulse are ignored. ET counts during the pulse and then stays at PT until IN is 0. Times are counted in whole simulation steps; the preset time can be changed while the simulation runs. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "ae8cf5c6-f1fa-5cfa-a5df-ad3ce7c7ee48",
+            "kind": "part",
+            "name": {
+                "de": "TP Impuls",
+                "en": "TP pulse timer"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "tp",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "editable",
+                    "key": "preset",
+                    "label": {
+                        "de": "Vorgabezeit PT",
+                        "en": "Preset time PT"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "Q",
+                    "x": 3,
+                    "y": -1
+                },
+                {
+                    "designation": "ET",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "ET",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": 1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "TP",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,1 3,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,1",
+                            "size": 0.5,
+                            "text": "ET",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "at": "0,0",
+                            "key": "preset",
+                            "size": 0.5,
+                            "text": "PT {preset} s"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Display",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Zahlenanzeige für eine Gleitkommazahl: zeigt den Wert ihres Eingangs mit den eingestellten Nachkommastellen und der Einheit; X, solange der Wert undefiniert ist.",
+                "en": "Numeric display for a real number: shows the value of its input with the set decimals and unit; X while the value is undefined."
+            },
+            "drives": "",
+            "id": "d32d8c6e-2655-55f3-984b-ac7d7227c13a",
+            "kind": "part",
+            "name": {
+                "de": "Zahlenanzeige (Gleitkomma)",
+                "en": "Numeric display (real)"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": 2,
+                    "exposure": "editable",
+                    "key": "decimals",
+                    "label": {
+                        "de": "Nachkommastellen",
+                        "en": "Decimals"
+                    },
+                    "max": 6,
+                    "min": 0,
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "",
+                    "exposure": "editable",
+                    "key": "unit",
+                    "label": {
+                        "de": "Einheit",
+                        "en": "Unit"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -3.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,0",
+                            "rules": [
+                                {
+                                    "base": 0,
+                                    "factor": 1,
+                                    "format": "{value}",
+                                    "kind": "proportional",
+                                    "signal": "value",
+                                    "target": "text"
+                                }
+                            ],
+                            "size": 0.6,
+                            "text": "—",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-1.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Gate",
+            "category": "logic.gates",
+            "categoryName": {
+                "de": "Gatter",
+                "en": "Gates"
+            },
+            "description": {
+                "de": "UND-Gatter (&) mit 2 Eingängen: der Ausgang ist 1, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
+                "en": "AND gate (&) with 2 inputs: the output is 1 while every input is 1. An open input reads 0."
+            },
+            "drives": "",
+            "id": "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462",
+            "kind": "part",
+            "name": {
+                "de": "UND (2 Eingänge)",
+                "en": "AND (2 inputs)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "and",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.8,
+                            "text": "&",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Indicator",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Logikanzeige: leuchtet in ihrer Farbe, solange ihr Eingang 1 ist.",
+                "en": "Logic indicator: lights in its colour while its input is 1."
+            },
+            "drives": "",
+            "id": "e830ec5c-857b-5c97-9599-3bb8ec78a181",
+            "kind": "part",
+            "name": {
+                "de": "Logikanzeige",
+                "en": "Indicator"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Rot",
+                                "en": "Red"
+                            },
+                            "value": "#e03131"
+                        },
+                        {
+                            "label": {
+                                "de": "Grün",
+                                "en": "Green"
+                            },
+                            "value": "#2f9e44"
+                        },
+                        {
+                            "label": {
+                                "de": "Gelb",
+                                "en": "Yellow"
+                            },
+                            "value": "#fcc419"
+                        },
+                        {
+                            "label": {
+                                "de": "Weiss",
+                                "en": "White"
+                            },
+                            "value": "#f8f9fa"
+                        },
+                        {
+                            "label": {
+                                "de": "Blau",
+                                "en": "Blue"
+                            },
+                            "value": "#1c7ed6"
+                        },
+                        {
+                            "label": {
+                                "de": "Orange",
+                                "en": "Orange"
+                            },
+                            "value": "#f76707"
+                        }
+                    ],
+                    "default": "#2f9e44",
+                    "exposure": "editable",
+                    "format": "colour",
+                    "key": "colour",
+                    "label": {
+                        "de": "Farbe",
+                        "en": "Colour"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -2,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 1.7,
+                        "width": 3.05,
+                        "x": -2.2,
+                        "y": -0.85
+                    },
+                    "shapes": [
+                        {
+                            "points": "-2,0 -0.65,0",
+                            "type": "line"
+                        },
+                        {
+                            "center": "0,0",
+                            "fill": "tint",
+                            "radius": 0.65,
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": "tintLit",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                },
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.05,
+                                                "leave": 0.15
+                                            },
+                                            "value": 1,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "glow"
+                                }
+                            ],
+                            "type": "circle"
+                        },
+                        {
+                            "points": "-0.45,-0.45 0.45,0.45",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.45,-0.45 -0.45,0.45",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "left",
+                            "at": "1,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "P"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "toggle"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betätigen",
+                        "en": "Operate by hand"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "LogicSwitch",
+            "category": "logic.operate",
+            "categoryName": {
+                "de": "Bedienen und Anzeigen",
+                "en": "Operating and display"
+            },
+            "description": {
+                "de": "Rastender Logikschalter: jeder Klick schaltet den Ausgang zwischen 0 und 1 um. Der Anfangszustand legt den Ausgang beim Start fest.",
+                "en": "Latching logic switch: each click toggles its output between 0 and 1. The initial state sets the output at the start."
+            },
+            "drives": "",
+            "id": "ff0191ab-5d91-5938-84e3-b69575d01dce",
+            "kind": "part",
+            "name": {
+                "de": "Logikschalter",
+                "en": "Logic switch"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "editable",
+                    "key": "initialState",
+                    "label": {
+                        "de": "Anfangszustand ein",
+                        "en": "Initial state on"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.4,
+                        "width": 5.4,
+                        "x": -2.2,
+                        "y": -1.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-1 2,1",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "value": "on",
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "fill"
+                                }
+                            ],
+                            "stroke": "",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-2,-1 2,1",
+                            "type": "rect"
+                        },
+                        {
+                            "points": "-1.5,0.4 -0.8,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0.8,0.4 1.5,0.4",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "-0.8,0.4",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 26.6,
+                                            "when": {
+                                                "signal": "on"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "-0.8,0.4 0.6,-0.3",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "dash": [
+                                0.15,
+                                0.15
+                            ],
+                            "points": "-0.1,0.05 -0.1,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "-0.4,-0.6 0.2,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-1.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "S"
+        }
+    ],
+    "format": "CircuitSimulator",
+    "formatVersion": 2,
+    "properties": {
+        "author": "CircuitSimulator",
+        "modified": "2026-11-28T00:00:00Z",
+        "title": "Traffic light"
+    },
+    "root": "6c0a1f3e-2d08-4b6e-9c1a-209000000004",
+    "tests": [
+        {
+            "code": "// Traffic light (T-209): the switch S1 enables the clock G1 (10 s, 5 s high = red); the on-delay timer K3 (4 s) adds\n// yellow to the end of red, in the go phase (K1, K2) the pulse timer K4 gives 3 s of green and the on-delay timer K5\n// (3 s) then 2 s of yellow. The indicators P1 red, P2 yellow, P3 green. 17 checks, 21 points.\ntest.name('Light sequence');\n\nwait(0.5);\ntest.expect('P1.on', false, {label: 'red off while S1 is off'});\ntest.expect('P2.on', false, {label: 'yellow off while S1 is off'});\ntest.expect('P3.on', false, {label: 'green off while S1 is off'});\n\nset('S1.switchManual', true);\nconst t0 = now();\nfunction at(t)\n{\n\twait(t0 + t - now());\n}\n\nat(2);\ntest.expect('P1.on', true, {label: 'red', points: 2});\ntest.expect('P2.on', false, {label: 'no yellow in red'});\ntest.expect('P3.on', false, {label: 'no green in red'});\nat(4.5);\ntest.expect('P1.on', true, {label: 'red and yellow: red'});\ntest.expect('P2.on', true, {label: 'red and yellow: yellow', points: 2});\nat(6.5);\ntest.expect('P3.on', true, {label: 'green', points: 2});\ntest.expect('P1.on', false, {label: 'no red in green'});\ntest.expect('P2.on', false, {label: 'no yellow in green'});\nat(9);\ntest.expect('P2.on', true, {label: 'yellow after green'});\ntest.expect('P3.on', false, {label: 'green off in yellow'});\nat(12);\ntest.expect('P1.on', true, {label: 'red again after 10 s'});\ntest.expectNever('P3.on', true, {from: t0, to: t0 + 4.9, label: 'never green in the first red phase', points: 2});\n\nset('S1.switchManual', false);\nwait(0.1);\ntest.expect('P1.on', false, {label: 'red off after S1'});\ntest.expect('P3.on', false, {label: 'green off after S1'});\n",
+            "name": "Light sequence"
+        }
+    ],
+    "writtenBy": "0.5.1"
+}

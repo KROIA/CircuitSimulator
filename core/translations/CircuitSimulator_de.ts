@@ -799,6 +799,38 @@
         <translation>Beispiel öffnen: ein logikgesteuertes Motorschütz (digitale Ein- und Ausgänge, ein RS-Flipflop und ein anzugsverzögertes Zeitglied) mit zugehörigem Test</translation>
     </message>
     <message>
+        <source>Logic gates</source>
+        <translation>Logikgatter</translation>
+    </message>
+    <message>
+        <source>Open the example: two logic switches drive every gate kind (AND, OR, NAND, NOR, XOR, NOT) with indicators, a truth-table board with its test</source>
+        <translation>Beispiel öffnen: zwei Logikschalter steuern jede Gatterart (UND, ODER, NAND, NOR, XOR, NICHT) mit Meldern, eine Wahrheitstafel mit zugehörigem Test</translation>
+    </message>
+    <message>
+        <source>Counter</source>
+        <translation>Zähler</translation>
+    </message>
+    <message>
+        <source>Open the example: a position switch counts pulses through a digital input into an up counter (CTU, preset 5) that lights a lamp, with a reset button and its test</source>
+        <translation>Beispiel öffnen: ein Positionsschalter zählt Impulse über einen Digitaleingang in einen Aufwärtszähler (CTU, Sollwert 5), der eine Leuchte einschaltet, mit Rücksetztaster und zugehörigem Test</translation>
+    </message>
+    <message>
+        <source>Star-delta with logic timers</source>
+        <translation>Stern-Dreieck mit Logik-Zeitgliedern</translation>
+    </message>
+    <message>
+        <source>Open the example: the star-delta starter controlled by logic (an RS flip-flop and an on-delay timer instead of a timer relay) with its test</source>
+        <translation>Beispiel öffnen: der Stern-Dreieck-Anlauf, gesteuert durch Logik (ein RS-Flipflop und ein anzugsverzögertes Zeitglied statt eines Zeitrelais) mit zugehörigem Test</translation>
+    </message>
+    <message>
+        <source>Traffic light</source>
+        <translation>Ampel</translation>
+    </message>
+    <message>
+        <source>Open the example: a traffic light from a clock, on-delay and pulse timers and indicators, with its test</source>
+        <translation>Beispiel öffnen: eine Ampel aus Taktgeber, anzugsverzögerten Zeitgliedern, Impulsgeber und Meldern, mit zugehörigem Test</translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation>%1 ist auf %2 von %3 geöffnet und kann daher nicht überschrieben werden.</translation>
     </message>
