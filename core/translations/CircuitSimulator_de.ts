@@ -1515,6 +1515,10 @@
         <translation>Überlast am Digitalausgang: %1 A bei einem Nennstrom von %2 A. Der Ausgang hat abgeschaltet; er schaltet wieder ein, nachdem sein Logikeingang auf 0 zurückgegangen ist.</translation>
     </message>
     <message>
+        <source>Division by zero: %1 / 0. The output of the DIV block is undefined (X) while the divisor is 0.</source>
+        <translation>Division durch null: %1 / 0. Der Ausgang des DIV-Bausteins ist undefiniert (X), solange der Divisor 0 ist.</translation>
+    </message>
+    <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation>Der Bustyp %2 von %1 existiert nicht.</translation>
     </message>
@@ -2270,6 +2274,10 @@
     <message>
         <source>Inputs and outputs</source>
         <translation>Ein-/Ausgänge</translation>
+    </message>
+    <message>
+        <source>Function blocks</source>
+        <translation>Funktionsbausteine</translation>
     </message>
     <message>
         <source>Blocks</source>

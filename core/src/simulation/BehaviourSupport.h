@@ -140,5 +140,12 @@ namespace CircuitSimulator
 		std::unique_ptr<Behaviour> createIndicator(const RuntimeModel::Component& component);	// LogicBehaviours.cpp
 		std::unique_ptr<Behaviour> createDisplay(const RuntimeModel::Component& component);	// LogicBehaviours.cpp
 		std::unique_ptr<Behaviour> createBridge(const RuntimeModel::Component& component);	// BridgeBehaviours.cpp
+		std::unique_ptr<Behaviour> createTimer(const RuntimeModel::Component& component);	// LogicBlockBehaviours.cpp
+		std::unique_ptr<Behaviour> createCounter(const RuntimeModel::Component& component);	// LogicBlockBehaviours.cpp
+		std::unique_ptr<Behaviour> createFlipFlop(const RuntimeModel::Component& component);	// LogicBlockBehaviours.cpp
+		std::unique_ptr<Behaviour> createEdge(const RuntimeModel::Component& component);	// LogicBlockBehaviours.cpp
+		std::unique_ptr<Behaviour> createCompare(const RuntimeModel::Component& component);	// LogicBlockBehaviours.cpp
+		std::unique_ptr<Behaviour> createArithmetic(const RuntimeModel::Component& component);	// LogicBlockBehaviours.cpp
+		std::unique_ptr<Behaviour> createConvert(const RuntimeModel::Component& component);	// LogicBlockBehaviours.cpp
 	}
 }

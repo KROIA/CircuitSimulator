@@ -429,7 +429,8 @@ private:
 	// qualifier text (&, >=1, =1, 1) inside the box; a negation circle at the output of NOT, NAND and NOR; the tag above.
 	// Bridges (T-200): an I/O module box from (-2, -2) to (2, 2), the electrical terminals at the top and the bottom
 	// (y -3 and 3), the logic pin at the side (3, 0) or (-3, 0); the tag beside the box. Constants: the tag above the box,
-	// clear of the output wire and the value (I-057).
+	// clear of the output wire and the value (I-057). IEC function blocks (T-199): an FBD box from (-2, -2) to (2, 2), the
+	// block name inside at the top, every pin named inside the box, pins at x -3 or 3 on rows -1, 0 or 1, the tag above.
 	TEST_FUNCTION(logicSymbols)
 	{
 		TEST_START;
@@ -458,7 +459,7 @@ private:
 						problems += "\nelectrical pin " + pin.name.toStdString() + " not at the top or the bottom of " + name;
 					continue;
 				}
-				const bool output = pin.name == QStringLiteral("OUT");
+				const bool output = behaviourLogicOutputs(part.behaviour).contains(pin.name);
 				if (output ? pin.position.x() <= 0 : pin.position.x() >= 0)
 					problems += "\npin " + pin.name.toStdString() + " on the wrong side of " + name;
 			}
@@ -481,6 +482,30 @@ private:
 				// The tag on the side away from the logic pin, clear of the box.
 				const bool left = logic.x() > 0;
 				if (!tag || tag->anchor != (left ? TextAnchor::Right : TextAnchor::Left) || std::abs(tag->position.x()) <= 2 || (tag->position.x() < 0) != left)
+					problems += "\ntag of " + name;
+			}
+			const QStringList blocks = { Keys::kTimer, Keys::kCounter, Keys::kFlipFlop, Keys::kEdge, Keys::kCompare, Keys::kArithmetic, Keys::kConvert };
+			if (blocks.contains(part.behaviour))
+			{
+				const SymbolShape* box = nullptr;
+				QStringList texts;
+				for (const SymbolShape& shape : symbol->shapes)
+				{
+					if (shape.type == SymbolShape::Type::Rect && !box)
+						box = &shape;
+					if (shape.type == SymbolShape::Type::Text)
+						texts.append(shape.text);
+				}
+				if (!box || box->points.size() != 2 || box->points[0] != QPointF(-2, -2) || box->points[1] != QPointF(2, 2))
+					problems += "\nbox of " + name;
+				for (const PinDecl& pin : part.pins())
+				{
+					if (std::abs(pin.position.x()) != 3 || std::abs(pin.position.y()) > 1)
+						problems += "\nposition of " + pin.name.toStdString() + " of " + name;
+					if (!texts.contains(pin.name))
+						problems += "\nno name of " + pin.name.toStdString() + " in " + name;
+				}
+				if (!tag || tag->anchor != TextAnchor::Bottom || tag->position.y() >= -2)
 					problems += "\ntag of " + name;
 			}
 			if (part.behaviour != Keys::kGate)

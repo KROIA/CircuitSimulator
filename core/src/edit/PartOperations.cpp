@@ -371,6 +371,73 @@ namespace CircuitSimulator
 			bridge.pins = { pin(QStringLiteral("I"), 0, -3), pin(QStringLiteral("M"), 0, 3), logicPin(QStringLiteral("OUT"), 3, 0) };
 			infos.push_back(bridge);
 
+			// IEC 61131-3 function blocks (T-199, D-065 Q4/Q5): FBD boxes, inputs left on the rows y -1 and 1, outputs right; a
+			// side with one pin opposite two has it on the first row, one pin on each side sits at y 0. A new part is the
+			// first kind of each.
+			const auto tunablePreset = [](double value, const LocalizedText& label, const QString& unit) {
+				ParameterDecl preset = parameter(Keys::kPreset, value, Exposure::Editable, label, unit, 0.0);
+				preset.tunable = true;
+				return preset;
+			};
+			const auto kindOf = [](const QString& value, std::vector<ParameterChoice> choices) {
+				return parameter(Keys::kKind, value, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt, std::move(choices));
+			};
+			const auto numberTypes = []() {
+				return parameter(Keys::kDataType, Keys::kInt, Exposure::ReadOnly, texts(u"Data type", u"Datentyp"), QString(), std::nullopt, std::nullopt,
+								 { choice(Keys::kInt, texts(u"Integer", u"Ganzzahl")), choice(Keys::kReal, texts(u"Real", u"Gleitkommazahl")) });
+			};
+
+			BehaviourInfo timer{ Keys::kTimer, texts(u"Timer (IEC)", u"Zeitglied (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			timer.parameters = { kindOf(Keys::kTon, { choice(Keys::kTon, texts(u"On-delay TON", u"Einschaltverzögerung TON")),
+													  choice(Keys::kTof, texts(u"Off-delay TOF", u"Ausschaltverzögerung TOF")),
+													  choice(Keys::kTp, texts(u"Pulse TP", u"Impuls TP")) }),
+								 tunablePreset(5.0, texts(u"Preset time PT", u"Vorgabezeit PT"), QStringLiteral("s")) };
+			timer.pins = { logicPin(QStringLiteral("IN"), -3, -1), logicPin(QStringLiteral("Q"), 3, -1), logicPin(QStringLiteral("ET"), 3, 1, Keys::kReal) };
+			infos.push_back(timer);
+
+			BehaviourInfo counter{ Keys::kCounter, texts(u"Counter (IEC)", u"Zähler (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			counter.parameters = { kindOf(Keys::kCtu, { choice(Keys::kCtu, texts(u"Up counter CTU", u"Vorwärtszähler CTU")),
+														choice(Keys::kCtd, texts(u"Down counter CTD", u"Rückwärtszähler CTD")) }),
+								   tunablePreset(5.0, texts(u"Preset value PV", u"Vorgabewert PV"), QString()) };
+			counter.pins = { logicPin(QStringLiteral("CU"), -3, -1), logicPin(QStringLiteral("R"), -3, 1), logicPin(QStringLiteral("Q"), 3, -1),
+							 logicPin(QStringLiteral("CV"), 3, 1, Keys::kInt) };
+			infos.push_back(counter);
+
+			BehaviourInfo flipFlop{ Keys::kFlipFlop, texts(u"Flip-flop (IEC)", u"Flipflop (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			flipFlop.parameters = { kindOf(Keys::kSr, { choice(Keys::kSr, texts(u"Set-dominant SR", u"Setzdominant SR")),
+														choice(Keys::kRs, texts(u"Reset-dominant RS", u"Rücksetzdominant RS")) }),
+									parameter(Keys::kInitialState, false, Exposure::Editable, texts(u"Initial state Q1", u"Anfangszustand Q1")) };
+			flipFlop.pins = { logicPin(QStringLiteral("S1"), -3, -1), logicPin(QStringLiteral("R"), -3, 1), logicPin(QStringLiteral("Q1"), 3, -1) };
+			infos.push_back(flipFlop);
+
+			BehaviourInfo edge{ Keys::kEdge, texts(u"Edge detection (IEC)", u"Flankenerkennung (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			edge.parameters = { kindOf(Keys::kRising, { choice(Keys::kRising, texts(u"Rising edge R_TRIG", u"Steigende Flanke R_TRIG")),
+														choice(Keys::kFalling, texts(u"Falling edge F_TRIG", u"Fallende Flanke F_TRIG")) }) };
+			edge.pins = { logicPin(QStringLiteral("CLK"), -3, 0), logicPin(QStringLiteral("Q"), 3, 0) };
+			infos.push_back(edge);
+
+			BehaviourInfo compare{ Keys::kCompare, texts(u"Comparison (IEC)", u"Vergleich (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			compare.parameters = { kindOf(Keys::kGt, { choice(Keys::kGt, texts(u"Greater GT", u"Grösser GT")), choice(Keys::kGe, texts(u"Greater or equal GE", u"Grösser oder gleich GE")),
+													   choice(Keys::kEq, texts(u"Equal EQ", u"Gleich EQ")), choice(Keys::kNe, texts(u"Not equal NE", u"Ungleich NE")),
+													   choice(Keys::kLe, texts(u"Less or equal LE", u"Kleiner oder gleich LE")), choice(Keys::kLt, texts(u"Less LT", u"Kleiner LT")) }),
+								   numberTypes(), parameter(Keys::kTolerance, 1e-6, Exposure::Editable, texts(u"Tolerance (real EQ, NE)", u"Toleranz (Gleitkomma EQ, NE)"), QString(), 0.0) };
+			compare.pins = { logicPin(QStringLiteral("IN1"), -3, -1, Keys::kInt), logicPin(QStringLiteral("IN2"), -3, 1, Keys::kInt), logicPin(QStringLiteral("OUT"), 3, -1) };
+			infos.push_back(compare);
+
+			BehaviourInfo arithmetic{ Keys::kArithmetic, texts(u"Arithmetic (IEC)", u"Arithmetik (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			arithmetic.parameters = { kindOf(Keys::kAdd, { choice(Keys::kAdd, texts(u"Add ADD", u"Addieren ADD")), choice(Keys::kSub, texts(u"Subtract SUB", u"Subtrahieren SUB")),
+														   choice(Keys::kMul, texts(u"Multiply MUL", u"Multiplizieren MUL")), choice(Keys::kDiv, texts(u"Divide DIV", u"Dividieren DIV")) }),
+									  numberTypes() };
+			arithmetic.pins = { logicPin(QStringLiteral("IN1"), -3, -1, Keys::kInt), logicPin(QStringLiteral("IN2"), -3, 1, Keys::kInt),
+								logicPin(QStringLiteral("OUT"), 3, -1, Keys::kInt) };
+			infos.push_back(arithmetic);
+
+			BehaviourInfo convert{ Keys::kConvert, texts(u"Type conversion (IEC)", u"Typwandlung (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			convert.parameters = { kindOf(Keys::kBoolToInt, { choice(Keys::kBoolToInt, texts(u"BOOL_TO_INT", u"BOOL_TO_INT")), choice(Keys::kIntToReal, texts(u"INT_TO_REAL", u"INT_TO_REAL")),
+															  choice(Keys::kRealToInt, texts(u"REAL_TO_INT", u"REAL_TO_INT")) }) };
+			convert.pins = { logicPin(QStringLiteral("IN"), -3, 0), logicPin(QStringLiteral("OUT"), 3, 0, Keys::kInt) };
+			infos.push_back(convert);
+
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
 			port.parameters = {
@@ -661,6 +728,13 @@ namespace CircuitSimulator
 		// Bridges (T-200): two electrical pins and the logic pin (di, relay, ai, ao), three and the logic pin (do).
 		if (behaviour == Keys::kBridge)
 			return PinRule{ { 3, 4 }, 0 };
+		// IEC blocks (T-199): the inputs and the outputs of their kind.
+		if (behaviour == Keys::kTimer || behaviour == Keys::kFlipFlop || behaviour == Keys::kCompare || behaviour == Keys::kArithmetic)
+			return PinRule{ { 3 }, 0 };
+		if (behaviour == Keys::kCounter)
+			return PinRule{ { 4 }, 0 };
+		if (behaviour == Keys::kEdge || behaviour == Keys::kConvert)
+			return PinRule{ { 2 }, 0 };
 		if (behaviour == Keys::kSource)
 		{
 			// The behaviour reads `kind` with dc as its fallback; an instance cannot change it unless it is editable.

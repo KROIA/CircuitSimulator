@@ -160,8 +160,10 @@ private:
 		TEST_ASSERT(keys.size() > 20);
 		const Behaviours behaviours = parseBehaviours(keys);
 		TEST_ASSERT(behaviours.table.size() >= 9);
-		// The logic rows with their output pins (T-198): Gate, Clock and the operating and display parts.
-		for (const QString& logic : { Keys::kGate, Keys::kClock, Keys::kConstant, Keys::kLogicSwitch, Keys::kIndicator, Keys::kDisplay })
+		// The logic rows with their output pins (T-198): Gate, Clock and the operating and display parts; the IEC function
+		// blocks (T-199, LogicBlockBehaviours.cpp).
+		for (const QString& logic : { Keys::kGate, Keys::kClock, Keys::kConstant, Keys::kLogicSwitch, Keys::kIndicator, Keys::kDisplay, Keys::kTimer,
+									  Keys::kCounter, Keys::kFlipFlop, Keys::kEdge, Keys::kCompare, Keys::kArithmetic, Keys::kConvert })
 			TEST_ASSERT_M(behaviours.table.count(logic) == 1 && !behaviours.table.at(logic).className.isEmpty(), logic.toStdString());
 		TEST_ASSERT(allReads(behaviours, QStringLiteral("LogicSwitch")).actions.count(Keys::kSwitchManual) == 1);
 		TEST_ASSERT(behaviours.classes.count(QStringLiteral("Breaker")) == 1);

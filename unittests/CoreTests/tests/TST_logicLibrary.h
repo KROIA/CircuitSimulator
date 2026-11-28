@@ -1,6 +1,7 @@
 // @file TST_logicLibrary.h
 // @brief Tests of the second standard library, logic-basics.csim (T-198): its parts and metadata, load and save byte for
-// byte, every gate's truth table from the library parts (the electrical/logic bridges of T-200 in TST_bridges), the constants, the logic switch and button, the indicator and
+// byte, every gate's truth table from the library parts (the electrical/logic bridges of T-200 in TST_bridges, the IEC
+// blocks of T-199 in TST_logicBlocks), the constants, the logic switch and button, the indicator and
 // the numeric displays, the pins the variants keep, the clock's period and duty to within one step, the clock with
 // enable, file.updateDefinitions from the logic library and the Insert-tab listing. No sleeps, no wall-clock time.
 #pragma once
@@ -30,6 +31,12 @@ namespace LogicLibraryTestHelpers
 			{ "logic.operate", { "logic_switch", "logic_button", "logic_const_bit", "logic_const_int", "logic_const_real", "logic_clock",
 								 "logic_clock_en", "logic_indicator", "logic_display_int", "logic_display_real" } },
 			{ "logic.io", { "logic_di", "logic_do", "logic_relay", "logic_ai", "logic_ao" } },	// T-200
+			{ "logic.blocks", { "logic_ton", "logic_tof", "logic_tp", "logic_ctu", "logic_ctd", "logic_sr", "logic_rs", "logic_r_trig", "logic_f_trig",
+								"logic_gt_int", "logic_ge_int", "logic_eq_int", "logic_ne_int", "logic_le_int", "logic_lt_int",
+								"logic_gt_real", "logic_ge_real", "logic_eq_real", "logic_ne_real", "logic_le_real", "logic_lt_real",
+								"logic_add_int", "logic_sub_int", "logic_mul_int", "logic_div_int",
+								"logic_add_real", "logic_sub_real", "logic_mul_real", "logic_div_real",
+								"logic_bool_to_int", "logic_int_to_real", "logic_real_to_int" } },	// T-199
 		};
 		return categories;
 	}
@@ -172,8 +179,8 @@ private:
 		}
 	}
 
-	// The library holds 29 parts: 14 gates (8 of them input-count variants), 10 operating and display parts (the clock
-	// with enable a variant of the clock) and 5 electrical/logic bridges (T-200), every one compiles: each behaviour is
+	// The library holds 61 parts: 14 gates (8 of them input-count variants), 10 operating and display parts (the clock
+	// with enable a variant of the clock), 5 electrical/logic bridges (T-200) and 32 IEC function blocks (T-199), every one compiles: each behaviour is
 	// simulated and pin rule satisfied. Only a bridge has electrical pins; it has one logic pin, the last.
 	TEST_FUNCTION(libraryLoads)
 	{
@@ -185,9 +192,10 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLogicLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(29));
+		TEST_COMPARE(library.definitions().size(), std::size_t(61));
 		TEST_COMPARE(library.properties.title, QString("Logic basics"));
-		const QStringList behaviours = { Keys::kGate, Keys::kClock, Keys::kConstant, Keys::kLogicSwitch, Keys::kIndicator, Keys::kDisplay, Keys::kBridge };
+		const QStringList behaviours = { Keys::kGate,	   Keys::kClock,   Keys::kConstant, Keys::kLogicSwitch, Keys::kIndicator,	Keys::kDisplay, Keys::kBridge,
+										 Keys::kTimer,	   Keys::kCounter, Keys::kFlipFlop, Keys::kEdge,		Keys::kCompare,		Keys::kArithmetic, Keys::kConvert };
 		std::string problems;
 		for (const auto& [id, part] : library.definitions())
 		{
@@ -240,7 +248,7 @@ private:
 	}
 
 	// Names and descriptions in both languages, the categories and their names, the device tag letters (IEC 81346-2:
-	// gates and bridges K, switch and button S, indicator and displays P, clocks G, constants none), revision 1 (the
+	// gates, bridges and IEC blocks K, switch and button S, indicator and displays P, clocks G, constants none), revision 1 (the
 	// constants revision 2 with a note in both languages: their device tag moved above the box, I-057), the variants.
 	TEST_FUNCTION(metadata)
 	{
@@ -281,7 +289,9 @@ private:
 				for (const ActionDecl& action : part->actions)
 					if (!both(action.label))
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
-				const QString letter = part->behaviour == Keys::kGate || part->behaviour == Keys::kBridge ? "K"
+				const QStringList processing = { Keys::kGate,	 Keys::kBridge, Keys::kTimer,	   Keys::kCounter,
+												 Keys::kFlipFlop, Keys::kEdge,	 Keys::kCompare, Keys::kArithmetic, Keys::kConvert };
+				const QString letter = processing.contains(part->behaviour) ? "K"
 									   : part->behaviour == Keys::kLogicSwitch ? "S"
 									   : part->behaviour == Keys::kIndicator || part->behaviour == Keys::kDisplay ? "P"
 									   : part->behaviour == Keys::kClock ? "G"

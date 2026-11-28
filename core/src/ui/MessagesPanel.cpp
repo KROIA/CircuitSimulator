@@ -106,7 +106,9 @@ namespace CircuitSimulator
 			{ "runtime.logicOscillation", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic oscillation: the nets still change after %1 delta cycles; the last values are kept.") },
 			// Bridges (T-200).
 			{ "runtime.outputOverload", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Digital output overload: %1 A at a rated current of %2 A. The output has switched off; it switches on again after its logic input has returned to 0.") },
-			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
+			// IEC blocks (T-199).
+			{ "runtime.logicDivisionByZero", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Division by zero: %1 / 0. The output of the DIV block is undefined (X) while the divisor is 0.") },
+			{ "compile.unknownBusType",QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
 			{ "compile.mixedFrequencies", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.") },	// T-175
 			// I-040: messageText() picks the text by the bounds; this is the one with both.
 			{ "erc.parameterOutOfRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1: the parameter %2 is %3, outside its range %4 to %5.") },

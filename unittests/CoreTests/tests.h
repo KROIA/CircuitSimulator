@@ -109,6 +109,7 @@
 #include "tests/TST_logicLibrary.h"
 #include "tests/TST_logicVisuals.h"
 #include "tests/TST_bridges.h"
+#include "tests/TST_logicBlocks.h"
 #include "tests/TST_scenarioTests.h"
 #include "tests/TST_replay.h"
 #include "tests/TST_grading.h"

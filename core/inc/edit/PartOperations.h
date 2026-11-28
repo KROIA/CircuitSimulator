@@ -57,7 +57,8 @@ namespace CircuitSimulator
 	// ends and PE, which the behaviour reads as six terminals); Source by the default of its `kind` parameter: dc 2,
 	// ac1 3, ac3 5; Transformer 4 or 7; Earth 1; Port and FanOut none; logic (T-198): Gate 2 to 5 (1 to 4 inputs and OUT),
 	// Clock 1 or 2 (OUT, optional EN), Constant, LogicSwitch, Indicator and Display 1; Bridge 3 or 4 (T-200: the electrical pins and
-	// the logic pin). nullopt for a block or an unknown behaviour (no rule known: any count).
+	// the logic pin); IEC blocks (T-199): Timer 3 (IN, Q, ET), Counter 4 (CU/CD, R/LD, Q, CV), FlipFlop 3, Edge 2, Compare
+	// and Arithmetic 3 (IN1, IN2, OUT), Convert 2. nullopt for a block or an unknown behaviour (no rule known: any count).
 	CIRCUIT_SIMULATOR_API std::optional<PinRule> behaviourPinRule(const Definition& part);
 
 	// Adds a new part to the project (02 section 1) and returns its id; null when refused. Without `from` it starts

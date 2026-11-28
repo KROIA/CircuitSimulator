@@ -398,6 +398,14 @@ namespace CircuitSimulator
 				{ Keys::kDisplay, { { Keys::kValue }, &createDisplay } },
 				// Electrical <-> logic bridges (T-200, BridgeBehaviours.cpp): an input drives OUT, an output reads IN.
 				{ Keys::kBridge, { { Keys::kOn }, &createBridge, { QStringLiteral("OUT") } } },
+				// IEC 61131-3 function blocks (T-199, LogicBlockBehaviours.cpp): the outputs in the order the blocks drive them.
+				{ Keys::kTimer, { {}, &createTimer, { QStringLiteral("Q"), QStringLiteral("ET") } } },
+				{ Keys::kCounter, { {}, &createCounter, { QStringLiteral("Q"), QStringLiteral("CV") } } },
+				{ Keys::kFlipFlop, { {}, &createFlipFlop, { QStringLiteral("Q1") } } },
+				{ Keys::kEdge, { {}, &createEdge, { QStringLiteral("Q") } } },
+				{ Keys::kCompare, { {}, &createCompare, { QStringLiteral("OUT") } } },
+				{ Keys::kArithmetic, { {}, &createArithmetic, { QStringLiteral("OUT") } } },
+				{ Keys::kConvert, { {}, &createConvert, { QStringLiteral("OUT") } } },
 			};
 			return types;
 		}

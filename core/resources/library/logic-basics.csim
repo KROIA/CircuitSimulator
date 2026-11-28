@@ -157,6 +157,736 @@
         {
             "actions": [
             ],
+            "behaviour": "FlipFlop",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Rücksetzdominantes Flipflop (IEC 61131-3 RS): S = 1 setzt Q1, R1 = 1 setzt es zurück; sind beide 1, ist Q1 0. Sonst behält Q1 seinen Zustand; der Anfangszustand legt ihn beim Start fest. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Reset-dominant flip-flop (IEC 61131-3 RS): S = 1 sets Q1, R1 = 1 resets it; with both at 1, Q1 is 0. Otherwise Q1 keeps its state; the initial state sets it at the start. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "07a34285-cc02-5e5e-b50b-1603831837b7",
+            "kind": "part",
+            "name": {
+                "de": "RS Flipflop (rücksetzdominant)",
+                "en": "RS flip-flop (reset-dominant)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "rs",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "editable",
+                    "key": "initialState",
+                    "label": {
+                        "de": "Anfangszustand Q1",
+                        "en": "Initial state Q1"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "S",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "S",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "R1",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "R1",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "Q1",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "Q1",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "RS",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "S",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "R1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q1",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Counter",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Rückwärtszähler (IEC 61131-3 CTD): jede steigende Flanke an CD verringert den Zählwert CV um 1; LD = 1 lädt den Vorgabewert PV in CV und hat Vorrang. Q ist 1, solange CV 0 oder kleiner ist (also auch beim Start, CV = 0). PV lässt sich während der Simulation ändern. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Down counter (IEC 61131-3 CTD): each rising edge at CD subtracts 1 from the count CV; LD = 1 loads the preset value PV into CV and takes precedence. Q is 1 while CV is 0 or less (so also at the start, CV = 0). PV can be changed while the simulation runs. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "07a8f36e-5296-505a-a93c-efba9709c7bf",
+            "kind": "part",
+            "name": {
+                "de": "CTD Rückwärtszähler",
+                "en": "CTD down counter"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ctd",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "editable",
+                    "key": "preset",
+                    "label": {
+                        "de": "Vorgabewert PV",
+                        "en": "Preset value PV"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "CD",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "CD",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "LD",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "LD",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "Q",
+                    "x": 3,
+                    "y": -1
+                },
+                {
+                    "designation": "CV",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "CV",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": 1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "CTD",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "CD",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "LD",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,1 3,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,1",
+                            "size": 0.5,
+                            "text": "CV",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "at": "0,0",
+                            "key": "preset",
+                            "size": 0.5,
+                            "text": "PV {preset}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Ganzzahlen (IEC 61131-3 NE): OUT ist 1, solange IN1 ≠ IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two integers (IEC 61131-3 NE): OUT is 1 while IN1 ≠ IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "07fa4209-bee0-561f-8935-a6f935a60acc",
+            "kind": "part",
+            "name": {
+                "de": "NE ungleich (Ganzzahl)",
+                "en": "NE not equal (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ne",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "NE",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Arithmetic",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Arithmetik mit zwei Ganzzahlen (IEC 61131-3 MUL): OUT = IN1 × IN2. Bei Überlauf läuft das Ergebnis um (32 Bit, wie in einer SPS). Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Arithmetic with two integers (IEC 61131-3 MUL): OUT = IN1 × IN2. The result wraps around on overflow (32 bit, as in a PLC). An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "0915dab7-43c1-5fce-9d08-6a08b4091d5a",
+            "kind": "part",
+            "name": {
+                "de": "MUL Multiplikation (Ganzzahl)",
+                "en": "MUL multiplication (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "mul",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "MUL",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Ganzzahlen (IEC 61131-3 EQ): OUT ist 1, solange IN1 = IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two integers (IEC 61131-3 EQ): OUT is 1 while IN1 = IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "1011bd0d-19b4-500c-b37c-ade466744af9",
+            "kind": "part",
+            "name": {
+                "de": "EQ gleich (Ganzzahl)",
+                "en": "EQ equal (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "eq",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "EQ",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
             "behaviour": "Bridge",
             "category": "logic.io",
             "categoryName": {
@@ -478,6 +1208,460 @@
                 }
             },
             "tagLetter": "S"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Timer",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Einschaltverzögerung (IEC 61131-3 TON): Q wird 1, wenn IN die Vorgabezeit PT lang 1 war, und geht mit IN auf 0 zurück. ET zeigt die abgelaufene Zeit (s), höchstens PT. Die Zeit wird in ganzen Simulationsschritten gezählt; die Vorgabezeit lässt sich während der Simulation ändern. Ein undefinierter Eingang (X) liest 0.",
+                "en": "On-delay timer (IEC 61131-3 TON): Q becomes 1 when IN has been 1 for the preset time PT and returns to 0 with IN. ET shows the elapsed time (s), up to PT. Times are counted in whole simulation steps; the preset time can be changed while the simulation runs. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "1c9da950-42f8-5824-b856-f3ee799424a7",
+            "kind": "part",
+            "name": {
+                "de": "TON Einschaltverzögerung",
+                "en": "TON on-delay timer"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ton",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "editable",
+                    "key": "preset",
+                    "label": {
+                        "de": "Vorgabezeit PT",
+                        "en": "Preset time PT"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "Q",
+                    "x": 3,
+                    "y": -1
+                },
+                {
+                    "designation": "ET",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "ET",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": 1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "TON",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,1 3,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,1",
+                            "size": 0.5,
+                            "text": "ET",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "at": "0,0",
+                            "key": "preset",
+                            "size": 0.5,
+                            "text": "PT {preset} s"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Counter",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vorwärtszähler (IEC 61131-3 CTU): jede steigende Flanke an CU erhöht den Zählwert CV um 1; R = 1 setzt CV auf 0 und hat Vorrang. Q ist 1, solange CV mindestens den Vorgabewert PV erreicht; PV lässt sich während der Simulation ändern. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Up counter (IEC 61131-3 CTU): each rising edge at CU adds 1 to the count CV; R = 1 sets CV to 0 and takes precedence. Q is 1 while CV is at least the preset value PV, which can be changed while the simulation runs. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "222769d2-5576-5ca5-8a5d-e3a152d87528",
+            "kind": "part",
+            "name": {
+                "de": "CTU Vorwärtszähler",
+                "en": "CTU up counter"
+            },
+            "nextId": 5,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ctu",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "editable",
+                    "key": "preset",
+                    "label": {
+                        "de": "Vorgabewert PV",
+                        "en": "Preset value PV"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "CU",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "CU",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "R",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "R",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "Q",
+                    "x": 3,
+                    "y": -1
+                },
+                {
+                    "designation": "CV",
+                    "domain": "logic",
+                    "id": 4,
+                    "name": "CV",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": 1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "CTU",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "CU",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "R",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,1 3,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,1",
+                            "size": 0.5,
+                            "text": "CV",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "at": "0,0",
+                            "key": "preset",
+                            "size": 0.5,
+                            "text": "PV {preset}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "FlipFlop",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Setzdominantes Flipflop (IEC 61131-3 SR): S1 = 1 setzt Q1, R = 1 setzt es zurück; sind beide 1, ist Q1 1. Sonst behält Q1 seinen Zustand; der Anfangszustand legt ihn beim Start fest. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Set-dominant flip-flop (IEC 61131-3 SR): S1 = 1 sets Q1, R = 1 resets it; with both at 1, Q1 is 1. Otherwise Q1 keeps its state; the initial state sets it at the start. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "25e20495-f250-5490-a6d2-a7b274106e62",
+            "kind": "part",
+            "name": {
+                "de": "SR Flipflop (setzdominant)",
+                "en": "SR flip-flop (set-dominant)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "sr",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": false,
+                    "exposure": "editable",
+                    "key": "initialState",
+                    "label": {
+                        "de": "Anfangszustand Q1",
+                        "en": "Initial state Q1"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "S1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "S1",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "R",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "R",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "Q1",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "Q1",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "SR",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "S1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "R",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q1",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
         },
         {
             "actions": [
@@ -851,6 +2035,148 @@
         {
             "actions": [
             ],
+            "behaviour": "Arithmetic",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Arithmetik mit zwei Ganzzahlen (IEC 61131-3 SUB): OUT = IN1 − IN2. Bei Überlauf läuft das Ergebnis um (32 Bit, wie in einer SPS). Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Arithmetic with two integers (IEC 61131-3 SUB): OUT = IN1 − IN2. The result wraps around on overflow (32 bit, as in a PLC). An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "3f89a595-63e5-59e6-abaf-78305ba3f0cf",
+            "kind": "part",
+            "name": {
+                "de": "SUB Subtraktion (Ganzzahl)",
+                "en": "SUB subtraction (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "sub",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "SUB",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
             "behaviour": "Gate",
             "category": "logic.gates",
             "categoryName": {
@@ -1192,6 +2518,288 @@
         {
             "actions": [
             ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Gleitkommazahlen (IEC 61131-3 GE): OUT ist 1, solange IN1 ≥ IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two real numbers (IEC 61131-3 GE): OUT is 1 while IN1 ≥ IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "510c1bb7-a242-568f-adc8-ce8c4e6d8515",
+            "kind": "part",
+            "name": {
+                "de": "GE grösser oder gleich (Gleitkomma)",
+                "en": "GE greater or equal (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ge",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "GE",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Ganzzahlen (IEC 61131-3 LE): OUT ist 1, solange IN1 ≤ IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two integers (IEC 61131-3 LE): OUT is 1 while IN1 ≤ IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "53e435d1-1c8e-5bec-8861-620ad28d821d",
+            "kind": "part",
+            "name": {
+                "de": "LE kleiner oder gleich (Ganzzahl)",
+                "en": "LE less or equal (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "le",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "LE",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
             "behaviour": "Bridge",
             "category": "logic.io",
             "categoryName": {
@@ -1484,6 +3092,288 @@
                         {
                             "anchor": "left",
                             "at": "2.4,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Gleitkommazahlen (IEC 61131-3 GT): OUT ist 1, solange IN1 > IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two real numbers (IEC 61131-3 GT): OUT is 1 while IN1 > IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "60bba30a-4b29-5cc8-805e-4d35f1a9e47a",
+            "kind": "part",
+            "name": {
+                "de": "GT grösser als (Gleitkomma)",
+                "en": "GT greater than (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "gt",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "GT",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Ganzzahlen (IEC 61131-3 GT): OUT ist 1, solange IN1 > IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two integers (IEC 61131-3 GT): OUT is 1 while IN1 > IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "6cf04733-5fbf-5f34-b0d9-c14c414a1537",
+            "kind": "part",
+            "name": {
+                "de": "GT grösser als (Ganzzahl)",
+                "en": "GT greater than (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "gt",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "GT",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -2204,6 +4094,256 @@
         {
             "actions": [
             ],
+            "behaviour": "Arithmetic",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Arithmetik mit zwei Gleitkommazahlen (IEC 61131-3 ADD): OUT = IN1 + IN2. Ein Ergebnis, das keine endliche Zahl ist, ist undefiniert (X). Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Arithmetic with two real numbers (IEC 61131-3 ADD): OUT = IN1 + IN2. A result that is not a finite number is undefined (X). An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "873ec27e-5426-5256-97af-fc5625e89606",
+            "kind": "part",
+            "name": {
+                "de": "ADD Addition (Gleitkomma)",
+                "en": "ADD addition (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "add",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "ADD",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Edge",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Erkennung der steigenden Flanke (IEC 61131-3 R_TRIG): Q ist einen Simulationsschritt lang 1, wenn CLK von 0 auf 1 wechselt. Ein CLK von 1 beim Start gilt als steigende Flanke. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Rising edge detection (IEC 61131-3 R_TRIG): Q is 1 for one simulation step when CLK changes from 0 to 1. A CLK of 1 at the start counts as a rising edge. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "87b362f7-c30a-55c9-846f-1e2cc203e56e",
+            "kind": "part",
+            "name": {
+                "de": "R_TRIG steigende Flanke",
+                "en": "R_TRIG rising edge"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "rising",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "CLK",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "CLK",
+                    "x": -3,
+                    "y": 0
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "Q",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.5,
+                            "text": "R_TRIG",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,0",
+                            "size": 0.5,
+                            "text": "CLK",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,0",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
             "behaviour": "Gate",
             "category": "logic.gates",
             "categoryName": {
@@ -2319,6 +4459,598 @@
             },
             "tagLetter": "K",
             "variantOf": "46dd1f3e-7de6-5b51-9554-40a59dc5daf3"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Arithmetic",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Arithmetik mit zwei Gleitkommazahlen (IEC 61131-3 DIV): OUT = IN1 / IN2. Ein Ergebnis, das keine endliche Zahl ist, ist undefiniert (X). Eine Division durch null macht OUT undefiniert (X) und wird in den Meldungen gemeldet. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Arithmetic with two real numbers (IEC 61131-3 DIV): OUT = IN1 / IN2. A result that is not a finite number is undefined (X). Division by zero makes OUT undefined (X) and is reported in the messages. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "92ea57e1-8b65-51ba-8f2d-698723de7f8d",
+            "kind": "part",
+            "name": {
+                "de": "DIV Division (Gleitkomma)",
+                "en": "DIV division (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "div",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "DIV",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Gleitkommazahlen (IEC 61131-3 NE): OUT ist 1, solange IN1 ≠ IN2. Eine Differenz bis zur Toleranz gilt als gleich. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two real numbers (IEC 61131-3 NE): OUT is 1 while IN1 ≠ IN2. A difference up to the tolerance counts as equal. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "98647563-a012-57ce-ba9a-dd4964150b19",
+            "kind": "part",
+            "name": {
+                "de": "NE ungleich (Gleitkomma)",
+                "en": "NE not equal (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ne",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1e-06,
+                    "exposure": "editable",
+                    "key": "tolerance",
+                    "label": {
+                        "de": "Toleranz",
+                        "en": "Tolerance"
+                    },
+                    "min": 0,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "NE",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Arithmetic",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Arithmetik mit zwei Gleitkommazahlen (IEC 61131-3 MUL): OUT = IN1 × IN2. Ein Ergebnis, das keine endliche Zahl ist, ist undefiniert (X). Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Arithmetic with two real numbers (IEC 61131-3 MUL): OUT = IN1 × IN2. A result that is not a finite number is undefined (X). An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "98d1c33e-b92e-5bcd-9ae7-af563097a6eb",
+            "kind": "part",
+            "name": {
+                "de": "MUL Multiplikation (Gleitkomma)",
+                "en": "MUL multiplication (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "mul",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "MUL",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Gleitkommazahlen (IEC 61131-3 EQ): OUT ist 1, solange IN1 = IN2. Eine Differenz bis zur Toleranz gilt als gleich. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two real numbers (IEC 61131-3 EQ): OUT is 1 while IN1 = IN2. A difference up to the tolerance counts as equal. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "a37a38c1-e07e-54bc-a86f-62134acea7a9",
+            "kind": "part",
+            "name": {
+                "de": "EQ gleich (Gleitkomma)",
+                "en": "EQ equal (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "eq",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 1e-06,
+                    "exposure": "editable",
+                    "key": "tolerance",
+                    "label": {
+                        "de": "Toleranz",
+                        "en": "Tolerance"
+                    },
+                    "min": 0,
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "EQ",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
         },
         {
             "actions": [
@@ -2444,6 +5176,655 @@
             },
             "tagLetter": "K",
             "variantOf": "6f6f12e7-8c60-5b8b-9d84-4da93008186a"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Timer",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Impulsgeber (IEC 61131-3 TP): eine steigende Flanke an IN macht Q für genau die Vorgabezeit PT 1, unabhängig davon, was IN währenddessen tut; Flanken während des Impulses werden nicht beachtet. ET zählt während des Impulses und bleibt danach auf PT, bis IN 0 ist. Die Zeit wird in ganzen Simulationsschritten gezählt; die Vorgabezeit lässt sich während der Simulation ändern. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Pulse timer (IEC 61131-3 TP): a rising edge at IN makes Q 1 for exactly the preset time PT, whatever IN does meanwhile; edges during the pulse are ignored. ET counts during the pulse and then stays at PT until IN is 0. Times are counted in whole simulation steps; the preset time can be changed while the simulation runs. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "ae8cf5c6-f1fa-5cfa-a5df-ad3ce7c7ee48",
+            "kind": "part",
+            "name": {
+                "de": "TP Impuls",
+                "en": "TP pulse timer"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "tp",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "editable",
+                    "key": "preset",
+                    "label": {
+                        "de": "Vorgabezeit PT",
+                        "en": "Preset time PT"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "Q",
+                    "x": 3,
+                    "y": -1
+                },
+                {
+                    "designation": "ET",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "ET",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": 1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "TP",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,1 3,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,1",
+                            "size": 0.5,
+                            "text": "ET",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "at": "0,0",
+                            "key": "preset",
+                            "size": 0.5,
+                            "text": "PT {preset} s"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Convert",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Typwandlung (IEC 61131-3 REAL_TO_INT): OUT ist IN auf die nächste Ganzzahl gerundet, Hälften von null weg (2,5 ergibt 3, −2,5 ergibt −3). Ein Wert ausserhalb des 32-Bit-Bereichs oder ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Type conversion (IEC 61131-3 REAL_TO_INT): OUT is IN rounded to the nearest integer, halves away from zero (2.5 gives 3, −2.5 gives −3). A value outside the 32-bit range, or an undefined input (X), makes OUT undefined."
+            },
+            "drives": "",
+            "id": "b056edf1-7b4f-50ba-ae96-acba2b3396fc",
+            "kind": "part",
+            "name": {
+                "de": "REAL_TO_INT Gleitkomma in Ganzzahl",
+                "en": "REAL_TO_INT real to integer"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "realToInt",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 0
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "OUT",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.4,
+                            "text": "REAL_TO_INT",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,0",
+                            "size": 0.5,
+                            "text": "IN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,0",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Arithmetic",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Arithmetik mit zwei Gleitkommazahlen (IEC 61131-3 SUB): OUT = IN1 − IN2. Ein Ergebnis, das keine endliche Zahl ist, ist undefiniert (X). Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Arithmetic with two real numbers (IEC 61131-3 SUB): OUT = IN1 − IN2. A result that is not a finite number is undefined (X). An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "c41a2422-1d21-5ce3-826b-b95fbd33b70a",
+            "kind": "part",
+            "name": {
+                "de": "SUB Subtraktion (Gleitkomma)",
+                "en": "SUB subtraction (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "sub",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "SUB",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Edge",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Erkennung der fallenden Flanke (IEC 61131-3 F_TRIG): Q ist einen Simulationsschritt lang 1, wenn CLK von 1 auf 0 wechselt. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Falling edge detection (IEC 61131-3 F_TRIG): Q is 1 for one simulation step when CLK changes from 1 to 0. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "c41c1280-411c-5a69-8ade-82c74b7d1b84",
+            "kind": "part",
+            "name": {
+                "de": "F_TRIG fallende Flanke",
+                "en": "F_TRIG falling edge"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "falling",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "CLK",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "CLK",
+                    "x": -3,
+                    "y": 0
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "Q",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.5,
+                            "text": "F_TRIG",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,0",
+                            "size": 0.5,
+                            "text": "CLK",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,0",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Gleitkommazahlen (IEC 61131-3 LE): OUT ist 1, solange IN1 ≤ IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two real numbers (IEC 61131-3 LE): OUT is 1 while IN1 ≤ IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "c819da00-6098-5580-9d1c-c120b08712b8",
+            "kind": "part",
+            "name": {
+                "de": "LE kleiner oder gleich (Gleitkomma)",
+                "en": "LE less or equal (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "le",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "LE",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
         },
         {
             "actions": [
@@ -2660,6 +6041,115 @@
         {
             "actions": [
             ],
+            "behaviour": "Convert",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Typwandlung (IEC 61131-3 BOOL_TO_INT): OUT ist die Ganzzahl 1, solange IN 1 ist, sonst 0. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Type conversion (IEC 61131-3 BOOL_TO_INT): OUT is the integer 1 while IN is 1, else 0. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "da4ec46c-9cae-5e0f-a243-041778e93757",
+            "kind": "part",
+            "name": {
+                "de": "BOOL_TO_INT Bit in Ganzzahl",
+                "en": "BOOL_TO_INT bit to integer"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "boolToInt",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -3,
+                    "y": 0
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "OUT",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.4,
+                            "text": "BOOL_TO_INT",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,0",
+                            "size": 0.5,
+                            "text": "IN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,0",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
             "behaviour": "Gate",
             "category": "logic.gates",
             "categoryName": {
@@ -2749,6 +6239,399 @@
                         {
                             "points": "2,0 3,0",
                             "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Arithmetic",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Arithmetik mit zwei Ganzzahlen (IEC 61131-3 DIV): OUT = IN1 / IN2. Bei Überlauf läuft das Ergebnis um (32 Bit, wie in einer SPS). Der Quotient wird gegen null abgeschnitten. Eine Division durch null macht OUT undefiniert (X) und wird in den Meldungen gemeldet. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Arithmetic with two integers (IEC 61131-3 DIV): OUT = IN1 / IN2. The result wraps around on overflow (32 bit, as in a PLC). The quotient is truncated towards zero. Division by zero makes OUT undefined (X) and is reported in the messages. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "dd1f9643-9565-5ee5-8cb5-0cf266eb5704",
+            "kind": "part",
+            "name": {
+                "de": "DIV Division (Ganzzahl)",
+                "en": "DIV division (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "div",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "DIV",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Gleitkommazahlen (IEC 61131-3 LT): OUT ist 1, solange IN1 < IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two real numbers (IEC 61131-3 LT): OUT is 1 while IN1 < IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "ddd962b2-045b-5d43-b4c0-fdaceb6657b3",
+            "kind": "part",
+            "name": {
+                "de": "LT kleiner als (Gleitkomma)",
+                "en": "LT less than (real)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "lt",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "real",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "real",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "LT",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Convert",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Typwandlung (IEC 61131-3 INT_TO_REAL): OUT ist die Ganzzahl IN als Gleitkommazahl. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Type conversion (IEC 61131-3 INT_TO_REAL): OUT is the integer IN as a real number. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "de39feea-2f41-5803-8621-c51024b3ff06",
+            "kind": "part",
+            "name": {
+                "de": "INT_TO_REAL Ganzzahl in Gleitkomma",
+                "en": "INT_TO_REAL integer to real"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "intToReal",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 0
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "OUT",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": 0
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.4,
+                            "text": "INT_TO_REAL",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,0 -2,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,0",
+                            "size": 0.5,
+                            "text": "IN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,0 3,0",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,0",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
                         }
                     ],
                     "texts": [
@@ -3017,6 +6900,437 @@
         {
             "actions": [
             ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Ganzzahlen (IEC 61131-3 LT): OUT ist 1, solange IN1 < IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two integers (IEC 61131-3 LT): OUT is 1 while IN1 < IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "e0c1c909-8c64-59f2-ab2c-d284dfd7c0ea",
+            "kind": "part",
+            "name": {
+                "de": "LT kleiner als (Ganzzahl)",
+                "en": "LT less than (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "lt",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "LT",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Arithmetic",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Arithmetik mit zwei Ganzzahlen (IEC 61131-3 ADD): OUT = IN1 + IN2. Bei Überlauf läuft das Ergebnis um (32 Bit, wie in einer SPS). Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Arithmetic with two integers (IEC 61131-3 ADD): OUT = IN1 + IN2. The result wraps around on overflow (32 bit, as in a PLC). An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "e306d30f-22f8-598d-9d16-5e0a362b0514",
+            "kind": "part",
+            "name": {
+                "de": "ADD Addition (Ganzzahl)",
+                "en": "ADD addition (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "add",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "signalType": "int",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "ADD",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Timer",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Ausschaltverzögerung (IEC 61131-3 TOF): Q ist 1, solange IN 1 ist, und geht auf 0, wenn IN die Vorgabezeit PT lang 0 war. ET zeigt die Zeit seit dem Abfallen von IN (s), höchstens PT. Die Zeit wird in ganzen Simulationsschritten gezählt; die Vorgabezeit lässt sich während der Simulation ändern. Ein undefinierter Eingang (X) liest 0.",
+                "en": "Off-delay timer (IEC 61131-3 TOF): Q is 1 while IN is 1 and returns to 0 when IN has been 0 for the preset time PT. ET shows the time since IN fell (s), up to PT. Times are counted in whole simulation steps; the preset time can be changed while the simulation runs. An undefined input (X) reads 0."
+            },
+            "drives": "",
+            "id": "e73e7268-51a4-5448-8344-6f8fb3db4238",
+            "kind": "part",
+            "name": {
+                "de": "TOF Ausschaltverzögerung",
+                "en": "TOF off-delay timer"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "tof",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 5,
+                    "exposure": "editable",
+                    "key": "preset",
+                    "label": {
+                        "de": "Vorgabezeit PT",
+                        "en": "Preset time PT"
+                    },
+                    "min": 0,
+                    "tunable": true,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "Q",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "Q",
+                    "x": 3,
+                    "y": -1
+                },
+                {
+                    "designation": "ET",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "ET",
+                    "signalType": "real",
+                    "x": 3,
+                    "y": 1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "TOF",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "Q",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,1 3,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,1",
+                            "size": 0.5,
+                            "text": "ET",
+                            "type": "text"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        },
+                        {
+                            "at": "0,0",
+                            "key": "preset",
+                            "size": 0.5,
+                            "text": "PT {preset} s"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
             "behaviour": "Indicator",
             "category": "logic.operate",
             "categoryName": {
@@ -3268,6 +7582,147 @@
                         {
                             "points": "2,0 3,0",
                             "type": "line"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-2.4",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "K"
+        },
+        {
+            "actions": [
+            ],
+            "behaviour": "Compare",
+            "category": "logic.blocks",
+            "categoryName": {
+                "de": "Funktionsbausteine",
+                "en": "Function blocks"
+            },
+            "description": {
+                "de": "Vergleich zweier Ganzzahlen (IEC 61131-3 GE): OUT ist 1, solange IN1 ≥ IN2. Ein undefinierter Eingang (X) macht OUT undefiniert.",
+                "en": "Comparison of two integers (IEC 61131-3 GE): OUT is 1 while IN1 ≥ IN2. An undefined input (X) makes OUT undefined."
+            },
+            "drives": "",
+            "id": "f73d8a58-2fe9-5d2d-9f5c-e66856ad5d6f",
+            "kind": "part",
+            "name": {
+                "de": "GE grösser oder gleich (Ganzzahl)",
+                "en": "GE greater or equal (integer)"
+            },
+            "nextId": 4,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "ge",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": "int",
+                    "exposure": "hidden",
+                    "key": "dataType",
+                    "label": {
+                        "de": "Datentyp",
+                        "en": "Data type"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "IN1",
+                    "domain": "logic",
+                    "id": 1,
+                    "name": "IN1",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": -1
+                },
+                {
+                    "designation": "IN2",
+                    "domain": "logic",
+                    "id": 2,
+                    "name": "IN2",
+                    "signalType": "int",
+                    "x": -3,
+                    "y": 1
+                },
+                {
+                    "designation": "OUT",
+                    "domain": "logic",
+                    "id": 3,
+                    "name": "OUT",
+                    "x": 3,
+                    "y": -1
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 6.4,
+                        "x": -3.2,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "fill": "fill",
+                            "points": "-2,-2 2,2",
+                            "type": "rect"
+                        },
+                        {
+                            "at": "0,-1.2",
+                            "size": 0.6,
+                            "text": "GE",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,-1 -2,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,-1",
+                            "size": 0.5,
+                            "text": "IN1",
+                            "type": "text"
+                        },
+                        {
+                            "points": "-3,1 -2,1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "left",
+                            "at": "-1.8,1",
+                            "size": 0.5,
+                            "text": "IN2",
+                            "type": "text"
+                        },
+                        {
+                            "points": "2,-1 3,-1",
+                            "type": "line"
+                        },
+                        {
+                            "anchor": "right",
+                            "at": "1.8,-1",
+                            "size": 0.5,
+                            "text": "OUT",
+                            "type": "text"
                         }
                     ],
                     "texts": [

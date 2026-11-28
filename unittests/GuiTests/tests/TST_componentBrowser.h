@@ -172,7 +172,7 @@ private:
 		TEST_ASSERT(dock != nullptr && dock->widget() == &window.componentBrowser());
 		TEST_ASSERT(UnitTest::Gui::find<QLineEdit>("componentBrowser.filter") != nullptr);
 		ComponentBrowser& browser = window.componentBrowser();
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(79));	// Motor 1~: T-189; the 29 parts of the logic library (T-198, the bridges of T-200)
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(111));	// Motor 1~: T-189; the 61 parts of the logic library (T-198, the bridges of T-200, the IEC blocks of T-199)
 
 		// Group, category and tile names; no second level.
 		TEST_ASSERT(UnitTest::Gui::find<QWidget>("componentBrowser.group.electrical") != nullptr);
@@ -283,7 +283,7 @@ private:
 		TEST_ASSERT(!sectionShown(browser, QStringLiteral("domain:electrical")));
 
 		filter->clear();
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(79));	// Motor 1~: T-189; the 29 parts of the logic library (T-198, the bridges of T-200)
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(111));	// Motor 1~: T-189; the 61 parts of the logic library (T-198, the bridges of T-200, the IEC blocks of T-199)
 		TEST_ASSERT(empty->isHidden());
 		TEST_ASSERT(sectionShown(browser, sources) && !sectionOpen(browser, sources));
 		TEST_ASSERT(browser.collapsedSections() == QStringList{ sources });
@@ -292,7 +292,7 @@ private:
 
 		// With a project open its parts from the library are listed once, under the library's group.
 		TEST_ASSERT(openLatch(window));
-		TEST_COMPARE(browser.shownParts().size(), std::size_t(79));	// Motor 1~: T-189; the 29 parts of the logic library (T-198, the bridges of T-200)
+		TEST_COMPARE(browser.shownParts().size(), std::size_t(111));	// Motor 1~: T-189; the 61 parts of the logic library (T-198, the bridges of T-200, the IEC blocks of T-199)
 	}
 
 	// A click on a header collapses its section (group or category) and opens it again; the collapsed

@@ -39,6 +39,17 @@ namespace CircuitSimulator
 		// Electrical <-> logic bridge (T-200, D-065 Q8): kind kDi, kDo, kRelay, kAi or kAo; its electrical pins first, its
 		// logic pin last (OUT of an input, IN of an output).
 		inline const QString kBridge = QStringLiteral("Bridge");
+		// IEC 61131-3 function blocks (T-199, D-065 Q2/Q4): timer (kind kTon, kTof, kTp; IN -> Q, ET), counter (kCtu: CU, R;
+		// kCtd: CD, LD -> Q, CV), flip-flop (kSr: S1, R; kRs: S, R1 -> Q1), edge detector (kRising, kFalling; CLK -> Q),
+		// comparison (kGt ... kLt; IN1, IN2 -> OUT), arithmetic (kAdd ... kDiv; IN1, IN2 -> OUT) and type conversion
+		// (kBoolToInt, kIntToReal, kRealToInt; IN -> OUT). Inputs first, outputs in this order.
+		inline const QString kTimer = QStringLiteral("Timer");
+		inline const QString kCounter = QStringLiteral("Counter");
+		inline const QString kFlipFlop = QStringLiteral("FlipFlop");
+		inline const QString kEdge = QStringLiteral("Edge");
+		inline const QString kCompare = QStringLiteral("Compare");
+		inline const QString kArithmetic = QStringLiteral("Arithmetic");
+		inline const QString kConvert = QStringLiteral("Convert");
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
@@ -148,6 +159,31 @@ namespace CircuitSimulator
 		inline const QString kLowThreshold = QStringLiteral("lowThreshold");
 		inline const QString kScaleMin = QStringLiteral("scaleMin");
 		inline const QString kScaleMax = QStringLiteral("scaleMax");
+		// IEC blocks (T-199): their kinds; the timer's PT (s) and the counter's PV are kPreset (tunable); a real EQ or NE
+		// comparison counts a difference up to kTolerance as equal; a flip-flop starts with Q1 = kInitialState.
+		inline const QString kTon = QStringLiteral("ton");
+		inline const QString kTof = QStringLiteral("tof");
+		inline const QString kTp = QStringLiteral("tp");
+		inline const QString kCtu = QStringLiteral("ctu");
+		inline const QString kCtd = QStringLiteral("ctd");
+		inline const QString kSr = QStringLiteral("sr");
+		inline const QString kRs = QStringLiteral("rs");
+		inline const QString kRising = QStringLiteral("rising");
+		inline const QString kFalling = QStringLiteral("falling");
+		inline const QString kGt = QStringLiteral("gt");
+		inline const QString kGe = QStringLiteral("ge");
+		inline const QString kEq = QStringLiteral("eq");
+		inline const QString kNe = QStringLiteral("ne");
+		inline const QString kLe = QStringLiteral("le");
+		inline const QString kLt = QStringLiteral("lt");
+		inline const QString kAdd = QStringLiteral("add");
+		inline const QString kSub = QStringLiteral("sub");
+		inline const QString kMul = QStringLiteral("mul");
+		inline const QString kDiv = QStringLiteral("div");
+		inline const QString kBoolToInt = QStringLiteral("boolToInt");
+		inline const QString kIntToReal = QStringLiteral("intToReal");
+		inline const QString kRealToInt = QStringLiteral("realToInt");
+		inline const QString kTolerance = QStringLiteral("tolerance");
 
 		// Domains of pins (01): electrical is the default.
 		inline const QString kElectrical = QStringLiteral("electrical");

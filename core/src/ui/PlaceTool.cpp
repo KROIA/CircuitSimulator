@@ -117,6 +117,38 @@ namespace CircuitSimulator
 			{ "5e40d9b6-0ce5-5b62-93c2-4b1fecb95295", "" },		// Relay output
 			{ "decd5cfa-3da7-55bd-a103-1b463e7da4dd", "" },		// Analog input 0-10 V
 			{ "5dec8307-372b-5b92-ac57-8cd54e8a1dd1", "" },		// Analog output 0-10 V
+			{ "1c9da950-42f8-5824-b856-f3ee799424a7", "" },		// TON on-delay timer (T-199)
+			{ "e73e7268-51a4-5448-8344-6f8fb3db4238", "" },		// TOF off-delay timer
+			{ "ae8cf5c6-f1fa-5cfa-a5df-ad3ce7c7ee48", "" },		// TP pulse timer
+			{ "222769d2-5576-5ca5-8a5d-e3a152d87528", "" },		// CTU up counter
+			{ "07a8f36e-5296-505a-a93c-efba9709c7bf", "" },		// CTD down counter
+			{ "25e20495-f250-5490-a6d2-a7b274106e62", "" },		// SR flip-flop (set-dominant)
+			{ "07a34285-cc02-5e5e-b50b-1603831837b7", "" },		// RS flip-flop (reset-dominant)
+			{ "87b362f7-c30a-55c9-846f-1e2cc203e56e", "" },		// R_TRIG rising edge
+			{ "c41c1280-411c-5a69-8ade-82c74b7d1b84", "" },		// F_TRIG falling edge
+			{ "6cf04733-5fbf-5f34-b0d9-c14c414a1537", "" },		// GT greater than (integer)
+			{ "f73d8a58-2fe9-5d2d-9f5c-e66856ad5d6f", "" },		// GE greater or equal (integer)
+			{ "1011bd0d-19b4-500c-b37c-ade466744af9", "" },		// EQ equal (integer)
+			{ "07fa4209-bee0-561f-8935-a6f935a60acc", "" },		// NE not equal (integer)
+			{ "53e435d1-1c8e-5bec-8861-620ad28d821d", "" },		// LE less or equal (integer)
+			{ "e0c1c909-8c64-59f2-ab2c-d284dfd7c0ea", "" },		// LT less than (integer)
+			{ "60bba30a-4b29-5cc8-805e-4d35f1a9e47a", "" },		// GT greater than (real)
+			{ "510c1bb7-a242-568f-adc8-ce8c4e6d8515", "" },		// GE greater or equal (real)
+			{ "a37a38c1-e07e-54bc-a86f-62134acea7a9", "" },		// EQ equal (real)
+			{ "98647563-a012-57ce-ba9a-dd4964150b19", "" },		// NE not equal (real)
+			{ "c819da00-6098-5580-9d1c-c120b08712b8", "" },		// LE less or equal (real)
+			{ "ddd962b2-045b-5d43-b4c0-fdaceb6657b3", "" },		// LT less than (real)
+			{ "e306d30f-22f8-598d-9d16-5e0a362b0514", "" },		// ADD addition (integer)
+			{ "3f89a595-63e5-59e6-abaf-78305ba3f0cf", "" },		// SUB subtraction (integer)
+			{ "0915dab7-43c1-5fce-9d08-6a08b4091d5a", "" },		// MUL multiplication (integer)
+			{ "dd1f9643-9565-5ee5-8cb5-0cf266eb5704", "" },		// DIV division (integer)
+			{ "873ec27e-5426-5256-97af-fc5625e89606", "" },		// ADD addition (real)
+			{ "c41a2422-1d21-5ce3-826b-b95fbd33b70a", "" },		// SUB subtraction (real)
+			{ "98d1c33e-b92e-5bcd-9ae7-af563097a6eb", "" },		// MUL multiplication (real)
+			{ "92ea57e1-8b65-51ba-8f2d-698723de7f8d", "" },		// DIV division (real)
+			{ "da4ec46c-9cae-5e0f-a243-041778e93757", "" },		// BOOL_TO_INT bit to integer
+			{ "de39feea-2f41-5803-8621-c51024b3ff06", "" },		// INT_TO_REAL integer to real
+			{ "b056edf1-7b4f-50ba-ae96-acba2b3396fc", "" },		// REAL_TO_INT real to integer
 		};
 		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
 		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
@@ -139,6 +171,7 @@ namespace CircuitSimulator
 			{ "logic.gates", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Gates"), "Gatter" },	// T-198
 			{ "logic.operate", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Operating and display"), "Bedienen und Anzeigen" },
 			{ "logic.io", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Inputs and outputs"), "Ein-/Ausgänge" },	// T-200
+			{ "logic.blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Function blocks"), "Funktionsbausteine" },	// T-199
 			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
 		};
 

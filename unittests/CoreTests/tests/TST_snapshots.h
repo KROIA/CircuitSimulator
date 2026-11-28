@@ -271,6 +271,18 @@ namespace SnapshotTestHelpers
 			// relay output K4, whose contact 11-14 lights H2 and whose bound aux contact lights H3; a real constant on the analog
 			// output K5, read back by the analog input K6 into a display.
 			{ "bridges", [] { return bridgeCircuit(); } },
+			// The IEC function blocks (T-199): switch S1 -> TON K1 (PT 0.3 s) -> BOOL_TO_INT K7; a 20 ms clock counted by CTU
+			// K2, its CV compared with 3 by GT K5; switch S2 -> SR K3; switch S3 -> R_TRIG K4; DIV K6 of 7 by an open input
+			// (a division by zero).
+			{ "logicBlocks", [] {
+				 return buildCircuit(loadOrEmpty(QStringLiteral(":/library/logic-basics.csim")),
+					 { { "logic_switch", 0, 0, "S1" }, { "logic_ton", 10, 1, "K1", { { Keys::kPreset, 0.3 } } }, { "logic_clock", 0, 8, "G1", { { Keys::kPeriod, 0.02 } } },
+					   { "logic_ctu", 10, 9, "K2" }, { "logic_switch", 0, 16, "S2" }, { "logic_sr", 10, 17, "K3" }, { "logic_switch", 0, 24, "S3" },
+					   { "logic_r_trig", 10, 24, "K4" }, { "logic_gt_int", 26, 9, "K5" }, { "logic_const_int", 18, 12, "C1", { { Keys::kValue, 3.0 } } },
+					   { "logic_div_int", 26, 17, "K6" }, { "logic_const_int", 18, 16, "C2", { { Keys::kValue, 7.0 } } }, { "logic_bool_to_int", 26, 1, "K7" } },
+					 { { 3, 0, 7, 0 }, { 3, 8, 7, 8 }, { 3, 16, 7, 16 }, { 3, 24, 7, 24 }, { 13, 10, 16, 10 }, { 16, 10, 16, 8 }, { 16, 8, 23, 8 },
+					   { 21, 12, 21, 10 }, { 21, 10, 23, 10 }, { 21, 16, 23, 16 }, { 13, 0, 18, 0 }, { 18, 0, 18, 1 }, { 18, 1, 23, 1 } });
+			 } },
 		};
 	}
 
@@ -283,7 +295,9 @@ namespace SnapshotTestHelpers
 				 { Keys::kEarth, "transformer" },	 { Keys::kSelector, "selector" },	   { Keys::kTerminal, "terminal" },
 				 { Keys::kInstrument, "multimeter" }, { Keys::kGate, "logic" },		   { Keys::kClock, "logic" },
 				 { Keys::kConstant, "logicLibrary" }, { Keys::kLogicSwitch, "logicLibrary" }, { Keys::kIndicator, "logicLibrary" },
-				 { Keys::kDisplay, "logicLibrary" }, { Keys::kBridge, "bridges" } };
+				 { Keys::kDisplay, "logicLibrary" }, { Keys::kBridge, "bridges" },		{ Keys::kTimer, "logicBlocks" },
+				 { Keys::kCounter, "logicBlocks" },	 { Keys::kFlipFlop, "logicBlocks" }, { Keys::kEdge, "logicBlocks" },
+				 { Keys::kCompare, "logicBlocks" },	 { Keys::kArithmetic, "logicBlocks" }, { Keys::kConvert, "logicBlocks" } };
 	}
 
 	inline QString firstCode(const CommandResult& result)
@@ -380,7 +394,8 @@ private:
 		const std::map<QString, std::string> cases = roundTripCases();
 		std::map<std::string, std::string> outcomes;	// circuit -> failure (empty: repeats)
 		const QStringList behaviours = implementedBehaviours();
-		TEST_COMPARE(behaviours.size(), qsizetype(20));	// T-197: Gate and Clock; T-198: Constant, LogicSwitch, Indicator, Display; T-200: Bridge
+		TEST_COMPARE(behaviours.size(), qsizetype(27));	// T-197: Gate and Clock; T-198: Constant, LogicSwitch, Indicator, Display; T-200: Bridge;
+														// T-199: Timer, Counter, FlipFlop, Edge, Compare, Arithmetic, Convert
 		for (const QString& behaviour : behaviours)
 		{
 			const std::string name = behaviour.toStdString();

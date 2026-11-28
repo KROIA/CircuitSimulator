@@ -161,7 +161,9 @@ namespace CircuitSimulator
 	//                                                        (a source looped by ideal connections draws voltage / faultResistance)
 	//     runtime.protectionTripped cause, amperes, setting  warning, at the MCB or motor protection switch (cause thermal
 	//                                                        or magnetic; amperes = largest pole current of the trip step)
-	//     sim.notTunable          parameter key              warning, at the part: a SetParameter stimulus for a parameter
+	//     runtime.logicDivisionByZero dividend             warning, at an IEC DIV block (T-199): its divisor became 0 (int or
+	//                                                        real); the output is X while it stays 0 (reported once per occurrence)
+	//     sim.notTunable          parameter key             warning, at the part: a SetParameter stimulus for a parameter
 	//                                                        that is not tunable (not declared so, or the behaviour does not take it)
 	//     runtime.singular        -                          error, at the elements of the failing equation
 	//     runtime.noConvergence   -                          error, at the element that moved most

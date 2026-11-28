@@ -1515,6 +1515,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Division by zero: %1 / 0. The output of the DIV block is undefined (X) while the divisor is 0.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The bus type %2 of %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2269,6 +2273,10 @@
     </message>
     <message>
         <source>Inputs and outputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Function blocks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
