@@ -100,3 +100,4 @@
 #include "tests/TST_replayUi.h"
 #include "tests/TST_automationUi.h"
 #include "tests/TST_m6DoneWhen.h"
+#include "tests/TST_m6Acceptance.h"
