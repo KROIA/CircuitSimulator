@@ -7,7 +7,9 @@ A simulator for electrical control circuits: draw a schematic, then operate it l
 - [Blocks](docs/user/blocks.md): hierarchical blocks, ports, parameters, buses, libraries, navigation, Find, and drawing and editing wires.
 - [Documenting a project](docs/user/documentation.md): sheets with frame and title block, net labels and potentials, page references and contact mirrors, device tags, renumbering, BOM and wire list, printing and export.
 - [Drawing your own parts](docs/user/symbol-editor.md): New Part, the symbol editor, pins and animation rules, placing and simulating the part.
+- [Logic circuits](docs/user/logic.md): logic parts, values and wire colours, IEC function blocks, digital and analog inputs and outputs, the logic examples.
 - [Simulating a circuit](docs/user/simulation.md): time control, Run Until, Pause When, snapshots, changing values while running, the Scope and timing diagram, measurements, power and phasors, protection devices.
+- [Scripts and tests](docs/user/scripts.md): macros in the Scripts panel, the command palette, test scripts and the Tests panel, scripts, tests and grading on the command line.
 
 ## Building the installer / releasing
 

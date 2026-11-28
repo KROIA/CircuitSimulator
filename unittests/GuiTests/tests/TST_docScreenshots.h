@@ -30,10 +30,12 @@
 #include <QFile>
 #include <QHelpEvent>
 #include <QImage>
+#include <QJsonObject>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
+#include <QPlainTextEdit>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QScreen>
@@ -41,7 +43,9 @@
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QStatusBar>
+#include <QTabWidget>
 #include <QTemporaryDir>
+#include <QTextEdit>
 #include <QToolBar>
 #include <QToolButton>
 #include <QToolTip>
@@ -516,6 +520,99 @@ namespace DocScreenshotTestHelpers
 			dialog->reject();
 		settle();
 	}
+
+	// T-210 (logic and automation shots). A wire from `from` to `to`: straight when they share a row or a column,
+	// else with one vertical leg half-way.
+	inline bool elbowWire(MainWindow& window, const QPoint& from, const QPoint& to)
+	{
+		if (from.y() == to.y() || from.x() == to.x())
+			return M4TestHelpers::addWire(window.session(), { from, to });
+		const int middle = (from.x() + to.x()) / 2;
+		return M4TestHelpers::addWire(window.session(), { from, QPoint(middle, from.y()), QPoint(middle, to.y()), to });
+	}
+
+	// Wires pin `out` of `source` to pin `in` of `target`.
+	inline bool wirePins(MainWindow& window, Id source, const QString& out, Id target, const QString& in)
+	{
+		return elbowWire(window, pin(window, source, out), pin(window, target, in));
+	}
+
+	inline bool setParameter(MainWindow& window, Id instance, const QString& key, const QVariant& value)
+	{
+		return window.session().run(QStringLiteral("edit.setParameter"), { { "instance", qulonglong(instance) }, { "key", key }, { "value", value } }).ok;
+	}
+
+	inline QVariant signalValue(MainWindow& window, const QString& signal)
+	{
+		return window.session().run(QStringLiteral("query.signal"), { { "signal", signal } }).data;
+	}
+
+	inline bool setInput(MainWindow& window, const QString& target, const QVariant& value)
+	{
+		return window.session().run(QStringLiteral("sim.input"), { { "target", target }, { "value", value } }).ok;
+	}
+
+	// Starts the simulation through the command (no ribbon click; warnings of the check do not stop it).
+	inline bool startCommand(MainWindow& window)
+	{
+		if (!window.session().run(QStringLiteral("sim.start")).ok)
+			return false;
+		return M4TestHelpers::waitUntil([&window]() { return window.session().context().simulating(); });
+	}
+
+	// Scrolls the component browser so that `section` is at the top.
+	inline void scrollTo(ComponentBrowser& browser, QWidget* section)
+	{
+		settle();
+		QScrollArea* area = browser.findChild<QScrollArea*>(QStringLiteral("componentBrowser.scroll"));
+		if (!area || !area->widget() || !section)
+			return;
+		area->verticalScrollBar()->setValue(section->mapTo(area->widget(), QPoint(0, 0)).y());
+		settle();
+	}
+
+	// Shows the bottom dock `name` ("scripts", "tests", "scope") in front of its tab group, `height` px high.
+	inline QDockWidget* showBottomDock(MainWindow& window, const QString& name, int height)
+	{
+		if (!window.actionHub().run(QStringLiteral("view.panel.") + name, { { "visible", true } }).ok)
+			return nullptr;
+		QDockWidget* shown = dock(window, name);
+		if (!shown)
+			return nullptr;
+		shown->raise();
+		settle();
+		window.resizeDocks({ shown }, { height }, Qt::Vertical);
+		settle();
+		return shown;
+	}
+
+	// The test that the tests panel shot adds to the logic contactor: a wrong time (P1 lights 2 s after the start).
+	inline QString failingTest()
+	{
+		return QStringLiteral("// A test with a mistake: P1 lights 2 s after the start, not 1 s.\n"
+							  "test.name('P1 after 1 s');\n"
+							  "press('Q0.switchManual', 0.01);\n"
+							  "press('S1.switchManual', 0.1);\n"
+							  "wait(1);\n"
+							  "test.expect('P1.on', true, {label: 'P1 lights after 1 s'});\n"
+							  "test.expect('Q1.output', true, {label: 'Q1 holds'});\n");
+	}
+
+	// The macro of the scripts tutorial: every indicator red.
+	inline QString colourMacro()
+	{
+		return QStringLiteral("// Colours every indicator red.\n"
+							  "let changed = 0;\n"
+							  "for (const part of query.parts())\n"
+							  "{\n"
+							  "\tif (part.name === 'Indicator')\n"
+							  "\t{\n"
+							  "\t\tedit.setParameter({instance: part.id, key: 'colour', value: '#e03131'});\n"
+							  "\t\tchanged++;\n"
+							  "\t}\n"
+							  "}\n"
+							  "log(changed + ' indicators changed');\n");
+	}
 }
 
 class TST_docScreenshots : public UnitTest::Test
@@ -567,6 +664,19 @@ public:
 		ADD_TEST(TST_docScreenshots::partsLampColours);
 		ADD_TEST(TST_docScreenshots::partsNewParts);
 		ADD_TEST(TST_docScreenshots::partsProtection);
+		ADD_TEST(TST_docScreenshots::logicComponentBrowser);
+		ADD_TEST(TST_docScreenshots::logicAndGate);
+		ADD_TEST(TST_docScreenshots::logicClockScope);
+		ADD_TEST(TST_docScreenshots::logicNumericDisplays);
+		ADD_TEST(TST_docScreenshots::logicUndefined);
+		ADD_TEST(TST_docScreenshots::logicDarkLegend);
+		ADD_TEST(TST_docScreenshots::logicTrafficScope);
+		ADD_TEST(TST_docScreenshots::logicBridges);
+		ADD_TEST(TST_docScreenshots::scriptsPanel);
+		ADD_TEST(TST_docScreenshots::testsPanel);
+		ADD_TEST(TST_docScreenshots::settingsScripts);
+		ADD_TEST(TST_docScreenshots::ribbonAutomation);
+		ADD_TEST(TST_docScreenshots::commandPalette);
 	}
 
 private:
@@ -1841,6 +1951,413 @@ private:
 		session.setSelection({});
 		showArea(window.sheetView(), boundsOf(window, *root, parts).adjusted(-3, -3, 3, 3));
 		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-protection")));
+	}
+
+	// logic-component-browser.png, logic-function-blocks.png (T-210): the browser with the electrical parts collapsed
+	// and the logic parts open (all four categories; then only Function blocks).
+	TEST_FUNCTION(logicComponentBrowser)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window, QSize(1280, 900)));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		ComponentBrowser& browser = window.componentBrowser();
+		const QString logicKey = QStringLiteral("domain:logic");
+		const QStringList categories{ QStringLiteral("logic.gates"), QStringLiteral("logic.operate"), QStringLiteral("logic.io"), QStringLiteral("logic.blocks") };
+		browser.setSectionOpen(QStringLiteral("domain:electrical"), false);
+		browser.setSectionOpen(logicKey, true);
+		for (const QString& category : categories)
+			browser.setSectionOpen(logicKey + QStringLiteral("/") + category, true);
+		settle();
+		QWidget* logic = browser.section(logicKey);
+		TEST_ASSERT_M(logic != nullptr, "the logic section");
+		TEST_ASSERT(browser.section(logicKey + QStringLiteral("/logic.blocks")) != nullptr);
+		scrollTo(browser, logic);
+		TEST_ASSERT(saveWidget(dock(window, QStringLiteral("library")), QStringLiteral("logic-component-browser")));
+		for (const QString& category : categories)
+			if (category != QStringLiteral("logic.blocks"))
+				browser.setSectionOpen(logicKey + QStringLiteral("/") + category, false);
+		settle();
+		scrollTo(browser, logic);
+		TEST_ASSERT(saveWidget(dock(window, QStringLiteral("library")), QStringLiteral("logic-function-blocks")));
+		browser.setCollapsedSections({});
+		settle();
+	}
+
+	// logic-and-gate.png (T-210): two logic switches on an AND gate with an indicator, simulating, both switches on:
+	// the wires green, the indicator lit; K1 selected (the Properties panel shows its live pin values).
+	TEST_FUNCTION(logicAndGate)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library", "properties" }));
+		ProjectSession& session = window.session();
+		const Id s1 = M4TestHelpers::place(session, QStringLiteral("Logic switch"), 20, 21);
+		const Id s2 = M4TestHelpers::place(session, QStringLiteral("Logic switch"), 20, 27);
+		const Id k1 = M4TestHelpers::place(session, QStringLiteral("AND (2 inputs)"), 32, 24);
+		const Id p1 = M4TestHelpers::place(session, QStringLiteral("Indicator"), 42, 24);
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(s1 && s2 && k1 && p1 && root);
+		if (!s1 || !s2 || !k1 || !p1 || !root)
+			return;
+		TEST_ASSERT(wirePins(window, s1, QStringLiteral("OUT"), k1, QStringLiteral("IN1")));
+		TEST_ASSERT(wirePins(window, s2, QStringLiteral("OUT"), k1, QStringLiteral("IN2")));
+		TEST_ASSERT(wirePins(window, k1, QStringLiteral("OUT"), p1, QStringLiteral("IN")));
+		session.setSelection({});
+		showArea(window.sheetView(), boundsOf(window, *root, { s1, s2, k1, p1 }).adjusted(-6, -5, 6, 5));
+		TEST_ASSERT(startCommand(window));
+		TEST_ASSERT(setInput(window, QStringLiteral("S1.switchManual"), true));
+		TEST_ASSERT(setInput(window, QStringLiteral("S2.switchManual"), true));
+		TEST_ASSERT(advance(window, 0.5));
+		TEST_ASSERT_M(flag(window, QStringLiteral("P1.on")), "1 AND 1 lights P1");
+		session.setSelection({ k1 });
+		settle();
+		TEST_ASSERT(saveWindow(window, QStringLiteral("logic-and-gate")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// logic-clock-scope.png (T-210): S1 enables the clock generator G1 (1 s) at 1 s; G1 drives the indicator P1. The
+	// Scope shows G1.EN, G1.OUT and P1.on as bit lanes over the whole run (4.3 s).
+	TEST_FUNCTION(logicClockScope)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		ProjectSession& session = window.session();
+		const Id s1 = M4TestHelpers::place(session, QStringLiteral("Logic switch"), 20, 24);
+		const Id g1 = M4TestHelpers::place(session, QStringLiteral("Clock generator with enable"), 30, 24);
+		const Id p1 = M4TestHelpers::place(session, QStringLiteral("Indicator"), 40, 24);
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(s1 && g1 && p1 && root);
+		if (!s1 || !g1 || !p1 || !root)
+			return;
+		TEST_ASSERT(wirePins(window, s1, QStringLiteral("OUT"), g1, QStringLiteral("EN")));
+		TEST_ASSERT(wirePins(window, g1, QStringLiteral("OUT"), p1, QStringLiteral("IN")));
+		session.setSelection({});
+		TEST_ASSERT(startCommand(window));
+		window.scopePanel().clear();
+		for (const char* signal : { "G1.EN", "G1.OUT", "P1.on" })
+			TEST_ASSERT_M(session.run(QStringLiteral("scope.add"), { { "signal", QString::fromLatin1(signal) } }).ok, signal);
+		QDockWidget* scopeDock = dock(window, QStringLiteral("scope"));
+		TEST_ASSERT(scopeDock && scopeDock->isVisible());
+		if (scopeDock)
+			window.resizeDocks({ scopeDock }, { 260 }, Qt::Vertical);
+		TEST_ASSERT(advance(window, 1.0));
+		TEST_ASSERT(setInput(window, QStringLiteral("S1.switchManual"), true));
+		TEST_ASSERT(advance(window, 3.3));
+		ScopePanel& scope = window.scopePanel();
+		scope.setTimeWindow(0.0);
+		scope.refresh();
+		settle();
+		showArea(window.sheetView(), boundsOf(window, *root, { s1, g1, p1 }).adjusted(-6, -4, 6, 4));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("logic-clock-scope")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// logic-numeric-displays.png, logic-value-badge.png (T-210): an integer constant 42 on a numeric display, a real
+	// constant 3.14159 on a numeric display (real) with 2 decimals and the unit V ("3.14 V"); simulating. The second
+	// shot is the sheet view zoomed in on the integer pair: the value badge 42 at the constant's output.
+	TEST_FUNCTION(logicNumericDisplays)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library" }));
+		ProjectSession& session = window.session();
+		const Id c1 = M4TestHelpers::place(session, QStringLiteral("Constant (integer)"), 20, 22);
+		const Id d1 = M4TestHelpers::place(session, QStringLiteral("Numeric display"), 32, 22);
+		const Id c2 = M4TestHelpers::place(session, QStringLiteral("Constant (real)"), 20, 28);
+		const Id d2 = M4TestHelpers::place(session, QStringLiteral("Numeric display (real)"), 32, 28);
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(c1 && d1 && c2 && d2 && root);
+		if (!c1 || !d1 || !c2 || !d2 || !root)
+			return;
+		TEST_ASSERT(setParameter(window, c1, QStringLiteral("value"), 42));
+		TEST_ASSERT(setParameter(window, c2, QStringLiteral("value"), 3.14159));
+		TEST_ASSERT(setParameter(window, d2, QStringLiteral("unit"), QStringLiteral("V")));
+		TEST_ASSERT(wirePins(window, c1, QStringLiteral("OUT"), d1, QStringLiteral("IN")));
+		TEST_ASSERT(wirePins(window, c2, QStringLiteral("OUT"), d2, QStringLiteral("IN")));
+		session.setSelection({});
+		SheetView& view = window.sheetView();
+		showArea(view, boundsOf(window, *root, { c1, d1, c2, d2 }).adjusted(-6, -4, 6, 4));
+		TEST_ASSERT(startCommand(window));
+		TEST_ASSERT(advance(window, 0.2));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("logic-numeric-displays")));
+		TEST_COMPARE(signalValue(window, QStringLiteral("P1.value")).toString(), QStringLiteral("42"));
+		TEST_COMPARE(signalValue(window, QStringLiteral("P2.value")).toString(), QStringLiteral("3.14 V"));
+		showArea(view, boundsOf(window, *root, { c1, d1 }).adjusted(-2, -2, 2, 2));
+		tidyWindow(window);
+		TEST_ASSERT(saveWidget(&view, QStringLiteral("logic-value-badge")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// logic-x-z.png (T-210): X and Z. An integer DIV block divides 7 by 0: its output is X (warn colour), the display
+	// shows X and Messages has the division warning. A NOT gate whose input wire has no driver (Z, dashed) reads 0, so
+	// its indicator is lit.
+	TEST_FUNCTION(logicUndefined)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("file.new")).ok);
+		TEST_ASSERT(showPanels(window, { "library", "messages" }));
+		ProjectSession& session = window.session();
+		const Id c1 = M4TestHelpers::place(session, QStringLiteral("Constant (integer)"), 20, 20);
+		const Id c2 = M4TestHelpers::place(session, QStringLiteral("Constant (integer)"), 20, 26);
+		const Id k1 = M4TestHelpers::place(session, QStringLiteral("DIV division (integer)"), 32, 24);
+		const Id d1 = M4TestHelpers::place(session, QStringLiteral("Numeric display"), 44, 23);
+		const Id k2 = M4TestHelpers::place(session, QStringLiteral("NOT"), 32, 33);
+		const Id p1 = M4TestHelpers::place(session, QStringLiteral("Indicator"), 42, 33);
+		const Definition* root = rootBlock(window);
+		TEST_ASSERT(c1 && c2 && k1 && d1 && k2 && p1 && root);
+		if (!c1 || !c2 || !k1 || !d1 || !k2 || !p1 || !root)
+			return;
+		TEST_ASSERT(setParameter(window, c1, QStringLiteral("value"), 7));
+		TEST_ASSERT(setParameter(window, c2, QStringLiteral("value"), 0));
+		TEST_ASSERT(wirePins(window, c1, QStringLiteral("OUT"), k1, QStringLiteral("IN1")));
+		TEST_ASSERT(wirePins(window, c2, QStringLiteral("OUT"), k1, QStringLiteral("IN2")));
+		TEST_ASSERT(wirePins(window, k1, QStringLiteral("OUT"), d1, QStringLiteral("IN")));
+		const QPoint notIn = pin(window, k2, QStringLiteral("IN"));
+		TEST_ASSERT(elbowWire(window, QPoint(notIn.x() - 5, notIn.y()), notIn));	// open end: no driver
+		TEST_ASSERT(wirePins(window, k2, QStringLiteral("OUT"), p1, QStringLiteral("IN")));
+		session.setSelection({});
+		SheetView& view = window.sheetView();
+		showArea(view, boundsOf(window, *root, { c1, c2, k1, d1, k2, p1 }).adjusted(-6, -3, 6, 3));
+		TEST_ASSERT(startCommand(window));
+		TEST_ASSERT(advance(window, 0.5));
+		TEST_ASSERT(showBottomDock(window, QStringLiteral("messages"), 210) != nullptr);	// all three messages
+		showArea(view, boundsOf(window, *root, { c1, c2, k1, d1, k2, p1 }).adjusted(-6, -3, 6, 3));
+		TEST_ASSERT(saveWindow(window, QStringLiteral("logic-x-z")));
+		TEST_COMPARE(signalValue(window, QStringLiteral("P1.value")).toString(), QStringLiteral("X"));
+		TEST_ASSERT_M(flag(window, QStringLiteral("P2.on")), "an open input reads 0: NOT gives 1");
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// logic-dark-legend.png (T-210): the logic gates example in the dark theme, simulating with S1 on and S2 off; the
+	// legend with its Logic row.
+	TEST_FUNCTION(logicDarkLegend)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("logic-gates")));
+		TEST_ASSERT(showPanels(window, {}));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.theme"), { { "mode", "dark" } }).ok);
+		settle();
+		SheetView& view = window.sheetView();
+		fitView(view);
+		TEST_ASSERT(startCommand(window));
+		view.setLegendEnabled(true);
+		TEST_ASSERT(setInput(window, QStringLiteral("S1.switchManual"), true));
+		TEST_ASSERT(advance(window, 0.5));
+		TEST_ASSERT_M(flag(window, QStringLiteral("P2.on")), "S1 OR S2");
+		TEST_ASSERT(saveWindow(window, QStringLiteral("logic-dark-legend")));
+		window.session().run(QStringLiteral("sim.stop"));
+		window.actionHub().run(QStringLiteral("view.theme"), { { "mode", "light" } });
+		settle();
+	}
+
+	// logic-traffic-scope.png (T-210): the traffic light example 21 s after S1 was switched on; the Scope below with
+	// G1.OUT, the three lights and the elapsed times of K3, K4 and K5 (window All): bit lanes and step lines.
+	TEST_FUNCTION(logicTrafficScope)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window, QSize(1280, 900)));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("logic-traffic")));
+		TEST_ASSERT(showPanels(window, {}));
+		ProjectSession& session = window.session();
+		TEST_ASSERT(startCommand(window));
+		window.scopePanel().clear();
+		for (const char* signal : { "G1.OUT", "P1.on", "P2.on", "P3.on", "K3.ET", "K4.ET", "K5.ET" })
+			TEST_ASSERT_M(session.run(QStringLiteral("scope.add"), { { "signal", QString::fromLatin1(signal) } }).ok, signal);
+		QDockWidget* scopeDock = dock(window, QStringLiteral("scope"));
+		TEST_ASSERT(scopeDock && scopeDock->isVisible());
+		if (scopeDock)
+			window.resizeDocks({ scopeDock }, { 420 }, Qt::Vertical);
+		TEST_ASSERT(advance(window, 0.5));
+		TEST_ASSERT(setInput(window, QStringLiteral("S1.switchManual"), true));
+		TEST_ASSERT(advance(window, 21.0));
+		ScopePanel& scope = window.scopePanel();
+		scope.setTimeWindow(0.0);
+		scope.refresh();
+		settle();
+		fitView(window.sheetView());
+		TEST_ASSERT(saveWindow(window, QStringLiteral("logic-traffic-scope")));
+		session.run(QStringLiteral("sim.stop"));
+	}
+
+	// logic-bridges.png (T-210): the logic-controlled contactor, sheet Control, 2.5 s after S1 was pressed (Q0 on):
+	// the digital inputs, the logic blocks and the digital outputs; Q1 holds and the lamp P1 is lit.
+	TEST_FUNCTION(logicBridges)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("logic-contactor")));
+		TEST_ASSERT(showPanels(window, {}));
+		SheetView* view = M4TestHelpers::showSheet(window, QStringLiteral("Control"));
+		TEST_ASSERT(view != nullptr);
+		if (!view)
+			return;
+		fitView(*view);
+		TEST_ASSERT(startCommand(window));
+		view->setFlowVisible(true);
+		TEST_ASSERT(ExampleTestHelpers::switchOnQ0(window.session()));
+		TEST_ASSERT(setInput(window, QStringLiteral("S1.switchManual"), true));
+		TEST_ASSERT(advance(window, 0.1));
+		TEST_ASSERT(setInput(window, QStringLiteral("S1.switchManual"), false));
+		TEST_ASSERT(advance(window, 2.5));
+		TEST_ASSERT_M(flag(window, QStringLiteral("Q1.output")), "Q1 holds itself");
+		TEST_ASSERT_M(flag(window, QStringLiteral("P1.on")), "P1 lit after 2 s");
+		TEST_ASSERT(saveWindow(window, QStringLiteral("logic-bridges")));
+		window.session().run(QStringLiteral("sim.stop"));
+	}
+
+	// scripts-macro.png, scripts-api.png (T-210): the Scripts panel below the logic gates example after the colour
+	// macro ran (every indicator red; the Output tab says so); then the panel alone with its API tab. The API text is
+	// written to <folder>/script-api.d.ts for the reference page.
+	TEST_FUNCTION(scriptsPanel)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("logic-gates")));
+		TEST_ASSERT(showPanels(window, {}));
+		QDockWidget* scriptsDock = showBottomDock(window, QStringLiteral("scripts"), 460);
+		TEST_ASSERT(scriptsDock != nullptr);
+		if (!scriptsDock)
+			return;
+		ScriptsPanel& scripts = window.scriptsPanel();
+		scripts.setCode(colourMacro());
+		QJsonObject result;
+		bool done = false;
+		QObject::connect(&scripts, &ScriptsPanel::finished, &window, [&](const QJsonObject& finished) {
+			result = finished;
+			done = true;
+		});
+		TEST_ASSERT(scripts.run());
+		TEST_ASSERT(M4TestHelpers::waitUntil([&]() { return done; }, 30000));
+		TEST_COMPARE(result.value("status").toString(), QStringLiteral("ok"));
+		QPlainTextEdit* api = window.findChild<QPlainTextEdit*>(QStringLiteral("scripts.api"));
+		QTabWidget* tabs = window.findChild<QTabWidget*>(QStringLiteral("scripthost_scriptEditorOutputTabs"));
+		TEST_ASSERT(api != nullptr && tabs != nullptr);
+		if (!api || !tabs)
+			return;
+		// The Output tab from its first line, where the macro's log line is.
+		QString output;
+		if (auto* plain = qobject_cast<QPlainTextEdit*>(tabs->widget(0)))
+			output = plain->toPlainText();
+		else if (auto* rich = qobject_cast<QTextEdit*>(tabs->widget(0)))
+			output = rich->toPlainText();
+		TEST_MESSAGE(output.left(200).toStdString());
+		TEST_ASSERT(output.contains(QStringLiteral("6 indicators changed")));
+		if (auto* area = qobject_cast<QAbstractScrollArea*>(tabs->widget(0)))
+			area->verticalScrollBar()->setValue(0);
+		fitView(window.sheetView());
+		TEST_ASSERT(saveWindow(window, QStringLiteral("scripts-macro")));
+		tabs->setCurrentWidget(api);
+		settle(10);
+		TEST_ASSERT(api->toPlainText().contains(QStringLiteral("declare namespace edit {")));
+		TEST_ASSERT(saveWidget(scriptsDock, QStringLiteral("scripts-api")));
+		QFile declarations(QDir(outputFolder()).filePath(QStringLiteral("script-api.d.ts")));
+		TEST_ASSERT(declarations.open(QIODevice::WriteOnly | QIODevice::Truncate));
+		if (declarations.isOpen())
+			declarations.write(api->toPlainText().toUtf8());
+	}
+
+	// tests-panel.png (T-210): the logic contactor with a second, wrong test ("P1 after 1 s") added; Run All ran both:
+	// the progress bar full, "Start and stop" passed, the wrong test FAILED and expanded to its results.
+	TEST_FUNCTION(testsPanel)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("logic-contactor")));
+		TEST_ASSERT(showPanels(window, {}));
+		TEST_ASSERT(window.session().run(QStringLiteral("test.add"), { { "name", "P1 after 1 s" }, { "code", failingTest() } }).ok);
+		QDockWidget* testsDock = showBottomDock(window, QStringLiteral("tests"), 330);
+		TEST_ASSERT(testsDock != nullptr);
+		if (!testsDock)
+			return;
+		TestsPanel& tests = window.testsPanel();
+		TEST_COMPARE(tests.testCount(), 2);
+		TEST_ASSERT(tests.runAll());
+		TEST_ASSERT(M4TestHelpers::waitUntil([&]() { return !tests.isBusy(); }, 120000));
+		QTreeWidget* tree = tests.resultTree();
+		TEST_ASSERT(tree != nullptr);
+		if (!tree)
+			return;
+		bool failed = false;
+		for (int k = 0; k < tree->topLevelItemCount(); ++k)
+		{
+			QTreeWidgetItem* item = tree->topLevelItem(k);
+			const bool isFailed = item->text(1) == QStringLiteral("FAILED");
+			item->setExpanded(isFailed);
+			failed = failed || isFailed;
+		}
+		TEST_ASSERT_M(failed, "the wrong test failed");
+		settle();
+		TEST_ASSERT(saveWidget(testsDock, QStringLiteral("tests-panel")));
+	}
+
+	// settings-scripts.png (T-210): File > Settings > Settings, group Scripts (ScriptHost's scripts page).
+	TEST_FUNCTION(settingsScripts)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		bool shown = false;
+		bool saved = false;
+		UnitTest::Gui::onNextWindow("settingsDialog", [&](QWidget* dialog) {
+			shown = SettingsTestHelpers::showGroup(dialog, AppSettingsStore::scriptsGroupName());
+			settle(10);
+			saved = saveWidget(dialog, QStringLiteral("settings-scripts"));
+			SettingsTestHelpers::closeIfOpen(dialog);
+		});
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("dialog.settings"))));
+		TEST_ASSERT_M(shown, "the Scripts group");
+		TEST_ASSERT(saved);
+	}
+
+	// ribbon-tools-automation.png (T-210): the ribbon on the Tools tab (group Automation: Scripts, Tests, Run All
+	// Tests), the logic contactor open (it has a test, so Run All Tests is enabled).
+	TEST_FUNCTION(ribbonAutomation)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("logic-contactor")));
+		tidyWindow(window);
+		TEST_ASSERT(ParityTestHelpers::selectRibbonTab(QStringLiteral("ribbon.tab.tools")));
+		TEST_ASSERT(UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.test.runAll")) != nullptr);
+		TEST_ASSERT(saveWidget(window.findChild<QToolBar*>(QStringLiteral("ribbon")), QStringLiteral("ribbon-tools-automation")));
+	}
+
+	// command-palette.png (T-210): the command palette (Ctrl+Shift+P) over the logic contactor with the text "test".
+	TEST_FUNCTION(commandPalette)
+	{
+		DOC_SHOT_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("logic-contactor")));
+		TEST_ASSERT(showPanels(window, { "library" }));
+		fitView(window.sheetView());
+		tidyWindow(window);	// before the palette opens: the focus sink would close it
+		CommandPalette& palette = window.commandPalette();
+		palette.open(QStringLiteral("test"));
+		settle(10);
+		TEST_ASSERT(palette.isVisible());
+		TEST_ASSERT(palette.results().topLevelItemCount() > 0);
+		TEST_ASSERT(saveWidget(&window, QStringLiteral("command-palette")));
+		palette.dismiss();
+		settle();
 	}
 #undef DOC_SHOT_START
 };

@@ -282,6 +282,6 @@ Which folder it is:
 
 The folder is created when it is missing. Choosing another folder does not move any files: copy your projects yourself if you want them in the new place.
 
-**File → Open Example** lists the projects in the subfolder **Examples** of the data folder, sorted by file name, each with its project name (hover over an entry to see the file). Put your own `.csim` files there to have them in the list too; the list is read again each time you open it. When the folder has no projects, the menu offers the four examples built into the program. The portable version ships them in **Data\\Examples**.
+**File → Open Example** lists the projects in the subfolder **Examples** of the data folder, sorted by file name, each with its project name (hover over an entry to see the file). Put your own `.csim` files there to have them in the list too; the list is read again each time you open it. When the folder has no projects, the menu offers the twelve examples built into the program. The portable version ships them in **Data\\Examples**.
 
 An example always opens as an untitled copy: **Save** asks for a new file name (starting in the data folder), so the example file itself is never changed.
