@@ -910,6 +910,9 @@ namespace CircuitSimulator
 						if (decl.required && !hasSource(binding, *instance))
 							m_diagnostics.push_back(finding(Source::Erc, Severity::Error, QStringLiteral("erc.requiredActionWithoutSource"), { decl.key },
 															{ { block.id(), instance->id(), {} } }));
+						else if (instance->device() == 0 && decl.exposure == Exposure::Editable && followsDevice(binding))
+							m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.deviceSourceNotLinked"), { decl.key },
+															{ { block.id(), instance->id(), {} } }));	// T-215
 						if (instance->device() != 0 && followsDevice(binding))
 							followed[instance->device()] = true;
 					}

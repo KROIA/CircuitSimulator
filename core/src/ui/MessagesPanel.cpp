@@ -40,6 +40,8 @@ namespace CircuitSimulator
 			{ "erc.danglingWireEnd", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A wire end of net %3 is not connected.") },
 			{ "erc.requiredActionWithoutSource",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Action \"%1\" has no source: bind the part to a device or give it a source.") },
+			{ "erc.deviceSourceNotLinked",	// T-215
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Action \"%1\" follows a linked device, but the part is not linked to one: bind it to a device or choose another source.") },
 			{ "erc.deviceWithoutDriver", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Nothing drives device %1 (no coil or drive).") },
 			{ "erc.duplicateTag", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Tag %1 is used by more than one device.") },
 			{ "erc.multipleDrivers", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 is driven by more than one part.") },

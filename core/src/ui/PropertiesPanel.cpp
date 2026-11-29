@@ -41,6 +41,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSpinBox>
+#include <QStandardItemModel>
 #include <QStyle>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -1906,6 +1907,39 @@ namespace CircuitSimulator
 		QVBoxLayout* layout = new QVBoxLayout(box);
 		layout->setContentsMargins(0, 0, 0, 0);
 
+		// The Device source (T-215): the action follows the drive of the device the part is linked to (Runtime step 2:
+		// the OR of the device's drivers). Named with the linked device's tag; not offered on a driver, whose action
+		// would follow its own drive and latch, nor on an analog action, which a device gives no value to.
+		bool drivesItself = false;
+		bool unlinked = false;
+		QStringList linkedTags;
+		for (Id id : ids)
+		{
+			const Instance* instance = block.instance(id);
+			const Definition* part = instance ? m_session.context().project.definition(instance->definition) : nullptr;
+			drivesItself = drivesItself || (part && isDriver(*part));
+			const Device* device = instance ? block.device(instance->device()) : nullptr;
+			if (!device)
+				unlinked = true;
+			else if (!linkedTags.contains(device->tag))
+				linkedTags.append(device->tag);
+		}
+		const bool deviceOffered = !drivesItself && !analog;
+		const bool oneLinked = linkedTags.size() == 1 && !unlinked;
+		const QString deviceText = oneLinked ? tr("Linked device (%1)").arg(linkedTags.front()) : linkedTags.isEmpty() ? tr("Device (not linked)") : tr("Linked device");
+		QString deviceHelp;
+		if (drivesItself)
+			deviceHelp = tr("Linked device: not available, because this part drives its own device; the action would follow itself and latch.");
+		else if (analog)
+			deviceHelp = tr("Linked device: not available for a value, because a device has no value to follow.");
+		else if (oneLinked)
+			deviceHelp = tr("Linked device: follows the coil or drive of %1. The action is on while %1 is switched on; for example, a contact "
+							"switches when the coil of %1 picks up.")
+							 .arg(linkedTags.front());
+		else
+			deviceHelp = tr("Linked device: follows the coil or drive of the device the part is linked to; for example, a contact switches when "
+							"the coil of K1 picks up. Link the part to a device under \"Bound to\" or by giving it the device's tag.");
+
 		const bool pending = m_pending && m_pending->action == key;
 		ActionBinding rows = binding;
 		if (pending)
@@ -1941,11 +1975,15 @@ namespace CircuitSimulator
 			kind->setObjectName(prefix + QStringLiteral("kind"));
 			kind->addItem(analog ? tr("Mouse wheel") : tr("Mouse"), QStringLiteral("mouse"));
 			kind->addItem(analog ? tr("Key pair") : tr("Key"), QStringLiteral("key"));
-			kind->addItem(tr("Device"), QStringLiteral("device"));
+			kind->addItem(deviceText, QStringLiteral("device"));
+			kind->setItemData(2, deviceHelp, Qt::ToolTipRole);
+			if (QStandardItemModel* items = qobject_cast<QStandardItemModel*>(kind->model()))
+				if (QStandardItem* item = items->item(2))
+					item->setEnabled(deviceOffered);
 			kind->setCurrentIndex(source.kind == ActionSource::Kind::Mouse ? 0 : source.kind == ActionSource::Kind::Key ? 1 : 2);
-			kind->setToolTip(analog ? tr("Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. "
-										 "Device: a value of the part's device.")
-									: tr("Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part's device."));
+			kind->setToolTip((analog ? tr("Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it.")
+									 : tr("Mouse: left button on the symbol. Key: a keyboard key."))
+							 + QLatin1Char('\n') + deviceHelp);
 			connect(kind, &QComboBox::currentIndexChanged, this, [change, source](int chosen) {
 				ActionSource changed = source;
 				changed.kind = chosen == 0 ? ActionSource::Kind::Mouse : chosen == 1 ? ActionSource::Kind::Key : ActionSource::Kind::Device;
@@ -2019,6 +2057,14 @@ namespace CircuitSimulator
 			rowLayout->addWidget(remove);
 			addEditor(remove);
 			layout->addWidget(row);
+		}
+		// A help line under the rows while one of them follows the device.
+		if (std::any_of(rows.begin(), rows.end(), [](const ActionSource& row) { return row.kind == ActionSource::Kind::Device; }))
+		{
+			QLabel* help = new QLabel(deviceHelp, box);
+			help->setObjectName(name + QStringLiteral(".deviceHelp"));
+			help->setWordWrap(true);
+			layout->addWidget(help);
 		}
 		if (mixed)
 		{

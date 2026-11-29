@@ -1335,6 +1335,10 @@
         <translation>Die Aktion &quot;%1&quot; hat keine Quelle: Bauteil einem Betriebsmittel zuordnen oder ihm eine Quelle geben.</translation>
     </message>
     <message>
+        <source>Action &quot;%1&quot; follows a linked device, but the part is not linked to one: bind it to a device or choose another source.</source>
+        <translation>Die Aktion &quot;%1&quot; folgt einem verknüpften Betriebsmittel, das Bauteil ist aber mit keinem verknüpft: Bauteil einem Betriebsmittel zuordnen oder eine andere Quelle wählen.</translation>
+    </message>
+    <message>
         <source>Nothing drives device %1 (no coil or drive).</source>
         <translation>Das Betriebsmittel %1 wird von nichts angesteuert (keine Spule und kein Antrieb).</translation>
     </message>
@@ -2600,6 +2604,10 @@
         <translation>Aktion ohne Quelle</translation>
     </message>
     <message>
+        <source>Device source without a linked device</source>
+        <translation>Quelle Betriebsmittel ohne verknüpftes Betriebsmittel</translation>
+    </message>
+    <message>
         <source>Device without a driver</source>
         <translation>Betriebsmittel ohne Ansteuerung</translation>
     </message>
@@ -2788,10 +2796,6 @@
     <message>
         <source>Device</source>
         <translation>Betriebsmittel</translation>
-    </message>
-    <message>
-        <source>Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part&apos;s device.</source>
-        <translation>Maus: linke Maustaste auf dem Symbol. Taste: eine Taste der Tastatur. Betriebsmittel: folgt dem Betriebsmittel des Bauteils.</translation>
     </message>
     <message>
         <source>Press the key</source>
@@ -3130,6 +3134,34 @@
         <translation>Setzt den Wert in der laufenden Simulation. Das Mausrad über dem Symbol oder ein zugeordnetes Tastenpaar ändert ihn um einen Schritt.</translation>
     </message>
     <message>
+        <source>Linked device (%1)</source>
+        <translation>Verknüpftes Betriebsmittel (%1)</translation>
+    </message>
+    <message>
+        <source>Device (not linked)</source>
+        <translation>Betriebsmittel (nicht verknüpft)</translation>
+    </message>
+    <message>
+        <source>Linked device</source>
+        <translation>Verknüpftes Betriebsmittel</translation>
+    </message>
+    <message>
+        <source>Linked device: not available, because this part drives its own device; the action would follow itself and latch.</source>
+        <translation>Verknüpftes Betriebsmittel: nicht verfügbar, weil dieses Bauteil sein eigenes Betriebsmittel ansteuert; die Aktion würde sich selbst folgen und einrasten.</translation>
+    </message>
+    <message>
+        <source>Linked device: not available for a value, because a device has no value to follow.</source>
+        <translation>Verknüpftes Betriebsmittel: für einen Wert nicht verfügbar, weil ein Betriebsmittel keinen Wert liefert, dem gefolgt werden kann.</translation>
+    </message>
+    <message>
+        <source>Linked device: follows the coil or drive of %1. The action is on while %1 is switched on; for example, a contact switches when the coil of %1 picks up.</source>
+        <translation>Verknüpftes Betriebsmittel: folgt der Spule oder dem Antrieb von %1. Die Aktion ist ein, solange %1 eingeschaltet ist; zum Beispiel schaltet ein Kontakt, wenn die Spule von %1 anzieht.</translation>
+    </message>
+    <message>
+        <source>Linked device: follows the coil or drive of the device the part is linked to; for example, a contact switches when the coil of K1 picks up. Link the part to a device under &quot;Bound to&quot; or by giving it the device&apos;s tag.</source>
+        <translation>Verknüpftes Betriebsmittel: folgt der Spule oder dem Antrieb des Betriebsmittels, mit dem das Bauteil verknüpft ist; zum Beispiel schaltet ein Kontakt, wenn die Spule von K1 anzieht. Das Bauteil unter &quot;Zugeordnet zu&quot; oder mit dem Kennzeichen des Betriebsmittels verknüpfen.</translation>
+    </message>
+    <message>
         <source>Mouse wheel</source>
         <translation>Mausrad</translation>
     </message>
@@ -3138,8 +3170,12 @@
         <translation>Tastenpaar</translation>
     </message>
     <message>
-        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. Device: a value of the part&apos;s device.</source>
-        <translation>Mausrad: über dem Symbol, ein Schritt pro Raste. Tastenpaar: Eine Taste erhöht den Wert um einen Schritt, die andere verringert ihn. Betriebsmittel: ein Wert des Betriebsmittels des Teils.</translation>
+        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it.</source>
+        <translation>Mausrad: über dem Symbol, ein Schritt pro Raste. Tastenpaar: Eine Taste erhöht den Wert um einen Schritt, die andere verringert ihn.</translation>
+    </message>
+    <message>
+        <source>Mouse: left button on the symbol. Key: a keyboard key.</source>
+        <translation>Maus: linke Maustaste auf dem Symbol. Taste: eine Taste der Tastatur.</translation>
     </message>
     <message>
         <source>Press the key that lowers the value</source>

@@ -203,6 +203,9 @@ namespace CircuitSimulator
 	//     erc.danglingWireEnd           x, y, net             warning, at the wire; net: "X1:N", a pin on the wire's net
 	//                                                         (a source's first), empty when no pin is on it
 	//     erc.requiredActionWithoutSource  action key         error, at the instance
+	//     erc.deviceSourceNotLinked     action key            warning, at the instance: an editable action with a Device
+	//                                                         source on an instance linked to no device (T-215); not
+	//                                                         when the action already has erc.requiredActionWithoutSource
 	//     erc.deviceWithoutDriver       tag                   warning, at the device
 	//     erc.duplicateTag              tag                   error, at every device with the tag (case-insensitive, D-037)
 	//     erc.multipleDrivers           tag                   error, at the device and at every instance driving it

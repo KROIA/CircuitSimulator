@@ -483,6 +483,7 @@ namespace CircuitSimulator
 			{ "erc.unconnectedPin", QT_TR_NOOP("Unconnected pin"), ErcSeverity::Warning },
 			{ "erc.danglingWireEnd", QT_TR_NOOP("Dangling wire end"), ErcSeverity::Warning },
 			{ "erc.requiredActionWithoutSource", QT_TR_NOOP("Action without a source"), ErcSeverity::Error },
+			{ "erc.deviceSourceNotLinked", QT_TR_NOOP("Device source without a linked device"), ErcSeverity::Warning },	// T-215
 			{ "erc.deviceWithoutDriver", QT_TR_NOOP("Device without a driver"), ErcSeverity::Warning },
 			{ "erc.duplicateTag", QT_TR_NOOP("Duplicate tag"), ErcSeverity::Error },
 			{ "erc.multipleDrivers", QT_TR_NOOP("Device with several drivers"), ErcSeverity::Error },

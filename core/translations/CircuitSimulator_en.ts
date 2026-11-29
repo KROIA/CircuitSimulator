@@ -1335,6 +1335,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Action &quot;%1&quot; follows a linked device, but the part is not linked to one: bind it to a device or choose another source.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nothing drives device %1 (no coil or drive).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2600,6 +2604,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Device source without a linked device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Device without a driver</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2787,10 +2795,6 @@
     </message>
     <message>
         <source>Device</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part&apos;s device.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3130,6 +3134,34 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Linked device (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device (not linked)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device: not available, because this part drives its own device; the action would follow itself and latch.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device: not available for a value, because a device has no value to follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device: follows the coil or drive of %1. The action is on while %1 is switched on; for example, a contact switches when the coil of %1 picks up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device: follows the coil or drive of the device the part is linked to; for example, a contact switches when the coil of K1 picks up. Link the part to a device under &quot;Bound to&quot; or by giving it the device&apos;s tag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mouse wheel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3138,7 +3170,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. Device: a value of the part&apos;s device.</source>
+        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse: left button on the symbol. Key: a keyboard key.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
