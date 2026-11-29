@@ -65,15 +65,13 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
-		// The standard libraries in browser order (T-198): electrical, then logic.
-		const char* const kStandardLibraries[] = { ":/library/electrical-basics.csim", ":/library/logic-basics.csim" };
-
 		// The standard libraries of the session: its first libraries (the window adds them before any user library).
 		std::vector<const Project*> standardLibraries(const ProjectSession& session)
 		{
 			const std::vector<Project>& libraries = session.context().libraries;
+			const std::size_t count = std::size_t(standardLibraryPaths().size());
 			std::vector<const Project*> standard;
-			for (std::size_t k = 0; k < libraries.size() && k < std::size(kStandardLibraries); ++k)
+			for (std::size_t k = 0; k < libraries.size() && k < count; ++k)
 				standard.push_back(&libraries[k]);
 			return standard;
 		}
@@ -202,13 +200,8 @@ namespace CircuitSimulator
 		m_session->setUndoLimit(settings.undoLimit());
 		connect(&settings, &AppSettingsStore::undoLimitChanged, m_session, &ProjectSession::setUndoLimit);
 		m_operateTool = std::make_unique<OperateTool>(*m_session);
-		for (const char* path : kStandardLibraries)
-		{
-			Project library;
-			Diagnostic problem;
-			if (loadProject(QString::fromLatin1(path), library, problem))
-				m_session->addLibrary(library);
-		}
+		for (const Project& library : loadStandardLibraries())	// in browser order (T-198)
+			m_session->addLibrary(library);
 
 		// The find bar (T-087) sits above the sheet tabs.
 		QWidget* centre = new QWidget(this);

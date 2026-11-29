@@ -34,7 +34,10 @@ namespace CircuitSimulator
 		QString exportPng;
 		bool reports = true;	// the page exports end with the BOM and wire list pages (T-112; `reports` of the commands)
 		// Script run (T-202): the JavaScript file (or resource) runs as a macro against a private copy of `project`
-		// (ScenarioRunner; `project` may be empty: the script starts without one). Nothing else of the run happens then.
+		// (ScenarioRunner; `project` may be empty: the script starts with a new untitled project, as file.new makes it).
+		// The standard libraries (loadStandardLibraries) are the run's libraries, as in the window: edit.place takes a
+		// part the project lacks from them by id or English name (I-060); test runs get them too. Nothing else of the run
+		// happens then.
 		// The files group (file.save, *.export*, sim.saveRecording, ...) only with `allowFiles`; the wall time limit is
 		// `timeoutMs` (0 = none).
 		QString script;

@@ -2213,6 +2213,24 @@ namespace CircuitSimulator
 		return true;
 	}
 
+	QStringList standardLibraryPaths()
+	{
+		return { QStringLiteral(":/library/electrical-basics.csim"), QStringLiteral(":/library/logic-basics.csim") };
+	}
+
+	std::vector<Project> loadStandardLibraries()
+	{
+		std::vector<Project> libraries;
+		for (const QString& path : standardLibraryPaths())
+		{
+			Project library;
+			Diagnostic problem;
+			if (loadLibrary(path, library, problem))
+				libraries.push_back(std::move(library));
+		}
+		return libraries;
+	}
+
 	namespace
 	{
 		bool saveOnce(const QString& path, const QByteArray& bytes, Diagnostic& error, bool backup)

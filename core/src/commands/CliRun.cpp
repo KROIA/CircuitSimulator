@@ -6,6 +6,7 @@
 #include "commands/ScenarioRunner.h"
 #include "commands/StimulusFile.h"
 #include "TestCommands.h"
+#include "file/ProjectFile.h"
 #include "file/ReportWriter.h"
 #include <QFile>
 #include <QFileInfo>
@@ -48,6 +49,16 @@ namespace CircuitSimulator
 			input.code = QString::fromUtf8(file.read(qint64(input.limits.maxScriptBytes) + 1));
 			input.name = QFileInfo(options.script).fileName();
 			input.path = options.project;
+			if (options.project.isEmpty())
+			{
+				// No project: a new untitled one, as the window starts with (I-060), so edit.place has a sheet.
+				CommandRegistry registry;
+				addStandardCommands(registry);
+				CommandContext fresh;
+				registry.run(QStringLiteral("file.new"), fresh);
+				input.project = fresh.project;
+			}
+			input.libraries = loadStandardLibraries();	// edit.place takes a part the project lacks from them (I-060)
 			input.allowFiles = options.allowFiles;
 			const ScenarioResult result = ScenarioRunner::run(input);
 			for (const QString& line : result.log)
@@ -78,6 +89,7 @@ namespace CircuitSimulator
 			CommandRegistry registry;
 			addStandardCommands(registry);
 			CommandContext context;
+			context.libraries = loadStandardLibraries();	// testInput hands them to each run (edit.place, I-060)
 			if (!options.project.isEmpty())
 			{
 				const CommandResult opened = registry.run(QStringLiteral("file.open"), context, { { QStringLiteral("path"), options.project } });

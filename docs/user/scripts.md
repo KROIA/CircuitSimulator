@@ -39,7 +39,9 @@ Docs site: *Tutorials → Test scripts*.
 
 `CircuitSimCli` runs scripts and tests without a window:
 
-- `--script file.js` runs a script on a copy of the project; add `--allow-files` to let it write files.
+- `--script file.js` runs a script on a copy of the project, or on a new empty project when you give no `--project`; add `--allow-files` to let it write files.
+
+As in the window, `edit.place({definition: 'Indicator', x: 20, y: 20})` places any part of the standard library by its English name or id, also when the project does not contain it yet; the part is added to the project. A part of the project comes first when the project has one of the same name.
 - `--test <file.test.js | test name | all>` runs a test script or the tests embedded in the project.
 - `--grade <test.js> --submissions <folder or pattern> --report <file.xlsx or file.csv>` runs one test script against many student projects and writes a report with checks, points and score per file.
 
