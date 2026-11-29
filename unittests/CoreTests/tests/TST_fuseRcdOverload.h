@@ -113,7 +113,7 @@ private:
 		Simulation simulation(compiled(project));
 		simulation.advance(0.01);
 		TEST_ASSERT(flag(simulation, project, "H1.on"));
-		post(simulation, project, "S1.13", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		post(simulation, project, "S1.1", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 		simulation.advance(Simulation::defaultStep);
 		TEST_ASSERT(flag(simulation, project, "F1.tripped"));	// in the step of the short
 		TEST_COMPARE_F(number(simulation, project, "F1.blown"), 1.0, 0.0);
@@ -131,7 +131,7 @@ private:
 			TEST_ASSERT(raised(frame, "runtime.fuseBlown"));
 		}
 
-		post(simulation, project, "S1.13", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
+		post(simulation, project, "S1.1", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
 		simulation.advance(0.01);
 		TEST_ASSERT(flag(simulation, project, "F1.tripped"));	// stays blown
 		press(simulation, project, "F1.tripped", Keys::kReplace);
@@ -185,7 +185,7 @@ private:
 		TEST_ASSERT(flag(simulation, project, "H1.on"));
 		TEST_ASSERT(number(simulation, project, "F1.residual") < 1e-6);
 		const double started = simulation.time();
-		post(simulation, project, "S1.13", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		post(simulation, project, "S1.1", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 		const double tripped = runUntilTripped(simulation, project, "F1.tripped", started + 0.1, Simulation::defaultStep) - started;
 		TEST_ASSERT_M(tripped >= 0.02 - 1e-9 && tripped <= 0.021 + 1e-9, std::to_string(tripped));
 		TEST_ASSERT(!flag(simulation, project, "F1.closed"));
@@ -210,7 +210,7 @@ private:
 		const Project project = rcdLoop(loadOrEmpty(kLibraryPath), 23000);
 		Simulation simulation(compiled(project));
 		click(simulation, project, "F1.tripped");
-		post(simulation, project, "S1.13", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		post(simulation, project, "S1.1", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 		simulation.advance(0.2);
 		TEST_ASSERT(flag(simulation, project, "F1.closed"));
 		TEST_ASSERT(!flag(simulation, project, "F1.tripped"));

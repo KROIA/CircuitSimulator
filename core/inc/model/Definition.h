@@ -629,7 +629,11 @@ namespace CircuitSimulator
 		// Terminal designations (02 section 6) of the pins of every instance bound to `device`.
 		// Override, else the pin's default, else for Contact parts numbered from the device: contact ordinal
 		// (in instance id order) plus NO 3-4 / NC 1-2, or NO 7-8 / NC 5-6 when a timer coil drives the device.
-		// Ordinals that would collide with an override or default are skipped. Pins without a designation are left out.
+		// A device whose drivers are all manual (isManualDriver: pushbutton, switch, position switch) numbers its
+		// contact poles in order instead, NO and NC alike: 1-2, 3-4, 5-6 ...; its bound contacts continue the sequence
+		// (T-216). A device with a coil keeps the ordinal scheme; fixed designations (main contacts 1-6, protection
+		// devices, selector 1-4) are pin defaults and stay as they are.
+		// Numbers that would collide with an override or default are skipped. Pins without a designation are left out.
 		std::map<PinRef, QString> terminals(const Project& project, Id device) const;
 		// Designation of one pin; empty when it has none.
 		QString terminal(const Project& project, PinRef pin) const;

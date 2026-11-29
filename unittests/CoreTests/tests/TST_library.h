@@ -587,7 +587,9 @@ private:
 		}
 	}
 
-	// The web app's pinNames() for every part of EXAMPLES.latch, in part order.
+	// The web app's pinNames() for every part of EXAMPLES.latch, in part order. Deliberate exception (T-216, Review 3
+	// item 6): the pushbuttons, devices operated only by hand, number their contacts in order (1-2) where the web app
+	// shows 11-12 / 13-14; the coil's contacts keep the web app's numbers.
 	TEST_FUNCTION(latchTerminalsMatchWebApp)
 	{
 		TEST_START;
@@ -596,8 +598,8 @@ private:
 
 		const std::vector<QStringList> webApp = {
 			{ "L+", "M" },		// supply G1
-			{ "11", "12" },		// pb_nc S1
-			{ "13", "14" },		// pb_no S2
+			{ "1", "2" },		// pb_nc S1 (web app: 11-12)
+			{ "1", "2" },		// pb_no S2 (web app: 13-14)
 			{ "A1", "A2" },		// coil K1
 			{ "13", "14" },		// no K1
 			{ "23", "24" },		// no K1

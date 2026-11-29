@@ -8,6 +8,7 @@
 #include "SymbolPainter.h"
 #include <algorithm>
 #include <mutex>
+#include <optional>
 #include <set>
 
 namespace CircuitSimulator
@@ -24,11 +25,17 @@ namespace CircuitSimulator
 			constexpr double kColumnPad = 0.2;			// inside a column, left and right
 			constexpr double kTextGap = 6 * kPixel;		// a follower's or page reference's text from its box
 			constexpr double kPartnerGap = 0.3;			// between the partners of a page reference
+			constexpr double kStackGap = kPixel;		// a follower's text under its tag (T-216)
 			constexpr std::size_t kCacheSize = 8;		// as the cross-reference engine: a few open sheets
 
 			double textWidth(const QString& text)
 			{
 				return uprightTextBox(QPointF(), text, TextAnchor::Left, kCrossReferenceTextSize, QFont::Normal).width();
+			}
+
+			double textHeight(const QString& text)
+			{
+				return uprightTextBox(QPointF(), text, TextAnchor::Left, kCrossReferenceTextSize, QFont::Normal).height();
 			}
 
 			CrossReferenceText makeText(CrossReferenceText::Kind kind, Id source, const QPointF& at, TextAnchor anchor, const QString& text,
@@ -187,6 +194,42 @@ namespace CircuitSimulator
 				return QRectF();
 			}
 
+			// Where a follower's `text` ("/1.3") goes when its symbol has the tag on the left (tagLeftOfContact(), T-216):
+			// under the tag where its symbol puts it and aligned with it, or over it when the tag sits above the part (a
+			// turned contact). Nullopt for any other symbol and while the tag is hidden or moved: the text then keeps its
+			// place left of the drawing.
+			std::optional<std::pair<QPointF, TextAnchor>> underTag(const Project& project, const Instance& instance, const QString& designation,
+																	const QString& standard, const QString& text)
+			{
+				const Definition* definition = project.definition(instance.definition);
+				const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+				if (!symbol || !tagLeftOfContact(*definition, *symbol))
+					return std::nullopt;
+				const QRectF tag = defaultTagBox(project, instance, designation, standard);
+				if (tag.isNull())
+					return std::nullopt;
+				const int turns = ((instance.rotation / 90) % 4 + 4) % 4;
+				TextAnchor anchor = TextAnchor::Center;
+				for (const SymbolText& field : symbol->texts)
+					if (field.text.contains(QLatin1String("{tag}")))
+					{
+						anchor = orientAnchor(field.anchor, turns, instance.mirrored);
+						break;
+					}
+				const double below = tag.bottom() + kStackGap + textHeight(text) / 2;
+				switch (anchor)
+				{
+				case TextAnchor::Bottom:
+					return std::make_pair(QPointF(tag.center().x(), tag.top() - kStackGap - textHeight(text) / 2), TextAnchor::Center);
+				case TextAnchor::Left:
+					return std::make_pair(QPointF(tag.left(), below), TextAnchor::Left);
+				case TextAnchor::Right:
+					return std::make_pair(QPointF(tag.right(), below), TextAnchor::Right);
+				default:
+					return std::make_pair(QPointF(tag.center().x(), below), TextAnchor::Center);
+				}
+			}
+
 			std::shared_ptr<const CrossReferenceLayout> compute(const Project& project, const Definition& block, const Sheet& sheet,
 																const CrossReferences& references, const QString& standard)
 			{
@@ -228,6 +271,15 @@ namespace CircuitSimulator
 					}
 					else if (!device->drivers.empty() && followers.insert(instance.id()).second)
 					{
+						const CrossReferenceDriver& driver = device->drivers.front();
+						const QString text = QLatin1Char('/') + driver.place.location;
+						// A contact with its tag on the left (T-216): "/1.3" under the tag.
+						if (const auto at = underTag(project, instance, designation, standard, text))
+						{
+							layout->texts.push_back(makeText(CrossReferenceText::Kind::Driver, instance.id(), at->first + offset, at->second, text,
+															 driver.instance, driver.place));
+							continue;
+						}
 						// A timer's contact draws the delay mark left of its blade (T-190): "/1.3" keeps its gap to it.
 						if (const ContactDelay delay = contactDelay(project, block, instance); delay != ContactDelay::None)
 						{
@@ -237,10 +289,9 @@ namespace CircuitSimulator
 							if (!local.isNull())
 								box = QRectF(Geometry::toSheet(instance, local.topLeft()), Geometry::toSheet(instance, local.bottomRight())).normalized();
 						}
-						const CrossReferenceDriver& driver = device->drivers.front();
 						layout->texts.push_back(makeText(CrossReferenceText::Kind::Driver, instance.id(),
-														 QPointF(box.left() - kDrawingGap, box.center().y()) + offset, TextAnchor::Right,
-														 QLatin1Char('/') + driver.place.location, driver.instance, driver.place));
+														 QPointF(box.left() - kDrawingGap, box.center().y()) + offset, TextAnchor::Right, text,
+														 driver.instance, driver.place));
 					}
 				}
 				for (const Label& label : sheet.labels())

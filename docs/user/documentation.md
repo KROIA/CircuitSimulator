@@ -167,6 +167,10 @@ Select a part that belongs to a device. The **Device** section of the Properties
 
 **Contacts offered** and **Contacts used** show only for a device that has contacts: a contactor or relay coil, a timer, a pushbutton, a switch or a main switch, and the contacts bound to it. A supply, transformer, lamp or motor has no contacts, so these rows are not shown there. The same goes for **Linked**, the list of the contacts bound to a coil or a pushbutton. A port has no terminal designations.
 
+The contacts of a device are numbered by themselves, in the order they were placed. A contactor, relay or timer gives its auxiliary contacts two-digit numbers: the first digit counts the contacts, the second shows the kind (NO `13-14`, `23-24`, NC `21-22`; a timer NO `17-18`, NC `25-26`). A pushbutton, switch or position switch, and the contacts bound to it, are numbered in order, NO and NC alike: `1-2`, `3-4`, and so on. Main contacts are `1-6`. To use another number, type it in the terminal row of the Properties panel.
+
+On the sheet, a contact or switch shows its tag left of the symbol, with the `/1.3` reference to its coil or pushbutton below it, and its terminal numbers right of the symbol. A mirrored contact has them the other way round.
+
 ### Renumbering
 
 **Tools → Devices → Renumber** opens **Renumber Devices**:

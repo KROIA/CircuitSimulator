@@ -1,5 +1,6 @@
 // @file TST_model.h
-// @brief Tests of the model: ids and hard invariants, placeholders, connectivity, terminal designations.
+// @brief Tests of the model: ids and hard invariants, placeholders, connectivity, terminal designations (the
+// sequential numbering of manual devices, T-216).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -85,6 +86,7 @@ public:
 		ADD_TEST(TST_model::pinPositionFollowsRotationAndMirror);
 		ADD_TEST(TST_model::connectivity);
 		ADD_TEST(TST_model::automaticTerminals);
+		ADD_TEST(TST_model::manualTerminals);
 		ADD_TEST(TST_model::terminalOverrides);
 	}
 
@@ -353,7 +355,8 @@ private:
 		TEST_COMPARE(shown(k2Nc, 0), QString("25"));
 		TEST_COMPARE(shown(k2Nc, 1), QString("26"));
 
-		// A pushbutton NC alone on its device shows 11-12, as in the web app.
+		// An NC contact alone on a device without a driver shows 11-12, as in the web app (a pushbutton, a manual
+		// driver, shows 1-2 since T-216: manualTerminals).
 		const Id s1 = block.addDevice("S1");
 		const Id button = place(nc, s1);
 		TEST_COMPARE(shown(button, 0), QString("11"));
@@ -363,6 +366,97 @@ private:
 		const Id unbound = place(no, 0);
 		TEST_COMPARE(shown(unbound, 0), QString());
 		TEST_COMPARE(shown(unbound, 1), QString());
+	}
+
+	TEST_FUNCTION(manualTerminals)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ModelTestHelpers;
+
+		// T-216 (Review 3 item 6): a device operated only by hand numbers its poles in order, NO and NC alike;
+		// a device with a coil keeps the ordinal scheme (13-14, 21-22).
+		Project project;
+		const ParameterDecl normallyOpen{ "normallyOpen", true, Exposure::ReadOnly };
+		const ParameterDecl normallyClosed{ "normallyOpen", false, Exposure::ReadOnly };
+		std::vector<Id> coilPins, contactPins;
+		auto driver = [&](const QUuid& id, const QString& drives) { project.definition(id)->drives = drives; };
+		const QUuid coil = addPart(project, "Coil", { pinAt("A1", 0, -2, "A1"), pinAt("A2", 0, 2, "A2") },
+			{ { "timing", QString("none"), Exposure::Hidden } }, &coilPins);
+		driver(coil, "energized");
+		const QUuid buttonNo = addPart(project, "Contact", { pinAt("1", 0, -2), pinAt("2", 0, 2) }, { normallyOpen }, &contactPins);
+		driver(buttonNo, "switchManual");
+		const QUuid buttonNc = addPart(project, "Contact", { pinAt("1", 0, -2), pinAt("2", 0, 2) }, { normallyClosed });
+		driver(buttonNc, "switchManual");
+		const QUuid no = addPart(project, "Contact", { pinAt("1", 0, -2), pinAt("2", 0, 2) }, { normallyOpen });
+		const QUuid nc = addPart(project, "Contact", { pinAt("1", 0, -2), pinAt("2", 0, 2) }, { normallyClosed });
+
+		Definition block(Definition::Kind::Block);
+		const Id sheet = block.addSheet("Main");
+		auto place = [&](const QUuid& part, Id device)
+		{
+			const Id id = block.addInstance(sheet, instanceOf(part, 0, 0));
+			block.setDevice(id, device);
+			return id;
+		};
+		auto shown = [&](Id instance, std::size_t pinIndex)
+		{
+			return block.terminal(project, { instance, contactPins[pinIndex] });
+		};
+
+		// A pushbutton NO alone: 1-2 (was 13-14).
+		const Id s1 = block.addDevice("S1");
+		const Id s1No = place(buttonNo, s1);
+		TEST_COMPARE(shown(s1No, 0), QString("1"));
+		TEST_COMPARE(shown(s1No, 1), QString("2"));
+
+		// A manual NO and NC on one device: 1-2 then 3-4, in placement order; a follower bound to the device continues.
+		const Id s2 = block.addDevice("S2");
+		const Id s2No = place(buttonNo, s2);
+		const Id s2Nc = place(buttonNc, s2);
+		const Id s2Follower = place(nc, s2);
+		TEST_COMPARE(shown(s2No, 0), QString("1"));
+		TEST_COMPARE(shown(s2No, 1), QString("2"));
+		TEST_COMPARE(shown(s2Nc, 0), QString("3"));
+		TEST_COMPARE(shown(s2Nc, 1), QString("4"));
+		TEST_COMPARE(shown(s2Follower, 0), QString("5"));
+		TEST_COMPARE(shown(s2Follower, 1), QString("6"));
+
+		// A manual designation is skipped by the sequence (set before the NC joins: a number the device shows is refused).
+		const Id s3 = block.addDevice("S3");
+		const Id s3No = place(buttonNo, s3);
+		TEST_ASSERT(block.setTerminalOverride(project, { s3No, contactPins[1] }, "3"));
+		const Id s3Nc = place(buttonNc, s3);
+		TEST_COMPARE(shown(s3No, 0), QString("1"));
+		TEST_COMPARE(shown(s3No, 1), QString("3"));
+		TEST_COMPARE(shown(s3Nc, 0), QString("5"));
+		TEST_COMPARE(shown(s3Nc, 1), QString("6"));
+
+		// A coil drives K1: its contacts keep 13-14 and 21-22.
+		const Id k1 = block.addDevice("K1");
+		place(coil, k1);
+		const Id k1No = place(no, k1);
+		const Id k1Nc = place(nc, k1);
+		TEST_COMPARE(shown(k1No, 0), QString("13"));
+		TEST_COMPARE(shown(k1No, 1), QString("14"));
+		TEST_COMPARE(shown(k1Nc, 0), QString("21"));
+		TEST_COMPARE(shown(k1Nc, 1), QString("22"));
+
+		// A coil and a manual driver on one device: the coil wins, the ordinal scheme stays.
+		const Id k2 = block.addDevice("K2");
+		place(coil, k2);
+		const Id k2Button = place(buttonNo, k2);
+		const Id k2Nc = place(nc, k2);
+		TEST_COMPARE(shown(k2Button, 0), QString("13"));
+		TEST_COMPARE(shown(k2Button, 1), QString("14"));
+		TEST_COMPARE(shown(k2Nc, 0), QString("21"));
+		TEST_COMPARE(shown(k2Nc, 1), QString("22"));
+
+		// Contacts without any driver keep the ordinal scheme (11-12, as in the web app).
+		const Id f1 = block.addDevice("F1");
+		const Id f1Nc = place(nc, f1);
+		TEST_COMPARE(shown(f1Nc, 0), QString("11"));
+		TEST_COMPARE(shown(f1Nc, 1), QString("12"));
 	}
 
 	TEST_FUNCTION(terminalOverrides)

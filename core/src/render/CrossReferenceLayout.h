@@ -67,7 +67,8 @@ namespace CircuitSimulator
 		constexpr double kCrossReferenceTextSize = 9.0 / 20.0;
 
 		// The layout of `sheet` of `block`. Mirrors and "/1.3" texts are placed from drawingBounds() in `standard`, moved
-		// by the instance text `xref` (its offset in the part's frame, T-134).
+		// by the instance text `xref` (its offset in the part's frame, T-134). A contact with its tag on the left
+		// (tagLeftOfContact(), T-216) has its "/1.3" under the tag's default place instead.
 		std::shared_ptr<const CrossReferenceLayout> crossReferenceLayout(const Project& project, const Definition& block, Id sheet,
 																		 const QString& standard);
 	}

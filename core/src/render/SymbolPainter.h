@@ -207,6 +207,11 @@ namespace CircuitSimulator
 		// Unit direction from a pin into the part: along the lead that starts or ends on the pin, else towards the
 		// middle of the bounds along the main axis.
 		QPointF leadDirection(const Symbol& symbol, const QPointF& pin);
+		// A contact or switch (behaviour Contact or Selector) whose symbol puts its tag left of it (a "{tag}" field
+		// anchored right; T-216, Review 3 item 5): its terminal designations go right of the leads, away from the tag,
+		// and its "/1.3" goes under the tag. Every other part, and an older contact symbol with the tag on the right,
+		// keeps them on the left. In the part's frame: a mirrored instance swaps both sides.
+		bool tagLeftOfContact(const Definition& definition, const Symbol& symbol);
 		// The inner end of the lead (a top-level line or polyline starting or ending on `pin`): the line's other end,
 		// the polyline's next point; `pin` itself when there is no lead.
 		QPointF leadEnd(const Symbol& symbol, const QPointF& pin);

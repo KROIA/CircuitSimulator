@@ -1,6 +1,7 @@
 // @file Definition.cpp
 // @brief Ids and hard invariants, connectivity and terminal designations of a definition.
 #include "model/Definition.h"
+#include "model/Binding.h"
 #include "model/Keys.h"
 #include "model/Project.h"
 #include <QRegularExpression>
@@ -489,9 +490,16 @@ namespace CircuitSimulator
 		// Manual designations first: overrides and pin defaults.
 		std::set<QString> taken;
 		bool timer = false;
+		bool driven = false;		// the device has a driver
+		bool manualOnly = true;		// and every driver is operated by hand (T-216)
 		for (const auto& [i, definition] : bound)
 		{
 			timer = timer || isTimer(*definition, *i);
+			if (isDriver(*definition))
+			{
+				driven = true;
+				manualOnly = manualOnly && isManualDriver(*definition);
+			}
 			for (const PinDecl& p : pinsOf(project, *definition))
 			{
 				const auto over = i->terminalOverrides().find(p.id());
@@ -505,7 +513,19 @@ namespace CircuitSimulator
 		}
 
 		// Then the contact pins without one: a pole is a pair of pins in declared order and takes the next free ordinal.
-		int ordinal = 1;
+		// A device operated only by hand (pushbutton, switch, position switch, and the contacts bound to it) numbers
+		// its poles in order instead, NO and NC alike: 1-2, 3-4, 5-6 ... (T-216, Review 3 item 6). A coil keeps the
+		// ordinal scheme.
+		const bool sequential = driven && manualOnly;
+		int ordinal = 1;	// ordinal scheme: the sequence digit of the next pole
+		int next = 1;		// sequential scheme: the first number of the next pole
+		auto skip = [&]()
+		{
+			if (sequential)
+				next += 2;
+			else
+				++ordinal;
+		};
 		for (const auto& entry : bound)
 		{
 			const Instance* i = entry.first;
@@ -521,13 +541,13 @@ namespace CircuitSimulator
 				auto isOpen = [&](std::size_t k) { return k < pins.size() && !result.count({ i->id(), pins[k].id() }); };
 				if (!isOpen(first) && !isOpen(first + 1))
 					continue;
-				auto designation = [&](int k) { return QString::number(ordinal) + QLatin1Char(digits[k]); };
+				auto designation = [&](int k) { return sequential ? QString::number(next + k) : QString::number(ordinal) + QLatin1Char(digits[k]); };
 				while (taken.count(designation(0)) || taken.count(designation(1)))
-					++ordinal;
+					skip();
 				for (int k = 0; k < 2; ++k)
 					if (isOpen(first + std::size_t(k)))
 						result[{ i->id(), pins[first + std::size_t(k)].id() }] = designation(k);
-				++ordinal;
+				skip();
 			}
 		}
 		return result;

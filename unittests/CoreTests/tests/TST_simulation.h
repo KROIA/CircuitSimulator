@@ -237,29 +237,30 @@ private:
 		using namespace CircuitSimulator;
 		using namespace SimulationTestHelpers;
 
-		// The aux contact S1 (terminals 13-14) follows the pushbutton S1 (23-24), which is not wired.
+		// The aux contact S1 (terminals 1-2) follows the pushbutton S1 (3-4), which is not wired. A device operated only by
+		// hand numbers its poles in order (T-216).
 		const Project project = loop(loadOrEmpty(kLibraryPath), { "supply", 2, 10, "G1" }, "no", "S1", {}, 12, { { "pb_no", 20, 10, "S1" } });
 		Simulation simulation(compiled(project));
 		simulation.advance(0.002);
 		TEST_ASSERT(!flag(simulation, project, "S1.actuated"));
 
-		post(simulation, project, "S1.23.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		post(simulation, project, "S1.3.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 		simulation.advance(0.001);
-		TEST_ASSERT(flag(simulation, project, "S1.23.closed"));		// the driver operates at once
+		TEST_ASSERT(flag(simulation, project, "S1.3.closed"));		// the driver operates at once
 		TEST_ASSERT(flag(simulation, project, "S1.actuated"));		// and commits the command at the end of the step
-		TEST_ASSERT(!flag(simulation, project, "S1.13.closed"));	// the follower still sees the old command
+		TEST_ASSERT(!flag(simulation, project, "S1.1.closed"));	// the follower still sees the old command
 		TEST_ASSERT(!flag(simulation, project, "H1.on"));
 		simulation.advance(0.001);
-		TEST_ASSERT(flag(simulation, project, "S1.13.closed"));
+		TEST_ASSERT(flag(simulation, project, "S1.1.closed"));
 		TEST_ASSERT(flag(simulation, project, "H1.on"));
 
-		post(simulation, project, "S1.23.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
+		post(simulation, project, "S1.3.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
 		simulation.advance(0.001);
-		TEST_ASSERT(!flag(simulation, project, "S1.23.closed"));	// the driver releases at once
+		TEST_ASSERT(!flag(simulation, project, "S1.3.closed"));	// the driver releases at once
 		TEST_ASSERT(!flag(simulation, project, "S1.actuated"));
-		TEST_ASSERT(flag(simulation, project, "S1.13.closed"));
+		TEST_ASSERT(flag(simulation, project, "S1.1.closed"));
 		simulation.advance(0.001);
-		TEST_ASSERT(!flag(simulation, project, "S1.13.closed"));
+		TEST_ASSERT(!flag(simulation, project, "S1.1.closed"));
 		TEST_ASSERT(!flag(simulation, project, "H1.on"));
 	}
 
@@ -304,13 +305,13 @@ private:
 		for (std::size_t k = 0; k < chunks.size(); ++k)
 		{
 			if (k == 1)
-				post(recorded, project, "S1.23.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+				post(recorded, project, "S1.3.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 			if (k == 2)
 			{
-				post(recorded, project, "S1.23.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
-				post(recorded, project, "S1.23.closed", Keys::kSwitchManual, Stimulus::Kind::ToggleInput, false, 0.021);
-				post(recorded, project, "S1.23.closed", Keys::kSwitchManual, Stimulus::Kind::ToggleInput, false, 0.0255);
-				post(recorded, project, "S1.23.closed", Keys::kSwitchManual, Stimulus::Kind::ToggleInput, false, 0.0255);	// same time: in posting order
+				post(recorded, project, "S1.3.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
+				post(recorded, project, "S1.3.closed", Keys::kSwitchManual, Stimulus::Kind::ToggleInput, false, 0.021);
+				post(recorded, project, "S1.3.closed", Keys::kSwitchManual, Stimulus::Kind::ToggleInput, false, 0.0255);
+				post(recorded, project, "S1.3.closed", Keys::kSwitchManual, Stimulus::Kind::ToggleInput, false, 0.0255);	// same time: in posting order
 			}
 			recorded.advance(chunks[k]);
 			frames.push_back(dump(*recorded.frame()));

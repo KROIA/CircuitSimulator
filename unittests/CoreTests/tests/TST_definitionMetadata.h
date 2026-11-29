@@ -298,8 +298,21 @@ private:
 					newer << id.toString(QUuid::WithoutBraces);
 			}
 			// None since the re-sync of T-187 (it brought the latch's supply, motor DC, coil, pushbuttons and timer and the
-			// star-delta's supply, mains, motor3yd, coil, pushbuttons, main contacts and timer to the library's revisions).
-			TEST_COMPARE(newer.size(), qsizetype(0));
+			// star-delta's supply, mains, motor3yd, coil, pushbuttons, main contacts and timer to the library's revisions),
+			// except the contacts and switches T-216 revised (tag left, terminals right; their newest change note says
+			// so). The examples are re-synced and re-laid out with them in T-224, which removes this exception.
+			const auto revisedByT216 = [&library](const QString& id) {
+				const Definition* part = library.definition(QUuid::fromString(id));
+				if (!part)
+					return false;
+				for (const ChangeNote& note : part->changeNotes)
+					if (note.revision == part->revision && note.text.count("en") && note.text.at("en").startsWith(QLatin1String("Device tag left of the symbol")))
+						return true;
+				return false;
+			};
+			QStringList unexpected = newer;
+			unexpected.removeIf(revisedByT216);
+			TEST_ASSERT_M(unexpected.isEmpty(), path.toStdString() + " newer in the library: " + unexpected.join(' ').toStdString());
 			TEST_ASSERT(parts > 0);
 
 			CommandContext context;

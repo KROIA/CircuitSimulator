@@ -369,7 +369,9 @@ private:
 		const std::vector<std::pair<std::size_t, const char*>> expected = {
 			{ 0, "A1-A2" }, { 1, "13-14" }, { 2, "21-22" }, { 3, "1-2-3-4-5-6" }, { 4, "33-34" },	// K1: coil, NO, NC, main, NO
 			{ 5, "A1-A2" }, { 6, "17-18" }, { 7, "25-26" },											// timer T1: NO, NC
-			{ 8, "13-14" }, { 9, "11-12" },															// pushbuttons NO, NC
+			// Deliberate exception to web-app parity (T-216, Review 3 item 6): the web app numbers the pushbuttons
+			// 13-14 / 11-12; a device operated only by hand now numbers its poles in order, so each shows 1-2.
+			{ 8, "1-2" }, { 9, "1-2" },																// pushbuttons NO, NC
 			{ 10, "-" },																			// unbound: none
 		};
 		for (const auto& [index, terminals] : expected)

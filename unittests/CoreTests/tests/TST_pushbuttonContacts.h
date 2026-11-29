@@ -1,6 +1,6 @@
 // @file TST_pushbuttonContacts.h
 // @brief Pushbutton and switch contacts (T-162, D-058): the contact variants of the library (variantOf, 1 to 4 poles,
-// terminals 13-14/23-24 and 11-12/21-22); edit.setContacts swaps a pushbutton to its 2-contact variant (embedded from
+// terminals 1-2/3-4 in order for NO and NC alike, T-216); edit.setContacts swaps a pushbutton to its 2-contact variant (embedded from
 // the library, undoable) and both poles switch together; a wired pole that would go and a count without a variant are
 // refused; separate NO and NC contacts linked to a pushbutton follow it and edit.unlinkContacts unlinks them in one
 // undo step; variantOf survives save and load; an old file (revision 2 with a read-only normallyOpen and article
@@ -109,7 +109,8 @@ private:
 			if (!part)
 				continue;
 			TEST_ASSERT(part->variantOf.isNull());
-			TEST_COMPARE(part->revision, QByteArray(base).startsWith("pb_") ? 4 : 3);	// pushbutton operator to SN EN 60617 (T-189)
+			// Pushbutton operator to SN EN 60617 (T-189), then the tag left of the symbol (T-216).
+			TEST_COMPARE(part->revision, QByteArray(base).startsWith("pb_") ? 5 : 4);
 			for (const ParameterDecl& parameter : part->parameters)
 				TEST_ASSERT_M(parameter.key != Keys::kNormallyOpen || parameter.exposure == Exposure::Hidden, base);
 			const std::vector<ContactVariant> variants = contactVariants(empty, libraries, *part);
@@ -129,10 +130,10 @@ private:
 		}
 		const Definition* mainSwitch = library.definition(stableId("sw3"));
 		TEST_ASSERT(mainSwitch && contactVariants(empty, libraries, *mainSwitch).empty());
-		TEST_COMPARE(mainSwitch ? mainSwitch->revision : 0, 4);	// disconnector mark to SN EN 60617 (T-189)
+		TEST_COMPARE(mainSwitch ? mainSwitch->revision : 0, 5);	// disconnector mark (T-189), tag left of the symbol (T-216)
 	}
 
-	// edit.setContacts gives S1 two contacts (13-14, 23-24) from the library; pressing S1 lights both lamps, releasing
+	// edit.setContacts gives S1 two contacts (1-2, 3-4) from the library; pressing S1 lights both lamps, releasing
 	// it puts both out; undo returns to one contact.
 	TEST_FUNCTION(twoContactsSwitchTogether)
 	{
@@ -144,12 +145,12 @@ private:
 		QTemporaryDir dir;
 		ProjectSession session;
 		TEST_ASSERT(BlockFromSelectionTestHelpers::openProject(session, twoLamps(loadOrEmpty(kLibraryPath), "pb_no"), dir, QStringLiteral("two.csim")));
-		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "13", "14" }));
+		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "1", "2" }));
 		const CommandResult set = session.run(QStringLiteral("edit.setContacts"), { { "instance", "S1" }, { "contacts", 2 } });
 		TEST_ASSERT_M(set.ok, set.diagnostics.empty() ? std::string() : set.diagnostics.front().code.toStdString());
 		const Definition* part = partOf(session, "S1");
 		TEST_ASSERT(part && part->variantOf == stableId("pb_no") && part->pins().size() == 4);
-		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "13", "14", "23", "24" }));
+		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "1", "2", "3", "4" }));
 
 		const CommandResult start = session.run(QStringLiteral("sim.start"));
 		TEST_ASSERT_M(start.ok, start.diagnostics.empty() ? std::string() : diagnosticLine(start.diagnostics.front()).toStdString());
@@ -166,7 +167,7 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
 		part = partOf(session, "S1");
 		TEST_ASSERT(part && part->id() == stableId("pb_no"));
-		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "13", "14" }));
+		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "1", "2" }));
 	}
 
 	// A pole with wires is not removed; a count without a variant and a part without variants are refused; an unwired
@@ -181,10 +182,10 @@ private:
 		QTemporaryDir dir;
 		ProjectSession session;
 		TEST_ASSERT(BlockFromSelectionTestHelpers::openProject(session, twoLamps(loadOrEmpty(kLibraryPath), "pb_nc_2"), dir, QStringLiteral("wired.csim")));
-		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "11", "12", "21", "22" }));
+		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "1", "2", "3", "4" }));
 		const CommandResult wired = session.run(QStringLiteral("edit.setContacts"), { { "instance", "S1" }, { "contacts", 1 } });
 		TEST_COMPARE(firstCode(wired), QString("edit.contactWired"));
-		TEST_ASSERT(!wired.diagnostics.empty() && wired.diagnostics.front().arguments == (QStringList{ "S1", "21" }));
+		TEST_ASSERT(!wired.diagnostics.empty() && wired.diagnostics.front().arguments == (QStringList{ "S1", "3" }));
 		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.setContacts"), { { "instance", "S1" }, { "contacts", 5 } })), QString("edit.noContactVariant"));
 		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.setContacts"), { { "instance", "H1" }, { "contacts", 2 } })), QString("edit.noContactVariant"));
 		TEST_COMPARE(firstCode(session.run(QStringLiteral("edit.setContacts"), { { "instance", "S1" }, { "contacts", 1.5 } })), QString("command.badArgument"));
@@ -192,7 +193,7 @@ private:
 
 		// Up to 4 and back to 3: the fourth pole has no wires.
 		TEST_ASSERT(session.run(QStringLiteral("edit.setContacts"), { { "instance", "S1" }, { "contacts", 4 } }).ok);
-		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "11", "12", "21", "22", "31", "32", "41", "42" }));
+		TEST_COMPARE(terminalsOf(session, "S1"), (QStringList{ "1", "2", "3", "4", "5", "6", "7", "8" }));
 		TEST_ASSERT(session.run(QStringLiteral("edit.setContacts"), { { "instance", "S1" }, { "contacts", 3 } }).ok);
 		TEST_ASSERT(partOf(session, "S1") && partOf(session, "S1")->id() == stableId("pb_nc_3"));
 	}
@@ -268,7 +269,7 @@ private:
 
 	// A project saved before T-162: S1 is pb_no at revision 2 with a read-only normallyOpen, its device states 1 NO
 	// contact although S1 and two linked aux NO contacts make 3. It loads and saves unchanged, the check finds no
-	// tooManyContacts, and the library offers revision 4 (3 hid it, 4 is the T-189 symbol), after which normallyOpen is hidden and the article stays.
+	// tooManyContacts, and the library offers revision 5 (3 hid it, 4 is the T-189 symbol, 5 the tag on the left, T-216), after which normallyOpen is hidden and the article stays.
 	TEST_FUNCTION(oldFileLoads)
 	{
 		TEST_START;
@@ -311,11 +312,11 @@ private:
 		const QVariantList outdated = session.run(QStringLiteral("query.outdatedDefinitions")).data.toList();
 		bool offered = false;
 		for (const QVariant& entry : outdated)
-			offered = offered || (entry.toMap().value(QStringLiteral("offered")).toInt() == 4 && entry.toMap().value(QStringLiteral("revision")).toInt() == 2);
+			offered = offered || (entry.toMap().value(QStringLiteral("offered")).toInt() == 5 && entry.toMap().value(QStringLiteral("revision")).toInt() == 2);
 		TEST_ASSERT(offered);
 		TEST_ASSERT(session.run(QStringLiteral("library.update")).ok);
 		const Definition* updated = session.context().project.definition(stableId("pb_no"));
-		TEST_ASSERT(updated && (updated->origin.revision > 0 ? updated->origin.revision : updated->revision) == 4);
+		TEST_ASSERT(updated && (updated->origin.revision > 0 ? updated->origin.revision : updated->revision) == 5);
 		if (updated)
 			for (const ParameterDecl& parameter : updated->parameters)
 				TEST_ASSERT(parameter.key != Keys::kNormallyOpen || parameter.exposure == Exposure::Hidden);

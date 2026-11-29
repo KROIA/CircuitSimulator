@@ -268,7 +268,7 @@ private:
 		simulation.advance(0.02);
 		TEST_COMPARE_F(output(simulation, project), 24.0, 1e-9);
 
-		hold(simulation, project, "S1.13", true);
+		hold(simulation, project, "S1.1", true);
 		simulation.advance(1.0);
 		TEST_ASSERT(flag(simulation, project, "F1.closed"));
 		TEST_ASSERT(!flag(simulation, project, "F1.tripped"));
@@ -277,12 +277,12 @@ private:
 		TEST_ASSERT_M(inputCurrent(simulation, project) < 0.05, std::to_string(inputCurrent(simulation, project)));
 		TEST_ASSERT(number(simulation, project, "F1.thermal") < 0.01);
 
-		hold(simulation, project, "S1.13", false);
+		hold(simulation, project, "S1.1", false);
 		simulation.advance(0.01);
 		TEST_COMPARE_F(output(simulation, project), 24.0, 1e-9);
 		TEST_ASSERT(!active(*simulation.frame(), "runtime.supplyOverload"));
 
-		hold(simulation, project, "S2.13", true);
+		hold(simulation, project, "S2.1", true);
 		simulation.advance(Simulation::defaultStep);
 		TEST_ASSERT(flag(simulation, project, "F1.tripped"));	// in the step of the fault
 		simulation.advance(0.05);
@@ -314,7 +314,7 @@ private:
 		double peak = 0;
 		double peakMcb = 0;
 		double peakSignal = 0;
-		hold(simulation, project, "S1.13", true);
+		hold(simulation, project, "S1.1", true);
 		const auto steps = int(std::lround(1.0 / Simulation::defaultStep));
 		for (int k = 0; k < steps; ++k)
 		{
@@ -332,7 +332,7 @@ private:
 		TEST_ASSERT(active(*simulation.frame(), "runtime.supplyOverload"));
 		TEST_COMPARE(count(*simulation.frame(), LogEntry::Kind::Event, "runtime.protectionTripped"), 0);
 
-		hold(simulation, project, "S1.13", false);
+		hold(simulation, project, "S1.1", false);
 		simulation.advance(0.01);
 		TEST_COMPARE_F(IdealWireTestHelpers::across(simulation, project, "R1.1", "R1.2"), 24.0, 1e-9);
 		TEST_ASSERT(!active(*simulation.frame(), "runtime.supplyOverload"));
@@ -360,7 +360,7 @@ private:
 		TEST_ASSERT(active(*simulation.frame(), "runtime.supplyOverload", &arguments));
 		TEST_COMPARE(arguments, QStringList({ "8.00", "5" }));
 
-		hold(simulation, project, "S1.13", true);
+		hold(simulation, project, "S1.1", true);
 		simulation.advance(0.01);
 		TEST_ASSERT(active(*simulation.frame(), "runtime.supplyOverload", &arguments));
 		TEST_COMPARE(arguments, QStringList({ "240.00", "5" }));

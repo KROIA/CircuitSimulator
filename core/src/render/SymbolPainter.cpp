@@ -1077,6 +1077,15 @@ namespace CircuitSimulator
 				return QPointF(d.x() > 0 ? 1 : -1, 0);
 			return QPointF(0, d.y() < 0 ? -1 : 1);
 		}
+
+		bool tagLeftOfContact(const Definition& definition, const Symbol& symbol)
+		{
+			if (definition.behaviour != Keys::kContact && definition.behaviour != Keys::kSelector)
+				return false;
+			return std::any_of(symbol.texts.begin(), symbol.texts.end(), [](const SymbolText& field) {
+				return field.anchor == TextAnchor::Right && field.text.contains(QLatin1String("{tag}"));
+			});
+		}
 		namespace
 		{
 			constexpr double kNameInset = 0.25;	// a port name from the body edge

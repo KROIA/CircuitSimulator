@@ -2,7 +2,8 @@
 // @brief Tests of the movable texts of placed parts (T-134, T-133, D-055): the offset in Instance::texts is in the
 // part's own frame and survives save and load, undo, move, rotate, mirror, copy and paste and duplicate; an old file
 // loads with the default places; every library part's tag sits close to its drawing without covering it or a pin, in
-// all eight orientations; a selected coil links its contact mirror and its moved texts.
+// all eight orientations; a contact has its tag left and its terminal designations right, mirrored the other way
+// round (T-216); a selected coil links its contact mirror and its moved texts.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -64,6 +65,7 @@ public:
 		ADD_TEST(TST_labelOffsets::undoAndTransforms);
 		ADD_TEST(TST_labelOffsets::copyPasteDuplicate);
 		ADD_TEST(TST_labelOffsets::libraryTagsClear);
+		ADD_TEST(TST_labelOffsets::contactLabelSides);
 		ADD_TEST(TST_labelOffsets::links);
 	}
 
@@ -314,6 +316,121 @@ private:
 		}
 		TEST_ASSERT_M(problems.isEmpty(), problems.join(QStringLiteral("; ")).toStdString());
 		TEST_ASSERT(checked >= 8 * 10);
+	}
+
+	// T-216 (Review 3 item 5): a contact or switch has its tag, and a follower's "/1.3" under it, left of the symbol and
+	// its terminal designations right of it. The sides are in the part's frame: a mirrored one has them the other way
+	// round. A moved tag keeps its offset; a follower whose tag was moved has its "/1.3" beside the drawing again.
+	TEST_FUNCTION(contactLabelSides)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LabelOffsetsTestHelpers;
+		using namespace SheetContentTestHelpers;
+
+		const Project library = LibraryTestHelpers::loadOrEmpty(LibraryTestHelpers::kLibraryPath);
+		TEST_ASSERT(!library.definitions().empty());
+		ProjectSession session;
+		TEST_ASSERT(session.run(QStringLiteral("file.new")).ok);
+		session.setLibraries({ library });
+		const QString pushbutton = QStringLiteral("bcdeff93-a58a-5773-b4ca-d4e99aea198d");	// Pushbutton NO
+		const QString auxContact = QStringLiteral("0851a98f-c79d-5ff2-881b-035d11a1f750");	// Aux contact NO
+		const auto place = [&](const QString& definition, int x, bool mirrored) {
+			return runForId(session, QStringLiteral("edit.place"),
+							{ { "definition", definition }, { "x", x }, { "y", 20 }, { "rotation", 0 }, { "mirrored", mirrored } });
+		};
+		const Id button = place(pushbutton, 20, false);
+		const Id mirroredButton = place(pushbutton, 40, true);
+		const Id follower = place(auxContact, 60, false);
+		TEST_ASSERT(button != 0 && mirroredButton != 0 && follower != 0);
+		if (button == 0 || mirroredButton == 0 || follower == 0)
+			return;
+		const Id device = currentBlock(session).instance(button)->device();
+		TEST_ASSERT(device != 0);
+		TEST_ASSERT(session.run(QStringLiteral("edit.bindDevice"), { { "instance", qulonglong(follower) }, { "device", qulonglong(device) } }).ok);
+		const auto originOf = [&](Id instance) { return QPointF(currentBlock(session).instance(instance)->position); };
+
+		// The ink of the terminal designations left and right of the leads (the part's x): the texts drawn minus the
+		// same without texts, with the tag and the "/1.3" hidden.
+		const auto terminalInk = [&](Id instance) {
+			for (const char* key : { "tag", "xref" })
+				session.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(instance) }, { "key", key }, { "hidden", true } });
+			const QPointF origin = originOf(instance);
+			const QRectF area(origin.x() - 4, origin.y() - 4, 8, 8);
+			const double scale = 20;
+			QImage image(int(area.width() * scale), int(area.height() * scale), QImage::Format_ARGB32_Premultiplied);
+			const auto paint = [&](bool texts) {
+				image.fill(Qt::white);
+				QPainter painter(&image);
+				painter.scale(scale, scale);
+				painter.translate(-area.topLeft());
+				SheetRenderer renderer(session.context().project, currentBlock(session), session.context().sheet, Theme::get(Theme::Kind::Print));
+				renderer.setGridVisible(false);
+				renderer.setTextsVisible(texts);
+				renderer.paint(painter, area);
+				painter.end();
+				return image.copy();
+			};
+			const QImage with = paint(true);
+			const QImage without = paint(false);
+			std::pair<int, int> ink{ 0, 0 };
+			const double lead = (origin.x() - area.left()) * scale;
+			for (int y = 0; y < with.height(); ++y)
+				for (int x = 0; x < with.width(); ++x)
+					if (with.pixel(x, y) != without.pixel(x, y))
+						++(x + 0.5 < lead ? ink.first : ink.second);
+			for (const char* key : { "tag", "xref" })
+				session.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(instance) }, { "key", key }, { "hidden", false } });
+			return ink;
+		};
+
+		// Unmirrored: tag left, terminals right.
+		const std::optional<InstanceLabel> buttonTag = labelOf(session, button, QStringLiteral("tag"));
+		TEST_ASSERT(buttonTag && buttonTag->box.right() < originOf(button).x());
+		const std::pair<int, int> buttonInk = terminalInk(button);
+		TEST_ASSERT_M(buttonInk.second > 20 && buttonInk.first * 10 < buttonInk.second,
+					  QStringLiteral("left %1 right %2").arg(buttonInk.first).arg(buttonInk.second).toStdString());
+
+		// Mirrored: tag right, terminals left.
+		const std::optional<InstanceLabel> mirroredTag = labelOf(session, mirroredButton, QStringLiteral("tag"));
+		TEST_ASSERT(mirroredTag && mirroredTag->box.left() > originOf(mirroredButton).x());
+		const std::pair<int, int> mirroredInk = terminalInk(mirroredButton);
+		TEST_ASSERT_M(mirroredInk.first > 20 && mirroredInk.second * 10 < mirroredInk.first,
+					  QStringLiteral("left %1 right %2").arg(mirroredInk.first).arg(mirroredInk.second).toStdString());
+
+		// The follower: tag left, its "/1.3" right-aligned under the tag, terminals right.
+		const std::optional<InstanceLabel> followerTag = labelOf(session, follower, QStringLiteral("tag"));
+		const std::optional<InstanceLabel> reference = labelOf(session, follower, QStringLiteral("xref"));
+		TEST_ASSERT(followerTag && reference && reference->kind == InstanceLabel::Kind::CrossReference);
+		if (!followerTag || !reference)
+			return;
+		TEST_ASSERT(followerTag->box.right() < originOf(follower).x());
+		TEST_ASSERT(reference->box.top() >= followerTag->box.bottom() - 1e-9);
+		TEST_COMPARE_F(reference->box.right(), followerTag->box.right(), 1e-6);
+		const std::pair<int, int> followerInk = terminalInk(follower);
+		TEST_ASSERT_M(followerInk.second > 20 && followerInk.first * 10 < followerInk.second,
+					  QStringLiteral("left %1 right %2").arg(followerInk.first).arg(followerInk.second).toStdString());
+
+		// A moved tag keeps its offset (part frame): drawn at the default place plus the offset, turned to the sheet.
+		for (const Id instance : { button, mirroredButton })
+		{
+			const std::optional<InstanceLabel> before = labelOf(session, instance, QStringLiteral("tag"));
+			TEST_ASSERT(session.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(instance) }, { "key", "tag" }, { "x", -0.5 }, { "y", -1 } }).ok);
+			TEST_ASSERT(offsetOf(session, instance, QStringLiteral("tag")) == QPointF(-0.5, -1));
+			const std::optional<InstanceLabel> after = labelOf(session, instance, QStringLiteral("tag"));
+			TEST_ASSERT(before && after);
+			if (before && after)
+				TEST_ASSERT(samePoint(after->box.topLeft() - before->box.topLeft(),
+									  labelOffsetToSheet(*currentBlock(session).instance(instance), QPointF(-0.5, -1))));
+		}
+
+		// The follower's tag moved: its "/1.3" goes back beside the drawing, at the drawing's height.
+		TEST_ASSERT(session.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(follower) }, { "key", "tag" }, { "y", -3 } }).ok);
+		const std::optional<InstanceLabel> beside = labelOf(session, follower, QStringLiteral("xref"));
+		const QRectF drawing = drawingBounds(session.context().project, *currentBlock(session).instance(follower));
+		TEST_ASSERT(beside && beside->box.right() <= drawing.left() + 0.01);
+		if (beside)
+			TEST_COMPARE_F(beside->box.center().y(), drawing.center().y(), 0.01);
 	}
 
 	// A selected coil links its contact mirror always and its tag once moved; a contact links its "/1.3" text; more

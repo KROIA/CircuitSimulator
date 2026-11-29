@@ -177,7 +177,7 @@ namespace CircuitSimulator
 			load.pins = { pin(QStringLiteral("X1"), 0, -2), pin(QStringLiteral("X2"), 0, 2) };
 			infos.push_back(load);
 
-			// Selector switch 0-I-II (T-164): two NO poles, pole k closed in position k; switchManual steps on.
+			// Selector switch 0-I-II (T-164): two NO poles 1-2 and 3-4 (T-216), pole k closed in position k; switchManual steps on.
 			BehaviourInfo selector{ Keys::kSelector, texts(u"Selector switch", u"Wahlschalter"), {}, {}, {}, QStringLiteral("S"), QString(), true };
 			ActionSource click;
 			click.kind = ActionSource::Kind::Mouse;
@@ -186,7 +186,7 @@ namespace CircuitSimulator
 								 action(Keys::kSelect0, {}, false, Exposure::Editable, texts(u"Position 0", u"Stellung 0")),
 								 action(Keys::kSelect1, {}, false, Exposure::Editable, texts(u"Position I", u"Stellung I")),
 								 action(Keys::kSelect2, {}, false, Exposure::Editable, texts(u"Position II", u"Stellung II")) };
-			selector.pins = { pin(QStringLiteral("13"), 0, -2), pin(QStringLiteral("14"), 0, 2), pin(QStringLiteral("23"), 2, -2), pin(QStringLiteral("24"), 2, 2) };
+			selector.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2), pin(QStringLiteral("3"), 2, -2), pin(QStringLiteral("4"), 2, 2) };
 			infos.push_back(selector);
 
 			// Terminal, socket outlet (T-164): connection points only. A one-pin part is a terminal of a strip (its device).

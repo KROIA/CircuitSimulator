@@ -566,7 +566,7 @@ private:
 		TEST_ASSERT(!tool->selectedVertex().has_value());
 
 		// A wire end on a pin lies in the part's box: a press there takes the part, not the vertex.
-		const std::optional<QPointF> pinEnd = view.viewportPosition(QStringLiteral("S1"), QStringLiteral("11"));
+		const std::optional<QPointF> pinEnd = view.viewportPosition(QStringLiteral("S1"), QStringLiteral("1"));	// pushbutton NC: 1-2 (T-216)
 		TEST_ASSERT(pinEnd.has_value());
 		if (pinEnd)
 		{

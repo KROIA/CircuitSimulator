@@ -262,10 +262,10 @@ private:
 		const DeviceCrossReference* t1 = deviceTagged("T1");
 		TEST_ASSERT(t1);
 		TEST_COMPARE(t1->mirror(), QStringList({ "2.4 27-28", "2.4 15-16" }));
-		// Pushbuttons drive their own device: a driver, no contact rows.
+		// Pushbuttons drive their own device: a driver, no contact rows. Operated by hand only: numbered in order (T-216).
 		const DeviceCrossReference* s1 = deviceTagged("S1");
 		TEST_ASSERT(s1 && s1->drivers.size() == 1 && s1->contacts.empty());
-		TEST_COMPARE(s1->drivers.front().terminals, QString("13-14"));
+		TEST_COMPARE(s1->drivers.front().terminals, QString("1-2"));
 		// Lamps, motors and supplies have none.
 		TEST_ASSERT(!deviceTagged("M1") && !deviceTagged("G1") && !deviceTagged("X1"));
 		// The page reference "+24V": (28, 20) on Power is 1.2, (34, 20) on Control is 2.3; the net label "0V" is none.

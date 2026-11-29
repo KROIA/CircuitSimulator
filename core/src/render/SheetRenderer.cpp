@@ -1385,7 +1385,8 @@ namespace CircuitSimulator
 								QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label });
 
 			// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
-			// aligned away from the lead.
+			// aligned away from the lead. A contact or switch with its tag on the left has them on the right (T-216).
+			const double asideX = tagLeftOfContact(*part.definition, *part.symbol) ? 1.0 : -1.0;
 			const std::vector<PinDecl> pins = pinsOf(m_project, *part.definition);
 			for (std::size_t k = 0; k < pins.size(); ++k)
 			{
@@ -1410,7 +1411,7 @@ namespace CircuitSimulator
 					continue;
 				const QPointF at(pin.position);
 				const QPointF along = leadDirection(*part.symbol, at);
-				const QPointF aside(-std::abs(along.y()), -std::abs(along.x()));
+				const QPointF aside(asideX * std::abs(along.y()), -std::abs(along.x()));
 				const double side = (Geometry::toSheet(instance, aside) - QPointF(instance.position)).x();
 				const TextAnchor anchor = side < -0.3 ? TextAnchor::Right : side > 0.3 ? TextAnchor::Left : TextAnchor::Center;
 				out.push_back({ textKey(instance.id(), kTerminalText + k), Geometry::toSheet(instance, at + along * kTerminalAlong + aside * kTerminalAside),

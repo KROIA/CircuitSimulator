@@ -1277,6 +1277,13 @@
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -1321,7 +1328,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1370,8 +1377,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "0.5,0",
+                            "anchor": "right",
+                            "at": "-1.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -2312,6 +2319,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Rastender Schalter mit Öffner; jeder Klick schaltet um. 2 Kontakte, die gemeinsam schalten.",
                 "en": "Latching switch with a normally closed contact; each click toggles it. 2 contacts that switch together."
@@ -2368,6 +2384,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2502,8 +2519,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "3.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -4276,6 +4293,13 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -4320,7 +4344,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4413,8 +4437,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "1.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -6722,6 +6746,13 @@
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -6766,7 +6797,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -6861,8 +6892,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "1.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -7524,6 +7555,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Rastender Schalter mit Schliesser; jeder Klick schaltet um. 2 Kontakte, die gemeinsam schalten.",
                 "en": "Latching switch with a normally open contact; each click toggles it. 2 contacts that switch together."
@@ -7580,6 +7620,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -7700,8 +7741,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "2.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -7946,6 +7987,13 @@
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -8004,7 +8052,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -8127,8 +8175,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "2.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -8726,6 +8774,13 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -8812,7 +8867,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -9005,8 +9060,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "6.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -11327,6 +11382,13 @@
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -11413,7 +11475,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -11634,8 +11696,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "7.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -12385,6 +12447,13 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -12443,7 +12512,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -12578,8 +12647,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "3.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -12830,6 +12899,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Rastender Schalter mit Schliesser; jeder Klick schaltet um. 3 Kontakte, die gemeinsam schalten.",
                 "en": "Latching switch with a normally open contact; each click toggles it. 3 contacts that switch together."
@@ -12900,6 +12978,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -13056,8 +13135,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "4.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -13879,6 +13958,13 @@
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -13923,7 +14009,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -14010,8 +14096,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "0.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -14588,6 +14674,13 @@
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -14660,7 +14753,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -14819,8 +14912,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "4.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -17472,6 +17565,13 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -17516,7 +17616,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -17609,8 +17709,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "1.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -19843,6 +19943,13 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -19901,7 +20008,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -20022,8 +20129,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "2.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -20074,6 +20181,13 @@
                     "text": {
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
                 }
             ],
@@ -20161,7 +20275,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -20356,8 +20470,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "6.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -29140,6 +29254,13 @@
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -29212,7 +29333,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -29391,8 +29512,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "5.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -29443,6 +29564,13 @@
                     "text": {
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
                 }
             ],
@@ -29530,7 +29658,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -29749,8 +29877,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "7.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -29795,6 +29923,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Rastender Schalter mit Öffner; jeder Klick schaltet um. 3 Kontakte, die gemeinsam schalten.",
                 "en": "Latching switch with a normally closed contact; each click toggles it. 3 contacts that switch together."
@@ -29865,6 +30002,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -30041,8 +30179,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "5.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -31349,6 +31487,13 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -31421,7 +31566,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -31578,8 +31723,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "4.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -31624,6 +31769,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Rastender Schalter mit Öffner; jeder Klick schaltet um. 4 Kontakte, die gemeinsam schalten.",
                 "en": "Latching switch with a normally closed contact; each click toggles it. 4 contacts that switch together."
@@ -31708,6 +31862,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -31926,8 +32081,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "7.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -31984,6 +32139,13 @@
                     "text": {
                         "de": "Schützzeichen (Halbkreis) an jedem Festkontakt (SN EN 60617).",
                         "en": "Contactor mark (semicircle) on each fixed contact (SN EN 60617)."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
                 }
             ],
@@ -32057,7 +32219,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -32231,8 +32393,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "2.5,0",
+                            "anchor": "right",
+                            "at": "-3.1,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -33577,6 +33739,13 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -33589,6 +33758,201 @@
             "name": {
                 "de": "Taster Schliesser",
                 "en": "Pushbutton NO"
+            },
+            "nextId": 3,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": true,
+                    "exposure": "hidden",
+                    "key": "normallyOpen",
+                    "label": {
+                        "de": "Schliesser",
+                        "en": "Normally open"
+                    },
+                    "unit": ""
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": -2
+                },
+                {
+                    "designation": "",
+                    "id": 2,
+                    "name": "2",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "revision": 5,
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 4.4,
+                        "width": 2.9,
+                        "x": -1.7,
+                        "y": -2.2
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,-2 0,-0.6",
+                            "type": "line"
+                        },
+                        {
+                            "points": "0,2 0,0.6",
+                            "type": "line"
+                        },
+                        {
+                            "pivot": "0,0.6",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": 28.6,
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "rotation"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "points": "0,0.6 -0.6,-0.5",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "pivot": "-1.2,0",
+                            "rules": [
+                                {
+                                    "kind": "state",
+                                    "states": [
+                                        {
+                                            "transition": {
+                                                "duration": 0.04,
+                                                "leave": 0.08
+                                            },
+                                            "value": "1.25,1",
+                                            "when": {
+                                                "signal": "closed"
+                                            }
+                                        }
+                                    ],
+                                    "target": "scale"
+                                }
+                            ],
+                            "shapes": [
+                                {
+                                    "dash": [
+                                        0.15,
+                                        0.15
+                                    ],
+                                    "points": "-1.2,0 -0.3,0",
+                                    "type": "line"
+                                }
+                            ],
+                            "type": "group"
+                        },
+                        {
+                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "right",
+                            "at": "-1.7,0",
+                            "key": "tag",
+                            "text": "{tag}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": "S"
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "readOnly",
+                    "key": "switch",
+                    "label": {
+                        "de": "Schalten (vom Betriebsmittel)",
+                        "en": "Switch (from the device)"
+                    },
+                    "required": false
+                },
+                {
+                    "default": [
+                        {
+                            "kind": "mouse",
+                            "mode": "toggle"
+                        }
+                    ],
+                    "exposure": "editable",
+                    "key": "switchManual",
+                    "label": {
+                        "de": "Von Hand betätigen",
+                        "en": "Operate by hand"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Contact",
+            "category": "manualControls",
+            "categoryName": {
+                "de": "Schalter und Taster",
+                "en": "Switches and pushbuttons"
+            },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
+                        "en": "Device tag closer to the symbol."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
+                        "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                }
+            ],
+            "description": {
+                "de": "Rastender Schalter mit Schliesser; jeder Klick schaltet um.",
+                "en": "Latching switch with a normally open contact; each click toggles it."
+            },
+            "drives": "switchManual",
+            "id": "bdd1aa7c-137c-518e-b17d-21b73daf42ed",
+            "kind": "part",
+            "name": {
+                "de": "Schalter Schliesser",
+                "en": "Switch NO"
             },
             "nextId": 3,
             "parameters": [
@@ -33700,202 +34064,14 @@
                             "type": "group"
                         },
                         {
-                            "points": "-0.95,-0.35 -1.2,-0.35 -1.2,0.35 -0.95,0.35",
-                            "type": "polyline"
-                        }
-                    ],
-                    "texts": [
-                        {
-                            "anchor": "left",
-                            "at": "0.5,0",
-                            "key": "tag",
-                            "text": "{tag}"
-                        }
-                    ]
-                }
-            },
-            "tagLetter": "S"
-        },
-        {
-            "actions": [
-                {
-                    "default": [
-                    ],
-                    "exposure": "readOnly",
-                    "key": "switch",
-                    "label": {
-                        "de": "Schalten (vom Betriebsmittel)",
-                        "en": "Switch (from the device)"
-                    },
-                    "required": false
-                },
-                {
-                    "default": [
-                        {
-                            "kind": "mouse",
-                            "mode": "toggle"
-                        }
-                    ],
-                    "exposure": "editable",
-                    "key": "switchManual",
-                    "label": {
-                        "de": "Von Hand betätigen",
-                        "en": "Operate by hand"
-                    },
-                    "required": false
-                }
-            ],
-            "behaviour": "Contact",
-            "category": "manualControls",
-            "categoryName": {
-                "de": "Schalter und Taster",
-                "en": "Switches and pushbuttons"
-            },
-            "changeNotes": [
-                {
-                    "revision": 2,
-                    "text": {
-                        "de": "Betriebsmittelkennzeichen näher am Symbol.",
-                        "en": "Device tag closer to the symbol."
-                    }
-                },
-                {
-                    "revision": 3,
-                    "text": {
-                        "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
-                        "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
-                    }
-                }
-            ],
-            "description": {
-                "de": "Rastender Schalter mit Schliesser; jeder Klick schaltet um.",
-                "en": "Latching switch with a normally open contact; each click toggles it."
-            },
-            "drives": "switchManual",
-            "id": "bdd1aa7c-137c-518e-b17d-21b73daf42ed",
-            "kind": "part",
-            "name": {
-                "de": "Schalter Schliesser",
-                "en": "Switch NO"
-            },
-            "nextId": 3,
-            "parameters": [
-                {
-                    "choices": [
-                    ],
-                    "default": true,
-                    "exposure": "hidden",
-                    "key": "normallyOpen",
-                    "label": {
-                        "de": "Schliesser",
-                        "en": "Normally open"
-                    },
-                    "unit": ""
-                }
-            ],
-            "pins": [
-                {
-                    "designation": "",
-                    "id": 1,
-                    "name": "1",
-                    "x": 0,
-                    "y": -2
-                },
-                {
-                    "designation": "",
-                    "id": 2,
-                    "name": "2",
-                    "x": 0,
-                    "y": 2
-                }
-            ],
-            "revision": 3,
-            "symbols": {
-                "IEC": {
-                    "bounds": {
-                        "height": 4.4,
-                        "width": 2.9,
-                        "x": -1.7,
-                        "y": -2.2
-                    },
-                    "shapes": [
-                        {
-                            "points": "0,-2 0,-0.6",
-                            "type": "line"
-                        },
-                        {
-                            "points": "0,2 0,0.6",
-                            "type": "line"
-                        },
-                        {
-                            "pivot": "0,0.6",
-                            "rules": [
-                                {
-                                    "kind": "state",
-                                    "states": [
-                                        {
-                                            "transition": {
-                                                "duration": 0.04,
-                                                "leave": 0.08
-                                            },
-                                            "value": 28.6,
-                                            "when": {
-                                                "signal": "closed"
-                                            }
-                                        }
-                                    ],
-                                    "target": "rotation"
-                                }
-                            ],
-                            "shapes": [
-                                {
-                                    "points": "0,0.6 -0.6,-0.5",
-                                    "type": "line"
-                                }
-                            ],
-                            "type": "group"
-                        },
-                        {
-                            "pivot": "-1.2,0",
-                            "rules": [
-                                {
-                                    "kind": "state",
-                                    "states": [
-                                        {
-                                            "transition": {
-                                                "duration": 0.04,
-                                                "leave": 0.08
-                                            },
-                                            "value": "1.25,1",
-                                            "when": {
-                                                "signal": "closed"
-                                            }
-                                        }
-                                    ],
-                                    "target": "scale"
-                                }
-                            ],
-                            "shapes": [
-                                {
-                                    "dash": [
-                                        0.15,
-                                        0.15
-                                    ],
-                                    "points": "-1.2,0 -0.3,0",
-                                    "type": "line"
-                                }
-                            ],
-                            "type": "group"
-                        },
-                        {
                             "points": "-1,-0.35 -1.2,-0.35 -1.2,0.35 -1.4,0.35",
                             "type": "polyline"
                         }
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "0.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -36183,6 +36359,15 @@
                 "de": "Schalter und Taster",
                 "en": "Switches and pushbuttons"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                }
+            ],
             "description": {
                 "de": "Rastender Schalter mit Schliesser; jeder Klick schaltet um. 4 Kontakte, die gemeinsam schalten.",
                 "en": "Latching switch with a normally open contact; each click toggles it. 4 contacts that switch together."
@@ -36267,6 +36452,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -36459,8 +36645,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "6.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -38366,6 +38552,13 @@
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -38424,7 +38617,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -38561,8 +38754,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "3.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -41014,6 +41207,13 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -41086,7 +41286,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -41263,8 +41463,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "5.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -44120,6 +44320,13 @@
                         "de": "Der bewegliche Kontakt öffnet nach rechts, weg vom Winkel des Festkontakts.",
                         "en": "The moving contact opens to the right, away from the L of the fixed contact."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -44164,7 +44371,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -44219,8 +44426,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "1.5,0",
+                            "anchor": "right",
+                            "at": "-1.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -46620,6 +46827,13 @@
                         "de": "Zeichen Lasttrennschalter (Strich und Kreis) an jedem Festkontakt (SN EN 60617).",
                         "en": "Switch-disconnector marks (bar and circle) on each fixed contact (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -46692,7 +46906,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -46879,8 +47093,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "2.5,0",
+                            "anchor": "right",
+                            "at": "-3.8,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -47499,11 +47713,18 @@
                         "de": "Die Stellungszeichen 0, I und II stehen weiter links, frei von den Anschlussbezeichnungen.",
                         "en": "The position marks 0, I and II sit further left, clear of the terminal designations."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen). Anschlüsse 1-2 und 3-4 statt 13-14 und 23-24.",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics). Terminals 1-2 and 3-4 instead of 13-14 and 23-24."
+                    }
                 }
             ],
             "description": {
-                "de": "Wahlschalter mit den rastenden Stellungen 0, I und II; Kontakt 13-14 ist in I geschlossen, 23-24 in II. Ein Klick schaltet zur nächsten Stellung.",
-                "en": "Selector switch with the latching positions 0, I and II; contact 13-14 is closed in I, 23-24 in II. A click switches to the next position."
+                "de": "Wahlschalter mit den rastenden Stellungen 0, I und II; Kontakt 1-2 ist in I geschlossen, 3-4 in II. Ein Klick schaltet zur nächsten Stellung.",
+                "en": "Selector switch with the latching positions 0, I and II; contact 1-2 is closed in I, 3-4 in II. A click switches to the next position."
             },
             "drives": "",
             "id": "ff3631ee-30de-5134-9231-ba7f2c95f8e0",
@@ -47517,35 +47738,35 @@
             ],
             "pins": [
                 {
-                    "designation": "13",
+                    "designation": "1",
                     "id": 1,
-                    "name": "13",
+                    "name": "1",
                     "x": 0,
                     "y": -2
                 },
                 {
-                    "designation": "14",
+                    "designation": "2",
                     "id": 2,
-                    "name": "14",
+                    "name": "2",
                     "x": 0,
                     "y": 2
                 },
                 {
-                    "designation": "23",
+                    "designation": "3",
                     "id": 3,
-                    "name": "23",
+                    "name": "3",
                     "x": 2,
                     "y": -2
                 },
                 {
-                    "designation": "24",
+                    "designation": "4",
                     "id": 4,
-                    "name": "24",
+                    "name": "4",
                     "x": 2,
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -47708,8 +47929,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "2.5,0",
+                            "anchor": "right",
+                            "at": "-3.4,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
