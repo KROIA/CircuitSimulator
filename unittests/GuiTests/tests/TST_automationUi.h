@@ -114,6 +114,8 @@ private:
 		TEST_ASSERT(engine.isMethodEnabled(QStringLiteral("view.fit")));
 		TEST_ASSERT(!engine.isMethodEnabled(QStringLiteral("test.run")));
 		TEST_ASSERT(!engine.isMethodEnabled(QStringLiteral("dialog.settings")));
+		// I-061: Settings > Scripts reads "Allow CircuitSimulator to run scripts".
+		TEST_COMPARE(engine.requesterName(), QStringLiteral("CircuitSimulator"));
 		// The API tab is filled when it is shown (I-058).
 		QPlainTextEdit* api = UnitTest::Gui::find<QPlainTextEdit>("scripts.api");
 		QTabWidget* tabs = UnitTest::Gui::find<QTabWidget>("scripthost_scriptEditorOutputTabs");

@@ -2,6 +2,7 @@
 // @brief TestsPanel: the test list, private runs on a worker thread, the results tree, Run Visibly and Add from Recording.
 #include "ui/TestsPanel.h"
 #include "../commands/TestCommands.h"
+#include "ui/AppTheme.h"
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -360,7 +361,7 @@ namespace CircuitSimulator
 		top->setData(TestColumn, kResultRole, -1);
 		const bool passed = result.passed();
 		top->setText(ResultColumn, !result.ok ? tr("error") : passed ? tr("passed") : tr("FAILED"));
-		top->setForeground(ResultColumn, passed ? palette().color(QPalette::Text) : QColor(Qt::red));
+		top->setForeground(ResultColumn, passed ? palette().color(QPalette::Text) : messageColour(MessageTone::Error));
 		top->setText(PointsColumn, pointsText(result.points(), result.maxPoints()));
 		top->setText(DetailColumn, tr("%1 s simulated").arg(QString::number(result.simulatedTime, 'f', 3)));
 		for (int i = 0; i < int(result.tests.size()); ++i)
@@ -370,7 +371,7 @@ namespace CircuitSimulator
 			item->setText(TestColumn, entry.description());
 			item->setText(ResultColumn, entry.pass ? tr("pass") : tr("FAIL"));
 			if (!entry.pass)
-				item->setForeground(ResultColumn, QColor(Qt::red));
+				item->setForeground(ResultColumn, messageColour(MessageTone::Error));
 			item->setText(PointsColumn, pointsText(entry.points, entry.maxPoints));
 			item->setText(DetailColumn, entry.pass ? QString() : entry.failure().trimmed());
 			item->setData(TestColumn, kTestRole, testIndex);
@@ -383,7 +384,7 @@ namespace CircuitSimulator
 			auto* item = new QTreeWidgetItem(top);
 			item->setText(TestColumn, result.errorLine());
 			item->setText(ResultColumn, tr("error"));
-			item->setForeground(ResultColumn, QColor(Qt::red));
+			item->setForeground(ResultColumn, messageColour(MessageTone::Error));
 			item->setData(TestColumn, kTestRole, testIndex);
 			item->setData(TestColumn, kResultRole, -1);
 		}
@@ -563,6 +564,6 @@ namespace CircuitSimulator
 	void TestsPanel::showStatus(const QString& text, bool error)
 	{
 		m_status->setText(text);
-		m_status->setStyleSheet(error ? QStringLiteral("color: red;") : QString());
+		setMessageStyle(m_status, error ? std::optional<MessageTone>(MessageTone::Error) : std::nullopt);
 	}
 }

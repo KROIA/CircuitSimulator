@@ -422,9 +422,13 @@ private:
 
 		const Theme& theme = themeOf(view);
 		const QImage image = shot(view);
-		const int warn = nearest(view, image, QPointF(25, 9), theme.warn, 2);
-		TEST_ASSERT_M(warn <= kTolerance, "X wire " + std::to_string(warn));
 		TEST_ASSERT_M(count(view, image, QRectF(14.6, 21, 0.8, 4), theme.dead, kTolerance) > 0, "Z wire in dead");
+		// The X wire closer up: at the whole circuit's zoom it can be thinner than a pixel (antialiased), depending on
+		// the view's size, which the style's widget sizes change (T-214).
+		showArea(view, QRectF(16, 5, 14, 9));
+		const QImage close = shot(view);
+		const int warn = nearest(view, close, QPointF(25, 9), theme.warn, 2);
+		TEST_ASSERT_M(warn <= kTolerance, "X wire " + std::to_string(warn));
 
 		// Properties: the operate menu on the DIV selects it; its live row OUT shows X.
 		TEST_ASSERT(window.session().run(QStringLiteral("view.panel.properties"), { { "visible", true } }).ok);

@@ -3708,10 +3708,6 @@
 <context>
     <name>CircuitSimulator::ScriptsPanel</name>
     <message>
-        <source>Scripts</source>
-        <translation>Skripte</translation>
-    </message>
-    <message>
         <source>Open...</source>
         <translation>Öffnen...</translation>
     </message>

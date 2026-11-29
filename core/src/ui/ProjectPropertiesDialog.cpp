@@ -2,6 +2,7 @@
 // @brief ProjectPropertiesDialog (declared in SettingsDialogs.h): the title-block properties and custom fields of the
 // project (T-114).
 #include "ui/SettingsDialogs.h"
+#include "ui/AppTheme.h"
 #include "ui/MessagesPanel.h"
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -72,7 +73,7 @@ namespace CircuitSimulator
 		m_error = new QLabel(this);
 		m_error->setObjectName("projectProperties.error");
 		m_error->setWordWrap(true);
-		m_error->setStyleSheet(QStringLiteral("color: #d04040;"));
+		setMessageStyle(m_error, MessageTone::Error);
 		m_error->hide();
 
 		QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);

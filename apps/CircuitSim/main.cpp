@@ -9,14 +9,20 @@
 // capture from the start to the exit and writes it to the file; only the profile build (CircuitSim_profile) records,
 // the other builds say so on stderr and ignore the option. `--run` starts the simulation once the project has opened,
 // through the command registry (sim.start) as the ribbon does; in every build.
+// Console (T-214): the Release build is a GUI program without a console window of its own (WIN32_EXECUTABLE), the
+// Debug build keeps its console. Started from a terminal, the Release build attaches to that terminal's console, so
+// the notes of the command line options still show there; each note goes to the log too.
+// Style (T-214): Fusion in light and dark (AppTheme::useFusionStyle), set right after the application exists.
 #include "CircuitSimulator.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QTimer>
+#include <cstdio>
 #include <iostream>
 #include <memory>
+#include <string>
 
 #if LOGGER_LIBRARY_AVAILABLE == 1
 #include "FilePlotter.h"
@@ -27,10 +33,50 @@
 #define NOMINMAX
 #endif
 #include "CrashReport.h"
+#include <windows.h>
 #endif
+
+namespace
+{
+	// A GUI program (the Release build) has no console: when its parent has one (started from a terminal), the
+	// standard streams that were not handed over (redirected) are opened on that console. Nothing in the Debug build,
+	// whose console the streams already have, nor when they are redirected to a file or a pipe.
+	void attachParentConsole()
+	{
+#ifdef Q_OS_WIN
+		const auto missing = [](DWORD id)
+		{
+			const HANDLE handle = GetStdHandle(id);
+			return handle == nullptr || handle == INVALID_HANDLE_VALUE;
+		};
+		const bool out = missing(STD_OUTPUT_HANDLE);
+		const bool err = missing(STD_ERROR_HANDLE);
+		if ((!out && !err) || !AttachConsole(ATTACH_PARENT_PROCESS))
+			return;
+		FILE* stream = nullptr;
+		if (out && freopen_s(&stream, "CONOUT$", "w", stdout) == 0)
+			std::cout.clear();
+		if (err && freopen_s(&stream, "CONOUT$", "w", stderr) == 0)
+			std::cerr.clear();
+#endif
+	}
+
+	// A note of the command line: on stderr (`error`) or stdout, and in the log.
+	void note(const std::string& text, bool error)
+	{
+		(error ? std::cerr : std::cout) << "CircuitSim: " << text << std::endl;
+#if LOGGER_LIBRARY_AVAILABLE == 1
+		if (error)
+			CircuitSimulator::Logger::logWarning(text);
+		else
+			CircuitSimulator::Logger::logInfo(text);
+#endif
+	}
+}
 
 int main(int argc, char* argv[])
 {
+	attachParentConsole();
 	// The interface scale and the language are application settings, applied at the start: QT_SCALE_FACTOR must be
 	// set before the GUI application exists, and the translators before the first text is made. The settings
 	// folder depends on the application (the portable marker next to the exe), so a core application exists just
@@ -47,6 +93,7 @@ int main(int argc, char* argv[])
 		qputenv("QT_SCALE_FACTOR", QByteArray::number(percent / 100.0));
 
 	QApplication app(argc, argv);
+	CircuitSimulator::AppTheme::useFusionStyle();	// before the first widget; the window's AppTheme sets the palette
 	CircuitSimulator::initResources();
 	CircuitSimulator::installTranslators(language);	// before the settings store and the window make their texts
 
@@ -59,9 +106,6 @@ int main(int argc, char* argv[])
 		CS_PROFILING_THREAD("Main");
 		CircuitSimulator::Profiler::start();
 	}
-#else
-	if (!profile.isEmpty())
-		std::cerr << "CircuitSim: --profile ignored, profiling is not compiled into this build (use CircuitSim_profile)\n";
 #endif
 
 	const QDir appData(CircuitSimulator::AppFolders::dataDirectory());
@@ -88,6 +132,10 @@ int main(int argc, char* argv[])
 	const auto logPlotter = std::make_unique<Log::FilePlotter>(QDir::toNativeSeparators(logFile).toStdString());
 	CircuitSimulator::Logger::logInfo("CircuitSim " + version + " started");
 #endif
+#ifndef CS_PROFILING
+	if (!profile.isEmpty())	// after the log is set up, so the note is in it
+		note("--profile ignored, profiling is not compiled into this build (use CircuitSim_profile)", true);
+#endif
 
 	// T-168, I-053: syncs the example projects in <data folder>/Examples (new and updated examples; the user's changes
 	// are kept). The settings store applies the data folder chosen in Settings.
@@ -105,7 +153,7 @@ int main(int argc, char* argv[])
 		if (run && opened)
 			window.actionHub().run(QStringLiteral("sim.start"));	// a failure shows as any failed command does
 		else if (run)
-			std::cerr << "CircuitSim: --run ignored, no project was opened\n";
+			note("--run ignored, no project was opened", true);
 	});
 	const int result = app.exec();
 #ifdef CS_PROFILING
@@ -113,7 +161,7 @@ int main(int argc, char* argv[])
 	{
 		QDir().mkpath(QFileInfo(profile).absolutePath());
 		CircuitSimulator::Profiler::stop(QFile::encodeName(QDir::toNativeSeparators(profile)).constData());
-		std::cout << "CircuitSim: profile written to " << QDir::toNativeSeparators(profile).toStdString() << "\n";
+		note("profile written to " + QDir::toNativeSeparators(profile).toStdString(), false);
 	}
 #endif
 #if LOGGER_LIBRARY_AVAILABLE == 1

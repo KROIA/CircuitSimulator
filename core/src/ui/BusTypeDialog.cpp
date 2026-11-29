@@ -2,6 +2,7 @@
 // @brief BusTypeDialog: name and member table of a bus type, applied through a callback.
 #include "ui/BusTypeDialog.h"
 #include "model/Bus.h"
+#include "ui/AppTheme.h"
 #include "ui/MessagesPanel.h"
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -67,7 +68,7 @@ namespace CircuitSimulator
 		m_error = new QLabel(this);
 		m_error->setObjectName(QStringLiteral("busType.error"));
 		m_error->setWordWrap(true);
-		m_error->setStyleSheet(QStringLiteral("color: #e03131;"));
+		setMessageStyle(m_error, MessageTone::Error);
 		m_error->hide();
 		layout->addWidget(m_error);
 

@@ -48,5 +48,9 @@ list(APPEND ADDITIONAL_LIBRARIES )
 exampleMaster(${LIBRARY_NAME} ${LIB_PROFILE_DEFINE} ${QT_ENABLE} ${QT_DEPLOY} "${QT_MODULES}" "${ADDITONAL_SOURCES}" "${ADDITIONAL_LIBRARIES}" "${INSTALL_BIN_PATH}")
 
 ## USER_SECTION_START 5
-
+## T-214: no console window in Release (a GUI program; Qt's entry point gives it WinMain); Debug keeps its console.
+## main.cpp attaches to the terminal's console when started from one. The profile build keeps its console.
+if(TARGET CircuitSim)
+    set_target_properties(CircuitSim PROPERTIES WIN32_EXECUTABLE $<CONFIG:Release>)
+endif()
 ## USER_SECTION_END

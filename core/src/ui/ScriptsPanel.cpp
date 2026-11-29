@@ -63,7 +63,7 @@ namespace CircuitSimulator
 	{
 		setObjectName(QStringLiteral("scripts.panel"));
 		m_engine = new ScriptHost::ScriptEngine(this);
-		m_engine->setRequesterName(tr("Scripts"));
+		m_engine->setRequesterName(QStringLiteral("CircuitSimulator"));	// I-061: "Allow CircuitSimulator to run scripts" (Settings > Scripts)
 		m_engine->setApiBudgetChars(0);
 		ScriptHost::ScriptEngine::Limits limits = m_engine->limits();
 		limits.maxConcurrentRuns = 1;

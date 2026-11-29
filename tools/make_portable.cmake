@@ -2,7 +2,7 @@
 # Builds the portable folder of Circuit Simulator (I8; T-057) from an already built preset:
 #   build/portable/<preset>/CircuitSim-<version>/   and   build/portable/<preset>/CircuitSim-<version>.zip
 # Content: CircuitSim.exe, CircuitSimCli.exe, the non-Qt DLLs they load from the build folder, the Qt runtime
-# (windeployqt: qwindows, the modern Windows style, the SVG image format and icon engine, Qt translations de/en),
+# (windeployqt: qwindows, the SVG image format and icon engine, Qt translations de/en; no style plugin, T-214),
 # the MSVC runtime (app-local), the `portable` marker, `Data/Examples/` with the example projects (T-146),
 # `LICENSE.txt` (the MIT licence of Circuit Simulator, a copy of the repository's LICENSE; T-169; the installer shows it
 # as its licence page) and `licenses/` with README.txt (every component with its version or commit and licence) and
@@ -127,7 +127,8 @@ if(CACHE_CMAKE_BUILD_TYPE STREQUAL "Debug")
 else()
     set(_qt_build --release)
 endif()
-# Plugins: platforms/qwindows, styles/qmodernwindowsstyle, iconengines/qsvgicon, imageformats/qsvg. Skipped: touch
+# Plugins: platforms/qwindows, iconengines/qsvgicon, imageformats/qsvg. Skipped: the styles (the app uses the built-in
+# Fusion style, T-214; the modern Windows style ignored the dark palette on Windows 10), touch
 # input (generic), network information and TLS (the programs open no network connection yet), the GIF, ICO and JPEG
 # image formats, the D3D/DXC shader compilers and the software OpenGL (Qt Widgets draw with the raster engine).
 execute_process(
@@ -135,7 +136,7 @@ execute_process(
         --dir "${OUT}"
         --no-compiler-runtime
         --translations de,en
-        --skip-plugin-types generic,networkinformation,tls
+        --skip-plugin-types generic,networkinformation,tls,styles
         --exclude-plugins qgif,qico,qjpeg
         --no-system-d3d-compiler
         --no-system-dxc-compiler

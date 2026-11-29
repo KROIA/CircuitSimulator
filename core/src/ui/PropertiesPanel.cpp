@@ -3,6 +3,7 @@
 // commands and the live values.
 #include "ui/PropertiesPanel.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/AppTheme.h"
 #include "ui/MessagesPanel.h"
 #include "ui/ProjectNavigator.h"
 #include "ui/ScopePanel.h"
@@ -56,7 +57,6 @@ namespace CircuitSimulator
 
 		constexpr int kChipColumns = 4;
 		constexpr double kMaxTextOffset = 1000;	// grid units, as edit.setInstanceText
-		const char* const kOverStyle = "color: #c07000; font-weight: bold;";	// contacts over the article's count
 
 
 		// A number in the UI locale without group separators (parseQuantity reads it back), with the unit.
@@ -424,7 +424,7 @@ namespace CircuitSimulator
 		m_message = new QLabel(this);
 		m_message->setObjectName("properties.message");
 		m_message->setWordWrap(true);
-		m_message->setStyleSheet(QStringLiteral("color: #d04040;"));
+		setMessageStyle(m_message, MessageTone::Error);
 		m_message->hide();
 		m_note = new QLabel(this);
 		m_note->setObjectName("properties.note");
@@ -1330,7 +1330,7 @@ namespace CircuitSimulator
 			usage->setProperty("over", over);
 			if (over)
 			{
-				usage->setStyleSheet(QString::fromLatin1(kOverStyle));
+				setMessageStyle(usage, MessageTone::Warning, QStringLiteral("font-weight: bold;"));	// contacts over the article's count
 				Diagnostic finding;
 				finding.severity = Diagnostic::Severity::Warning;
 				finding.source = Diagnostic::Source::Erc;
@@ -1604,7 +1604,7 @@ namespace CircuitSimulator
 				problem = new QLabel(parent);
 				problem->setObjectName(name + QStringLiteral(".error"));
 				problem->setWordWrap(true);
-				problem->setStyleSheet(QStringLiteral("color: #d04040;"));
+				setMessageStyle(problem, MessageTone::Error);
 				problem->hide();
 				if (preview && std::holds_alternative<Formula>(value))
 				{
@@ -2143,7 +2143,7 @@ namespace CircuitSimulator
 			QLabel* clash = new QLabel(warnings.join(QLatin1Char('\n')), box);
 			clash->setObjectName(name + QStringLiteral(".clash"));
 			clash->setWordWrap(true);
-			clash->setStyleSheet(QStringLiteral("color: #c07000;"));
+			setMessageStyle(clash, MessageTone::Warning);
 			layout->addWidget(clash);
 		}
 		if (!infos.isEmpty())

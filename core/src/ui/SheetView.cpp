@@ -776,6 +776,8 @@ namespace CircuitSimulator
 			m_animation.clear();
 			m_animatedBlock = definition ? definition->id() : QUuid();
 		}
+		if (!m_frame && frame)
+			m_cursorByKeys = false;	// the simulation starts: no keyboard cursor until a cursor key (T-214)
 		m_frame = std::move(frame);
 		m_blockPath = blockPath;
 		if (definition)
@@ -1185,6 +1187,11 @@ namespace CircuitSimulator
 		if (!isCursorKey(event) || m_panning)
 			return false;
 		event->accept();
+		if (!m_cursorByKeys)
+		{
+			m_cursorByKeys = true;	// shows the cursor while simulating (T-214)
+			update();
+		}
 		const Qt::KeyboardModifiers modifiers = event->modifiers() & ~Qt::KeypadModifier;
 		if (isEnter(event->key()))
 		{
@@ -1538,7 +1545,7 @@ namespace CircuitSimulator
 		paintAttention(painter, theme);
 		paintNetHighlight(painter, theme);
 		m_tool->paintOverlay(*this, painter);
-		if (hasFocus())
+		if (keyboardCursorShown())
 		{
 			// The keyboard cursor: a cross with a small square at the grid point.
 			const double pixel = 1 / scale;
@@ -1615,7 +1622,16 @@ namespace CircuitSimulator
 			m_prebuildIdle->start();
 		}
 		if (!m_cursorMouse)
+		{
+			// While simulating, the mouse hides the keyboard cursor again (T-214); a move event in place (sent
+			// after a repaint or a pan) does not.
+			if (m_cursorByKeys && (!m_pointer || *m_pointer != event->position()))
+			{
+				m_cursorByKeys = false;
+				update();
+			}
 			m_pointer = event->position();
+		}
 		setSessionCursor(event->position());	// edit.paste, edit.place and the keyboard cursor go to the mouse
 		setHoveredBlock(blockInstance(elementAt(event->position())));	// view.down's target without a selection
 		if (m_panning)

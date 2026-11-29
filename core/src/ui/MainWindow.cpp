@@ -1227,12 +1227,17 @@ namespace CircuitSimulator
 				PlaceTool::setPartIcons(m_partActions, *library, kind);
 			const QPalette colours = AppTheme::palette(kind);
 			tabs->setStyleSheet(libraryStyle
-				+ QStringLiteral("QTabWidget::pane { border-top: 1px solid %3; }"
+				// T-214: the tab widget's own background too; the library gives it a white Window colour, which a
+				// style sheet rule replaces (a palette set next to the style sheet does not survive its repolish).
+				+ QStringLiteral("QTabWidget { background-color: %1; }"
+								 " QTabWidget::pane { border-top: 1px solid %3; }"
+								 " QTabBar::tab { color: %4; }"
 								 " QTabBar::tab:!selected { background-color: %1; border-bottom: 1px solid %3; }"
-								 " QTabBar::tab:!selected:hover { background-color: %2; }"
+								 " QTabBar::tab:!selected:hover { background-color: %2; color: %5; }"
 								 " QTabBar::tab:selected, QTabBar::tab:selected:hover { background-color: %1; border-top: 1px solid %3;"
-								 " border-right: 1px solid %3; border-left: 1px solid %3; border-bottom: 1px solid %1; }")
-					  .arg(colours.color(QPalette::Window).name(), colours.color(QPalette::Highlight).name(), colours.color(QPalette::Mid).name()));
+								 " border-right: 1px solid %3; border-left: 1px solid %3; border-bottom: 1px solid %1; color: %4; }")
+					  .arg(colours.color(QPalette::Window).name(), colours.color(QPalette::Highlight).name(), colours.color(QPalette::Mid).name(),
+						   colours.color(QPalette::WindowText).name(), colours.color(QPalette::HighlightedText).name()));
 		};
 		connect(m_theme, &AppTheme::changed, this, apply);
 		apply(m_theme->kind());

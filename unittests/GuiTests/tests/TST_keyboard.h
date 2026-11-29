@@ -110,6 +110,7 @@ public:
 		ADD_TEST(TST_keyboard::f6AndTabCyclePanes);
 		ADD_TEST(TST_keyboard::reservedKeys);
 		ADD_TEST(TST_keyboard::lampCircuitWithKeysOnly);
+		ADD_TEST(TST_keyboard::cursorHiddenWhileSimulating);
 	}
 
 private:
@@ -395,6 +396,66 @@ private:
 		TEST_ASSERT_M(flag(session, lampTag + QStringLiteral(".on")), lampTag.toStdString() + ".on");
 		TEST_ASSERT(key(window, QKeySequence(Qt::Key_Space)));	// and stops it
 		TEST_ASSERT(!context.simulating());
+	}
+
+	// T-214: while simulating, the keyboard cursor is not drawn until an arrow key; a mouse move hides it again, and
+	// Enter still operates the part at the cursor (S2 of the latch pulls K1 in).
+	TEST_FUNCTION(cursorHiddenWhileSimulating)
+	{
+		TEST_START;
+		using namespace KeyboardTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		ProjectSession& session = window.session();
+		SheetView& view = window.sheetView();
+		view.setFocus();
+		QApplication::processEvents();
+		TEST_ASSERT(view.hasFocus());
+		TEST_ASSERT_M(view.keyboardCursorShown(), "shown in edit mode");
+
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.advance"), { { "seconds", 0.05 } }).ok);
+		QApplication::processEvents();
+		TEST_ASSERT(view.frame() != nullptr);
+		TEST_ASSERT_M(!view.keyboardCursorShown(), "hidden once the simulation runs");
+
+		// An arrow shows it (and moves it), the mouse hides it.
+		const QPoint before = view.cursorGrid();
+		TEST_ASSERT(!pressKey(window, view, QKeySequence(Qt::Key_Right)));
+		TEST_COMPARE(view.cursorGrid(), before + QPoint(1, 0));
+		TEST_ASSERT_M(view.keyboardCursorShown(), "an arrow shows it");
+		const QPointF at = view.toViewport(QPointF(view.cursorGrid()) + QPointF(3.2, 2.1));
+		QMouseEvent move(QEvent::MouseMove, at, view.mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+		QApplication::sendEvent(&view, &move);
+		TEST_ASSERT_M(!view.keyboardCursorShown(), "the mouse hides it");
+		QMouseEvent again(QEvent::MouseMove, at, view.mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+		QApplication::sendEvent(&view, &again);
+		TEST_ASSERT(!view.keyboardCursorShown());
+
+		// Keyboard operation: the arrows to S2, Enter held pulls K1 in.
+		const std::optional<QPointF> s2 = view.viewportPosition(QStringLiteral("S2"));
+		TEST_ASSERT(s2.has_value());
+		if (!s2)
+			return;
+		moveCursorTo(window, nearest(view.toGrid(*s2)));
+		TEST_ASSERT(view.keyboardCursorShown());
+		TEST_ASSERT(!flag(session, QStringLiteral("K1.on")));
+		pressKey(window, view, QKeySequence(Qt::Key_Return));
+		TEST_ASSERT(session.run(QStringLiteral("sim.advance"), { { "seconds", 0.1 } }).ok);
+		QKeyEvent up(QEvent::KeyRelease, Qt::Key_Return, Qt::NoModifier);
+		QApplication::sendEvent(&view, &up);
+		QApplication::processEvents();
+		TEST_ASSERT_M(flag(session, QStringLiteral("K1.on")), "Enter at S2 starts K1");
+		TEST_ASSERT(view.keyboardCursorShown());
+
+		// After the simulation the cursor shows again with the focus.
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+		QApplication::processEvents();
+		TEST_ASSERT(view.frame() == nullptr);
+		TEST_ASSERT(view.keyboardCursorShown());
 	}
 };
 

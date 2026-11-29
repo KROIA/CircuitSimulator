@@ -2,7 +2,8 @@
 // @brief Tests of the app theme (T-050): view.theme and the View > Theme buttons switch the sheet view's paper and
 // the panels' palette, the choice is the application setting appearance/theme (AppSettingsStore, T-052); the
 // settings dialog and AppSettingsStore::setTheme switch the theme and the ribbon buttons follow. The settings folder
-// is the temporary one of GuiTests/main.cpp; the theme is set back at the end. No sleeps; synthetic input only.
+// is the temporary one of GuiTests/main.cpp; the theme is set back at the end. The style is Fusion and draws the
+// widgets from the theme's palette (T-214). No sleeps; synthetic input only.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -17,7 +18,12 @@
 #include <QComboBox>
 #include <QDockWidget>
 #include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QStyle>
 #include <QStyleHints>
+#include <QTabBar>
 
 namespace ThemesTestHelpers
 {
@@ -64,6 +70,7 @@ public:
 	{
 		ADD_TEST(TST_themes::switchRepaintsViewAndPanels);
 		ADD_TEST(TST_themes::settingsDialogSwitchesTheme);
+		ADD_TEST(TST_themes::fusionStyleFollowsPalette);
 	}
 
 private:
@@ -175,6 +182,66 @@ private:
 		TEST_ASSERT(window.appTheme().mode() == ThemeMode::Light);
 		TEST_ASSERT(lightAction->isChecked() && !darkAction->isChecked());
 		TEST_COMPARE(viewPixel(view), Theme::get(Theme::Kind::Light).bg);
+	}
+
+	// T-214: the application style is Fusion (it draws from the palette on every Windows version), and line edits,
+	// tab bars, push buttons and scroll bars get the dark palette's colours, then the light ones'. Message labels
+	// (setMessageStyle) and the ribbon's tab widget follow the switch. Palette colours, not pixels.
+	TEST_FUNCTION(fusionStyleFollowsPalette)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ThemesTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard inputGuard;
+
+		const StoredModeGuard guard;
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(QApplication::style() != nullptr);
+		if (!QApplication::style())
+			return;
+		TEST_ASSERT_M(QApplication::style()->name().compare(QLatin1String("fusion"), Qt::CaseInsensitive) == 0,
+					  QApplication::style()->name().toStdString());
+
+		QWidget* panel = new QWidget(window.centralWidget());
+		panel->setObjectName(QStringLiteral("t214.panel"));
+		QLineEdit* edit = new QLineEdit(panel);
+		QTabBar* tabs = new QTabBar(panel);
+		tabs->addTab(QStringLiteral("A"));
+		QPushButton* button = new QPushButton(QStringLiteral("B"), panel);
+		QScrollBar* scroll = new QScrollBar(Qt::Vertical, panel);
+		QLabel* error = new QLabel(QStringLiteral("E"), panel);
+		setMessageStyle(error, MessageTone::Error);
+		QWidget* ribbonTabs = window.ribbon().getTabWidget();
+
+		for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light })
+		{
+			const bool dark = kind == Theme::Kind::Dark;
+			TEST_ASSERT(window.session().run(QStringLiteral("view.theme"), { { "mode", dark ? QStringLiteral("dark") : QStringLiteral("light") } }).ok);
+			QCoreApplication::processEvents();
+			const QPalette expected = AppTheme::palette(kind);
+			const char* name = dark ? "dark" : "light";
+			TEST_COMPARE(QApplication::palette().color(QPalette::Window), expected.color(QPalette::Window));
+			TEST_ASSERT_M(edit->palette().color(QPalette::Base) == expected.color(QPalette::Base), name);
+			TEST_ASSERT_M(edit->palette().color(QPalette::Text) == expected.color(QPalette::Text), name);
+			TEST_ASSERT_M(tabs->palette().color(QPalette::Window) == expected.color(QPalette::Window), name);
+			TEST_ASSERT_M(tabs->palette().color(QPalette::WindowText) == expected.color(QPalette::WindowText), name);
+			TEST_ASSERT_M(button->palette().color(QPalette::Button) == expected.color(QPalette::Button), name);
+			TEST_ASSERT_M(button->palette().color(QPalette::ButtonText) == expected.color(QPalette::ButtonText), name);
+			TEST_ASSERT_M(scroll->palette().color(QPalette::Button) == expected.color(QPalette::Button), name);
+			TEST_ASSERT_M(scroll->palette().color(QPalette::Window) == expected.color(QPalette::Window), name);
+			// Dark text on light, light text on dark.
+			TEST_ASSERT_M((expected.color(QPalette::Base).lightness() < 128) == dark, name);
+			TEST_ASSERT_M((expected.color(QPalette::Text).lightness() >= 128) == dark, name);
+			// The error label's colour and the ribbon's pane follow.
+			TEST_ASSERT_M(error->styleSheet().contains(messageColour(MessageTone::Error, kind).name()), name);
+			TEST_ASSERT_M(ribbonTabs->palette().color(QPalette::Window).rgb() == expected.color(QPalette::Window).rgb(),
+						  std::string(name) + " ribbon " + ribbonTabs->palette().color(QPalette::Window).name().toStdString());
+			TEST_ASSERT_M(ribbonTabs->styleSheet().contains(expected.color(QPalette::WindowText).name()), name);
+		}
+		TEST_ASSERT(messageColour(MessageTone::Error, Theme::Kind::Dark) != messageColour(MessageTone::Error, Theme::Kind::Light));
+		TEST_ASSERT(messageColour(MessageTone::Warning, Theme::Kind::Dark) != messageColour(MessageTone::Warning, Theme::Kind::Light));
+		delete panel;
 	}
 };
 
