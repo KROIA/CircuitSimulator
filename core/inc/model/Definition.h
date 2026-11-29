@@ -418,6 +418,15 @@ namespace CircuitSimulator
 		std::map<Id, QString> m_terminalOverrides;
 	};
 
+	// The title block layout of a sheet with paper (T-218): fixed layouts, chosen per project with an override per
+	// sheet. File texts: "none", "compact", "iso".
+	enum class TitleBlockStyle
+	{
+		None,		// no title block; the frame stays
+		Compact,	// a full-width strip at the bottom (20 mm), optionally a header strip at the top (10 mm)
+		Iso			// the ISO 7200-like 180 x 40 mm block in the bottom-right corner (the default of older files)
+	};
+
 	class Sheet : public Element
 	{
 	public:
@@ -434,6 +443,8 @@ namespace CircuitSimulator
 		QString function;					// IEC 81346 aspects of the sheet without their sign (`=`, `+`); its devices
 		QString location;					// inherit them
 		std::map<QString, QString> fields;	// custom title-block fields of the sheet: key -> text
+		std::optional<TitleBlockStyle> titleBlock;	// T-218: overrides the project's layout; nullopt = the project's
+		QString circuit;					// T-218: the circuit (current paths) the sheet shows, compact title block
 
 		// The `kind` text of an unknown sheet, as in the file; empty for a schematic.
 		QString unknownKind() const { return kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
@@ -687,6 +698,9 @@ namespace CircuitSimulator
 
 	// A paper format name of a sheet (D-045 Q3): `none`, or A0 to A4 with `-portrait` or `-landscape`, e.g. "A3-landscape".
 	CIRCUIT_SIMULATOR_API bool isSheetFormat(const QString& name);
+	// The file text of a title block layout ("none", "compact", "iso") and back; nullopt for an unknown text.
+	CIRCUIT_SIMULATOR_API QString titleBlockStyleName(TitleBlockStyle style);
+	CIRCUIT_SIMULATOR_API std::optional<TitleBlockStyle> titleBlockStyleOf(const QString& name);
 
 	// Field-wise equality of the model entities, all in one place (a transaction drops definitions it did not change).
 	// Every field counts, the id counter and the order of the lists included.
@@ -761,7 +775,8 @@ namespace CircuitSimulator
 	{
 		return a.id() == b.id() && a.name == b.name && a.kind == b.kind && a.raw == b.raw && a.instances() == b.instances() && a.wires() == b.wires()
 			&& a.labels() == b.labels() && a.graphics() == b.graphics()
-			&& std::tie(a.format, a.function, a.location, a.fields, a.extra) == std::tie(b.format, b.function, b.location, b.fields, b.extra);
+			&& std::tie(a.format, a.function, a.location, a.fields, a.titleBlock, a.circuit, a.extra)
+				   == std::tie(b.format, b.function, b.location, b.fields, b.titleBlock, b.circuit, b.extra);
 	}
 	inline bool operator==(const ChangeNote& a, const ChangeNote& b)
 	{

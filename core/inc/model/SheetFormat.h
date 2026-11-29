@@ -1,6 +1,7 @@
 // @file SheetFormat.h
-// @brief Sheet formats (T-100, D-045 Q2/Q3, D-046): paper sizes, the ISO 5457-like frame with its zones, the ISO
-// 7200-like title block rectangle, zone references and the title-block field texts. Geometry only; drawing is T-104.
+// @brief Sheet formats (T-100, D-045 Q2/Q3, D-046): paper sizes, the frame with its zones, the title block layouts
+// (T-218: none, compact strips, ISO 7200-like block), zone references and the title-block field texts. Geometry only;
+// drawing is T-104.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -18,13 +19,16 @@
 
 namespace CircuitSimulator
 {
-	// Paper layout constants in mm (ISO 5457-like frame, ISO 7200-like title block).
+	// Paper layout constants in mm (frame, ISO 7200-like title block, compact strips).
 	namespace SheetFormatMm
 	{
-		constexpr double kFilingMargin = 20.0;	// left: paper edge to frame
-		constexpr double kMargin = 10.0;		// top, right, bottom: paper edge to frame; the zone labels sit in it
-		constexpr double kTitleBlockWidth = 180.0;	// at most the frame's width
+		// Paper edge to frame on every side; the zone labels sit in it. T-218 (Review 3 item 4): the left side was a
+		// 20 mm ISO 5457 filing margin, which showed more paper left of the frame than on the other sides.
+		constexpr double kMargin = 10.0;
+		constexpr double kTitleBlockWidth = 180.0;	// ISO: at most the frame's width
 		constexpr double kTitleBlockHeight = 40.0;
+		constexpr double kStripHeight = 20.0;		// compact: the bottom strip, the frame's full width
+		constexpr double kHeaderStripHeight = 10.0;	// compact: the optional header strip at the top
 	}
 
 	constexpr int kZoneColumns = 10;	// numbered 1..10 from the left
@@ -44,15 +48,27 @@ namespace CircuitSimulator
 	{
 		QString format = QStringLiteral("none");
 		double gridMm = 2.5;
+		TitleBlockStyle style = TitleBlockStyle::Iso;
 		QRectF paper;		// the trimmed sheet; A3 landscape at 2.5 mm: 168 x 118.8
-		QRectF frame;		// the frame line; inside it is the drawing area, divided into the zones
-		QRectF titleBlock;	// bottom-right corner of the frame, kTitleBlockWidth (at most the frame width) x kTitleBlockHeight
+		QRectF frame;		// the frame line
+		// The drawing area inside the frame (T-218), divided into the zones: the frame without the compact strips (they
+		// span its full width); with ISO or no title block the whole frame (the ISO block sits in its corner).
+		QRectF drawing;
+		// Iso: the bottom-right corner of the frame, kTitleBlockWidth (at most the frame width) x kTitleBlockHeight.
+		// Compact: the bottom strip, the frame's width x kStripHeight. None: empty.
+		QRectF titleBlock;
+		QRectF headerStrip;	// compact with the header strip: the top of the frame, its width x kHeaderStripHeight; else empty
 
 		bool hasPaper() const { return !paper.isEmpty(); }
 	};
 
-	CIRCUIT_SIMULATOR_API SheetLayout sheetLayout(const QString& format, double gridMm);
-	// The layout of sheet `sheet` of `block` with the project's gridMm; a `none` layout when there is no such sheet.
+	CIRCUIT_SIMULATOR_API SheetLayout sheetLayout(const QString& format, double gridMm, TitleBlockStyle style = TitleBlockStyle::Iso,
+												  bool headerStrip = false);
+	// The title block layout of `sheet`: its override, else the project's (T-218).
+	CIRCUIT_SIMULATOR_API TitleBlockStyle titleBlockStyle(const Project& project, const Sheet& sheet);
+	// The layout of `sheet` with the project's gridMm and title block layout (titleBlockStyle, headerStrip).
+	CIRCUIT_SIMULATOR_API SheetLayout sheetLayout(const Project& project, const Sheet& sheet);
+	// The layout of sheet `sheet` of `block` as above; a `none` layout when there is no such sheet.
 	CIRCUIT_SIMULATOR_API SheetLayout sheetLayout(const Project& project, const QUuid& block, Id sheet);
 
 	// A zone of the drawing area: column 1..kZoneColumns (a `none` sheet: 1 and up), row 0..kZoneRows-1 (A..F).
@@ -66,21 +82,22 @@ namespace CircuitSimulator
 		bool operator==(const Zone& other) const { return column == other.column && row == other.row && inside == other.inside; }
 	};
 
-	// The zone of a point in grid units. With paper the frame is divided into kZoneColumns x kZoneRows equal zones; a
-	// point on a zone border belongs to the zone right of / below it (the last column and row include their far edge).
-	// A `none` layout uses kNoneZoneSize zones from (0, 0) and is always `inside`.
+	// The zone of a point in grid units. With paper the drawing area is divided into kZoneColumns x kZoneRows equal
+	// zones; a point on a zone border belongs to the zone right of / below it (the last column and row include their far
+	// edge); `inside` is whether the drawing area contains the point. A `none` layout uses kNoneZoneSize zones from (0, 0)
+	// and is always `inside`.
 	CIRCUIT_SIMULATOR_API Zone zoneOf(const SheetLayout& layout, const QPointF& point);
-	// The rectangle of zone (column, row) in grid units: a frame zone, or a kNoneZoneSize square for `none`.
+	// The rectangle of zone (column, row) in grid units: a drawing-area zone, or a kNoneZoneSize square for `none`.
 	CIRCUIT_SIMULATOR_API QRectF zoneRect(const SheetLayout& layout, int column, int row);
 
-	// The drawing area (T-136): the inside of the frame, the frame line included (as zoneOf's `inside`). Edits may not
-	// put an element outside it (Transaction::outsideFrame) and interactive tools keep inside it. A `none` layout has
-	// none (nullopt).
+	// The drawing area (T-136): SheetLayout::drawing, its edges included (as zoneOf's `inside`): the inside of the frame
+	// without the compact title block strips (T-218). Edits may not put an element outside it (Transaction::outsideFrame)
+	// and interactive tools keep inside it. A `none` layout has none (nullopt).
 	CIRCUIT_SIMULATOR_API std::optional<QRectF> drawingArea(const SheetLayout& layout);
 	// The same for sheet `sheet` of `block` with the project's gridMm (nullopt for a `none` sheet or no such sheet).
 	CIRCUIT_SIMULATOR_API std::optional<QRectF> drawingArea(const Project& project, const QUuid& block, Id sheet);
-	// The part of the drawing area above the title block (I-033): the frame's full width from its top down to the title
-	// block's top. nullopt for a `none` layout.
+	// The part of the drawing area above the title block (I-033): its full width from its top down to the title block's
+	// top (the drawing area itself without an ISO block). nullopt for a `none` layout.
 	CIRCUIT_SIMULATOR_API std::optional<QRectF> areaAboveTitleBlock(const SheetLayout& layout);
 	// The grid point of `area` nearest to `point` (a point inside stays). Points are whole grid units, so the result is
 	// rounded inwards at a frame edge that is not on the grid.
@@ -113,10 +130,13 @@ namespace CircuitSimulator
 	// The title-block texts of sheet `sheet` of `block`, key -> text; every key below is present (empty when unset), so
 	// a renderer can lay out a fixed set. Empty when the block or sheet does not exist.
 	//   title, author, company, customer, drawingNumber, documentRevision, plant, location, checkedBy: project properties
+	//   address, plantSection, project, topic, subject: project properties (T-218)
+	//   revision1.index, revision1.date, revision1.name, ... revision3.*: the project's revision table (T-218)
 	//   date: the date of properties.modified in local time, ISO "yyyy-MM-dd"; empty when never saved
 	//   definition: the block's name in `language` (else English)
 	//   sheetName, sheetNumber ("2"), sheetCount ("3", the sheets of the block), sheet ("2 / 3")
 	//   sheetFunction, sheetLocation: the sheet's IEC 81346 aspects without their sign
+	//   circuit: the sheet's circuit (T-218)
 	//   field.<key>: every custom field of the project and of the sheet; a sheet field wins over a project field of
 	//     the same key
 	CIRCUIT_SIMULATOR_API std::map<QString, QString> titleBlockFields(const Project& project, const QUuid& block, Id sheet,

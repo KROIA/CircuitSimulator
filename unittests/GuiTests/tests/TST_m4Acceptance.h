@@ -183,13 +183,13 @@ namespace M4AcceptanceTestHelpers
 		return tool && tool->definition() == QUuid::fromString(definition);
 	}
 
-	// The current sheet's frame left line (x = 8 on every format at 2.5 mm) drawn in ink in the light theme.
+	// The current sheet's frame left line (x = 4 on every format at 2.5 mm; 8 before T-218) drawn in ink in the light theme.
 	inline bool frameDrawn(SheetView& view)
 	{
 		view.setTheme(Theme::Kind::Light);
 		view.fitRect(QRectF(0, 0, 20, 20));
 		QApplication::processEvents();
-		return pixelAt(view, QPointF(8, 12.3)) == Theme::get(Theme::Kind::Light).ink;
+		return pixelAt(view, QPointF(4, 12.3)) == Theme::get(Theme::Kind::Light).ink;
 	}
 }
 

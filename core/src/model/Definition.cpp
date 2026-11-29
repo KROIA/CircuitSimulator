@@ -161,6 +161,28 @@ namespace CircuitSimulator
 		return name == QLatin1String("none") || paper.match(name).hasMatch();
 	}
 
+	QString titleBlockStyleName(TitleBlockStyle style)
+	{
+		switch (style)
+		{
+		case TitleBlockStyle::None:
+			return QStringLiteral("none");
+		case TitleBlockStyle::Compact:
+			return QStringLiteral("compact");
+		case TitleBlockStyle::Iso:
+			break;
+		}
+		return QStringLiteral("iso");
+	}
+
+	std::optional<TitleBlockStyle> titleBlockStyleOf(const QString& name)
+	{
+		for (const TitleBlockStyle style : { TitleBlockStyle::None, TitleBlockStyle::Compact, TitleBlockStyle::Iso })
+			if (name == titleBlockStyleName(style))
+				return style;
+		return std::nullopt;
+	}
+
 	Id Definition::addWire(Id sheetId, const Wire& wire, Id id)
 	{
 		Sheet* target = sheet(sheetId);

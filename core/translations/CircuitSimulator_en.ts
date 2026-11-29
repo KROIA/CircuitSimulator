@@ -2477,7 +2477,39 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Title block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Header strip (logo, topic, subject, page)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>not saved yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revisions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2498,6 +2530,22 @@
     </message>
     <message>
         <source>Custom title-block fields</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None (frame only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compact (strips across the page)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ISO 7200 (block bottom right)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2726,6 +2774,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Frame with zones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Project</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2850,11 +2902,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>ISO 5457 frame with ISO 7200 title block</source>
+        <source>Frame</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Frame</source>
+        <source>As the project: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Header strip (logo, topic, subject, page)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4000,6 +4060,38 @@
     </message>
     <message>
         <source>Page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plant section</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Topic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subject</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5488,10 +5580,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets the project&apos;s title, author and title-block fields; arguments not given stay.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Checks the current block, or the whole project: ERC findings and compile errors, one line each.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5625,6 +5713,10 @@
     </message>
     <message>
         <source>Duplicates instances, wires, labels and graphics 2 grid right and down; the copies become the selection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the project&apos;s title, author, title-block fields and title block layout; arguments not given stay.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6168,7 +6260,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sheets of a block (default: the current one): id, name, format, function, location, fields.</source>
+        <source>Sheets of a block (default: the current one): id, name, format, function, location, circuit, titleBlock (project when it follows the project), fields.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6424,7 +6516,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets the function (=) and location (+) aspects and the custom title-block fields of a sheet; arguments not given stay.</source>
+        <source>Sets the function (=) and location (+) aspects, the circuit, the title block layout and the custom title-block fields of a sheet; arguments not given stay.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6645,10 +6737,6 @@
     </message>
     <message>
         <source>Image</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Opens the project properties: title, drawing number, company, customer, plant, location, author, checked by, revision and custom title-block fields; OK runs project.setProperties (one undo step).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6969,6 +7057,10 @@
     </message>
     <message>
         <source>Set Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the project properties: title block layout, title, drawing number, company, customer, plant, location, author, checked by, revision, the compact layout&apos;s fields, logo and custom title-block fields; OK runs project.setProperties (one undo step).</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

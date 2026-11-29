@@ -4,6 +4,7 @@
 
 #include "model/Definition.h"
 #include <QDateTime>
+#include <array>
 #include <tuple>
 
 namespace CircuitSimulator
@@ -23,13 +24,36 @@ namespace CircuitSimulator
 		QString location;
 		QString checkedBy;
 		std::map<QString, QString> fields;	// custom title-block fields: key -> text
+		// T-218: the title block layout of the project's sheets (a sheet can override it) and the fields of the compact
+		// layout. A file without `titleBlock` is ISO (older files keep their look); file.new chooses compact.
+		TitleBlockStyle titleBlock = TitleBlockStyle::Iso;
+		bool headerStrip = false;	// compact only: the 10 mm header strip at the top (logo, topic, subject, page)
+		QString address;			// the company's address, under its name
+		QString plantSection;		// Anlageteil (the plant is `plant`)
+		QString project;			// Projekt
+		QString topic;				// Thema (header strip)
+		QString subject;			// Fach (header strip)
+		static constexpr int kRevisionRows = 3;
+		struct Revision
+		{
+			QString index;
+			QString date;
+			QString name;
+
+			bool empty() const { return index.isEmpty() && date.isEmpty() && name.isEmpty(); }
+			bool operator==(const Revision& other) const { return std::tie(index, date, name) == std::tie(other.index, other.date, other.name); }
+		};
+		std::array<Revision, kRevisionRows> revisions;	// the revision table of the compact layout, top row first
+		Resource logo;				// the logo of the header strip (id unused); empty data = none
 		QJsonObject extra;	// unknown keys (T-022)
 
 		bool operator==(const ProjectProperties& other) const
 		{
-			return std::tie(title, author, modified, company, customer, drawingNumber, documentRevision, plant, location, checkedBy, fields, extra)
+			return std::tie(title, author, modified, company, customer, drawingNumber, documentRevision, plant, location, checkedBy, fields, titleBlock,
+							headerStrip, address, plantSection, project, topic, subject, revisions, logo, extra)
 				== std::tie(other.title, other.author, other.modified, other.company, other.customer, other.drawingNumber, other.documentRevision,
-							other.plant, other.location, other.checkedBy, other.fields, other.extra);
+							other.plant, other.location, other.checkedBy, other.fields, other.titleBlock, other.headerStrip, other.address,
+							other.plantSection, other.project, other.topic, other.subject, other.revisions, other.logo, other.extra);
 		}
 		bool operator!=(const ProjectProperties& other) const { return !(*this == other); }
 	};

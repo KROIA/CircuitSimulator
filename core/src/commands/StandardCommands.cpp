@@ -414,6 +414,7 @@ namespace CircuitSimulator
 						 {}, [](CommandContext& context, const Args&) {
 							 Project project;
 							 project.id = QUuid::createUuid();
+							 project.properties.titleBlock = TitleBlockStyle::Compact;	// T-218; files without the key stay ISO
 							 Definition root(Definition::Kind::Block);
 							 const Id sheet = root.addSheet(QStringLiteral("Main"));
 							 root.sheet(sheet)->format = project.settings.defaultSheetFormat;	// D-046
@@ -908,7 +909,9 @@ namespace CircuitSimulator
 			{ "title", &ProjectProperties::title }, { "author", &ProjectProperties::author }, { "company", &ProjectProperties::company },
 			{ "customer", &ProjectProperties::customer }, { "drawingNumber", &ProjectProperties::drawingNumber },
 			{ "documentRevision", &ProjectProperties::documentRevision }, { "plant", &ProjectProperties::plant },
-			{ "location", &ProjectProperties::location }, { "checkedBy", &ProjectProperties::checkedBy } };
+			{ "location", &ProjectProperties::location }, { "checkedBy", &ProjectProperties::checkedBy },
+			{ "address", &ProjectProperties::address }, { "plantSection", &ProjectProperties::plantSection }, { "project", &ProjectProperties::project },
+			{ "topic", &ProjectProperties::topic }, { "subject", &ProjectProperties::subject } };
 
 		const std::pair<const char*, TagAspects> kTagAspectNames[] = {
 			{ "auto", TagAspects::Auto }, { "always", TagAspects::Always }, { "never", TagAspects::Never } };
@@ -939,7 +942,11 @@ namespace CircuitSimulator
 			for (const auto& property : kPropertyTexts)
 				propertyArguments.push_back({ QString::fromLatin1(property.first), Type::Text, false, QStringLiteral("one line") });
 			propertyArguments.push_back({ QStringLiteral("fields"), Type::Records, false, QStringLiteral("custom title-block fields {key, text}; replace all; key not empty, both one line") });
-			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the project's title, author and title-block fields; arguments not given stay.")),
+			propertyArguments.push_back({ QStringLiteral("titleBlock"), Type::Text, false, QStringLiteral("title block layout of the sheets: none, compact or iso") });
+			propertyArguments.push_back({ QStringLiteral("headerStrip"), Type::Bool, false, QStringLiteral("compact layout: the header strip at the top (logo, topic, subject, page)") });
+			propertyArguments.push_back({ QStringLiteral("revisions"), Type::Records, false, QStringLiteral("revision table of the compact layout {index, date, name}, top row first; replace all; at most 3, one line each") });
+			propertyArguments.push_back({ QStringLiteral("logo"), Type::Text, false, QStringLiteral("path of a PNG, JPEG, GIF, ... image: the logo of the header strip; empty removes it") });
+			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the project's title, author, title-block fields and title block layout; arguments not given stay.")),
 						   propertyArguments, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Properties")), {}, iconOf("project.setProperties") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString id = QStringLiteral("project.setProperties");
@@ -963,6 +970,40 @@ namespace CircuitSimulator
 										 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("fields") });
 									 properties.fields[key] = text;
 								 }
+							 }
+							 if (args.contains(QStringLiteral("titleBlock")))
+							 {
+								 const std::optional<TitleBlockStyle> style = titleBlockStyleOf(args.value(QStringLiteral("titleBlock")).toString());
+								 if (!style)
+									 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("titleBlock") });
+								 properties.titleBlock = *style;
+							 }
+							 properties.headerStrip = args.value(QStringLiteral("headerStrip"), properties.headerStrip).toBool();
+							 if (args.contains(QStringLiteral("revisions")))
+							 {
+								 const QVariantList records = args.value(QStringLiteral("revisions")).toList();
+								 if (records.size() > ProjectProperties::kRevisionRows)
+									 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("revisions") });
+								 properties.revisions = {};
+								 for (qsizetype row = 0; row < records.size(); ++row)
+								 {
+									 const QVariantMap record = records.at(row).toMap();
+									 ProjectProperties::Revision& revision = properties.revisions[std::size_t(row)];
+									 revision.index = record.value(QStringLiteral("index")).toString();
+									 revision.date = record.value(QStringLiteral("date")).toString();
+									 revision.name = record.value(QStringLiteral("name")).toString();
+									 if (!isPlainLine(revision.index) || !isPlainLine(revision.date) || !isPlainLine(revision.name))
+										 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("revisions") });
+								 }
+							 }
+							 if (args.contains(QStringLiteral("logo")))
+							 {
+								 const QString path = args.value(QStringLiteral("logo")).toString();
+								 Resource logo;
+								 CommandResult refused;
+								 if (!path.isEmpty() && !readImageFile(path, logo, refused))
+									 return refused;
+								 properties.logo = logo;
 							 }
 							 return commitEdit(context, id, [&](Transaction& t) {
 								 t.editProperties() = properties;

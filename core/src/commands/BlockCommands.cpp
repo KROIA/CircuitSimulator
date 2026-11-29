@@ -631,7 +631,7 @@ namespace CircuitSimulator
 
 		void addStructureQueries(CommandRegistry& registry)
 		{
-			registry.add({ QStringLiteral("query.sheets"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sheets of a block (default: the current one): id, name, format, function, location, fields.")),
+			registry.add({ QStringLiteral("query.sheets"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sheets of a block (default: the current one): id, name, format, function, location, circuit, titleBlock (project when it follows the project), fields.")),
 						   { { QStringLiteral("definition"), Type::Text, false, QStringLiteral("block definition id or English name; default: the current block") } }, kQuery,
 						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "List Sheets")), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
@@ -651,6 +651,8 @@ namespace CircuitSimulator
 															{ QStringLiteral("format"), sheet.format },
 															{ QStringLiteral("function"), sheet.function },
 															{ QStringLiteral("location"), sheet.location },
+															{ QStringLiteral("circuit"), sheet.circuit },
+															{ QStringLiteral("titleBlock"), sheet.titleBlock ? titleBlockStyleName(*sheet.titleBlock) : QStringLiteral("project") },
 															{ QStringLiteral("fields"), fields } });
 							 }
 							 return success(sheets);

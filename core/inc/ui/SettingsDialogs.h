@@ -10,6 +10,7 @@
 #include <QPointer>
 #include <QVariantMap>
 #include <functional>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -156,6 +157,12 @@ namespace CircuitSimulator
 	// "projectProperties.date" (QLabel), "projectProperties.fields" (QTableWidget, columns key and text),
 	// "projectProperties.fields.add", "projectProperties.fields.remove", "projectProperties.error",
 	// "projectProperties.buttons".
+	// T-218: the title block layout ("projectProperties.titleBlock", QComboBox with the data none, compact, iso), the
+	// header strip ("projectProperties.headerStrip", QCheckBox; compact only), the revision table of the compact layout
+	// ("projectProperties.revisions", QTableWidget of 3 rows, columns index, date, name) and the logo
+	// ("projectProperties.logo" QLabel preview, "projectProperties.logo.choose" opens a file dialog,
+	// "projectProperties.logo.remove"); they go to project.setProperties as titleBlock, headerStrip, revisions (all 3
+	// rows) and logo (the chosen file; empty removes it).
 	class CIRCUIT_SIMULATOR_API ProjectPropertiesDialog : public QDialog
 	{
 		Q_OBJECT
@@ -177,20 +184,35 @@ namespace CircuitSimulator
 		// The value of a titleBlockProperties() key in `properties`; empty for another key.
 		static QString propertyText(const ProjectProperties& properties, const QString& key);
 
+		// Fills `combo` with the title block layouts (T-218), data the file names none, compact, iso, and selects
+		// `current`.
+		static void fillTitleBlockStyles(QComboBox* combo, TitleBlockStyle current);
+		// The translated name of a layout: "None", "Compact (strips)", "ISO 7200 (block)".
+		static QString titleBlockStyleCaption(TitleBlockStyle style);
+
 		// Registers dialog.projectProperties (edit mode, enabled with a project): opens this dialog modeless over
 		// `window`; OK runs project.setProperties through `session`. An open one is closed first.
 		static void addCommand(ProjectSession& session, QWidget* window);
+
+		// The logo file to take on OK (test hook for the file dialog); empty removes the logo.
+		void setLogoFile(const QString& file);
 
 	public slots:
 		void accept() override;
 
 	private:
 		void addField(const QString& key, const QString& text);
+		void showLogo();
 
 		ProjectProperties m_properties;
 		Apply m_apply;
 		std::vector<std::pair<QString, QLineEdit*>> m_lines;	// argument key -> its line edit
 		QTableWidget* m_fields = nullptr;
+		QComboBox* m_titleBlock = nullptr;
+		QCheckBox* m_headerStrip = nullptr;
+		QTableWidget* m_revisions = nullptr;
+		QLabel* m_logo = nullptr;
+		std::optional<QString> m_logoFile;	// set: the logo changes to this file (empty: removed)
 		QLabel* m_error = nullptr;
 	};
 }

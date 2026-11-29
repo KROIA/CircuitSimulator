@@ -687,7 +687,7 @@ namespace CircuitSimulator
 		});
 		form->addRow(tr("Sheet format"), format);
 		addEditor(format);
-		QLabel* frame = new QLabel(sheet->format == QLatin1String("none") ? tr("None") : tr("ISO 5457 frame with ISO 7200 title block"), parent);
+		QLabel* frame = new QLabel(sheet->format == QLatin1String("none") ? tr("None") : tr("Frame with zones"), parent);
 		frame->setObjectName("properties.sheet.frame");
 		frame->setWordWrap(true);
 		form->addRow(tr("Frame"), frame);
@@ -712,14 +712,60 @@ namespace CircuitSimulator
 			form->addRow(ProjectPropertiesDialog::caption(caption), field);
 			addEditor(field);
 		}
+		// T-218: the circuit (compact title block) and the sheet's title block layout: the project's, or its own.
+		QLineEdit* circuit = new QLineEdit(sheet->circuit, parent);
+		circuit->setObjectName("properties.sheet.circuit");
+		circuit->setReadOnly(!editable);
+		connect(circuit, &QLineEdit::editingFinished, this, [this, circuit, sheetId]() {
+			const Definition* now = m_session.context().project.definition(m_session.context().block);
+			const Sheet* shown = now ? now->sheet(Id(sheetId)) : nullptr;
+			if (shown && circuit->text() != shown->circuit)
+				edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("circuit"), circuit->text() } });
+		});
+		form->addRow(ProjectPropertiesDialog::caption(QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Circuit")), circuit);
+		addEditor(circuit);
+		QComboBox* titleBlock = new QComboBox(parent);
+		titleBlock->setObjectName("properties.sheet.titleBlock");
+		ProjectPropertiesDialog::fillTitleBlockStyles(titleBlock, sheet->titleBlock.value_or(context.project.properties.titleBlock));
+		{
+			const QSignalBlocker blocker(titleBlock);
+			titleBlock->insertItem(0, tr("As the project: %1").arg(ProjectPropertiesDialog::titleBlockStyleCaption(context.project.properties.titleBlock)),
+								   QStringLiteral("project"));
+			if (!sheet->titleBlock)
+				titleBlock->setCurrentIndex(0);
+		}
+		titleBlock->setEnabled(editable && sheet->format != QLatin1String("none"));
+		connect(titleBlock, &QComboBox::currentIndexChanged, this, [this, titleBlock, sheetId]() {
+			edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("titleBlock"), titleBlock->currentData() } });
+		});
+		form->addRow(tr("Title block"), titleBlock);
+		addEditor(titleBlock);
 		if (editable)
 			addFieldRows(form, sheet->fields, QStringLiteral("properties.sheet.field"), [this, sheetId](const QVariantList& fields) {
 				edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("fields"), fields } });
 			});
 
-		// The project's title-block properties (H2), one command per change.
+		// The project's title-block properties (H2), one command per change: the layout and header strip (T-218), then
+		// the texts.
 		form->addRow(sectionLabel(tr("Project"), parent));
 		const ProjectProperties& properties = context.project.properties;
+		QComboBox* projectTitleBlock = new QComboBox(parent);
+		projectTitleBlock->setObjectName("properties.project.titleBlock");
+		ProjectPropertiesDialog::fillTitleBlockStyles(projectTitleBlock, properties.titleBlock);
+		connect(projectTitleBlock, &QComboBox::currentIndexChanged, this, [this, projectTitleBlock]() {
+			edit(QStringLiteral("project.setProperties"), { { QStringLiteral("titleBlock"), projectTitleBlock->currentData() } });
+		});
+		form->addRow(tr("Title block"), projectTitleBlock);
+		addEditor(projectTitleBlock);
+		QCheckBox* headerStrip = new QCheckBox(tr("Header strip (logo, topic, subject, page)"), parent);
+		headerStrip->setObjectName("properties.project.headerStrip");
+		headerStrip->setChecked(properties.headerStrip);
+		headerStrip->setEnabled(properties.titleBlock == TitleBlockStyle::Compact);
+		connect(headerStrip, &QCheckBox::toggled, this, [this](bool on) {
+			edit(QStringLiteral("project.setProperties"), { { QStringLiteral("headerStrip"), on } });
+		});
+		form->addRow(QString(), headerStrip);
+		addEditor(headerStrip);
 		for (const auto& [key, caption] : ProjectPropertiesDialog::titleBlockProperties())
 		{
 			const QString argument = QString::fromLatin1(key);

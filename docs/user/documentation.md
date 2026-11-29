@@ -23,15 +23,12 @@ Each change is one undo step.
 
 ### Paper, frame and title block
 
-A sheet with a format is drawn on its paper. The area around the paper is the desk, in a darker colour. The grid is shown only on the paper.
+A sheet with a format is drawn on its paper. The area around the paper is the desk, in a darker colour. The frame has a margin of 10 mm on every side. The grid is shown only inside the drawing area, so the margin looks the same all round.
 
 - **Frame:** the drawing area is split into 10 columns (1 to 10) and 6 rows (A to F). The numbers and letters are written in the margin around the frame. The columns are used in cross-references (see [Page references and cross-references](#page-references-and-cross-references)).
-- **Title block:** in the bottom right corner of the frame. It is filled in automatically:
-  - left: company, customer, plant and location;
-  - middle: the title, the block, the sheet name and the sheet's function and mounting location;
-  - right: drawing number, revision, date, author, checked by, and the sheet number as "n / m".
+- **Title block:** filled in automatically. Its layout is chosen per project, see [Title block layouts](#title-block-layouts).
 
-**Everything stays inside the frame.** On a sheet with a format, parts, wires, labels and graphics can only be placed or moved inside the frame:
+**Everything stays inside the drawing area.** On a sheet with a format, parts, wires, labels and graphics can only be placed or moved inside the frame, and not on the strips of the compact layout:
 
 - Moving with the mouse (dragging, **M**, pasting and duplicating with Ctrl+V and Ctrl+D) stops at the frame. The status bar then says "Stopped at the frame".
 - Wire corners, labels and shapes snap to the nearest point inside the frame.
@@ -52,6 +49,8 @@ Click an empty part of the sheet so that nothing is selected. The **Properties**
 | Name | the sheet name, also shown in the title block and on the sheet tab |
 | Sheet format | the paper size, see above |
 | Frame | the frame that goes with the format (read-only) |
+| Circuit | the circuit the sheet shows, for example `0 - 9`; shown in the compact title block |
+| Title block | **As the project** (the default), or a layout of its own for this sheet |
 | Function (=) | the function aspect of the sheet, for example `SD1` |
 | Mounting location (+) | the location aspect of the sheet, for example `CAB1` |
 | Custom field | adds your own field to the sheet |
@@ -62,7 +61,23 @@ Below the sheet, the section **Project** shows the title block fields of the who
 
 ### Project properties
 
-**File → Settings → Project Properties** opens the fields that fill the title block on every sheet: Title, Drawing number, Revision, Company, Customer, Plant, Location, Author and Checked by. The date is the date the project was last saved. Under **Custom title-block fields**, **Add Field** and **Remove Field** edit your own fields. Custom fields are saved with the project, but the title block does not show them yet.
+**File → Settings → Project Properties** opens the fields that fill the title block on every sheet: Title, Drawing number, Revision, Company, Address, Customer, Plant, Plant section, Project, Location, Topic, Subject, Author and Checked by. The date is the date the project was last saved. The same dialog holds the **Title block** layout, the **Header strip** checkbox, the **Logo** (**Choose...** and **Remove**) and the **Revisions** table with three rows (index, date, name). Under **Custom title-block fields**, **Add Field** and **Remove Field** edit your own fields. Custom fields are saved with the project, but the title block does not show them yet.
+
+### Title block layouts
+
+The layout of the title block is set for the whole project: in **Project Properties**, or in the **Properties** panel under **Project → Title block**. A single sheet can use another layout: **Title block** in its sheet properties. Each change is one undo step. The layouts are:
+
+| Layout | What it draws |
+|---|---|
+| **Compact** | a strip 20 mm high across the full width of the frame, at the bottom: company and address; title and sheet name; the revision table (index, date, name; three rows); plant, plant section and project; drawing number and circuit; the page |
+| **ISO 7200** | the block of 180 × 40 mm in the bottom right corner, as in earlier versions |
+| **None** | no title block; the frame and the zones stay |
+
+With the compact layout you can also switch on the **Header strip**: a strip 10 mm high across the top of the frame with the logo, the topic, the subject and the page. The logo is an image file chosen in Project Properties; it is saved in the project file.
+
+The strips are not part of the drawing area: the zones (columns and rows) divide only the area between them, and nothing can be placed on them. With ISO and None the drawing area is the whole frame.
+
+New projects start with the compact layout. Projects saved before this version open with the ISO 7200 layout, as before, and stay unchanged when saved. Printing and the PDF, SVG and PNG export draw the same layout as the screen. Report pages (BOM, wire list) use the project's layout.
 
 ### Drawing on a sheet
 

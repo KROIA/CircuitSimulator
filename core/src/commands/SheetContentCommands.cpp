@@ -124,39 +124,51 @@ namespace CircuitSimulator
 				refused = badArgument(command, QStringLiteral("image"));
 				return false;
 			}
-			QFile file(path);
-			if (!file.open(QIODevice::ReadOnly))
-			{
-				refused = failure(Diagnostic::Source::File, QStringLiteral("file.readFailed"), { path, file.errorString() });
-				return false;
-			}
 			Resource resource;
-			if (file.size() <= kMaxResourceBytes)	// refused before reading
-				resource.data = file.readAll();
-			if (file.size() > kMaxResourceBytes || resource.data.size() > kMaxResourceBytes)
-			{
-				refused = failure(Diagnostic::Source::File, QStringLiteral("file.tooLarge"), { path, QString::number(kMaxResourceBytes) });
+			if (!readImageFile(path, resource, refused))
 				return false;
-			}
-			QBuffer buffer(&resource.data);
-			QImageReader reader(&buffer);
-			const QByteArray format = reader.format();
-			const QSize pixels = reader.size();
-			if (format.isEmpty() || !pixels.isValid())
-			{
-				refused = failure(Diagnostic::Source::File, QStringLiteral("file.notImage"), { path });
-				return false;
-			}
-			if (pixels.width() > kMaxImagePixels || pixels.height() > kMaxImagePixels)
-			{
-				refused = failure(Diagnostic::Source::File, QStringLiteral("file.tooLarge"), { path, QString::number(kMaxImagePixels) });
-				return false;
-			}
-			resource.type = QStringLiteral("image/") + QString::fromLatin1(format);
 			image = std::move(resource);
 			return true;
 		}
+	}
 
+	bool readImageFile(const QString& path, Resource& image, CommandResult& refused)
+	{
+		QFile file(path);
+		if (!file.open(QIODevice::ReadOnly))
+		{
+			refused = failure(Diagnostic::Source::File, QStringLiteral("file.readFailed"), { path, file.errorString() });
+			return false;
+		}
+		Resource resource;
+		if (file.size() <= kMaxResourceBytes)	// refused before reading
+			resource.data = file.readAll();
+		if (file.size() > kMaxResourceBytes || resource.data.size() > kMaxResourceBytes)
+		{
+			refused = failure(Diagnostic::Source::File, QStringLiteral("file.tooLarge"), { path, QString::number(kMaxResourceBytes) });
+			return false;
+		}
+		QBuffer buffer(&resource.data);
+		QImageReader reader(&buffer);
+		const QByteArray format = reader.format();
+		const QSize pixels = reader.size();
+		if (format.isEmpty() || !pixels.isValid())
+		{
+			refused = failure(Diagnostic::Source::File, QStringLiteral("file.notImage"), { path });
+			return false;
+		}
+		if (pixels.width() > kMaxImagePixels || pixels.height() > kMaxImagePixels)
+		{
+			refused = failure(Diagnostic::Source::File, QStringLiteral("file.tooLarge"), { path, QString::number(kMaxImagePixels) });
+			return false;
+		}
+		resource.type = QStringLiteral("image/") + QString::fromLatin1(format);
+		image = std::move(resource);
+		return true;
+	}
+
+	namespace
+	{
 		std::optional<Label::Kind> labelKind(const QString& text)
 		{
 			if (text == QLatin1String("net"))

@@ -648,7 +648,7 @@ namespace CircuitSimulator
 		void centreOnSheet(const Project& project, Definition& block, Id sheet)
 		{
 			const Sheet& content = *std::as_const(block).sheet(sheet);
-			const SheetLayout layout = sheetLayout(content.format, project.settings.gridMm);
+			const SheetLayout layout = sheetLayout(project, content);
 			std::optional<QRectF> area = areaAboveTitleBlock(layout);
 			std::vector<Id> elements;
 			for (const Instance& instance : content.instances())

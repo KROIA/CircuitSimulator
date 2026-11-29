@@ -109,9 +109,10 @@ namespace CircuitSimulator
 		// linked parts on the sheet (linkedInstances()) get a backdrop in `hl` and a dashed `hl` line from its origin.
 		void setSelection(std::vector<Id> selection) { m_selection = std::move(selection); }
 		// Page mode (layer 2, T-104), on by default: a sheet with a format (not `none`) is drawn on its paper
-		// (sheetLayout()): the area around the paper in the theme's `desk`, the grid only on the paper, the ISO
-		// 5457-like frame with zone ticks and labels in its margin (zoneRect()), and the ISO 7200-like title block
-		// filled from titleBlockFields() (cached per block stamp). Its texts follow setTextsVisible(). Off, and on a
+		// (sheetLayout()): the area around the paper in the theme's `desk`, the grid only in the drawing area, the
+		// frame with zone ticks and labels in its margin (zoneRect()), and the title block of the sheet's layout (T-218:
+		// none, the compact strips with the project's logo, or the ISO 7200-like block) filled from titleBlockFields()
+		// (cached per block stamp). Its texts follow setTextsVisible(). Off, and on a
 		// `none` sheet, the sheet is drawn exactly as without formats (no paper, grid everywhere).
 		void setPageMode(bool on) { m_pageMode = on; }
 		// The page the sheet is in the document (T-166; documentPages(), as the Pages panel, the PDF export and the

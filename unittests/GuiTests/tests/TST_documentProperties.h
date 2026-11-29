@@ -3,7 +3,8 @@
 // a new project's sheet is A3 landscape (D-046); choosing A3 in Properties draws the frame, `none` removes it; a title
 // typed in Properties shows in the title block; custom sheet fields; a label renamed and a text graphic changed, one
 // undo step each; dialog.projectProperties sets the H2 fields in one step; an ERC code set to "off" on the ERC page
-// hides its finding, and the page lists every ERC code. Unthreaded; no sleeps.
+// hides its finding, and the page lists every ERC code; the title block layouts of T-218 (the project's layout, the
+// sheet's override, the header strip, a project and a sheet field), one undo step each. Unthreaded; no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -11,6 +12,7 @@
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QLineEdit>
@@ -104,11 +106,12 @@ public:
 		ADD_TEST(TST_documentProperties::ercOffHidesFinding);
 		ADD_TEST(TST_documentProperties::ercPageListsEveryCode);
 		ADD_TEST(TST_documentProperties::defaultFormatOfNewSheets);
+		ADD_TEST(TST_documentProperties::titleBlockLayouts);
 	}
 
 private:
 	// D-046: file.new gives the default A3 landscape. Choosing `none` in Properties removes the frame, A3 landscape
-	// draws it again (its left line at x = 8 in the theme's ink); each choice is one undo step.
+	// draws it again (its left line at x = 4 in the theme's ink; x = 8 before T-218); each choice is one undo step.
 	TEST_FUNCTION(formatShowsFrame)
 	{
 		TEST_START;
@@ -123,7 +126,7 @@ private:
 		view.setTheme(Theme::Kind::Light);
 		const Theme& theme = Theme::get(Theme::Kind::Light);
 		view.fitRect(QRectF(0, 0, 20, 20));
-		const QPointF onFrame(8, 12.3);
+		const QPointF onFrame(4, 12.3);
 		TEST_ASSERT(pixelAt(view, onFrame) == theme.ink);
 		QLabel* frame = waitFind<QLabel>(QStringLiteral("properties.sheet.frame"));
 		const QString withFrame = frame ? frame->text() : QString();
@@ -157,9 +160,11 @@ private:
 		const CommandContext& context = window.session().context();
 		const SheetLayout layout = sheetLayout(context.project, context.block, context.sheet);
 		TEST_ASSERT(layout.hasPaper());
-		// The title cell: 50..130 mm from the title block's left, its top 20 mm.
+		// T-218: a new project has the compact layout; its title cell is 70..175 mm from the strip's left, its top 12 mm
+		// (the ISO cell 50..130 mm x 20 mm before).
+		TEST_ASSERT(layout.style == TitleBlockStyle::Compact);
 		const double mm = 1.0 / context.project.settings.gridMm;
-		const QRectF titleCell(layout.titleBlock.left() + 50 * mm, layout.titleBlock.top(), 80 * mm, 20 * mm);
+		const QRectF titleCell(layout.titleBlock.left() + 70 * mm, layout.titleBlock.top(), 105 * mm, 12 * mm);
 		SheetView& view = window.sheetView();
 		view.setTheme(Theme::Kind::Light);
 		view.fitRect(layout.titleBlock);
@@ -450,6 +455,65 @@ private:
 		TEST_ASSERT(created && !created->sheets().empty());
 		if (created && !created->sheets().empty())
 			TEST_COMPARE(created->sheets().front().format, QStringLiteral("A4-portrait"));
+	}
+
+	// T-218: a new project has the compact layout. In Properties: the circuit (a sheet field) and the address (a project
+	// field) show in the strip; the header strip checkbox adds the top strip; the project's layout combo switches to
+	// ISO; the sheet's combo overrides it with `none` (no title block, the frame stays) and back to the project's. One
+	// undo step each; undo restores everything.
+	TEST_FUNCTION(titleBlockLayouts)
+	{
+		TEST_START;
+		using namespace DocumentPropertiesTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(newProject(window));
+		const CommandContext& context = window.session().context();
+		const auto layout = [&]() { return sheetLayout(context.project, context.block, context.sheet); };
+		const auto svg = [&]() {
+			return QString::fromUtf8(renderSheetSvg(context.project, *currentBlock(window), context.sheet, layout().paper, 4, true));
+		};
+		TEST_ASSERT(context.project.properties.titleBlock == TitleBlockStyle::Compact);
+		TEST_ASSERT(layout().style == TitleBlockStyle::Compact && layout().drawing.bottom() < layout().frame.bottom());
+		const int steps = window.session().undoStack().count();
+
+		TEST_ASSERT(enter(waitFind<QLineEdit>(QStringLiteral("properties.sheet.circuit")), QStringLiteral("0 - 9")));
+		TEST_COMPARE(currentSheet(window)->circuit, QStringLiteral("0 - 9"));
+		TEST_ASSERT(enter(waitFind<QLineEdit>(QStringLiteral("properties.project.address")), QStringLiteral("Main street 1")));
+		TEST_COMPARE(context.project.properties.address, QStringLiteral("Main street 1"));
+		TEST_COMPARE(window.session().undoStack().count(), steps + 2);
+		TEST_ASSERT(svg().contains(QStringLiteral("0 - 9")) && svg().contains(QStringLiteral("Main street 1")));
+
+		QCheckBox* header = waitFind<QCheckBox>(QStringLiteral("properties.project.headerStrip"));
+		TEST_ASSERT(header && header->isEnabled() && !header->isChecked());
+		TEST_ASSERT(UnitTest::Gui::click(header));
+		TEST_ASSERT(context.project.properties.headerStrip);
+		TEST_ASSERT(!layout().headerStrip.isEmpty() && layout().drawing.top() > layout().frame.top());
+		TEST_COMPARE(window.session().undoStack().count(), steps + 3);
+
+		TEST_ASSERT(chooseData(QStringLiteral("properties.project.titleBlock"), QStringLiteral("iso")));
+		TEST_ASSERT(context.project.properties.titleBlock == TitleBlockStyle::Iso);
+		TEST_ASSERT(layout().style == TitleBlockStyle::Iso && layout().drawing == layout().frame);
+		TEST_COMPARE(window.session().undoStack().count(), steps + 4);
+		header = waitFind<QCheckBox>(QStringLiteral("properties.project.headerStrip"));
+		TEST_ASSERT(header && !header->isEnabled());	// the header strip belongs to the compact layout
+
+		TEST_ASSERT(chooseData(QStringLiteral("properties.sheet.titleBlock"), QStringLiteral("none")));
+		TEST_ASSERT(currentSheet(window)->titleBlock == TitleBlockStyle::None);
+		TEST_ASSERT(layout().titleBlock.isEmpty() && !layout().frame.isEmpty());
+		TEST_COMPARE(window.session().undoStack().count(), steps + 5);
+		TEST_ASSERT(chooseData(QStringLiteral("properties.sheet.titleBlock"), QStringLiteral("project")));
+		TEST_ASSERT(!currentSheet(window)->titleBlock.has_value());
+		TEST_ASSERT(layout().style == TitleBlockStyle::Iso);
+		TEST_COMPARE(window.session().undoStack().count(), steps + 6);
+
+		for (int k = 0; k < 6; ++k)
+			TEST_ASSERT(window.session().run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(context.project.properties.titleBlock == TitleBlockStyle::Compact && !context.project.properties.headerStrip);
+		TEST_ASSERT(context.project.properties.address.isEmpty() && currentSheet(window)->circuit.isEmpty());
+		TEST_ASSERT(!currentSheet(window)->titleBlock.has_value());
 	}
 };
 

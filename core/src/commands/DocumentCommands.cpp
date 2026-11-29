@@ -1,5 +1,5 @@
 // @file DocumentCommands.cpp
-// @brief sheet.setFormat and sheet.setFields (T-100).
+// @brief sheet.setFormat and sheet.setFields (T-100; T-218: title block layout and circuit).
 #include "DocumentCommands.h"
 #include <algorithm>
 #include <utility>
@@ -91,10 +91,12 @@ namespace CircuitSimulator
 					 });
 
 		registry.add({ QStringLiteral("sheet.setFields"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the function (=) and location (+) aspects and the custom title-block fields of a sheet; arguments not given stay.")),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the function (=) and location (+) aspects, the circuit, the title block layout and the custom title-block fields of a sheet; arguments not given stay.")),
 					   { sheet,
 						 { QStringLiteral("function"), Type::Text, false, QStringLiteral("function aspect without '=', e.g. A1") },
 						 { QStringLiteral("location"), Type::Text, false, QStringLiteral("location aspect without '+', e.g. S2") },
+						 { QStringLiteral("circuit"), Type::Text, false, QStringLiteral("the circuit the sheet shows (compact title block), one line") },
+						 { QStringLiteral("titleBlock"), Type::Text, false, QStringLiteral("title block layout: project (the project's), none, compact or iso") },
 						 { QStringLiteral("fields"), Type::Records, false, QStringLiteral("custom title-block fields {key, text}; replace all; key not empty, both one line") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Sheet Fields")), {}, {} },
 					 currentIsBlock, [](CommandContext& context, const Args& args) {
@@ -109,6 +111,21 @@ namespace CircuitSimulator
 								 if (!isPlainLine(text) || text.contains(QLatin1Char('=')) || text.contains(QLatin1Char('+')) || text.contains(QLatin1Char('-')))
 									 return key;
 								 *aspect = text;
+							 }
+							 if (args.contains(QStringLiteral("circuit")))
+							 {
+								 const QString circuit = args.value(QStringLiteral("circuit")).toString();
+								 if (!isPlainLine(circuit))
+									 return QStringLiteral("circuit");
+								 changed.circuit = circuit;
+							 }
+							 if (args.contains(QStringLiteral("titleBlock")))
+							 {
+								 const QString text = args.value(QStringLiteral("titleBlock")).toString();
+								 const std::optional<TitleBlockStyle> style = titleBlockStyleOf(text);
+								 if (!style && text != QLatin1String("project"))
+									 return QStringLiteral("titleBlock");
+								 changed.titleBlock = style;
 							 }
 							 if (args.contains(QStringLiteral("fields")))
 							 {

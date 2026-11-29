@@ -1103,11 +1103,10 @@ namespace CircuitSimulator
 		constexpr double kZoneLabelMm = 3.5;		// zone label height
 		constexpr double kCaptionMm = 1.8;			// title block caption height
 		constexpr double kCellInsetMm = 1.0;		// caption and value from the cell edges
-		constexpr double kTitleBlockRefWidthMm = 180.0;	// the cell table's width (SheetFormatMm::kTitleBlockWidth)
-		constexpr double kTitleBlockRefHeightMm = 40.0;
 
-		// One cell of the ISO 7200-like title block: its rectangle in mm in the 180 x 40 mm block (scaled to the
-		// block's actual width), the titleBlockFields() key it shows, its caption and the value's text height.
+		// One cell of a title block table: its rectangle in mm in the table's reference size (scaled to the block's
+		// actual size), the titleBlockFields() key it shows (nullptr: a caption only, e.g. a table header; "logo": the
+		// project's logo image), its caption (nullptr: none) and the value's text height.
 		struct TitleCell
 		{
 			double x;
@@ -1141,12 +1140,84 @@ namespace CircuitSimulator
 			{ 130, 30, 50, 10, "page", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Page"), 3.5, true },
 		};
 
-		// The rectangle of `cell` in grid units in the title block `block`.
-		QRectF cellRect(const TitleCell& cell, const QRectF& block)
+		// The compact layout's bottom strip (T-218, Review 3 item 8), 400 x 20 mm scaled to the frame's width: the
+		// company and its address; the title and the sheet name; a revision table of 3 rows; plant, plant section and
+		// project above the drawing number and the circuit; the page in the document.
+		constexpr double kStripRefWidthMm = 400.0;
+		constexpr TitleCell kStripCells[] = {
+			{ 0, 0, 70, 10, "company", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Company"), 3.5, true },
+			{ 0, 10, 70, 10, "address", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Address"), 2.5, false },
+			{ 70, 0, 105, 12, "title", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Title"), 3.5, true },
+			{ 70, 12, 105, 8, "sheetName", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Sheet name"), 2.5, false },
+			{ 175, 0, 12, 5, nullptr, QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Index"), 0, false },
+			{ 187, 0, 30, 5, nullptr, QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Date"), 0, false },
+			{ 217, 0, 30, 5, nullptr, QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Name"), 0, false },
+			{ 175, 5, 12, 5, "revision1.index", nullptr, 2.5, false },
+			{ 187, 5, 30, 5, "revision1.date", nullptr, 2.5, false },
+			{ 217, 5, 30, 5, "revision1.name", nullptr, 2.5, false },
+			{ 175, 10, 12, 5, "revision2.index", nullptr, 2.5, false },
+			{ 187, 10, 30, 5, "revision2.date", nullptr, 2.5, false },
+			{ 217, 10, 30, 5, "revision2.name", nullptr, 2.5, false },
+			{ 175, 15, 12, 5, "revision3.index", nullptr, 2.5, false },
+			{ 187, 15, 30, 5, "revision3.date", nullptr, 2.5, false },
+			{ 217, 15, 30, 5, "revision3.name", nullptr, 2.5, false },
+			{ 247, 0, 36, 10, "plant", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Plant"), 2.5, false },
+			{ 283, 0, 36, 10, "plantSection", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Plant section"), 2.5, false },
+			{ 319, 0, 36, 10, "project", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Project"), 2.5, false },
+			{ 247, 10, 72, 10, "drawingNumber", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Drawing number"), 2.5, true },
+			{ 319, 10, 36, 10, "circuit", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Circuit"), 2.5, false },
+			{ 355, 0, 45, 20, "page", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Page"), 3.5, true },
+		};
+
+		// The compact layout's header strip (T-218), 400 x 10 mm scaled to the frame's width: the project's logo, the
+		// topic (Thema), the subject (Fach) and the page.
+		constexpr TitleCell kHeaderCells[] = {
+			{ 0, 0, 60, 10, "logo", nullptr, 0, false },
+			{ 60, 0, 150, 10, "topic", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Topic"), 3.5, true },
+			{ 210, 0, 130, 10, "subject", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Subject"), 3.5, true },
+			{ 340, 0, 60, 10, "page", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Page"), 2.5, true },
+		};
+
+		// A cell table in its reference size in mm, drawn into a rectangle of the layout.
+		struct TitleTable
 		{
-			const double sx = block.width() / kTitleBlockRefWidthMm;
-			const double sy = block.height() / kTitleBlockRefHeightMm;
-			return QRectF(block.left() + cell.x * sx, block.top() + cell.y * sy, cell.width * sx, cell.height * sy);
+			const TitleCell* begin = nullptr;
+			const TitleCell* end = nullptr;
+			double width = 0;
+			double height = 0;
+			QRectF block;	// grid units
+		};
+
+		// The cell tables of a layout: the ISO block, or the compact strip and its header strip; none for `none`.
+		std::vector<TitleTable> titleTables(const SheetLayout& layout)
+		{
+			std::vector<TitleTable> tables;
+			if (layout.titleBlock.isEmpty())
+				return tables;
+			if (layout.style == TitleBlockStyle::Iso)
+				tables.push_back({ std::begin(kTitleCells), std::end(kTitleCells), SheetFormatMm::kTitleBlockWidth, SheetFormatMm::kTitleBlockHeight,
+								   layout.titleBlock });
+			else
+			{
+				tables.push_back({ std::begin(kStripCells), std::end(kStripCells), kStripRefWidthMm, SheetFormatMm::kStripHeight, layout.titleBlock });
+				if (!layout.headerStrip.isEmpty())
+					tables.push_back({ std::begin(kHeaderCells), std::end(kHeaderCells), kStripRefWidthMm, SheetFormatMm::kHeaderStripHeight,
+									   layout.headerStrip });
+			}
+			return tables;
+		}
+
+		// The rectangle of `cell` in grid units in the block of `table`.
+		QRectF cellRect(const TitleCell& cell, const TitleTable& table)
+		{
+			const double sx = table.block.width() / table.width;
+			const double sy = table.block.height() / table.height;
+			return QRectF(table.block.left() + cell.x * sx, table.block.top() + cell.y * sy, cell.width * sx, cell.height * sy);
+		}
+
+		bool isLogoCell(const TitleCell& cell)
+		{
+			return cell.key && QLatin1String(cell.key) == QLatin1String("logo");
 		}
 
 		QPen framePen(const QColor& colour, double width)
@@ -1175,6 +1246,8 @@ namespace CircuitSimulator
 			QString language;
 			QString page;
 			QRectF titleBlock;
+			QRectF headerStrip;
+			TitleBlockStyle style = TitleBlockStyle::Iso;
 			double gridMm = 0;
 			std::shared_ptr<const std::vector<TitleText>> texts;
 		};
@@ -1187,7 +1260,8 @@ namespace CircuitSimulator
 			const auto matches = [&](const TitleEntry& entry)
 			{
 				return entry.block == block.id() && entry.sheet == sheet && entry.stamp == block.stamp() && entry.gridMm == layout.gridMm
-					&& entry.titleBlock == layout.titleBlock && entry.language == language && entry.page == page && entry.name == block.name
+					&& entry.titleBlock == layout.titleBlock && entry.headerStrip == layout.headerStrip && entry.style == layout.style
+					&& entry.language == language && entry.page == page && entry.name == block.name
 					&& entry.properties == project.properties;
 			};
 			static std::mutex mutex;
@@ -1204,27 +1278,30 @@ namespace CircuitSimulator
 			fields[QStringLiteral("page")] = page;
 			const double mm = 1.0 / layout.gridMm;
 			auto texts = std::make_shared<std::vector<TitleText>>();
-			for (const TitleCell& cell : kTitleCells)
-			{
-				const auto field = fields.find(QLatin1String(cell.key));
-				if (field == fields.end() || field->second.isEmpty())
-					continue;
-				const QRectF rect = cellRect(cell, layout.titleBlock);
-				TitleText text;
-				text.size = cell.valueMm * mm;
-				text.bold = cell.bold;
-				text.at = QPointF(rect.left() + kCellInsetMm * mm, rect.bottom() - kCellInsetMm * mm);
-				// Elided in the pixels drawUprightText lays the text out in.
-				const int pixels = std::max(1, int(std::lround(text.size / kPixel)));
-				const QFontMetricsF metrics(fonts.get(pixels, text.bold ? QFont::Bold : QFont::Normal));
-				text.text = metrics.elidedText(field->second, Qt::ElideRight, (rect.width() - 2 * kCellInsetMm * mm) / kPixel);
-				texts->push_back(std::move(text));
-			}
+			for (const TitleTable& table : titleTables(layout))
+				for (const TitleCell* cell = table.begin; cell != table.end; ++cell)
+				{
+					if (!cell->key || isLogoCell(*cell))
+						continue;
+					const auto field = fields.find(QLatin1String(cell->key));
+					if (field == fields.end() || field->second.isEmpty())
+						continue;
+					const QRectF rect = cellRect(*cell, table);
+					TitleText text;
+					text.size = cell->valueMm * mm;
+					text.bold = cell->bold;
+					text.at = QPointF(rect.left() + kCellInsetMm * mm, rect.bottom() - kCellInsetMm * mm);
+					// Elided in the pixels drawUprightText lays the text out in.
+					const int pixels = std::max(1, int(std::lround(text.size / kPixel)));
+					const QFontMetricsF metrics(fonts.get(pixels, text.bold ? QFont::Bold : QFont::Normal));
+					text.text = metrics.elidedText(field->second, Qt::ElideRight, (rect.width() - 2 * kCellInsetMm * mm) / kPixel);
+					texts->push_back(std::move(text));
+				}
 			cache.erase(std::remove_if(cache.begin(), cache.end(),
 									   [&](const TitleEntry& entry) { return entry.block == block.id() && entry.sheet == sheet; }),
 						cache.end());
 			cache.insert(cache.begin(), TitleEntry{ block.id(), sheet, block.stamp(), project.properties, block.name, language, page,
-													layout.titleBlock, layout.gridMm, texts });
+													layout.titleBlock, layout.headerStrip, layout.style, layout.gridMm, texts });
 			if (cache.size() > kTitleCacheSize)
 				cache.pop_back();
 			return texts;
@@ -1588,8 +1665,8 @@ namespace CircuitSimulator
 			return;
 		const double mm = 1.0 / layout.gridMm;	// grid units per mm
 		const QRectF& frame = layout.frame;
-		const QRectF& block = layout.titleBlock;
 		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// pens reach past the geometry
+		const std::vector<TitleTable> tables = titleTables(layout);
 
 		// Zone ticks at the inner zone borders, from the frame outwards.
 		QVector<QLineF> ticks;
@@ -1610,19 +1687,30 @@ namespace CircuitSimulator
 		painter.setPen(framePen(m_theme.ink, kThinLineMm * mm));
 		painter.drawLines(ticks);
 
-		// The title block on the paper colour (no grid dots behind its texts), its cells thin, its outline and the
-		// frame thick.
-		const bool blockVisible = margin.intersects(block);
+		// The title block tables on the paper colour, their cells thin, their outlines and the frame thick. The logo
+		// cell shows the project's logo fitted (T-218).
+		const bool blockVisible = std::any_of(tables.begin(), tables.end(), [&](const TitleTable& table) { return margin.intersects(table.block); });
 		if (blockVisible)
 		{
-			painter.fillRect(block, m_theme.bg);
-			for (const TitleCell& cell : kTitleCells)
-				painter.drawRect(cellRect(cell, block));
+			const QImage logo = resourceImage(m_project.properties.logo);
+			const double inset = kCellInsetMm * mm;
+			for (const TitleTable& table : tables)
+			{
+				painter.fillRect(table.block, m_theme.bg);
+				for (const TitleCell* cell = table.begin; cell != table.end; ++cell)
+				{
+					const QRectF rect = cellRect(*cell, table);
+					painter.drawRect(rect);
+					if (!logo.isNull() && isLogoCell(*cell))
+						drawImageFitted(painter, logo, rect.adjusted(inset, inset, -inset, -inset));
+				}
+			}
 		}
 		painter.setPen(framePen(m_theme.ink, kFrameLineMm * mm));
 		painter.drawRect(frame);
 		if (blockVisible)
-			painter.drawRect(block);
+			for (const TitleTable& table : tables)
+				painter.drawRect(table.block);
 
 		if (!m_textsVisible)
 			return;
@@ -1657,13 +1745,16 @@ namespace CircuitSimulator
 			return;
 		// Captions top-left in each cell, values bottom-left.
 		const double inset = kCellInsetMm * mm;
-		for (const TitleCell& cell : kTitleCells)
-		{
-			const QRectF rect = cellRect(cell, block);
-			drawUprightText(painter, fonts, base, rect.topLeft() + QPointF(inset, inset * 0.6),
-							QCoreApplication::translate("CircuitSimulator::SheetRenderer", cell.caption), TextAnchor::TopLeft, kCaptionMm * mm,
-							QFont::Normal, m_theme.label);
-		}
+		for (const TitleTable& table : tables)
+			for (const TitleCell* cell = table.begin; cell != table.end; ++cell)
+			{
+				if (!cell->caption)
+					continue;
+				const QRectF rect = cellRect(*cell, table);
+				drawUprightText(painter, fonts, base, rect.topLeft() + QPointF(inset, inset * 0.6),
+								QCoreApplication::translate("CircuitSimulator::SheetRenderer", cell->caption), TextAnchor::TopLeft, kCaptionMm * mm,
+								QFont::Normal, m_theme.label);
+			}
 		const QString page = m_pageCount > 0 ? pageNumberText(m_pageNumber, m_pageCount) : QString();
 		for (const TitleText& text : *titleTexts(m_project, m_block, m_sheet, layout, m_language, page, fonts))
 			drawUprightText(painter, fonts, base, text.at, text.text, TextAnchor::BottomLeft, text.size, text.bold ? QFont::Bold : QFont::Normal,
@@ -1714,9 +1805,10 @@ namespace CircuitSimulator
 
 		// Layer 1: paper and grid, every 5th dot stronger.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("paper and grid", CS_COLOR_STAGE_2);
-		// Page mode: the paper of a sheet with a format on the desk, the grid only where a whole dot fits on the paper.
+		// Page mode: the paper of a sheet with a format on the desk, the grid only in the drawing area (T-218, Review 3
+		// item 4: none outside the frame or under the title block strips, the same on every side).
 		const Sheet* shown = m_pageMode ? m_block.sheet(m_sheet) : nullptr;
-		const SheetLayout layout = shown ? sheetLayout(shown->format, m_project.settings.gridMm) : SheetLayout();
+		const SheetLayout layout = shown ? sheetLayout(m_project, *shown) : SheetLayout();
 		bool gridShown = m_theme.showGrid && m_gridVisible;
 		int x0 = int(std::floor(visible.left()));
 		int x1 = int(std::ceil(visible.right()));
@@ -1729,7 +1821,7 @@ namespace CircuitSimulator
 			gridShown = gridShown && !paper.isEmpty();
 			if (!paper.isEmpty())
 				painter.fillRect(paper, m_theme.bg);
-			const QRectF dotArea = layout.paper.adjusted(kGridDotMajor / 2, kGridDotMajor / 2, -kGridDotMajor / 2, -kGridDotMajor / 2);
+			const QRectF& dotArea = layout.drawing;
 			x0 = std::max(x0, int(std::ceil(dotArea.left())));
 			x1 = std::min(x1, int(std::floor(dotArea.right())));
 			y0 = std::max(y0, int(std::ceil(dotArea.top())));

@@ -1156,7 +1156,7 @@ namespace CircuitSimulator
 			{
 				for (const Sheet* sheet : byId(block.sheets()))
 				{
-					const SheetLayout layout = sheetLayout(sheet->format, m_project.settings.gridMm);
+					const SheetLayout layout = sheetLayout(m_project, *sheet);
 					if (!layout.hasPaper())
 						continue;
 					const auto reportOutside = [&](Id element, const std::vector<QPointF>& points) {

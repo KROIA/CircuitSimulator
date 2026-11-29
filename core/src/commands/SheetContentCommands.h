@@ -20,4 +20,8 @@ namespace CircuitSimulator
 	// (JSON pointer in the shape) for a shape that does not read; the image file as block.setImage
 	// (file.readFailed, file.tooLarge, file.notImage); the refusals of the operations.
 	void addSheetContentCommands(CommandRegistry& registry);
+
+	// Reads the image file `path` into `image` (data and media type, no id) as edit.addGraphic embeds it; false with
+	// `refused` set (file.readFailed, file.tooLarge above kMaxResourceBytes or kMaxImagePixels, file.notImage).
+	bool readImageFile(const QString& path, Resource& image, CommandResult& refused);
 }

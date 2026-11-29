@@ -188,11 +188,11 @@ namespace CircuitSimulator
 		layout->name = table.name;
 		layout->format = reportFormat(project);
 		const double gridMm = project.settings.gridMm;
-		const SheetLayout sheet = sheetLayout(layout->format, gridMm);
-		const QRectF frame = toMm(sheet.frame, gridMm);
-		const QRectF titleBlock = toMm(sheet.titleBlock, gridMm);
-		layout->tableMm = QRectF(QPointF(frame.left() + kInsetMm, frame.top() + kInsetMm + kHeadingRoomMm),
-								 QPointF(frame.right() - kInsetMm, titleBlock.top() - kInsetMm));
+		const SheetLayout sheet = sheetLayout(layout->format, gridMm, project.properties.titleBlock, project.properties.headerStrip);
+		// Inside the drawing area above the title block (T-218: below a header strip, above the compact strip).
+		const QRectF area = toMm(areaAboveTitleBlock(sheet).value_or(sheet.frame), gridMm);
+		layout->tableMm = QRectF(QPointF(area.left() + kInsetMm, area.top() + kInsetMm + kHeadingRoomMm),
+								 QPointF(area.right() - kInsetMm, area.bottom() - kInsetMm));
 		if (table.rows.empty() || table.headers.isEmpty() || layout->tableMm.isEmpty())
 			return layout;
 
@@ -290,7 +290,7 @@ namespace CircuitSimulator
 			block.sheet(shown)->format = layout.format;
 			paper.root = block.id();
 			paper.addDefinition(block);
-			const SheetLayout sheet = sheetLayout(layout.format, project.settings.gridMm);
+			const SheetLayout sheet = sheetLayout(layout.format, project.settings.gridMm, project.properties.titleBlock, project.properties.headerStrip);
 			painter.save();
 			painter.scale(project.settings.gridMm, project.settings.gridMm);
 			SheetRenderer renderer(paper, *paper.definition(paper.root), shown, theme);

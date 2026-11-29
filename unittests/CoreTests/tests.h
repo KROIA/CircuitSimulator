@@ -85,6 +85,7 @@
 #include "tests/TST_wireOverlap.h"
 #include "tests/TST_moveMode.h"
 #include "tests/TST_pageFrame.h"
+#include "tests/TST_titleBlockLayouts.h"
 #include "tests/TST_labelOffsets.h"
 #include "tests/TST_pushbuttonContacts.h"
 #include "tests/TST_newParts.h"

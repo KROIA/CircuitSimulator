@@ -241,8 +241,8 @@ private:
 		const QImage image(path);
 		TEST_COMPARE(image.size(), QSize(2480, 1754));
 		TEST_COMPARE(image.pixelColor(5, 5), QColor(Qt::white));
-		// The frame's left line at 20 mm, half way down: ink, not paper.
-		const int frameX = int(std::lround(20.0 / 25.4 * 150));
+		// The frame's left line at 10 mm (T-218: 20 mm before), half way down: ink, not paper.
+		const int frameX = int(std::lround(10.0 / 25.4 * 150));
 		bool inked = false;
 		for (int x = frameX - 2; x <= frameX + 2; ++x)
 			inked = inked || image.pixelColor(x, 877) != QColor(Qt::white);

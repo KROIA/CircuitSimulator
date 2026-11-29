@@ -17,8 +17,9 @@ namespace CrossReferenceTestHelpers
 	using namespace CircuitSimulator;
 	using namespace LibraryTestHelpers;
 
-	// Root block with two A3-landscape sheets (frame from x = 8, columns 15.6 grid wide at 2.5 mm). Device K1 (explicit
-	// tag): coil on sheet 1 at (20, 40) = column 1; main contacts on sheet 1 at (40, 20) = column 3; an NO contact on
+	// Root block with two A3-landscape sheets (frame from x = 4, columns 16 grid wide at 2.5 mm; T-218: from x = 8,
+	// 15.6 wide before). Device K1 (explicit tag): coil on sheet 1 at (20, 40) = column 2 (x = 20 is the border of columns
+	// 1 and 2 and belongs to column 2; column 1 before T-218); main contacts on sheet 1 at (40, 20) = column 3; an NO contact on
 	// sheet 1 at (78, 40) = column 5 (13-14); an NC contact on sheet 2 at (110, 40) = column 7 (21-22). A lamp bound to
 	// K1 has no cross-reference. Page references "X" on both sheets, "Y" on sheet 2 alone.
 	struct Fixture
@@ -106,7 +107,7 @@ private:
 		TEST_COMPARE(k1->drivers.size(), std::size_t(1));
 		TEST_COMPARE(k1->drivers.front().instance, f.coil);
 		TEST_COMPARE(k1->drivers.front().terminals, QString("A1-A2"));
-		TEST_COMPARE(k1->driverLocation(), QString("1.1"));
+		TEST_COMPARE(k1->driverLocation(), QString("1.2"));	// T-218: was 1.1 (the coil's x = 20 is now a column border)
 		// EPLAN style (Q2): main poles first, then NO, then NC; sheet.column and terminals, no row letter.
 		TEST_COMPARE(k1->mirror(), QStringList({ "1.3 1-2", "1.3 3-4", "1.3 5-6", "1.5 13-14", "2.7 21-22" }));
 		TEST_COMPARE(k1->contacts.size(), std::size_t(5));
@@ -217,10 +218,11 @@ private:
 		rootOf(f).sheet(f.sheet2)->format = QStringLiteral("A4-portrait");
 		const std::shared_ptr<const CrossReferences> portrait = crossReferences(f.project, f.root);
 		TEST_ASSERT(portrait != moved);
-		// A4 portrait at 2.5 mm: frame from x = 8, 72 grid wide, columns 7.2 wide: x = 30 is column 4.
+		// A4 portrait at 2.5 mm: frame from x = 4, 76 grid wide, columns 7.6 wide: x = 30 is column 4.
 		TEST_COMPARE(portrait->device(f.k1)->mirror().back(), QString("2.4 21-22"));
 
-		// The grid pitch scales the paper: at 5 mm the A4 frame is 36 grid wide (columns 3.6), so x = 30 is column 8.
+		// The grid pitch scales the paper: at 5 mm the A4 frame is 38 grid wide from x = 2 (columns 3.8), so x = 30 is
+		// column 8.
 		f.project.settings.gridMm = 5.0;
 		const std::shared_ptr<const CrossReferences> coarse = crossReferences(f.project, f.root);
 		TEST_ASSERT(coarse != portrait);
@@ -300,7 +302,7 @@ private:
 		const QVariantMap k1 = devices.front().toMap();
 		TEST_COMPARE(k1.value("tag").toString(), QString("K1"));
 		TEST_COMPARE(k1.value("designation").toString(), QString("-K1"));
-		TEST_COMPARE(k1.value("driverLocation").toString(), QString("1.1"));
+		TEST_COMPARE(k1.value("driverLocation").toString(), QString("1.2"));	// T-218: was 1.1, as contactMirrorRows
 		TEST_COMPARE(k1.value("mirror").toStringList(), QStringList({ "1.3 1-2", "1.3 3-4", "1.3 5-6", "1.5 13-14", "2.7 21-22" }));
 		const QVariantMap nc = k1.value("contacts").toList().back().toMap();
 		TEST_COMPARE(nc.value("kind").toString(), QString("NC"));

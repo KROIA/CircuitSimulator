@@ -353,6 +353,17 @@ namespace CircuitSimulator
 			return format;
 		}
 
+		void readResourceData(const Node& item, Resource& resource);
+
+		// A title block layout name (T-218); a name the app does not know is file.unsupported.
+		TitleBlockStyle readTitleBlockStyle(const Node& node)
+		{
+			const std::optional<TitleBlockStyle> style = titleBlockStyleOf(node.string());
+			if (!style)
+				refuse("file.unsupported", node.path);
+			return *style;
+		}
+
 		ProjectProperties readProperties(const Node& node)
 		{
 			ProjectProperties properties;
@@ -380,6 +391,36 @@ namespace CircuitSimulator
 			properties.location = readOptionalString(node["location"]);
 			properties.checkedBy = readOptionalString(node["checkedBy"]);
 			properties.fields = readTextMap(node["fields"]);
+			// T-218: the title block layout and the compact layout's fields.
+			if (node["titleBlock"].present())
+				properties.titleBlock = readTitleBlockStyle(node["titleBlock"]);
+			if (node["headerStrip"].present())
+				properties.headerStrip = node["headerStrip"].boolean();
+			properties.address = readOptionalString(node["address"]);
+			properties.plantSection = readOptionalString(node["plantSection"]);
+			properties.project = readOptionalString(node["project"]);
+			properties.topic = readOptionalString(node["topic"]);
+			properties.subject = readOptionalString(node["subject"]);
+			if (const Node revisions = node["revisions"]; revisions.present())
+			{
+				if (revisions.size() > ProjectProperties::kRevisionRows)
+					refuse("file.invalid", revisions.path);
+				for (qsizetype k = 0; k < revisions.size(); ++k)
+				{
+					const Node row = revisions[k];
+					row.object();
+					ProjectProperties::Revision& revision = properties.revisions[std::size_t(k)];
+					revision.index = readOptionalString(row["index"]);
+					revision.date = readOptionalString(row["date"]);
+					revision.name = readOptionalString(row["name"]);
+				}
+			}
+			if (const Node logo = node["logo"]; logo.present())
+			{
+				logo.object();
+				readResourceData(logo, properties.logo);
+				properties.logo.extra = extrasOf(logo);
+			}
 			properties.extra = extrasOf(node);
 			return properties;
 		}
@@ -948,6 +989,26 @@ namespace CircuitSimulator
 			return std::nullopt;
 		}
 
+		// The `type` and base64 `data` of a resource (a definition's resources, the project's logo, T-218), within the
+		// I6 caps.
+		void readResourceData(const Node& item, Resource& resource)
+		{
+			resource.type = item["type"].string();
+			const Node data = item["data"];
+			const QByteArray encoded = data.string().toLatin1();
+			if (encoded.size() / 4 * 3 > kMaxResourceBytes + 3)	// refused before decoding
+				refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
+			const QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+			if (!decoded)
+				refuse("file.invalid", data.path);
+			resource.data = decoded.decoded;
+			if (resource.data.size() > kMaxResourceBytes)
+				refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
+			const std::optional<std::pair<qint64, qint64>> pixels = imagePixels(resource.data);
+			if (pixels && (pixels->first > kMaxImagePixels || pixels->second > kMaxImagePixels))
+				refuse("file.tooLarge", data.path, { QString::number(kMaxImagePixels) });
+		}
+
 		std::vector<Resource> readResources(const Node& node)
 		{
 			std::vector<Resource> resources;
@@ -959,20 +1020,7 @@ namespace CircuitSimulator
 				if (resource.id.isEmpty()
 					|| std::any_of(resources.begin(), resources.end(), [&resource](const Resource& other) { return other.id == resource.id; }))
 					refuse("file.invalid", item["id"].path);
-				resource.type = item["type"].string();
-				const Node data = item["data"];
-				const QByteArray encoded = data.string().toLatin1();
-				if (encoded.size() / 4 * 3 > kMaxResourceBytes + 3)	// refused before decoding
-					refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
-				const QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
-				if (!decoded)
-					refuse("file.invalid", data.path);
-				resource.data = decoded.decoded;
-				if (resource.data.size() > kMaxResourceBytes)
-					refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
-				const std::optional<std::pair<qint64, qint64>> pixels = imagePixels(resource.data);
-				if (pixels && (pixels->first > kMaxImagePixels || pixels->second > kMaxImagePixels))
-					refuse("file.tooLarge", data.path, { QString::number(kMaxImagePixels) });
+				readResourceData(item, resource);
 				resource.extra = extrasOf(item);
 				resources.push_back(resource);
 			}
@@ -1266,6 +1314,9 @@ namespace CircuitSimulator
 					added->function = readOptionalString(sheet["function"]);
 					added->location = readOptionalString(sheet["location"]);
 					added->fields = readTextMap(sheet["fields"]);
+					if (sheet["titleBlock"].present())
+						added->titleBlock = readTitleBlockStyle(sheet["titleBlock"]);
+					added->circuit = readOptionalString(sheet["circuit"]);
 					const Node instances = sheet["instances"];
 					for (qsizetype k = 0; k < instances.size(); ++k)
 					{
@@ -1895,6 +1946,10 @@ namespace CircuitSimulator
 						item["location"] = sheet->location;
 					if (!sheet->fields.empty())
 						item["fields"] = writeTextMap(sheet->fields);
+					if (sheet->titleBlock)
+						item["titleBlock"] = titleBlockStyleName(*sheet->titleBlock);
+					if (!sheet->circuit.isEmpty())
+						item["circuit"] = sheet->circuit;
 					sheets.append(withExtras(item, sheet->extra));
 				}
 				object["sheets"] = sheets;
@@ -2057,6 +2112,40 @@ namespace CircuitSimulator
 				properties[QLatin1String(key)] = *text;
 		if (!project.properties.fields.empty())
 			properties["fields"] = writeTextMap(project.properties.fields);
+		// T-218: each key only when not at its default, so files without them keep their bytes.
+		if (project.properties.titleBlock != ProjectProperties().titleBlock)
+			properties["titleBlock"] = titleBlockStyleName(project.properties.titleBlock);
+		if (project.properties.headerStrip)
+			properties["headerStrip"] = true;
+		const std::pair<const char*, const QString*> compactTexts[] = {
+			{ "address", &project.properties.address }, { "plantSection", &project.properties.plantSection }, { "project", &project.properties.project },
+			{ "topic", &project.properties.topic }, { "subject", &project.properties.subject } };
+		for (const auto& [key, text] : compactTexts)
+			if (!text->isEmpty())
+				properties[QLatin1String(key)] = *text;
+		int revisionRows = ProjectProperties::kRevisionRows;
+		while (revisionRows > 0 && project.properties.revisions[std::size_t(revisionRows - 1)].empty())
+			--revisionRows;
+		if (revisionRows > 0)
+		{
+			QJsonArray revisions;
+			for (int k = 0; k < revisionRows; ++k)
+			{
+				const ProjectProperties::Revision& revision = project.properties.revisions[std::size_t(k)];
+				QJsonObject row;
+				if (!revision.index.isEmpty())
+					row["index"] = revision.index;
+				if (!revision.date.isEmpty())
+					row["date"] = revision.date;
+				if (!revision.name.isEmpty())
+					row["name"] = revision.name;
+				revisions.append(row);
+			}
+			properties["revisions"] = revisions;
+		}
+		if (!project.properties.logo.data.isEmpty())
+			properties["logo"] = withExtras({ { "type", project.properties.logo.type }, { "data", QString::fromLatin1(project.properties.logo.data.toBase64()) } },
+											project.properties.logo.extra);
 		properties = withExtras(properties, project.properties.extra);
 		if (!properties.isEmpty())
 			root["properties"] = properties;

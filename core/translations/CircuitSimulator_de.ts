@@ -2477,8 +2477,40 @@
         <translation>Projekteigenschaften</translation>
     </message>
     <message>
+        <source>Title block</source>
+        <translation>Schriftfeld</translation>
+    </message>
+    <message>
+        <source>Header strip (logo, topic, subject, page)</source>
+        <translation>Kopfleiste (Logo, Thema, Fach, Seite)</translation>
+    </message>
+    <message>
         <source>not saved yet</source>
         <translation>noch nicht gespeichert</translation>
+    </message>
+    <message>
+        <source>Choose...</source>
+        <translation>Wählen...</translation>
+    </message>
+    <message>
+        <source>Choose Logo</source>
+        <translation>Logo wählen</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg)</source>
+        <translation>Bilder (*.png *.jpg *.jpeg *.gif *.bmp *.svg)</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation>Logo</translation>
+    </message>
+    <message>
+        <source>Revisions</source>
+        <translation>Revisionen</translation>
     </message>
     <message>
         <source>Field</source>
@@ -2499,6 +2531,22 @@
     <message>
         <source>Custom title-block fields</source>
         <translation>Eigene Schriftfeld-Felder</translation>
+    </message>
+    <message>
+        <source>No logo</source>
+        <translation>Kein Logo</translation>
+    </message>
+    <message>
+        <source>None (frame only)</source>
+        <translation>Keines (nur Rahmen)</translation>
+    </message>
+    <message>
+        <source>Compact (strips across the page)</source>
+        <translation>Kompakt (Leisten über die Blattbreite)</translation>
+    </message>
+    <message>
+        <source>ISO 7200 (block bottom right)</source>
+        <translation>ISO 7200 (Feld unten rechts)</translation>
     </message>
     <message>
         <source>A custom field with text needs a name.</source>
@@ -2726,6 +2774,10 @@
         <translation>Name</translation>
     </message>
     <message>
+        <source>Frame with zones</source>
+        <translation>Rahmen mit Feldeinteilung</translation>
+    </message>
+    <message>
         <source>Project</source>
         <translation>Projekt</translation>
     </message>
@@ -2850,12 +2902,20 @@
         <translation>Keine</translation>
     </message>
     <message>
-        <source>ISO 5457 frame with ISO 7200 title block</source>
-        <translation>Rahmen nach ISO 5457 mit Schriftfeld nach ISO 7200</translation>
-    </message>
-    <message>
         <source>Frame</source>
         <translation>Rahmen</translation>
+    </message>
+    <message>
+        <source>As the project: %1</source>
+        <translation>Wie das Projekt: %1</translation>
+    </message>
+    <message>
+        <source>Title block</source>
+        <translation>Schriftfeld</translation>
+    </message>
+    <message>
+        <source>Header strip (logo, topic, subject, page)</source>
+        <translation>Kopfleiste (Logo, Thema, Fach, Seite)</translation>
     </message>
     <message>
         <source>not saved yet</source>
@@ -4001,6 +4061,38 @@
     <message>
         <source>Page</source>
         <translation>Seite</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Adresse</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>Index</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Plant section</source>
+        <translation>Anlagenteil</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Circuit</source>
+        <translation>Stromkreis</translation>
+    </message>
+    <message>
+        <source>Topic</source>
+        <translation>Thema</translation>
+    </message>
+    <message>
+        <source>Subject</source>
+        <translation>Fach</translation>
     </message>
 </context>
 <context>
@@ -5492,10 +5584,6 @@
         <translation>Duplizieren</translation>
     </message>
     <message>
-        <source>Sets the project&apos;s title, author and title-block fields; arguments not given stay.</source>
-        <translation>Setzt Titel, Autor und Schriftfeld-Felder des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
-    </message>
-    <message>
         <source>Checks the current block, or the whole project: ERC findings and compile errors, one line each.</source>
         <translation>Prüft den aktuellen Block oder das ganze Projekt: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
     </message>
@@ -5626,6 +5714,10 @@
     <message>
         <source>Duplicates instances, wires, labels and graphics 2 grid right and down; the copies become the selection.</source>
         <translation>Dupliziert Instanzen, Leitungen, Netznamen und Grafiken um 2 Raster nach rechts unten; die Kopien werden ausgewählt.</translation>
+    </message>
+    <message>
+        <source>Sets the project&apos;s title, author, title-block fields and title block layout; arguments not given stay.</source>
+        <translation>Setzt Titel, Autor, Schriftfeld-Felder und Schriftfeld-Layout des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
     </message>
     <message>
         <source>Sets project settings (A16); arguments not given stay.</source>
@@ -6168,8 +6260,8 @@
         <translation>Definition löschen</translation>
     </message>
     <message>
-        <source>Sheets of a block (default: the current one): id, name, format, function, location, fields.</source>
-        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name, Format, Funktion, Ort, Felder.</translation>
+        <source>Sheets of a block (default: the current one): id, name, format, function, location, circuit, titleBlock (project when it follows the project), fields.</source>
+        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name, Format, Funktion, Ort, Stromkreis, titleBlock (project, wenn es dem Projekt folgt), Felder.</translation>
     </message>
     <message>
         <source>List Sheets</source>
@@ -6424,8 +6516,8 @@
         <translation>Blattformat setzen</translation>
     </message>
     <message>
-        <source>Sets the function (=) and location (+) aspects and the custom title-block fields of a sheet; arguments not given stay.</source>
-        <translation>Setzt Funktions- (=) und Ortskennzeichen (+) sowie die eigenen Schriftfeld-Felder eines Blatts; nicht angegebene Argumente bleiben unverändert.</translation>
+        <source>Sets the function (=) and location (+) aspects, the circuit, the title block layout and the custom title-block fields of a sheet; arguments not given stay.</source>
+        <translation>Setzt Funktions- (=) und Ortskennzeichen (+), den Stromkreis, das Schriftfeld-Layout sowie die eigenen Schriftfeld-Felder eines Blatts; nicht angegebene Argumente bleiben unverändert.</translation>
     </message>
     <message>
         <source>Set Sheet Fields</source>
@@ -6646,10 +6738,6 @@
     <message>
         <source>Image</source>
         <translation>Bild</translation>
-    </message>
-    <message>
-        <source>Opens the project properties: title, drawing number, company, customer, plant, location, author, checked by, revision and custom title-block fields; OK runs project.setProperties (one undo step).</source>
-        <translation>Öffnet die Projekteigenschaften: Titel, Zeichnungsnummer, Firma, Kunde, Anlage, Ort, Autor, Geprüft, Revision und eigene Schriftfeld-Felder; OK führt project.setProperties aus (ein Rückgängig-Schritt).</translation>
     </message>
     <message>
         <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document, then the BOM and wire list pages, or the shown sheet.</source>
@@ -6970,6 +7058,10 @@
     <message>
         <source>Set Inputs</source>
         <translation>Eingänge setzen</translation>
+    </message>
+    <message>
+        <source>Opens the project properties: title block layout, title, drawing number, company, customer, plant, location, author, checked by, revision, the compact layout&apos;s fields, logo and custom title-block fields; OK runs project.setProperties (one undo step).</source>
+        <translation>Öffnet die Projekteigenschaften: Schriftfeld-Layout, Titel, Zeichnungsnummer, Firma, Kunde, Anlage, Ort, Autor, Geprüft, Revision, die Felder des kompakten Layouts, Logo und eigene Schriftfeld-Felder; OK führt project.setProperties aus (ein Rückgängig-Schritt).</translation>
     </message>
 </context>
 <context>

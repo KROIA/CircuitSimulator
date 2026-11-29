@@ -365,7 +365,7 @@ private:
 		TEST_ASSERT(found.front().locations.size() == 2 && found.front().locations[1].element == gnd);
 	}
 
-	// On an A3-landscape sheet (frame (8, 4) to (164, 114.8) at 2.5 mm) the part at (200, 40) and a wire reaching
+	// On an A3-landscape sheet (frame (4, 4) to (164, 114.8) at 2.5 mm) the part at (200, 40) and a wire reaching
 	// x = 170 lie outside; a `none` sheet has no frame.
 	TEST_FUNCTION(outsideFrame)
 	{

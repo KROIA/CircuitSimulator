@@ -281,7 +281,7 @@ namespace CircuitSimulator
 			{
 				if (sheet.kind != Sheet::Kind::Schematic)
 					continue;
-				const std::optional<QRectF> area = drawingArea(sheetLayout(sheet.format, m_project.settings.gridMm));
+				const std::optional<QRectF> area = drawingArea(sheetLayout(m_project, sheet));
 				if (!area)
 					continue;
 				const Sheet* old = before.sheet(sheet.id());

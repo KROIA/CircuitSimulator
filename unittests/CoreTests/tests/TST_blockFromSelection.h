@@ -916,7 +916,7 @@ private:
 		for (const Wire& wire : sheet.wires())
 			elements.push_back(wire.id());
 		const std::optional<QRectF> box = framePointBounds(project, sheet, elements);
-		const SheetLayout layout = sheetLayout(sheet.format, project.settings.gridMm);
+		const SheetLayout layout = sheetLayout(project, sheet);	// T-218: with the project's title block layout
 		const std::optional<QRectF> area = areaAboveTitleBlock(layout);
 		TEST_ASSERT(box && area && layout.hasPaper());
 		if (!box || !area)
