@@ -49,6 +49,11 @@ namespace CircuitSimulator
 		// by the constructor, so GuiTests get the style too, and by CircuitSim's main() right after the application.
 		static void useFusionStyle();
 
+		// Makes the app icon (T-217, tools/icon) the application's window icon, so the windows, the dialogs and the
+		// taskbar show it: the PNGs of 16 to 256 px built in from icons.qrc (":/icons/app"). Called by CircuitSim's
+		// main() and by the GuiTests' main().
+		static void useAppIcon();
+
 	signals:
 		void changed(Theme::Kind kind);
 		void modeChanged(ThemeMode mode);

@@ -8,12 +8,19 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QCoreApplication>
+#include <QIcon>
 #include <QStyle>
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QWidget>
 #include <algorithm>
 #include <vector>
+
+// Q_INIT_RESOURCE must be used outside any namespace; a static library does not register its resources itself.
+static void initAppIcon()
+{
+	Q_INIT_RESOURCE(icons);
+}
 
 namespace CircuitSimulator
 {
@@ -184,6 +191,15 @@ namespace CircuitSimulator
 		QApplication::setStyle(fusion);
 		if (explicitPalette)
 			QApplication::setPalette(kept);
+	}
+
+	void AppTheme::useAppIcon()
+	{
+		initAppIcon();
+		QIcon icon;
+		for (const int size : { 16, 24, 32, 48, 64, 128, 256 })
+			icon.addFile(QStringLiteral(":/icons/app/AppIcon_%1.png").arg(size), QSize(size, size));
+		QApplication::setWindowIcon(icon);
 	}
 
 	QColor messageColour(MessageTone tone, Theme::Kind kind)
