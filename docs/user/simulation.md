@@ -28,6 +28,10 @@ Tunable parameters (for example the load of a motor, the current setting of a mo
 
 Docs site: *Tutorials → Running a simulation → Changing values while running*.
 
+## What operates a part
+
+The **Actions** section of the Properties panel says, per action, what operates it: **Mouse** (the left button on the symbol), **Key** (a keyboard key), or the **linked device**. The last one reads **Linked device (K1)** when the part is linked to device K1: the action is on while K1 is switched on, so a contact switches when the coil of K1 picks up. A help line under the rows says the same. On a part that is not linked to any device it reads **Device (not linked)**, and the circuit check warns (*Device source without a linked device*): link the part under **Bound to** or give it the device's tag. The linked device is not offered on a part that drives its own device (a coil, a pushbutton), because the action would follow itself, nor for an adjustable value such as a potentiometer wiper.
+
 ## Scope and timing diagram
 
 Every signal of the parts is recorded from the start of a run. The **Scope** panel shows chosen signals as lanes over time (right-click a part → **Add to Scope**), with a time window, Follow, and two cursors for measuring Δt. **Export Scope** writes the diagram as SVG/PNG or the values as CSV; the lanes are saved with the project, measured quantities too; changing them marks the project as changed. From the command line, `CircuitSimCli --signals ... --export-timing file.svg --trace file.csv` does the same for a whole stimulus run.

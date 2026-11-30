@@ -90,7 +90,7 @@ With **Select**: click or drag a box to select; drag to move; drag a corner to r
 
 ### Contact mirror
 
-A part that drives a device (a coil, a pushbutton, a switch, a protective device) gets a contact mirror on the sheet: the table of the contacts of its device. In the symbol editor a dashed box with the sample text `13-14` shows where the mirror goes. By default it is centred just below the drawing.
+A part that drives a device (a coil, a pushbutton, a switch, a protective device) gets a contact mirror on the sheet: the table of the contacts of its device. In the symbol editor a dashed box with the sample text `13-14` shows where the mirror goes. Without a place of its own it is centred just below the drawing. The parts of the library put it below and left of their terminals, so the wires that leave the terminals never cross it; a new part of your own starts centred below.
 
 - **Move it:** drag the box with **Select**. Use this when wires run through the part from top to bottom, for example on a 4-pole RCD: put the mirror beside the poles so that no wire crosses it. The top centre of the mirror goes where the top centre of the box is.
 - **Back to the default place:** **Default Position** on the Symbol page.

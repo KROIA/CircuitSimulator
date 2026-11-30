@@ -152,7 +152,7 @@ private:
 		if (!base)
 			return;
 		TEST_ASSERT(base->variantOf.isNull());
-		TEST_COMPARE(base->revision, 4);	// I-047: data line under the tag
+		TEST_COMPARE(base->revision, 5);	// I-047: data line under the tag; T-224: mirror below left
 		TEST_COMPARE(defaultOf(setting(*base)), 2.2);
 		const std::vector<SettingRangeVariant> family = settingRangeVariants(empty, libraries, *base);
 		TEST_COMPARE(family.size(), std::size_t(24));
@@ -367,7 +367,7 @@ private:
 		if (!base)
 			return;
 		TEST_ASSERT(base->variantOf.isNull());
-		TEST_COMPARE(base->revision, 3);
+		TEST_COMPARE(base->revision, 4);	// T-224: mirror below left
 		TEST_COMPARE(defaultOf(setting(*base)), 1.27);
 		TEST_COMPARE(base->pins().size(), std::size_t(10));
 		const std::vector<SettingRangeVariant> family = settingRangeVariants(empty, libraries, *base);
@@ -389,7 +389,7 @@ private:
 			{
 				TEST_COMPARE(defaultOf(ir), range.maximum);
 				TEST_ASSERT_M(localized(member.name, QStringLiteral("en")).startsWith(QStringLiteral("Thermal overload relay (")), range.type);
-				TEST_COMPARE(member.revision, 1);
+				TEST_COMPARE(member.revision, 2);	// T-224: mirror below left
 			}
 			TEST_ASSERT_M(member.parameter(Keys::kMagneticTrip) == nullptr, range.type);
 			TEST_COMPARE(defaultOf(member.parameter(Keys::kTripClass)), 10.0);

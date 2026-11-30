@@ -181,7 +181,7 @@ namespace CircuitSimulator
 			|| selection() != std::vector<Id>{ m_selectedMirror->instance })
 			return std::nullopt;
 		// Where it is drawn now; gone when it was hidden or its contacts went (undo, another edit).
-		for (const InstanceLabel& text : instanceLabels(*view.project(), *block, view.sheet(), QStringLiteral("IEC"), m_selectedMirror->instance))
+		for (const InstanceLabel& text : instanceLabels(*view.project(), *block, view.sheet(), view.project()->settings.symbolStandard, m_selectedMirror->instance))
 			if (text.kind == InstanceLabel::Kind::ContactMirror)
 				return text;
 		return std::nullopt;

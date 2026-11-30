@@ -52,13 +52,14 @@ namespace ParityEditTestHelpers
 		return field && field->text() == current && PropertiesPanelTestHelpers::enter(field, tag);
 	}
 
-	// Pixels of `warn` right of an instance's box, where its tag (or "unbound") goes.
+	// Pixels of `warn` left of an instance's box, where its tag (or "unbound") goes since T-216 (the latch embeds that
+	// contact since its re-sync in T-224).
 	inline int warnBesideTag(MainWindow& window, Id instance)
 	{
 		SheetView& view = window.sheetView();
 		const QRectF box = boxOf(window, instance);
 		const QImage image = shot(view);
-		return count(view, image, QRectF(box.right(), box.center().y() - 0.5, 4, 1), themeOf(view).warn, 60);
+		return count(view, image, QRectF(box.left() - 4, box.center().y() - 0.5, 4, 1), themeOf(view).warn, 60);
 	}
 
 	inline int labelBesideTag(MainWindow& window, Id instance)
@@ -66,7 +67,7 @@ namespace ParityEditTestHelpers
 		SheetView& view = window.sheetView();
 		const QRectF box = boxOf(window, instance);
 		const QImage image = shot(view);
-		return count(view, image, QRectF(box.right(), box.center().y() - 0.5, 4, 1), themeOf(view).label, 60);
+		return count(view, image, QRectF(box.left() - 4, box.center().y() - 0.5, 4, 1), themeOf(view).label, 60);
 	}
 }
 

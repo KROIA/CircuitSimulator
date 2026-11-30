@@ -1786,8 +1786,8 @@ private:
 		TEST_ASSERT_M(shown, "the Shortcuts group");
 		TEST_ASSERT(saved);
 	}
-	// parts-pushbutton-contacts.png: the latch with S1 set to 2 contacts (edit.setContacts), zoomed to S1 and S2; the
-	// Properties panel shows S1 with its Contacts row at 2.
+	// parts-pushbutton-contacts.png: the latch with S1 set to three contacts NC, NO, NO in its one symbol
+	// (edit.setContactTypes, T-221), zoomed to S1 and S2; the Properties panel shows S1 with its Contacts row at 3.
 	TEST_FUNCTION(partsPushbuttonContacts)
 	{
 		DOC_SHOT_START;
@@ -1795,7 +1795,7 @@ private:
 		TEST_ASSERT(showWindow(window));
 		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("latch")));
 		TEST_ASSERT(showPanels(window, { "library", "properties" }));
-		TEST_ASSERT(window.session().run(QStringLiteral("edit.setContacts"), { { "instance", "S1" }, { "contacts", 2 } }).ok);
+		TEST_ASSERT(window.session().run(QStringLiteral("edit.setContactTypes"), { { "instance", "S1" }, { "contacts", "nc,no,no" } }).ok);
 		const Id s1 = anyTagged(window, QStringLiteral("S1"));
 		const Id s2 = anyTagged(window, QStringLiteral("S2"));
 		const Definition* root = rootBlock(window);
@@ -1806,7 +1806,7 @@ private:
 		window.session().setSelection({ s1 });
 		settle();
 		QSpinBox* contacts = UnitTest::Gui::find<QSpinBox>(QStringLiteral("properties.contacts"));
-		TEST_ASSERT(contacts != nullptr && contacts->value() == 2);
+		TEST_ASSERT(contacts != nullptr && contacts->value() == 3);
 		TEST_ASSERT(saveWindow(window, QStringLiteral("parts-pushbutton-contacts")));
 	}
 

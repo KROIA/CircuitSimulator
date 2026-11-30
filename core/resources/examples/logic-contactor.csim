@@ -316,6 +316,13 @@
                         "de": "Die Bemessungsspannung steht unter dem Kennzeichen neben der Spule; das Spulenrechteck bleibt leer (SN EN 60617).",
                         "en": "The rated voltage is written under the tag beside the coil; the coil outline stays empty (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -504,7 +511,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -512,6 +519,10 @@
                         "width": 2.2,
                         "x": -1.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -936,6 +947,20 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -980,7 +1005,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -988,6 +1013,10 @@
                         "width": 2.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -1073,8 +1102,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "1.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -2214,6 +2243,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -2340,7 +2376,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2348,6 +2384,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -2776,6 +2816,13 @@
                         "de": "Schützzeichen (Halbkreis) an jedem Festkontakt (SN EN 60617).",
                         "en": "Contactor mark (semicircle) on each fixed contact (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -2848,7 +2895,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3022,8 +3069,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "2.5,0",
+                            "anchor": "right",
+                            "at": "-3.1,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -3088,6 +3135,20 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -3132,7 +3193,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3140,6 +3201,10 @@
                         "width": 2.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -3217,8 +3282,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "0.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -3868,6 +3933,15 @@
                 "de": "Quellen",
                 "en": "Sources"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Schaltnetzteil (SN EN 60617 Umrichter: ~ und = in einem Kasten mit Diagonale): Eingang L, N, PE 230 V AC, Ausgang L+ und M 24 V DC (M ist geerdet wie bei der Gleichspannungsquelle), Ausgangsnennstrom 5 A, Wirkungsgrad 0,9. Der Ausgang schaltet bei 0,85 x der Eingangsnennspannung ein und unter 0,75 x aus. Über dem Nennstrom begrenzt er den Strom, und seine Spannung sinkt (Warnung). Der Eingang nimmt die Ausgangsleistung geteilt durch den Wirkungsgrad auf. Sein Betriebsmittel folgt \"DC OK\" (Signal on), so kann ein verknüpfter Kontakt es melden.",
                 "en": "Switch-mode power supply (SN EN 60617 converter: ~ and = in a box with a diagonal): input L, N, PE 230 V AC, output L+ and M 24 V DC (M is earthed like the DC supply), rated output current 5 A, efficiency 0.9. The output switches on at 0.85 x the rated input voltage and off below 0.75 x. Above the rated current it limits the current and its voltage drops (warning). The input draws the output power over the efficiency. Its device follows \"DC OK\" (signal on), so a linked contact can report it."
@@ -4003,6 +4077,7 @@
                     "y": 4
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4010,6 +4085,10 @@
                         "width": 5.4,
                         "x": -2.7,
                         "y": -4.2
+                    },
+                    "mirror": {
+                        "at": "-5,4.4",
+                        "shown": true
                     },
                     "shapes": [
                         {

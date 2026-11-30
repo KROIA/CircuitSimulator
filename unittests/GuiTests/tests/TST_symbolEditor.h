@@ -379,7 +379,8 @@ private:
 			return;
 		const SymbolItem placeholder{ SymbolItem::Kind::Mirror, 0 };
 		const SymbolDraft before = editor->draft();
-		TEST_ASSERT(before.mirror && !before.symbol.mirror);
+		// The library coil places its mirror below left of its terminals (T-224): `at` set, shown.
+		TEST_ASSERT(before.mirror && before.symbol.mirror && before.symbol.mirror->at && before.symbol.mirror->shown);
 		TEST_COMPARE(editor->scene().graphicsOf(placeholder).size(), std::size_t(2));	// the dashed box and "13-14"
 		const QPointF anchor = contactMirrorAnchor(before.symbol);
 		const QRectF box = editor->scene().boundsOf({ placeholder });
@@ -447,11 +448,11 @@ private:
 		TEST_COMPARE(window.session().undoStack().count(), steps + 5);
 		TEST_ASSERT(editor->draft().symbol.mirror && !editor->draft().symbol.mirror->at && !editor->draft().symbol.mirror->shown);
 
-		// Undo walks back to the symbol without the key.
+		// Undo walks back to the coil's own key.
 		for (int k = 0; k < 5; ++k)
 			TEST_ASSERT(window.session().run(QStringLiteral("edit.undo")).ok);
 		TEST_ASSERT(editor->draft().symbol == before.symbol);
-		TEST_ASSERT(!editor->draft().symbol.mirror);
+		TEST_ASSERT(editor->draft().symbol.mirror == before.symbol.mirror);
 		TEST_COMPARE(stroke(), QString("label"));
 		QApplication::processEvents();
 		TEST_ASSERT(shown->isChecked());

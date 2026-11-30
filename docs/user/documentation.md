@@ -124,7 +124,7 @@ Use a pair of page references with the same name where a wire leaves one sheet a
 
 ### Contact mirror
 
-Under every coil that switches contacts, CircuitSim draws a **contact mirror**: a small table of all contacts of that device. Switches and protective devices with a mirror (for example an RCD) draw it in the same way.
+Below every coil that switches contacts, CircuitSim draws a **contact mirror**: a small table of all contacts of that device. Pushbuttons, switches and protective devices whose device has contacts elsewhere draw it in the same way. The mirror sits below and left of the part's terminals, so the wires that leave the terminals do not cross it; drag it elsewhere if your wiring needs it (see **Moving the texts of a part**).
 - There is one column per contact kind: main contacts, normally open (NO) and normally closed (NC). A contact symbol heads each column.
 - There is one row per contact: its location and its terminals, for example `1.5 13-14` (sheet 1, column 5, terminals 13 and 14).
 
@@ -318,3 +318,9 @@ The folder is created when it is missing. Choosing another folder does not move 
 **File → Open Example** lists the projects in the subfolder **Examples** of the data folder, sorted by file name, each with its project name (hover over an entry to see the file). Put your own `.csim` files there to have them in the list too; the list is read again each time you open it. When the folder has no projects, the menu offers the twelve examples built into the program. The portable version ships them in **Data\\Examples**.
 
 An example always opens as an untitled copy: **Save** asks for a new file name (starting in the data folder), so the example file itself is never changed.
+
+When a newer version of CircuitSim ships newer examples, the copies in **Examples** that you did not change are replaced by the new ones at the next start. A copy you changed is kept as it is, and an example you deleted does not come back.
+
+### Installing a newer version
+
+Run the Setup of the newer version (or click **Version X available** in the status bar, see [Updates](updates.md)). The Setup finds the installed CircuitSim and upgrades it in place: the program folder, the shortcuts and the install mode stay, and it does not ask for the data folder again. Your settings, your data folder and your projects are kept. If CircuitSim is still running, the Setup asks you to close it first.

@@ -41,6 +41,13 @@
                         "de": "Betriebsmittelkennzeichen näher am Symbol.",
                         "en": "Device tag closer to the symbol."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
                 }
             ],
             "description": {
@@ -85,7 +92,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -134,8 +141,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "0.5,0",
+                            "anchor": "right",
+                            "at": "-1.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -338,6 +345,13 @@
                         "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
                         "en": "Port name beside the symbol instead of inside it, no longer covered."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Neuer Parameter Signaltyp (Bit, Ganzzahl, Gleitkommazahl) für Logik-Ports.",
+                        "en": "New parameter signal type (bit, integer, real) for logic ports."
+                    }
                 }
             ],
             "description": {
@@ -463,6 +477,39 @@
                         "en": "Bus type"
                     },
                     "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Bit",
+                                "en": "Bit"
+                            },
+                            "value": "bit"
+                        },
+                        {
+                            "label": {
+                                "de": "Ganzzahl",
+                                "en": "Integer"
+                            },
+                            "value": "int"
+                        },
+                        {
+                            "label": {
+                                "de": "Gleitkommazahl",
+                                "en": "Real"
+                            },
+                            "value": "real"
+                        }
+                    ],
+                    "default": "bit",
+                    "exposure": "editable",
+                    "key": "signalType",
+                    "label": {
+                        "de": "Signaltyp",
+                        "en": "Signal type"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -474,7 +521,7 @@
                     "y": 0
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1135,6 +1182,13 @@
                         "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
                         "en": "Port name beside the symbol instead of inside it, no longer covered."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Neuer Parameter Signaltyp (Bit, Ganzzahl, Gleitkommazahl) für Logik-Ports.",
+                        "en": "New parameter signal type (bit, integer, real) for logic ports."
+                    }
                 }
             ],
             "description": {
@@ -1260,6 +1314,39 @@
                         "en": "Bus type"
                     },
                     "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Bit",
+                                "en": "Bit"
+                            },
+                            "value": "bit"
+                        },
+                        {
+                            "label": {
+                                "de": "Ganzzahl",
+                                "en": "Integer"
+                            },
+                            "value": "int"
+                        },
+                        {
+                            "label": {
+                                "de": "Gleitkommazahl",
+                                "en": "Real"
+                            },
+                            "value": "real"
+                        }
+                    ],
+                    "default": "bit",
+                    "exposure": "editable",
+                    "key": "signalType",
+                    "label": {
+                        "de": "Signaltyp",
+                        "en": "Signal type"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -1271,7 +1358,7 @@
                     "y": 0
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1481,6 +1568,13 @@
                         "de": "Portname neben dem Symbol statt darin, nicht mehr verdeckt.",
                         "en": "Port name beside the symbol instead of inside it, no longer covered."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Neuer Parameter Signaltyp (Bit, Ganzzahl, Gleitkommazahl) für Logik-Ports.",
+                        "en": "New parameter signal type (bit, integer, real) for logic ports."
+                    }
                 }
             ],
             "description": {
@@ -1606,6 +1700,39 @@
                         "en": "Bus type"
                     },
                     "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "Bit",
+                                "en": "Bit"
+                            },
+                            "value": "bit"
+                        },
+                        {
+                            "label": {
+                                "de": "Ganzzahl",
+                                "en": "Integer"
+                            },
+                            "value": "int"
+                        },
+                        {
+                            "label": {
+                                "de": "Gleitkommazahl",
+                                "en": "Real"
+                            },
+                            "value": "real"
+                        }
+                    ],
+                    "default": "bit",
+                    "exposure": "editable",
+                    "key": "signalType",
+                    "label": {
+                        "de": "Signaltyp",
+                        "en": "Signal type"
+                    },
+                    "unit": ""
                 }
             ],
             "pins": [
@@ -1617,7 +1744,7 @@
                     "y": 0
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1699,6 +1826,20 @@
                         "de": "Schliesser/Öffner ist durch das Teil festgelegt und wird nicht mehr angezeigt; die Eigenschaft Kontakte wählt 1 bis 4 Kontakte in einem Symbol.",
                         "en": "Normally open or closed is fixed by the part and no longer shown; the Contacts property chooses 1 to 4 contacts in one symbol."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -1743,7 +1884,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1751,6 +1892,10 @@
                         "width": 2.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -1828,8 +1973,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "0.5,0",
+                            "anchor": "right",
+                            "at": "-1.9,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -1853,6 +1998,13 @@
                     "text": {
                         "de": "Anzugsverzögerte Spule: Seitenkästchen mit Kreuz (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
                         "en": "Slow-operating coil: side box with a cross (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
                     }
                 }
             ],
@@ -2042,7 +2194,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2050,6 +2202,10 @@
                         "width": 2.2,
                         "x": -1.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {

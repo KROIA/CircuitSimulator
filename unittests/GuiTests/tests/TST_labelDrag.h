@@ -257,7 +257,7 @@ private:
 		dragWith(view, from, from + QPointF(0, 3) * view.pixelsPerGrid(), Qt::NoModifier);
 		TEST_COMPARE(window.session().undoStack().count(), 1);
 		TEST_COMPARE(window.session().undoStack().text(0), QString("edit.setInstanceText"));
-		TEST_ASSERT(offsetOf(window, k1, QStringLiteral("xref")) == QPointF(0, 3));
+		TEST_ASSERT(offsetOf(window, k1, QStringLiteral("xref")) == QPointF(3, 3.75));	// the example's (3, 0.75) since T-224, 3 down
 		TEST_COMPARE(instancePosition(window, k1), position);
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
 		const std::optional<InstanceLabel> moved = labelOf(window, k1, QStringLiteral("xref"));
@@ -448,7 +448,8 @@ private:
 			return;
 		TEST_ASSERT(UnitTest::Gui::setChecked(shown, true));
 		QApplication::processEvents();
-		TEST_ASSERT(xrefOf() == nullptr);
+		// Only `hidden` goes; the example's offset (T-224) stays.
+		TEST_ASSERT(xrefOf() && !xrefOf()->hidden && xrefOf()->offset == QPointF(3, 0.75));
 		TEST_ASSERT(labelOf(window, k1, QStringLiteral("xref")).has_value());
 	}
 };

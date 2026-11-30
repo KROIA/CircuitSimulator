@@ -2941,6 +2941,15 @@
                 "de": "Ein-/Ausgänge",
                 "en": "Inputs and outputs"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Relaisausgang: sein Schliesser 11-14 schliesst nach der Anzugsverzögerung, sobald der Logikeingang IN 1 ist, und öffnet nach der Abfallverzögerung, sobald IN 0 ist. An sein Betriebsmittel gebundene Hilfskontakte folgen einen Schritt später.",
                 "en": "Relay output: its make contact 11-14 closes after the pull-in delay once the logic input IN is 1 and opens after the drop-out delay once IN is 0. Auxiliary contacts bound to its device follow one step later."
@@ -3017,6 +3026,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3024,6 +3034,10 @@
                         "width": 5.4,
                         "x": -3.2,
                         "y": -3.2
+                    },
+                    "mirror": {
+                        "at": "-2,3.4",
+                        "shown": true
                     },
                     "shapes": [
                         {

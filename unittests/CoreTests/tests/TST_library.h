@@ -44,22 +44,19 @@ namespace LibraryTestHelpers
 		return project;
 	}
 
-	// The library as the examples embed it: a part an example holds at an older revision (motor3yd before its rated
-	// data, T-165; the parts made tunable, T-180) replaced by the example's copy, so latch(), starDelta() and nested()
-	// build the example files.
-	inline Project asInExamples(Project library)
+	// The library as the file at `path` embeds it: a part the file holds at an older revision replaced by the file's
+	// copy, so latch(), starDelta() and nested() build their files. The examples are at the library's revisions since
+	// their re-sync in T-224; the web app's star-delta fixture (kStarDeltaPath) keeps the revisions of T-187.
+	inline Project asInExamples(Project library, const QString& path)
 	{
-		for (const QString& path : { kLatchPath, kStarDeltaPath, kNestedPath })
+		const Project example = loadOrEmpty(path);
+		for (const auto& [id, embedded] : example.definitions())
 		{
-			const Project example = loadOrEmpty(path);
-			for (const auto& [id, embedded] : example.definitions())
+			const Definition* current = library.definition(id);
+			if (current && current->revision > embedded.revision)
 			{
-				const Definition* current = library.definition(id);
-				if (current && current->revision > embedded.revision)
-				{
-					library.removeDefinition(id);
-					library.addDefinition(embedded);
-				}
+				library.removeDefinition(id);
+				library.addDefinition(embedded);
 			}
 		}
 		return library;
@@ -141,6 +138,15 @@ namespace LibraryTestHelpers
 			  { 8, 14, 8, 15 }, { 8, 14, 12, 14 }, { 8, 19, 8, 20 }, { 18, 4, 18, 6 }, { 18, 10, 18, 13 }, { 18, 17, 18, 20 },
 			  { 24, 4, 24, 6 }, { 24, 10, 24, 13 }, { 24, 17, 24, 20 }, { 30, 4, 30, 6 }, { 30, 10, 30, 13 }, { 30, 17, 30, 20 } },
 			stableId("example:latch"));
+		// T-224: the contact mirrors of K1 and T1 sit below the M rail, clear of the wires.
+		Definition& root = *project.definition(project.root);
+		std::vector<std::pair<Id, QPointF>> mirrorOffsets;
+		for (const Sheet& sheet : root.sheets())
+			for (const Instance& instance : sheet.instances())
+				if (instance.definition == stableId("coil") || instance.definition == stableId("ton"))
+					mirrorOffsets.emplace_back(instance.id(), instance.definition == stableId("coil") ? QPointF(3, 0.75) : QPointF(3, 2.75));
+		for (const auto& [id, offset] : mirrorOffsets)
+			root.instance(id)->texts[QStringLiteral("xref")].offset = offset;
 		if (asLoaded)
 			project = segmented(std::move(project));	// in segment form, as the loader gives it (T-129)
 		project.definition(project.root)->name = { { "en", "24 V DC self-holding circuit" }, { "de", "Selbsthaltung 24 V DC" } };
@@ -572,9 +578,10 @@ private:
 		using namespace FileTestHelpers;
 		using namespace LibraryTestHelpers;
 
-		const Project library = asInExamples(loadOrEmpty(kLibraryPath));
-		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(library) }, { kStarDeltaPath, starDelta(library) },
-																		  { kNestedPath, nested(library) } };
+		const Project library = loadOrEmpty(kLibraryPath);
+		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(asInExamples(library, kLatchPath)) },
+																	{ kStarDeltaPath, starDelta(asInExamples(library, kStarDeltaPath)) },
+																	{ kNestedPath, nested(asInExamples(library, kNestedPath)) } };
 		for (const auto& [path, built] : examples)
 		{
 			Project example;

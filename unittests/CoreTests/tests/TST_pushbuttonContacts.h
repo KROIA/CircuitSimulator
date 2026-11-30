@@ -109,8 +109,8 @@ private:
 			if (!part)
 				continue;
 			TEST_ASSERT(part->variantOf.isNull());
-			// Pushbutton operator to SN EN 60617 (T-189), then the tag left of the symbol (T-216).
-			TEST_COMPARE(part->revision, QByteArray(base).startsWith("pb_") ? 5 : 4);
+			// Pushbutton operator to SN EN 60617 (T-189), the tag left of the symbol (T-216), the mirror below left (T-224).
+			TEST_COMPARE(part->revision, QByteArray(base).startsWith("pb_") ? 6 : 5);
 			for (const ParameterDecl& parameter : part->parameters)
 				TEST_ASSERT_M(parameter.key != Keys::kNormallyOpen || parameter.exposure == Exposure::Hidden, base);
 			const std::vector<ContactVariant> variants = contactVariants(empty, libraries, *part);
@@ -130,7 +130,7 @@ private:
 		}
 		const Definition* mainSwitch = library.definition(stableId("sw3"));
 		TEST_ASSERT(mainSwitch && contactVariants(empty, libraries, *mainSwitch).empty());
-		TEST_COMPARE(mainSwitch ? mainSwitch->revision : 0, 5);	// disconnector mark (T-189), tag left of the symbol (T-216)
+		TEST_COMPARE(mainSwitch ? mainSwitch->revision : 0, 6);	// disconnector mark (T-189), tag left (T-216), mirror below left (T-224)
 	}
 
 	// edit.setContacts gives S1 two contacts (1-2, 3-4) from the library; pressing S1 lights both lamps, releasing
@@ -312,11 +312,11 @@ private:
 		const QVariantList outdated = session.run(QStringLiteral("query.outdatedDefinitions")).data.toList();
 		bool offered = false;
 		for (const QVariant& entry : outdated)
-			offered = offered || (entry.toMap().value(QStringLiteral("offered")).toInt() == 5 && entry.toMap().value(QStringLiteral("revision")).toInt() == 2);
+			offered = offered || (entry.toMap().value(QStringLiteral("offered")).toInt() == 6 && entry.toMap().value(QStringLiteral("revision")).toInt() == 2);
 		TEST_ASSERT(offered);
 		TEST_ASSERT(session.run(QStringLiteral("library.update")).ok);
 		const Definition* updated = session.context().project.definition(stableId("pb_no"));
-		TEST_ASSERT(updated && (updated->origin.revision > 0 ? updated->origin.revision : updated->revision) == 5);
+		TEST_ASSERT(updated && (updated->origin.revision > 0 ? updated->origin.revision : updated->revision) == 6);
 		if (updated)
 			for (const ParameterDecl& parameter : updated->parameters)
 				TEST_ASSERT(parameter.key != Keys::kNormallyOpen || parameter.exposure == Exposure::Hidden);

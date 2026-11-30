@@ -133,6 +133,7 @@ private:
 
 		// A hidden and a moved text, as T-116 wrote them.
 		Fixture f = fixture();
+		coilSymbol(f).mirror.reset();	// the coil as written before T-220 (the library's has `mirror` since T-224)
 		rootOf(f).instance(f.coil)->texts[QStringLiteral("xref")].hidden = true;
 		rootOf(f).instance(f.no)->texts[QStringLiteral("xref")].offset = QPointF(0, 1.5);
 		const QByteArray written = writeProject(f.project);
@@ -151,6 +152,7 @@ private:
 		using namespace ContactMirrorTestHelpers;
 
 		Fixture plain = fixture();
+		coilSymbol(plain).mirror.reset();	// a coil without `at` (the library's has one since T-224)
 		const std::optional<InstanceLabel> before = coilMirror(plain);
 		TEST_ASSERT(before.has_value());
 

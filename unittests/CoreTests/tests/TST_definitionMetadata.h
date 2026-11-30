@@ -7,6 +7,7 @@
 #include "UnitTest.h"
 #include "tests/TST_file.h"
 #include "tests/TST_library.h"
+#include <QDir>
 #include <cmath>
 
 class TST_definitionMetadata : public UnitTest::Test
@@ -270,60 +271,55 @@ private:
 		TEST_ASSERT(!missing.ok && !missing.diagnostics.empty() && missing.diagnostics.front().code == "file.readFailed");
 	}
 
-	// The examples embed copies of library parts (they were synced with file.updateDefinitions, last in T-187): each copy
-	// equals the library's; a part the library has at a newer revision later is one file.updateDefinitions replaces.
+	// The examples embed copies of library parts. Since their re-sync in T-224 every copy is the library's, at its
+	// revision (an embedded copy with an origin differs only by it, and the origin names that revision), so no example
+	// offers "a newer version in the library" when it is opened, and file.updateDefinitions has nothing to replace.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace LibraryTestHelpers;
 
-		const Project library = loadOrEmpty(kLibraryPath);
-		const Project embedded = asInExamples(library);
+		const QString logicPath = QStringLiteral(":/library/logic-basics.csim");
+		const Project electrical = loadOrEmpty(kLibraryPath);
+		const Project logic = loadOrEmpty(logicPath);
 		CommandRegistry registry;
 		addStandardCommands(registry);
-		for (const QString& path : { kLatchPath, kStarDeltaPath })
+		const QStringList examples = QDir(QStringLiteral(":/examples")).entryList({ QStringLiteral("*.csim") }, QDir::Files, QDir::Name);
+		TEST_COMPARE(examples.size(), qsizetype(12));
+		for (const QString& name : examples)
 		{
+			const QString path = QStringLiteral(":/examples/") + name;
 			const Project example = loadOrEmpty(path);
 			std::size_t parts = 0;
-			QStringList newer;
+			bool withOrigin = false;
 			for (const auto& [id, definition] : example.definitions())
 			{
 				if (definition.kind() != Definition::Kind::Part)
 					continue;
 				++parts;
-				const Definition* original = embedded.definition(id);
-				TEST_ASSERT_M(original && *original == definition, path.toStdString() + ": part " + id.toString().toStdString());
-				if (library.definition(id) && library.definition(id)->revision > definition.revision)
-					newer << id.toString(QUuid::WithoutBraces);
+				const Definition* original = electrical.definition(id) ? electrical.definition(id) : logic.definition(id);
+				TEST_ASSERT_M(original != nullptr, path.toStdString() + ": part " + id.toString().toStdString());
+				if (!original)
+					continue;
+				Definition own = definition;
+				withOrigin = withOrigin || !own.origin.empty();
+				TEST_ASSERT_M(own.origin.empty() || own.origin.revision == original->revision,
+							  path.toStdString() + ": origin revision of " + id.toString().toStdString());
+				own.origin = DefinitionOrigin();
+				TEST_ASSERT_M(own == *original, path.toStdString() + ": part " + id.toString().toStdString() + " differs from the library's");
 			}
-			// None since the re-sync of T-187 (it brought the latch's supply, motor DC, coil, pushbuttons and timer and the
-			// star-delta's supply, mains, motor3yd, coil, pushbuttons, main contacts and timer to the library's revisions),
-			// except the contacts and switches T-216 revised (tag left, terminals right; their newest change note says
-			// so). The examples are re-synced and re-laid out with them in T-224, which removes this exception.
-			const auto revisedByT216 = [&library](const QString& id) {
-				const Definition* part = library.definition(QUuid::fromString(id));
-				if (!part)
-					return false;
-				for (const ChangeNote& note : part->changeNotes)
-					if (note.revision == part->revision && note.text.count("en") && note.text.at("en").startsWith(QLatin1String("Device tag left of the symbol")))
-						return true;
-				return false;
-			};
-			QStringList unexpected = newer;
-			unexpected.removeIf(revisedByT216);
-			TEST_ASSERT_M(unexpected.isEmpty(), path.toStdString() + " newer in the library: " + unexpected.join(' ').toStdString());
 			TEST_ASSERT(parts > 0);
-
-			CommandContext context;
-			TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", path } }).ok);
-			const CommandResult update = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", kLibraryPath } });
-			QStringList replaced = update.data.toStringList();
-			for (QString& id : replaced)
-				id = QUuid::fromString(id).toString(QUuid::WithoutBraces);
-			replaced.sort();
-			newer.sort();
-			TEST_ASSERT_M(update.ok && replaced == newer, path.toStdString() + " not synced: " + replaced.join(' ').toStdString());
+			if (withOrigin)
+				continue;	// file.updateDefinitions would replace these copies only for their origin
+			for (const QString& library : { kLibraryPath, logicPath })
+			{
+				CommandContext context;
+				TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", path } }).ok);
+				const CommandResult update = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", library } });
+				TEST_ASSERT_M(update.ok && update.data.toStringList().isEmpty(),
+							  path.toStdString() + " not synced: " + update.data.toStringList().join(' ').toStdString());
+			}
 		}
 	}
 };

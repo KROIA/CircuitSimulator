@@ -1202,6 +1202,20 @@
                         "de": "Rollenhebel (Rolle am Ende der Wirkverbindung) statt des gefüllten Dreiecks (SN EN 60617).",
                         "en": "Roller lever operator (a roller at the end of the linkage) instead of the filled triangle (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -1246,7 +1260,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1254,6 +1268,10 @@
                         "width": 3.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -1333,8 +1351,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "0.5,0",
+                            "anchor": "right",
+                            "at": "-2.2,0",
                             "key": "tag",
                             "text": "{tag}"
                         }
@@ -1637,6 +1655,20 @@
                         "de": "Betätigung durch Drücken als IEC-Winkel statt als einfacher Strich (SN EN 60617).",
                         "en": "Push operator drawn as the IEC bracket instead of a plain bar (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
+                        "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
+                    }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -1681,7 +1713,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1689,6 +1721,10 @@
                         "width": 2.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -1766,8 +1802,8 @@
                     ],
                     "texts": [
                         {
-                            "anchor": "left",
-                            "at": "0.5,0",
+                            "anchor": "right",
+                            "at": "-1.7,0",
                             "key": "tag",
                             "text": "{tag}"
                         }

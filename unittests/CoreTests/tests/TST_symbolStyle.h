@@ -203,7 +203,14 @@ private:
 			const Definition* part = library.definition(QUuid::fromString(QLatin1String(recorded.id)));
 			if (!part)
 				continue;
-			TEST_ASSERT_M(exact ? part->revision == recorded.revision : part->revision >= recorded.revision,
+			// T-224 gave every driver part one more revision for its contact mirror place; a part of batch A may be
+			// one above its batch revision when that is the T-224 one.
+			bool mirrorRevision = false;
+			for (const ChangeNote& note : part->changeNotes)
+				mirrorRevision = mirrorRevision || (note.revision == part->revision && note.text.count("en") &&
+													note.text.at("en").startsWith(QStringLiteral("The contact mirror sits below and left of the terminals")));
+			TEST_ASSERT_M(exact ? part->revision == recorded.revision || (mirrorRevision && part->revision == recorded.revision + 1)
+								: part->revision >= recorded.revision,
 						  std::string(recorded.id) + " revision " + std::to_string(part->revision));
 			bool noted = false;
 			for (const ChangeNote& note : part->changeNotes)

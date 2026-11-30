@@ -119,3 +119,4 @@
 #include "tests/TST_grading.h"
 #include "tests/TST_placeFromLibrary.h"
 #include "tests/TST_contactList.h"
+#include "tests/TST_mirrorPlacement.h"

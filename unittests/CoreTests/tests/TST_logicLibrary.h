@@ -278,10 +278,12 @@ private:
 				categoryName = part->categoryName;
 				if (!both(part->name) || !both(part->description))
 					problems += std::string("\n  name or description of ") + type;
+				// The relay output revision 2 too: its contact mirror below left of the terminals (T-224).
 				const bool constant = part->behaviour == Keys::kConstant;
-				if (part->revision != (constant ? 2 : 1))
+				const bool second = constant || std::string(type) == "logic_relay";
+				if (part->revision != (second ? 2 : 1))
 					problems += std::string("\n  revision of ") + type;
-				if (constant && (part->changeNotes.size() != 1 || part->changeNotes.front().revision != 2 || !both(part->changeNotes.front().text)))
+				if (second && (part->changeNotes.size() != 1 || part->changeNotes.front().revision != 2 || !both(part->changeNotes.front().text)))
 					problems += std::string("\n  change note of ") + type;
 				for (const ParameterDecl& parameter : part->parameters)
 					if (!both(parameter.label))

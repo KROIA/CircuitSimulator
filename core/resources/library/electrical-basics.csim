@@ -20,6 +20,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,22–0,32 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.22–0.32 A."
@@ -159,6 +168,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -166,6 +176,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -638,6 +652,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,9–1,25 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.9–1.25 A."
@@ -777,6 +800,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -784,6 +808,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -1410,6 +1438,13 @@
                         "de": "Die Bemessungsspannung steht unter dem Kennzeichen neben der Spule; das Spulenrechteck bleibt leer (SN EN 60617).",
                         "en": "The rated voltage is written under the tag beside the coil; the coil outline stays empty (SN EN 60617)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -1598,7 +1633,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1606,6 +1641,10 @@
                         "width": 2.2,
                         "x": -1.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -1689,6 +1728,13 @@
                     "text": {
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
                     }
                 }
             ],
@@ -1816,7 +1862,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1824,6 +1870,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -2326,6 +2376,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -2384,7 +2441,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2392,6 +2449,10 @@
                         "width": 4.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -2561,6 +2622,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -2729,7 +2797,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2737,6 +2805,10 @@
                         "width": 5.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -3104,6 +3176,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -3230,7 +3309,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3238,6 +3317,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -3639,6 +3722,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 27–32 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 27–32 A."
@@ -3778,6 +3870,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3785,6 +3878,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -4300,6 +4397,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -4344,7 +4448,7 @@
                     "y": 2
                 }
             ],
-            "revision": 5,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4352,6 +4456,10 @@
                         "width": 2.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -4477,6 +4585,13 @@
                     "text": {
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
+                    }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
                     }
                 }
             ],
@@ -4604,7 +4719,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4612,6 +4727,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -5013,6 +5132,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,55–0,8 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.55–0.8 A."
@@ -5152,6 +5280,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -5159,6 +5288,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -6189,6 +6322,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -6315,7 +6455,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -6323,6 +6463,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -6753,6 +6897,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -6797,7 +6948,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -6805,6 +6956,10 @@
                         "width": 3.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -6922,6 +7077,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 3,5–5 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 3.5–5 A."
@@ -7061,6 +7225,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -7068,6 +7233,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -7562,6 +7731,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -7620,7 +7796,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -7628,6 +7804,10 @@
                         "width": 4.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -7994,6 +8174,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -8052,7 +8239,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -8060,6 +8247,10 @@
                         "width": 5.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -8217,6 +8408,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -8343,7 +8541,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -8351,6 +8549,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -8781,6 +8983,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -8867,7 +9076,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -8875,6 +9084,10 @@
                         "width": 8.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -9091,6 +9304,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,18–0,25 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.18–0.25 A."
@@ -9230,6 +9452,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -9237,6 +9460,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -9720,6 +9947,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -9846,7 +10080,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -9854,6 +10088,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -10534,6 +10772,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 7–10 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 7–10 A."
@@ -10673,6 +10920,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -10680,6 +10928,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -11389,6 +11641,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -11475,7 +11734,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -11483,6 +11742,10 @@
                         "width": 9.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -11890,6 +12153,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -12016,7 +12286,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -12024,6 +12294,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -12454,6 +12728,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -12512,7 +12793,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -12520,6 +12801,10 @@
                         "width": 4.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -12906,6 +13191,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -12978,7 +13270,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -12986,6 +13278,10 @@
                         "width": 6.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -13401,6 +13697,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -13527,7 +13830,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -13535,6 +13838,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -13965,6 +14272,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -14009,7 +14323,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -14017,6 +14331,10 @@
                         "width": 3.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -14681,6 +14999,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -14753,7 +15078,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -14761,6 +15086,10 @@
                         "width": 7.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -15164,6 +15493,13 @@
                         "de": "Abfallverzögerte Spule: gefülltes Seitenkästchen (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
                         "en": "Slow-releasing coil: filled side box (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -15352,7 +15688,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -15360,6 +15696,10 @@
                         "width": 2.2,
                         "x": -1.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -15495,6 +15835,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -15621,7 +15968,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -15629,6 +15976,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -16044,6 +16395,13 @@
                         "de": "Einstellbereich 1,1–1,6 A wie in der Baureihe 3RU2 (bisher 1–2,5 A; die Voreinstellung 1,27 A bleibt); die anderen Einstellbereiche von 0,11–0,16 A bis 34–40 A sind Varianten, die Eigenschaften wählen sie unter Einstellbereich. Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "Setting range 1.1–1.6 A as in the 3RU2 series (was 1–2.5 A; the default 1.27 A stays); the other setting ranges from 0.11–0.16 A to 34–40 A are variants, chosen under Setting range in Properties. The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -16185,7 +16543,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -16193,6 +16551,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -16675,6 +17037,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -16801,7 +17170,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -16809,6 +17178,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -17236,6 +17609,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -17384,7 +17764,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -17392,6 +17772,10 @@
                         "width": 2.4,
                         "x": -1.8,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -17572,6 +17956,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -17616,7 +18007,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -17624,6 +18015,10 @@
                         "width": 2.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -17739,6 +18134,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 30–36 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 30–36 A."
@@ -17878,6 +18282,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -17885,6 +18290,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -18768,6 +19177,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -18894,7 +19310,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -18902,6 +19318,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -19303,6 +19723,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 1,8–2,5 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 1.8–2.5 A."
@@ -19442,6 +19871,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -19449,6 +19879,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -19950,6 +20384,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -20008,7 +20449,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -20016,6 +20457,10 @@
                         "width": 4.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -20189,6 +20634,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -20275,7 +20727,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -20283,6 +20735,10 @@
                         "width": 9.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -20739,6 +21195,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext. Die Sicherungseinsätze sind auf den Messern nach oben gerückt, damit die unteren Anschlussnummern frei bleiben.",
                         "en": "The data line under the device tag moved down, clear of the larger print text. The fuse bodies moved up along the blades, so the lower terminal numbers stay clear."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -20915,7 +21378,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -20923,6 +21386,10 @@
                         "width": 6.7,
                         "x": -2,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -21546,6 +22013,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 4,5–6,3 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 4.5–6.3 A."
@@ -21685,6 +22161,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -21692,6 +22169,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -22774,6 +23255,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,14–0,2 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.14–0.2 A."
@@ -22913,6 +23403,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -22920,6 +23411,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -23628,6 +24123,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -23754,7 +24256,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -23762,6 +24264,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -24163,6 +24669,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 5,5–8 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 5.5–8 A."
@@ -24302,6 +24817,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -24309,6 +24825,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -24792,6 +25312,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -24918,7 +25445,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -24926,6 +25453,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -25338,6 +25869,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -25464,7 +26002,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -25472,6 +26010,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -25873,6 +26415,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 11–16 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 11–16 A."
@@ -26012,6 +26563,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -26019,6 +26571,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -26502,6 +27058,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -26628,7 +27191,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -26636,6 +27199,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -27062,6 +27629,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -27188,7 +27762,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -27196,6 +27770,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -27625,6 +28203,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -27772,7 +28357,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -27780,6 +28365,10 @@
                         "width": 5.9,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -28079,6 +28668,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 1,4–2 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 1.4–2 A."
@@ -28218,6 +28816,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -28225,6 +28824,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -28708,6 +29311,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -28834,7 +29444,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -28842,6 +29452,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -29272,6 +29886,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -29344,7 +29965,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -29352,6 +29973,10 @@
                         "width": 7.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -29583,6 +30208,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -29669,7 +30301,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -29677,6 +30309,10 @@
                         "width": 8.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -29941,6 +30577,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -30013,7 +30656,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -30021,6 +30664,10 @@
                         "width": 6.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -30232,6 +30879,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -30358,7 +31012,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -30366,6 +31020,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -30858,6 +31516,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 23–28 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 23–28 A."
@@ -30997,6 +31664,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -31004,6 +31672,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -31505,6 +32177,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -31577,7 +32256,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -31585,6 +32264,10 @@
                         "width": 6.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -31787,6 +32470,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -31873,7 +32563,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -31881,6 +32571,10 @@
                         "width": 8.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -32550,6 +33244,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 14–20 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 14–20 A."
@@ -32689,6 +33392,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -32696,6 +33400,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -33179,6 +33887,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -33305,7 +34020,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -33313,6 +34028,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -33757,6 +34476,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -33801,7 +34527,7 @@
                     "y": 2
                 }
             ],
-            "revision": 5,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -33809,6 +34535,10 @@
                         "width": 2.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -33952,6 +34682,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -33996,7 +34733,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -34004,6 +34741,10 @@
                         "width": 2.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -34591,6 +35332,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -34717,7 +35465,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -34725,6 +35473,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -35252,6 +36004,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 34–40 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 34–40 A."
@@ -35391,6 +36152,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -35398,6 +36160,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -35881,6 +36647,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -36035,7 +36808,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -36043,6 +36816,10 @@
                         "width": 3.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -36377,6 +37154,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -36463,7 +37247,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -36471,6 +37255,10 @@
                         "width": 8.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -36687,6 +37475,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,11–0,16 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.11–0.16 A."
@@ -36826,6 +37623,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -36833,6 +37631,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -37531,6 +38333,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 2,8–4 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 2.8–4 A."
@@ -37670,6 +38481,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -37677,6 +38489,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -38149,6 +38965,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 9–12,5 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 9–12.5 A."
@@ -38288,6 +39113,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -38295,6 +39121,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -38796,6 +39626,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -38854,7 +39691,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -38862,6 +39699,10 @@
                         "width": 5.1,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -39022,6 +39863,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 17–22 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 17–22 A."
@@ -39161,6 +40011,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -39168,6 +40019,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -39651,6 +40506,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -39777,7 +40639,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -39785,6 +40647,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -40186,6 +41052,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,28–0,4 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.28–0.4 A."
@@ -40325,6 +41200,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -40332,6 +41208,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -40804,6 +41684,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,7–1 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.7–1 A."
@@ -40943,6 +41832,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -40950,6 +41840,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -41451,6 +42345,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -41523,7 +42424,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -41531,6 +42432,10 @@
                         "width": 6.9,
                         "x": -1.7,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -42010,6 +42915,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 2,2–3,2 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 2.2–3.2 A."
@@ -42149,6 +43063,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -42156,6 +43071,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -42628,6 +43547,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 20–25 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 20–25 A."
@@ -42767,6 +43695,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -42774,6 +43703,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -43257,6 +44190,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -43439,7 +44379,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -43447,6 +44387,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -44001,6 +44945,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -44127,7 +45078,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -44135,6 +45086,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -44689,6 +45644,13 @@
                         "de": "Anzugsverzögerte Spule: Seitenkästchen mit Kreuz (SN EN 60617). Die Bemessungsspannung steht neben der Spule statt in der Spule.",
                         "en": "Slow-operating coil: side box with a cross (SN EN 60617). The rated voltage is written beside the coil instead of inside it."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -44877,7 +45839,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -44885,6 +45847,10 @@
                         "width": 2.2,
                         "x": -1.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -45001,6 +45967,15 @@
                 "de": "Quellen",
                 "en": "Sources"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Schaltnetzteil (SN EN 60617 Umrichter: ~ und = in einem Kasten mit Diagonale): Eingang L, N, PE 230 V AC, Ausgang L+ und M 24 V DC (M ist geerdet wie bei der Gleichspannungsquelle), Ausgangsnennstrom 5 A, Wirkungsgrad 0,9. Der Ausgang schaltet bei 0,85 x der Eingangsnennspannung ein und unter 0,75 x aus. Über dem Nennstrom begrenzt er den Strom, und seine Spannung sinkt (Warnung). Der Eingang nimmt die Ausgangsleistung geteilt durch den Wirkungsgrad auf. Sein Betriebsmittel folgt \"DC OK\" (Signal on), so kann ein verknüpfter Kontakt es melden.",
                 "en": "Switch-mode power supply (SN EN 60617 converter: ~ and = in a box with a diagonal): input L, N, PE 230 V AC, output L+ and M 24 V DC (M is earthed like the DC supply), rated output current 5 A, efficiency 0.9. The output switches on at 0.85 x the rated input voltage and off below 0.75 x. Above the rated current it limits the current and its voltage drops (warning). The input draws the output power over the efficiency. Its device follows \"DC OK\" (signal on), so a linked contact can report it."
@@ -45136,6 +46111,7 @@
                     "y": 4
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -45143,6 +46119,10 @@
                         "width": 5.4,
                         "x": -2.7,
                         "y": -4.2
+                    },
+                    "mirror": {
+                        "at": "-5,4.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -45246,6 +46226,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,45–0,63 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.45–0.63 A."
@@ -45385,6 +46374,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -45392,6 +46382,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -45864,6 +46858,15 @@
                 "de": "Schutzgeräte",
                 "en": "Protection"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
+                }
+            ],
             "description": {
                 "de": "Thermisches Überlastrelais (Motorschutzrelais) mit einstellbarem Strom Ir: Hauptstromkreis 1-2, 3-4, 5-6, Hilfskontakte 95-96 (Öffner) und 97-98 (Schliesser). Der Hauptstromkreis leitet immer. Bei Überlast löst es nach Auslöseklasse 10 aus (7,2 × Ir nach etwa 6 s) und schaltet seine Hilfskontakte: 95-96 öffnet (im Spulenkreis des Schützes) und 97-98 schliesst (Meldung). Hilfskontakte mit demselben Kennzeichen schalten mit. Ein Klick setzt es zurück, sobald es abgekühlt ist. Gegen Kurzschluss schützt es nicht. In einer Stern-Dreieck-Schaltung liegt es im Wicklungsstrang und wird auf 0,58 × den Bemessungsstrom des Motors eingestellt. Einstellbereich 0,35–0,5 A.",
                 "en": "Thermal overload relay with an adjustable current setting Ir: main circuit 1-2, 3-4, 5-6, auxiliary contacts 95-96 (NC) and 97-98 (NO). The main circuit always conducts. On overload it trips to trip class 10 (7.2 × Ir after about 6 s) and switches its auxiliary contacts: 95-96 opens (in the contactor's coil circuit) and 97-98 closes (signal). Aux contacts with the same tag switch with them. A click resets it once it has cooled down. It does not protect against short circuit. In a star-delta starter it sits in the winding circuit and is set to 0.58 × the motor's rated current. Setting range 0.35–0.5 A."
@@ -46003,6 +47006,7 @@
                     "y": 2
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -46010,6 +47014,10 @@
                         "width": 10.3,
                         "x": -1.9,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -46493,6 +47501,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -46619,7 +47634,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -46627,6 +47642,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -47071,6 +48090,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 6,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -47143,7 +48169,7 @@
                     "y": 2
                 }
             ],
-            "revision": 5,
+            "revision": 6,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -47151,6 +48177,10 @@
                         "width": 6.2,
                         "x": -3.6,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-5,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {
@@ -47371,6 +48401,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
+                        "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
+                    }
                 }
             ],
             "description": {
@@ -47497,7 +48534,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -47505,6 +48542,10 @@
                         "width": 7.7,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {

@@ -1478,7 +1478,8 @@ namespace CircuitSimulator
 		// T-220: shown or not, over the symbol's default for a driver's mirror (Delete on the selected mirror hides it).
 		QCheckBox* shown = new QCheckBox(driver ? tr("Show contact mirror") : tr("Show cross-reference"), parent);
 		shown->setObjectName("properties.xref.shown");
-		shown->setChecked(driver ? contactMirrorShown(m_session.context().project, instance) : !text.hidden);
+		const Project& project = m_session.context().project;
+		shown->setChecked(driver ? contactMirrorShown(project, instance, project.settings.symbolStandard) : !text.hidden);
 		shown->setToolTip(driver ? tr("Draws the contact mirror under the part. Select the mirror on the sheet and press Delete to hide it.")
 								 : tr("Draws the reference to the coil (/sheet.column) beside the contact."));
 		connect(shown, &QCheckBox::toggled, this, [this, id, key](bool on) {

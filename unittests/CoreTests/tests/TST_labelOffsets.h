@@ -109,9 +109,9 @@ private:
 		const Id coil = firstWithBehaviour(session, QStringLiteral("Coil"));
 		TEST_ASSERT(coil != 0);
 		const Instance* placed = currentBlock(session).instance(coil);
-		TEST_ASSERT(placed && placed->texts.empty());	// the old file has none
+		TEST_ASSERT(placed && !placed->texts.count(QStringLiteral("tag")));	// the example moves only the coil's mirror (T-224)
 		const QByteArray unmoved = writeProject(session.context().project);
-		TEST_ASSERT(!unmoved.contains("\"texts\": {"));	// the default places need nothing in the file (symbols' texts are arrays)
+		TEST_ASSERT(!unmoved.contains("\"tag\": {"));	// the default place needs nothing in the file
 
 		const std::optional<InstanceLabel> before = labelOf(session, coil, QStringLiteral("tag"));
 		TEST_ASSERT(before && before->offset.isNull() && before->kind == InstanceLabel::Kind::Tag);
@@ -147,6 +147,8 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", kLatchPath } }).ok);
 		const Id coil = firstWithBehaviour(session, QStringLiteral("Coil"));
 		TEST_ASSERT(coil != 0);
+		// The example moves this mirror below the rail (T-224); start from the symbol's place.
+		TEST_ASSERT(session.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(coil) }, { "key", "xref" }, { "x", 0 }, { "y", 0 } }).ok);
 		const QByteArray unmoved = writeProject(session.context().project);
 		const std::optional<InstanceLabel> before = labelOf(session, coil, QStringLiteral("xref"));
 		TEST_ASSERT(before && before->kind == InstanceLabel::Kind::ContactMirror && before->offset.isNull());
@@ -248,7 +250,7 @@ private:
 		if (pasted.size() == 1)
 		{
 			TEST_ASSERT(offsetOf(session, pasted.front(), QStringLiteral("tag")) == QPointF(0.5, 1));
-			TEST_ASSERT(offsetOf(session, pasted.front(), QStringLiteral("xref")) == QPointF(0, 1.5));
+			TEST_ASSERT(offsetOf(session, pasted.front(), QStringLiteral("xref")) == QPointF(3, 1.5));	// x from the example (T-224)
 		}
 
 		before = all();
