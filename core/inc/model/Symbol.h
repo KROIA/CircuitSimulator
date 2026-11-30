@@ -170,12 +170,24 @@ namespace CircuitSimulator
 		QJsonObject extra;						// known type: unknown keys (T-022)
 	};
 
+	// Where a driver's contact mirror goes and whether it shows by default (T-220, Review 3 item 10): the symbol's
+	// optional file key `mirror {at?, shown}`. Without the key (or without `at`) the mirror sits centred 0.4 below what
+	// the symbol draws, as before. An instance moves it further by its text "xref" (InstanceText) and can hide it, or
+	// show it when `shown` is false.
+	struct SymbolMirror
+	{
+		std::optional<QPointF> at;	// top centre of the mirror, symbol units in the part's frame; nullopt: the default place
+		bool shown = true;			// drawn unless an instance hides it
+		QJsonObject extra;			// unknown keys (T-022)
+	};
+
 	// One symbol of a part or block, in one standard.
 	struct Symbol
 	{
 		QRectF bounds;	// hit testing and selection highlight
 		std::vector<SymbolShape> shapes;	// drawing order
 		std::vector<SymbolText> texts;
+		std::optional<SymbolMirror> mirror;	// T-220; absent in older files (and written only when set)
 		QJsonObject extra;	// unknown keys (T-022)
 		QJsonObject boundsExtra;	// unknown keys of `bounds` (T-061)
 	};
@@ -188,6 +200,9 @@ namespace CircuitSimulator
 	{
 		QPointF offset;	// grid units in the part's own frame (before its mirror and rotation), added to the default place
 		bool hidden = false;
+		// T-220: the contact mirror ("xref" of a driver) is shown although its symbol hides it by default
+		// (SymbolMirror::shown false). File key "shown", written only when true. `hidden` wins.
+		bool shown = false;
 		QJsonObject extra;	// unknown keys (T-022)
 	};
 
@@ -219,12 +234,16 @@ namespace CircuitSimulator
 			== std::tie(b.type, b.points, b.closed, b.position, b.radius, b.startAngle, b.sweepAngle, b.text, b.anchor, b.size, b.bold,
 						b.angle, b.stroke, b.fill, b.width, b.dash, b.pivot, b.shapes, b.rules, b.resource, b.raw, b.extra);
 	}
+	inline bool operator==(const SymbolMirror& a, const SymbolMirror& b)
+	{
+		return std::tie(a.at, a.shown, a.extra) == std::tie(b.at, b.shown, b.extra);
+	}
 	inline bool operator==(const Symbol& a, const Symbol& b)
 	{
-		return std::tie(a.bounds, a.shapes, a.texts, a.extra, a.boundsExtra) == std::tie(b.bounds, b.shapes, b.texts, b.extra, b.boundsExtra);
+		return std::tie(a.bounds, a.shapes, a.texts, a.mirror, a.extra, a.boundsExtra) == std::tie(b.bounds, b.shapes, b.texts, b.mirror, b.extra, b.boundsExtra);
 	}
 	inline bool operator==(const InstanceText& a, const InstanceText& b)
 	{
-		return std::tie(a.offset, a.hidden, a.extra) == std::tie(b.offset, b.hidden, b.extra);
+		return std::tie(a.offset, a.hidden, a.shown, a.extra) == std::tie(b.offset, b.hidden, b.shown, b.extra);
 	}
 }

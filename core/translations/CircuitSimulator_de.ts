@@ -2842,6 +2842,22 @@
         <translation>Verknüpft (%1)</translation>
     </message>
     <message>
+        <source>Show contact mirror</source>
+        <translation>Kontaktspiegel anzeigen</translation>
+    </message>
+    <message>
+        <source>Show cross-reference</source>
+        <translation>Querverweis anzeigen</translation>
+    </message>
+    <message>
+        <source>Draws the contact mirror under the part. Select the mirror on the sheet and press Delete to hide it.</source>
+        <translation>Zeichnet den Kontaktspiegel unter dem Bauteil. Zum Ausblenden den Spiegel auf dem Blatt anklicken und Entf drücken.</translation>
+    </message>
+    <message>
+        <source>Draws the reference to the coil (/sheet.column) beside the contact.</source>
+        <translation>Zeichnet den Verweis auf die Spule (/Blatt.Spalte) neben den Kontakt.</translation>
+    </message>
+    <message>
         <source>mixed</source>
         <translation>gemischt</translation>
     </message>
@@ -3160,10 +3176,6 @@
     <message>
         <source>Cross-reference</source>
         <translation>Querverweis</translation>
-    </message>
-    <message>
-        <source>Hidden</source>
-        <translation>Verborgen</translation>
     </message>
     <message>
         <source>Offset (grid)</source>
@@ -3891,6 +3903,10 @@
         <translation>Verschieben um %1, %2 Raster; Loslassen platziert, %3 dreht, %4 spiegelt, Esc bricht ab</translation>
     </message>
     <message>
+        <source>Contact mirror: drag to move it, Del hides it (Properties: Show contact mirror brings it back)</source>
+        <translation>Kontaktspiegel: ziehen verschiebt ihn, Entf blendet ihn aus (Eigenschaften: „Kontaktspiegel anzeigen“ holt ihn zurück)</translation>
+    </message>
+    <message>
         <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net</source>
         <translation>Leitung: ein Ende ziehen verschiebt es, die Leitung ziehen verschiebt sie mit ihren Verbindungen, Alt+Ziehen verschiebt sie allein; Doppelklick wählt die Verbindung aus, U das ganze Netz</translation>
     </message>
@@ -4605,6 +4621,26 @@
     <message>
         <source>Signal type</source>
         <translation>Signaltyp</translation>
+    </message>
+    <message>
+        <source>Contact mirror</source>
+        <translation>Kontaktspiegel</translation>
+    </message>
+    <message>
+        <source>Show contact mirror by default</source>
+        <translation>Kontaktspiegel standardmässig anzeigen</translation>
+    </message>
+    <message>
+        <source>Off: placed parts draw no contact mirror unless Properties shows it for one part. The dashed box on the canvas marks where the mirror goes; drag it to move it.</source>
+        <translation>Aus: Platzierte Bauteile zeichnen keinen Kontaktspiegel, ausser die Eigenschaften zeigen ihn für ein Bauteil an. Der gestrichelte Rahmen auf der Zeichenfläche zeigt, wo der Spiegel hinkommt; ziehen verschiebt ihn.</translation>
+    </message>
+    <message>
+        <source>Default Position</source>
+        <translation>Standardposition</translation>
+    </message>
+    <message>
+        <source>Puts the contact mirror back centred below the drawing.</source>
+        <translation>Setzt den Kontaktspiegel wieder mittig unter die Zeichnung.</translation>
     </message>
     <message>
         <source>Preview</source>

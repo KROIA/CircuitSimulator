@@ -55,7 +55,11 @@ namespace CircuitSimulator
 	//   modifiers a drag moves only that text, by 0.25 grid steps on the sheet, previewed like a move; the release runs one
 	//   edit.setInstanceText {instance, key, x, y} with the new offset in the part's frame (one undo step; none when it
 	//   ends where it started). With Ctrl or Shift the text counts as its part (toggle, rubber band). Below the text zoom
-	//   texts are not hit.
+	//   texts are not hit. A click (or drag) on a contact mirror also selects the mirror itself (T-220,
+	//   selectedMirror()): it is drawn with a wider frame, and Delete (edit.delete's key, claimed in shortcutOverride
+	//   before the window's shortcut) hides only the mirror: edit.setInstanceText {key xref, shown: false}, one undo
+	//   step; the part stays. Properties "Show contact mirror" brings it back. Any other press, Esc or another
+	//   selection ends it. The ribbon's Delete still deletes the selected part.
 	// - press on empty space: a drag pans the sheet (the web app's behaviour); a click without moving clears the
 	//   selection (with Ctrl it keeps it).
 	// - Shift+press anywhere: rubber band; the release selects what it takes (HitTest elementsIn). As in KiCad (T-170)
@@ -201,6 +205,9 @@ namespace CircuitSimulator
 		std::optional<WireVertexHit> vertexAt(const SheetView& view, const QPointF& viewport) const;
 		// The boxes (sheet grid units) of the movable texts framed now (T-155; see the class comment).
 		std::vector<QRectF> labelFrames(const SheetView& view) const;
+		// The contact mirror selected by a click on it (T-220): only while its part is the only selection and the mirror
+		// is drawn (instanceLabels(), its box as drawn now); nullopt otherwise. Delete then hides it.
+		std::optional<InstanceLabel> selectedMirror(const SheetView& view) const;
 		// The page reference label with a partner under the mouse (T-156); 0 when none.
 		Id hoveredPageReference() const { return m_pageReference; }
 		// The page reference label with a partner at a viewport point of the shown sheet (pageReferenceUnder); 0 when
@@ -236,6 +243,9 @@ namespace CircuitSimulator
 		bool updateHover(const SheetView& view, const QPointF& viewport, Qt::KeyboardModifiers modifiers);
 		// The part's text at a viewport point (instanceLabelAt), unless a net label is there or texts are not drawn.
 		std::optional<InstanceLabel> labelAt(const SheetView& view, const QPointF& viewport) const;
+		// Delete on the selected contact mirror (T-220): edit.setInstanceText {key xref, shown: false}, one undo step; the
+		// part stays. False when no mirror is selected.
+		bool hideSelectedMirror(SheetView& view);
 		// Adds Lock or Unlock (sheet.menu.lock / sheet.menu.unlock) when `hit` is an instance of a block in `block`.
 		void addLockAction(QMenu& menu, const Definition* block, Id hit);
 		void setState(SheetView& view, State state);
@@ -289,6 +299,7 @@ namespace CircuitSimulator
 		std::optional<WireVertexHit> m_hover;
 		std::optional<WireVertexHit> m_vertex;	// the selected vertex
 		std::optional<InstanceLabel> m_label;	// the text pressed on (T-134)
+		std::optional<InstanceLabel> m_selectedMirror;	// the contact mirror clicked last (T-220; see selectedMirror())
 		QPointF m_labelOffset;					// its offset while dragged (part frame)
 		std::unique_ptr<Project> m_scratch;
 		std::unique_ptr<Transaction> m_scratchEdit;	// on m_scratch, rolled back before each step

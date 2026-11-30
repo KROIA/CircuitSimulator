@@ -168,9 +168,35 @@ namespace CircuitSimulator
 		m_vertex.reset();
 		m_label.reset();
 		m_hoverLabel.reset();
+		m_selectedMirror.reset();
 		m_pageReference = 0;
 		m_rightPress = false;
 		dropPreview();
+	}
+
+	std::optional<InstanceLabel> SelectTool::selectedMirror(const SheetView& view) const
+	{
+		const Definition* block = nullptr;
+		if (!m_selectedMirror || !shownSheet(view, &block) || m_hub.session().context().simulating()
+			|| selection() != std::vector<Id>{ m_selectedMirror->instance })
+			return std::nullopt;
+		// Where it is drawn now; gone when it was hidden or its contacts went (undo, another edit).
+		for (const InstanceLabel& text : instanceLabels(*view.project(), *block, view.sheet(), QStringLiteral("IEC"), m_selectedMirror->instance))
+			if (text.kind == InstanceLabel::Kind::ContactMirror)
+				return text;
+		return std::nullopt;
+	}
+
+	bool SelectTool::hideSelectedMirror(SheetView& view)
+	{
+		const std::optional<InstanceLabel> mirror = selectedMirror(view);
+		if (!mirror)
+			return false;
+		m_selectedMirror.reset();
+		m_hub.run(QStringLiteral("edit.setInstanceText"), { { "instance", qulonglong(mirror->instance) }, { "key", mirror->key }, { "shown", false } });
+		view.toolStateChanged();
+		view.update();
+		return true;
 	}
 
 	std::optional<InstanceLabel> SelectTool::labelAt(const SheetView& view, const QPointF& viewport) const
@@ -234,7 +260,9 @@ namespace CircuitSimulator
 
 	bool SelectTool::shortcutOverride(SheetView& view, QKeyEvent* event)
 	{
-		CS_UNUSED(view);
+		// Delete with only a contact mirror selected hides the mirror, not the part (T-220).
+		if (m_state == State::Idle && isCommandKey(event, "edit.delete") && selectedMirror(view))
+			return true;
 		// In move mode Esc, R and Shift+M act on the floating elements, not through the window's shortcuts; during a
 		// press or drag R and Shift+M turn the dragged selection (I-050).
 		if (isDragTurnKey(event))
@@ -528,6 +556,7 @@ namespace CircuitSimulator
 		}
 		m_beforePress = selection();
 		m_hit = view.elementAt(event->position());
+		m_selectedMirror.reset();	// a press elsewhere ends it; a click on a mirror selects it again (T-220)
 
 		// Ctrl+click on a page reference (T-156): its counterpart; the selection is not toggled.
 		if (event->modifiers() == Qt::ControlModifier)
@@ -774,9 +803,13 @@ namespace CircuitSimulator
 																	{ "key", m_label->key },
 																	{ "x", m_labelOffset.x() },
 																	{ "y", m_labelOffset.y() } });
+			if (m_label && m_label->kind == InstanceLabel::Kind::ContactMirror)
+				m_selectedMirror = m_label;	// the moved mirror stays selected (T-220)
 			m_label.reset();
 			break;
 		case State::LabelPressed:
+			if (m_label && m_label->kind == InstanceLabel::Kind::ContactMirror)
+				m_selectedMirror = m_label;	// a click on a contact mirror selects it: Delete hides it (T-220)
 			m_label.reset();	// a click: the part is selected
 			break;
 		case State::VertexDrag:
@@ -950,6 +983,7 @@ namespace CircuitSimulator
 			else if (m_state == State::Idle && !selection().empty())
 			{
 				m_vertex.reset();
+				m_selectedMirror.reset();
 				select({});
 			}
 			else
@@ -974,6 +1008,11 @@ namespace CircuitSimulator
 		{
 			const QPointF mouse = view.mapFromGlobal(QCursor::pos());
 			openMenu(view, view.rect().contains(mouse.toPoint()) ? mouse : QPointF(view.width(), view.height()) / 2);
+			event->accept();
+			return true;
+		}
+		if (isCommandKey(event, "edit.delete") && hideSelectedMirror(view))
+		{
 			event->accept();
 			return true;
 		}
@@ -1097,6 +1136,20 @@ namespace CircuitSimulator
 				painter.setBrush(Qt::NoBrush);
 				for (const QRectF& box : frames)
 					painter.drawRect(box.adjusted(-gap, -gap, gap, gap));
+				painter.restore();
+			}
+			// The selected contact mirror (T-220): a wider frame and a tint, so Delete's target is plain.
+			if (const std::optional<InstanceLabel> mirror = m_state == State::Idle ? selectedMirror(view) : std::nullopt)
+			{
+				const double gap = kLabelFrameGapPixels / view.pixelsPerGrid();
+				QColor tint = theme.sel;
+				tint.setAlphaF(0.15f);
+				QPen pen(theme.sel, 2);
+				pen.setCosmetic(true);
+				painter.save();
+				painter.setPen(pen);
+				painter.setBrush(tint);
+				painter.drawRect(mirror->box.adjusted(-gap, -gap, gap, gap));
 				painter.restore();
 			}
 		}
@@ -1243,6 +1296,8 @@ namespace CircuitSimulator
 		const Definition* block = context.project.definition(context.block);
 		if (const QString hint = m_state == State::Idle ? pageReferenceHint(block, m_pageReference) : QString(); !hint.isEmpty())
 			return hint;
+		if (m_state == State::Idle && m_selectedMirror && context.selection == std::vector<Id>{ m_selectedMirror->instance })
+			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Contact mirror: drag to move it, Del hides it (Properties: Show contact mirror brings it back)");
 		if (block && std::any_of(context.selection.begin(), context.selection.end(), [block](Id id) { return block->wire(id) != nullptr; }))
 			return QCoreApplication::translate("CircuitSimulator::SelectTool", "Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net");
 		return QCoreApplication::translate("CircuitSimulator::SelectTool", "Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu");

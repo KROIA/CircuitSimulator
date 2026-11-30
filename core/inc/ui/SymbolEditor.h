@@ -39,14 +39,16 @@ namespace CircuitSimulator
 	class SymbolShapeTarget;
 	class SymbolTextFieldTool;
 
-	// One element of the edited symbol: a top-level shape (a group as a whole), a text field or a pin.
+	// One element of the edited symbol: a top-level shape (a group as a whole), a text field, a pin or the contact
+	// mirror placeholder (T-220).
 	struct SymbolItem
 	{
 		enum class Kind
 		{
 			Shape,	// `index` into Symbol::shapes
 			Text,	// `index` into Symbol::texts
-			Pin		// `index` is the pin id
+			Pin,	// `index` is the pin id
+			Mirror	// the contact mirror placeholder of a driver part (T-220); `index` 0
 		};
 
 		Kind kind = Kind::Shape;
@@ -63,17 +65,23 @@ namespace CircuitSimulator
 		Symbol symbol;
 		std::vector<PinDecl> pins;
 		std::vector<Resource> resources;
+		bool mirror = false;	// T-220: the part drives a device (isDriver), so the sheet draws a contact mirror under it
 	};
 
 	// The scratch project the canvas shows a draft on: one block with one sheet holding a graphic per element, in this
 	// order: the bounds (a dashed rectangle in the grid colour, no element), the shapes, the text fields (their template
-	// as a text in the label colour), each pin (a small filled circle in the highlight colour and its name). Hit tests go
-	// through the sheet's (HitTest) and map the graphics back to elements.
+	// as a text in the label colour), each pin (a small filled circle in the highlight colour and its name), and for a
+	// driver part (SymbolDraft::mirror) the contact mirror placeholder (T-220): a dashed box kMirrorWidth x
+	// kMirrorHeight with the sample "13-14", its top centre at contactMirrorAnchor(), in the label colour, greyed
+	// (`dead`) when the mirror is hidden by default. Hit tests go through the sheet's (HitTest) and map the graphics back
+	// to elements.
 	class CIRCUIT_SIMULATOR_API SymbolScene
 	{
 	public:
 		static constexpr double kPinRadius = 0.15;	// grid units
 		static constexpr double kPinTextSize = 0.6;
+		static constexpr double kMirrorWidth = 2.4;	// the placeholder: about one column of a mirror with one row
+		static constexpr double kMirrorHeight = 1.45;
 
 		SymbolScene();
 
@@ -125,6 +133,10 @@ namespace CircuitSimulator
 	//                            setting picks ANSI); <name>.copyIec copies the IEC symbol into a missing ANSI one
 	//     <name>.bounds.<x|y|width|height>, <name>.fitBounds   the symbol bounds; Fit = the shapes, texts and pins
 	//     <name>.style.<stroke|fill|width|size|bold>, <name>.text, <name>.pin.<name|designation>   the selection
+	//     <name>.mirror, <name>.mirror.shown, <name>.mirror.reset   a driver part only (T-220): the contact mirror group;
+	//                            "Show contact mirror by default" (SymbolMirror::shown; off draws the placeholder greyed)
+	//                            and Default Position (drops `at`). The placeholder itself is dragged on the canvas like
+	//                            any element (moved()); Delete on it alone turns the default off.
 	//     <name>.preview.<dark|light|print>    the symbol as the Library draws it, in each theme
 	//     <name>.readOnly        shown while the part cannot be edited (a library part: copy it with part.new {from})
 	//     <name>.appearance, <name>.useAppearance   a block only (T-119): whether it has its own symbol; Use Appearance
@@ -208,6 +220,10 @@ namespace CircuitSimulator
 		bool reorderSelection(ShapeOrder order);
 		bool groupSelection();
 		bool ungroupSelection();
+		// The contact mirror placeholder (T-220, a driver part): shown by default or not, and back to the default place
+		// (centred below the drawing). One definition.setSymbol each; false when nothing changes or no mirror is drawn.
+		bool setMirrorShown(bool shown);
+		bool resetMirrorPosition();
 		// Bounds = the box of the shapes, text fields and pins, outward to kSnap.
 		bool fitBounds();
 		// Copies the IEC symbol into the edited standard (ANSI without a symbol).
@@ -320,6 +336,9 @@ namespace CircuitSimulator
 		QLineEdit* m_pinDesignation = nullptr;
 		QComboBox* m_pinSignalType = nullptr;	// T-196: bit, int or real; enabled for a logic pin of a part
 		std::map<Theme::Kind, QLabel*> m_previews;
+		QGroupBox* m_mirrorBox = nullptr;	// T-220
+		QCheckBox* m_mirrorShown = nullptr;
+		QPushButton* m_mirrorReset = nullptr;
 		QLabel* m_readOnly = nullptr;
 		QLabel* m_appearance = nullptr;
 		QPushButton* m_useAppearance = nullptr;

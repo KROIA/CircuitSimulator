@@ -47,7 +47,7 @@ namespace CircuitSimulator
 	//     and the contacts it offers (NO, NC, main; 0 = not
 	//     stated)
 	//   cross-reference text (T-116; a driver with a contact    edit.setInstanceText {key xref}
-	//     mirror or a follower with a "/1.3" text): hidden,
+	//     mirror or a follower with a "/1.3" text): shown,
 	//     offset x and y in grid units
 	//   orphaned value (one part selected; a key its part no     block.removeParameterValue
 	//     longer declares): listed with a Remove button
@@ -138,7 +138,8 @@ namespace CircuitSimulator
 	//   properties.device.offered.<no|nc|main>  QSpinBox, the contacts the article offers (0 = not stated)
 	//   properties.device.used.<no|nc|main>     QLabel, the contacts used ("2 NO of 3"); property "over" true and the
 	//                                    warning colour when more are placed than offered; only kinds placed or stated
-	//   properties.xref.hidden           QCheckBox, hides the cross-reference text of the part
+	//   properties.xref.shown            QCheckBox "Show contact mirror" (a driver: contactMirrorShown(), over its symbol's
+	//                                    default) or "Show cross-reference" (a follower); edit.setInstanceText {shown} (T-220)
 	//   properties.xref.x, properties.xref.y  QDoubleSpinBox, its offset in grid units
 	//   properties.terminal.<pin name>   QLineEdit, the pin's designation
 	//   properties.linked.<instance id>  QPushButton chip of an instance bound to the same device; a click selects it

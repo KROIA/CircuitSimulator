@@ -4,6 +4,7 @@
 #include "../render/SymbolPainter.h"
 #include "edit/PartOperations.h"
 #include "file/ProjectFile.h"
+#include "model/Binding.h"
 #include "model/Keys.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
@@ -42,6 +43,7 @@ namespace CircuitSimulator
 		constexpr double kMaxWidth = 2;			// line width field, grid units
 		constexpr double kMaxSize = 5;			// text size field
 		constexpr double kMaxBounds = 1000;
+		constexpr double kMirrorTextSize = 0.5;	// the placeholder's sample text (T-220)
 
 		// The theme tokens offered for stroke and fill (02 section 7), after "none".
 		const char* const kTokens[] = { "ink", "fill", "label", "on", "lamp", "warn", "hl", "dead", "plus", "m", "l1", "l2", "l3", "n", "peG", "peY", "grid", "tint", "tintLit" };
@@ -90,6 +92,13 @@ namespace CircuitSimulator
 			}
 			if (shape.type != SymbolShape::Type::Image && shape.type != SymbolShape::Type::Unknown)
 				change(shape);
+		}
+
+		// T-220: a mirror key that says nothing but the defaults (shown, default place) goes, so the file stays as before.
+		void dropDefaultMirror(Symbol& symbol)
+		{
+			if (symbol.mirror && symbol.mirror->shown && !symbol.mirror->at && symbol.mirror->extra.isEmpty())
+				symbol.mirror.reset();
 		}
 
 		// The first drawn (not group) shape of `shape`: the one whose style the panel shows.
@@ -297,6 +306,28 @@ namespace CircuitSimulator
 				name.stroke = QStringLiteral("hl");
 				add(name, item);
 			}
+		}
+		if (draft.mirror)
+		{
+			// T-220: the contact mirror placeholder, greyed while the mirror is hidden by default.
+			const SymbolItem item{ SymbolItem::Kind::Mirror, 0 };
+			const QString token = !symbol.mirror || symbol.mirror->shown ? QStringLiteral("label") : QStringLiteral("dead");
+			const QPointF anchor = contactMirrorAnchor(symbol);
+			SymbolShape box;
+			box.type = SymbolShape::Type::Rect;
+			box.points = { anchor - QPointF(kMirrorWidth / 2, 0), anchor + QPointF(kMirrorWidth / 2, kMirrorHeight) };
+			box.stroke = token;
+			box.width = kBoundsWidth;
+			box.dash = { kBoundsDash, kBoundsDash };
+			add(box, item);
+			SymbolShape sample;
+			sample.type = SymbolShape::Type::Text;
+			sample.text = QStringLiteral("13-14");
+			sample.position = anchor + QPointF(0, kMirrorHeight / 2);
+			sample.anchor = TextAnchor::Center;
+			sample.size = kMirrorTextSize;
+			sample.stroke = token;
+			add(sample, item);
 		}
 		return block;
 	}
@@ -518,6 +549,8 @@ namespace CircuitSimulator
 				return item.index < m_draft.symbol.texts.size();
 			case SymbolItem::Kind::Pin:
 				break;
+			case SymbolItem::Kind::Mirror:
+				return m_draft.mirror;
 			}
 			// A block's pins are its ports: shown, not edited here.
 			return !isBlock()
@@ -536,8 +569,9 @@ namespace CircuitSimulator
 
 	bool SymbolEditor::selectionResizable() const
 	{
-		return !m_selection.empty()
-			&& std::none_of(m_selection.begin(), m_selection.end(), [](const SymbolItem& item) { return item.kind == SymbolItem::Kind::Pin; });
+		return !m_selection.empty() && std::none_of(m_selection.begin(), m_selection.end(), [](const SymbolItem& item) {
+				   return item.kind == SymbolItem::Kind::Pin || item.kind == SymbolItem::Kind::Mirror;
+			   });
 	}
 
 	bool SymbolEditor::run(const QString& command, const QVariantMap& arguments)
@@ -653,11 +687,38 @@ namespace CircuitSimulator
 				draft.pins.erase(std::remove_if(draft.pins.begin(), draft.pins.end(), [&item](const PinDecl& pin) { return std::size_t(pin.id()) == item->index; }),
 								 draft.pins.end());
 				break;
+			case SymbolItem::Kind::Mirror:	// T-220: the mirror is not drawn by default any more; the placeholder stays
+				if (!draft.symbol.mirror)
+					draft.symbol.mirror = SymbolMirror();
+				draft.symbol.mirror->shown = false;
+				break;
 			}
 		if (!commit(draft))
 			return false;
 		setSelection({});
 		return true;
+	}
+
+	bool SymbolEditor::setMirrorShown(bool shown)
+	{
+		if (!m_draft.mirror)
+			return false;
+		SymbolDraft draft = m_draft;
+		if (!draft.symbol.mirror)
+			draft.symbol.mirror = SymbolMirror();
+		draft.symbol.mirror->shown = shown;
+		dropDefaultMirror(draft.symbol);
+		return commit(draft);
+	}
+
+	bool SymbolEditor::resetMirrorPosition()
+	{
+		if (!m_draft.mirror || !m_draft.symbol.mirror || !m_draft.symbol.mirror->at)
+			return false;
+		SymbolDraft draft = m_draft;
+		draft.symbol.mirror->at.reset();
+		dropDefaultMirror(draft.symbol);
+		return commit(draft);
 	}
 
 	bool SymbolEditor::reorderSelection(ShapeOrder order)
@@ -810,6 +871,14 @@ namespace CircuitSimulator
 					if (std::size_t(pin.id()) == item.index)
 						pin.position += QPoint(int(step.x()), int(step.y()));
 				break;
+			case SymbolItem::Kind::Mirror:	// T-220: from wherever it is drawn now
+			{
+				const QPointF at = contactMirrorAnchor(draft.symbol) + step;
+				if (!draft.symbol.mirror)
+					draft.symbol.mirror = SymbolMirror();
+				draft.symbol.mirror->at = at;
+				break;
+			}
 			}
 		return draft;
 	}
@@ -952,6 +1021,7 @@ namespace CircuitSimulator
 		else if (definition->kind() == Definition::Kind::Block)	// its appearance, the start of its own symbol
 			draft.symbol = Painting::blockSymbol(*definition, draft.pins, blockSize(project, *definition), uiLanguage());
 		draft.resources = definition->resources;
+		draft.mirror = isDriver(*definition);	// T-220: the sheet draws a contact mirror under it
 		m_draft = std::move(draft);
 		m_preview.reset();
 		updateCanvas();
@@ -1143,6 +1213,26 @@ namespace CircuitSimulator
 		style->addRow(tr("Signal type"), m_pinSignalType);
 		pageLayout->addWidget(m_selectionBox);
 
+		// T-220: the contact mirror of a driver part.
+		m_mirrorBox = new QGroupBox(tr("Contact mirror"), page);
+		m_mirrorBox->setObjectName(name + QStringLiteral(".mirror"));
+		QVBoxLayout* mirrorLayout = new QVBoxLayout(m_mirrorBox);
+		m_mirrorShown = new QCheckBox(tr("Show contact mirror by default"), m_mirrorBox);
+		m_mirrorShown->setObjectName(name + QStringLiteral(".mirror.shown"));
+		m_mirrorShown->setToolTip(tr("Off: placed parts draw no contact mirror unless Properties shows it for one part. "
+									 "The dashed box on the canvas marks where the mirror goes; drag it to move it."));
+		connect(m_mirrorShown, &QCheckBox::clicked, this, [this](bool shown) {
+			if (!setMirrorShown(shown))
+				updatePanel();
+		});
+		m_mirrorReset = new QPushButton(tr("Default Position"), m_mirrorBox);
+		m_mirrorReset->setObjectName(name + QStringLiteral(".mirror.reset"));
+		m_mirrorReset->setToolTip(tr("Puts the contact mirror back centred below the drawing."));
+		connect(m_mirrorReset, &QPushButton::clicked, this, [this]() { resetMirrorPosition(); });
+		mirrorLayout->addWidget(m_mirrorShown);
+		mirrorLayout->addWidget(m_mirrorReset);
+		pageLayout->addWidget(m_mirrorBox);
+
 		// The previews in the three themes.
 		QGroupBox* previewBox = new QGroupBox(tr("Preview"), page);
 		QHBoxLayout* previews = new QHBoxLayout(previewBox);
@@ -1286,6 +1376,12 @@ namespace CircuitSimulator
 		const QString signalType = pin ? signalTypeOf(*pin) : QString();
 		m_pinSignalType->setCurrentIndex(signalType.isEmpty() ? 0 : std::max(0, m_pinSignalType->findData(signalType)));
 		m_pinSignalType->setEnabled(editing && !block && !signalType.isEmpty());	// a block's pin: its port's parameter
+
+		const std::optional<SymbolMirror>& mirror = m_draft.symbol.mirror;
+		m_mirrorBox->setVisible(m_draft.mirror);
+		m_mirrorShown->setChecked(!mirror || mirror->shown);
+		m_mirrorShown->setEnabled(editing);
+		m_mirrorReset->setEnabled(editing && mirror && mirror->at);
 		m_updating = false;
 	}
 

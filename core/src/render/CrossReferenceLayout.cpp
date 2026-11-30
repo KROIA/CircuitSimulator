@@ -247,24 +247,33 @@ namespace CircuitSimulator
 							layout->designations.emplace(instance.id(), designation);
 					}
 					const DeviceCrossReference* device = references.deviceOfInstance(instance.id());
-					if (!device || labelHidden(instance, crossReferenceTextKey()))
+					if (!device)
+						continue;
+					const bool drives = std::any_of(device->drivers.begin(), device->drivers.end(),
+													[&instance](const CrossReferenceDriver& driver) { return driver.instance == instance.id(); });
+					// A driver's mirror: its symbol's default and the instance's override (T-220); a follower's text: hidden.
+					if (drives ? !contactMirrorShown(project, instance, standard) : labelHidden(instance, crossReferenceTextKey()))
 						continue;
 					// The offset is in the part's frame (D-055): it turns and mirrors with the part. The default place keeps
 					// its gap to what the symbol draws, not to its (larger) bounds (T-134).
 					const QPointF offset = Geometry::toSheetVector(instance, labelOffset(instance, crossReferenceTextKey()));
 					QRectF box = drawingBounds(project, instance, standard);
-					const bool drives = std::any_of(device->drivers.begin(), device->drivers.end(),
-													[&instance](const CrossReferenceDriver& driver) { return driver.instance == instance.id(); });
 					if (drives)
 					{
+						// The symbol's placeholder (T-220): its anchor turns and mirrors with the part; else centred below.
+						const Definition* definition = project.definition(instance.definition);
+						const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+						const bool placed = symbol && symbol->mirror && symbol->mirror->at;
 						const std::size_t mirrors = layout->mirrors.size();
 						const std::size_t firstText = layout->texts.size();
-						layMirror(*device, instance.id(), QPointF(box.center().x(), box.bottom() + kDrawingGap), *layout);
+						layMirror(*device, instance.id(), placed ? Geometry::toSheet(instance, *symbol->mirror->at) : QPointF(box.center().x(), box.bottom() + kDrawingGap),
+								  *layout);
 						if (layout->mirrors.size() == mirrors)
 							continue;
-						// A tag below the drawing (a coil turned by 90 degrees) keeps the mirror under it.
+						// A tag below the drawing (a coil turned by 90 degrees) keeps the mirror under it; a placed mirror stays
+						// where its symbol puts it.
 						QPointF by = offset;
-						if (const QRectF tag = defaultTagBox(project, instance, designation, standard); !tag.isNull() && tag.intersects(layout->mirrors.back().bounds))
+						if (const QRectF tag = placed ? QRectF() : defaultTagBox(project, instance, designation, standard); !tag.isNull() && tag.intersects(layout->mirrors.back().bounds))
 							by.ry() += tag.bottom() + kDrawingGap / 2 - layout->mirrors.back().bounds.top();
 						if (!by.isNull())
 							shiftLastMirror(*layout, firstText, by);
@@ -347,5 +356,27 @@ namespace CircuitSimulator
 				cache.pop_back();
 			return layout;
 		}
+	}
+
+	QPointF contactMirrorAnchor(const Symbol& symbol)
+	{
+		if (symbol.mirror && symbol.mirror->at)
+			return *symbol.mirror->at;
+		QRectF box = symbolDrawingBounds(symbol);
+		if (box.isNull())
+			box = symbol.bounds.normalized();
+		return QPointF(box.center().x(), box.bottom() + Painting::kDrawingGap);
+	}
+
+	bool contactMirrorShown(const Project& project, const Instance& instance, const QString& standard)
+	{
+		const auto found = instance.texts.find(Painting::crossReferenceTextKey());
+		if (found != instance.texts.end() && found->second.hidden)
+			return false;
+		if (found != instance.texts.end() && found->second.shown)
+			return true;
+		const Definition* definition = project.definition(instance.definition);
+		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+		return !symbol || !symbol->mirror || symbol->mirror->shown;
 	}
 }

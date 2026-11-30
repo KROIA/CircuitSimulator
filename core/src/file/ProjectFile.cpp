@@ -912,6 +912,18 @@ namespace CircuitSimulator
 				text.extra = extrasOf(item);
 				symbol.texts.push_back(text);
 			}
+			// T-220: where the contact mirror goes and whether it shows by default (optional; older files have none).
+			if (const Node mirror = node["mirror"]; mirror.present())
+			{
+				SymbolMirror read;
+				mirror.object();	// refuses anything but an object
+				if (mirror["at"].present())
+					read.at = readPointF(mirror["at"]);
+				if (mirror["shown"].present())
+					read.shown = mirror["shown"].boolean();
+				read.extra = extrasOf(mirror);
+				symbol.mirror = read;
+			}
 			symbol.extra = extrasOf(node);
 			return symbol;
 		}
@@ -950,6 +962,7 @@ namespace CircuitSimulator
 				if (texts[key]["offset"].present())
 					text.offset = readPointF(texts[key]["offset"]);
 				text.hidden = texts[key]["hidden"].present() && texts[key]["hidden"].boolean();
+				text.shown = texts[key]["shown"].present() && texts[key]["shown"].boolean();	// T-220
 				text.extra = extrasOf(texts[key]);
 			}
 			return instance;	// the caller reads id and device, then the extras
@@ -1636,10 +1649,18 @@ namespace CircuitSimulator
 				texts.append(withExtras(item, text.extra));
 			}
 			const QRectF& b = symbol.bounds;
-			return withExtras({ { "bounds", withExtras({ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } }, symbol.boundsExtra) },
-								{ "shapes", shapes },
-								{ "texts", texts } },
-							  symbol.extra);
+			QJsonObject object = withExtras({ { "bounds", withExtras({ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } }, symbol.boundsExtra) },
+											  { "shapes", shapes },
+											  { "texts", texts } },
+											symbol.extra);
+			if (symbol.mirror)	// T-220: only when set, so older files keep their bytes
+			{
+				QJsonObject mirror{ { "shown", symbol.mirror->shown } };
+				if (symbol.mirror->at)
+					mirror["at"] = writePointF(*symbol.mirror->at);
+				object["mirror"] = withExtras(mirror, symbol.mirror->extra);
+			}
+			return object;
 		}
 
 		QJsonObject writeSymbols(const Symbols& symbols)
@@ -1683,7 +1704,12 @@ namespace CircuitSimulator
 			{
 				QJsonObject texts;
 				for (const auto& [key, text] : instance.texts)
-					texts[key] = withExtras({ { "offset", writePointF(text.offset) }, { "hidden", text.hidden } }, text.extra);
+				{
+					QJsonObject item{ { "offset", writePointF(text.offset) }, { "hidden", text.hidden } };
+					if (text.shown)	// T-220: only when set, so older files keep their bytes
+						item["shown"] = true;
+					texts[key] = withExtras(item, text.extra);
+				}
 				object["texts"] = texts;
 			}
 			return withExtras(object, instance.extra);

@@ -16,6 +16,7 @@
 #include "model/Formula.h"
 #include "model/Keys.h"
 #include "model/Quantity.h"
+#include "render/HitTest.h"
 #include "render/Probe.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Compile.h"
@@ -1410,14 +1411,17 @@ namespace CircuitSimulator
 		const InstanceText text = found != instance.texts.end() ? found->second : InstanceText();
 		form->addRow(sectionLabel(driver ? tr("Contact mirror") : tr("Cross-reference"), parent));
 
-		QCheckBox* hidden = new QCheckBox(tr("Hidden"), parent);
-		hidden->setObjectName("properties.xref.hidden");
-		hidden->setChecked(text.hidden);
-		connect(hidden, &QCheckBox::toggled, this, [this, id, key](bool on) {
-			edit(QStringLiteral("edit.setInstanceText"), { { QStringLiteral("instance"), qulonglong(id) }, { QStringLiteral("key"), key }, { QStringLiteral("hidden"), on } });
+		// T-220: shown or not, over the symbol's default for a driver's mirror (Delete on the selected mirror hides it).
+		QCheckBox* shown = new QCheckBox(driver ? tr("Show contact mirror") : tr("Show cross-reference"), parent);
+		shown->setObjectName("properties.xref.shown");
+		shown->setChecked(driver ? contactMirrorShown(m_session.context().project, instance) : !text.hidden);
+		shown->setToolTip(driver ? tr("Draws the contact mirror under the part. Select the mirror on the sheet and press Delete to hide it.")
+								 : tr("Draws the reference to the coil (/sheet.column) beside the contact."));
+		connect(shown, &QCheckBox::toggled, this, [this, id, key](bool on) {
+			edit(QStringLiteral("edit.setInstanceText"), { { QStringLiteral("instance"), qulonglong(id) }, { QStringLiteral("key"), key }, { QStringLiteral("shown"), on } });
 		});
-		form->addRow(QString(), hidden);
-		addEditor(hidden);
+		form->addRow(QString(), shown);
+		addEditor(shown);
 
 		QWidget* offsetRow = new QWidget(parent);
 		QHBoxLayout* offsetLayout = new QHBoxLayout(offsetRow);

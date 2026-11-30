@@ -2,6 +2,7 @@
 // @brief edit.setInstanceText (T-116): the offset and visibility of one text of a placed instance.
 #include "InstanceTextCommands.h"
 #include "edit/Transaction.h"
+#include "render/AnimationState.h"
 #include <QStringList>
 #include <cmath>
 #include <utility>
@@ -54,11 +55,25 @@ namespace CircuitSimulator
 				(name == QLatin1String("x") ? text.offset.rx() : text.offset.ry()) = value;
 			}
 			if (args.contains(QStringLiteral("hidden")))
+			{
 				text.hidden = args.value(QStringLiteral("hidden")).toBool();
+				if (text.hidden)
+					text.shown = false;
+			}
+			if (args.contains(QStringLiteral("shown")))
+			{
+				// T-220: shown over the symbol's default; stored only where the symbol hides it by default.
+				const bool shown = args.value(QStringLiteral("shown")).toBool();
+				const Definition* definition = std::as_const(context.project).definition(instance->definition);
+				const Symbol* symbol = definition ? symbolOf(*definition, context.project.settings.symbolStandard) : nullptr;
+				const bool byDefault = !symbol || !symbol->mirror || symbol->mirror->shown;
+				text.hidden = !shown;
+				text.shown = shown && !byDefault;
+			}
 
 			Transaction transaction(context.project, command);
 			Instance* changed = transaction.edit(context.block)->instance(id);
-			if (text.offset.isNull() && !text.hidden && text.extra.isEmpty())
+			if (text.offset.isNull() && !text.hidden && !text.shown && text.extra.isEmpty())
 				changed->texts.erase(key);	// back where the symbol puts it
 			else
 				changed->texts[key] = text;
@@ -84,7 +99,8 @@ namespace CircuitSimulator
 						 { QStringLiteral("key"), Type::Text, true, QStringLiteral("symbol text field key, or xref for the cross-reference text") },
 						 { QStringLiteral("x"), Type::Number, false, QStringLiteral("offset in grid units, in the part's frame") },
 						 { QStringLiteral("y"), Type::Number, false, QStringLiteral("offset in grid units, in the part's frame") },
-						 { QStringLiteral("hidden"), Type::Bool, false, QStringLiteral("hides the text") } },
+						 { QStringLiteral("hidden"), Type::Bool, false, QStringLiteral("hides the text") },
+						 { QStringLiteral("shown"), Type::Bool, false, QStringLiteral("shows or hides the text, also a contact mirror its symbol hides by default") } },
 					   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Text Placement")), {}, {} },
 					 {}, setInstanceText);
 	}

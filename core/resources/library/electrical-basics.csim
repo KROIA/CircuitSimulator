@@ -22193,6 +22193,13 @@
                         "de": "Die Datenzeile unter dem Betriebsmittelkennzeichen ist nach unten gerückt, frei vom grösseren Drucktext.",
                         "en": "The data line under the device tag moved down, clear of the larger print text."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Der Kontaktspiegel sitzt links unter den Polen, frei von den Leitungen, die von oben nach unten durch das Gerät laufen.",
+                        "en": "The contact mirror sits below and left of the poles, clear of the wires that run through the device from top to bottom."
+                    }
                 }
             ],
             "description": {
@@ -22368,7 +22375,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -22376,6 +22383,10 @@
                         "width": 9.9,
                         "x": -3.1,
                         "y": -2.2
+                    },
+                    "mirror": {
+                        "at": "-3,2.4",
+                        "shown": true
                     },
                     "shapes": [
                         {

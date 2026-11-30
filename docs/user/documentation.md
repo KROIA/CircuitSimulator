@@ -124,7 +124,7 @@ Use a pair of page references with the same name where a wire leaves one sheet a
 
 ### Contact mirror
 
-Under every coil that switches contacts, CircuitSim draws a **contact mirror**: a small table of all contacts of that device.
+Under every coil that switches contacts, CircuitSim draws a **contact mirror**: a small table of all contacts of that device. Switches and protective devices with a mirror (for example an RCD) draw it in the same way.
 - There is one column per contact kind: main contacts, normally open (NO) and normally closed (NC). A contact symbol heads each column.
 - There is one row per contact: its location and its terminals, for example `1.5 13-14` (sheet 1, column 5, terminals 13 and 14).
 
@@ -139,10 +139,14 @@ In the **Project** panel, **Devices** lists each device with all its parts and t
 ### Hiding or moving a cross-reference
 
 Select a coil or a contact. The Properties panel has a section **Contact mirror** (for a coil) or **Cross-reference** (for a contact):
-- **Hidden** hides the mirror or the text.
+- **Show contact mirror** (for a coil) or **Show cross-reference** (for a contact): clear it to hide the mirror or the text, tick it to show it again.
 - **Offset (grid)** moves it away from the symbol.
 
 You can also drag the mirror or the text, see **Moving the texts of a part** below.
+
+To hide one contact mirror straight on the sheet, click the mirror itself: the part is selected and the mirror gets a frame. Press **Delete**: only the mirror is hidden, the part stays. This is one undo step. **Show contact mirror** in the Properties panel brings it back. The **Delete** button of the ribbon still deletes the selected part.
+
+Some symbols hide their contact mirror unless you ask for it (see **Contact mirror** in [Drawing your own parts](symbol-editor.md)). For such a part, tick **Show contact mirror** to draw its mirror anyway.
 
 When you select a coil, its contact mirror gets a highlight and a dashed line to the coil. A selected contact shows the same for its `/1.3` text. This also happens when you click the mirror or the text.
 

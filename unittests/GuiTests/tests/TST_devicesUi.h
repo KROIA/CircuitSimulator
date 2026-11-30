@@ -238,13 +238,15 @@ private:
 		TEST_COMPARE(tagOf(window, coil), QStringLiteral("Q7"));
 		TEST_ASSERT(note && !note->isVisible());
 
-		// The coil's contact mirror hidden: Instance::texts["xref"], one edit.setInstanceText.
-		QCheckBox* hidden = waitFind<QCheckBox>(QStringLiteral("properties.xref.hidden"));
-		TEST_ASSERT(hidden && !hidden->isChecked());
-		if (!hidden)
+		// The coil's contact mirror hidden: Instance::texts["xref"], one edit.setInstanceText. T-220: the checkbox is
+		// "Show contact mirror" (was "Hidden"), so it starts checked and unchecking it hides the mirror.
+		QCheckBox* shown = waitFind<QCheckBox>(QStringLiteral("properties.xref.shown"));
+		TEST_ASSERT(shown && shown->isChecked());
+		if (!shown)
 			return;
+		TEST_COMPARE(shown->text(), panelText("Show contact mirror"));
 		const int before = session.undoStack().count();
-		TEST_ASSERT(UnitTest::Gui::setChecked(hidden, true));
+		TEST_ASSERT(UnitTest::Gui::setChecked(shown, false));
 		QApplication::processEvents();
 		const Instance* driver = rootBlock(window)->instance(coil);
 		TEST_ASSERT(driver && driver->texts.count(QStringLiteral("xref")) == 1 && driver->texts.at(QStringLiteral("xref")).hidden);

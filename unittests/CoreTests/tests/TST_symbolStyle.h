@@ -99,7 +99,8 @@ namespace SymbolStyleTestHelpers
 			{ "8797b441-9a40-5077-9b8d-d2a32991c146", 2, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Fuse gG 1-pole (rev 1)
 			{ "8e01aa8e-2173-5515-8b3d-8f145e763a00", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.9-1.25 A) (rev 1)
 			{ "93b2829f-7449-5a6a-bcf1-f8b03336fb7b", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Fuse switch-disconnector 3-pole (rev 1)
-			{ "95689011-75b9-5b04-a840-19fece5c72fc", 3, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 }, { 7, 6, -2 }, { 8, 6, 2 } } },	// RCD 4-pole (3+N) (rev 2)
+			// T-220: rev 4, its contact mirror placed left of and below the poles (symbol key mirror.at).
+			{ "95689011-75b9-5b04-a840-19fece5c72fc", 4, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 }, { 7, 6, -2 }, { 8, 6, 2 } } },	// RCD 4-pole (3+N) (rev 2)
 			{ "987a2a9d-b442-5588-967d-666638995c76", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.7-1 A) (rev 1)
 			{ "9a4e2f33-8f0c-51e0-9e19-4bdd99b157a1", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (9-12.5 A) (rev 1)
 			{ "9e20db24-6924-5f1d-ae66-8996a1a79c91", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (17-22 A) (rev 1)
