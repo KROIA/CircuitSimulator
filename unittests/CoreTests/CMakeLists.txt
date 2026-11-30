@@ -44,16 +44,20 @@ list(APPEND ADDITIONAL_LIBRARIES UnitTest_static)
 ## widget libraries that only the ui module may include (06-ui-layout, section 6).
 get_filename_component(_coreDir "${CMAKE_CURRENT_SOURCE_DIR}/../../core" ABSOLUTE)
 set(_uiLibraryIncludeDirs)
-foreach(_lib RibbonWidget QtLLM AppSettings ScriptHost)
+foreach(_lib RibbonWidget QtLLM AppSettings)
     FetchContent_GetProperties(${_lib} SOURCE_DIR _libDir)
     list(APPEND _uiLibraryIncludeDirs "${_libDir}/core/inc")
 endforeach()
+## ScriptHost (T-202, D-065 Q12): its widgets (ScriptHostWidgets) are for ui only; its engine headers for commands and ui.
+FetchContent_GetProperties(ScriptHost SOURCE_DIR _scriptHostDir)
+list(APPEND _uiLibraryIncludeDirs "${_scriptHostDir}/widgets/inc")
 string(JOIN "|" _uiLibraryIncludeDirs ${_uiLibraryIncludeDirs})
 add_compile_definitions(
     CS_CORE_DIR="${_coreDir}"
     CS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../fixtures"
     CS_QT_INCLUDE_DIR="${QT_PATH}/include"
-    CS_UI_LIBRARY_INCLUDE_DIRS="${_uiLibraryIncludeDirs}")
+    CS_UI_LIBRARY_INCLUDE_DIRS="${_uiLibraryIncludeDirs}"
+    CS_SCRIPT_ENGINE_INCLUDE_DIR="${_scriptHostDir}/core/inc")
 ## All test headers compile into main.cpp, one object file: it needs more sections than the MSVC default.
 if(MSVC)
     add_compile_options(/bigobj)

@@ -30,6 +30,7 @@ namespace CircuitSimulator
 		QString name;	// the notation, e.g. "K1.output"
 		QString unit;	// numbers: "V" (potential), "A" (pin current); empty for other signals
 		Trace trace;
+		QString logic;	// a logic pin's net (T-201): its type, Keys::kBit, kInt or kReal; empty for any other signal
 	};
 
 	// The part of the time axis a diagram shows.
@@ -51,6 +52,8 @@ namespace CircuitSimulator
 	//   on one pixel column than can be seen, the column is drawn as its range (minimum to maximum).
 	// The lane kind follows the type of the trace's last point (the first point of a run is `false` until the first
 	// step); a boolean point reads 0 / 1 in a number lane and as no value in a choice lane.
+	//   Logic lanes (T-201, D-065 Q6; TimingLane::logic): a bit as a timing bar (high while 1, low while 0), an int or real
+	//   net as a step line like a number; on both, X is a hatched full-height bar in `warn` and Z a line at mid-level.
 	// Cursors are vertical lines in the theme's selection (cursor 1) and highlight (cursor 2) colours, labelled 1 and 2.
 	// The themes: the sheet's Dark, Light and Print tokens (background, grid, label, border) with eight lane colours
 	// from them. Exports use Print (A15).
@@ -62,7 +65,8 @@ namespace CircuitSimulator
 			Empty,	// no point
 			Bool,
 			Choice,
-			Number
+			Number,
+			Logic	// a logic bit lane (T-201); an int or real logic lane is a Number lane
 		};
 
 		static constexpr int kBarHeight = 26;		// px, a boolean or choice lane
@@ -102,7 +106,7 @@ namespace CircuitSimulator
 		void paintCursors(QPainter& painter, const Layout& layout, const std::vector<double>& cursors) const;
 
 		// The value of lane `lane` at `time` as shown to the user (locale numbers with the unit, true / false, the
-		// choice text); "-" before the lane's first point.
+		// choice text; on a logic lane 1, 0, the number, X or Z); "-" before the lane's first point.
 		QString valueText(std::size_t lane, double time) const;
 		// The change of any boolean or choice lane, or of a number lane with few points, nearest to `time` within
 		// `tolerance` s; nullopt when none. The Scope panel snaps its cursors to it.
@@ -122,7 +126,7 @@ namespace CircuitSimulator
 	};
 
 	// The lane of `ref` in `frame` (its trace; unit V for a potential, A for a pin current), named `name`. An empty trace
-	// when the frame does not record it.
+	// when the frame does not record it. A logic pin (T-201) gives its net's trace, no unit and the net's type in `logic`.
 	CIRCUIT_SIMULATOR_API TimingLane timingLane(const Frame& frame, const SignalRef& ref, const QString& name);
 
 	// The lanes as CSV over the view's window: a time column and one column per lane, a row at the window's start and at

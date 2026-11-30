@@ -1,6 +1,6 @@
 // @file TST_crossReferenceRender.h
 // @brief Tests of the drawn cross-references (T-111, D-045 Q2) on the T-107 fixture: the contact mirror under the coil,
-// "/1.1" beside a contact and the page-reference partners in the SVG output; hiding and moving them with the instance
+// "/1.2" beside a contact and the page-reference partners in the SVG output; hiding and moving them with the instance
 // text `xref`; crossReferenceAt() pointing to the contact, driver and partner; designations with aspects; the layout
 // kept while nothing changes; and the probe on a labelled wire (I-016).
 #pragma once
@@ -65,12 +65,13 @@ private:
 		// The coil's contact mirror: every row, EPLAN style without a row letter (Q2).
 		for (const char* row : { "1.3 1-2", "1.3 3-4", "1.3 5-6", "1.5 13-14", "2.7 21-22" })
 			TEST_ASSERT_M(control.contains(QLatin1String(row)), row);
-		// The contacts on sheet 1 point to the coil (column 1); the page reference "X" to its partner on sheet 2.
-		TEST_ASSERT(control.contains(QLatin1String("/1.1")));
+		// The contacts on sheet 1 point to the coil (column 2; column 1 before the T-218 frame margin); the page reference
+		// "X" to its partner on sheet 2.
+		TEST_ASSERT(control.contains(QLatin1String("/1.2")));
 		TEST_ASSERT(control.contains(QLatin1String("/2.1")));
 		// Sheet 2: the NC contact points to the coil, "X" back to sheet 1 column 10; "Y" has no partner, no mirror here.
 		const QString aux = svgOf(f, f.sheet2);
-		TEST_ASSERT(aux.contains(QRegularExpression(QStringLiteral("/1[.]1(?!0)"))));
+		TEST_ASSERT(aux.contains(QLatin1String("/1.2")));
 		TEST_ASSERT(aux.contains(QLatin1String("/1.10")));
 		TEST_ASSERT(!aux.contains(QLatin1String("13-14")));
 
@@ -115,19 +116,18 @@ private:
 			TEST_COMPARE_F(moved->first.y() - before->first.y(), 3.0, 0.06);
 		TEST_ASSERT(svgOf(f, f.sheet1).contains(QLatin1String("1.5 13-14")));
 
-		// Hidden: no mirror, no hit; the followers keep their "/1.1".
+		// Hidden: no mirror, no hit; the followers keep their "/1.2".
 		rootOf(f).instance(f.coil)->texts[QStringLiteral("xref")].hidden = true;
 		const QString hidden = svgOf(f, f.sheet1);
 		TEST_ASSERT(!hidden.contains(QLatin1String("1.5 13-14")));
 		TEST_ASSERT(!hidden.contains(QLatin1String("2.7 21-22")));
-		TEST_ASSERT(hidden.contains(QLatin1String("/1.1")));
+		TEST_ASSERT(hidden.contains(QLatin1String("/1.2")));
 		TEST_ASSERT(!findHit(f, f.sheet1, underCoil.adjusted(0, 0, 0, 3), CrossReferenceHit::Kind::Contact, f.no));
 
 		// A follower's own `xref` hides its text.
 		rootOf(f).instance(f.nc)->texts[QStringLiteral("xref")].hidden = true;
-		static const QRegularExpression coilPlace(QStringLiteral("/1[.]1(?!0)"));	// "/1.10" is X's partner
-		TEST_ASSERT(svgOf(f, f.sheet2).contains(QLatin1String("/1.10")));
-		TEST_ASSERT(!svgOf(f, f.sheet2).contains(coilPlace));
+		TEST_ASSERT(svgOf(f, f.sheet2).contains(QLatin1String("/1.10")));	// X's partner stays
+		TEST_ASSERT(!svgOf(f, f.sheet2).contains(QLatin1String("/1.2")));
 	}
 
 	TEST_FUNCTION(hitReturnsReferencedPlace)
@@ -165,7 +165,7 @@ private:
 			TEST_ASSERT(nc->second.point == k1->contacts[4].place.point);
 		}
 
-		// "/1.1" left of the NO contact gives the coil.
+		// "/1.2" left of the NO contact gives the coil.
 		const QRectF noBox = instanceBounds(f.project, *root.instance(f.no));
 		const auto driver = findHit(f, f.sheet1, QRectF(noBox.left() - 3, noBox.top(), 3, noBox.height()), CrossReferenceHit::Kind::Driver, f.coil);
 		TEST_ASSERT(driver.has_value());

@@ -313,6 +313,9 @@ namespace CircuitSimulator
 
 		// The keyboard cursor (the grid point the mouse or the arrow keys left it at).
 		QPoint cursorGrid() const { return m_cursorGrid; }
+		// Whether the keyboard cursor is drawn: while the view has the focus; while simulating (T-214) only after an
+		// arrow key or Enter, until the mouse moves again. Keyboard operation works either way.
+		bool keyboardCursorShown() const { return hasFocus() && (m_frame == nullptr || m_cursorByKeys); }
 		// Moves the keyboard cursor to `grid` like the arrow keys: pans to keep it inside and moves the tool's
 		// mouse there.
 		void setCursorGrid(const QPoint& grid);
@@ -484,6 +487,7 @@ namespace CircuitSimulator
 		QPointF m_panFrom;
 		QPoint m_cursorGrid;
 		bool m_cursorKeyDown = false;	// Enter is held: the tool got the press, the release is due
+		bool m_cursorByKeys = false;	// while simulating: a cursor key showed the keyboard cursor, a mouse move hides it
 		Id m_attention = 0;				// attend()
 		QElapsedTimer m_attentionClock;
 		QTimer* m_attentionTimer = nullptr;

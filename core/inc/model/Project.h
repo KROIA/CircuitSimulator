@@ -4,6 +4,8 @@
 
 #include "model/Definition.h"
 #include <QDateTime>
+#include <array>
+#include <memory>
 #include <tuple>
 
 namespace CircuitSimulator
@@ -23,13 +25,36 @@ namespace CircuitSimulator
 		QString location;
 		QString checkedBy;
 		std::map<QString, QString> fields;	// custom title-block fields: key -> text
+		// T-218: the title block layout of the project's sheets (a sheet can override it) and the fields of the compact
+		// layout. A file without `titleBlock` is ISO (older files keep their look); file.new chooses compact.
+		TitleBlockStyle titleBlock = TitleBlockStyle::Iso;
+		bool headerStrip = false;	// compact only: the 10 mm header strip at the top (logo, topic, subject, page)
+		QString address;			// the company's address, under its name
+		QString plantSection;		// Anlageteil (the plant is `plant`)
+		QString project;			// Projekt
+		QString topic;				// Thema (header strip)
+		QString subject;			// Fach (header strip)
+		static constexpr int kRevisionRows = 3;
+		struct Revision
+		{
+			QString index;
+			QString date;
+			QString name;
+
+			bool empty() const { return index.isEmpty() && date.isEmpty() && name.isEmpty(); }
+			bool operator==(const Revision& other) const { return std::tie(index, date, name) == std::tie(other.index, other.date, other.name); }
+		};
+		std::array<Revision, kRevisionRows> revisions;	// the revision table of the compact layout, top row first
+		Resource logo;				// the logo of the header strip (id unused); empty data = none
 		QJsonObject extra;	// unknown keys (T-022)
 
 		bool operator==(const ProjectProperties& other) const
 		{
-			return std::tie(title, author, modified, company, customer, drawingNumber, documentRevision, plant, location, checkedBy, fields, extra)
+			return std::tie(title, author, modified, company, customer, drawingNumber, documentRevision, plant, location, checkedBy, fields, titleBlock,
+							headerStrip, address, plantSection, project, topic, subject, revisions, logo, extra)
 				== std::tie(other.title, other.author, other.modified, other.company, other.customer, other.drawingNumber, other.documentRevision,
-							other.plant, other.location, other.checkedBy, other.fields, other.extra);
+							other.plant, other.location, other.checkedBy, other.fields, other.titleBlock, other.headerStrip, other.address,
+							other.plantSection, other.project, other.topic, other.subject, other.revisions, other.logo, other.extra);
 		}
 		bool operator!=(const ProjectProperties& other) const { return !(*this == other); }
 	};
@@ -164,6 +189,17 @@ namespace CircuitSimulator
 		bool operator!=(const ProjectScope& other) const { return !(*this == other); }
 	};
 
+	// A scenario test kept in the project (T-203, D-065 Q10/Q15, optional key `tests`): a JavaScript test script run by
+	// test.run / test.runAll or CircuitSimCli --test, never on open.
+	struct ProjectTest
+	{
+		QString name;		// unique in the project (case-insensitive), not empty after trimming
+		QString code;		// the script
+		QJsonObject extra;	// unknown keys (T-022)
+
+		bool operator==(const ProjectTest& other) const { return name == other.name && code == other.code && extra == other.extra; }
+	};
+
 	class Project
 	{
 	public:
@@ -173,7 +209,17 @@ namespace CircuitSimulator
 		ProjectSettings settings;
 		ProjectScope scope;	// saved Scope lanes (T-174); not an undo step, the Scope panel keeps it current
 		std::vector<BusType> busTypes;	// ids unique; the file writes them sorted by id (T-079)
+		// Embedded scenario tests (T-203): names unique (case-insensitive); the file writes them sorted by name, and only
+		// when there is at least one. Like the Scope, test.add / test.remove are no undo step.
+		std::vector<ProjectTest> tests;
 		QJsonObject extra;	// unknown top-level keys (T-022)
+
+		// nullptr when the project has no test of that name (case-insensitive).
+		const ProjectTest* test(const QString& name) const
+		{
+			const auto it = std::find_if(tests.begin(), tests.end(), [&name](const ProjectTest& test) { return test.name.compare(name, Qt::CaseInsensitive) == 0; });
+			return it == tests.end() ? nullptr : &*it;
+		}
 
 		// nullptr when the project has no bus type with that id.
 		const BusType* busType(const QUuid& busTypeId) const
@@ -204,7 +250,15 @@ namespace CircuitSimulator
 
 		const std::map<QUuid, Definition>& definitions() const { return m_definitions; }
 
+		// The definition `instance` places as it shows it: definition(instance.definition), or for an instance with a
+		// contact list (T-221, Instance::contacts) on a part that takes one, that part with those contacts (withContacts():
+		// the same id, its own pins and symbol). The latter is made on first use and kept until the part's content changes
+		// (its stamp); it is not in definitions() and never written. nullptr when the project has no such definition.
+		CIRCUIT_SIMULATOR_API const Definition* definitionOf(const Instance& instance) const;
+
 	private:
 		std::map<QUuid, Definition> m_definitions;
+		// definitionOf(): (part id, contacts) -> (stamp of the part it was made from, the part with those contacts).
+		mutable std::map<std::pair<QUuid, std::vector<bool>>, std::pair<quint64, std::shared_ptr<const Definition>>> m_withContacts;
 	};
 }

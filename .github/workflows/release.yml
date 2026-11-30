@@ -1,8 +1,10 @@
 # Release (T-148, D-057): builds Circuit Simulator for Windows and attaches the installer and the portable zip to the
 # GitHub release of a tag.
 #
-#   git tag v0.3.0 && git push origin v0.3.0      -> release "v0.3.0" with CircuitSim-Setup-0.3.0.exe and
-#                                                    CircuitSim-0.3.0.zip (the tag must be v<LIBRARY_VERSION>)
+#   git tag v0.3.0 && git push origin v0.3.0      -> release "v0.3.0" with CircuitSim-Setup-0.3.0.exe, its checksum
+#                                                    CircuitSim-Setup-0.3.0.exe.sha256 (T-223: the app's update check
+#                                                    refuses a Setup without it) and CircuitSim-0.3.0.zip (the tag
+#                                                    must be v<LIBRARY_VERSION>)
 #   Actions > Release > Run workflow               -> dry run: the same build, the files are only uploaded as
 #                                                    workflow artifacts, no release is made
 #
@@ -137,6 +139,7 @@ jobs:
           name: CircuitSim-${{ env.VERSION }}
           path: |
             build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe
+            build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe.sha256
             build/portable/${{ env.PRESET }}/CircuitSim-${{ env.VERSION }}.zip
           if-no-files-found: error
 
@@ -147,5 +150,6 @@ jobs:
           name: Circuit Simulator ${{ env.VERSION }}
           files: |
             build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe
+            build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe.sha256
             build/portable/${{ env.PRESET }}/CircuitSim-${{ env.VERSION }}.zip
           fail_on_unmatched_files: true

@@ -51,7 +51,9 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API double flowOffset(const NetworkSolver::Value& current, double time);
 
 	// The legend of the net colours (L1, L2, L3, N, PE, DC +, DC 0 V (M)) in the bottom-right corner of `viewport`
-	// (device pixels, the painter unscaled); its rectangle. Drawn by the sheet view while simulating.
-	CIRCUIT_SIMULATOR_API QRectF legendRect(const QRectF& viewport);
-	CIRCUIT_SIMULATOR_API void drawLegend(QPainter& painter, const QRectF& viewport, const Theme& theme);
+	// (device pixels, the painter unscaled); its rectangle. Drawn by the sheet view while simulating. With `logic`
+	// (T-201: the simulated model has logic nets) a second row above them, "Logic:" with 1 (logicHigh), 0 (logicLow),
+	// int/real (logicData), X (warn) and Z (dashed, dead); the net colours keep their row at the bottom.
+	CIRCUIT_SIMULATOR_API QRectF legendRect(const QRectF& viewport, bool logic = false);
+	CIRCUIT_SIMULATOR_API void drawLegend(QPainter& painter, const QRectF& viewport, const Theme& theme, bool logic = false);
 }

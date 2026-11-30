@@ -5,6 +5,7 @@
 #include "simulation/Measurements.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
+#include <algorithm>
 
 namespace CircuitSimulator
 {
@@ -26,7 +27,7 @@ namespace CircuitSimulator
 		// Returns the declared spelling of `name`; empty when the part has no such signal.
 		QString signalName(const Project& project, const Instance& instance, const QString& name)
 		{
-			const Definition* part = project.definition(instance.definition);
+			const Definition* part = project.definitionOf(instance);
 			if (!part || part->kind() != Definition::Kind::Part)
 				return {};
 			if (const QStringList* declared = behaviourSignals(part->behaviour))
@@ -41,18 +42,34 @@ namespace CircuitSimulator
 
 		// The measurement quantity `name` names for `instance` (T-176), lower-case: p, q, s, pf and i need a part with pins,
 		// u a part with exactly two; `afterTerminal` (`K1.A1.p`) takes p, q, s and pf only (`.u` and `.i` there are the
-		// terminal's potential and current). Empty when it names none.
+		// terminal's potential and current). Logic pins are not measured (T-197): a part with logic pins only has no
+		// quantity. Empty when it names none.
 		QString measureName(const Project& project, const Instance& instance, const QString& name, bool afterTerminal)
 		{
 			const QString quantity = measurementName(name);
-			const Definition* part = project.definition(instance.definition);
+			const Definition* part = project.definitionOf(instance);
 			if (quantity.isEmpty() || !part || part->kind() != Definition::Kind::Part)
 				return {};
-			const std::size_t pins = pinsOf(project, *part).size();
+			const std::vector<PinDecl> decls = pinsOf(project, *part);
+			const std::size_t pins = decls.size();
+			if (std::all_of(decls.begin(), decls.end(), [](const PinDecl& pin) { return pin.domain == Keys::kLogic; }))
+				return {};
 			const bool pinQuantity = quantity == MeasureNames::kU || quantity == MeasureNames::kI;
 			if (pins == 0 || (afterTerminal && pinQuantity) || (quantity == MeasureNames::kU && pins != 2))
 				return {};
 			return quantity;
+		}
+
+		// The pin of `instance` is a logic pin (T-196).
+		bool isLogicPin(const Project& project, const Instance& instance, Id pin)
+		{
+			const Definition* part = project.definitionOf(instance);
+			if (!part)
+				return false;
+			for (const PinDecl& decl : pinsOf(project, *part))
+				if (decl.id() == pin)
+					return decl.domain == Keys::kLogic;
+			return false;
 		}
 
 		// `#17` -> 17; 0 when the rest is not a number.
@@ -65,7 +82,7 @@ namespace CircuitSimulator
 
 		bool isBlock(const Project& project, const Instance& instance)
 		{
-			const Definition* definition = project.definition(instance.definition);
+			const Definition* definition = project.definitionOf(instance);
 			return definition && definition->kind() == Definition::Kind::Block;
 		}
 
@@ -92,7 +109,7 @@ namespace CircuitSimulator
 		// Designation of the first pin of a part that has one; empty when none has.
 		QString firstTerminal(const Project& project, const Definition& scope, const Instance& part)
 		{
-			if (const Definition* definition = project.definition(part.definition))
+			if (const Definition* definition = project.definitionOf(part))
 				for (const PinDecl& pin : pinsOf(project, *definition))
 				{
 					const QString designation = scope.terminal(project, { part.id(), pin.id() });
@@ -158,7 +175,7 @@ namespace CircuitSimulator
 			if (!numbered)
 				return fail(owner, {});
 			parts.push_back(numbered);
-			if (const Definition* definition = project.definition(numbered->definition))
+			if (const Definition* definition = project.definitionOf(*numbered))
 				for (const PinDecl& pin : pinsOf(project, *definition))
 					terminals[{ numbered->id(), pin.id() }] = scope->terminal(project, { numbered->id(), pin.id() });
 		}
@@ -178,7 +195,8 @@ namespace CircuitSimulator
 			terminals = scope->terminals(project, device);
 		}
 
-		// 1. Terminal: its potential, `.u`, `.i`, or a signal of the part that owns it.
+		// 1. Terminal: its potential, `.u`, `.i`, or a signal of the part that owns it. A logic terminal (T-197) names its
+		// net value (`G1.OUT`, kind Potential); `.u`, `.i` and measurements do not apply to it.
 		std::vector<PinRef> pins;
 		for (const auto& [pin, designation] : terminals)
 			if (!designation.isEmpty() && same(designation, name))
@@ -193,13 +211,16 @@ namespace CircuitSimulator
 		if (pins.size() == 1)
 		{
 			result.ref.instance = pins.front().instance;
+			const Instance& holder = *scope->instance(pins.front().instance);
+			const bool logic = isLogicPin(project, holder, pins.front().pin);
 			if (names.size() == 2 || same(names[2], QStringLiteral("u")) || same(names[2], QStringLiteral("i")))
 			{
+				if (logic && names.size() == 3)
+					return fail(names[2], {});
 				result.ref.kind = names.size() == 3 && same(names[2], QStringLiteral("i")) ? SignalRef::Kind::Current : SignalRef::Kind::Potential;
 				result.ref.pin = pins.front().pin;
 				return result;
 			}
-			const Instance& holder = *scope->instance(pins.front().instance);
 			const QString signal = signalName(project, holder, names[2]);
 			if (!signal.isEmpty())
 			{
@@ -207,7 +228,7 @@ namespace CircuitSimulator
 				result.ref.name = signal;
 				return result;
 			}
-			const QString quantity = measureName(project, holder, names[2], true);
+			const QString quantity = logic ? QString() : measureName(project, holder, names[2], true);
 			if (quantity.isEmpty())
 				return fail(names[2], {});
 			result.ref.kind = SignalRef::Kind::Measure;
@@ -244,7 +265,7 @@ namespace CircuitSimulator
 		{
 			std::vector<Id> drivers;
 			for (Id id : owners)
-				if (const Instance* part = scope->instance(id); part && project.definition(part->definition) && isDriver(*project.definition(part->definition)))
+				if (const Instance* part = scope->instance(id); part && project.definitionOf(*part) && isDriver(*project.definitionOf(*part)))
 					drivers.push_back(id);
 			if (drivers.size() == 1)
 			{
@@ -293,7 +314,7 @@ namespace CircuitSimulator
 			const bool byTag = device && !device->tag.isEmpty()
 				&& blockInstances(project, *scope, device->tag) == std::vector<const Instance*>{ block };
 			prefix += (byTag ? device->tag : QLatin1Char('#') + QString::number(id)) + QLatin1Char('/');
-			scope = project.definition(block->definition);
+			scope = project.definitionOf(*block);
 		}
 		if (!scope)
 			return {};

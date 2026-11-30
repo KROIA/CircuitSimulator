@@ -58,7 +58,7 @@ namespace PageFrameGuiTestHelpers
 		return *context.project.definition(context.project.root);
 	}
 
-	// The latch example on an A3-landscape sheet (frame (8, 4) to (164, 114.8)), the whole paper in view.
+	// The latch example on an A3-landscape sheet (frame (4, 4) to (164, 114.8)), the whole paper in view.
 	inline bool openLatchOnA3(MainWindow& window)
 	{
 		window.session().setThreaded(false);

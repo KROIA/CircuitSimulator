@@ -181,6 +181,36 @@ endforeach()
 ## USER_SECTION_START 3
 ## Place per-target modifications here using ${LIBRARY_NAME}_<profile> target names,
 ## e.g.:  target_compile_options(${LIBRARY_NAME}_shared PRIVATE ...)
+## ScriptHost engine (T-202, D-065 Q12): the commands module runs scripts (ScriptFrontEnd, ScenarioRunner) without a
+## window, so the library links the engine (Qt Core + Qml) itself, not only through QtLLM. ScriptHost is fetched by QtLLM
+## (QtLLM's dependencies/ScriptHost.cmake); ScriptFrontEnd.cpp checks for version 2.3 or later. ScriptHostWidgets stays
+## for the ui module.
+if(NOT TARGET ScriptHost_shared OR NOT TARGET ScriptHost_static)
+    message(FATAL_ERROR "ScriptHost targets missing: QtLLM must be built with QTLLM_SCRIPTING=ON (T-202)")
+endif()
+target_link_libraries(${LIBRARY_NAME}_shared PUBLIC ScriptHost_shared)
+target_link_libraries(${LIBRARY_NAME}_static PUBLIC ScriptHost_static)
+if(TARGET ${LIBRARY_NAME}_static_profile)
+    if(TARGET ScriptHost_static_profile)
+        target_link_libraries(${LIBRARY_NAME}_static_profile PUBLIC ScriptHost_static_profile)
+    else()
+        target_link_libraries(${LIBRARY_NAME}_static_profile PUBLIC ScriptHost_static)
+    endif()
+endif()
+## ScriptHostWidgets (T-206): the ui module's Scripts panel (ScriptEditorDialog) and the Scripts settings page
+## (ScriptsWidget). Only the ui module includes it.
+if(NOT TARGET ScriptHostWidgets_shared OR NOT TARGET ScriptHostWidgets_static)
+    message(FATAL_ERROR "ScriptHostWidgets targets missing: QtLLM must be built with QTLLM_SCRIPTING=ON (T-206)")
+endif()
+target_link_libraries(${LIBRARY_NAME}_shared PUBLIC ScriptHostWidgets_shared)
+target_link_libraries(${LIBRARY_NAME}_static PUBLIC ScriptHostWidgets_static)
+if(TARGET ${LIBRARY_NAME}_static_profile)
+    if(TARGET ScriptHostWidgets_static_profile)
+        target_link_libraries(${LIBRARY_NAME}_static_profile PUBLIC ScriptHostWidgets_static_profile)
+    else()
+        target_link_libraries(${LIBRARY_NAME}_static_profile PUBLIC ScriptHostWidgets_static)
+    endif()
+endif()
 ## USER_SECTION_END
 
 ## USER_SECTION_START 4

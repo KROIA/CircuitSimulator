@@ -65,7 +65,7 @@ namespace CircuitSimulator
 			QPointF low;
 			QPointF high;
 			bool any = false;
-			if (const Definition* part = project.definition(instance.definition))
+			if (const Definition* part = project.definitionOf(instance))
 				for (const PinDecl& pin : pinsOf(project, *part))
 				{
 					const QPointF at(instance.pinPosition(pin));
@@ -412,7 +412,7 @@ namespace CircuitSimulator
 					{
 						if (firstSheet == 0)
 							firstSheet = sheet.id();
-						const Definition* part = project.definition(instance->definition);
+						const Definition* part = project.definitionOf(*instance);
 						Node row;
 						row.kind = Kind::DevicePart;
 						row.key = row.id = QString::number(instance->id());

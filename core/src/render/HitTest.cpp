@@ -336,7 +336,7 @@ namespace CircuitSimulator
 
 	QRectF standInBox(const Project& project, const Instance& instance)
 	{
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		// A block: its body from the appearance (T-067).
 		if (definition && definition->kind() == Definition::Kind::Block)
 		{
@@ -405,7 +405,7 @@ namespace CircuitSimulator
 
 	QRectF instanceBounds(const Project& project, const Instance& instance, const QString& standard)
 	{
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 		if (!symbol && definition && Painting::isFanOut(*definition))	// the generated fan-out symbol (T-081)
 		{
@@ -421,7 +421,7 @@ namespace CircuitSimulator
 	QRectF instanceReach(const Project& project, const Instance& instance, const QString& standard)
 	{
 		const QRectF bounds = instanceBounds(project, instance, standard);
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 		if (!symbol)
 			return bounds;
@@ -452,7 +452,7 @@ namespace CircuitSimulator
 
 	QRectF drawingBounds(const Project& project, const Instance& instance, const QString& standard)
 	{
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 		const QRectF local = symbol ? symbolDrawingBounds(*symbol) : QRectF();
 		if (local.isNull())
@@ -577,7 +577,7 @@ namespace CircuitSimulator
 			const QRectF box = instanceBounds(project, instance, standard);
 			bool inside = rect.contains(box);
 			bool touched = crossing && touches(instanceReach(project, instance, standard), rect);
-			if (const Definition* definition = project.definition(instance.definition))
+			if (const Definition* definition = project.definitionOf(instance))
 				for (const PinDecl& pin : pinsOf(project, *definition))
 				{
 					const bool in = rect.contains(QPointF(instance.pinPosition(pin)));
@@ -638,7 +638,7 @@ namespace CircuitSimulator
 		double bestDistance = 0;
 		for (const Instance& instance : s->instances())
 		{
-			const Definition* definition = project.definition(instance.definition);
+			const Definition* definition = project.definitionOf(instance);
 			if (!definition)
 				continue;
 			for (const PinDecl& pin : pinsOf(project, *definition))

@@ -101,6 +101,8 @@ namespace CircuitSimulator
 						OpenXLSX::XLCellAssignable cell = sheet.cell(uint32_t(row + 2), uint16_t(column + 1));
 						if (value.typeId() == QMetaType::Int)
 							cell.value() = int64_t(value.toInt());
+						else if (value.typeId() == QMetaType::Double)	// grading points and scores (T-205)
+							cell.value() = value.toDouble();
 						else
 							cell.value() = value.toString().toStdString();
 					}

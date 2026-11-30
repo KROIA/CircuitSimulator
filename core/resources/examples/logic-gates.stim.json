@@ -1,0 +1,34 @@
+{
+    "stimuli": [
+        { "time": 0.1, "target": "S2.switchManual", "kind": "set", "value": true },
+        { "time": 0.2, "target": "S1.switchManual", "kind": "set", "value": true },
+        { "time": 0.2, "target": "S2.switchManual", "kind": "set", "value": false },
+        { "time": 0.3, "target": "S2.switchManual", "kind": "set", "value": true }
+    ],
+    "expectations": [
+        { "time": 0.05, "signal": "P1.on", "value": false },
+        { "time": 0.05, "signal": "P2.on", "value": false },
+        { "time": 0.05, "signal": "P3.on", "value": true },
+        { "time": 0.05, "signal": "P4.on", "value": true },
+        { "time": 0.05, "signal": "P5.on", "value": false },
+        { "time": 0.05, "signal": "P6.on", "value": true },
+        { "time": 0.15, "signal": "P1.on", "value": false },
+        { "time": 0.15, "signal": "P2.on", "value": true },
+        { "time": 0.15, "signal": "P3.on", "value": true },
+        { "time": 0.15, "signal": "P4.on", "value": false },
+        { "time": 0.15, "signal": "P5.on", "value": true },
+        { "time": 0.15, "signal": "P6.on", "value": true },
+        { "time": 0.25, "signal": "P1.on", "value": false },
+        { "time": 0.25, "signal": "P2.on", "value": true },
+        { "time": 0.25, "signal": "P3.on", "value": true },
+        { "time": 0.25, "signal": "P4.on", "value": false },
+        { "time": 0.25, "signal": "P5.on", "value": true },
+        { "time": 0.25, "signal": "P6.on", "value": false },
+        { "time": 0.35, "signal": "P1.on", "value": true },
+        { "time": 0.35, "signal": "P2.on", "value": true },
+        { "time": 0.35, "signal": "P3.on", "value": false },
+        { "time": 0.35, "signal": "P4.on", "value": false },
+        { "time": 0.35, "signal": "P5.on", "value": false },
+        { "time": 0.35, "signal": "P6.on", "value": false }
+    ]
+}

@@ -33,8 +33,12 @@ namespace CircuitSimulator
 		std::map<Id, QString> wires;	// a wire on a bus net -> the bus type text of its first bus pin (id text or name)
 		std::set<PinRef> pins;			// the bus pins of the block's sheets
 		std::vector<Marker> markers;	// in net order
+		// A wire on a single-conductor net whose pins are all logic pins (T-201) -> the signal type of its first pin
+		// (signalTypeOf(); a Port's: its signalType parameter): drawn at 0.7 x the wire width, no flow dots.
+		std::map<Id, QString> logicWires;
 
 		bool isBusWire(Id wire) const { return wires.count(wire) != 0; }
+		bool isLogicWire(Id wire) const { return logicWires.count(wire) != 0; }
 	};
 
 	// The bus nets of `block`. Cached (like junctionDots()): computed again only when `block`, a definition of

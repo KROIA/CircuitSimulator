@@ -1,11 +1,15 @@
 // @file Definition.cpp
 // @brief Ids and hard invariants, connectivity and terminal designations of a definition.
 #include "model/Definition.h"
+#include "model/Binding.h"
 #include "model/Keys.h"
 #include "model/Project.h"
 #include <QRegularExpression>
+#include <QStringList>
 #include <atomic>
+#include <cmath>
 #include <functional>
+#include <limits>
 #include <numeric>
 #include <set>
 #include <utility>
@@ -158,6 +162,28 @@ namespace CircuitSimulator
 	{
 		static const QRegularExpression paper(QStringLiteral("^A[0-4]-(portrait|landscape)$"));
 		return name == QLatin1String("none") || paper.match(name).hasMatch();
+	}
+
+	QString titleBlockStyleName(TitleBlockStyle style)
+	{
+		switch (style)
+		{
+		case TitleBlockStyle::None:
+			return QStringLiteral("none");
+		case TitleBlockStyle::Compact:
+			return QStringLiteral("compact");
+		case TitleBlockStyle::Iso:
+			break;
+		}
+		return QStringLiteral("iso");
+	}
+
+	std::optional<TitleBlockStyle> titleBlockStyleOf(const QString& name)
+	{
+		for (const TitleBlockStyle style : { TitleBlockStyle::None, TitleBlockStyle::Compact, TitleBlockStyle::Iso })
+			if (name == titleBlockStyleName(style))
+				return style;
+		return std::nullopt;
 	}
 
 	Id Definition::addWire(Id sheetId, const Wire& wire, Id id)
@@ -411,7 +437,7 @@ namespace CircuitSimulator
 					unite(it->second, item);
 			};
 			for (const Instance& i : s.instances())
-				if (const Definition* definition = project.definition(i.definition))
+				if (const Definition* definition = project.definitionOf(i))
 					for (const PinDecl& p : pinsOf(project, *definition))
 						place(i.pinPosition(p), add({ ItemKind::Pin, { i.id(), p.id() }, 0 }));
 			std::vector<std::pair<std::size_t, const Wire*>> wires;
@@ -482,16 +508,23 @@ namespace CircuitSimulator
 		for (const Sheet& s : m_sheets)
 			for (const Instance& i : s.instances())
 				if (i.device() == deviceId)
-					if (const Definition* definition = project.definition(i.definition))
+					if (const Definition* definition = project.definitionOf(i))
 						bound.emplace_back(&i, definition);
 		std::sort(bound.begin(), bound.end(), [](const auto& a, const auto& b) { return a.first->id() < b.first->id(); });
 
 		// Manual designations first: overrides and pin defaults.
 		std::set<QString> taken;
 		bool timer = false;
+		bool driven = false;		// the device has a driver
+		bool manualOnly = true;		// and every driver is operated by hand (T-216)
 		for (const auto& [i, definition] : bound)
 		{
 			timer = timer || isTimer(*definition, *i);
+			if (isDriver(*definition))
+			{
+				driven = true;
+				manualOnly = manualOnly && isManualDriver(*definition);
+			}
 			for (const PinDecl& p : pinsOf(project, *definition))
 			{
 				const auto over = i->terminalOverrides().find(p.id());
@@ -505,7 +538,19 @@ namespace CircuitSimulator
 		}
 
 		// Then the contact pins without one: a pole is a pair of pins in declared order and takes the next free ordinal.
-		int ordinal = 1;
+		// A device operated only by hand (pushbutton, switch, position switch, and the contacts bound to it) numbers
+		// its poles in order instead, NO and NC alike: 1-2, 3-4, 5-6 ... (T-216, Review 3 item 6). A coil keeps the
+		// ordinal scheme.
+		const bool sequential = driven && manualOnly;
+		int ordinal = 1;	// ordinal scheme: the sequence digit of the next pole
+		int next = 1;		// sequential scheme: the first number of the next pole
+		auto skip = [&]()
+		{
+			if (sequential)
+				next += 2;
+			else
+				++ordinal;
+		};
 		for (const auto& entry : bound)
 		{
 			const Instance* i = entry.first;
@@ -521,13 +566,13 @@ namespace CircuitSimulator
 				auto isOpen = [&](std::size_t k) { return k < pins.size() && !result.count({ i->id(), pins[k].id() }); };
 				if (!isOpen(first) && !isOpen(first + 1))
 					continue;
-				auto designation = [&](int k) { return QString::number(ordinal) + QLatin1Char(digits[k]); };
+				auto designation = [&](int k) { return sequential ? QString::number(next + k) : QString::number(ordinal) + QLatin1Char(digits[k]); };
 				while (taken.count(designation(0)) || taken.count(designation(1)))
-					++ordinal;
+					skip();
 				for (int k = 0; k < 2; ++k)
 					if (isOpen(first + std::size_t(k)))
 						result[{ i->id(), pins[first + std::size_t(k)].id() }] = designation(k);
-				++ordinal;
+				skip();
 			}
 		}
 		return result;
@@ -547,7 +592,7 @@ namespace CircuitSimulator
 		const auto over = i->terminalOverrides().find(ref.pin);
 		if (over != i->terminalOverrides().end())
 			return over->second;
-		const Definition* definition = project.definition(i->definition);
+		const Definition* definition = project.definitionOf(*i);
 		const std::optional<PinDecl> p = definition ? pinOf(project, *definition, ref.pin) : std::nullopt;
 		return p ? p->designation : QString();
 	}
@@ -555,7 +600,7 @@ namespace CircuitSimulator
 	bool Definition::setTerminalOverride(const Project& project, PinRef ref, const QString& designation)
 	{
 		Instance* i = instance(ref.instance);
-		const Definition* definition = i ? project.definition(i->definition) : nullptr;
+		const Definition* definition = i ? project.definitionOf(*i) : nullptr;
 		if (!definition || !pinOf(project, *definition, ref.pin))
 			return false;
 		if (designation.isEmpty())
@@ -586,6 +631,7 @@ namespace CircuitSimulator
 			QString direction;
 			QString domain;
 			QString busType;
+			QString signalType;
 		};
 
 		// A text parameter of an instance: its own value where the definition lets it have one, else the default.
@@ -627,7 +673,7 @@ namespace CircuitSimulator
 			for (const Sheet& sheet : block.sheets())
 				for (const Instance& instance : sheet.instances())
 				{
-					const Definition* part = project.definition(instance.definition);
+					const Definition* part = project.definitionOf(instance);
 					if (!part || part->kind() != Definition::Kind::Part || part->behaviour != Keys::kPort)
 						continue;
 					Port port;
@@ -643,6 +689,11 @@ namespace CircuitSimulator
 					port.busType = textOf(*part, instance, Keys::kBusType);
 					if (port.busType.isEmpty() && own)
 						port.busType = own->busType;
+					// Signal type (T-196): the parameter (also an instance value the port part does not declare yet),
+					// else the port part's own pin.
+					port.signalType = textOf(*part, instance, Keys::kSignalType);
+					if (port.signalType.isEmpty())
+						port.signalType = own ? own->signalType : QString(Keys::kBit);
 					ports.push_back(port);
 				}
 			std::sort(ports.begin(), ports.end(), [](const Port& a, const Port& b) { return a.instance->id() < b.instance->id(); });
@@ -785,6 +836,7 @@ namespace CircuitSimulator
 			pin.position = layout.positions.at(port.instance->id());
 			pin.domain = port.domain;
 			pin.busType = port.busType;
+			pin.signalType = port.signalType;
 			pins.push_back(pin);
 		}
 		return pins;
@@ -830,5 +882,249 @@ namespace CircuitSimulator
 		for (const Port& port : portsOf(project, block))
 			taken.insert(port.name.toCaseFolded());
 		return freeName(portPrefix(direction), taken);
+	}
+
+	// ---- contact lists (T-221) ----
+
+	namespace
+	{
+		constexpr double kBladeTurn = 28.6;	// degrees a blade turns when operated (08 section 3.1)
+		constexpr double kPoleArea = -0.8;	// a shape reaching further left than this belongs to the operator
+
+		// The leftmost x a shape draws at (a group through its shapes); +inf for a shape without points.
+		double leftmost(const SymbolShape& shape)
+		{
+			double left = std::numeric_limits<double>::infinity();
+			for (const QPointF& point : shape.points)
+				left = std::min(left, point.x());
+			if (shape.type == SymbolShape::Type::Circle || shape.type == SymbolShape::Type::Arc || shape.type == SymbolShape::Type::Text)
+				left = std::min(left, shape.position.x() - shape.radius);
+			for (const SymbolShape& inner : shape.shapes)
+				left = std::min(left, leftmost(inner));
+			return left;
+		}
+
+		// The dashed line of a linkage group (08 section 3.1); nullptr when `shape` is none.
+		SymbolShape* dashedLine(SymbolShape& shape)
+		{
+			if (shape.type != SymbolShape::Type::Group)
+				return nullptr;
+			for (SymbolShape& inner : shape.shapes)
+				if (inner.type == SymbolShape::Type::Line && !inner.dash.empty() && inner.points.size() == 2)
+					return &inner;
+			return nullptr;
+		}
+
+		SymbolShape lineShape(const QPointF& from, const QPointF& to)
+		{
+			SymbolShape shape;
+			shape.type = SymbolShape::Type::Line;
+			shape.points = { from, to };
+			return shape;
+		}
+
+		// "Operated" in the signals of a contact list: `closed` is the first contact's own state, so the switch is
+		// operated while it is closed (first contact NO) or open (first contact NC).
+		SymbolCondition operated(bool firstNormallyOpen)
+		{
+			SymbolCondition when;
+			when.signal = Keys::kClosed;
+			if (!firstNormallyOpen)
+			{
+				when.test = SymbolCondition::Test::Equal;
+				when.value = false;
+			}
+			return when;
+		}
+
+		// A NO blade closes in 0.04 s and opens in 0.08 s; an NC blade the other way round (08 section 3.1).
+		SymbolTransition bladeTiming(bool normallyOpen)
+		{
+			SymbolTransition transition;
+			transition.duration = normallyOpen ? 0.04 : 0.08;
+			transition.leave = normallyOpen ? 0.08 : 0.04;
+			return transition;
+		}
+
+		SymbolRule stateRule(SymbolRule::Target target, const SymbolCondition& when, const SymbolValue& value, bool normallyOpen)
+		{
+			SymbolState state;
+			state.when = when;
+			state.value = value;
+			state.transition = bladeTiming(normallyOpen);
+			SymbolRule rule;
+			rule.kind = SymbolRule::Kind::State;
+			rule.target = target;
+			rule.states = { state };
+			return rule;
+		}
+
+		// The declared pins of a switch whose contact list is regenerated (T-221): a part, so no block interface applies.
+		const std::vector<PinDecl>& declaredPins(const Definition& part)
+		{
+			return part.pins();
+		}
+
+		// `symbol` of a part with `poles` poles, redrawn with `contacts`: the operator and the texts stay, the leads,
+		// blades and the linkage are drawn anew.
+		Symbol redrawn(const Symbol& symbol, int poles, const std::vector<bool>& contacts)
+		{
+			Symbol result = symbol;
+			result.shapes.clear();
+			std::optional<SymbolShape> linkage;
+			for (const SymbolShape& shape : symbol.shapes)
+			{
+				SymbolShape copy = shape;
+				if (!linkage && dashedLine(copy))
+					linkage = copy;
+				else if (leftmost(shape) < kPoleArea)
+					result.shapes.push_back(shape);	// the operator
+				// else: a lead, hook or blade of a pole, drawn anew below
+			}
+			const SymbolCondition when = operated(contacts.front());
+			for (std::size_t k = 0; k < contacts.size(); ++k)
+			{
+				const double x = 2.0 * double(k);
+				const bool normallyOpen = contacts[k];
+				result.shapes.push_back(lineShape({ x, -2 }, { x, -0.6 }));
+				result.shapes.push_back(lineShape({ x, 2 }, { x, 0.6 }));
+				if (!normallyOpen)
+					result.shapes.push_back(lineShape({ x, -0.6 }, { x + 0.45, -0.6 }));	// the hook of the NC contact
+				SymbolShape blade;
+				blade.type = SymbolShape::Type::Group;
+				blade.pivot = QPointF(x, 0.6);
+				blade.shapes = { lineShape({ x, 0.6 }, normallyOpen ? QPointF(x - 0.6, -0.5) : QPointF(x + 0.45, -0.6)) };
+				blade.rules = { stateRule(SymbolRule::Target::Rotation, when, kBladeTurn, normallyOpen) };
+				result.shapes.push_back(blade);
+			}
+			if (linkage)
+			{
+				// The dashed line runs from the operator to the last blade; while operated it stretches to the blade's
+				// moved tip (as the library variants do: NO -0.3 -> -0.075, NC 0.2 -> 0.69 beside the last pole).
+				SymbolShape* dashed = dashedLine(*linkage);
+				const bool last = contacts.back();
+				const double pole = 2.0 * double(contacts.size() - 1);
+				const double start = dashed->points[0].x();
+				const double end = pole + (last ? -0.3 : 0.2);
+				const double reach = pole + (last ? -0.075 : 0.69);
+				dashed->points[1].setX(end);
+				const double stretch = std::abs(end - start) > 1e-9 ? (reach - start) / (end - start) : 1.0;
+				linkage->rules = { stateRule(SymbolRule::Target::Scale, when, QPointF(stretch, 1.0), last) };
+				result.shapes.push_back(*linkage);
+			}
+			result.bounds.setRight(result.bounds.right() + 2.0 * double(int(contacts.size()) - poles));
+			return result;
+		}
+	}
+
+	bool takesContactList(const Definition& part)
+	{
+		if (part.kind() != Definition::Kind::Part || part.behaviour != Keys::kContact || !isManualDriver(part) || part.symbols.empty())
+			return false;
+		const std::vector<PinDecl>& pins = declaredPins(part);
+		if (pins.empty() || pins.size() % 2 != 0 || pins.size() > std::size_t(2 * kMaxContacts))
+			return false;
+		for (std::size_t k = 0; k < pins.size(); ++k)
+		{
+			const QPoint expected(2 * int(k / 2), k % 2 == 0 ? -2 : 2);
+			if (pins[k].id() != Id(k + 1) || pins[k].position != expected || !pins[k].designation.isEmpty())
+				return false;
+		}
+		return true;
+	}
+
+	std::vector<bool> ownContacts(const Definition& part)
+	{
+		const ParameterDecl* decl = part.parameter(Keys::kNormallyOpen);
+		const bool* open = decl ? std::get_if<bool>(&decl->defaultValue) : nullptr;
+		return std::vector<bool>(declaredPins(part).size() / 2, !open || *open);
+	}
+
+	std::vector<bool> contactsOf(const Definition& part, const Instance& instance)
+	{
+		return !instance.contacts.empty() && takesContactList(part) ? instance.contacts : ownContacts(part);
+	}
+
+	Definition withContacts(const Definition& part, const std::vector<bool>& contacts)
+	{
+		Definition result = part;
+		if (contacts.empty() || !takesContactList(part))
+			return result;
+		const int poles = int(declaredPins(part).size() / 2);
+		const int count = std::min(int(contacts.size()), kMaxContacts);
+		const std::vector<bool> shown(contacts.begin(), contacts.begin() + count);
+
+		// Pins 1..2N: a pole both have keeps its pins (and so its wires); the others are added or dropped.
+		const PinDecl model = declaredPins(part).front();
+		std::vector<std::pair<Id, PinDecl>> kept;
+		for (const PinDecl& pin : declaredPins(part))
+			if (int(pin.id()) <= 2 * count)
+				kept.emplace_back(pin.id(), pin);
+		result.setPins(kept);
+		for (int k = 2 * poles; k < 2 * count; ++k)
+		{
+			PinDecl pin = model;
+			pin.name = QString::number(k + 1);
+			pin.position = QPoint(2 * (k / 2), k % 2 == 0 ? -2 : 2);
+			pin.designation.clear();
+			result.addPin(pin, Id(k + 1));
+		}
+
+		QStringList types;
+		for (const bool normallyOpen : shown)
+			types.append(contactTypeName(normallyOpen));
+		bool declared = false;
+		for (ParameterDecl& decl : result.parameters)
+		{
+			if (decl.key == Keys::kNormallyOpen)
+				decl.defaultValue = bool(shown.front());
+			else if (decl.key == Keys::kContactTypes)
+			{
+				decl.defaultValue = types.join(QLatin1Char(','));
+				declared = true;
+			}
+		}
+		if (!declared)
+		{
+			ParameterDecl decl;
+			decl.key = Keys::kContactTypes;
+			decl.defaultValue = types.join(QLatin1Char(','));
+			decl.exposure = Exposure::Hidden;
+			decl.type = ParameterType::Text;
+			decl.label = { { QStringLiteral("en"), QStringLiteral("Contact types") }, { QStringLiteral("de"), QStringLiteral("Kontaktarten") } };
+			result.parameters.push_back(decl);
+		}
+		for (auto& entry : result.symbols)
+			entry.second = redrawn(entry.second, poles, shown);
+		result.renewStamp();
+		return result;
+	}
+
+	QString contactTypeName(bool normallyOpen)
+	{
+		return normallyOpen ? QStringLiteral("no") : QStringLiteral("nc");
+	}
+
+	std::optional<bool> contactTypeOf(const QString& name)
+	{
+		if (name == QLatin1String("no"))
+			return true;
+		if (name == QLatin1String("nc"))
+			return false;
+		return std::nullopt;
+	}
+
+	const Definition* Project::definitionOf(const Instance& instance) const
+	{
+		const Definition* part = definition(instance.definition);
+		if (!part || instance.contacts.empty() || !takesContactList(*part))
+			return part;
+		auto& entry = m_withContacts[{ part->id(), instance.contacts }];
+		if (!entry.second || entry.first != part->stamp())
+		{
+			entry.second = std::make_shared<const Definition>(withContacts(*part, instance.contacts));
+			entry.first = part->stamp();
+		}
+		return entry.second.get();
 	}
 }

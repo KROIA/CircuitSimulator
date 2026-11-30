@@ -59,17 +59,19 @@ private:
 		TEST_ASSERT(paperSizeMm("A4-landscape") == QSizeF(297, 210));
 		TEST_ASSERT(!paperSizeMm("none") && !paperSizeMm("A5-portrait") && !paperSizeMm("A3"));
 
-		// A3 landscape at 2.5 mm: 168 x 118.8 grid; frame 20 mm left, 10 mm elsewhere; title block 180 x 40 mm.
+		// A3 landscape at 2.5 mm: 168 x 118.8 grid; frame 10 mm on every side (T-218: the left side was 20 mm, x 8);
+		// title block 180 x 40 mm. The ISO block sits in the frame's corner, so the drawing area is the whole frame.
 		const SheetLayout a3 = sheetLayout("A3-landscape", 2.5);
 		TEST_ASSERT(a3.hasPaper());
 		TEST_ASSERT(approx(a3.paper, 0, 0, 168, 118.8));
-		TEST_ASSERT(approx(a3.frame, 8, 4, 156, 110.8));
+		TEST_ASSERT(approx(a3.frame, 4, 4, 160, 110.8));
+		TEST_ASSERT(a3.drawing == a3.frame && a3.headerStrip.isEmpty());
 		TEST_ASSERT(approx(a3.titleBlock, 164 - 72, 114.8 - 16, 72, 16));
 
-		// Another grid pitch scales everything; A4 portrait's frame is exactly the title block's width.
+		// Another grid pitch scales everything; A4 portrait's frame (190 mm) holds the 180 mm title block.
 		const SheetLayout a4 = sheetLayout("A4-portrait", 5);
 		TEST_ASSERT(approx(a4.paper, 0, 0, 42, 59.4));
-		TEST_ASSERT(approx(a4.frame, 4, 2, 36, 55.4));
+		TEST_ASSERT(approx(a4.frame, 2, 2, 38, 55.4));
 		TEST_ASSERT(approx(a4.titleBlock, 4, 57.4 - 8, 36, 8));
 
 		// None and bad input: no paper.
@@ -95,10 +97,10 @@ private:
 		using namespace CircuitSimulator;
 		using namespace SheetFormatTestHelpers;
 
-		// A3 landscape: frame 8..164 x 4..114.8, columns 15.6 wide, rows 110.8 / 6 high.
+		// A3 landscape: frame 4..164 x 4..114.8 (T-218: left at 4, was 8), columns 16 wide, rows 110.8 / 6 high.
 		const SheetLayout a3 = sheetLayout("A3-landscape", 2.5);
-		TEST_ASSERT(zoneOf(a3, QPointF(8, 4)) == zone(1, 0));
-		TEST_ASSERT(zoneOf(a3, QPointF(8 + 3 * 15.6 + 1, 42)) == zone(4, 2));
+		TEST_ASSERT(zoneOf(a3, QPointF(4, 4)) == zone(1, 0));
+		TEST_ASSERT(zoneOf(a3, QPointF(4 + 3 * 16 + 1, 42)) == zone(4, 2));
 		TEST_ASSERT(zoneOf(a3, QPointF(164, 114.8)) == zone(10, 5));		// the far corner is the last zone
 		TEST_ASSERT(zoneOf(a3, QPointF(0, 0)) == zone(1, 0, false));		// outside: nearest zone
 		TEST_ASSERT(zoneOf(a3, QPointF(200, 200)) == zone(10, 5, false));
@@ -137,6 +139,7 @@ private:
 		sheet->function = "A1";
 		sheet->location = "S2";
 		sheet->fields = { { "approved", "AK" }, { "order", "sheet order" } };
+		sheet->circuit = "0 - 9";
 		project.root = root.id();
 		project.addDefinition(root);
 		ProjectProperties& properties = project.properties;
@@ -151,6 +154,13 @@ private:
 		properties.checkedBy = "BK";
 		properties.fields = { { "order", "4711" }, { "project", "Pump" } };
 		properties.modified = QDateTime::fromString(QStringLiteral("2026-11-14T12:00:00Z"), Qt::ISODate);
+		// T-218: the compact layout's fields; the custom field "project" stays apart from the property.
+		properties.address = "Main street 1";
+		properties.plantSection = "Pumps";
+		properties.project = "P-7";
+		properties.topic = "Power";
+		properties.subject = "Drawing";
+		properties.revisions[0] = { "A", "2026-11-01", "AK" };
 
 		std::map<QString, QString> fields = titleBlockFields(project, project.root, control);
 		const std::map<QString, QString> expected = {
@@ -159,7 +169,11 @@ private:
 			{ "checkedBy", "BK" }, { "date", properties.modified.toLocalTime().date().toString(Qt::ISODate) },
 			{ "definition", "Pump station" }, { "sheetName", "Control" }, { "sheetNumber", "2" }, { "sheetCount", "3" },
 			{ "sheet", "2 / 3" }, { "sheetFunction", "A1" }, { "sheetLocation", "S2" },
-			{ "field.approved", "AK" }, { "field.order", "sheet order" }, { "field.project", "Pump" } };
+			{ "field.approved", "AK" }, { "field.order", "sheet order" }, { "field.project", "Pump" },
+			{ "address", "Main street 1" }, { "plantSection", "Pumps" }, { "project", "P-7" }, { "topic", "Power" }, { "subject", "Drawing" },
+			{ "revision1.index", "A" }, { "revision1.date", "2026-11-01" }, { "revision1.name", "AK" },
+			{ "revision2.index", "" }, { "revision2.date", "" }, { "revision2.name", "" },
+			{ "revision3.index", "" }, { "revision3.date", "" }, { "revision3.name", "" }, { "circuit", "0 - 9" } };
 		TEST_ASSERT(fields == expected);
 		TEST_COMPARE(fields.at("date"), QString("2026-11-14"));	// noon UTC is that day in every time zone within 11 h
 		TEST_COMPARE(titleBlockFields(project, project.root, control, "de").at("definition"), QString("Pumpstation"));
@@ -170,7 +184,7 @@ private:
 		project.properties = ProjectProperties();
 		fields = titleBlockFields(project, project.root, control);
 		TEST_ASSERT(fields.at("date").isEmpty() && fields.at("title").isEmpty() && fields.at("sheet") == "2 / 3");
-		TEST_COMPARE(fields.size(), std::size_t(19));
+		TEST_COMPARE(fields.size(), std::size_t(34));	// T-218: 19 + address, plantSection, project, topic, subject, 9 revision cells, circuit
 		TEST_ASSERT(titleBlockFields(project, project.root, 999).empty());
 		TEST_ASSERT(titleBlockFields(project, QUuid::createUuid(), control).empty());
 	}

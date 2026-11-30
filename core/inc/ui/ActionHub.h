@@ -47,6 +47,8 @@ namespace CircuitSimulator
 
 		// What a trigger does instead of running the command without arguments.
 		void setHandler(const QString& id, Handler handler);
+		// Whether a trigger of `id` goes to a handler (it supplies what the command needs, e.g. through a dialog).
+		bool hasHandler(const QString& id) const;
 		// An extra condition for the enabled state (selection not empty, paused, ...).
 		void setEnabledCondition(const QString& id, Condition condition);
 		// Makes the action checkable; its checked state follows `checked` at each refresh.
@@ -71,6 +73,12 @@ namespace CircuitSimulator
 		static QString titleOf(const CommandInfo& info);
 		static QString descriptionOf(const CommandInfo& info);
 
+		// The commands triggered through their actions (ribbon, shortcut, menu, command palette; T-207), newest first,
+		// each once, at most kMaxRecentCommands; view.commandPalette itself is not kept. The command palette lists them
+		// first. Kept for the hub's lifetime.
+		static constexpr int kMaxRecentCommands = 8;
+		const QStringList& recentCommands() const { return m_recent; }
+
 	public slots:
 		// Sets the enabled and checked state of every action.
 		void refresh();
@@ -90,5 +98,6 @@ namespace CircuitSimulator
 		std::map<QString, Handler> m_handlers;
 		std::map<QString, Condition> m_conditions;
 		std::map<QString, Condition> m_checked;
+		QStringList m_recent;
 	};
 }

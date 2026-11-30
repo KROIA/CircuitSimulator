@@ -462,7 +462,7 @@ namespace CircuitSimulator
 					}
 					m_painter.setBrush(Qt::NoBrush);
 
-					// A lead, and a conductor touching one, takes its net's stroke while simulating.
+					// A lead, and a conductor touching one, takes its net's stroke while simulating (a logic net's thinner, T-201).
 					if (mayConduct && !m_live.empty() && shape.stroke == QLatin1String("ink") && shape.dash.empty()
 						&& (shape.type == SymbolShape::Type::Line || (shape.type == SymbolShape::Type::Polyline && !shape.closed))
 						&& !shape.points.empty())
@@ -473,7 +473,7 @@ namespace CircuitSimulator
 							if (same(m_live[i].first, first) || same(m_live[i].first, last))
 							{
 								const Stroke lead = m_live[i].second;
-								stroked(m_painter, lead, m_theme, [this, &path]() { m_painter.drawPath(path); }, width);
+								stroked(m_painter, lead, m_theme, [this, &path]() { m_painter.drawPath(path); }, lead.logic ? kLogicWireScale * width : width);
 								m_live.emplace_back(first, lead);
 								m_live.emplace_back(last, lead);
 								return;
@@ -1076,6 +1076,15 @@ namespace CircuitSimulator
 			if (std::abs(d.x()) > std::abs(d.y()))
 				return QPointF(d.x() > 0 ? 1 : -1, 0);
 			return QPointF(0, d.y() < 0 ? -1 : 1);
+		}
+
+		bool tagLeftOfContact(const Definition& definition, const Symbol& symbol)
+		{
+			if (definition.behaviour != Keys::kContact && definition.behaviour != Keys::kSelector)
+				return false;
+			return std::any_of(symbol.texts.begin(), symbol.texts.end(), [](const SymbolText& field) {
+				return field.anchor == TextAnchor::Right && field.text.contains(QLatin1String("{tag}"));
+			});
 		}
 		namespace
 		{

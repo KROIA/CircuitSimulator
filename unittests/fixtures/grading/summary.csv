@@ -1,0 +1,5 @@
+﻿File;Author;Title;Checks passed;Checks total;Points;Max points;Score %;Status;Error;Simulated time (s);Wall ms
+broken.csim;;;0;12;0;16;0;error;open: error file.notJson (1:1, illegal number);0;0
+correct.csim;Student A;Logic contactor, correct;12;12;16;16;100;pass;;2.563;0
+missing-self-hold.csim;Student B;Logic contactor, no self-hold;10;12;13;16;81.3;fail;;2.563;0
+stop-not-dominant.csim;Student C;Logic contactor, start dominant;10;12;12;16;75;fail;;2.563;0

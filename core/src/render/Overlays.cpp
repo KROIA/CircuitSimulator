@@ -30,6 +30,7 @@ namespace CircuitSimulator
 		{
 			const char* text;
 			QColor Theme::*colour;	// nullptr: PE
+			bool dashed = false;	// a dashed swatch (Z)
 		};
 
 		const LegendEntry kLegend[] = { { QT_TRANSLATE_NOOP("Legend", "L1"), &Theme::l1 },
@@ -40,6 +41,14 @@ namespace CircuitSimulator
 										{ QT_TRANSLATE_NOOP("Legend", "DC +"), &Theme::plus },
 										{ QT_TRANSLATE_NOOP("Legend", "DC 0 V (M)"), &Theme::m } };
 
+		// The Logic row (T-201, D-065 Q6), above the net colours while a logic net is simulated.
+		const char* const kLogicTitle = QT_TRANSLATE_NOOP("Legend", "Logic:");
+		const LegendEntry kLogicLegend[] = { { QT_TRANSLATE_NOOP("Legend", "1"), &Theme::logicHigh },
+											 { QT_TRANSLATE_NOOP("Legend", "0"), &Theme::logicLow },
+											 { QT_TRANSLATE_NOOP("Legend", "int/real"), &Theme::logicData },
+											 { QT_TRANSLATE_NOOP("Legend", "X"), &Theme::warn },
+											 { QT_TRANSLATE_NOOP("Legend", "Z"), &Theme::dead, true } };
+
 		QFont legendFont()
 		{
 			QFont font(Theme::fontFamily());
@@ -47,22 +56,70 @@ namespace CircuitSimulator
 			return font;
 		}
 
-		// The text widths of the entries and the box they need.
-		QRectF legendLayout(const QRectF& viewport, std::vector<double>* widths)
+		// The width a row of entries needs (its texts' widths into `widths`), led by `title` when not empty.
+		double rowWidth(const QFontMetricsF& metrics, const LegendEntry* entries, std::size_t count, const char* title, std::vector<double>* widths)
 		{
-			const QFontMetricsF metrics(legendFont());
-			double width = 2 * kLegendPaddingX - kLegendGap;
-			for (const LegendEntry& entry : kLegend)
+			double width = 2 * kLegendPaddingX - kLegendGap;	// the box's padding included
+			if (title)
+				width += metrics.horizontalAdvance(QCoreApplication::translate("Legend", title)) + kSwatchGap;
+			for (std::size_t i = 0; i < count; ++i)
 			{
-				const double text = metrics.horizontalAdvance(QCoreApplication::translate("Legend", entry.text));
+				const double text = metrics.horizontalAdvance(QCoreApplication::translate("Legend", entries[i].text));
 				if (widths)
 					widths->push_back(text);
 				width += kSwatchWidth + kSwatchGap + text + kLegendGap;
 			}
+			return width;
+		}
+
+		// The text widths of the entries (net colours, then the Logic row's) and the box they need.
+		QRectF legendLayout(const QRectF& viewport, bool logic, std::vector<double>* widths)
+		{
+			const QFontMetricsF metrics(legendFont());
+			double width = rowWidth(metrics, kLegend, std::size(kLegend), nullptr, widths);
+			if (logic)
+				width = std::max(width, rowWidth(metrics, kLogicLegend, std::size(kLogicLegend), kLogicTitle, widths));
 			// Whole pixels, so the swatches are crisp.
 			width = std::ceil(width);
-			const double height = std::ceil(2 * kLegendPaddingY + metrics.height());
+			const double height = std::ceil(2 * kLegendPaddingY + (logic ? 2 : 1) * metrics.height());
 			return QRectF(std::round(viewport.right() - kLegendMargin - width), std::round(viewport.bottom() - kLegendMargin - height), width, height);
+		}
+
+		// One row of the legend, its texts `widths` wide, from `x` with its middle at `middle`.
+		void drawRow(QPainter& painter, const Theme& theme, const LegendEntry* entries, std::size_t count, const double* widths, double x, double middle,
+					 double rowHeight)
+		{
+			for (std::size_t i = 0; i < count; ++i)
+			{
+				const LegendEntry& entry = entries[i];
+				const QRectF swatch(std::round(x), std::round(middle - kSwatchHeight / 2), kSwatchWidth, kSwatchHeight);
+				QPainterPath rounded;
+				rounded.addRoundedRect(swatch, 2, 2);
+				painter.setPen(Qt::NoPen);
+				if (entry.dashed)
+				{
+					// Z: dashes of 4 px with gaps of 3 px.
+					for (double dash = swatch.left(); dash < swatch.right(); dash += 7)
+						painter.fillRect(QRectF(dash, swatch.top(), std::min(4.0, swatch.right() - dash), swatch.height()), theme.*entry.colour);
+				}
+				else if (entry.colour)
+					painter.fillPath(rounded, theme.*entry.colour);
+				else
+				{
+					// PE: green and yellow stripes of 5 px (web app repeating-linear-gradient).
+					painter.fillPath(rounded, theme.peG);
+					painter.save();
+					painter.setClipPath(rounded);
+					for (double stripe = swatch.left() + 5; stripe < swatch.right(); stripe += 10)
+						painter.fillRect(QRectF(stripe, swatch.top(), 5, swatch.height()), theme.peY);
+					painter.restore();
+				}
+				x += kSwatchWidth + kSwatchGap;
+				painter.setPen(theme.ink);
+				painter.drawText(QRectF(x, middle - rowHeight / 2, widths[i] + 1, rowHeight), Qt::AlignLeft | Qt::AlignVCenter,
+								 QCoreApplication::translate("Legend", entry.text));
+				x += widths[i] + kLegendGap;
+			}
 		}
 	}
 
@@ -129,15 +186,15 @@ namespace CircuitSimulator
 		return offset < Overlay::kFlowGap ? offset : 0.0;	// -tiny + gap rounds to gap
 	}
 
-	QRectF legendRect(const QRectF& viewport)
+	QRectF legendRect(const QRectF& viewport, bool logic)
 	{
-		return legendLayout(viewport, nullptr);
+		return legendLayout(viewport, logic, nullptr);
 	}
 
-	void drawLegend(QPainter& painter, const QRectF& viewport, const Theme& theme)
+	void drawLegend(QPainter& painter, const QRectF& viewport, const Theme& theme, bool logic)
 	{
 		std::vector<double> widths;
-		const QRectF box = legendLayout(viewport, &widths);
+		const QRectF box = legendLayout(viewport, logic, &widths);
 		painter.save();
 		painter.setRenderHint(QPainter::Antialiasing);
 		painter.setPen(QPen(theme.border, 1));
@@ -145,32 +202,20 @@ namespace CircuitSimulator
 		painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), kLegendRadius, kLegendRadius);
 
 		painter.setFont(legendFont());
-		double x = box.left() + kLegendPaddingX;
-		const double middle = box.center().y();
-		for (std::size_t i = 0; i < std::size(kLegend); ++i)
+		const QFontMetricsF metrics(legendFont());
+		const double rowHeight = logic ? metrics.height() : box.height();
+		// The net colours in the bottom row (the box's middle without the Logic row), the Logic row above them.
+		const double bottom = logic ? box.bottom() - kLegendPaddingY - rowHeight / 2 : box.center().y();
+		drawRow(painter, theme, kLegend, std::size(kLegend), widths.data(), box.left() + kLegendPaddingX, bottom, rowHeight);
+		if (logic)
 		{
-			const LegendEntry& entry = kLegend[i];
-			const QRectF swatch(std::round(x), std::round(middle - kSwatchHeight / 2), kSwatchWidth, kSwatchHeight);
-			QPainterPath rounded;
-			rounded.addRoundedRect(swatch, 2, 2);
-			painter.setPen(Qt::NoPen);
-			if (entry.colour)
-				painter.fillPath(rounded, theme.*entry.colour);
-			else
-			{
-				// PE: green and yellow stripes of 5 px (web app repeating-linear-gradient).
-				painter.fillPath(rounded, theme.peG);
-				painter.save();
-				painter.setClipPath(rounded);
-				for (double stripe = swatch.left() + 5; stripe < swatch.right(); stripe += 10)
-					painter.fillRect(QRectF(stripe, swatch.top(), 5, swatch.height()), theme.peY);
-				painter.restore();
-			}
-			x += kSwatchWidth + kSwatchGap;
+			const double middle = box.top() + kLegendPaddingY + rowHeight / 2;
+			const QString title = QCoreApplication::translate("Legend", kLogicTitle);
+			double x = box.left() + kLegendPaddingX;
 			painter.setPen(theme.ink);
-			painter.drawText(QRectF(x, box.top(), widths[i] + 1, box.height()), Qt::AlignLeft | Qt::AlignVCenter,
-							 QCoreApplication::translate("Legend", entry.text));
-			x += widths[i] + kLegendGap;
+			painter.drawText(QRectF(x, middle - rowHeight / 2, metrics.horizontalAdvance(title) + 1, rowHeight), Qt::AlignLeft | Qt::AlignVCenter, title);
+			x += metrics.horizontalAdvance(title) + kSwatchGap;
+			drawRow(painter, theme, kLogicLegend, std::size(kLogicLegend), widths.data() + std::size(kLegend), x, middle, rowHeight);
 		}
 		painter.restore();
 	}

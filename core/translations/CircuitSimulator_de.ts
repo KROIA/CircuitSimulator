@@ -98,6 +98,10 @@
         <translation>Bibliotheken</translation>
     </message>
     <message>
+        <source>Updates</source>
+        <translation>Aktualisierungen</translation>
+    </message>
+    <message>
         <source>Undo steps (0 = unlimited)</source>
         <translation>Rückgängig-Schritte (0 = unbegrenzt)</translation>
     </message>
@@ -126,6 +130,14 @@
         <translation>Bibliotheksordner</translation>
     </message>
     <message>
+        <source>Check for updates once a day</source>
+        <translation>Einmal täglich nach Aktualisierungen suchen</translation>
+    </message>
+    <message>
+        <source>GitHub repository of the releases (owner/name)</source>
+        <translation>GitHub-Repository der Releases (Besitzer/Name)</translation>
+    </message>
+    <message>
         <source>The number of undo steps must be between 0 and %1.</source>
         <translation>Die Anzahl der Rückgängig-Schritte muss zwischen 0 und %1 liegen.</translation>
     </message>
@@ -136,6 +148,10 @@
     <message>
         <source>The data folder must be a full path, such as %1.</source>
         <translation>Der Datenordner muss ein vollständiger Pfad sein, zum Beispiel %1.</translation>
+    </message>
+    <message>
+        <source>The repository must be given as owner/name, such as %1.</source>
+        <translation>Das Repository muss als Besitzer/Name angegeben werden, zum Beispiel %1.</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
@@ -172,6 +188,10 @@
     <message>
         <source>The mouse button %1 is used twice: %2 and %3.</source>
         <translation>Die Maustaste %1 ist doppelt belegt: %2 und %3.</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
     </message>
 </context>
 <context>
@@ -458,6 +478,25 @@
     <message>
         <source>Move to Other Group</source>
         <translation>In andere Gruppe verschieben</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::CommandPalette</name>
+    <message>
+        <source>Command; @ device tag; + library part</source>
+        <translation>Befehl; @ BMK; + Bibliotheksbauteil</translation>
+    </message>
+    <message>
+        <source>Command palette</source>
+        <translation>Befehlspalette</translation>
+    </message>
+    <message>
+        <source>In a locked block; it cannot be opened.</source>
+        <translation>In einem gesperrten Block; er lässt sich nicht öffnen.</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
     </message>
 </context>
 <context>
@@ -768,6 +807,46 @@
         <translation>Beispiel öffnen: anzugs- und abfallverzögerte Zeitrelais mit Leuchte und Hupe</translation>
     </message>
     <message>
+        <source>Logic-controlled contactor</source>
+        <translation>Logikgesteuertes Schütz</translation>
+    </message>
+    <message>
+        <source>Open the example: a motor contactor controlled by logic (digital inputs and outputs, an RS flip-flop and an on-delay timer) with its test</source>
+        <translation>Beispiel öffnen: ein logikgesteuertes Motorschütz (digitale Ein- und Ausgänge, ein RS-Flipflop und ein anzugsverzögertes Zeitglied) mit zugehörigem Test</translation>
+    </message>
+    <message>
+        <source>Logic gates</source>
+        <translation>Logikgatter</translation>
+    </message>
+    <message>
+        <source>Open the example: two logic switches drive every gate kind (AND, OR, NAND, NOR, XOR, NOT) with indicators, a truth-table board with its test</source>
+        <translation>Beispiel öffnen: zwei Logikschalter steuern jede Gatterart (UND, ODER, NAND, NOR, XOR, NICHT) mit Meldern, eine Wahrheitstafel mit zugehörigem Test</translation>
+    </message>
+    <message>
+        <source>Counter</source>
+        <translation>Zähler</translation>
+    </message>
+    <message>
+        <source>Open the example: a position switch counts pulses through a digital input into an up counter (CTU, preset 5) that lights a lamp, with a reset button and its test</source>
+        <translation>Beispiel öffnen: ein Positionsschalter zählt Impulse über einen Digitaleingang in einen Aufwärtszähler (CTU, Sollwert 5), der eine Leuchte einschaltet, mit Rücksetztaster und zugehörigem Test</translation>
+    </message>
+    <message>
+        <source>Star-delta with logic timers</source>
+        <translation>Stern-Dreieck mit Logik-Zeitgliedern</translation>
+    </message>
+    <message>
+        <source>Open the example: the star-delta starter controlled by logic (an RS flip-flop and an on-delay timer instead of a timer relay) with its test</source>
+        <translation>Beispiel öffnen: der Stern-Dreieck-Anlauf, gesteuert durch Logik (ein RS-Flipflop und ein anzugsverzögertes Zeitglied statt eines Zeitrelais) mit zugehörigem Test</translation>
+    </message>
+    <message>
+        <source>Traffic light</source>
+        <translation>Ampel</translation>
+    </message>
+    <message>
+        <source>Open the example: a traffic light from a clock, on-delay and pulse timers and indicators, with its test</source>
+        <translation>Beispiel öffnen: eine Ampel aus Taktgeber, anzugsverzögerten Zeitgliedern, Impulsgeber und Meldern, mit zugehörigem Test</translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation>%1 ist auf %2 von %3 geöffnet und kann daher nicht überschrieben werden.</translation>
     </message>
@@ -908,6 +987,65 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::Grading</name>
+    <message>
+        <source>Summary</source>
+        <translation>Übersicht</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Datei</translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation>Autor</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Checks passed</source>
+        <translation>Prüfungen bestanden</translation>
+    </message>
+    <message>
+        <source>Checks total</source>
+        <translation>Prüfungen gesamt</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Punkte</translation>
+    </message>
+    <message>
+        <source>Max points</source>
+        <translation>Max. Punkte</translation>
+    </message>
+    <message>
+        <source>Score %</source>
+        <translation>Ergebnis %</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Fehler</translation>
+    </message>
+    <message>
+        <source>Simulated time (s)</source>
+        <translation>Simulierte Zeit (s)</translation>
+    </message>
+    <message>
+        <source>Wall ms</source>
+        <translation>Laufzeit ms</translation>
+    </message>
+    <message>
+        <source>Checks</source>
+        <translation>Prüfungen</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::InsertTools</name>
     <message>
         <source>Insert Image</source>
@@ -981,6 +1119,14 @@
     <message>
         <source>Scope</source>
         <translation>Oszilloskop</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation>Tests</translation>
     </message>
     <message>
         <source>Phasors</source>
@@ -1131,6 +1277,10 @@
         <translation>Einblendungen</translation>
     </message>
     <message>
+        <source>Automation</source>
+        <translation>Automatisierung</translation>
+    </message>
+    <message>
         <source>Symbol</source>
         <translation>Symbol</translation>
     </message>
@@ -1177,6 +1327,18 @@
 <context>
     <name>CircuitSimulator::MessagesPanel</name>
     <message>
+        <source>Test failed: %1 (%2).</source>
+        <translation>Test fehlgeschlagen: %1 (%2).</translation>
+    </message>
+    <message>
+        <source>The test %1 stopped with an error: %2</source>
+        <translation>Der Test %1 wurde mit einem Fehler beendet: %2</translation>
+    </message>
+    <message>
+        <source>The project has no test named &quot;%1&quot;.</source>
+        <translation>Das Projekt hat keinen Test namens „%1“.</translation>
+    </message>
+    <message>
         <source>Pin %1 is not connected.</source>
         <translation>Anschluss %1 ist nicht verbunden.</translation>
     </message>
@@ -1187,6 +1349,10 @@
     <message>
         <source>Action &quot;%1&quot; has no source: bind the part to a device or give it a source.</source>
         <translation>Die Aktion &quot;%1&quot; hat keine Quelle: Bauteil einem Betriebsmittel zuordnen oder ihm eine Quelle geben.</translation>
+    </message>
+    <message>
+        <source>Action &quot;%1&quot; follows a linked device, but the part is not linked to one: bind it to a device or choose another source.</source>
+        <translation>Die Aktion &quot;%1&quot; folgt einem verknüpften Betriebsmittel, das Bauteil ist aber mit keinem verknüpft: Bauteil einem Betriebsmittel zuordnen oder eine andere Quelle wählen.</translation>
     </message>
     <message>
         <source>Nothing drives device %1 (no coil or drive).</source>
@@ -1345,6 +1511,18 @@
         <translation>Kontakt %1:%2 ist verdrahtet; vor dem Entfernen des Kontakts seine Leitungen löschen.</translation>
     </message>
     <message>
+        <source>%1 has no contacts to add or remove; only pushbuttons, switches and position switches do.</source>
+        <translation>%1 hat keine Kontakte zum Hinzufügen oder Entfernen; das geht nur bei Tastern, Schaltern und Positionsschaltern.</translation>
+    </message>
+    <message>
+        <source>%1 can have 1 to %2 contacts.</source>
+        <translation>%1 kann 1 bis %2 Kontakte haben.</translation>
+    </message>
+    <message>
+        <source>%1 keeps at least one contact.</source>
+        <translation>%1 behält mindestens einen Kontakt.</translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation>Die Anschlussbezeichnung %1 wird bereits von einem anderen Anschluss von %2 verwendet.</translation>
     </message>
@@ -1383,6 +1561,34 @@
     <message>
         <source>Mixed domains on one net: %1 (%2) and %3 (%4).</source>
         <translation>Gemischte Domänen in einem Netz: %1 (%2) und %3 (%4).</translation>
+    </message>
+    <message>
+        <source>Different signal types on one logic net: %1 (%2) and %3 (%4).</source>
+        <translation>Unterschiedliche Signaltypen an einem Logiknetz: %1 (%2) und %3 (%4).</translation>
+    </message>
+    <message>
+        <source>A logic net is driven by more than one output: %1 and %2.</source>
+        <translation>Ein Logiknetz wird von mehr als einem Ausgang getrieben: %1 und %2.</translation>
+    </message>
+    <message>
+        <source>Logic input %1: no output drives its net.</source>
+        <translation>Logikeingang %1: Kein Ausgang treibt sein Netz.</translation>
+    </message>
+    <message>
+        <source>Logic conflict: the outputs drive %1 and %2; the net is undefined (X).</source>
+        <translation>Logikkonflikt: Die Ausgänge treiben %1 und %2; das Netz ist undefiniert (X).</translation>
+    </message>
+    <message>
+        <source>Logic oscillation: the nets still change after %1 delta cycles; the last values are kept.</source>
+        <translation>Logikoszillation: Die Netze ändern sich nach %1 Delta-Zyklen noch; die letzten Werte bleiben.</translation>
+    </message>
+    <message>
+        <source>Digital output overload: %1 A at a rated current of %2 A. The output has switched off; it switches on again after its logic input has returned to 0.</source>
+        <translation>Überlast am Digitalausgang: %1 A bei einem Nennstrom von %2 A. Der Ausgang hat abgeschaltet; er schaltet wieder ein, nachdem sein Logikeingang auf 0 zurückgegangen ist.</translation>
+    </message>
+    <message>
+        <source>Division by zero: %1 / 0. The output of the DIV block is undefined (X) while the divisor is 0.</source>
+        <translation>Division durch null: %1 / 0. Der Ausgang des DIV-Bausteins ist undefiniert (X), solange der Divisor 0 ist.</translation>
     </message>
     <message>
         <source>The bus type %2 of %1 does not exist.</source>
@@ -1431,6 +1637,14 @@
     <message>
         <source>Lies outside the frame of sheet %1 (at %2, %3).</source>
         <translation>Liegt außerhalb des Rahmens von Blatt %1 (bei %2, %3).</translation>
+    </message>
+    <message>
+        <source>Signal source %1 shares a net with a supply: two sources feed the same net.</source>
+        <translation>Signalquelle %1 liegt an einem Netz mit einer Einspeisung: zwei Quellen speisen dasselbe Netz.</translation>
+    </message>
+    <message>
+        <source>Signal sources of different potentials (%1 and %2) are connected.</source>
+        <translation>Signalquellen verschiedener Potentiale (%1 und %2) sind verbunden.</translation>
     </message>
     <message>
         <source>The formula %2 for %1 has a syntax error at position %3.</source>
@@ -1709,6 +1923,18 @@
         <translation>Die Aktion %1 hat keinen Namen, den eine Aufzeichnung verwenden kann.</translation>
     </message>
     <message>
+        <source>A replay starts at time 0, but the simulation is at %1 s; restart it to replay.</source>
+        <translation>Eine Wiedergabe beginnt bei Zeit 0, die Simulation steht aber bei %1 s; starten Sie sie zur Wiedergabe neu.</translation>
+    </message>
+    <message>
+        <source>%1 is not a valid stimulus file (%2).</source>
+        <translation>%1 ist keine gültige Stimulusdatei (%2).</translation>
+    </message>
+    <message>
+        <source>Test passed: %1.</source>
+        <translation>Test bestanden: %1.</translation>
+    </message>
+    <message>
         <source>Compile</source>
         <translation>Kompilierung</translation>
     </message>
@@ -1853,6 +2079,14 @@
         <source>wire #%1</source>
         <translation>Leitung #%1</translation>
     </message>
+    <message>
+        <source>%1 is not available with %2 inputs.</source>
+        <translation>%1 gibt es nicht mit %2 Eingängen.</translation>
+    </message>
+    <message>
+        <source>Input %1:%2 is wired; remove its wires before removing the input.</source>
+        <translation>Eingang %1:%2 ist verdrahtet; vor dem Entfernen des Eingangs seine Leitungen löschen.</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::NewPartDialog</name>
@@ -1966,6 +2200,10 @@
     <message>
         <source>All Signals</source>
         <translation>Alle Signale</translation>
+    </message>
+    <message>
+        <source>Logic (%1): %2</source>
+        <translation>Logik (%1): %2</translation>
     </message>
 </context>
 <context>
@@ -2104,6 +2342,22 @@
     <message>
         <source>Measuring instruments</source>
         <translation>Messgeräte</translation>
+    </message>
+    <message>
+        <source>Gates</source>
+        <translation>Gatter</translation>
+    </message>
+    <message>
+        <source>Operating and display</source>
+        <translation>Bedienen und Anzeigen</translation>
+    </message>
+    <message>
+        <source>Inputs and outputs</source>
+        <translation>Ein-/Ausgänge</translation>
+    </message>
+    <message>
+        <source>Function blocks</source>
+        <translation>Funktionsbausteine</translation>
     </message>
     <message>
         <source>Blocks</source>
@@ -2259,8 +2513,40 @@
         <translation>Projekteigenschaften</translation>
     </message>
     <message>
+        <source>Title block</source>
+        <translation>Schriftfeld</translation>
+    </message>
+    <message>
+        <source>Header strip (logo, topic, subject, page)</source>
+        <translation>Kopfleiste (Logo, Thema, Fach, Seite)</translation>
+    </message>
+    <message>
         <source>not saved yet</source>
         <translation>noch nicht gespeichert</translation>
+    </message>
+    <message>
+        <source>Choose...</source>
+        <translation>Wählen...</translation>
+    </message>
+    <message>
+        <source>Choose Logo</source>
+        <translation>Logo wählen</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg)</source>
+        <translation>Bilder (*.png *.jpg *.jpeg *.gif *.bmp *.svg)</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation>Logo</translation>
+    </message>
+    <message>
+        <source>Revisions</source>
+        <translation>Revisionen</translation>
     </message>
     <message>
         <source>Field</source>
@@ -2281,6 +2567,22 @@
     <message>
         <source>Custom title-block fields</source>
         <translation>Eigene Schriftfeld-Felder</translation>
+    </message>
+    <message>
+        <source>No logo</source>
+        <translation>Kein Logo</translation>
+    </message>
+    <message>
+        <source>None (frame only)</source>
+        <translation>Keines (nur Rahmen)</translation>
+    </message>
+    <message>
+        <source>Compact (strips across the page)</source>
+        <translation>Kompakt (Leisten über die Blattbreite)</translation>
+    </message>
+    <message>
+        <source>ISO 7200 (block bottom right)</source>
+        <translation>ISO 7200 (Feld unten rechts)</translation>
     </message>
     <message>
         <source>A custom field with text needs a name.</source>
@@ -2386,6 +2688,10 @@
         <translation>Aktion ohne Quelle</translation>
     </message>
     <message>
+        <source>Device source without a linked device</source>
+        <translation>Quelle Betriebsmittel ohne verknüpftes Betriebsmittel</translation>
+    </message>
+    <message>
         <source>Device without a driver</source>
         <translation>Betriebsmittel ohne Ansteuerung</translation>
     </message>
@@ -2432,6 +2738,22 @@
     <message>
         <source>Element outside the frame</source>
         <translation>Element außerhalb des Rahmens</translation>
+    </message>
+    <message>
+        <source>Signal source on a supplied net</source>
+        <translation>Signalquelle an einem gespeisten Netz</translation>
+    </message>
+    <message>
+        <source>Signal sources of different potentials joined</source>
+        <translation>Signalquellen verschiedener Potentiale verbunden</translation>
+    </message>
+    <message>
+        <source>Logic net with several outputs</source>
+        <translation>Logiknetz mit mehreren Ausgängen</translation>
+    </message>
+    <message>
+        <source>Logic net without an output</source>
+        <translation>Logiknetz ohne Ausgang</translation>
     </message>
     <message>
         <source>Orphaned parameter value</source>
@@ -2496,6 +2818,10 @@
         <translation>Name</translation>
     </message>
     <message>
+        <source>Frame with zones</source>
+        <translation>Rahmen mit Feldeinteilung</translation>
+    </message>
+    <message>
         <source>Project</source>
         <translation>Projekt</translation>
     </message>
@@ -2544,6 +2870,22 @@
         <translation>Verknüpft (%1)</translation>
     </message>
     <message>
+        <source>Show contact mirror</source>
+        <translation>Kontaktspiegel anzeigen</translation>
+    </message>
+    <message>
+        <source>Show cross-reference</source>
+        <translation>Querverweis anzeigen</translation>
+    </message>
+    <message>
+        <source>Draws the contact mirror under the part. Select the mirror on the sheet and press Delete to hide it.</source>
+        <translation>Zeichnet den Kontaktspiegel unter dem Bauteil. Zum Ausblenden den Spiegel auf dem Blatt anklicken und Entf drücken.</translation>
+    </message>
+    <message>
+        <source>Draws the reference to the coil (/sheet.column) beside the contact.</source>
+        <translation>Zeichnet den Verweis auf die Spule (/Blatt.Spalte) neben den Kontakt.</translation>
+    </message>
+    <message>
         <source>mixed</source>
         <translation>gemischt</translation>
     </message>
@@ -2566,10 +2908,6 @@
     <message>
         <source>Device</source>
         <translation>Betriebsmittel</translation>
-    </message>
-    <message>
-        <source>Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part&apos;s device.</source>
-        <translation>Maus: linke Maustaste auf dem Symbol. Taste: eine Taste der Tastatur. Betriebsmittel: folgt dem Betriebsmittel des Bauteils.</translation>
     </message>
     <message>
         <source>Press the key</source>
@@ -2624,12 +2962,20 @@
         <translation>Keine</translation>
     </message>
     <message>
-        <source>ISO 5457 frame with ISO 7200 title block</source>
-        <translation>Rahmen nach ISO 5457 mit Schriftfeld nach ISO 7200</translation>
-    </message>
-    <message>
         <source>Frame</source>
         <translation>Rahmen</translation>
+    </message>
+    <message>
+        <source>As the project: %1</source>
+        <translation>Wie das Projekt: %1</translation>
+    </message>
+    <message>
+        <source>Title block</source>
+        <translation>Schriftfeld</translation>
+    </message>
+    <message>
+        <source>Header strip (logo, topic, subject, page)</source>
+        <translation>Kopfleiste (Logo, Thema, Fach, Seite)</translation>
     </message>
     <message>
         <source>not saved yet</source>
@@ -2784,6 +3130,22 @@
         <translation>Kontakte</translation>
     </message>
     <message>
+        <source>Contacts of this switch, side by side in its symbol; they switch together. + and - add or remove one on the sheet.</source>
+        <translation>Kontakte dieses Schalters, nebeneinander in seinem Symbol; sie schalten gemeinsam. + und - fügen auf dem Blatt einen hinzu oder entfernen einen.</translation>
+    </message>
+    <message>
+        <source>NO (normally open)</source>
+        <translation>Schließer (NO)</translation>
+    </message>
+    <message>
+        <source>NC (normally closed)</source>
+        <translation>Öffner (NC)</translation>
+    </message>
+    <message>
+        <source>Contact %1</source>
+        <translation>Kontakt %1</translation>
+    </message>
+    <message>
         <source>%1 to %2 A</source>
         <translation>%1 bis %2 A</translation>
     </message>
@@ -2860,10 +3222,6 @@
         <translation>Querverweis</translation>
     </message>
     <message>
-        <source>Hidden</source>
-        <translation>Verborgen</translation>
-    </message>
-    <message>
         <source>Offset (grid)</source>
         <translation>Versatz (Raster)</translation>
     </message>
@@ -2908,6 +3266,34 @@
         <translation>Setzt den Wert in der laufenden Simulation. Das Mausrad über dem Symbol oder ein zugeordnetes Tastenpaar ändert ihn um einen Schritt.</translation>
     </message>
     <message>
+        <source>Linked device (%1)</source>
+        <translation>Verknüpftes Betriebsmittel (%1)</translation>
+    </message>
+    <message>
+        <source>Device (not linked)</source>
+        <translation>Betriebsmittel (nicht verknüpft)</translation>
+    </message>
+    <message>
+        <source>Linked device</source>
+        <translation>Verknüpftes Betriebsmittel</translation>
+    </message>
+    <message>
+        <source>Linked device: not available, because this part drives its own device; the action would follow itself and latch.</source>
+        <translation>Verknüpftes Betriebsmittel: nicht verfügbar, weil dieses Bauteil sein eigenes Betriebsmittel ansteuert; die Aktion würde sich selbst folgen und einrasten.</translation>
+    </message>
+    <message>
+        <source>Linked device: not available for a value, because a device has no value to follow.</source>
+        <translation>Verknüpftes Betriebsmittel: für einen Wert nicht verfügbar, weil ein Betriebsmittel keinen Wert liefert, dem gefolgt werden kann.</translation>
+    </message>
+    <message>
+        <source>Linked device: follows the coil or drive of %1. The action is on while %1 is switched on; for example, a contact switches when the coil of %1 picks up.</source>
+        <translation>Verknüpftes Betriebsmittel: folgt der Spule oder dem Antrieb von %1. Die Aktion ist ein, solange %1 eingeschaltet ist; zum Beispiel schaltet ein Kontakt, wenn die Spule von %1 anzieht.</translation>
+    </message>
+    <message>
+        <source>Linked device: follows the coil or drive of the device the part is linked to; for example, a contact switches when the coil of K1 picks up. Link the part to a device under &quot;Bound to&quot; or by giving it the device&apos;s tag.</source>
+        <translation>Verknüpftes Betriebsmittel: folgt der Spule oder dem Antrieb des Betriebsmittels, mit dem das Bauteil verknüpft ist; zum Beispiel schaltet ein Kontakt, wenn die Spule von K1 anzieht. Das Bauteil unter &quot;Zugeordnet zu&quot; oder mit dem Kennzeichen des Betriebsmittels verknüpfen.</translation>
+    </message>
+    <message>
         <source>Mouse wheel</source>
         <translation>Mausrad</translation>
     </message>
@@ -2916,8 +3302,12 @@
         <translation>Tastenpaar</translation>
     </message>
     <message>
-        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. Device: a value of the part&apos;s device.</source>
-        <translation>Mausrad: über dem Symbol, ein Schritt pro Raste. Tastenpaar: Eine Taste erhöht den Wert um einen Schritt, die andere verringert ihn. Betriebsmittel: ein Wert des Betriebsmittels des Teils.</translation>
+        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it.</source>
+        <translation>Mausrad: über dem Symbol, ein Schritt pro Raste. Tastenpaar: Eine Taste erhöht den Wert um einen Schritt, die andere verringert ihn.</translation>
+    </message>
+    <message>
+        <source>Mouse: left button on the symbol. Key: a keyboard key.</source>
+        <translation>Maus: linke Maustaste auf dem Symbol. Taste: eine Taste der Tastatur.</translation>
     </message>
     <message>
         <source>Press the key that lowers the value</source>
@@ -3098,6 +3488,18 @@
     <message>
         <source>The formula %1 is not valid: %2</source>
         <translation>Die Formel %1 ist ungültig: %2</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation>Eingänge</translation>
+    </message>
+    <message>
+        <source>Inputs of this gate</source>
+        <translation>Eingänge dieses Gatters</translation>
     </message>
 </context>
 <context>
@@ -3436,6 +3838,69 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ScriptsPanel</name>
+    <message>
+        <source>Open...</source>
+        <translation>Öffnen...</translation>
+    </message>
+    <message>
+        <source>Opens a script file (.js).</source>
+        <translation>Öffnet eine Skriptdatei (.js).</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <source>Saves the script to its file.</source>
+        <translation>Speichert das Skript in seine Datei.</translation>
+    </message>
+    <message>
+        <source>Save As...</source>
+        <translation>Speichern unter...</translation>
+    </message>
+    <message>
+        <source>Saves the script to a new file.</source>
+        <translation>Speichert das Skript in eine neue Datei.</translation>
+    </message>
+    <message>
+        <source>API</source>
+        <translation>API</translation>
+    </message>
+    <message>
+        <source>Run Script</source>
+        <translation>Skript ausführen</translation>
+    </message>
+    <message>
+        <source>Cannot read %1: %2</source>
+        <translation>%1 kann nicht gelesen werden: %2</translation>
+    </message>
+    <message>
+        <source>Cannot write %1: %2</source>
+        <translation>%1 kann nicht geschrieben werden: %2</translation>
+    </message>
+    <message>
+        <source>Open Script</source>
+        <translation>Skript öffnen</translation>
+    </message>
+    <message>
+        <source>Scripts (*.js);;All files (*)</source>
+        <translation>Skripte (*.js);;Alle Dateien (*)</translation>
+    </message>
+    <message>
+        <source>Save Script</source>
+        <translation>Skript speichern</translation>
+    </message>
+    <message>
+        <source>Scripts (*.js)</source>
+        <translation>Skripte (*.js)</translation>
+    </message>
+    <message>
+        <source>Unsaved script</source>
+        <translation>Ungespeichertes Skript</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
         <source>Stopped at the frame: nothing goes outside it. %1</source>
@@ -3482,6 +3947,10 @@
         <translation>Verschieben um %1, %2 Raster; Loslassen platziert, %3 dreht, %4 spiegelt, Esc bricht ab</translation>
     </message>
     <message>
+        <source>Contact mirror: drag to move it, Del hides it (Properties: Show contact mirror brings it back)</source>
+        <translation>Kontaktspiegel: ziehen verschiebt ihn, Entf blendet ihn aus (Eigenschaften: „Kontaktspiegel anzeigen“ holt ihn zurück)</translation>
+    </message>
+    <message>
         <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net</source>
         <translation>Leitung: ein Ende ziehen verschiebt es, die Leitung ziehen verschiebt sie mit ihren Verbindungen, Alt+Ziehen verschiebt sie allein; Doppelklick wählt die Verbindung aus, U das ganze Netz</translation>
     </message>
@@ -3519,6 +3988,34 @@
     <message>
         <source>Data Folder</source>
         <translation>Datenordner</translation>
+    </message>
+    <message>
+        <source>Check now</source>
+        <translation>Jetzt prüfen</translation>
+    </message>
+    <message>
+        <source>Looks for a newer version now, also when the daily check is off or ran today.</source>
+        <translation>Sucht jetzt nach einer neueren Version, auch wenn die tägliche Prüfung aus ist oder heute schon lief.</translation>
+    </message>
+    <message>
+        <source>Version %1 is available.</source>
+        <translation>Version %1 ist verfügbar.</translation>
+    </message>
+    <message>
+        <source>You have the latest version (%1).</source>
+        <translation>Sie haben die neueste Version (%1).</translation>
+    </message>
+    <message>
+        <source>The check failed: no connection, or no release found.</source>
+        <translation>Die Prüfung ist fehlgeschlagen: keine Verbindung oder kein Release gefunden.</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Prüfe...</translation>
+    </message>
+    <message>
+        <source>The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.</source>
+        <translation>Das GitHub-Repository, dessen neuestes Release die Prüfung ansieht, als Besitzer/Name. Leer: %1.</translation>
     </message>
     <message>
         <source>The folder of your projects: the Open and Save dialogs start there while no project file is open, and File &gt; Open Example lists the projects in its Examples subfolder. Empty: the default shown in grey. Changing it does not move any file.</source>
@@ -3669,6 +4166,38 @@
         <source>Page</source>
         <translation>Seite</translation>
     </message>
+    <message>
+        <source>Address</source>
+        <translation>Adresse</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>Index</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Plant section</source>
+        <translation>Anlagenteil</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Circuit</source>
+        <translation>Stromkreis</translation>
+    </message>
+    <message>
+        <source>Topic</source>
+        <translation>Thema</translation>
+    </message>
+    <message>
+        <source>Subject</source>
+        <translation>Fach</translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SheetTool</name>
@@ -3737,6 +4266,18 @@
     <message>
         <source>As fast as possible</source>
         <translation>So schnell wie möglich</translation>
+    </message>
+    <message>
+        <source>Replay</source>
+        <translation>Wiedergabe</translation>
+    </message>
+    <message>
+        <source>Save as Test Script</source>
+        <translation>Als Testskript speichern</translation>
+    </message>
+    <message>
+        <source>Test scripts (*.test.js);;JavaScript files (*.js)</source>
+        <translation>Testskripte (*.test.js);;JavaScript-Dateien (*.js)</translation>
     </message>
     <message>
         <source>as fast as possible</source>
@@ -3842,6 +4383,10 @@
         <translation>Simulationszeit und erreichte Geschwindigkeit (Echtzeitfaktor)</translation>
     </message>
     <message>
+        <source>Progress of the replayed stimulus file: stimuli applied and expectations checked</source>
+        <translation>Fortschritt der wiedergegebenen Stimulusdatei: angewendete Stimuli und geprüfte Erwartungen</translation>
+    </message>
+    <message>
         <source>A source tripped because of a short circuit</source>
         <translation>Eine Quelle hat wegen eines Kurzschlusses ausgelöst</translation>
     </message>
@@ -3874,6 +4419,10 @@
     <message>
         <source>Click to open the Messages panel.</source>
         <translation>Klicken, um den Bereich Meldungen zu öffnen.</translation>
+    </message>
+    <message>
+        <source>replaying (%1 of %2)</source>
+        <translation>Wiedergabe (%1 von %2)</translation>
     </message>
     <message>
         <source>Edit</source>
@@ -4098,6 +4647,22 @@
         <translation>Fett</translation>
     </message>
     <message>
+        <source>Bit</source>
+        <translation>Bit</translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation>Ganzzahl</translation>
+    </message>
+    <message>
+        <source>Real</source>
+        <translation>Gleitkommazahl</translation>
+    </message>
+    <message>
+        <source>Signal type of a logic pin: all pins on one logic net must have the same type.</source>
+        <translation>Signaltyp eines Logikanschlusses: Alle Anschlüsse an einem Logiknetz müssen denselben Typ haben.</translation>
+    </message>
+    <message>
         <source>Stroke</source>
         <translation>Linienfarbe</translation>
     </message>
@@ -4124,6 +4689,30 @@
     <message>
         <source>Terminal designation</source>
         <translation>Anschlussbezeichnung</translation>
+    </message>
+    <message>
+        <source>Signal type</source>
+        <translation>Signaltyp</translation>
+    </message>
+    <message>
+        <source>Contact mirror</source>
+        <translation>Kontaktspiegel</translation>
+    </message>
+    <message>
+        <source>Show contact mirror by default</source>
+        <translation>Kontaktspiegel standardmässig anzeigen</translation>
+    </message>
+    <message>
+        <source>Off: placed parts draw no contact mirror unless Properties shows it for one part. The dashed box on the canvas marks where the mirror goes; drag it to move it.</source>
+        <translation>Aus: Platzierte Bauteile zeichnen keinen Kontaktspiegel, ausser die Eigenschaften zeigen ihn für ein Bauteil an. Der gestrichelte Rahmen auf der Zeichenfläche zeigt, wo der Spiegel hinkommt; ziehen verschiebt ihn.</translation>
+    </message>
+    <message>
+        <source>Default Position</source>
+        <translation>Standardposition</translation>
+    </message>
+    <message>
+        <source>Puts the contact mirror back centred below the drawing.</source>
+        <translation>Setzt den Kontaktspiegel wieder mittig unter die Zeichnung.</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -4612,6 +5201,232 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::TestsPanel</name>
+    <message>
+        <source>Run</source>
+        <translation>Ausführen</translation>
+    </message>
+    <message>
+        <source>Runs the selected tests privately: your document and simulation stay as they are.</source>
+        <translation>Führt die gewählten Tests privat aus: Ihr Dokument und Ihre Simulation bleiben unverändert.</translation>
+    </message>
+    <message>
+        <source>Run All</source>
+        <translation>Alle ausführen</translation>
+    </message>
+    <message>
+        <source>Runs every test in the list privately.</source>
+        <translation>Führt jeden Test der Liste privat aus.</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Stopp</translation>
+    </message>
+    <message>
+        <source>Stops after the running test.</source>
+        <translation>Hält nach dem laufenden Test an.</translation>
+    </message>
+    <message>
+        <source>Run Visibly</source>
+        <translation>Sichtbar ausführen</translation>
+    </message>
+    <message>
+        <source>Runs the selected test and replays it in your simulation, so you can watch it.</source>
+        <translation>Führt den gewählten Test aus und spielt ihn in Ihrer Simulation ab, damit Sie zusehen können.</translation>
+    </message>
+    <message>
+        <source>Add from Recording...</source>
+        <translation>Aus Aufzeichnung hinzufügen...</translation>
+    </message>
+    <message>
+        <source>Embeds the stimuli of the running simulation as a new test.</source>
+        <translation>Bettet die Stimuli der laufenden Simulation als neuen Test ein.</translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation>Öffnen...</translation>
+    </message>
+    <message>
+        <source>Adds a test script file (.test.js) to the list.</source>
+        <translation>Fügt der Liste eine Testskriptdatei (.test.js) hinzu.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Removes the selected embedded test from the project, or the file from the list.</source>
+        <translation>Entfernt den gewählten eingebetteten Test aus dem Projekt oder die Datei aus der Liste.</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Punkte</translation>
+    </message>
+    <message>
+        <source>Detail</source>
+        <translation>Detail</translation>
+    </message>
+    <message>
+        <source>Double click a result to go to its part.</source>
+        <translation>Doppelklick auf ein Ergebnis springt zu seinem Bauteil.</translation>
+    </message>
+    <message>
+        <source>Embedded in the project</source>
+        <translation>Im Projekt eingebettet</translation>
+    </message>
+    <message>
+        <source>%1 (file)</source>
+        <translation>%1 (Datei)</translation>
+    </message>
+    <message>
+        <source>Cannot read %1.</source>
+        <translation>%1 kann nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <source>Cannot create a temporary folder for the recording.</source>
+        <translation>Für die Aufzeichnung kann kein temporärer Ordner angelegt werden.</translation>
+    </message>
+    <message>
+        <source>Stopping after the running test...</source>
+        <translation>Hält nach dem laufenden Test an...</translation>
+    </message>
+    <message>
+        <source>No test to run.</source>
+        <translation>Kein Test auszuführen.</translation>
+    </message>
+    <message>
+        <source>Running %1 (1 of %2)...</source>
+        <translation>%1 läuft (1 von %2)...</translation>
+    </message>
+    <message>
+        <source>Running %1 (%2 of %3)...</source>
+        <translation>%1 läuft (%2 von %3)...</translation>
+    </message>
+    <message>
+        <source>error</source>
+        <translation>Fehler</translation>
+    </message>
+    <message>
+        <source>passed</source>
+        <translation>bestanden</translation>
+    </message>
+    <message>
+        <source>FAILED</source>
+        <translation>NICHT BESTANDEN</translation>
+    </message>
+    <message>
+        <source>%1 s simulated</source>
+        <translation>%1 s simuliert</translation>
+    </message>
+    <message>
+        <source>pass</source>
+        <translation>ok</translation>
+    </message>
+    <message>
+        <source>FAIL</source>
+        <translation>FEHLER</translation>
+    </message>
+    <message>
+        <source>Double click to go to the part.</source>
+        <translation>Doppelklick springt zum Bauteil.</translation>
+    </message>
+    <message>
+        <source>%1 passed, %2 failed (%3 points)</source>
+        <translation>%1 bestanden, %2 nicht bestanden (%3 Punkte)</translation>
+    </message>
+    <message>
+        <source>; stopped, %1 not run</source>
+        <translation>; angehalten, %1 nicht ausgeführt</translation>
+    </message>
+    <message>
+        <source>The test applied no stimuli to replay.</source>
+        <translation>Der Test hat keine Stimuli zum Abspielen angewendet.</translation>
+    </message>
+    <message>
+        <source>Cannot write the recording.</source>
+        <translation>Die Aufzeichnung kann nicht geschrieben werden.</translation>
+    </message>
+    <message>
+        <source>The replay could not start.</source>
+        <translation>Die Wiedergabe konnte nicht starten.</translation>
+    </message>
+    <message>
+        <source>Replaying %1 in your simulation: the results appear in Messages.</source>
+        <translation>%1 wird in Ihrer Simulation abgespielt: die Ergebnisse erscheinen in den Meldungen.</translation>
+    </message>
+    <message>
+        <source>The recording could not be saved as a test.</source>
+        <translation>Die Aufzeichnung konnte nicht als Test gespeichert werden.</translation>
+    </message>
+    <message>
+        <source>The test could not be added.</source>
+        <translation>Der Test konnte nicht hinzugefügt werden.</translation>
+    </message>
+    <message>
+        <source>Added test %1.</source>
+        <translation>Test %1 hinzugefügt.</translation>
+    </message>
+    <message>
+        <source>Add Test from Recording</source>
+        <translation>Test aus Aufzeichnung hinzufügen</translation>
+    </message>
+    <message>
+        <source>Test name:</source>
+        <translation>Testname:</translation>
+    </message>
+    <message>
+        <source>Recording %1</source>
+        <translation>Aufzeichnung %1</translation>
+    </message>
+    <message>
+        <source>Open Test Script</source>
+        <translation>Testskript öffnen</translation>
+    </message>
+    <message>
+        <source>Test scripts (*.test.js *.js);;All files (*)</source>
+        <translation>Testskripte (*.test.js *.js);;Alle Dateien (*)</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::UpdateChecker</name>
+    <message>
+        <source>The release %1 has no installer (%2).</source>
+        <translation>Das Release %1 hat kein Setup (%2).</translation>
+    </message>
+    <message>
+        <source>The release %1 has no checksum of its installer (%2), so the installer cannot be verified.</source>
+        <translation>Das Release %1 hat keine Prüfsumme seines Setups (%2), daher kann das Setup nicht geprüft werden.</translation>
+    </message>
+    <message>
+        <source>The checksum could not be downloaded: %1</source>
+        <translation>Die Prüfsumme konnte nicht heruntergeladen werden: %1</translation>
+    </message>
+    <message>
+        <source>The checksum file of %1 holds no checksum for it.</source>
+        <translation>Die Prüfsummendatei von %1 enthält keine Prüfsumme dafür.</translation>
+    </message>
+    <message>
+        <source>The release has no installer (%1).</source>
+        <translation>Das Release hat kein Setup (%1).</translation>
+    </message>
+    <message>
+        <source>The installer could not be downloaded: %1</source>
+        <translation>Das Setup konnte nicht heruntergeladen werden: %1</translation>
+    </message>
+    <message>
+        <source>The downloaded installer does not match its checksum. It was deleted.</source>
+        <translation>Das heruntergeladene Setup stimmt nicht mit seiner Prüfsumme überein. Es wurde gelöscht.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateFromLibraryDialog</name>
     <message>
         <source>Update from Library</source>
@@ -4659,6 +5474,41 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::UpdateNotice</name>
+    <message>
+        <source>Version %1 available</source>
+        <translation>Version %1 verfügbar</translation>
+    </message>
+    <message>
+        <source>Opens the release page of version %1 in the browser.</source>
+        <translation>Öffnet die Release-Seite von Version %1 im Browser.</translation>
+    </message>
+    <message>
+        <source>Downloads and installs version %1. Circuit Simulator closes for the installation; you are asked to save your changes first.</source>
+        <translation>Lädt Version %1 herunter und installiert sie. Circuit Simulator wird für die Installation geschlossen; vorher werden Sie gefragt, ob Sie Ihre Änderungen speichern möchten.</translation>
+    </message>
+    <message>
+        <source>Downloading Circuit Simulator %1...</source>
+        <translation>Circuit Simulator %1 wird heruntergeladen...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Aktualisierung</translation>
+    </message>
+    <message>
+        <source>The update could not be installed.</source>
+        <translation>Die Aktualisierung konnte nicht installiert werden.</translation>
+    </message>
+    <message>
+        <source>The installer %1 could not be started.</source>
+        <translation>Das Setup %1 konnte nicht gestartet werden.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::WireTool</name>
     <message>
         <source>Wire from %1, %2: click to add a corner; a click on a pin, wire or label ends it; double-click or right-click finishes, Esc discards, / switches the corner</source>
@@ -4671,6 +5521,46 @@
 </context>
 <context>
     <name>Commands</name>
+    <message>
+        <source>Adds a scenario test to the project, or replaces the script of the test with that name.</source>
+        <translation>Fügt dem Projekt einen Szenariotest hinzu oder ersetzt das Skript des Tests mit diesem Namen.</translation>
+    </message>
+    <message>
+        <source>Add Test</source>
+        <translation>Test hinzufügen</translation>
+    </message>
+    <message>
+        <source>Removes a scenario test from the project.</source>
+        <translation>Entfernt einen Szenariotest aus dem Projekt.</translation>
+    </message>
+    <message>
+        <source>Remove Test</source>
+        <translation>Test entfernen</translation>
+    </message>
+    <message>
+        <source>The scenario tests of the project (name, code), sorted by name.</source>
+        <translation>Die Szenariotests des Projekts (Name, Code), nach Namen sortiert.</translation>
+    </message>
+    <message>
+        <source>List Tests</source>
+        <translation>Tests auflisten</translation>
+    </message>
+    <message>
+        <source>Runs one scenario test on a private copy of the project (an embedded test by `name`, script `code` or a .test.js `file`); returns its results.</source>
+        <translation>Führt einen Szenariotest auf einer privaten Kopie des Projekts aus (ein eingebetteter Test per `name`, Skript `code` oder eine .test.js-Datei `file`); gibt seine Ergebnisse zurück.</translation>
+    </message>
+    <message>
+        <source>Run Test</source>
+        <translation>Test ausführen</translation>
+    </message>
+    <message>
+        <source>Runs every scenario test of the project, each on a private copy; returns their results.</source>
+        <translation>Führt jeden Szenariotest des Projekts aus, jeden auf einer privaten Kopie; gibt ihre Ergebnisse zurück.</translation>
+    </message>
+    <message>
+        <source>Run All Tests</source>
+        <translation>Alle Tests ausführen</translation>
+    </message>
     <message>
         <source>Undoes the last edit; its block and sheet become current.</source>
         <translation>Macht die letzte Bearbeitung rückgängig; ihr Block und Blatt werden aktuell.</translation>
@@ -4884,12 +5774,28 @@
         <translation>Duplizieren</translation>
     </message>
     <message>
-        <source>Sets the project&apos;s title, author and title-block fields; arguments not given stay.</source>
-        <translation>Setzt Titel, Autor und Schriftfeld-Felder des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
-    </message>
-    <message>
         <source>Checks the current block, or the whole project: ERC findings and compile errors, one line each.</source>
         <translation>Prüft den aktuellen Block oder das ganze Projekt: ERC-Befunde und Kompilierfehler, je eine Zeile.</translation>
+    </message>
+    <message>
+        <source>Replays a stimulus file from time 0 and checks its expectations at their times (Messages, query.replay). Starts the simulation when editing; while simulating only at t = 0 unless `restart`.</source>
+        <translation>Gibt eine Stimulusdatei ab Zeit 0 wieder und prüft ihre Erwartungen zu ihren Zeiten (Meldungen, query.replay). Startet die Simulation im Bearbeitungsmodus; während der Simulation nur bei t = 0, außer mit `restart`.</translation>
+    </message>
+    <message>
+        <source>Replay</source>
+        <translation>Wiedergabe</translation>
+    </message>
+    <message>
+        <source>The progress and the expectation results of the replay in the current run (sim.replay).</source>
+        <translation>Fortschritt und Erwartungsergebnisse der Wiedergabe im aktuellen Lauf (sim.replay).</translation>
+    </message>
+    <message>
+        <source>Replay Results</source>
+        <translation>Wiedergabeergebnisse</translation>
+    </message>
+    <message>
+        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run, or as a scenario test script; returns their number.</source>
+        <translation>Speichert die angewendeten Stimuli als Stimulusdatei (CliOptions), die den Lauf wiederholt, oder als Szenario-Testskript; gibt ihre Anzahl zurück.</translation>
     </message>
     <message>
         <source>Operates an action of a part (`S1.switchManual`) at the next step, or at `time`: set or toggle a boolean action, set an analog one to a value or adjust it by steps.</source>
@@ -5000,6 +5906,10 @@
         <translation>Dupliziert Instanzen, Leitungen, Netznamen und Grafiken um 2 Raster nach rechts unten; die Kopien werden ausgewählt.</translation>
     </message>
     <message>
+        <source>Sets the project&apos;s title, author, title-block fields and title block layout; arguments not given stay.</source>
+        <translation>Setzt Titel, Autor, Schriftfeld-Felder und Schriftfeld-Layout des Projekts; nicht angegebene Argumente bleiben unverändert.</translation>
+    </message>
+    <message>
         <source>Sets project settings (A16); arguments not given stay.</source>
         <translation>Setzt Projekteinstellungen (A16); nicht angegebene Argumente bleiben unverändert.</translation>
     </message>
@@ -5058,10 +5968,6 @@
     <message>
         <source>Simulation Speed</source>
         <translation>Simulationsgeschwindigkeit</translation>
-    </message>
-    <message>
-        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run; returns their number.</source>
-        <translation>Speichert die angewendeten Stimuli als Stimulusdatei (CliOptions), die den Lauf wiederholt; gibt ihre Anzahl zurück.</translation>
     </message>
     <message>
         <source>Save Recording</source>
@@ -5240,12 +6146,36 @@
         <translation>Zeigt oder verbirgt das Oszilloskop, das Zeitdiagramm ausgewählter Signale; ohne `visible` wird umgeschaltet.</translation>
     </message>
     <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Scripts panel, the editor of macros that run on the open project; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt das Skripte-Fenster, den Editor für Makros, die auf dem offenen Projekt laufen; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation>Tests</translation>
+    </message>
+    <message>
+        <source>Shows or hides the Tests panel, the project&apos;s scenario tests and their results; without `visible` it toggles.</source>
+        <translation>Zeigt oder verbirgt das Tests-Fenster, die Szenariotests des Projekts und ihre Ergebnisse; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
         <source>Phasors</source>
         <translation>Zeiger</translation>
     </message>
     <message>
         <source>Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles.</source>
         <translation>Zeigt oder verbirgt den Bereich Zeiger, das Zeigerdiagramm des ausgewählten Bauteils oder der ausgewählten Leitung; ohne `visible` wird umgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Opens the command palette: runs a command by its name; @ jumps to a device tag, + places a library part.</source>
+        <translation>Öffnet die Befehlspalette: führt einen Befehl über seinen Namen aus; @ springt zu einem BMK, + platziert ein Bibliotheksbauteil.</translation>
+    </message>
+    <message>
+        <source>Command Palette</source>
+        <translation>Befehlspalette</translation>
     </message>
     <message>
         <source>Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.</source>
@@ -5520,8 +6450,8 @@
         <translation>Definition löschen</translation>
     </message>
     <message>
-        <source>Sheets of a block (default: the current one): id, name, format, function, location, fields.</source>
-        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name, Format, Funktion, Ort, Felder.</translation>
+        <source>Sheets of a block (default: the current one): id, name, format, function, location, circuit, titleBlock (project when it follows the project), fields.</source>
+        <translation>Blätter eines Blocks (Standard: des aktuellen): ID, Name, Format, Funktion, Ort, Stromkreis, titleBlock (project, wenn es dem Projekt folgt), Felder.</translation>
     </message>
     <message>
         <source>List Sheets</source>
@@ -5776,8 +6706,8 @@
         <translation>Blattformat setzen</translation>
     </message>
     <message>
-        <source>Sets the function (=) and location (+) aspects and the custom title-block fields of a sheet; arguments not given stay.</source>
-        <translation>Setzt Funktions- (=) und Ortskennzeichen (+) sowie die eigenen Schriftfeld-Felder eines Blatts; nicht angegebene Argumente bleiben unverändert.</translation>
+        <source>Sets the function (=) and location (+) aspects, the circuit, the title block layout and the custom title-block fields of a sheet; arguments not given stay.</source>
+        <translation>Setzt Funktions- (=) und Ortskennzeichen (+), den Stromkreis, das Schriftfeld-Layout sowie die eigenen Schriftfeld-Felder eines Blatts; nicht angegebene Argumente bleiben unverändert.</translation>
     </message>
     <message>
         <source>Set Sheet Fields</source>
@@ -6000,10 +6930,6 @@
         <translation>Bild</translation>
     </message>
     <message>
-        <source>Opens the project properties: title, drawing number, company, customer, plant, location, author, checked by, revision and custom title-block fields; OK runs project.setProperties (one undo step).</source>
-        <translation>Öffnet die Projekteigenschaften: Titel, Zeichnungsnummer, Firma, Kunde, Anlage, Ort, Autor, Geprüft, Revision und eigene Schriftfeld-Felder; OK führt project.setProperties aus (ein Rückgängig-Schritt).</translation>
-    </message>
-    <message>
         <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document, then the BOM and wire list pages, or the shown sheet.</source>
         <translation>Schreibt die Blätter als PDF-Datei im Maßstab 1:1 auf Papier, mit Rahmen und Schriftfeld: alle Blätter des Dokuments, danach die Seiten der Stückliste und der Verbindungsliste, oder das angezeigte Blatt.</translation>
     </message>
@@ -6216,6 +7142,14 @@
         <translation>Netz hervorheben</translation>
     </message>
     <message>
+        <source>Saves the recording as a scenario test script (.test.js) with checks of the Scope lanes at the current time.</source>
+        <translation>Speichert die Aufzeichnung als Szenario-Testskript (.test.js) mit Prüfungen der Scope-Spuren zur aktuellen Zeit.</translation>
+    </message>
+    <message>
+        <source>Save as Test Script</source>
+        <translation>Als Testskript speichern</translation>
+    </message>
+    <message>
         <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>
         <translation>Läuft mit der eingestellten Geschwindigkeit bis zu einer Zeit oder bis ein Signal einen Wert hat und pausiert dann.</translation>
     </message>
@@ -6307,6 +7241,42 @@
         <source>Export Phasors</source>
         <translation>Zeiger exportieren</translation>
     </message>
+    <message>
+        <source>Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.</source>
+        <translation>Setzt die Anzahl Eingänge von Logikgattern in einem Schritt; ein verdrahteter Eingang, der wegfallen würde, verhindert es.</translation>
+    </message>
+    <message>
+        <source>Set Inputs</source>
+        <translation>Eingänge setzen</translation>
+    </message>
+    <message>
+        <source>Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).</source>
+        <translation>Fügt Tastern und Schaltern in einem Schritt einen Kontakt vom Typ ihres letzten hinzu (höchstens 8).</translation>
+    </message>
+    <message>
+        <source>Add Contact</source>
+        <translation>Kontakt hinzufügen</translation>
+    </message>
+    <message>
+        <source>Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.</source>
+        <translation>Entfernt den letzten Kontakt von Tastern und Schaltern in einem Schritt; einer bleibt, und ein verdrahteter Kontakt verhindert es.</translation>
+    </message>
+    <message>
+        <source>Remove Contact</source>
+        <translation>Kontakt entfernen</translation>
+    </message>
+    <message>
+        <source>Sets the contacts of pushbuttons and switches in one step: NO or NC each, 1 to 8; a wired contact that would go refuses it.</source>
+        <translation>Setzt die Kontakte von Tastern und Schaltern in einem Schritt: je Schließer oder Öffner, 1 bis 8; ein verdrahteter Kontakt, der wegfallen würde, verhindert es.</translation>
+    </message>
+    <message>
+        <source>Set Contact Types</source>
+        <translation>Kontaktarten setzen</translation>
+    </message>
+    <message>
+        <source>Opens the project properties: title block layout, title, drawing number, company, customer, plant, location, author, checked by, revision, the compact layout&apos;s fields, logo and custom title-block fields; OK runs project.setProperties (one undo step).</source>
+        <translation>Öffnet die Projekteigenschaften: Schriftfeld-Layout, Titel, Zeichnungsnummer, Firma, Kunde, Anlage, Ort, Autor, Geprüft, Revision, die Felder des kompakten Layouts, Logo und eigene Schriftfeld-Felder; OK führt project.setProperties aus (ein Rückgängig-Schritt).</translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
@@ -6337,6 +7307,30 @@
     <message>
         <source>DC 0 V (M)</source>
         <translation>DC 0 V (M)</translation>
+    </message>
+    <message>
+        <source>Logic:</source>
+        <translation>Logik:</translation>
+    </message>
+    <message>
+        <source>1</source>
+        <translation>1</translation>
+    </message>
+    <message>
+        <source>0</source>
+        <translation>0</translation>
+    </message>
+    <message>
+        <source>int/real</source>
+        <translation>int/real</translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <source>Z</source>
+        <translation>Z</translation>
     </message>
 </context>
 <context>

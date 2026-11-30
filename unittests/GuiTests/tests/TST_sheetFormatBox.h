@@ -24,7 +24,7 @@ public:
 	}
 
 private:
-	// D-046 default A3 landscape is shown; None hides the frame (its left line at x = 8), A3 landscape shows it
+	// D-046 default A3 landscape is shown; None hides the frame (its left line at x = 4; 8 before T-218), A3 landscape shows it
 	// again, one undo step each; undo restores None and the dropdown follows it.
 	TEST_FUNCTION(choiceSetsFormat)
 	{
@@ -53,7 +53,7 @@ private:
 		view.setTheme(Theme::Kind::Light);
 		const Theme& theme = Theme::get(Theme::Kind::Light);
 		view.fitRect(QRectF(0, 0, 20, 20));
-		const QPointF onFrame(8, 12.3);
+		const QPointF onFrame(4, 12.3);
 		TEST_ASSERT(pixelAt(view, onFrame) == theme.ink);
 
 		ProjectSession& session = window.session();

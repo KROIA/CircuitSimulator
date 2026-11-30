@@ -66,7 +66,7 @@ namespace CircuitSimulator
 				const Definition* namedPart = nullptr;
 				for (const auto& [instance, sheet] : instances)
 				{
-					const Definition* part = project.definition(instance->definition);
+					const Definition* part = project.definitionOf(*instance);
 					if (instance->device() != device.id() || !part || part->kind() != Definition::Kind::Part)
 						continue;
 					if (!named || (namedPart->tagLetter.isEmpty() && !part->tagLetter.isEmpty()))
@@ -84,7 +84,7 @@ namespace CircuitSimulator
 					// A terminal strip (T-164): one item per terminal, "-X1:1", "-X1:2", ...
 					for (const auto& [instance, sheet] : instances)
 					{
-						const Definition* part = project.definition(instance->definition);
+						const Definition* part = project.definitionOf(*instance);
 						if (instance->device() != device.id() || !part || part->kind() != Definition::Kind::Part)
 							continue;
 						const std::vector<PinDecl> pins = pinsOf(project, *part);
@@ -97,7 +97,7 @@ namespace CircuitSimulator
 			}
 			for (const auto& [instance, sheet] : instances)
 			{
-				const Definition* inner = project.definition(instance->definition);
+				const Definition* inner = project.definitionOf(*instance);
 				if (!isBlock(inner) || std::find(open.begin(), open.end(), inner->id()) != open.end())
 					continue;
 				const Device* device = block.device(instance->device());
@@ -113,7 +113,7 @@ namespace CircuitSimulator
 			blocks.push_back(&block);
 			for (const auto& [instance, sheet] : instancesById(block))
 			{
-				const Definition* inner = project.definition(instance->definition);
+				const Definition* inner = project.definitionOf(*instance);
 				if (isBlock(inner) && std::find(blocks.begin(), blocks.end(), inner) == blocks.end())
 					collectBlocks(project, *inner, blocks);
 			}
@@ -140,7 +140,7 @@ namespace CircuitSimulator
 				{
 					const Instance* instance = block.instance(ref.instance);
 					const Sheet* sheet = block.sheetOf(ref.instance);
-					const Definition* definition = instance ? project.definition(instance->definition) : nullptr;
+					const Definition* definition = instance ? project.definitionOf(*instance) : nullptr;
 					const std::optional<PinDecl> pin = definition ? pinOf(project, *definition, ref.pin) : std::nullopt;
 					if (!sheet || !pin)
 						continue;

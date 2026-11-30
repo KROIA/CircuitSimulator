@@ -48,5 +48,19 @@ list(APPEND ADDITIONAL_LIBRARIES )
 exampleMaster(${LIBRARY_NAME} ${LIB_PROFILE_DEFINE} ${QT_ENABLE} ${QT_DEPLOY} "${QT_MODULES}" "${ADDITONAL_SOURCES}" "${ADDITIONAL_LIBRARIES}" "${INSTALL_BIN_PATH}")
 
 ## USER_SECTION_START 5
+## Qt Qml in the build folder (T-202): the script runner (ScriptHost engine) needs Qt6Qml.dll. The build-tree windeployqt
+## runs only for CircuitSim, the first exe of the shared bin dir, and deploys only what CircuitSim itself loads, so the
+## CLI (and CoreTests/GuiTests, which run from the same folder) get the DLL here. The portable folder and the installer
+## get it from windeployqt over CircuitSimCli.exe (tools/make_portable.cmake).
+set(_cliTarget CircuitSimCli)	# the name exampleMaster gives the exe
+if(${LIB_PROFILE_DEFINE})
+    set(_cliTarget CircuitSimCli_profile)
+endif()
+if(TARGET ${QT_PACKAGE_NAME}::Qml AND TARGET ${_cliTarget})
+    add_custom_command(TARGET ${_cliTarget} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${QT_PACKAGE_NAME}::Qml>" "$<TARGET_FILE_DIR:${_cliTarget}>"
+        COMMENT "Copying Qt Qml next to ${_cliTarget}"
+        VERBATIM)
+endif()
 
 ## USER_SECTION_END

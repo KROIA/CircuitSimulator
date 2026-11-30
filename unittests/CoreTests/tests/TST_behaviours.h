@@ -486,7 +486,8 @@ private:
 		}
 	}
 
-	// Pushbutton S1 (13-14) drives device S1; aux NC contact S1 (21-22) follows; switch S2 is NC.
+	// Pushbutton S1 (1-2) drives device S1; aux NC contact S1 (3-4: a hand-operated device numbers in order, T-216) follows;
+	// switch S2 is NC.
 	TEST_FUNCTION(contacts)
 	{
 		TEST_START;
@@ -496,29 +497,29 @@ private:
 		const Project project = buildCircuit(loadOrEmpty(kLibraryPath), { { "pb_no", 20, 10, "S1" }, { "nc", 24, 10, "S1" }, { "sw_nc", 28, 10, "S2" } }, {});
 		Simulation simulation(compiled(project));
 		simulation.advance(0.002);
-		TEST_ASSERT(!flag(simulation, project, "S1.13.closed"));
-		TEST_ASSERT(flag(simulation, project, "S1.21.closed"));
+		TEST_ASSERT(!flag(simulation, project, "S1.1.closed"));
+		TEST_ASSERT(flag(simulation, project, "S1.3.closed"));
 		TEST_ASSERT(flag(simulation, project, "S2.closed"));
 
-		post(simulation, project, "S1.13.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		post(simulation, project, "S1.1.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 		simulation.advance(0.001);
-		TEST_ASSERT(flag(simulation, project, "S1.13.closed"));
+		TEST_ASSERT(flag(simulation, project, "S1.1.closed"));
 		TEST_ASSERT(flag(simulation, project, "S1.actuated"));
-		TEST_ASSERT(flag(simulation, project, "S1.21.closed"));		// follows one step later
+		TEST_ASSERT(flag(simulation, project, "S1.3.closed"));		// follows one step later
 		simulation.advance(0.001);
-		TEST_ASSERT(!flag(simulation, project, "S1.21.closed"));
-		post(simulation, project, "S1.13.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
+		TEST_ASSERT(!flag(simulation, project, "S1.3.closed"));
+		post(simulation, project, "S1.1.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, false);
 		simulation.advance(0.001);
-		TEST_ASSERT(!flag(simulation, project, "S1.13.closed"));	// opens in the same step (web-app parity)
+		TEST_ASSERT(!flag(simulation, project, "S1.1.closed"));	// opens in the same step (web-app parity)
 		TEST_ASSERT(!flag(simulation, project, "S1.actuated"));
 		simulation.advance(0.001);
-		TEST_ASSERT(flag(simulation, project, "S1.21.closed"));
+		TEST_ASSERT(flag(simulation, project, "S1.3.closed"));
 
 		// switchManual of the aux contact (a key on a relay contact) operates only that contact.
-		post(simulation, project, "S1.21.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		post(simulation, project, "S1.3.closed", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 		simulation.advance(0.002);
-		TEST_ASSERT(!flag(simulation, project, "S1.21.closed"));
-		TEST_ASSERT(!flag(simulation, project, "S1.13.closed"));
+		TEST_ASSERT(!flag(simulation, project, "S1.3.closed"));
+		TEST_ASSERT(!flag(simulation, project, "S1.1.closed"));
 		TEST_ASSERT(!flag(simulation, project, "S1.actuated"));
 
 		// A switch flips on every toggle, in the step it is applied.

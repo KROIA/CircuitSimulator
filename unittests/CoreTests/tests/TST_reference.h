@@ -369,7 +369,9 @@ private:
 		const std::vector<std::pair<std::size_t, const char*>> expected = {
 			{ 0, "A1-A2" }, { 1, "13-14" }, { 2, "21-22" }, { 3, "1-2-3-4-5-6" }, { 4, "33-34" },	// K1: coil, NO, NC, main, NO
 			{ 5, "A1-A2" }, { 6, "17-18" }, { 7, "25-26" },											// timer T1: NO, NC
-			{ 8, "13-14" }, { 9, "11-12" },															// pushbuttons NO, NC
+			// Deliberate exception to web-app parity (T-216, Review 3 item 6): the web app numbers the pushbuttons
+			// 13-14 / 11-12; a device operated only by hand now numbers its poles in order, so each shows 1-2.
+			{ 8, "1-2" }, { 9, "1-2" },																// pushbuttons NO, NC
 			{ 10, "-" },																			// unbound: none
 		};
 		for (const auto& [index, terminals] : expected)
@@ -939,6 +941,13 @@ private:
 			{ ":/examples/protection.csim", ":/examples/protection.stim.json", 28, { "F2.tripped", "F3.cause", "F4.cause", "M1.current" } },
 			{ ":/examples/measurement.csim", ":/examples/measurement.stim.json", 19, { "P1.value", "P2.value", "M1.pf" } },
 			{ ":/examples/timing.csim", ":/examples/timing.stim.json", 17, { "K1.output", "K2.output", "P3.on" } },
+			// The M6 done-when (T-208): start, self-hold, the 2 s timer, stop, start and stop together.
+			{ ":/examples/logic-contactor.csim", ":/examples/logic-contactor.stim.json", 14, { "Q1.output", "M1.on", "P1.on", "Q0.closed" } },
+			// The T-209 logic examples: the truth table, five pulses and a reset, star then delta, one light cycle.
+			{ ":/examples/logic-gates.csim", ":/examples/logic-gates.stim.json", 24, { "P1.on", "P5.on", "K6.OUT" } },
+			{ ":/examples/logic-counter.csim", ":/examples/logic-counter.stim.json", 10, { "K3.CV", "K3.Q", "P1.on" } },
+			{ ":/examples/logic-stardelta.csim", ":/examples/logic-stardelta.stim.json", 18, { "K1.output", "K2.output", "K3.output", "M1.mode", "K8.ET" } },
+			{ ":/examples/logic-traffic.csim", ":/examples/logic-traffic.stim.json", 21, { "P1.on", "P2.on", "P3.on", "G1.OUT" } },
 			{ kNestedPath, kNestedStimuliPath, 12, { "A1/H1.on", "A2/H1.on", "A1/A3/T1.progress", "A2/A3/T1.progress", "A2/H1.X1" } },
 		};
 		for (const Run& run : runs)

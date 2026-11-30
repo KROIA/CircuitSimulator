@@ -125,7 +125,7 @@ namespace CircuitSimulator
 
 		const Definition* block = context.project.definition(view.block());
 		const Instance* instance = block ? block->instance(view.elementAt(event->position())) : nullptr;
-		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+		const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
 
 		// The next press after a lock-press releases it; on a locked part that is all it does.
 		const QString prefix = instance ? partPrefix(*path, instance->id()) : QString();
@@ -493,7 +493,7 @@ namespace CircuitSimulator
 		{
 			QString terminal = instance ? block.terminal(project, PinRef{ probe.instance, probe.pin }) : QString();
 			if (terminal.isEmpty())
-				if (const Definition* part = instance ? project.definition(instance->definition) : nullptr)
+				if (const Definition* part = instance ? project.definitionOf(*instance) : nullptr)
 					for (const PinDecl& pin : pinsOf(project, *part))
 						if (pin.id() == probe.pin)
 							terminal = pin.name;
@@ -505,7 +505,7 @@ namespace CircuitSimulator
 			break;
 		case ProbeResult::Kind::Part:
 		{
-			const Definition* part = instance ? project.definition(instance->definition) : nullptr;
+			const Definition* part = instance ? project.definitionOf(*instance) : nullptr;
 			QString title = instance ? nameOf(block, *instance) : QString();
 			if (part)
 				title += QStringLiteral(" (") + localized(part->name, uiLanguage()) + QLatin1Char(')');
@@ -513,6 +513,9 @@ namespace CircuitSimulator
 			break;
 		}
 		}
+		// T-201: a logic pin or wire shows its net's type and value.
+		if (probe.logic)
+			lines.append(tr("Logic (%1): %2").arg(probe.logicType, logicValueText(*probe.logic)));
 		if (probe.potential)
 			lines.append(tr("Potential: %1").arg(quantityText(*probe.potential, QStringLiteral("V")))
 						 + (probe.label.isEmpty() ? QString() : QStringLiteral(" (") + probe.label + QLatin1Char(')')));
@@ -540,7 +543,7 @@ namespace CircuitSimulator
 		const std::optional<InstancePath> path = livePathOf(view);
 		const Definition* block = path ? context.project.definition(view.block()) : nullptr;
 		const Instance* instance = block ? block->instance(view.elementAt(viewport)) : nullptr;
-		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+		const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
 		if (!part)
 			return nullptr;
 		const QStringList* signalNames = behaviourSignals(part->behaviour);
@@ -588,7 +591,25 @@ namespace CircuitSimulator
 			}
 			operable.push_back(entry);
 		}
-		if (operable.empty() && signalList.isEmpty())
+		// T-201: the logic pins of the part, as Scope lanes ("K1.OUT": the pin's net).
+		QStringList logicNotations;
+		QStringList logicNames;
+		for (const PinDecl& pin : pinsOf(context.project, *part))
+		{
+			if (pin.domain != Keys::kLogic)
+				continue;
+			SignalRef ref;
+			ref.path = *path;
+			ref.kind = SignalRef::Kind::Potential;
+			ref.instance = instance->id();
+			ref.pin = pin.id();
+			const QString text = signalToText(context.project, context.simulationRoot, ref);
+			if (text.isEmpty())
+				continue;
+			logicNotations.append(text);
+			logicNames.append(pin.name);
+		}
+		if (operable.empty() && signalList.isEmpty() && logicNotations.isEmpty())
 			return nullptr;
 		m_session.setSelection({ instance->id() });	// the Properties panel shows its live values
 
@@ -613,15 +634,22 @@ namespace CircuitSimulator
 					session.run(QStringLiteral("sim.input"), { { "target", target }, { "value", false }, { "time", (frame ? frame->time : 0.0) + kMenuPress } });
 				});
 		}
-		if (signalList.isEmpty())
+		if (signalList.isEmpty() && logicNotations.isEmpty())
 			return menu;
 		if (!operable.empty())
 			menu->addSeparator();
 
-		// The notations, as the Scope panel shows them.
+		// The notations, as the Scope panel shows them: the signals, then the logic pins (T-201).
 		QStringList notations;
+		QStringList entryNames;
 		for (const QString& signal : signalList)
+		{
 			notations.append(notationOf(signal));
+			entryNames.append(signal);
+		}
+		notations.append(logicNotations);
+		for (const QString& name : logicNames)
+			entryNames.append(QStringLiteral("pin.") + name);
 		QMenu* scope = menu->addMenu(tr("Add to Scope"));
 		scope->setObjectName(QStringLiteral("operate.menu.scope"));
 		scope->menuAction()->setObjectName(QStringLiteral("operate.menu.scope"));
@@ -639,7 +667,7 @@ namespace CircuitSimulator
 		for (qsizetype k = 0; k < notations.size(); ++k)
 		{
 			QAction* entry = scope->addAction(notations[k]);
-			entry->setObjectName(QStringLiteral("operate.menu.scope.") + signalList.at(k));
+			entry->setObjectName(QStringLiteral("operate.menu.scope.") + entryNames.at(k));
 			const QString notation = notations[k];
 			QObject::connect(entry, &QAction::triggered, menu, [add, notation]() { add({ notation }); });
 		}

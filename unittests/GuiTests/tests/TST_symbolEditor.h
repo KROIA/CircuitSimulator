@@ -1,7 +1,8 @@
 // @file TST_symbolEditor.h
 // @brief The symbol editor (T-118): a circle, a text and a pin pair drawn on the canvas of a new part, one undo step
 // each; the Library offers Edit Copy for a library part and opens the copy; the Symbol ribbon tab shows only while the
-// editor has the focus; the select tool's band is a window dragged to the right, a crossing dragged to the left (T-170).
+// editor has the focus; the select tool's band is a window dragged to the right, a crossing dragged to the left (T-170);
+// a driver part's contact mirror placeholder is dragged, deleted (off by default, greyed) and shown again (T-220).
 // MainWindow with a new project, unthreaded; synthetic input in a ForeignInputGuard, no sleeps.
 #pragma once
 
@@ -11,6 +12,9 @@
 #include "ForeignInputGuard.h"
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
+#include <QLineF>
+#include <QPushButton>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
@@ -23,6 +27,7 @@ namespace SymbolEditorTestHelpers
 	using namespace CircuitSimulator;
 
 	const QString kLamp = QStringLiteral("76be6b17-8096-53d4-bd53-6a2a5777b27a");
+	const QString kCoil = QStringLiteral("1410d0ad-08bc-54da-8118-09f866f5b249");
 
 	inline void mouse(QWidget& view, QEvent::Type type, const QPointF& position, Qt::MouseButton button, Qt::MouseButtons buttons)
 	{
@@ -98,6 +103,7 @@ public:
 		ADD_TEST(TST_symbolEditor::libraryEditCopy);
 		ADD_TEST(TST_symbolEditor::ribbonTabFollowsFocus);
 		ADD_TEST(TST_symbolEditor::bandWindowAndCrossing);
+		ADD_TEST(TST_symbolEditor::mirrorPlaceholder);
 	}
 
 private:
@@ -341,6 +347,115 @@ private:
 		clickGrid(canvas, QPointF(20, 20));
 		dragGrid(canvas, QPointF(14.4, 14.4), QPointF(13.6, 13.6));
 		TEST_ASSERT(!selected());
+	}
+
+	// T-220: a copy of the coil (a driver) shows the contact mirror placeholder below its drawing; a click selects it, a
+	// drag moves it (mirror.at, one step), Delete turns its default off (greyed, one step) and "Show contact mirror by
+	// default" turns it on again; Default Position drops `at`. Undo walks back. A contact part has no placeholder.
+	TEST_FUNCTION(mirrorPlaceholder)
+	{
+		TEST_START;
+		using namespace SymbolEditorTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(newProject(window));
+
+		// A contact drives nothing: no placeholder.
+		const QUuid contact = newContact(window, QStringLiteral("Test contact"));
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.symbolEditor"), { { "definition", contact.toString(QUuid::WithoutBraces) } }).ok);
+		SymbolEditor* contactEditor = window.symbolEditors().editor(contact);
+		TEST_ASSERT(contactEditor && !contactEditor->draft().mirror);
+		TEST_ASSERT(contactEditor && contactEditor->scene().graphicsOf({ SymbolItem::Kind::Mirror, 0 }).empty());
+
+		const CommandResult made = window.actionHub().run(QStringLiteral("part.new"), { { "name", QStringLiteral("Test coil") }, { "from", kCoil } });
+		TEST_ASSERT(made.ok);
+		const QUuid part = QUuid::fromString(made.data.toString());
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.symbolEditor"), { { "definition", part.toString(QUuid::WithoutBraces) } }).ok);
+		SymbolEditor* editor = window.symbolEditors().editor(part);
+		TEST_ASSERT(editor && editor->editable());
+		if (!editor)
+			return;
+		const SymbolItem placeholder{ SymbolItem::Kind::Mirror, 0 };
+		const SymbolDraft before = editor->draft();
+		// The library coil places its mirror below left of its terminals (T-224): `at` set, shown.
+		TEST_ASSERT(before.mirror && before.symbol.mirror && before.symbol.mirror->at && before.symbol.mirror->shown);
+		TEST_COMPARE(editor->scene().graphicsOf(placeholder).size(), std::size_t(2));	// the dashed box and "13-14"
+		const QPointF anchor = contactMirrorAnchor(before.symbol);
+		const QRectF box = editor->scene().boundsOf({ placeholder });
+		TEST_ASSERT(!box.isNull() && std::abs(box.center().x() - anchor.x()) < 1e-6 && box.top() <= anchor.y() + 1e-6);
+		const auto stroke = [&]() {
+			const std::vector<Id> graphics = editor->scene().graphicsOf(placeholder);
+			const Definition* block = editor->scene().project().definition(editor->scene().block());
+			const Sheet* sheet = block ? block->sheet(editor->scene().sheet()) : nullptr;
+			if (sheet && !graphics.empty())
+				for (const Graphic& graphic : sheet->graphics())
+					if (graphic.id() == graphics.front())
+						return graphic.shape.stroke;
+			return QString();
+		};
+		TEST_COMPARE(stroke(), QString("label"));
+		const int steps = window.session().undoStack().count();
+		SheetView& canvas = editor->canvas();
+
+		// A click selects it; a drag one grid down moves it: mirror.at, one step.
+		clickGrid(canvas, box.center());
+		TEST_ASSERT(editor->selection() == std::vector<SymbolItem>{ placeholder });
+		dragGrid(canvas, box.center(), box.center() + QPointF(0, 1));
+		TEST_COMPARE(window.session().undoStack().count(), steps + 1);
+		TEST_ASSERT(editor->draft().symbol.mirror && editor->draft().symbol.mirror->at && editor->draft().symbol.mirror->shown);
+		if (editor->draft().symbol.mirror && editor->draft().symbol.mirror->at)
+			TEST_ASSERT(QLineF(*editor->draft().symbol.mirror->at, anchor + QPointF(0, 1)).length() < 1e-6);
+		const Definition* stored = window.session().context().project.definition(part);
+		TEST_ASSERT(stored && stored->symbols.at(QStringLiteral("IEC")).mirror == editor->draft().symbol.mirror);
+
+		// Delete with the placeholder selected: off by default, greyed; the placeholder stays.
+		editor->setSelection({ placeholder });
+		TEST_ASSERT(UnitTest::Gui::keyClick(&canvas, Qt::Key_Delete));
+		TEST_COMPARE(window.session().undoStack().count(), steps + 2);
+		TEST_ASSERT(editor->draft().symbol.mirror && !editor->draft().symbol.mirror->shown && editor->draft().symbol.mirror->at);
+		TEST_COMPARE(stroke(), QString("dead"));
+
+		// The Symbol page's checkbox shows it, its state follows the symbol.
+		const QString name = editor->objectName();
+		QCheckBox* shown = nullptr;
+		TEST_ASSERT(UnitTest::Gui::waitFor([&]() {
+			QApplication::processEvents();
+			shown = UnitTest::Gui::find<QCheckBox>(name + QStringLiteral(".mirror.shown"));
+			return shown && shown->isVisible();
+		}));
+		if (!shown)
+			return;
+		TEST_ASSERT(!shown->isChecked() && shown->isEnabled());
+		TEST_ASSERT(UnitTest::Gui::setChecked(shown, true));
+		QApplication::processEvents();
+		TEST_COMPARE(window.session().undoStack().count(), steps + 3);
+		TEST_ASSERT(editor->draft().symbol.mirror && editor->draft().symbol.mirror->shown);
+		TEST_COMPARE(stroke(), QString("label"));
+		TEST_ASSERT(UnitTest::Gui::setChecked(shown, false));
+		QApplication::processEvents();
+		TEST_COMPARE(window.session().undoStack().count(), steps + 4);
+		TEST_COMPARE(stroke(), QString("dead"));
+
+		// Default Position drops `at`.
+		QPushButton* reset = UnitTest::Gui::find<QPushButton>(name + QStringLiteral(".mirror.reset"));
+		TEST_ASSERT(reset && reset->isEnabled());
+		if (!reset)
+			return;
+		reset->click();
+		QApplication::processEvents();
+		TEST_COMPARE(window.session().undoStack().count(), steps + 5);
+		TEST_ASSERT(editor->draft().symbol.mirror && !editor->draft().symbol.mirror->at && !editor->draft().symbol.mirror->shown);
+
+		// Undo walks back to the coil's own key.
+		for (int k = 0; k < 5; ++k)
+			TEST_ASSERT(window.session().run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(editor->draft().symbol == before.symbol);
+		TEST_ASSERT(editor->draft().symbol.mirror == before.symbol.mirror);
+		TEST_COMPARE(stroke(), QString("label"));
+		QApplication::processEvents();
+		TEST_ASSERT(shown->isChecked());
 	}
 };
 

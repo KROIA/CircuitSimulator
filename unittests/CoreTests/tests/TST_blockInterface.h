@@ -516,7 +516,7 @@ private:
 
 		const std::filesystem::path src = std::filesystem::path(CS_CORE_DIR) / "src";
 		const std::map<std::string, int> allowed = {
-			{ "model/Definition.cpp", 2 },	// pinsOf() itself: the pins of a part, and a port part's own pin
+			{ "model/Definition.cpp", 3 },	// pinsOf() itself: the pins of a part, and a port part's own pin; a switch's contact list (T-221)
 			{ "file/ProjectFile.cpp", 1 },	// the writer of a part's declared pins
 			{ "model/Bus.cpp", 1 },			// regenerating a fan-out part from its previous declared pins (T-079)
 		};

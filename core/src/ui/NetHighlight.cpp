@@ -54,7 +54,7 @@ namespace CircuitSimulator
 		const Definition* definition = blockDefinition();
 		const Sheet* on = definition ? definition->sheetOf(pin.instance) : nullptr;
 		const Instance* instance = definition ? definition->instance(pin.instance) : nullptr;
-		const Definition* part = instance ? m_project->definition(instance->definition) : nullptr;
+		const Definition* part = instance ? m_project->definitionOf(*instance) : nullptr;
 		if (!on || on->id() != sheet() || !part || !pinOf(*m_project, *part, pin.pin))
 			return false;
 		SheetNet net = sheetNet(*m_project, *definition, pin);
@@ -139,7 +139,7 @@ namespace CircuitSimulator
 		for (const PinRef& ref : net->pins)
 		{
 			const Instance* instance = definition->instance(ref.instance);
-			const Definition* part = instance ? m_project->definition(instance->definition) : nullptr;
+			const Definition* part = instance ? m_project->definitionOf(*instance) : nullptr;
 			const std::optional<PinDecl> pin = part ? pinOf(*m_project, *part, ref.pin) : std::nullopt;
 			if (pin)
 				painter.drawEllipse(QPointF(instance->pinPosition(*pin)), radius, radius);

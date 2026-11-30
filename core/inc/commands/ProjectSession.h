@@ -26,6 +26,10 @@ namespace CircuitSimulator
 	// framePublished with the latest frame. A new runner gets one such call at once, so a view sees the start frame
 	// (and a threaded run's first frames, published before the listener was set) without waiting for a step. A call
 	// still queued when sim.stop (or file.open) drops the runner is discarded.
+	// Replay (T-204): after every command and before every framePublished the session checks the expectations of the
+	// context's replay that are due (checkReplay), so receivers find their results in context().replay. sim.replay
+	// without `threaded` gets the session's threaded option like sim.start; a command that replaces the runner while
+	// simulating (sim.replay {restart}) emits modeChanged(false) and modeChanged(true), as a stop and a start would.
 	class CIRCUIT_SIMULATOR_API ProjectSession : public QObject
 	{
 		Q_OBJECT

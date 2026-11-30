@@ -44,12 +44,16 @@ namespace CircuitSimulator
 		// net (ideal wires, D-053) and gives every point its net's potential.
 		// On a bus net (T-080) every point has one node per member of the bus type, `member` 0, 1, ... in member
 		// order; member 0 keeps the point's place in the numbering, the others follow the block's point nodes.
+		// Domain (T-196): the domain of the pins of the point's net (wires, labels, ports and fan-outs joined; a bus
+		// member node has its member's domain); electrical when the net has no pins. Only electrical nodes are unknowns of
+		// the electrical engine.
 		struct Node
 		{
 			InstancePath block;			// the block instance whose sheet holds the point
 			Id sheet = 0;
 			QPoint point;
 			int member = 0;				// member index on a bus net; 0 on a single-conductor net
+			QString domain = QStringLiteral("electrical");	// Keys::kElectrical, kLogic, ...
 		};
 
 		// A sheet point that shares another point's node: a port's point inside a block instance, merged with the
@@ -85,11 +89,33 @@ namespace CircuitSimulator
 			QString tag;
 		};
 
+		// A logic pin of a component (T-196): the component and the index into its pins.
+		struct LogicPin
+		{
+			int component = -1;
+			int pin = 0;
+		};
+
+		// One logic net (T-196, D-065 Q2/Q3): the logic nodes joined by wire segments (labels, ports and fan-outs are
+		// joined by the node merge already). Its type is the signal type of its pins (compile.logicTypeMismatch when they
+		// differ; then the first pin's); a net without component pins takes its port's type, else bit. The outputs are the
+		// logic pins whose names the component's behaviour declares as outputs (behaviourLogicOutputs()), the inputs all
+		// other logic pins; both in component order, then pin order.
+		struct LogicNet
+		{
+			std::vector<int> nodes;		// ascending
+			QString type;				// Keys::kBit, kInt or kReal
+			std::vector<LogicPin> outputs;
+			std::vector<LogicPin> inputs;
+		};
+
 		std::vector<Component> components;
 		std::vector<Node> nodes;
 		std::vector<NodeAlias> aliases;	// in walk order
 		std::vector<WireSegment> segments;
 		std::vector<RuntimeDevice> devices;
+		std::vector<LogicNet> logicNets;	// numbered in the order of their lowest node
+		std::vector<int> logicNetOfNode;	// per node: index into logicNets; -1 for a node of another domain
 		// Behaviour signals and action values of every component, then the command of every device.
 		// Potentials and currents are not listed: they are read by node and element.
 		std::vector<SignalRef> signalTable;
@@ -108,6 +134,7 @@ namespace CircuitSimulator
 		int nodeAt(const InstancePath& block, Id sheet, const QPoint& point, int member = 0) const;
 		int device(const InstancePath& block, Id device) const;
 		int signal(const SignalRef& ref) const;
+		int logicNet(int node) const;	// the logic net of a node; -1 for another domain or no such node
 
 		std::map<InstancePath, int> componentIndex;
 		std::map<std::tuple<InstancePath, Id, int, int>, int> segmentIndex;	// (block, wire, segment, member)
@@ -134,6 +161,9 @@ namespace CircuitSimulator
 	// of the member with that name at its bus pin. A Port with a bus merges every member, inner with outer. A
 	// single-conductor net must join pins of one domain (a Port's domain: its domain parameter; a member pin's: the
 	// member's); the bus net's member nodes have the members' domains, so a fan-out joins like domains only.
+	// Logic (T-196, D-065 Q2/Q3). All pins on a logic net carry the same signal type (signalTypeOf(); a Port's: its
+	// signalType parameter, bit by default; a logic bus member: bit). Nodes get their net's domain (RuntimeModel::Node);
+	// the logic nets are listed with their type, output and input pins (RuntimeModel::logicNets).
 	// Labels (T-103, D-045 Q9). A label of a known kind is a point node like a pin (a label inside a wire segment
 	// splits it). Labels with the same trimmed, case-sensitive name join their nets across the sheets of the block
 	// (net labels, page references and potentials share one name space, as in Definition::nets()); the joined net is
@@ -155,6 +185,11 @@ namespace CircuitSimulator
 	//                                                         (pin = "A1/A2:PE", "PE" on the root; bus side first)
 	//     compile.mixedDomains          pin, domain, pin, domain  a net joining two domains; once per net, at both
 	//                                                         instances (a stale fan-out pin: at the fan-out twice)
+	//     compile.logicTypeMismatch     pin, type, pin, type  a logic net joining pins of two signal types (T-196); once
+	//                                                         per net, at both instances (with their instance paths);
+	//                                                         also potential, type, potential, type for a potential
+	//                                                         name joining logic nets of two types in different
+	//                                                         definitions (T-198), once per name, at both labels
 	//     compile.unknownBusType        pin, bus type text    a bus pin whose bus type the project does not have
 	//     compile.mixedFrequencies      Hz, Hz                AC sources of two frequencies in the model (T-175): the
 	//                                                         first AC source's and another one's, at both sources
@@ -168,9 +203,19 @@ namespace CircuitSimulator
 	//     erc.danglingWireEnd           x, y, net             warning, at the wire; net: "X1:N", a pin on the wire's net
 	//                                                         (a source's first), empty when no pin is on it
 	//     erc.requiredActionWithoutSource  action key         error, at the instance
+	//     erc.deviceSourceNotLinked     action key            warning, at the instance: an editable action with a Device
+	//                                                         source on an instance linked to no device (T-215); not
+	//                                                         when the action already has erc.requiredActionWithoutSource
 	//     erc.deviceWithoutDriver       tag                   warning, at the device
 	//     erc.duplicateTag              tag                   error, at every device with the tag (case-insensitive, D-037)
 	//     erc.multipleDrivers           tag                   error, at the device and at every instance driving it
+	//   Logic ERC (T-196), on the compiled logic nets, so once per net of the instance tree (a block placed twice: twice).
+	//   A pin is "A1/K3:OUT" (the component's instance path in tag notation, "#7" when untagged, and the pin name):
+	//     erc.logicMultipleDrivers      pin, pin              error, a logic net with two or more outputs: the first two
+	//                                                         named, at every output's component (with its instance path)
+	//     erc.logicUndriven             pin                   warning, a logic net with inputs but no output: at the
+	//                                                         first input's component. Not for a single input without
+	//                                                         a wire (erc.unconnectedPin reports that one)
 	//   Full ERC (T-108), each also once per block definition:
 	//     erc.terminalCollision         tag, terminal         error, at the device and every instance showing it: two
 	//                                                         pins of one device with the same manual designation
@@ -190,6 +235,15 @@ namespace CircuitSimulator
 	//                                                         reference of the same name in the block (D-045 Q9)
 	//     erc.namedNetsJoined           name, name            warning, once per net carrying labels of two or more
 	//                                                         names, at the first label of each name (first two named)
+	//     erc.signalSourceWithSupply    potential             warning, at a signal source (Source kind point, T-219) and
+	//                                                         the first part feeding its net: a supply Source, a
+	//                                                         transformer secondary or a power supply output; once per
+	//                                                         signal source. Nets of the block (wires and labels).
+	//                                                         Two sources on one net fight: a mains 3/N/PE 400 V gives
+	//                                                         230.9 V per phase, a signal source 230 V, so current
+	//                                                         circulates between them
+	//     erc.signalSourcesConflict     potential, potential  warning, once per net with signal sources of two or more
+	//                                                         potentials (N and PE count as different), at each of them
 	//     erc.outsideFrame              sheet, x, y           warning, at an instance (origin or pin), wire, label or
 	//                                                         graphic with a point outside the frame of a sheet with
 	//                                                         paper (zoneOf().inside false); once per element, at its
@@ -235,4 +289,7 @@ namespace CircuitSimulator
 	// The signal names a behaviour declares (02 section 1); nullptr for an unknown behaviour. Defined with the
 	// behaviours (Behaviours.cpp).
 	CIRCUIT_SIMULATOR_API const QStringList* behaviourSignals(const QString& behaviour);
+	// The names of the logic pins a behaviour drives (T-196, its outputs); every other logic pin of the part is an input.
+	// Empty for a behaviour without logic outputs or an unknown one. Defined with the behaviours (Behaviours.cpp).
+	CIRCUIT_SIMULATOR_API QStringList behaviourLogicOutputs(const QString& behaviour);
 }

@@ -2,7 +2,14 @@
 // @brief runCli: the CircuitSimCli run through registry commands (file.open, sim.start, sim.input, sim.advance, queries).
 #include "commands/CliRun.h"
 #include "commands/CommandRegistry.h"
+#include "commands/Grading.h"
+#include "commands/ScenarioRunner.h"
+#include "commands/StimulusFile.h"
+#include "TestCommands.h"
+#include "file/ProjectFile.h"
+#include "file/ReportWriter.h"
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,60 +20,197 @@ namespace CircuitSimulator
 {
 	namespace
 	{
-		struct Expectation
-		{
-			double time = 0.0;
-			QString signal;
-			SignalValue value;
-			double tolerance = 0.0;
-		};
-
-		// Reads the stimulus file: the stimuli as sim.input arguments, the expectations sorted by time.
-		// On failure returns the problem: the JSON pointer of the bad entry, or the read / parse message.
-		QString readStimulusFile(const QString& path, std::vector<QVariantMap>& stimuli, std::vector<Expectation>& expectations)
-		{
-			QFile file(path);
-			if (!file.open(QIODevice::ReadOnly))
-				return file.errorString();
-			QJsonParseError parseError;
-			const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-			if (!document.isObject())
-				return parseError.error != QJsonParseError::NoError ? parseError.errorString() : QStringLiteral("/");
-			const QJsonObject root = document.object();
-			const QJsonArray stimulusList = root.value(QStringLiteral("stimuli")).toArray();
-			for (int i = 0; i < stimulusList.size(); ++i)
-			{
-				if (!stimulusList[i].isObject())
-					return QStringLiteral("/stimuli/%1").arg(i);
-				stimuli.push_back(stimulusList[i].toObject().toVariantMap());	// sim.input checks the fields
-			}
-			const QJsonArray expectationList = root.value(QStringLiteral("expectations")).toArray();
-			for (int i = 0; i < expectationList.size(); ++i)
-			{
-				const QJsonObject entry = expectationList[i].toObject();
-				Expectation expectation;
-				const std::optional<SignalValue> value = toSignalValue(entry.value(QStringLiteral("value")).toVariant());
-				if (!entry.value(QStringLiteral("time")).isDouble() || !entry.value(QStringLiteral("signal")).isString() || !value)
-					return QStringLiteral("/expectations/%1").arg(i);
-				expectation.time = entry.value(QStringLiteral("time")).toDouble();
-				expectation.signal = entry.value(QStringLiteral("signal")).toString();
-				expectation.value = *value;
-				expectation.tolerance = entry.value(QStringLiteral("tolerance")).toDouble(0.0);
-				expectations.push_back(expectation);
-			}
-			std::stable_sort(expectations.begin(), expectations.end(), [](const Expectation& a, const Expectation& b) { return a.time < b.time; });
-			return {};
-		}
-
 		QString seconds(double time)
 		{
 			return QString::number(time, 'f', 3);
+		}
+
+		// The script run of the CLI (T-202): the script against a private copy of the project, on a worker thread.
+		int runScript(const CliOptions& options, QTextStream& out)
+		{
+			const auto finish = [&out](bool passed) {
+				out << (passed ? "result pass\n" : "result fail\n");
+				out.flush();
+				return passed ? 0 : 1;
+			};
+			QFile file(options.script);
+			if (!file.open(QIODevice::ReadOnly))
+			{
+				Diagnostic bad;
+				bad.source = Diagnostic::Source::Command;
+				bad.code = QStringLiteral("cli.badScriptFile");
+				bad.arguments = QStringList{ options.script, file.errorString() };
+				out << diagnosticLine(bad) << '\n';
+				return finish(false);
+			}
+			ScenarioInput input;
+			input.limits.timeoutMs = options.timeoutMs;
+			// One byte past the limit is enough for the runner to refuse a script that is too large.
+			input.code = QString::fromUtf8(file.read(qint64(input.limits.maxScriptBytes) + 1));
+			input.name = QFileInfo(options.script).fileName();
+			input.path = options.project;
+			if (options.project.isEmpty())
+			{
+				// No project: a new untitled one, as the window starts with (I-060), so edit.place has a sheet.
+				CommandRegistry registry;
+				addStandardCommands(registry);
+				CommandContext fresh;
+				registry.run(QStringLiteral("file.new"), fresh);
+				input.project = fresh.project;
+			}
+			input.libraries = loadStandardLibraries();	// edit.place takes a part the project lacks from them (I-060)
+			input.allowFiles = options.allowFiles;
+			const ScenarioResult result = ScenarioRunner::run(input);
+			for (const QString& line : result.log)
+				out << line << '\n';
+			if (result.ok && !result.value.isNull() && !result.value.isUndefined())
+				out << "value " << QJsonDocument(QJsonArray{ result.value }).toJson(QJsonDocument::Compact).mid(1).chopped(1) << '\n';
+			if (!result.ok)
+				out << result.errorLine() << '\n';
+			return finish(result.ok);
+		}
+
+		// The test run of the CLI (T-203): a .test.js file, an embedded test by name, or all embedded tests, each private.
+		int runTests(const CliOptions& options, QTextStream& out)
+		{
+			const auto finish = [&out](bool passed) {
+				out << (passed ? "result pass\n" : "result fail\n");
+				out.flush();
+				return passed ? 0 : 1;
+			};
+			const auto refuse = [&out, &finish](const QString& code, const QStringList& arguments, Diagnostic::Source source) {
+				Diagnostic bad;
+				bad.source = source;
+				bad.code = code;
+				bad.arguments = arguments;
+				out << diagnosticLine(bad) << '\n';
+				return finish(false);
+			};
+			CommandRegistry registry;
+			addStandardCommands(registry);
+			CommandContext context;
+			context.libraries = loadStandardLibraries();	// testInput hands them to each run (edit.place, I-060)
+			if (!options.project.isEmpty())
+			{
+				const CommandResult opened = registry.run(QStringLiteral("file.open"), context, { { QStringLiteral("path"), options.project } });
+				if (!opened.ok)
+				{
+					for (const Diagnostic& diagnostic : opened.diagnostics)
+						out << diagnosticLine(diagnostic) << '\n';
+					return finish(false);
+				}
+			}
+
+			// What runs: name and code of each test.
+			std::vector<std::pair<QString, QString>> tests;
+			const bool all = options.test == QLatin1String("all");
+			if (all)
+			{
+				for (const ProjectTest& test : context.project.tests)
+					tests.emplace_back(test.name, test.code);
+				std::sort(tests.begin(), tests.end());
+			}
+			else if (QFileInfo(options.test).isFile())
+			{
+				QFile file(options.test);
+				if (!file.open(QIODevice::ReadOnly))
+					return refuse(QStringLiteral("file.readFailed"), { options.test, file.errorString() }, Diagnostic::Source::File);
+				// One byte past the limit is enough for the runner to refuse a script that is too large.
+				tests.emplace_back(QFileInfo(options.test).fileName(), QString::fromUtf8(file.read(qint64(ScenarioLimits::defaultMaxScriptBytes) + 1)));
+			}
+			else if (const ProjectTest* embedded = context.project.test(options.test))
+				tests.emplace_back(embedded->name, embedded->code);
+			else
+				return refuse(QStringLiteral("test.unknownTest"), { options.test }, Diagnostic::Source::Test);
+
+			bool passed = true;
+			for (const auto& [name, code] : tests)
+			{
+				ScenarioInput input = testInput(context, name, code);
+				input.limits.timeoutMs = options.timeoutMs;
+				const ScenarioResult result = ScenarioRunner::run(input);
+				if (all)
+					out << "test " << name << '\n';
+				for (const QString& line : result.testLines())
+					out << line << '\n';
+				passed = passed && result.passed();
+			}
+			return finish(passed);
+		}
+
+		// The grading run of the CLI (T-205, Q13): the test against every submission, then the report files.
+		int runGrade(const CliOptions& options, QTextStream& out)
+		{
+			const auto refuse = [&out](const Diagnostic& diagnostic) {
+				out << diagnosticLine(diagnostic) << '\n';
+				out.flush();
+				return 1;
+			};
+			const auto refusal = [&refuse](Diagnostic::Source source, const QString& code, const QStringList& arguments) {
+				Diagnostic bad;
+				bad.source = source;
+				bad.code = code;
+				bad.arguments = arguments;
+				return refuse(bad);
+			};
+			GradingOptions grading;
+			grading.timeoutMs = options.timeoutMs;
+			grading.isolate = options.isolate && options.gradeChild.isEmpty();
+			GradingReport report;
+			Diagnostic error;
+
+			// The child of an isolated run: one submission, its result as one JSON line.
+			if (!options.gradeChild.isEmpty())
+			{
+				GradedSubmission graded;
+				if (gradeSubmissions(options.grade, { options.gradeChild }, grading, report, error) && !report.submissions.empty())
+					graded = report.submissions.front();
+				else
+				{
+					graded.file = QFileInfo(options.gradeChild).fileName();
+					graded.error = QStringLiteral("open: ") + diagnosticLine(error);
+				}
+				out << QJsonDocument(graded.toJson()).toJson(QJsonDocument::Compact) << '\n';
+				out.flush();
+				return 0;
+			}
+
+			const QString reportSuffix = QFileInfo(options.report).suffix().toLower();
+			if (reportSuffix != QLatin1String("xlsx") && reportSuffix != QLatin1String("csv"))
+				return refusal(Diagnostic::Source::Command, QStringLiteral("grade.badReport"), { options.report });
+			if (!options.reportChecks.isEmpty() && QFileInfo(options.reportChecks).suffix().toLower() != QLatin1String("csv"))
+				return refusal(Diagnostic::Source::Command, QStringLiteral("grade.badReport"), { options.reportChecks });
+			const QStringList submissions = findSubmissions(options.submissions);
+			if (submissions.isEmpty())
+				return refusal(Diagnostic::Source::Command, QStringLiteral("grade.noSubmissions"), { options.submissions });
+			if (!gradeSubmissions(options.grade, submissions, grading, report, error))
+				return refuse(error);
+
+			const auto pointsText = [](double points) { return QString::number(points, 'g', 6); };
+			const double max = report.maxPoints();
+			for (const GradedSubmission& graded : report.submissions)
+				out << "grade " << graded.file << ' ' << pointsText(graded.points()) << '/' << pointsText(max) << ' ' << graded.status() << '\n';
+			const bool written = reportSuffix == QLatin1String("xlsx") ? writeReportXlsx(options.report, { report.summaryTable(), report.checksTable() }, error)
+																		: writeReportCsv(options.report, report.summaryTable(), error);
+			if (!written)
+				return refuse(error);
+			if (!options.reportChecks.isEmpty() && !writeReportCsv(options.reportChecks, report.checksTable(), error))
+				return refuse(error);
+			out << "graded " << report.submissions.size() << " submissions " << options.report << '\n';
+			out.flush();
+			return 0;
 		}
 	}
 
 	int runCli(const CliOptions& options, QTextStream& out)
 	{
 		CS_COMMAND_PROFILING_FUNCTION(CS_COLOR_STAGE_1);
+		if (!options.grade.isEmpty())
+			return runGrade(options, out);
+		if (!options.script.isEmpty())
+			return runScript(options, out);
+		if (!options.test.isEmpty())
+			return runTests(options, out);
 		CommandRegistry registry;
 		addStandardCommands(registry);
 		CommandContext context;
@@ -123,11 +267,10 @@ namespace CircuitSimulator
 			return finish(passed);
 		}
 
-		std::vector<QVariantMap> stimuli;
-		std::vector<Expectation> expectations;
+		StimulusFile stimulusFile;
 		if (!options.stimuli.isEmpty())
 		{
-			const QString problem = readStimulusFile(options.stimuli, stimuli, expectations);
+			const QString problem = readStimulusFile(options.stimuli, stimulusFile);
 			if (!problem.isEmpty())
 			{
 				Diagnostic bad;
@@ -147,7 +290,7 @@ namespace CircuitSimulator
 				if (!run(QStringLiteral("trace.add"), { { QStringLiteral("signal"), notation } }).ok)
 					return finish(false);
 		double end = options.time;
-		for (const QVariantMap& stimulus : stimuli)
+		for (const QVariantMap& stimulus : stimulusFile.stimuli)
 		{
 			// Kind `parameter` (T-180) is sim.setParameter {target, key, value, time}; the other kinds are sim.input.
 			QVariantMap arguments = stimulus;
@@ -160,7 +303,7 @@ namespace CircuitSimulator
 		}
 
 		bool passed = true;
-		for (const Expectation& expectation : expectations)
+		for (const StimulusExpectation& expectation : stimulusFile.expectations)
 		{
 			if (!run(QStringLiteral("sim.advance"), { { QStringLiteral("to"), expectation.time } }).ok)
 				return finish(false);

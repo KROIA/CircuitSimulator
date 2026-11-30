@@ -13,15 +13,28 @@
 ;
 ; Data folder: a wizard page after the program folder. Default: the value the app reads,
 ; HKCU\Software\CircuitSimulator\DataFolder, when it exists, else Documents\CircuitSimulator. The installer writes the
-; choice there (for the user who runs the installer) and copies the example projects to <data folder>\Examples. The
-; value, the data folder and the examples are kept on uninstall: they belong to the user.
+; choice there (for the user who runs the installer). The value and the data folder are kept on uninstall: they belong
+; to the user. An upgrade skips the page and keeps the value.
 ;
-; Other users of an all-users install (T-168, D-059): the install also puts the example projects as read-only
-; templates in {commonappdata}\CircuitSimulator\Examples (%ProgramData%). At every start the app syncs a user's
-; <data folder>\Examples with the templates: new and updated ones, the user's changes kept (AppFolders::provideExamples,
-; I-053). The templates
-; belong to the program and are removed on uninstall. A per-user install has no templates (the app falls back to its
-; built-in examples).
+; Examples (T-168, D-059, I-053, T-222): the installer does not write into the data folder. At every start the app
+; syncs <data folder>\Examples (AppFolders::provideExamples): new examples are copied, an example the user did not
+; change (its hash is the one last copied or one a release shipped, knownExampleHashes) is updated, one the user
+; changed or deleted is kept as it is. Its source: an all-users install puts the example projects as read-only
+; templates in {commonappdata}\CircuitSimulator\Examples (%ProgramData%; removed on uninstall); a per-user install has
+; none, and the app takes its built-in examples (the same files). Up to v0.5.1 the installer copied the examples into
+; the data folder itself (ignoreversion), which overwrote the user's changes; since T-222 only the app copies them.
+;
+; Upgrade in place (T-222): the AppId below never changes, so a newer Setup finds the previous install: it reuses its
+; program folder, install mode (per user / all users), Start menu group and tasks (the desktop icon, the association),
+; and rewrites its one uninstall entry. [InstallDelete] removes what older versions shipped and this one does not.
+; While CircuitSim.exe runs it holds the mutex CircuitSimulatorAppMutex (AppMutex below; never rename it): Setup asks
+; to close it. CircuitSimCli.exe holds no mutex (scripts may run it for long, and a stray CLI run would block every
+; upgrade); a running CLI is found by the Restart Manager (CloseApplications), as its exe is in {app}.
+; Manual upgrade test: tools\installer\UPGRADE_TEST.md.
+;
+; Update check (T-223): the installed app downloads CircuitSim-Setup-<version>.exe of the latest GitHub release, checks
+; it against CircuitSim-Setup-<version>.exe.sha256 (make_installer.bat writes it next to the Setup) and runs it with
+; /SILENT /CLOSEAPPLICATIONS, then quits. The TLS backend tls\qschannelbackend.dll comes with the portable folder.
 ;
 ; Silent install: /VERYSILENT /SUPPRESSMSGBOXES [/CURRENTUSER | /ALLUSERS] [/DIR="<program folder>"]
 ;   [/TASKS="desktopicon,assoc"] [/NOICONS] [/DATAFOLDER="<data folder>"]. /DATAFOLDER overrides the default of the
@@ -38,6 +51,9 @@
 #endif
 #if !FileExists(SourceDir + "\CircuitSim.exe")
   #error The portable folder is missing or incomplete (no CircuitSim.exe). Run tools\make_portable.bat first.
+#endif
+#if !FileExists(SourceDir + "\tls\qschannelbackend.dll")
+  #error The portable folder has no tls\qschannelbackend.dll (HTTPS of the update check, T-223). Run tools\make_portable.bat again.
 #endif
 #if !FileExists(SourceDir + "\LICENSE.txt")
   #error The portable folder has no LICENSE.txt (the licence page). Check that LICENSE exists and run tools\make_portable.bat again.
@@ -61,6 +77,19 @@ VersionInfoProductName={#AppName}
 DefaultDirName={autopf}\CircuitSimulator
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+; Upgrade in place (T-222): the previous install's folder, install mode, group and tasks (these are Inno's defaults,
+; spelled out so they are not changed by accident); the folder page is skipped when a previous install is found.
+UsePreviousAppDir=yes
+UsePreviousPrivileges=yes
+UsePreviousGroup=yes
+UsePreviousTasks=yes
+DisableDirPage=auto
+; A running CircuitSim.exe (apps\CircuitSim\main.cpp holds both mutexes; Global\ is seen across sessions): Setup asks
+; to close it. Files in use in {app} (also a running CircuitSimCli.exe) are found by the Restart Manager, which offers
+; to close those programs; they are not restarted (the last page offers to start the app).
+AppMutex=CircuitSimulatorAppMutex,Global\CircuitSimulatorAppMutex
+CloseApplications=yes
+RestartApplications=no
 ; /NOICONS (silent tests) skips the Start menu shortcut.
 AllowNoIcons=yes
 PrivilegesRequired=lowest
@@ -91,12 +120,12 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 [CustomMessages]
 en.DataFolderCaption=Data folder
 en.DataFolderDescription=Where should your projects and the example projects be kept?
-en.DataFolderText=The Open and Save dialogs of Circuit Simulator start in this folder, and the example projects are copied to its subfolder Examples. Existing files there are kept. Settings, group General, can choose another folder later.
+en.DataFolderText=The Open and Save dialogs of Circuit Simulator start in this folder, and Circuit Simulator copies the example projects to its subfolder Examples. Example projects you changed are kept. Settings, group General, can choose another folder later.
 en.AssocTask=Open .csim project files with Circuit Simulator
 en.ProjectFileType=Circuit Simulator project
 de.DataFolderCaption=Datenordner
 de.DataFolderDescription=Wo sollen Ihre Projekte und die Beispielprojekte liegen?
-de.DataFolderText=Die Dialoge Öffnen und Speichern von Circuit Simulator beginnen in diesem Ordner, und die Beispielprojekte werden in seinen Unterordner Examples kopiert. Vorhandene Dateien dort bleiben erhalten. Später kann in den Einstellungen, Gruppe Allgemein, ein anderer Ordner gewählt werden.
+de.DataFolderText=Die Dialoge Öffnen und Speichern von Circuit Simulator beginnen in diesem Ordner, und Circuit Simulator kopiert die Beispielprojekte in seinen Unterordner Examples. Beispielprojekte, die Sie geändert haben, bleiben erhalten. Später kann in den Einstellungen, Gruppe Allgemein, ein anderer Ordner gewählt werden.
 de.AssocTask=.csim-Projektdateien mit Circuit Simulator öffnen
 de.ProjectFileType=Circuit-Simulator-Projekt
 
@@ -108,11 +137,19 @@ Name: "assoc"; Description: "{cm:AssocTask}"
 ; The program: the portable folder without the portable marker (the installed app uses the user folders) and without
 ; Data (the data folder is the user's choice).
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\portable,\Data"; Flags: ignoreversion recursesubdirs createallsubdirs
-; The example projects: the shipped files are replaced by this version's copies; other files in Examples are not
-; touched. Kept on uninstall.
-Source: "{#SourceDir}\Data\Examples\*.csim"; DestDir: "{code:GetDataFolder}\Examples"; Flags: ignoreversion uninsneveruninstall
-; All users: the same files as read-only templates for the other users' first start (T-168). Removed on uninstall.
+; No example copy into the data folder (T-222): the app copies the examples at its start and keeps the user's changes
+; (see the top). All users: the example projects as read-only templates the app copies from (T-168). Removed on
+; uninstall.
 Source: "{#SourceDir}\Data\Examples\*.csim"; DestDir: "{commonappdata}\CircuitSimulator\Examples"; Attribs: readonly; Flags: ignoreversion overwritereadonly uninsremovereadonly; Check: IsAdminInstallMode
+
+[InstallDelete]
+; T-222: what older versions put in {app} and this one does not ship; run before the files are installed. Derived by
+; comparing the portable folders of v0.1.0 to v0.5.1 (their make_portable.cmake) with the current one:
+; styles\qmodernwindowsstyle.dll was shipped up to v0.5.1 (T-214 dropped the style plugins: the app uses the built-in
+; Fusion style). licenses\ is generated anew for every build (README.txt plus a text per component),
+; so it is cleared and installed again: no licence text of a removed or renamed component is left.
+Type: filesandordirs; Name: "{app}\styles"
+Type: filesandordirs; Name: "{app}\licenses"
 
 [Dirs]
 Name: "{code:GetDataFolder}"; Flags: uninsneveruninstall
@@ -168,6 +205,16 @@ end;
 function GetDataFolder(Param: String): String;
 begin
 	Result := RemoveBackslashUnlessRoot(Trim(DataFolderPage.Values[0]));
+end;
+
+// An upgrade (T-222: a previous install was found, so the folder page is skipped too) keeps the data folder the app
+// already uses: the page is skipped when the registry value exists.
+function ShouldSkipPage(PageID: Integer): Boolean;
+var
+	Value: String;
+begin
+	Result := (PageID = DataFolderPage.ID) and (WizardForm.PrevAppDir <> '')
+		and RegQueryStringValue(HKCU, 'Software\CircuitSimulator', 'DataFolder', Value) and (Trim(Value) <> '');
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;

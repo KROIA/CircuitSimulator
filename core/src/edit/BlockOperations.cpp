@@ -135,7 +135,7 @@ namespace CircuitSimulator
 		{
 			std::vector<std::pair<PinRef, QPoint>> pins;
 			for (const Instance& instance : sheet.instances())
-				if (const Definition* definition = project.definition(instance.definition))
+				if (const Definition* definition = project.definitionOf(instance))
 					for (const PinDecl& pin : pinsOf(project, *definition))
 						pins.push_back({ PinRef{ instance.id(), pin.id() }, instance.pinPosition(pin) });
 			return pins;
@@ -412,7 +412,7 @@ namespace CircuitSimulator
 				if (instances && !instances->count(instance.id()))
 					continue;
 				extent.unite(instance.position);
-				if (const Definition* definition = project.definition(instance.definition))
+				if (const Definition* definition = project.definitionOf(instance))
 					for (const PinDecl& pin : pinsOf(project, *definition))
 						extent.unite(instance.pinPosition(pin));
 			}
@@ -573,7 +573,7 @@ namespace CircuitSimulator
 				top = std::min(top, p.y());
 				bottom = std::max(bottom, p.y());
 			};
-			if (const Definition* definition = project.definition(instance.definition))
+			if (const Definition* definition = project.definitionOf(instance))
 			{
 				QRectF local;
 				auto symbol = definition->symbols.find(standard);
@@ -648,7 +648,7 @@ namespace CircuitSimulator
 		void centreOnSheet(const Project& project, Definition& block, Id sheet)
 		{
 			const Sheet& content = *std::as_const(block).sheet(sheet);
-			const SheetLayout layout = sheetLayout(content.format, project.settings.gridMm);
+			const SheetLayout layout = sheetLayout(project, content);
 			std::optional<QRectF> area = areaAboveTitleBlock(layout);
 			std::vector<Id> elements;
 			for (const Instance& instance : content.instances())
@@ -967,7 +967,7 @@ namespace CircuitSimulator
 				for (const PinRef& pin : *list)
 				{
 					const Instance* i = source->instance(pin.instance);
-					const Definition* definition = project.definition(i->definition);
+					const Definition* definition = project.definitionOf(*i);
 					const std::optional<PinDecl> decl = definition ? pinOf(project, *definition, pin.pin) : std::nullopt;
 					const Device* device = source->device(i->device());
 					const QString candidate = decl ? portNameOf(device ? device->tag : QString(), decl->name) : QString();
@@ -1350,7 +1350,7 @@ namespace CircuitSimulator
 			transaction.refuse(QStringLiteral("edit.unknownElement"), { QString::number(instance) });
 			return {};
 		}
-		const Definition* definition = project.definition(placed->definition);
+		const Definition* definition = project.definitionOf(*placed);
 		if (!definition)
 		{
 			transaction.refuse(QStringLiteral("edit.unknownDefinition"), { placed->definition.toString(QUuid::WithoutBraces) });
@@ -1408,7 +1408,7 @@ namespace CircuitSimulator
 		{
 			for (const Instance& i : content->instances())
 			{
-				const Definition* part = project.definition(i.definition);
+				const Definition* part = project.definitionOf(i);
 				const std::vector<PinDecl> portPins = isPort(part) ? pinsOf(project, *part) : std::vector<PinDecl>();
 				if (portPins.empty())
 					continue;
@@ -1670,7 +1670,7 @@ namespace CircuitSimulator
 				for (const PinRef& pin : innerNets[std::size_t(join.innerNet)].pins)
 					if (instanceMap.count(pin.instance))
 						if (const Instance* i = std::as_const(scratch).instance(instanceMap[pin.instance]))
-							if (const Definition* d = project.definition(i->definition))
+							if (const Definition* d = project.definitionOf(*i))
 								if (const std::optional<PinDecl> decl = pinOf(project, *d, pin.pin))
 									points.push_back(i->pinPosition(*decl));
 				for (Id label : innerNets[std::size_t(join.innerNet)].labels)

@@ -1,8 +1,10 @@
 // @file Behaviour.h
 // @brief Behaviour interfaces (03-simulation-engine, section 3): the step context, the electrical network a part
-// stamps into, and the factory. Internal to the core: the Simulation drives the behaviours, nothing else does.
+// stamps into, the logic part interface and its context (T-197), and the factory. Internal to the core: the Simulation
+// drives the behaviours, nothing else does.
 #pragma once
 
+#include "simulation/LogicValue.h"
 #include "simulation/Runtime.h"
 #include <cmath>
 #include <memory>
@@ -98,10 +100,60 @@ namespace CircuitSimulator
 		// `limit`; those wire segments stay marked in the frames until clearShortCircuit().
 		void reportShortCircuit(double current, double limit);
 		void clearShortCircuit();
+		// Logic (T-197). The value of the logic net at a pin as an input reads it (Z as 0 of the net's type; X stays X),
+		// as the last settle (phase 3b) left it: a bridge output reads it in applyActions(), one step after the logic set
+		// it (one-step rule). A pin of another domain reads bit 0.
+		LogicValue logic(int pin) const;
+		// Evaluates this part's LogicPart at the next settle: in this step when called from applyActions() (an action or
+		// a setting changed what it outputs), else in the next step.
+		void wakeLogic();
 
 	private:
 		SimulationState& m_state;
 		int m_component;
+	};
+
+	// What a logic part sees while the logic engine evaluates or commits it (T-197, D-065 Q1): the values of its logic
+	// pins, its output writes, the time, its actions and (bridge inputs) the electrical solution of this step. Its
+	// committed state is its own members: evaluate() reads them (it is const), commit() changes them.
+	class LogicContext
+	{
+	public:
+		LogicContext(SimulationState& state, int component, bool committing)
+			: m_state(state)
+			, m_component(component)
+			, m_committing(committing)
+		{}
+
+		double dt() const;
+		double time() const;	// start of the step
+		bool committing() const { return m_committing; }
+		// The part's pins (indices 0 .. pinCount() - 1, in declared order): logic or another domain, output or input. The
+		// outputs are the pins named by behaviourLogicOutputs(); every other logic pin is an input.
+		int pinCount() const;
+		bool isLogic(int pin) const;
+		bool isOutput(int pin) const;
+		// The net value at a pin as an input reads it: Z (no driver) as 0 of the net's type, X as X. An unconnected input
+		// reads 0 (its net has no driver). A pin of another domain reads bit 0.
+		LogicValue input(int pin) const;
+		// The net value at a pin as it is (Z: no driver).
+		LogicValue value(int pin) const;
+		// Drives an output pin (one of behaviourLogicOutputs()); ignored on other pins and in commit().
+		void output(int pin, const LogicValue& value);
+		// Evaluate this part again at the next step's settle (a timer or a clock that counts on).
+		void wakeNextStep();
+		bool action(const QString& key) const;			// as StepContext::action
+		NetworkSolver::Value potential(int pin) const;	// this step's electrical solution (a bridge input, readsElectrical())
+		// Runtime conditions and events of this part, as StepContext. Report an event from commit(): evaluate() may run
+		// several times per step.
+		void raise(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
+		void clear(const QString& code);
+		void report(const QString& code, const QStringList& arguments, Diagnostic::Severity severity = Diagnostic::Severity::Warning);
+
+	private:
+		SimulationState& m_state;
+		int m_component;
+		bool m_committing;
 	};
 
 	template <typename Derived>
@@ -125,7 +177,8 @@ namespace CircuitSimulator
 		virtual void update(StepContext& ctx) = 0;
 		// Step 1, a SetParameter stimulus for a parameter the definition declares tunable (D8, T-180): takes the new
 		// value and returns true, or returns false when this behaviour cannot change `key` while running (the
-		// Simulation then logs sim.notTunable). A taken value marks the electrical engine dirty, so the step re-solves.
+		// Simulation then logs sim.notTunable). A taken value marks the electrical engine dirty, so the step re-solves, and
+		// schedules the part's LogicPart (if any) for this step's logic settle.
 		virtual bool setParameter(const QString& key, const LiteralValue& value)
 		{
 			CS_UNUSED(key);
@@ -170,6 +223,28 @@ namespace CircuitSimulator
 		{
 			CS_UNUSED(ctx);
 		}
+	};
+
+	// Behaviours with logic pins (T-197, D-065 Q1). The engine evaluates a part in phase 3b when it is scheduled (first
+	// step, an input net changed, wakeNextStep(), StepContext::wakeLogic(), a taken tunable parameter, or every solve for
+	// readsElectrical()), possibly several times per step (delta cycles), and commits each evaluated part once in step 5.
+	class LogicPart
+	{
+	public:
+		virtual ~LogicPart() = default;
+		// A pure function of (inputs now, committed state, time): writes every output with LogicContext::output(). Same
+		// inputs, same outputs, so re-evaluation inside the delta cycles is idempotent and the part order never matters.
+		virtual void evaluate(LogicContext& ctx) const = 0;
+		// Step 5, once per step for a part evaluated in it: takes the state for the next step (a timer's elapsed time, an
+		// edge detector's last input) from the settled inputs. Outputs cannot be written here; a changed state that changes
+		// an output needs ctx.wakeNextStep().
+		virtual void commit(LogicContext& ctx)
+		{
+			CS_UNUSED(ctx);
+		}
+		// evaluate() reads the electrical solution (a bridge input): evaluated in every step in which the electrical engine
+		// solved.
+		virtual bool readsElectrical() const { return false; }
 	};
 
 	// The behaviour of a component; nullptr when its behaviour has no implementation yet (the component is inert).

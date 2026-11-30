@@ -1,6 +1,6 @@
 // @file TST_docSliceUi.h
 // @brief The M4 documentation vertical slice (T-115) in the main window: the fixture unittests/fixtures/docSlice.csim
-// opens with its two A3-landscape sheets Power and Control; each sheet's tab draws the frame (its left line at x = 8
+// opens with its two A3-landscape sheets Power and Control; each sheet's tab draws the frame (its left line at x = 4
 // in the theme's ink, paper inside); the File tab's SVG export (file.exportSvg through ExportTools, prompt injected)
 // writes the shown sheet with the contact mirror; Ctrl+click on a page reference goes to its partner (T-156), also
 // while the simulation runs (T-158). No dialogs, no sleeps; synthetic input only to the test's own window, inside
@@ -84,7 +84,7 @@ private:
 			TEST_ASSERT(window.session().isEnabled(QStringLiteral("view.fitPage")));
 			view->setTheme(Theme::Kind::Light);
 			view->fitRect(QRectF(0, 0, 20, 20));
-			TEST_ASSERT(pixelAt(*view, QPointF(8, 12.3)) == theme.ink);		// the frame's left line
+			TEST_ASSERT(pixelAt(*view, QPointF(4, 12.3)) == theme.ink);		// the frame's left line (x = 8 before T-218)
 			TEST_ASSERT(pixelAt(*view, QPointF(12.5, 12.5)) == theme.bg);	// paper inside the frame
 			TEST_ASSERT(pixelAt(*view, QPointF(2.5, 2.5)) == theme.bg);		// paper in the corner margin (no zone label)
 		}

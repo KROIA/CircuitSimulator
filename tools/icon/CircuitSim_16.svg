@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="240"><stop offset="0" stop-color="#1C2E57"/><stop offset="1" stop-color="#101B33"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="256" height="256" rx="48" fill="url(#g0)"/>
+  <rect x="48" y="96" width="80" height="16" rx="0" fill="#FFFFFF"/>
+  <rect x="48" y="144" width="80" height="16" rx="0" fill="#FFFFFF"/>
+  <rect x="48" y="96" width="16" height="64" rx="0" fill="#FFFFFF"/>
+  <rect x="112" y="96" width="16" height="64" rx="0" fill="#FFFFFF"/>
+  <rect x="80" y="32" width="16" height="64" rx="0" fill="#FFFFFF"/>
+  <rect x="80" y="160" width="16" height="64" rx="0" fill="#FFFFFF"/>
+  <rect x="192" y="160" width="16" height="64" rx="0" fill="#FFFFFF"/>
+  <rect x="192" y="32" width="16" height="48" rx="0" fill="#FFFFFF"/>
+  <rect x="176" y="128" width="16" height="32" rx="0" fill="#FFB000"/>
+  <rect x="160" y="96" width="16" height="32" rx="0" fill="#FFB000"/>
+  <rect x="144" y="64" width="16" height="32" rx="0" fill="#FFB000"/>
+</svg>

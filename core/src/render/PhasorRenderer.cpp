@@ -297,6 +297,12 @@ namespace CircuitSimulator
 		{
 			if (part.behaviour != Keys::kSource)
 				continue;
+			// A signal source of L2 or L3 is already at its own angle (T-219): only its L1 may set the turn.
+			const auto kind = part.parameters.find(Keys::kKind);
+			const auto potential = part.parameters.find(Keys::kPotential);
+			if (kind != part.parameters.end() && kind->second == LiteralValue(Keys::kPoint)
+				&& (potential == part.parameters.end() || potential->second != LiteralValue(Keys::kPotentialL1)))
+				continue;
 			for (const int node : part.nodes)
 			{
 				const Complex value = acAt(node);

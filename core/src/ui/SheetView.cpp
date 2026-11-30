@@ -153,7 +153,7 @@ namespace CircuitSimulator
 		// The grid point of the pin of `instance` whose terminal designation or name is `pin` (case-insensitive).
 		std::optional<QPointF> pinOf(const Project& project, const Definition& block, const Instance& instance, const QString& pin)
 		{
-			const Definition* definition = project.definition(instance.definition);
+			const Definition* definition = project.definitionOf(instance);
 			if (!definition)
 				return std::nullopt;
 			for (const PinDecl& decl : pinsOf(project, *definition))
@@ -332,7 +332,7 @@ namespace CircuitSimulator
 		const Definition* definition = blockDefinition();
 		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
 		const Instance* placed = shown && instance != 0 ? instanceOn(*shown, instance) : nullptr;
-		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
+		const Definition* inner = placed ? m_project->definitionOf(*placed) : nullptr;
 		if (!inner || inner->kind() != Definition::Kind::Block || inner->sheets().empty())
 			return std::nullopt;
 		InstancePath path = instancePath();
@@ -425,7 +425,7 @@ namespace CircuitSimulator
 		const Definition* definition = blockDefinition();
 		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
 		const Instance* placed = shown && instance != 0 ? instanceOn(*shown, instance) : nullptr;
-		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
+		const Definition* inner = placed ? m_project->definitionOf(*placed) : nullptr;
 		return inner && inner->kind() == Definition::Kind::Block && !inner->sheets().empty() ? placed->id() : 0;
 	}
 
@@ -605,7 +605,7 @@ namespace CircuitSimulator
 		{
 			const Definition* holder = m_project->definition(at);
 			const Instance* instance = holder ? holder->instance(id) : nullptr;
-			const Definition* inner = instance ? m_project->definition(instance->definition) : nullptr;
+			const Definition* inner = instance ? m_project->definitionOf(*instance) : nullptr;
 			if (!inner)
 				break;
 			levels.append(QStringLiteral("%1 (%2)").arg(instanceTag(*holder, *instance), localized(inner->name, language)));
@@ -776,6 +776,8 @@ namespace CircuitSimulator
 			m_animation.clear();
 			m_animatedBlock = definition ? definition->id() : QUuid();
 		}
+		if (!m_frame && frame)
+			m_cursorByKeys = false;	// the simulation starts: no keyboard cursor until a cursor key (T-214)
 		m_frame = std::move(frame);
 		m_blockPath = blockPath;
 		if (definition)
@@ -1185,6 +1187,11 @@ namespace CircuitSimulator
 		if (!isCursorKey(event) || m_panning)
 			return false;
 		event->accept();
+		if (!m_cursorByKeys)
+		{
+			m_cursorByKeys = true;	// shows the cursor while simulating (T-214)
+			update();
+		}
 		const Qt::KeyboardModifiers modifiers = event->modifiers() & ~Qt::KeypadModifier;
 		if (isEnter(event->key()))
 		{
@@ -1538,7 +1545,7 @@ namespace CircuitSimulator
 		paintAttention(painter, theme);
 		paintNetHighlight(painter, theme);
 		m_tool->paintOverlay(*this, painter);
-		if (hasFocus())
+		if (keyboardCursorShown())
 		{
 			// The keyboard cursor: a cross with a small square at the grid point.
 			const double pixel = 1 / scale;
@@ -1556,7 +1563,7 @@ namespace CircuitSimulator
 		if (legendVisible())
 		{
 			painter.resetTransform();
-			drawLegend(painter, QRectF(rect()), theme);
+			drawLegend(painter, QRectF(rect()), theme, m_frame->model && !m_frame->model->logicNets.empty());	// Logic row: T-201
 		}
 	}
 
@@ -1615,7 +1622,16 @@ namespace CircuitSimulator
 			m_prebuildIdle->start();
 		}
 		if (!m_cursorMouse)
+		{
+			// While simulating, the mouse hides the keyboard cursor again (T-214); a move event in place (sent
+			// after a repaint or a pan) does not.
+			if (m_cursorByKeys && (!m_pointer || *m_pointer != event->position()))
+			{
+				m_cursorByKeys = false;
+				update();
+			}
 			m_pointer = event->position();
+		}
 		setSessionCursor(event->position());	// edit.paste, edit.place and the keyboard cursor go to the mouse
 		setHoveredBlock(blockInstance(elementAt(event->position())));	// view.down's target without a selection
 		if (m_panning)

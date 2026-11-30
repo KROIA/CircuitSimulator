@@ -5,6 +5,8 @@
 
 #include "CircuitSimulator_base.h"
 #include <QByteArray>
+#include <QDateTime>
+#include <QJsonObject>
 #include <QKeySequence>
 #include <QObject>
 #include <QStringList>
@@ -34,6 +36,11 @@ namespace CircuitSimulator
 	//   shortcuts     one key sequence per registry command (not the queries), key = command id
 	//   partShortcuts one key sequence per part of the standard library, key = definition id without braces
 	//   libraries     libraryFolders (the folders whose .csim files the component browser offers as libraries, T-083)
+	//   scripts       no rows: the settings dialog shows the script settings there (T-206; ScriptHost's ScriptsWidget)
+	//   updates       checkForUpdates (bool, default true: the daily update check, T-223), repository (the GitHub
+	//                 repository of the releases, "owner/name", default KROIA/CircuitSimulator; empty = the default)
+	//   updateState   lastCheck: the time of the last answered update check, ISO 8601 UTC (not shown in the dialog)
+	//   scriptHost    userSettings: the ScriptHost user settings of the Scripts panel's engine (T-206; not shown)
 	//   window        geometry and state of the main window (base64), the component browser's collapsed sections
 	//                 (componentBrowserCollapsed, keys joined by ';'; not shown in the dialog)
 	// - `recentFiles.json`: the recent files (not shown in the dialog), read again before each change, so windows of
@@ -154,6 +161,25 @@ namespace CircuitSimulator
 		// window layout.
 		QStringList componentBrowserCollapsed() const;
 		void setComponentBrowserCollapsed(const QStringList& sections);
+		// The ScriptHost user settings (T-206): ScriptEngine::userSettings of the Scripts panel's engine, {} when none were
+		// saved. setScriptSettings saves at once (nothing when equal).
+		QJsonObject scriptSettings() const;
+		void setScriptSettings(const QJsonObject& settings);
+		// The translated name of the group "scripts", the settings dialog's page of the script settings.
+		static QString scriptsGroupName();
+
+		// The update check (T-223). setUpdateCheckEnabled, setUpdateRepository and setUpdateLastCheck save at once.
+		bool updateCheckEnabled() const;
+		void setUpdateCheckEnabled(bool enabled);
+		// "owner/name"; the default when the setting is empty or no repository.
+		QString updateRepository() const;
+		void setUpdateRepository(const QString& repository);
+		// Invalid when there was no check yet.
+		QDateTime updateLastCheck() const;
+		void setUpdateLastCheck(const QDateTime& when);
+		// True when `setting` is the update check checkbox or the repository (the settings dialog adds "Check now").
+		bool isUpdateCheckSetting(const QObject* setting) const;
+		bool isUpdateRepositorySetting(const QObject* setting) const;
 
 		QStringList recentFiles();
 		void setRecentFiles(const QStringList& files);
@@ -178,6 +204,8 @@ namespace CircuitSimulator
 		void themeChanged(const QString& theme);
 		void libraryFoldersChanged(const QStringList& folders);
 		void dataFolderChanged(const QString& folder);
+		void updateCheckChanged(bool enabled);
+		void updateRepositoryChanged(const QString& repository);
 
 	private slots:
 		void onSettingChanged();

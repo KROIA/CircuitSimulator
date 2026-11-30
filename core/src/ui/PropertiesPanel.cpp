@@ -3,6 +3,7 @@
 // commands and the live values.
 #include "ui/PropertiesPanel.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/AppTheme.h"
 #include "ui/MessagesPanel.h"
 #include "ui/ProjectNavigator.h"
 #include "ui/ScopePanel.h"
@@ -15,6 +16,8 @@
 #include "model/Formula.h"
 #include "model/Keys.h"
 #include "model/Quantity.h"
+#include "render/HitTest.h"
+#include "render/Probe.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Compile.h"
 #include "simulation/Measurements.h"
@@ -40,11 +43,13 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSpinBox>
+#include <QStandardItemModel>
 #include <QStyle>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 
 namespace CircuitSimulator
 {
@@ -54,7 +59,6 @@ namespace CircuitSimulator
 
 		constexpr int kChipColumns = 4;
 		constexpr double kMaxTextOffset = 1000;	// grid units, as edit.setInstanceText
-		const char* const kOverStyle = "color: #c07000; font-weight: bold;";	// contacts over the article's count
 
 
 		// A number in the UI locale without group separators (parseQuantity reads it back), with the unit.
@@ -215,7 +219,7 @@ namespace CircuitSimulator
 			ContactUse used;
 			for (const Instance* instance : instancesOf(block, device))
 			{
-				const Definition* part = project.definition(instance->definition);
+				const Definition* part = project.definitionOf(*instance);
 				if (!part || part->kind() != Definition::Kind::Part || part->behaviour != Keys::kContact)
 					continue;
 				const std::size_t pins = pinsOf(project, *part).size();
@@ -235,7 +239,7 @@ namespace CircuitSimulator
 		bool takesContacts(const Project& project, const Definition& block, Id device)
 		{
 			const std::vector<const Instance*> bound = instancesOf(block, device);
-			const auto partOf = [&project](const Instance* instance) { return project.definition(instance->definition); };
+			const auto partOf = [&project](const Instance* instance) { return project.definitionOf(*instance); };
 			// A pushbutton's or switch's device has none (T-162): its contacts are the part's count and the linked ones.
 			if (std::any_of(bound.begin(), bound.end(), [&partOf](const Instance* instance) { return partOf(instance) && isManualDriver(*partOf(instance)); }))
 				return false;
@@ -381,6 +385,7 @@ namespace CircuitSimulator
 			SignalRef ref;
 			QPointer<QLabel> label;
 			bool potential = false;
+			bool logic = false;		// a logic pin (T-201): its net's value
 		};
 
 		// An analog action's spin box (T-181): set from the frame unless a value sent from it is not applied yet.
@@ -421,7 +426,7 @@ namespace CircuitSimulator
 		m_message = new QLabel(this);
 		m_message->setObjectName("properties.message");
 		m_message->setWordWrap(true);
-		m_message->setStyleSheet(QStringLiteral("color: #d04040;"));
+		setMessageStyle(m_message, MessageTone::Error);
 		m_message->hide();
 		m_note = new QLabel(this);
 		m_note->setObjectName("properties.note");
@@ -631,7 +636,7 @@ namespace CircuitSimulator
 			for (Id id : selection)
 			{
 				const Instance* instance = block->instance(id);
-				if (!instance || !context.project.definition(instance->definition))
+				if (!instance || !context.project.definitionOf(*instance))
 					return;	// a wire or a missing part: nothing is shared
 				instances.push_back(instance);
 			}
@@ -684,7 +689,7 @@ namespace CircuitSimulator
 		});
 		form->addRow(tr("Sheet format"), format);
 		addEditor(format);
-		QLabel* frame = new QLabel(sheet->format == QLatin1String("none") ? tr("None") : tr("ISO 5457 frame with ISO 7200 title block"), parent);
+		QLabel* frame = new QLabel(sheet->format == QLatin1String("none") ? tr("None") : tr("Frame with zones"), parent);
 		frame->setObjectName("properties.sheet.frame");
 		frame->setWordWrap(true);
 		form->addRow(tr("Frame"), frame);
@@ -709,14 +714,60 @@ namespace CircuitSimulator
 			form->addRow(ProjectPropertiesDialog::caption(caption), field);
 			addEditor(field);
 		}
+		// T-218: the circuit (compact title block) and the sheet's title block layout: the project's, or its own.
+		QLineEdit* circuit = new QLineEdit(sheet->circuit, parent);
+		circuit->setObjectName("properties.sheet.circuit");
+		circuit->setReadOnly(!editable);
+		connect(circuit, &QLineEdit::editingFinished, this, [this, circuit, sheetId]() {
+			const Definition* now = m_session.context().project.definition(m_session.context().block);
+			const Sheet* shown = now ? now->sheet(Id(sheetId)) : nullptr;
+			if (shown && circuit->text() != shown->circuit)
+				edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("circuit"), circuit->text() } });
+		});
+		form->addRow(ProjectPropertiesDialog::caption(QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Circuit")), circuit);
+		addEditor(circuit);
+		QComboBox* titleBlock = new QComboBox(parent);
+		titleBlock->setObjectName("properties.sheet.titleBlock");
+		ProjectPropertiesDialog::fillTitleBlockStyles(titleBlock, sheet->titleBlock.value_or(context.project.properties.titleBlock));
+		{
+			const QSignalBlocker blocker(titleBlock);
+			titleBlock->insertItem(0, tr("As the project: %1").arg(ProjectPropertiesDialog::titleBlockStyleCaption(context.project.properties.titleBlock)),
+								   QStringLiteral("project"));
+			if (!sheet->titleBlock)
+				titleBlock->setCurrentIndex(0);
+		}
+		titleBlock->setEnabled(editable && sheet->format != QLatin1String("none"));
+		connect(titleBlock, &QComboBox::currentIndexChanged, this, [this, titleBlock, sheetId]() {
+			edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("titleBlock"), titleBlock->currentData() } });
+		});
+		form->addRow(tr("Title block"), titleBlock);
+		addEditor(titleBlock);
 		if (editable)
 			addFieldRows(form, sheet->fields, QStringLiteral("properties.sheet.field"), [this, sheetId](const QVariantList& fields) {
 				edit(QStringLiteral("sheet.setFields"), { { QStringLiteral("sheet"), sheetId }, { QStringLiteral("fields"), fields } });
 			});
 
-		// The project's title-block properties (H2), one command per change.
+		// The project's title-block properties (H2), one command per change: the layout and header strip (T-218), then
+		// the texts.
 		form->addRow(sectionLabel(tr("Project"), parent));
 		const ProjectProperties& properties = context.project.properties;
+		QComboBox* projectTitleBlock = new QComboBox(parent);
+		projectTitleBlock->setObjectName("properties.project.titleBlock");
+		ProjectPropertiesDialog::fillTitleBlockStyles(projectTitleBlock, properties.titleBlock);
+		connect(projectTitleBlock, &QComboBox::currentIndexChanged, this, [this, projectTitleBlock]() {
+			edit(QStringLiteral("project.setProperties"), { { QStringLiteral("titleBlock"), projectTitleBlock->currentData() } });
+		});
+		form->addRow(tr("Title block"), projectTitleBlock);
+		addEditor(projectTitleBlock);
+		QCheckBox* headerStrip = new QCheckBox(tr("Header strip (logo, topic, subject, page)"), parent);
+		headerStrip->setObjectName("properties.project.headerStrip");
+		headerStrip->setChecked(properties.headerStrip);
+		headerStrip->setEnabled(properties.titleBlock == TitleBlockStyle::Compact);
+		connect(headerStrip, &QCheckBox::toggled, this, [this](bool on) {
+			edit(QStringLiteral("project.setProperties"), { { QStringLiteral("headerStrip"), on } });
+		});
+		form->addRow(QString(), headerStrip);
+		addEditor(headerStrip);
 		for (const auto& [key, caption] : ProjectPropertiesDialog::titleBlockProperties())
 		{
 			const QString argument = QString::fromLatin1(key);
@@ -988,7 +1039,7 @@ namespace CircuitSimulator
 	void PropertiesPanel::buildInstance(QFormLayout* form, const Definition& block, const Instance& instance)
 	{
 		const Project& project = m_session.context().project;
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		const QString lang = uiLanguage();
 		const Device* device = block.device(instance.device());
 		// An unknown kind (T-061) is named from its raw JSON, else "Unsupported (<kind>)", and has nothing to edit.
@@ -1010,7 +1061,7 @@ namespace CircuitSimulator
 			{
 				const std::vector<const Instance*> bound = instancesOf(block, candidate.id());
 				const bool driven = std::any_of(bound.begin(), bound.end(), [&project](const Instance* other) {
-					const Definition* part = project.definition(other->definition);
+					const Definition* part = project.definitionOf(*other);
 					return part && !part->drives.isEmpty();
 				});
 				if (driven || candidate.id() == instance.device())
@@ -1067,9 +1118,72 @@ namespace CircuitSimulator
 		addCrossReferenceRows(form, block, instance);
 
 		bool header = false;
+		// Contacts (T-221, Review 3 item 12): a pushbutton, switch or position switch lists its contacts in its one
+		// symbol. The count (1 to 8) runs edit.setContactTypes, new contacts copying the last one's type; a type row per
+		// contact (NO or NC) runs it too. Each change is one undo step.
+		const Definition* own = project.definition(instance.definition);
+		if (own && takesContactList(*own))
+		{
+			form->addRow(sectionLabel(tr("Parameters"), parent));
+			header = true;
+			const std::vector<bool> contacts = contactsOf(*own, instance);
+			// The list of the instance as it is now, with `change` applied; nullopt when the instance is gone.
+			const auto apply = [this, id](const std::function<void(std::vector<bool>&)>& change) {
+				const Project& now = m_session.context().project;
+				const Definition* block = now.definition(m_session.context().block);
+				const Instance* current = block ? block->instance(id) : nullptr;
+				const Definition* part = current ? now.definition(current->definition) : nullptr;
+				if (!part)
+					return;
+				const std::vector<bool> before = contactsOf(*part, *current);
+				std::vector<bool> after = before;
+				change(after);
+				if (after == before || after.empty())
+					return;
+				QStringList types;
+				for (const bool normallyOpen : after)
+					types.append(contactTypeName(normallyOpen));
+				edit(QStringLiteral("edit.setContactTypes"), { { "instance", QVariantList{ qulonglong(id) } }, { "contacts", types.join(QLatin1Char(',')) } });
+			};
+			QSpinBox* count = new QSpinBox(parent);
+			count->setObjectName(QStringLiteral("properties.contacts"));
+			count->setRange(1, kMaxContacts);
+			count->setValue(int(contacts.size()));
+			count->setKeyboardTracking(false);
+			count->setToolTip(tr("Contacts of this switch, side by side in its symbol; they switch together. + and - add or remove one on the sheet."));
+			connect(count, &QSpinBox::valueChanged, this, [apply](int value) {
+				apply([value](std::vector<bool>& list) {
+					while (int(list.size()) < value)
+					{
+						const bool last = list.back();	// a copy of the last contact's type
+						list.push_back(last);
+					}
+					list.resize(std::size_t(value));
+				});
+			});
+			form->addRow(tr("Contacts"), count);
+			addEditor(count);
+			for (std::size_t k = 0; k < contacts.size(); ++k)
+			{
+				QComboBox* type = new QComboBox(parent);
+				type->setObjectName(QStringLiteral("properties.contactType.%1").arg(k + 1));
+				type->addItem(tr("NO (normally open)"), true);
+				type->addItem(tr("NC (normally closed)"), false);
+				type->setCurrentIndex(contacts[k] ? 0 : 1);
+				connect(type, &QComboBox::currentIndexChanged, this, [apply, type, k](int index) {
+					const bool normallyOpen = type->itemData(index).toBool();
+					apply([k, normallyOpen](std::vector<bool>& list) {
+						if (k < list.size())
+							list[k] = normallyOpen;
+					});
+				});
+				form->addRow(tr("Contact %1").arg(k + 1), type);
+				addEditor(type);
+			}
+		}
 		// Contacts (T-162, D-058): a part with contact variants (a pushbutton or switch) shows its pole count; a change
 		// runs edit.setContacts, which swaps the instance to the variant with that many contacts.
-		if (const std::vector<ContactVariant> variants = contactVariants(project, m_session.context().libraries, *definition); !variants.empty())
+		else if (const std::vector<ContactVariant> variants = contactVariants(project, m_session.context().libraries, *definition); !variants.empty())
 		{
 			form->addRow(sectionLabel(tr("Parameters"), parent));
 			header = true;
@@ -1082,12 +1196,35 @@ namespace CircuitSimulator
 			connect(contacts, &QSpinBox::valueChanged, this, [this, id](int count) {
 				const Definition* now = m_session.context().project.definition(m_session.context().block);
 				const Instance* current = now ? now->instance(id) : nullptr;
-				const Definition* part = current ? m_session.context().project.definition(current->definition) : nullptr;
+				const Definition* part = current ? m_session.context().project.definitionOf(*current) : nullptr;
 				if (part && count != contactCount(m_session.context().project, *part))
 					edit(QStringLiteral("edit.setContacts"), { { "instance", QVariantList{ qulonglong(id) } }, { "contacts", count } });
 			});
 			form->addRow(tr("Contacts"), contacts);
 			addEditor(contacts);
+		}
+		// Inputs (T-201, D-065 Q4): a gate with input variants shows its input count; a change runs edit.setInputs, which
+		// swaps the instance to the variant with that many inputs (IN1, IN2 and OUT stay where they are).
+		if (const std::vector<InputVariant> variants = inputVariants(project, m_session.context().libraries, *definition); !variants.empty())
+		{
+			if (!header)
+				form->addRow(sectionLabel(tr("Parameters"), parent));
+			header = true;
+			QSpinBox* inputs = new QSpinBox(parent);
+			inputs->setObjectName(QStringLiteral("properties.inputs"));
+			inputs->setRange(variants.front().inputs, variants.back().inputs);
+			inputs->setValue(inputCount(project, *definition));
+			inputs->setKeyboardTracking(false);
+			inputs->setToolTip(tr("Inputs of this gate"));
+			connect(inputs, &QSpinBox::valueChanged, this, [this, id](int count) {
+				const Definition* now = m_session.context().project.definition(m_session.context().block);
+				const Instance* current = now ? now->instance(id) : nullptr;
+				const Definition* part = current ? m_session.context().project.definitionOf(*current) : nullptr;
+				if (part && count != inputCount(m_session.context().project, *part))
+					edit(QStringLiteral("edit.setInputs"), { { "instance", QVariantList{ qulonglong(id) } }, { "inputs", count } });
+			});
+			form->addRow(tr("Inputs"), inputs);
+			addEditor(inputs);
 		}
 		// Setting range (I-040, I-049): a part with setting-range variants (motor protection switch, thermal overload
 		// relay) shows the range of its current setting Ir; a change runs edit.setSettingRange, which swaps the instance to that variant.
@@ -1109,7 +1246,7 @@ namespace CircuitSimulator
 			connect(range, &QComboBox::activated, this, [this, id, range](int index) {
 				const Definition* now = m_session.context().project.definition(m_session.context().block);
 				const Instance* current = now ? now->instance(id) : nullptr;
-				const Definition* part = current ? m_session.context().project.definition(current->definition) : nullptr;
+				const Definition* part = current ? m_session.context().project.definitionOf(*current) : nullptr;
 				const ParameterDecl* setting = part ? part->parameter(Keys::kCurrentSetting) : nullptr;
 				const double maximum = range->itemData(index).toDouble();
 				if (setting && setting->maximum && *setting->maximum != maximum)
@@ -1169,13 +1306,13 @@ namespace CircuitSimulator
 			for (const Instance* other : linked)
 			{
 				QStringList terminals;
-				if (const Definition* part = project.definition(other->definition))
+				if (const Definition* part = project.definitionOf(*other))
 					for (const PinDecl& pin : pinsOf(project, *part))
 						if (const QString text = block.terminal(project, { other->id(), pin.id() }); !text.isEmpty())
 							terminals.append(text);
 				QPushButton* chip = new QPushButton(mnemonicSafe(terminals.isEmpty() ? QStringLiteral("#%1").arg(other->id()) : terminals.join(QLatin1Char('-'))), chips);
 				chip->setObjectName(QStringLiteral("properties.linked.%1").arg(other->id()));
-				if (const Definition* part = project.definition(other->definition))
+				if (const Definition* part = project.definitionOf(*other))
 					chip->setToolTip(localized(part->name, lang));
 				const Id otherId = other->id();
 				connect(chip, &QPushButton::clicked, this, [this, otherId]() { m_session.setSelection({ otherId }); });
@@ -1304,7 +1441,7 @@ namespace CircuitSimulator
 			usage->setProperty("over", over);
 			if (over)
 			{
-				usage->setStyleSheet(QString::fromLatin1(kOverStyle));
+				setMessageStyle(usage, MessageTone::Warning, QStringLiteral("font-weight: bold;"));	// contacts over the article's count
 				Diagnostic finding;
 				finding.severity = Diagnostic::Severity::Warning;
 				finding.source = Diagnostic::Source::Erc;
@@ -1338,14 +1475,18 @@ namespace CircuitSimulator
 		const InstanceText text = found != instance.texts.end() ? found->second : InstanceText();
 		form->addRow(sectionLabel(driver ? tr("Contact mirror") : tr("Cross-reference"), parent));
 
-		QCheckBox* hidden = new QCheckBox(tr("Hidden"), parent);
-		hidden->setObjectName("properties.xref.hidden");
-		hidden->setChecked(text.hidden);
-		connect(hidden, &QCheckBox::toggled, this, [this, id, key](bool on) {
-			edit(QStringLiteral("edit.setInstanceText"), { { QStringLiteral("instance"), qulonglong(id) }, { QStringLiteral("key"), key }, { QStringLiteral("hidden"), on } });
+		// T-220: shown or not, over the symbol's default for a driver's mirror (Delete on the selected mirror hides it).
+		QCheckBox* shown = new QCheckBox(driver ? tr("Show contact mirror") : tr("Show cross-reference"), parent);
+		shown->setObjectName("properties.xref.shown");
+		const Project& project = m_session.context().project;
+		shown->setChecked(driver ? contactMirrorShown(project, instance, project.settings.symbolStandard) : !text.hidden);
+		shown->setToolTip(driver ? tr("Draws the contact mirror under the part. Select the mirror on the sheet and press Delete to hide it.")
+								 : tr("Draws the reference to the coil (/sheet.column) beside the contact."));
+		connect(shown, &QCheckBox::toggled, this, [this, id, key](bool on) {
+			edit(QStringLiteral("edit.setInstanceText"), { { QStringLiteral("instance"), qulonglong(id) }, { QStringLiteral("key"), key }, { QStringLiteral("shown"), on } });
 		});
-		form->addRow(QString(), hidden);
-		addEditor(hidden);
+		form->addRow(QString(), shown);
+		addEditor(shown);
 
 		QWidget* offsetRow = new QWidget(parent);
 		QHBoxLayout* offsetLayout = new QHBoxLayout(offsetRow);
@@ -1384,7 +1525,7 @@ namespace CircuitSimulator
 			std::optional<ParameterDecl> shared = parameter;
 			for (const Instance* instance : instances)
 			{
-				const ParameterDecl* other = project.definition(instance->definition)->parameter(parameter.key);
+				const ParameterDecl* other = project.definitionOf(*instance)->parameter(parameter.key);
 				if (!other || other->exposure == Exposure::Hidden || other->defaultValue.index() != parameter.defaultValue.index() || other->unit != parameter.unit)
 				{
 					shared.reset();
@@ -1421,7 +1562,7 @@ namespace CircuitSimulator
 		for (const Instance* instance : instances)
 		{
 			ids.push_back(instance->id());
-			const ParameterValue own = valueOf(*instance, *project.definition(instance->definition)->parameter(parameter.key));
+			const ParameterValue own = valueOf(*instance, *project.definitionOf(*instance)->parameter(parameter.key));
 			if (!shown)
 				shown = own;
 			else if (!(*shown == own))
@@ -1578,7 +1719,7 @@ namespace CircuitSimulator
 				problem = new QLabel(parent);
 				problem->setObjectName(name + QStringLiteral(".error"));
 				problem->setWordWrap(true);
-				problem->setStyleSheet(QStringLiteral("color: #d04040;"));
+				setMessageStyle(problem, MessageTone::Error);
 				problem->hide();
 				if (preview && std::holds_alternative<Formula>(value))
 				{
@@ -1701,7 +1842,7 @@ namespace CircuitSimulator
 			std::optional<ActionBinding> binding;
 			for (const Instance* instance : instances)
 			{
-				const ActionDecl* own = actionOf(*project.definition(instance->definition), action.key);
+				const ActionDecl* own = actionOf(*project.definitionOf(*instance), action.key);
 				if (!own || own->exposure != Exposure::Editable)
 				{
 					shared = false;
@@ -1881,6 +2022,39 @@ namespace CircuitSimulator
 		QVBoxLayout* layout = new QVBoxLayout(box);
 		layout->setContentsMargins(0, 0, 0, 0);
 
+		// The Device source (T-215): the action follows the drive of the device the part is linked to (Runtime step 2:
+		// the OR of the device's drivers). Named with the linked device's tag; not offered on a driver, whose action
+		// would follow its own drive and latch, nor on an analog action, which a device gives no value to.
+		bool drivesItself = false;
+		bool unlinked = false;
+		QStringList linkedTags;
+		for (Id id : ids)
+		{
+			const Instance* instance = block.instance(id);
+			const Definition* part = instance ? m_session.context().project.definitionOf(*instance) : nullptr;
+			drivesItself = drivesItself || (part && isDriver(*part));
+			const Device* device = instance ? block.device(instance->device()) : nullptr;
+			if (!device)
+				unlinked = true;
+			else if (!linkedTags.contains(device->tag))
+				linkedTags.append(device->tag);
+		}
+		const bool deviceOffered = !drivesItself && !analog;
+		const bool oneLinked = linkedTags.size() == 1 && !unlinked;
+		const QString deviceText = oneLinked ? tr("Linked device (%1)").arg(linkedTags.front()) : linkedTags.isEmpty() ? tr("Device (not linked)") : tr("Linked device");
+		QString deviceHelp;
+		if (drivesItself)
+			deviceHelp = tr("Linked device: not available, because this part drives its own device; the action would follow itself and latch.");
+		else if (analog)
+			deviceHelp = tr("Linked device: not available for a value, because a device has no value to follow.");
+		else if (oneLinked)
+			deviceHelp = tr("Linked device: follows the coil or drive of %1. The action is on while %1 is switched on; for example, a contact "
+							"switches when the coil of %1 picks up.")
+							 .arg(linkedTags.front());
+		else
+			deviceHelp = tr("Linked device: follows the coil or drive of the device the part is linked to; for example, a contact switches when "
+							"the coil of K1 picks up. Link the part to a device under \"Bound to\" or by giving it the device's tag.");
+
 		const bool pending = m_pending && m_pending->action == key;
 		ActionBinding rows = binding;
 		if (pending)
@@ -1916,11 +2090,15 @@ namespace CircuitSimulator
 			kind->setObjectName(prefix + QStringLiteral("kind"));
 			kind->addItem(analog ? tr("Mouse wheel") : tr("Mouse"), QStringLiteral("mouse"));
 			kind->addItem(analog ? tr("Key pair") : tr("Key"), QStringLiteral("key"));
-			kind->addItem(tr("Device"), QStringLiteral("device"));
+			kind->addItem(deviceText, QStringLiteral("device"));
+			kind->setItemData(2, deviceHelp, Qt::ToolTipRole);
+			if (QStandardItemModel* items = qobject_cast<QStandardItemModel*>(kind->model()))
+				if (QStandardItem* item = items->item(2))
+					item->setEnabled(deviceOffered);
 			kind->setCurrentIndex(source.kind == ActionSource::Kind::Mouse ? 0 : source.kind == ActionSource::Kind::Key ? 1 : 2);
-			kind->setToolTip(analog ? tr("Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. "
-										 "Device: a value of the part's device.")
-									: tr("Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part's device."));
+			kind->setToolTip((analog ? tr("Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it.")
+									 : tr("Mouse: left button on the symbol. Key: a keyboard key."))
+							 + QLatin1Char('\n') + deviceHelp);
 			connect(kind, &QComboBox::currentIndexChanged, this, [change, source](int chosen) {
 				ActionSource changed = source;
 				changed.kind = chosen == 0 ? ActionSource::Kind::Mouse : chosen == 1 ? ActionSource::Kind::Key : ActionSource::Kind::Device;
@@ -1995,6 +2173,14 @@ namespace CircuitSimulator
 			addEditor(remove);
 			layout->addWidget(row);
 		}
+		// A help line under the rows while one of them follows the device.
+		if (std::any_of(rows.begin(), rows.end(), [](const ActionSource& row) { return row.kind == ActionSource::Kind::Device; }))
+		{
+			QLabel* help = new QLabel(deviceHelp, box);
+			help->setObjectName(name + QStringLiteral(".deviceHelp"));
+			help->setWordWrap(true);
+			layout->addWidget(help);
+		}
 		if (mixed)
 		{
 			QLabel* label = new QLabel(tr("mixed"), box);
@@ -2049,7 +2235,7 @@ namespace CircuitSimulator
 			for (const Sheet& sheet : block.sheets())
 				for (const Instance& other : sheet.instances())
 				{
-					const Definition* part = project.definition(other.definition);
+					const Definition* part = project.definitionOf(other);
 					if (!part || std::find(ids.begin(), ids.end(), other.id()) != ids.end())
 						continue;
 					const bool uses = std::any_of(part->actions.begin(), part->actions.end(), [&other, &sequence](const ActionDecl& action) {
@@ -2072,7 +2258,7 @@ namespace CircuitSimulator
 			QLabel* clash = new QLabel(warnings.join(QLatin1Char('\n')), box);
 			clash->setObjectName(name + QStringLiteral(".clash"));
 			clash->setWordWrap(true);
-			clash->setStyleSheet(QStringLiteral("color: #c07000;"));
+			setMessageStyle(clash, MessageTone::Warning);
 			layout->addWidget(clash);
 		}
 		if (!infos.isEmpty())
@@ -2106,7 +2292,7 @@ namespace CircuitSimulator
 	void PropertiesPanel::buildLive(QFormLayout* form, const Definition& block, const Instance& instance)
 	{
 		const Project& project = m_session.context().project;
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		std::shared_ptr<const Frame> frame = m_frame;
 		if (!frame && m_session.context().runner)
 			frame = m_session.context().runner->frame();
@@ -2152,12 +2338,12 @@ namespace CircuitSimulator
 				m_live->timer = addText("timer", tr("Timer"));
 		}
 		m_live->warning = addText("warning", tr("Warning"));
-		const auto addEntry = [&](SignalRef ref, const QString& name, const QString& label, bool potential) {
+		const auto addEntry = [&](SignalRef ref, const QString& name, const QString& label, bool potential, bool logic = false) {
 			QLabel* value = new QLabel(parent);
 			value->setObjectName(name);
 			form->addRow(mnemonicSafe(label), value);	// a signal or pin name (I-026)
 			ref.path = m_live->path;
-			m_live->entries.push_back({ ref, value, potential });
+			m_live->entries.push_back({ ref, value, potential, logic });
 			// T-173: the row's context menu adds the signal to the Scope panel; dragging it carries the notation there.
 			const QString notation = signalToText(project, m_session.context().simulationRoot, ref);
 			ScopePanel::makeSignalSource(value, m_session, notation);
@@ -2179,14 +2365,23 @@ namespace CircuitSimulator
 			ref.kind = SignalRef::Kind::Potential;
 			ref.instance = instance.id();
 			ref.pin = pin.id();
+			if (pin.domain == Keys::kLogic)
+			{
+				// T-201: a logic pin shows its net's value, with the signal type ("OUT (bit)").
+				addEntry(ref, QStringLiteral("properties.live.pin.") + pin.name, tr("%1 (%2)").arg(pin.name, signalTypeOf(pin)), false, true);
+				continue;
+			}
 			const QString terminal = block.terminal(project, { instance.id(), pin.id() });
 			addEntry(ref, QStringLiteral("properties.live.pin.") + pin.name, tr("U %1").arg(terminal.isEmpty() ? pin.name : terminal), true);
 		}
 
 		// T-176: the Power group of a part that can take or deliver power (not a contact, terminal, earth, protective
 		// device or selector, which are ideal connections). Each row is a signal source for the Scope panel (`M1.p`).
+		const std::vector<PinDecl> declared = pinsOf(project, *definition);
+		const bool logicOnly = !declared.empty()
+							   && std::all_of(declared.begin(), declared.end(), [](const PinDecl& pin) { return pin.domain == Keys::kLogic; });	// T-201
 		const bool connection = behaviour == Keys::kContact || behaviour == Keys::kTerminal || behaviour == Keys::kEarth
-								|| behaviour == Keys::kProtection || behaviour == Keys::kSelector;
+								|| behaviour == Keys::kProtection || behaviour == Keys::kSelector || logicOnly;
 		if (!connection && m_live->component >= 0 && !frame->model->components[std::size_t(m_live->component)].pins.empty())
 		{
 			form->addRow(sectionLabel(tr("Power"), parent));
@@ -2233,8 +2428,18 @@ namespace CircuitSimulator
 		{
 			if (!entry.label)
 				continue;
-			const std::optional<SignalValue> value = m_frame->value(entry.ref);
-			const QString text = !value ? QStringLiteral("-") : entry.potential ? valueText(*value) + QStringLiteral(" V") : valueText(*value);
+			QString text;
+			if (entry.logic)
+			{
+				const int net = m_frame->logicNet(entry.ref);
+				text = net >= 0 && std::size_t(net) < m_frame->logicValues.size() ? logicValueText(m_frame->logicValues[std::size_t(net)])
+																				   : QStringLiteral("-");
+			}
+			else
+			{
+				const std::optional<SignalValue> value = m_frame->value(entry.ref);
+				text = !value ? QStringLiteral("-") : entry.potential ? valueText(*value) + QStringLiteral(" V") : valueText(*value);
+			}
 			if (entry.label->text() != text)
 				entry.label->setText(text);
 		}
@@ -2469,7 +2674,7 @@ namespace CircuitSimulator
 		for (Id id : instances)
 		{
 			const Instance* current = block->instance(id);
-			const Definition* definition = current ? context.project.definition(current->definition) : nullptr;
+			const Definition* definition = current ? context.project.definitionOf(*current) : nullptr;
 			const ParameterDecl* parameter = definition ? definition->parameter(key) : nullptr;
 			if (!parameter)
 				return;

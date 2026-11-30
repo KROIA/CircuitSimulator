@@ -1,5 +1,5 @@
 // @file TST_pageRender.h
-// @brief Tests of layer 2 of the sheet renderer (T-104): paper on the desk, grid only on the paper, frame, zone ticks
+// @brief Tests of layer 2 of the sheet renderer (T-104): paper on the desk, grid only in the drawing area, frame, zone ticks
 // and labels, title block in all three themes (pixel probes); texts follow setTextsVisible; the title block follows
 // edits of the project properties and the sheet; SVG export holds the title and, on a document page, "Page n of N" (T-166); a `none` sheet, and a sheet
 // with page mode off, are drawn exactly as before (byte-identical images and SVG).
@@ -18,7 +18,7 @@ namespace PageRenderTestHelpers
 	constexpr double kPixelsPerGrid = 20;
 
 	// Root block "Pump station" with three sheets; sheet 2 "Control" is A3 landscape (168 x 118.8 grid at 2.5 mm:
-	// frame 8..164 x 4..114.8, title block 92..164 x 98.8..114.8).
+	// frame 4..164 x 4..114.8 (T-218: 10 mm on every side), ISO title block 92..164 x 98.8..114.8).
 	struct Fixture
 	{
 		Project project;
@@ -94,8 +94,9 @@ public:
 	}
 
 private:
-	// Smoke test in dark, light and print: desk around the paper, paper, grid only on the paper (dark, light), the frame
-	// line, a zone tick, the title block outline, the title's text and no grid dots behind the title block.
+	// Smoke test in dark, light and print: desk around the paper, paper, grid only inside the frame (dark, light; T-218:
+	// none in the margin), the frame line, a zone tick, the title block outline, the title's text and no grid dots behind
+	// the title block.
 	TEST_FUNCTION(threeThemes)
 	{
 		TEST_START;
@@ -118,13 +119,16 @@ private:
 			TEST_ASSERT_M(pixelAt(top, corner, QPointF(-0.5, 12.3)) == theme.desk, name);
 			TEST_ASSERT_M(pixelAt(top, corner, QPointF(2.3, 12.3)) == theme.bg, name);
 			TEST_ASSERT_M(pixelAt(top, corner, QPointF(15, 15)) == (theme.showGrid ? theme.grid : theme.bg), name);
-			// The frame: its left line at x = 8 (0.5 mm = 0.2 grid wide), its top line at y = 4.
-			TEST_ASSERT_M(pixelAt(top, corner, QPointF(8, 12.3)) == theme.ink, name);
+			// No grid dot in the margin between the paper edge and the frame (the dot at (2, 15) before T-218).
+			TEST_ASSERT_M(pixelsOtherThan(top, corner, QRectF(1.5, 14.5, 1, 1), theme.bg) == 0, name);
+			// The frame: its left line at x = 4 (0.5 mm = 0.2 grid wide; x = 8 before T-218), its top line at y = 4.
+			TEST_ASSERT_M(pixelAt(top, corner, QPointF(4, 12.3)) == theme.ink, name);
 			TEST_ASSERT_M(pixelAt(top, corner, QPointF(12.3, 4)) == theme.ink, name);
-			// The first zone tick above the frame at the border of columns 1 and 2 (x = 8 + 15.6), 0.25 mm wide.
-			const QImage tick = render(f.project, f.control, kind, QRectF(20, 0, 10, 10));
-			TEST_ASSERT_M(pixelsOtherThan(tick, QRectF(20, 0, 10, 10), QRectF(23.5, 2.5, 0.2, 1), theme.bg) > 0, name);
-			TEST_ASSERT_M(pixelsOtherThan(tick, QRectF(20, 0, 10, 10), QRectF(21.3, 2.5, 0.4, 1), theme.bg) == 0, name);
+			// The first zone tick above the frame at the border of columns 1 and 2 (x = 4 + 16), 0.25 mm wide.
+			const QRectF tickArea(15, 0, 10, 10);
+			const QImage tick = render(f.project, f.control, kind, tickArea);
+			TEST_ASSERT_M(pixelsOtherThan(tick, tickArea, QRectF(19.9, 2.5, 0.2, 1), theme.bg) > 0, name);
+			TEST_ASSERT_M(pixelsOtherThan(tick, tickArea, QRectF(17.3, 2.5, 0.4, 1), theme.bg) == 0, name);
 
 			// The title block: outline on its top edge, the paper colour behind it where a major grid dot would be
 			// (100, 105 lies in the empty customer cell), and the title's text in the title cell (112..144 x 98.8..106.8).
@@ -149,14 +153,14 @@ private:
 		const QRectF area(0, 0, 168, 118.8);
 		const QImage with = render(f.project, f.control, Theme::Kind::Print, area);
 		const QImage without = render(f.project, f.control, Theme::Kind::Print, area, false);
-		// The label "1" in the top margin (column 1: 8..23.6, centre 2 grid above the frame) and the title cell.
-		const QRectF label(14.8, 1, 2, 2);
+		// The label "1" in the top margin (column 1: 4..20, centre 2 grid above the frame) and the title cell.
+		const QRectF label(11, 1, 2, 2);
 		const QRectF title(112.3, 102, 31, 4.5);
 		TEST_ASSERT(pixelsOtherThan(with, area, label, theme.bg) > 0);
 		TEST_COMPARE(pixelsOtherThan(without, area, label, theme.bg), 0);
 		TEST_ASSERT(pixelsOtherThan(with, area, title, theme.bg) > 100);
 		TEST_COMPARE(pixelsOtherThan(without, area, title, theme.bg), 0);
-		TEST_ASSERT(pixelAt(without, area, QPointF(8, 50.3)) == theme.ink);
+		TEST_ASSERT(pixelAt(without, area, QPointF(4, 50.3)) == theme.ink);
 	}
 
 	// The cached title block texts follow the project properties (no stamp), a sheet rename (the block's stamp) and the
@@ -216,7 +220,7 @@ private:
 
 		// The PNG path draws the page too: the frame line in the print theme's ink.
 		const QImage image = renderSheetImage(f.project, f.root(), f.control, layout.paper, kPixelsPerGrid, true);
-		TEST_ASSERT(pixelAt(image, layout.paper, QPointF(8, 50.3)) == Theme::get(Theme::Kind::Print).ink);
+		TEST_ASSERT(pixelAt(image, layout.paper, QPointF(4, 50.3)) == Theme::get(Theme::Kind::Print).ink);
 	}
 
 	// A `none` sheet is drawn byte-identically with and without page mode, as image and as SVG; a sheet with a format

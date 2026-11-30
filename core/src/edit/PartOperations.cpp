@@ -74,6 +74,22 @@ namespace CircuitSimulator
 			return made;
 		}
 
+		// A logic pin (T-198): designated by its name, so notation reaches it (K1.OUT).
+		PinDecl logicPin(const QString& name, int x, int y, const QString& signalType = Keys::kBit)
+		{
+			PinDecl made = pin(name, x, y);
+			made.domain = Keys::kLogic;
+			made.signalType = signalType;
+			return made;
+		}
+
+		// The data types of a constant (T-198).
+		std::vector<ParameterChoice> dataTypes()
+		{
+			return { choice(Keys::kBit, texts(u"Bit", u"Bit")), choice(Keys::kInt, texts(u"Integer", u"Ganzzahl")),
+					 choice(Keys::kReal, texts(u"Real", u"Gleitkommazahl")) };
+		}
+
 		// The parameters of the voltage and power rating (Coil, Load).
 		std::vector<ParameterDecl> rating(double power)
 		{
@@ -108,8 +124,12 @@ namespace CircuitSimulator
 			BehaviourInfo source{ Keys::kSource, texts(u"Source", u"Quelle"), {}, {}, {}, QStringLiteral("G"), QString(), true };
 			source.parameters = { parameter(Keys::kKind, Keys::kDc, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
 											{ choice(Keys::kDc, texts(u"DC", u"Gleichspannung")), choice(Keys::kAc1, texts(u"AC single-phase", u"Wechselspannung")),
-											  choice(Keys::kAc3, texts(u"AC three-phase", u"Drehstrom")) }),
-								  parameter(Keys::kVoltage, 24.0, Exposure::Editable, texts(u"Voltage", u"Spannung"), QStringLiteral("V"), 0.1) };
+											  choice(Keys::kAc3, texts(u"AC three-phase", u"Drehstrom")),
+											  choice(Keys::kPoint, texts(u"Signal source (one potential)", u"Signalquelle (ein Potential)")) }),
+								  parameter(Keys::kVoltage, 24.0, Exposure::Editable, texts(u"Voltage", u"Spannung"), QStringLiteral("V"), 0.1),
+								  // Read by the point kind only (T-219), so hidden on a new part of the default kind dc.
+								  parameter(Keys::kPotential, Keys::kPotentialL1, Exposure::Hidden, texts(u"Potential", u"Potential")),
+								  parameter(Keys::kDcVoltage, 24.0, Exposure::Hidden, texts(u"DC voltage (L+)", u"Gleichspannung (L+)"), QStringLiteral("V"), 0.1) };
 			for (ParameterDecl& decl : protection())
 				source.parameters.push_back(std::move(decl));
 			source.actions = { resetAction() };
@@ -133,7 +153,10 @@ namespace CircuitSimulator
 
 			// A new contact starts as an auxiliary contact: it follows its device (02 section 4).
 			BehaviourInfo contact{ Keys::kContact, texts(u"Contact", u"Kontakt"), {}, {}, {}, QString(), QString(), true };
-			contact.parameters = { parameter(Keys::kNormallyOpen, true, Exposure::ReadOnly, texts(u"Normally open", u"Schliesser")) };
+			// contactTypes (T-221): NO or NC per pole ("no,nc,..."), empty = every pole as normallyOpen; a switch's contact
+			// list sets it.
+			contact.parameters = { parameter(Keys::kNormallyOpen, true, Exposure::ReadOnly, texts(u"Normally open", u"Schliesser")),
+								   parameter(Keys::kContactTypes, QString(), Exposure::Hidden, texts(u"Contact types", u"Kontaktarten")) };
 			ActionSource device;
 			device.kind = ActionSource::Kind::Device;
 			contact.actions = { action(Keys::kSwitch, { device }, true, Exposure::ReadOnly, texts(u"Switch (from the device)", u"Schalten (vom Betriebsmittel)")),
@@ -161,7 +184,7 @@ namespace CircuitSimulator
 			load.pins = { pin(QStringLiteral("X1"), 0, -2), pin(QStringLiteral("X2"), 0, 2) };
 			infos.push_back(load);
 
-			// Selector switch 0-I-II (T-164): two NO poles, pole k closed in position k; switchManual steps on.
+			// Selector switch 0-I-II (T-164): two NO poles 1-2 and 3-4 (T-216), pole k closed in position k; switchManual steps on.
 			BehaviourInfo selector{ Keys::kSelector, texts(u"Selector switch", u"Wahlschalter"), {}, {}, {}, QStringLiteral("S"), QString(), true };
 			ActionSource click;
 			click.kind = ActionSource::Kind::Mouse;
@@ -170,7 +193,7 @@ namespace CircuitSimulator
 								 action(Keys::kSelect0, {}, false, Exposure::Editable, texts(u"Position 0", u"Stellung 0")),
 								 action(Keys::kSelect1, {}, false, Exposure::Editable, texts(u"Position I", u"Stellung I")),
 								 action(Keys::kSelect2, {}, false, Exposure::Editable, texts(u"Position II", u"Stellung II")) };
-			selector.pins = { pin(QStringLiteral("13"), 0, -2), pin(QStringLiteral("14"), 0, 2), pin(QStringLiteral("23"), 2, -2), pin(QStringLiteral("24"), 2, 2) };
+			selector.pins = { pin(QStringLiteral("1"), 0, -2), pin(QStringLiteral("2"), 0, 2), pin(QStringLiteral("3"), 2, -2), pin(QStringLiteral("4"), 2, 2) };
 			infos.push_back(selector);
 
 			// Terminal, socket outlet (T-164): connection points only. A one-pin part is a terminal of a strip (its device).
@@ -290,6 +313,138 @@ namespace CircuitSimulator
 							pin(QStringLiteral("L+"), -2, 4), pin(QStringLiteral("M"), 2, 4) };
 			infos.push_back(supply);
 
+			// Logic parts (T-197, T-198, D-065 Q4/Q5): signal flow left to right, inputs at x = -3, outputs at x = 3.
+			BehaviourInfo gate{ Keys::kGate, texts(u"Logic gate", u"Logikgatter"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			gate.parameters = { parameter(Keys::kKind, Keys::kAnd, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+										  { choice(Keys::kAnd, texts(u"AND", u"UND")), choice(Keys::kOr, texts(u"OR", u"ODER")),
+											choice(Keys::kXor, texts(u"XOR", u"Exklusiv-ODER")), choice(Keys::kNot, texts(u"NOT", u"NICHT")),
+											choice(Keys::kNand, texts(u"NAND", u"NAND")), choice(Keys::kNor, texts(u"NOR", u"NOR")) }) };
+			gate.pins = { logicPin(QStringLiteral("IN1"), -3, -1), logicPin(QStringLiteral("IN2"), -3, 1), logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(gate);
+
+			BehaviourInfo clock{ Keys::kClock, texts(u"Clock generator", u"Taktgeber"), {}, {}, {}, QStringLiteral("G"), QString(), true };
+			ParameterDecl period = parameter(Keys::kPeriod, 1.0, Exposure::Editable, texts(u"Period", u"Periodendauer"), QStringLiteral("s"), 0.0);
+			ParameterDecl duty = parameter(Keys::kDuty, 0.5, Exposure::Editable, texts(u"Duty cycle", u"Tastgrad"), QString(), 0.0, 1.0);
+			period.tunable = true;
+			duty.tunable = true;
+			clock.parameters = { period, duty };
+			clock.pins = { logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(clock);
+
+			BehaviourInfo constant{ Keys::kConstant, texts(u"Constant", u"Konstante"), {}, {}, {}, QString(), QString(), true };
+			ParameterDecl value = parameter(Keys::kValue, 1.0, Exposure::Editable, texts(u"Value", u"Wert"));
+			value.tunable = true;
+			constant.parameters = { parameter(Keys::kDataType, Keys::kBit, Exposure::ReadOnly, texts(u"Data type", u"Datentyp"), QString(), std::nullopt,
+											  std::nullopt, dataTypes()),
+									value };
+			constant.pins = { logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(constant);
+
+			BehaviourInfo logicSwitch{ Keys::kLogicSwitch, texts(u"Logic switch", u"Logikschalter"), {}, {}, {}, QStringLiteral("S"), QString(), true };
+			logicSwitch.parameters = { parameter(Keys::kInitialState, false, Exposure::Editable, texts(u"Initial state on", u"Anfangszustand ein")) };
+			ActionSource toggle;
+			toggle.kind = ActionSource::Kind::Mouse;
+			toggle.mode = ActionSource::Mode::Toggle;
+			logicSwitch.actions = { action(Keys::kSwitchManual, { toggle }, false, Exposure::Editable, texts(u"Operate by hand", u"Von Hand betätigen")) };
+			logicSwitch.pins = { logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(logicSwitch);
+
+			BehaviourInfo indicator{ Keys::kIndicator, texts(u"Indicator", u"Logikanzeige"), {}, {}, {}, QStringLiteral("P"), QString(), true };
+			indicator.pins = { logicPin(QStringLiteral("IN"), -2, 0) };
+			infos.push_back(indicator);
+
+			BehaviourInfo display{ Keys::kDisplay, texts(u"Numeric display", u"Zahlenanzeige"), {}, {}, {}, QStringLiteral("P"), QString(), true };
+			display.parameters = { parameter(Keys::kDecimals, 0.0, Exposure::Editable, texts(u"Decimals", u"Nachkommastellen"), QString(), 0.0, 6.0),
+								   parameter(Keys::kUnit, QString(), Exposure::Editable, texts(u"Unit", u"Einheit")) };
+			display.pins = { logicPin(QStringLiteral("IN"), -3, 0, Keys::kInt) };
+			infos.push_back(display);
+
+			// Electrical <-> logic bridge (T-200, D-065 Q8): electrical pins first, the logic pin last; a new part is a digital
+			// input (I, M -> OUT).
+			BehaviourInfo bridge{ Keys::kBridge, texts(u"Electrical/logic bridge", u"Brücke Elektrik/Logik"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			bridge.parameters = {
+				parameter(Keys::kKind, Keys::kDi, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kDi, texts(u"Digital input", u"Digitaleingang")), choice(Keys::kDo, texts(u"Digital output", u"Digitalausgang")),
+							choice(Keys::kRelay, texts(u"Relay output", u"Relaisausgang")), choice(Keys::kAi, texts(u"Analog input", u"Analogeingang")),
+							choice(Keys::kAo, texts(u"Analog output", u"Analogausgang")) }),
+				parameter(Keys::kHighThreshold, 15.0, Exposure::ReadOnly, texts(u"Switch-on threshold", u"Einschaltschwelle"), QStringLiteral("V")),
+				parameter(Keys::kLowThreshold, 5.0, Exposure::ReadOnly, texts(u"Switch-off threshold", u"Ausschaltschwelle"), QStringLiteral("V")),
+				parameter(Keys::kResistance, 3300.0, Exposure::ReadOnly, texts(u"Input resistance", u"Eingangswiderstand"), QString::fromUtf16(u"Ω"), 0.0),
+				parameter(Keys::kRatedCurrent, 0.5, Exposure::Hidden, texts(u"Rated current", u"Bemessungsstrom"), QStringLiteral("A"), 0.0),
+				parameter(Keys::kPullInDelay, 0.01, Exposure::Hidden, texts(u"Pull-in delay", u"Anzugsverzögerung"), QStringLiteral("s"), 0.0),
+				parameter(Keys::kDropOutDelay, 0.005, Exposure::Hidden, texts(u"Drop-out delay", u"Abfallverzögerung"), QStringLiteral("s"), 0.0),
+				parameter(Keys::kScaleMin, 0.0, Exposure::Hidden, texts(u"Value at 0 V", u"Wert bei 0 V")),
+				parameter(Keys::kScaleMax, 10.0, Exposure::Hidden, texts(u"Value at 10 V", u"Wert bei 10 V")) };
+			bridge.pins = { pin(QStringLiteral("I"), 0, -3), pin(QStringLiteral("M"), 0, 3), logicPin(QStringLiteral("OUT"), 3, 0) };
+			infos.push_back(bridge);
+
+			// IEC 61131-3 function blocks (T-199, D-065 Q4/Q5): FBD boxes, inputs left on the rows y -1 and 1, outputs right; a
+			// side with one pin opposite two has it on the first row, one pin on each side sits at y 0. A new part is the
+			// first kind of each.
+			const auto tunablePreset = [](double value, const LocalizedText& label, const QString& unit) {
+				ParameterDecl preset = parameter(Keys::kPreset, value, Exposure::Editable, label, unit, 0.0);
+				preset.tunable = true;
+				return preset;
+			};
+			const auto kindOf = [](const QString& value, std::vector<ParameterChoice> choices) {
+				return parameter(Keys::kKind, value, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt, std::move(choices));
+			};
+			const auto numberTypes = []() {
+				return parameter(Keys::kDataType, Keys::kInt, Exposure::ReadOnly, texts(u"Data type", u"Datentyp"), QString(), std::nullopt, std::nullopt,
+								 { choice(Keys::kInt, texts(u"Integer", u"Ganzzahl")), choice(Keys::kReal, texts(u"Real", u"Gleitkommazahl")) });
+			};
+
+			BehaviourInfo timer{ Keys::kTimer, texts(u"Timer (IEC)", u"Zeitglied (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			timer.parameters = { kindOf(Keys::kTon, { choice(Keys::kTon, texts(u"On-delay TON", u"Einschaltverzögerung TON")),
+													  choice(Keys::kTof, texts(u"Off-delay TOF", u"Ausschaltverzögerung TOF")),
+													  choice(Keys::kTp, texts(u"Pulse TP", u"Impuls TP")) }),
+								 tunablePreset(5.0, texts(u"Preset time PT", u"Vorgabezeit PT"), QStringLiteral("s")) };
+			timer.pins = { logicPin(QStringLiteral("IN"), -3, -1), logicPin(QStringLiteral("Q"), 3, -1), logicPin(QStringLiteral("ET"), 3, 1, Keys::kReal) };
+			infos.push_back(timer);
+
+			BehaviourInfo counter{ Keys::kCounter, texts(u"Counter (IEC)", u"Zähler (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			counter.parameters = { kindOf(Keys::kCtu, { choice(Keys::kCtu, texts(u"Up counter CTU", u"Vorwärtszähler CTU")),
+														choice(Keys::kCtd, texts(u"Down counter CTD", u"Rückwärtszähler CTD")) }),
+								   tunablePreset(5.0, texts(u"Preset value PV", u"Vorgabewert PV"), QString()) };
+			counter.pins = { logicPin(QStringLiteral("CU"), -3, -1), logicPin(QStringLiteral("R"), -3, 1), logicPin(QStringLiteral("Q"), 3, -1),
+							 logicPin(QStringLiteral("CV"), 3, 1, Keys::kInt) };
+			infos.push_back(counter);
+
+			BehaviourInfo flipFlop{ Keys::kFlipFlop, texts(u"Flip-flop (IEC)", u"Flipflop (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			flipFlop.parameters = { kindOf(Keys::kSr, { choice(Keys::kSr, texts(u"Set-dominant SR", u"Setzdominant SR")),
+														choice(Keys::kRs, texts(u"Reset-dominant RS", u"Rücksetzdominant RS")) }),
+									parameter(Keys::kInitialState, false, Exposure::Editable, texts(u"Initial state Q1", u"Anfangszustand Q1")) };
+			flipFlop.pins = { logicPin(QStringLiteral("S1"), -3, -1), logicPin(QStringLiteral("R"), -3, 1), logicPin(QStringLiteral("Q1"), 3, -1) };
+			infos.push_back(flipFlop);
+
+			BehaviourInfo edge{ Keys::kEdge, texts(u"Edge detection (IEC)", u"Flankenerkennung (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			edge.parameters = { kindOf(Keys::kRising, { choice(Keys::kRising, texts(u"Rising edge R_TRIG", u"Steigende Flanke R_TRIG")),
+														choice(Keys::kFalling, texts(u"Falling edge F_TRIG", u"Fallende Flanke F_TRIG")) }) };
+			edge.pins = { logicPin(QStringLiteral("CLK"), -3, 0), logicPin(QStringLiteral("Q"), 3, 0) };
+			infos.push_back(edge);
+
+			BehaviourInfo compare{ Keys::kCompare, texts(u"Comparison (IEC)", u"Vergleich (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			compare.parameters = { kindOf(Keys::kGt, { choice(Keys::kGt, texts(u"Greater GT", u"Grösser GT")), choice(Keys::kGe, texts(u"Greater or equal GE", u"Grösser oder gleich GE")),
+													   choice(Keys::kEq, texts(u"Equal EQ", u"Gleich EQ")), choice(Keys::kNe, texts(u"Not equal NE", u"Ungleich NE")),
+													   choice(Keys::kLe, texts(u"Less or equal LE", u"Kleiner oder gleich LE")), choice(Keys::kLt, texts(u"Less LT", u"Kleiner LT")) }),
+								   numberTypes(), parameter(Keys::kTolerance, 1e-6, Exposure::Editable, texts(u"Tolerance (real EQ, NE)", u"Toleranz (Gleitkomma EQ, NE)"), QString(), 0.0) };
+			compare.pins = { logicPin(QStringLiteral("IN1"), -3, -1, Keys::kInt), logicPin(QStringLiteral("IN2"), -3, 1, Keys::kInt), logicPin(QStringLiteral("OUT"), 3, -1) };
+			infos.push_back(compare);
+
+			BehaviourInfo arithmetic{ Keys::kArithmetic, texts(u"Arithmetic (IEC)", u"Arithmetik (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			arithmetic.parameters = { kindOf(Keys::kAdd, { choice(Keys::kAdd, texts(u"Add ADD", u"Addieren ADD")), choice(Keys::kSub, texts(u"Subtract SUB", u"Subtrahieren SUB")),
+														   choice(Keys::kMul, texts(u"Multiply MUL", u"Multiplizieren MUL")), choice(Keys::kDiv, texts(u"Divide DIV", u"Dividieren DIV")) }),
+									  numberTypes() };
+			arithmetic.pins = { logicPin(QStringLiteral("IN1"), -3, -1, Keys::kInt), logicPin(QStringLiteral("IN2"), -3, 1, Keys::kInt),
+								logicPin(QStringLiteral("OUT"), 3, -1, Keys::kInt) };
+			infos.push_back(arithmetic);
+
+			BehaviourInfo convert{ Keys::kConvert, texts(u"Type conversion (IEC)", u"Typwandlung (IEC)"), {}, {}, {}, QStringLiteral("K"), QString(), true };
+			convert.parameters = { kindOf(Keys::kBoolToInt, { choice(Keys::kBoolToInt, texts(u"BOOL_TO_INT", u"BOOL_TO_INT")), choice(Keys::kIntToReal, texts(u"INT_TO_REAL", u"INT_TO_REAL")),
+															  choice(Keys::kRealToInt, texts(u"REAL_TO_INT", u"REAL_TO_INT")) }) };
+			convert.pins = { logicPin(QStringLiteral("IN"), -3, 0), logicPin(QStringLiteral("OUT"), 3, 0, Keys::kInt) };
+			infos.push_back(convert);
+
 			// A port's pin is the block's pin (01 rule 5): it is not authored.
 			BehaviourInfo port{ Keys::kPort, texts(u"Port", u"Port"), {}, {}, { pin(QStringLiteral("1"), -2, 0, false) }, QString(), QString(), false };
 			port.parameters = {
@@ -303,6 +458,10 @@ namespace CircuitSimulator
 							choice(QStringLiteral("mechanical"), texts(u"Mechanical", u"Mechanik")),
 							choice(QStringLiteral("electronics"), texts(u"Electronics", u"Elektronik")) }),
 				parameter(Keys::kBusType, QString(), Exposure::Editable, texts(u"Bus type", u"Bustyp")),
+				// T-196: the signal type of a logic port (ignored on the other domains).
+				parameter(Keys::kSignalType, Keys::kBit, Exposure::Editable, texts(u"Signal type", u"Signaltyp"), QString(), std::nullopt, std::nullopt,
+						  { choice(Keys::kBit, texts(u"Bit", u"Bit")), choice(Keys::kInt, texts(u"Integer", u"Ganzzahl")),
+							choice(Keys::kReal, texts(u"Real", u"Gleitkommazahl")) }),
 			};
 			infos.push_back(port);
 			return infos;
@@ -566,6 +725,23 @@ namespace CircuitSimulator
 			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
 		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)
 			return PinRule{};
+		// Logic (T-198): a gate has 1 to 4 inputs and OUT; a clock OUT and an optional EN; the others one pin.
+		if (behaviour == Keys::kGate)
+			return PinRule{ { 2, 3, 4, 5 }, 0 };
+		if (behaviour == Keys::kClock)
+			return PinRule{ { 1, 2 }, 0 };
+		if (behaviour == Keys::kConstant || behaviour == Keys::kLogicSwitch || behaviour == Keys::kIndicator || behaviour == Keys::kDisplay)
+			return PinRule{ { 1 }, 0 };
+		// Bridges (T-200): two electrical pins and the logic pin (di, relay, ai, ao), three and the logic pin (do).
+		if (behaviour == Keys::kBridge)
+			return PinRule{ { 3, 4 }, 0 };
+		// IEC blocks (T-199): the inputs and the outputs of their kind.
+		if (behaviour == Keys::kTimer || behaviour == Keys::kFlipFlop || behaviour == Keys::kCompare || behaviour == Keys::kArithmetic)
+			return PinRule{ { 3 }, 0 };
+		if (behaviour == Keys::kCounter)
+			return PinRule{ { 4 }, 0 };
+		if (behaviour == Keys::kEdge || behaviour == Keys::kConvert)
+			return PinRule{ { 2 }, 0 };
 		if (behaviour == Keys::kSource)
 		{
 			// The behaviour reads `kind` with dc as its fallback; an instance cannot change it unless it is editable.
@@ -578,6 +754,8 @@ namespace CircuitSimulator
 				return PinRule{ { 3 }, 0 };
 			if (value == Keys::kDc)
 				return PinRule{ { 2 }, 0 };
+			if (value == Keys::kPoint)
+				return PinRule{ { 1 }, 0 };	// signal source (T-219)
 		}
 		return std::nullopt;
 	}

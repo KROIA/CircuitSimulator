@@ -39,7 +39,7 @@ namespace CircuitSimulator
 			std::sort(instances.begin(), instances.end(), [](const Instance* a, const Instance* b) { return a->id() < b->id(); });
 			for (const Instance* instance : instances)
 			{
-				const Definition* inner = project.definition(instance->definition);
+				const Definition* inner = project.definitionOf(*instance);
 				if (inner && inner->kind() == Definition::Kind::Block && !seen.count(inner->id()))
 					collectBlocks(project, *inner, seen, blocks);
 			}
@@ -130,7 +130,7 @@ namespace CircuitSimulator
 				if (!named.empty())
 					return hit(QStringLiteral("notation"), first, block, sheet, instance.id(), named);
 			}
-			const Definition* definition = project.definition(instance.definition);
+			const Definition* definition = project.definitionOf(instance);
 			const QString name = definition ? matchedName(*definition, text) : QString();
 			if (!name.isEmpty())
 				return hit(QStringLiteral("definition"), name, block, sheet, instance.id(), places);

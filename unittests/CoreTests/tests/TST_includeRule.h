@@ -15,8 +15,9 @@
 
 // The include rule: a module includes only the modules in its "may include" list,
 // QtGui only where the table allows it, and only ui includes QtWidgets and the
-// widget libraries (RibbonWidget, QtLLM, AppSettings, ScriptHost).
-// CS_CORE_DIR, CS_QT_INCLUDE_DIR and CS_UI_LIBRARY_INCLUDE_DIRS come from the CMakeLists.txt.
+// widget libraries (RibbonWidget, QtLLM, AppSettings, ScriptHostWidgets). The ScriptHost engine headers (ScriptEngine.h,
+// ScriptMethod.h, ScriptExtension.h, ...) are for commands and ui only (T-202, D-065 Q12).
+// CS_CORE_DIR, CS_QT_INCLUDE_DIR, CS_UI_LIBRARY_INCLUDE_DIRS and CS_SCRIPT_ENGINE_INCLUDE_DIR come from the CMakeLists.txt.
 class IncludeRule
 {
 public:
@@ -29,6 +30,7 @@ public:
 		std::stringstream libraryDirs(CS_UI_LIBRARY_INCLUDE_DIRS);
 		for (std::string dir; std::getline(libraryDirs, dir, '|');)
 			addHeaders(m_widgetHeaders, dir, true);
+		addHeaders(m_scriptEngineHeaders, CS_SCRIPT_ENGINE_INCLUDE_DIR, true);
 	}
 
 	const std::filesystem::path& coreDir() const { return m_coreDir; }
@@ -78,6 +80,7 @@ private:
 		std::set<std::string> modules;	// other modules it may include
 		bool gui;						// may include QtGui
 		bool widgets;					// may include QtWidgets and the widget libraries
+		bool scriptEngine;				// may include the ScriptHost engine (not its widgets)
 	};
 
 	std::string violation(const std::string& module, const Rule& rule, const std::filesystem::path& fileDir, const std::string& include, bool quoted) const
@@ -99,6 +102,8 @@ private:
 		const std::string qtModule = include.substr(0, include.find('/'));
 		if (!rule.widgets && (qtModule == "QtWidgets" || m_widgetHeaders.count(include)))
 			return "QtWidgets and the widget libraries are for ui only";
+		if (!rule.scriptEngine && m_scriptEngineHeaders.count(include))
+			return "the ScriptHost engine is for commands and ui only";
 		if (!rule.gui && (qtModule == "QtGui" || m_guiHeaders.count(include)))
 			return "QtGui is not allowed in this module";
 		return "";
@@ -127,18 +132,19 @@ private:
 	}
 
 	inline static const std::map<std::string, Rule> s_rules{
-		{ "model",      { {}, false, false } },
-		{ "file",       { { "model" }, false, false } },
-		{ "edit",       { { "model" }, false, false } },
-		{ "simulation", { { "model" }, false, false } },
-		{ "commands",   { { "model", "file", "edit", "simulation", "render" }, true, false } },	// render: page export (T-110)
-		{ "render",     { { "model", "simulation" }, true, false } },
-		{ "ui",         { { "model", "file", "edit", "simulation", "commands", "render" }, true, true } },
+		{ "model",      { {}, false, false, false } },
+		{ "file",       { { "model" }, false, false, false } },
+		{ "edit",       { { "model" }, false, false, false } },
+		{ "simulation", { { "model" }, false, false, false } },
+		{ "commands",   { { "model", "file", "edit", "simulation", "render" }, true, false, true } },	// render: page export (T-110); ScriptHost engine (T-202)
+		{ "render",     { { "model", "simulation" }, true, false, false } },
+		{ "ui",         { { "model", "file", "edit", "simulation", "commands", "render" }, true, true, true } },
 	};
 
 	std::filesystem::path m_coreDir;
 	std::set<std::string> m_guiHeaders;
 	std::set<std::string> m_widgetHeaders;
+	std::set<std::string> m_scriptEngineHeaders;
 	std::vector<std::string> m_missingDirs;
 };
 
@@ -200,6 +206,15 @@ private:
 		TEST_COMPARE(count("simulation", "#include \"render/Render.h\"\n"), size_t(1));
 		TEST_COMPARE(count("commands", "#include \"render/Render.h\"\n"), size_t(0));	// page export (T-110)
 		TEST_COMPARE(count("commands", "#include \"ui/Ui.h\"\n"), size_t(1));
+
+		// The ScriptHost engine: commands and ui (T-202, D-065 Q12); its widgets: ui only.
+		TEST_COMPARE(count("commands", "#include \"ScriptEngine.h\"\n#include \"ScriptMethod.h\"\n#include \"ScriptExtension.h\"\n"), size_t(0));
+		TEST_COMPARE(count("ui", "#include \"ScriptEngine.h\"\n#include \"ScriptsWidget.h\"\n"), size_t(0));
+		TEST_COMPARE(count("commands", "#include \"ScriptsWidget.h\"\n"), size_t(1));
+		TEST_COMPARE(count("commands", "#include \"ScriptHostWidgets.h\"\n"), size_t(1));
+		TEST_COMPARE(count("simulation", "#include \"ScriptEngine.h\"\n"), size_t(1));
+		TEST_COMPARE(count("model", "#include \"ScriptMethod.h\"\n"), size_t(1));
+		TEST_COMPARE(count("render", "#include \"ScriptEngine.h\"\n"), size_t(1));
 	}
 
 	TEST_FUNCTION(coreFollowsIncludeRule)

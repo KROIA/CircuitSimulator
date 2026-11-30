@@ -10,6 +10,7 @@
 #include "render/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
+#include "render/Probe.h"
 #include "CrossReferenceLayout.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
@@ -55,6 +56,7 @@ namespace CircuitSimulator
 		constexpr double kWarningInset = 4 * kPixel;		// the warning sign: its centre from the top-right corner of the part
 		constexpr double kWarningSize = 14 * kPixel;		// its side
 		constexpr double kLinkWidth = 1.5 * kPixel;			// dashed link line from a selected coil to its contacts
+		constexpr double kBadgeSize = 0.5;					// the value badge's text height on an int or real net (T-201)
 
 		constexpr double kGlyphDelayScale = 0.5;	// the delay mark on a contact mirror's glyph, of its symbol size (T-190)
 
@@ -159,7 +161,7 @@ namespace CircuitSimulator
 						point.wired = true;
 					}
 			for (const Instance& instance : sheet.instances())
-				if (const Definition* definition = project.definition(instance.definition))
+				if (const Definition* definition = project.definitionOf(instance))
 					for (const PinDecl& pin : pinsOf(project, *definition))
 						++points[packed(instance.pinPosition(pin))].degree;
 			for (const Label& label : sheet.labels())
@@ -212,6 +214,33 @@ namespace CircuitSimulator
 		};
 		constexpr std::size_t kJunctionCacheSize = 8;	// sheets kept; a view draws one, a session has a few open
 
+		// The stroke of a logic net with `value` while simulating (T-201, D-065 Q6): a bit by logicHigh / logicLow, an int
+		// or real net in logicData, X in `warn`, Z dashed in `dead`.
+		Stroke logicStroke(const Theme& theme, const LogicValue& value)
+		{
+			Stroke stroke;
+			stroke.logic = true;
+			switch (value.kind)
+			{
+			case LogicValue::Kind::Bit:
+				stroke.colour = value.integer != 0 ? theme.logicHigh : theme.logicLow;
+				break;
+			case LogicValue::Kind::Int:
+			case LogicValue::Kind::Real:
+				stroke.colour = theme.logicData;
+				break;
+			case LogicValue::Kind::X:
+				stroke.colour = theme.warn;
+				break;
+			case LogicValue::Kind::Z:
+			default:
+				stroke.colour = theme.dead;
+				stroke.dashed = true;
+				break;
+			}
+			return stroke;
+		}
+
 		// Potential colours of the grid points of one sheet in one frame. A point of a bus net (T-080: one node per
 		// member) has several potentials: it is drawn in ink, and only member 0 is kept as its node, so the members do
 		// not overwrite each other; the members show their colours past the fan-out.
@@ -239,6 +268,9 @@ namespace CircuitSimulator
 				if (!m_frame || m_bus.count(keyOf(p)) != 0)
 					return { m_theme.ink };
 				const auto it = m_nodes.find(keyOf(p));
+				if (it != m_nodes.end())
+					if (const LogicValue* value = logicValue(it->second))
+						return logicStroke(m_theme, *value);
 				const ElectricalSolution* electrical = m_frame->electrical.get();
 				if (it == m_nodes.end() || !electrical)
 					return { m_theme.dead };
@@ -250,6 +282,13 @@ namespace CircuitSimulator
 			}
 
 		private:
+			// The value of the logic net of `node` (T-201); nullptr off logic nets.
+			const LogicValue* logicValue(int node) const
+			{
+				const int net = m_frame->model ? m_frame->model->logicNet(node) : -1;
+				return net >= 0 && std::size_t(net) < m_frame->logicValues.size() ? &m_frame->logicValues[std::size_t(net)] : nullptr;
+			}
+
 			void note(const RuntimeModel::Node& at, int node)
 			{
 				if (at.member != 0)
@@ -1064,11 +1103,10 @@ namespace CircuitSimulator
 		constexpr double kZoneLabelMm = 3.5;		// zone label height
 		constexpr double kCaptionMm = 1.8;			// title block caption height
 		constexpr double kCellInsetMm = 1.0;		// caption and value from the cell edges
-		constexpr double kTitleBlockRefWidthMm = 180.0;	// the cell table's width (SheetFormatMm::kTitleBlockWidth)
-		constexpr double kTitleBlockRefHeightMm = 40.0;
 
-		// One cell of the ISO 7200-like title block: its rectangle in mm in the 180 x 40 mm block (scaled to the
-		// block's actual width), the titleBlockFields() key it shows, its caption and the value's text height.
+		// One cell of a title block table: its rectangle in mm in the table's reference size (scaled to the block's
+		// actual size), the titleBlockFields() key it shows (nullptr: a caption only, e.g. a table header; "logo": the
+		// project's logo image), its caption (nullptr: none) and the value's text height.
 		struct TitleCell
 		{
 			double x;
@@ -1102,12 +1140,84 @@ namespace CircuitSimulator
 			{ 130, 30, 50, 10, "page", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Page"), 3.5, true },
 		};
 
-		// The rectangle of `cell` in grid units in the title block `block`.
-		QRectF cellRect(const TitleCell& cell, const QRectF& block)
+		// The compact layout's bottom strip (T-218, Review 3 item 8), 400 x 20 mm scaled to the frame's width: the
+		// company and its address; the title and the sheet name; a revision table of 3 rows; plant, plant section and
+		// project above the drawing number and the circuit; the page in the document.
+		constexpr double kStripRefWidthMm = 400.0;
+		constexpr TitleCell kStripCells[] = {
+			{ 0, 0, 70, 10, "company", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Company"), 3.5, true },
+			{ 0, 10, 70, 10, "address", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Address"), 2.5, false },
+			{ 70, 0, 105, 12, "title", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Title"), 3.5, true },
+			{ 70, 12, 105, 8, "sheetName", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Sheet name"), 2.5, false },
+			{ 175, 0, 12, 5, nullptr, QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Index"), 0, false },
+			{ 187, 0, 30, 5, nullptr, QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Date"), 0, false },
+			{ 217, 0, 30, 5, nullptr, QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Name"), 0, false },
+			{ 175, 5, 12, 5, "revision1.index", nullptr, 2.5, false },
+			{ 187, 5, 30, 5, "revision1.date", nullptr, 2.5, false },
+			{ 217, 5, 30, 5, "revision1.name", nullptr, 2.5, false },
+			{ 175, 10, 12, 5, "revision2.index", nullptr, 2.5, false },
+			{ 187, 10, 30, 5, "revision2.date", nullptr, 2.5, false },
+			{ 217, 10, 30, 5, "revision2.name", nullptr, 2.5, false },
+			{ 175, 15, 12, 5, "revision3.index", nullptr, 2.5, false },
+			{ 187, 15, 30, 5, "revision3.date", nullptr, 2.5, false },
+			{ 217, 15, 30, 5, "revision3.name", nullptr, 2.5, false },
+			{ 247, 0, 36, 10, "plant", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Plant"), 2.5, false },
+			{ 283, 0, 36, 10, "plantSection", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Plant section"), 2.5, false },
+			{ 319, 0, 36, 10, "project", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Project"), 2.5, false },
+			{ 247, 10, 72, 10, "drawingNumber", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Drawing number"), 2.5, true },
+			{ 319, 10, 36, 10, "circuit", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Circuit"), 2.5, false },
+			{ 355, 0, 45, 20, "page", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Page"), 3.5, true },
+		};
+
+		// The compact layout's header strip (T-218), 400 x 10 mm scaled to the frame's width: the project's logo, the
+		// topic (Thema), the subject (Fach) and the page.
+		constexpr TitleCell kHeaderCells[] = {
+			{ 0, 0, 60, 10, "logo", nullptr, 0, false },
+			{ 60, 0, 150, 10, "topic", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Topic"), 3.5, true },
+			{ 210, 0, 130, 10, "subject", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Subject"), 3.5, true },
+			{ 340, 0, 60, 10, "page", QT_TRANSLATE_NOOP("CircuitSimulator::SheetRenderer", "Page"), 2.5, true },
+		};
+
+		// A cell table in its reference size in mm, drawn into a rectangle of the layout.
+		struct TitleTable
 		{
-			const double sx = block.width() / kTitleBlockRefWidthMm;
-			const double sy = block.height() / kTitleBlockRefHeightMm;
-			return QRectF(block.left() + cell.x * sx, block.top() + cell.y * sy, cell.width * sx, cell.height * sy);
+			const TitleCell* begin = nullptr;
+			const TitleCell* end = nullptr;
+			double width = 0;
+			double height = 0;
+			QRectF block;	// grid units
+		};
+
+		// The cell tables of a layout: the ISO block, or the compact strip and its header strip; none for `none`.
+		std::vector<TitleTable> titleTables(const SheetLayout& layout)
+		{
+			std::vector<TitleTable> tables;
+			if (layout.titleBlock.isEmpty())
+				return tables;
+			if (layout.style == TitleBlockStyle::Iso)
+				tables.push_back({ std::begin(kTitleCells), std::end(kTitleCells), SheetFormatMm::kTitleBlockWidth, SheetFormatMm::kTitleBlockHeight,
+								   layout.titleBlock });
+			else
+			{
+				tables.push_back({ std::begin(kStripCells), std::end(kStripCells), kStripRefWidthMm, SheetFormatMm::kStripHeight, layout.titleBlock });
+				if (!layout.headerStrip.isEmpty())
+					tables.push_back({ std::begin(kHeaderCells), std::end(kHeaderCells), kStripRefWidthMm, SheetFormatMm::kHeaderStripHeight,
+									   layout.headerStrip });
+			}
+			return tables;
+		}
+
+		// The rectangle of `cell` in grid units in the block of `table`.
+		QRectF cellRect(const TitleCell& cell, const TitleTable& table)
+		{
+			const double sx = table.block.width() / table.width;
+			const double sy = table.block.height() / table.height;
+			return QRectF(table.block.left() + cell.x * sx, table.block.top() + cell.y * sy, cell.width * sx, cell.height * sy);
+		}
+
+		bool isLogoCell(const TitleCell& cell)
+		{
+			return cell.key && QLatin1String(cell.key) == QLatin1String("logo");
 		}
 
 		QPen framePen(const QColor& colour, double width)
@@ -1136,6 +1246,8 @@ namespace CircuitSimulator
 			QString language;
 			QString page;
 			QRectF titleBlock;
+			QRectF headerStrip;
+			TitleBlockStyle style = TitleBlockStyle::Iso;
 			double gridMm = 0;
 			std::shared_ptr<const std::vector<TitleText>> texts;
 		};
@@ -1148,7 +1260,8 @@ namespace CircuitSimulator
 			const auto matches = [&](const TitleEntry& entry)
 			{
 				return entry.block == block.id() && entry.sheet == sheet && entry.stamp == block.stamp() && entry.gridMm == layout.gridMm
-					&& entry.titleBlock == layout.titleBlock && entry.language == language && entry.page == page && entry.name == block.name
+					&& entry.titleBlock == layout.titleBlock && entry.headerStrip == layout.headerStrip && entry.style == layout.style
+					&& entry.language == language && entry.page == page && entry.name == block.name
 					&& entry.properties == project.properties;
 			};
 			static std::mutex mutex;
@@ -1165,27 +1278,30 @@ namespace CircuitSimulator
 			fields[QStringLiteral("page")] = page;
 			const double mm = 1.0 / layout.gridMm;
 			auto texts = std::make_shared<std::vector<TitleText>>();
-			for (const TitleCell& cell : kTitleCells)
-			{
-				const auto field = fields.find(QLatin1String(cell.key));
-				if (field == fields.end() || field->second.isEmpty())
-					continue;
-				const QRectF rect = cellRect(cell, layout.titleBlock);
-				TitleText text;
-				text.size = cell.valueMm * mm;
-				text.bold = cell.bold;
-				text.at = QPointF(rect.left() + kCellInsetMm * mm, rect.bottom() - kCellInsetMm * mm);
-				// Elided in the pixels drawUprightText lays the text out in.
-				const int pixels = std::max(1, int(std::lround(text.size / kPixel)));
-				const QFontMetricsF metrics(fonts.get(pixels, text.bold ? QFont::Bold : QFont::Normal));
-				text.text = metrics.elidedText(field->second, Qt::ElideRight, (rect.width() - 2 * kCellInsetMm * mm) / kPixel);
-				texts->push_back(std::move(text));
-			}
+			for (const TitleTable& table : titleTables(layout))
+				for (const TitleCell* cell = table.begin; cell != table.end; ++cell)
+				{
+					if (!cell->key || isLogoCell(*cell))
+						continue;
+					const auto field = fields.find(QLatin1String(cell->key));
+					if (field == fields.end() || field->second.isEmpty())
+						continue;
+					const QRectF rect = cellRect(*cell, table);
+					TitleText text;
+					text.size = cell->valueMm * mm;
+					text.bold = cell->bold;
+					text.at = QPointF(rect.left() + kCellInsetMm * mm, rect.bottom() - kCellInsetMm * mm);
+					// Elided in the pixels drawUprightText lays the text out in.
+					const int pixels = std::max(1, int(std::lround(text.size / kPixel)));
+					const QFontMetricsF metrics(fonts.get(pixels, text.bold ? QFont::Bold : QFont::Normal));
+					text.text = metrics.elidedText(field->second, Qt::ElideRight, (rect.width() - 2 * kCellInsetMm * mm) / kPixel);
+					texts->push_back(std::move(text));
+				}
 			cache.erase(std::remove_if(cache.begin(), cache.end(),
 									   [&](const TitleEntry& entry) { return entry.block == block.id() && entry.sheet == sheet; }),
 						cache.end());
 			cache.insert(cache.begin(), TitleEntry{ block.id(), sheet, block.stamp(), project.properties, block.name, language, page,
-													layout.titleBlock, layout.gridMm, texts });
+													layout.titleBlock, layout.headerStrip, layout.style, layout.gridMm, texts });
 			if (cache.size() > kTitleCacheSize)
 				cache.pop_back();
 			return texts;
@@ -1280,7 +1396,7 @@ namespace CircuitSimulator
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
 			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
 				continue;
-			const Definition* definition = m_project.definition(instance.definition);
+			const Definition* definition = m_project.definitionOf(instance);
 			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated))
 			{
 				placed.push_back({ &instance, definition, symbol });
@@ -1346,11 +1462,16 @@ namespace CircuitSimulator
 								QFont::DemiBold, unboundContact ? m_theme.warn : m_theme.label });
 
 			// Terminal designations (web app drawComp()): along the lead from the pin, beside it to the left or above,
-			// aligned away from the lead.
+			// aligned away from the lead. A contact or switch with its tag on the left has them on the right (T-216).
+			const double asideX = tagLeftOfContact(*part.definition, *part.symbol) ? 1.0 : -1.0;
 			const std::vector<PinDecl> pins = pinsOf(m_project, *part.definition);
 			for (std::size_t k = 0; k < pins.size(); ++k)
 			{
 				const PinDecl& pin = pins[k];
+				// Logic pins carry no terminal designation on the sheet (D-065 Q5: no pin names on gates; an FBD box draws
+				// its pin names inside, T-201).
+				if (pin.domain == Keys::kLogic)
+					continue;
 				QString name;
 				if (instance.device() != 0)
 				{
@@ -1367,7 +1488,7 @@ namespace CircuitSimulator
 					continue;
 				const QPointF at(pin.position);
 				const QPointF along = leadDirection(*part.symbol, at);
-				const QPointF aside(-std::abs(along.y()), -std::abs(along.x()));
+				const QPointF aside(asideX * std::abs(along.y()), -std::abs(along.x()));
 				const double side = (Geometry::toSheet(instance, aside) - QPointF(instance.position)).x();
 				const TextAnchor anchor = side < -0.3 ? TextAnchor::Right : side > 0.3 ? TextAnchor::Left : TextAnchor::Center;
 				out.push_back({ textKey(instance.id(), kTerminalText + k), Geometry::toSheet(instance, at + along * kTerminalAlong + aside * kTerminalAside),
@@ -1429,7 +1550,7 @@ namespace CircuitSimulator
 		const std::map<Id, ContactDelay> delays = deviceDelays(m_project, m_block);
 		for (const Instance& instance : sheet->instances())
 		{
-			const Definition* definition = m_project.definition(instance.definition);
+			const Definition* definition = m_project.definitionOf(instance);
 			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
 			Symbol delayed;
 			if (const Symbol* symbol =
@@ -1544,8 +1665,8 @@ namespace CircuitSimulator
 			return;
 		const double mm = 1.0 / layout.gridMm;	// grid units per mm
 		const QRectF& frame = layout.frame;
-		const QRectF& block = layout.titleBlock;
 		const QRectF margin = visible.adjusted(-1, -1, 1, 1);	// pens reach past the geometry
+		const std::vector<TitleTable> tables = titleTables(layout);
 
 		// Zone ticks at the inner zone borders, from the frame outwards.
 		QVector<QLineF> ticks;
@@ -1566,19 +1687,30 @@ namespace CircuitSimulator
 		painter.setPen(framePen(m_theme.ink, kThinLineMm * mm));
 		painter.drawLines(ticks);
 
-		// The title block on the paper colour (no grid dots behind its texts), its cells thin, its outline and the
-		// frame thick.
-		const bool blockVisible = margin.intersects(block);
+		// The title block tables on the paper colour, their cells thin, their outlines and the frame thick. The logo
+		// cell shows the project's logo fitted (T-218).
+		const bool blockVisible = std::any_of(tables.begin(), tables.end(), [&](const TitleTable& table) { return margin.intersects(table.block); });
 		if (blockVisible)
 		{
-			painter.fillRect(block, m_theme.bg);
-			for (const TitleCell& cell : kTitleCells)
-				painter.drawRect(cellRect(cell, block));
+			const QImage logo = resourceImage(m_project.properties.logo);
+			const double inset = kCellInsetMm * mm;
+			for (const TitleTable& table : tables)
+			{
+				painter.fillRect(table.block, m_theme.bg);
+				for (const TitleCell* cell = table.begin; cell != table.end; ++cell)
+				{
+					const QRectF rect = cellRect(*cell, table);
+					painter.drawRect(rect);
+					if (!logo.isNull() && isLogoCell(*cell))
+						drawImageFitted(painter, logo, rect.adjusted(inset, inset, -inset, -inset));
+				}
+			}
 		}
 		painter.setPen(framePen(m_theme.ink, kFrameLineMm * mm));
 		painter.drawRect(frame);
 		if (blockVisible)
-			painter.drawRect(block);
+			for (const TitleTable& table : tables)
+				painter.drawRect(table.block);
 
 		if (!m_textsVisible)
 			return;
@@ -1613,13 +1745,16 @@ namespace CircuitSimulator
 			return;
 		// Captions top-left in each cell, values bottom-left.
 		const double inset = kCellInsetMm * mm;
-		for (const TitleCell& cell : kTitleCells)
-		{
-			const QRectF rect = cellRect(cell, block);
-			drawUprightText(painter, fonts, base, rect.topLeft() + QPointF(inset, inset * 0.6),
-							QCoreApplication::translate("CircuitSimulator::SheetRenderer", cell.caption), TextAnchor::TopLeft, kCaptionMm * mm,
-							QFont::Normal, m_theme.label);
-		}
+		for (const TitleTable& table : tables)
+			for (const TitleCell* cell = table.begin; cell != table.end; ++cell)
+			{
+				if (!cell->caption)
+					continue;
+				const QRectF rect = cellRect(*cell, table);
+				drawUprightText(painter, fonts, base, rect.topLeft() + QPointF(inset, inset * 0.6),
+								QCoreApplication::translate("CircuitSimulator::SheetRenderer", cell->caption), TextAnchor::TopLeft, kCaptionMm * mm,
+								QFont::Normal, m_theme.label);
+			}
 		const QString page = m_pageCount > 0 ? pageNumberText(m_pageNumber, m_pageCount) : QString();
 		for (const TitleText& text : *titleTexts(m_project, m_block, m_sheet, layout, m_language, page, fonts))
 			drawUprightText(painter, fonts, base, text.at, text.text, TextAnchor::BottomLeft, text.size, text.bold ? QFont::Bold : QFont::Normal,
@@ -1628,7 +1763,8 @@ namespace CircuitSimulator
 
 	double SheetRenderer::wireWidth(Id wire) const
 	{
-		return busNets(m_project, m_block)->isBusWire(wire) ? m_theme.busWidth : kLineWidth;
+		const std::shared_ptr<const BusNets> nets = busNets(m_project, m_block);
+		return nets->isBusWire(wire) ? m_theme.busWidth : nets->isLogicWire(wire) ? kLogicWireScale * kLineWidth : kLineWidth;
 	}
 
 	QString defaultLanguage()
@@ -1669,9 +1805,10 @@ namespace CircuitSimulator
 
 		// Layer 1: paper and grid, every 5th dot stronger.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("paper and grid", CS_COLOR_STAGE_2);
-		// Page mode: the paper of a sheet with a format on the desk, the grid only where a whole dot fits on the paper.
+		// Page mode: the paper of a sheet with a format on the desk, the grid only in the drawing area (T-218, Review 3
+		// item 4: none outside the frame or under the title block strips, the same on every side).
 		const Sheet* shown = m_pageMode ? m_block.sheet(m_sheet) : nullptr;
-		const SheetLayout layout = shown ? sheetLayout(shown->format, m_project.settings.gridMm) : SheetLayout();
+		const SheetLayout layout = shown ? sheetLayout(m_project, *shown) : SheetLayout();
 		bool gridShown = m_theme.showGrid && m_gridVisible;
 		int x0 = int(std::floor(visible.left()));
 		int x1 = int(std::ceil(visible.right()));
@@ -1684,7 +1821,7 @@ namespace CircuitSimulator
 			gridShown = gridShown && !paper.isEmpty();
 			if (!paper.isEmpty())
 				painter.fillRect(paper, m_theme.bg);
-			const QRectF dotArea = layout.paper.adjusted(kGridDotMajor / 2, kGridDotMajor / 2, -kGridDotMajor / 2, -kGridDotMajor / 2);
+			const QRectF& dotArea = layout.drawing;
 			x0 = std::max(x0, int(std::ceil(dotArea.left())));
 			x1 = std::min(x1, int(std::floor(dotArea.right())));
 			y0 = std::max(y0, int(std::ceil(dotArea.top())));
@@ -1826,8 +1963,9 @@ namespace CircuitSimulator
 			const bool bus = buses->isBusWire(wire.id());
 			if (bus)
 				busWiresInView.push_back(&wire);
+			const bool logic = !bus && buses->isLogicWire(wire.id());
 			stroked(painter, potentials.at(wire.points.front()), m_theme, [&painter, &line]() { painter.drawPolyline(line); },
-					bus ? m_theme.busWidth : kLineWidth);
+					bus ? m_theme.busWidth : logic ? kLogicWireScale * kLineWidth : kLineWidth);
 			if (selected(wire.id()))
 			{
 				painter.setPen(QPen(m_theme.sel, bus ? m_theme.busWidth + kSelectedWire - kLineWidth : kSelectedWire, Qt::SolidLine, Qt::RoundCap,
@@ -1934,7 +2072,7 @@ namespace CircuitSimulator
 		const std::map<Id, ContactDelay> delays = deviceDelays(m_project, m_block);	// timer-driven contacts (T-190)
 		for (const Instance& instance : sheet->instances())
 		{
-			const Definition* definition = m_project.definition(instance.definition);
+			const Definition* definition = m_project.definitionOf(instance);
 			const Symbol* symbol = definition ? symbolOf(*definition, m_standard) : nullptr;
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
 			// A turning group may reach past the box (I-042): the swept reach only for a part near the edge.
@@ -2005,7 +2143,7 @@ namespace CircuitSimulator
 						const PinDecl& pin = pins[k];
 						const QPointF start(instance.pinPosition(pin));
 						const QPointF end = Geometry::toSheet(instance, leadEnd(*symbol, QPointF(pin.position)));
-						if (carries((*currents)[k]) && end != start)
+						if (carries((*currents)[k]) && end != start && pin.domain != Keys::kLogic)	// no flow on logic (T-201)
 							flow.push_back({ start, end, (*currents)[k] });
 					}
 				continue;
@@ -2020,7 +2158,7 @@ namespace CircuitSimulator
 					continue;
 				stroked(painter, potentials.at(position), m_theme,
 						[&painter, &position, &end]() { painter.drawLine(QPointF(position), end); });
-				if (currents && k < currents->size() && carries((*currents)[k]))
+				if (currents && k < currents->size() && carries((*currents)[k]) && pins[k].domain != Keys::kLogic)
 					flow.push_back({ QPointF(position), end, (*currents)[k] });
 			}
 
@@ -2179,7 +2317,8 @@ namespace CircuitSimulator
 			if (flowing)
 			{
 				for (std::size_t i = 0; i < model->segments.size() && i < electrical->currents.size(); ++i)
-					if (carries(electrical->currents[i]) && onSheet(model->segments[i]) && busWires.count(model->segments[i].wire) == 0)
+					if (carries(electrical->currents[i]) && onSheet(model->segments[i]) && busWires.count(model->segments[i].wire) == 0
+						&& !buses->isLogicWire(model->segments[i].wire))
 						flow.push_back({ QPointF(model->segments[i].from), QPointF(model->segments[i].to), electrical->currents[i] });
 				std::vector<QPointF> flowDots;
 				for (const FlowPiece& piece : flow)
@@ -2211,6 +2350,54 @@ namespace CircuitSimulator
 				}
 			}
 		}
+		// Value badges (T-201, D-065 Q6): an int or real logic net shows its value at each driving output on this sheet, in
+		// a small box in `logicData` (X in `warn`); none below the text zoom.
+		if (model && m_textsVisible && !model->logicNets.empty())
+		{
+			CS_RENDER_PROFILING_BLOCK("logic badges", CS_COLOR_STAGE_3);
+			QFont badgeFont(Theme::fontFamily());
+			badgeFont.setPixelSize(int(std::lround(kBadgeSize / kPixel)));
+			const QFontMetricsF metrics(badgeFont);
+			for (std::size_t n = 0; n < model->logicNets.size() && n < m_frame->logicValues.size(); ++n)
+			{
+				const RuntimeModel::LogicNet& net = model->logicNets[n];
+				if (net.type != Keys::kInt && net.type != Keys::kReal)
+					continue;
+				const LogicValue& value = m_frame->logicValues[n];
+				for (const RuntimeModel::LogicPin& output : net.outputs)
+				{
+					const RuntimeModel::Component& component = model->components[std::size_t(output.component)];
+					if (component.path.size() != m_blockPath.size() + 1 || !std::equal(m_blockPath.begin(), m_blockPath.end(), component.path.begin()))
+						continue;
+					const Sheet* holder = m_block.sheetOf(component.path.back());
+					const Instance* instance = holder && holder->id() == m_sheet ? m_block.instance(component.path.back()) : nullptr;
+					const Definition* part = instance ? m_project.definitionOf(*instance) : nullptr;
+					if (!part || std::size_t(output.pin) >= component.pins.size())
+						continue;
+					const Id pinId = component.pins[std::size_t(output.pin)];
+					for (const PinDecl& pin : pinsOf(m_project, *part))
+					{
+						if (pin.id() != pinId)
+							continue;
+						const QString text = logicValueText(value, 4);
+						const double width = metrics.horizontalAdvance(text) * kPixel + 0.3;
+						const double height = kBadgeSize + 0.16;
+						const QPointF at = QPointF(instance->pinPosition(pin)) + QPointF(0.2, -0.15);
+						const QRectF box(at.x(), at.y() - height, width, height);
+						if (!margin.intersects(box))
+							break;
+						const QColor colour = value.isX() || value.isZ() ? m_theme.warn : m_theme.logicData;
+						painter.setPen(linePen(colour, kPixel));
+						painter.setBrush(m_theme.bg);
+						painter.drawRoundedRect(box, 0.12, 0.12);
+						painter.setBrush(Qt::NoBrush);
+						drawUprightText(painter, fonts, base, box.center(), text, TextAnchor::Center, kBadgeSize, QFont::DemiBold, colour);
+						break;
+					}
+				}
+			}
+		}
+
 		// The web app's warning sign as a filled triangle with a "!" in the paper colour (a glyph may fall back to a colour
 		// emoji): at the top-right corner of a warned part, and in the middle of a net with a bus or domain mismatch
 		// (busNets(); T-081), edit mode too.
@@ -2604,7 +2791,7 @@ namespace CircuitSimulator
 	QString instanceText(const Project& project, const Definition& block, const Instance& instance, const QString& text, const Frame* frame,
 						 const InstancePath& blockPath, const QString* tag)
 	{
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		// A number parameter may carry an SI prefix (parameterNumberText, T-181).
 		const auto parameterText = [](const ParameterValue& value, QString& prefix)
 		{
@@ -2710,7 +2897,7 @@ namespace CircuitSimulator
 		if (source && definition.kind() == Definition::Kind::Block)
 			for (const Sheet& sheet : definition.sheets())
 				for (const Instance& inner : sheet.instances())
-					if (!project.definition(inner.definition))
+					if (!project.definitionOf(inner))
 						if (const Definition* used = source->definition(inner.definition))
 							project.addDefinition(*used);
 		Instance instance;

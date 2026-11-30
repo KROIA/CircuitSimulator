@@ -320,7 +320,7 @@ namespace CircuitSimulator
 			for (const Id step : context.instancePath)
 			{
 				const Instance* placed = current ? current->instance(step) : nullptr;
-				current = placed ? project.definition(placed->definition) : nullptr;
+				current = placed ? project.definitionOf(*placed) : nullptr;
 			}
 			const bool leads = current && current->id() == context.block;
 			InstancePath path = leads ? context.instancePath : InstancePath{};
@@ -456,7 +456,7 @@ namespace CircuitSimulator
 							 instance = block->instance(context.selection.front());
 						 if (!instance)
 							 return badArgument(id, QStringLiteral("instance"));
-						 const Definition* definition = project.definition(instance->definition);
+						 const Definition* definition = project.definitionOf(*instance);
 						 if (!definition)
 							 return failure(Diagnostic::Source::Edit, QStringLiteral("edit.unknownDefinition"), { instance->definition.toString(QUuid::WithoutBraces) });
 

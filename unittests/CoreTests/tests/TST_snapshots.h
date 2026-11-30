@@ -14,6 +14,7 @@
 #include "tests/TST_behaviours.h"
 #include "tests/TST_pushbuttonContacts.h"
 #include "simulation/Behaviour.h"	// clone(), createBehaviour, implementedBehaviours (not in the umbrella header)
+#include "../../../apps/CircuitSimCli/BenchGenerators.h"	// the logic circuit (T-197)
 #include <functional>
 #include <map>
 #include <typeinfo>
@@ -74,6 +75,14 @@ namespace SnapshotTestHelpers
 		{
 			out << k << ":";
 			for (const TracePoint& point : frame.traces[k])
+				out << " " << point.time << "=" << text(point.value);
+			out << "\n";
+		}
+		out << "logic traces " << frame.logicTraces.size() << "\n";	// T-197
+		for (std::size_t k = 0; k < frame.logicTraces.size(); ++k)
+		{
+			out << k << ":";
+			for (const TracePoint& point : frame.logicTraces[k])
 				out << " " << point.time << "=" << text(point.value);
 			out << "\n";
 		}
@@ -186,6 +195,36 @@ namespace SnapshotTestHelpers
 		return time;
 	}
 
+	// The electrical and the logic library in one project, for circuits with bridges (T-200).
+	inline Project bothLibraries()
+	{
+		Project library = LibraryTestHelpers::loadOrEmpty(LibraryTestHelpers::kLibraryPath);
+		const Project logic = LibraryTestHelpers::loadOrEmpty(QStringLiteral(":/library/logic-basics.csim"));
+		for (const auto& [id, definition] : logic.definitions())
+			library.addDefinition(definition);
+		return library;
+	}
+
+	// The round-trip circuit of the bridges (T-200), see roundTripCircuits(); TST_bridges runs it too.
+	inline Project bridgeCircuit()
+	{
+		using LibraryTestHelpers::buildCircuit;
+		return buildCircuit(bothLibraries(),
+			{ { "supply", 0, 10, "G1" }, { "pb_no", 6, 10, "S1" }, { "logic_di", 6, 16, "K1" }, { "logic_not", 14, 16, "K2" }, { "logic_do", 22, 16, "K3" },
+			  { "lamp", 21, 22, "H1" }, { "logic_switch", 30, 16, "S2" }, { "logic_relay", 38, 16, "K4" }, { "lamp", 39, 22, "H2" }, { "no", 46, 16, "K4" },
+			  { "lamp", 46, 22, "H3" }, { "logic_const_real", 2, 34, "", { { Keys::kValue, 4.0 } } }, { "logic_ao", 10, 34, "K5" }, { "logic_ai", 18, 34, "K6" },
+			  { "logic_display_real", 26, 34, "P1" } },
+			{ // L+ and M rails
+			  { 0, 8, 6, 8 }, { 6, 8, 21, 8 }, { 21, 8, 21, 13 }, { 21, 8, 39, 8 }, { 39, 8, 39, 13 }, { 39, 8, 46, 8 }, { 46, 8, 46, 14 },
+			  { 0, 12, 0, 24 }, { 0, 24, 6, 24 }, { 6, 24, 21, 24 }, { 21, 24, 23, 24 }, { 23, 24, 39, 24 }, { 39, 24, 46, 24 },
+			  // the chain: S1 -> K1 (I, M), K1.OUT -> K2 -> K3.IN, K3 (Q, M) -> H1
+			  { 6, 12, 6, 13 }, { 6, 19, 6, 24 }, { 9, 16, 11, 16 }, { 17, 16, 19, 16 }, { 21, 19, 21, 20 }, { 23, 19, 23, 24 },
+			  // S2 -> K4.IN; K4 14 -> H2; the aux contact -> H3
+			  { 33, 16, 35, 16 }, { 39, 19, 39, 20 }, { 46, 18, 46, 20 },
+			  // the constant -> K5.IN; K5 (U, M) -> K6 (U, M); K6.OUT -> P1
+			  { 5, 34, 7, 34 }, { 10, 31, 18, 31 }, { 10, 37, 18, 37 }, { 21, 34, 23, 34 } });
+	}
+
 	// The circuits of the round-trip table: name -> project.
 	inline std::map<std::string, std::function<Project()>> roundTripCircuits()
 	{
@@ -213,6 +252,37 @@ namespace SnapshotTestHelpers
 					 { { "resistor", 4, 10, "R1", { { Keys::kResistance, 470.0 } } }, { "multimeter", 10, 10, "P1", { { Keys::kMode, 3.0 } } } },
 					 { { 4, 8, 10, 8 }, { 4, 12, 10, 12 } });
 			 } },
+			// Two gate chains (every gate kind) on a 10 ms clock (T-197): the logic nets toggle all through the run.
+			{ "logic", [] {
+				 Project project;
+				 Bench::generateLogic(2, 0.01, project);
+				 return project;
+			 } },
+			// The logic library's operating and display parts (T-198): a switch and a button into an AND that lights an
+			// indicator, an integer constant on a numeric display, a 20 ms clock on a second indicator.
+			{ "logicLibrary", [] {
+				 return buildCircuit(loadOrEmpty(QStringLiteral(":/library/logic-basics.csim")),
+					 { { "logic_switch", 0, 9, "S1" }, { "logic_button", 0, 14, "S2" }, { "logic_and2", 10, 10, "K1" }, { "logic_indicator", 18, 10, "P1" },
+					   { "logic_const_int", 0, 20, "", { { Keys::kValue, 7.0 } } }, { "logic_display_int", 10, 20, "P2" },
+					   { "logic_clock", 0, 26, "G1", { { Keys::kPeriod, 0.02 } } }, { "logic_indicator", 8, 26, "P3" } },
+					 { { 3, 9, 7, 9 }, { 3, 14, 5, 14 }, { 5, 14, 5, 11 }, { 5, 11, 7, 11 }, { 13, 10, 16, 10 }, { 3, 20, 7, 20 }, { 3, 26, 6, 26 } });
+			 } },
+			// The bridges (T-200): button S1 -> digital input K1 -> NOT K2 -> digital output K3 -> lamp H1; logic switch S2 on the
+			// relay output K4, whose contact 11-14 lights H2 and whose bound aux contact lights H3; a real constant on the analog
+			// output K5, read back by the analog input K6 into a display.
+			{ "bridges", [] { return bridgeCircuit(); } },
+			// The IEC function blocks (T-199): switch S1 -> TON K1 (PT 0.3 s) -> BOOL_TO_INT K7; a 20 ms clock counted by CTU
+			// K2, its CV compared with 3 by GT K5; switch S2 -> SR K3; switch S3 -> R_TRIG K4; DIV K6 of 7 by an open input
+			// (a division by zero).
+			{ "logicBlocks", [] {
+				 return buildCircuit(loadOrEmpty(QStringLiteral(":/library/logic-basics.csim")),
+					 { { "logic_switch", 0, 0, "S1" }, { "logic_ton", 10, 1, "K1", { { Keys::kPreset, 0.3 } } }, { "logic_clock", 0, 8, "G1", { { Keys::kPeriod, 0.02 } } },
+					   { "logic_ctu", 10, 9, "K2" }, { "logic_switch", 0, 16, "S2" }, { "logic_sr", 10, 17, "K3" }, { "logic_switch", 0, 24, "S3" },
+					   { "logic_r_trig", 10, 24, "K4" }, { "logic_gt_int", 26, 9, "K5" }, { "logic_const_int", 18, 12, "C1", { { Keys::kValue, 3.0 } } },
+					   { "logic_div_int", 26, 17, "K6" }, { "logic_const_int", 18, 16, "C2", { { Keys::kValue, 7.0 } } }, { "logic_bool_to_int", 26, 1, "K7" } },
+					 { { 3, 0, 7, 0 }, { 3, 8, 7, 8 }, { 3, 16, 7, 16 }, { 3, 24, 7, 24 }, { 13, 10, 16, 10 }, { 16, 10, 16, 8 }, { 16, 8, 23, 8 },
+					   { 21, 12, 21, 10 }, { 21, 10, 23, 10 }, { 21, 16, 23, 16 }, { 13, 0, 18, 0 }, { 18, 0, 18, 1 }, { 18, 1, 23, 1 } });
+			 } },
 		};
 	}
 
@@ -223,7 +293,11 @@ namespace SnapshotTestHelpers
 				 { Keys::kLoad, "stardelta-doc" },	 { Keys::kMotor3, "stardelta-doc" },   { Keys::kProtection, "stardelta-doc" },
 				 { Keys::kPassive, "power" },		 { Keys::kPowerSupply, "supply" },	   { Keys::kTransformer, "transformer" },
 				 { Keys::kEarth, "transformer" },	 { Keys::kSelector, "selector" },	   { Keys::kTerminal, "terminal" },
-				 { Keys::kInstrument, "multimeter" } };
+				 { Keys::kInstrument, "multimeter" }, { Keys::kGate, "logic" },		   { Keys::kClock, "logic" },
+				 { Keys::kConstant, "logicLibrary" }, { Keys::kLogicSwitch, "logicLibrary" }, { Keys::kIndicator, "logicLibrary" },
+				 { Keys::kDisplay, "logicLibrary" }, { Keys::kBridge, "bridges" },		{ Keys::kTimer, "logicBlocks" },
+				 { Keys::kCounter, "logicBlocks" },	 { Keys::kFlipFlop, "logicBlocks" }, { Keys::kEdge, "logicBlocks" },
+				 { Keys::kCompare, "logicBlocks" },	 { Keys::kArithmetic, "logicBlocks" }, { Keys::kConvert, "logicBlocks" } };
 	}
 
 	inline QString firstCode(const CommandResult& result)
@@ -320,7 +394,8 @@ private:
 		const std::map<QString, std::string> cases = roundTripCases();
 		std::map<std::string, std::string> outcomes;	// circuit -> failure (empty: repeats)
 		const QStringList behaviours = implementedBehaviours();
-		TEST_COMPARE(behaviours.size(), qsizetype(13));
+		TEST_COMPARE(behaviours.size(), qsizetype(27));	// T-197: Gate and Clock; T-198: Constant, LogicSwitch, Indicator, Display; T-200: Bridge;
+														// T-199: Timer, Counter, FlipFlop, Edge, Compare, Arithmetic, Convert
 		for (const QString& behaviour : behaviours)
 		{
 			const std::string name = behaviour.toStdString();

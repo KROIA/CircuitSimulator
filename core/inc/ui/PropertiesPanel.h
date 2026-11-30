@@ -47,7 +47,7 @@ namespace CircuitSimulator
 	//     and the contacts it offers (NO, NC, main; 0 = not
 	//     stated)
 	//   cross-reference text (T-116; a driver with a contact    edit.setInstanceText {key xref}
-	//     mirror or a follower with a "/1.3" text): hidden,
+	//     mirror or a follower with a "/1.3" text): shown,
 	//     offset x and y in grid units
 	//   orphaned value (one part selected; a key its part no     block.removeParameterValue
 	//     longer declares): listed with a Remove button
@@ -111,6 +111,8 @@ namespace CircuitSimulator
 	//   properties.note                  info note of the last successful edit (edit.unusualTag); hidden otherwise
 	//   properties.tag                   QLineEdit, device tag
 	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
+	//   properties.inputs                QSpinBox, the input count of a logic gate with input variants (T-201); runs
+	//                                    edit.setInputs
 	//   properties.settingRange          QComboBox, the setting range of a part with setting-range variants (motor
 	//                                    protection switch, I-040), item data = maximum in A; runs edit.setSettingRange
 	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit
@@ -136,7 +138,8 @@ namespace CircuitSimulator
 	//   properties.device.offered.<no|nc|main>  QSpinBox, the contacts the article offers (0 = not stated)
 	//   properties.device.used.<no|nc|main>     QLabel, the contacts used ("2 NO of 3"); property "over" true and the
 	//                                    warning colour when more are placed than offered; only kinds placed or stated
-	//   properties.xref.hidden           QCheckBox, hides the cross-reference text of the part
+	//   properties.xref.shown            QCheckBox "Show contact mirror" (a driver: contactMirrorShown(), over its symbol's
+	//                                    default) or "Show cross-reference" (a follower); edit.setInstanceText {shown} (T-220)
 	//   properties.xref.x, properties.xref.y  QDoubleSpinBox, its offset in grid units
 	//   properties.terminal.<pin name>   QLineEdit, the pin's designation
 	//   properties.linked.<instance id>  QPushButton chip of an instance bound to the same device; a click selects it
@@ -147,7 +150,8 @@ namespace CircuitSimulator
 	//   properties.live.<signal>         QLabel, live value of a behaviour signal (simulation only)
 	//   properties.analog.<action>       QDoubleSpinBox, the value of an analog action (simulation only, T-181)
 	//   properties.analogStart.<action>  QDoubleSpinBox, the start value of an analog action (edit.setAnalogValue; T-193)
-	//   properties.live.pin.<pin name>   QLabel, live potential of a pin (simulation only)
+	//   properties.live.pin.<pin name>   QLabel, live potential of a pin; of a logic pin its value ("1", "0", a number,
+	//                                    "X", "Z"; T-201) (simulation only)
 	//   properties.sheet.name            QLineEdit, name of the current sheet (read-only on a sheet of an unknown kind)
 	//   properties.sheet.format          QComboBox, item data the format (none, A0-portrait .. A4-landscape)
 	//   properties.sheet.frame           QLabel, the frame and title block the format draws, or "None"

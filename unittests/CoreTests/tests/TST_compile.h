@@ -99,12 +99,18 @@ private:
 			std::size_t parts;
 			std::string findings;
 		};
-		// The shipped star-delta example adds Q0 and its aux contact (T-195); the T-195 demos have no findings.
+		// The shipped star-delta example adds Q0 and its aux contact (T-195); the T-195 demos, the M6 logic-controlled
+		// contactor (T-208) and the logic examples (T-209) have no findings.
 		for (const Example& example : { Example{ kLatchPath, 11, "" }, Example{ kStarDeltaPath, 17, "erc.danglingWireEnd 24,12,X1:N " },
 										Example{ kStarDeltaExamplePath, 19, "erc.danglingWireEnd 24,12,X1:N " },
 										Example{ QStringLiteral(":/examples/protection.csim"), 22, "" },
 										Example{ QStringLiteral(":/examples/measurement.csim"), 17, "" },
-										Example{ QStringLiteral(":/examples/timing.csim"), 13, "" } })
+										Example{ QStringLiteral(":/examples/timing.csim"), 13, "" },
+										Example{ QStringLiteral(":/examples/logic-contactor.csim"), 17, "" },
+										Example{ QStringLiteral(":/examples/logic-gates.csim"), 14, "" },
+										Example{ QStringLiteral(":/examples/logic-counter.csim"), 9, "" },
+										Example{ QStringLiteral(":/examples/logic-stardelta.csim"), 26, "" },
+										Example{ QStringLiteral(":/examples/logic-traffic.csim"), 14, "" } })
 		{
 			const Project project = loadOrEmpty(example.path);
 			const CompileResult result = compile(project, project.root);
@@ -367,7 +373,7 @@ private:
 			TEST_ASSERT_M(readProject(writeProject(example), reloaded, error), describe(error));
 			TEST_ASSERT(dump(compile(reloaded, reloaded.root)) == first);
 		}
-		TEST_ASSERT(dump(compile(starDelta(asInExamples(library)), stableId("example:stardelta")))
+		TEST_ASSERT(dump(compile(starDelta(asInExamples(library, kStarDeltaPath)), stableId("example:stardelta")))
 					== dump(compile(loadOrEmpty(kStarDeltaPath), stableId("example:stardelta"))));
 	}
 };

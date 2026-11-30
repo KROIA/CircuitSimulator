@@ -5,7 +5,9 @@
 // I-044, I-049): the 41 parts it changed keep their pins too (second list); every data line sits 1.0 below its tag;
 // the instruments draw no label that repeats a terminal designation and write their value under the tag; the fuse
 // bodies of the fuse switch-disconnector stay clear of the lower terminal numbers. I-054: the horn is drawn as the IEC
-// horn (a funnel opening to the right), not as the buzzer half circle.
+// horn (a funnel opening to the right), not as the buzzer half circle. T-198: the logic library's symbols (08 section
+// 3.8 draft) keep their pins on the grid inside the bounds, inputs left and outputs right (signal flow left to right),
+// the gates as IEC 60617-12 boxes 4 wide with their qualifier and a negation circle at NOT, NAND and NOR.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -97,7 +99,8 @@ namespace SymbolStyleTestHelpers
 			{ "8797b441-9a40-5077-9b8d-d2a32991c146", 2, { { 1, 0, -2 }, { 2, 0, 2 } } },	// Fuse gG 1-pole (rev 1)
 			{ "8e01aa8e-2173-5515-8b3d-8f145e763a00", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.9-1.25 A) (rev 1)
 			{ "93b2829f-7449-5a6a-bcf1-f8b03336fb7b", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Fuse switch-disconnector 3-pole (rev 1)
-			{ "95689011-75b9-5b04-a840-19fece5c72fc", 3, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 }, { 7, 6, -2 }, { 8, 6, 2 } } },	// RCD 4-pole (3+N) (rev 2)
+			// T-220: rev 4, its contact mirror placed left of and below the poles (symbol key mirror.at).
+			{ "95689011-75b9-5b04-a840-19fece5c72fc", 4, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 }, { 7, 6, -2 }, { 8, 6, 2 } } },	// RCD 4-pole (3+N) (rev 2)
 			{ "987a2a9d-b442-5588-967d-666638995c76", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (0.7-1 A) (rev 1)
 			{ "9a4e2f33-8f0c-51e0-9e19-4bdd99b157a1", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (9-12.5 A) (rev 1)
 			{ "9e20db24-6924-5f1d-ae66-8996a1a79c91", 2, { { 1, 0, -2 }, { 2, 0, 2 }, { 3, 2, -2 }, { 4, 2, 2 }, { 5, 4, -2 }, { 6, 4, 2 } } },	// Motor protection switch 3-pole (17-22 A) (rev 1)
@@ -145,6 +148,7 @@ public:
 		ADD_TEST(TST_symbolStyle::instrumentTexts);
 		ADD_TEST(TST_symbolStyle::fuseBodiesClear);
 		ADD_TEST(TST_symbolStyle::hornIsFunnel);
+		ADD_TEST(TST_symbolStyle::logicSymbols);
 	}
 
 private:
@@ -199,7 +203,14 @@ private:
 			const Definition* part = library.definition(QUuid::fromString(QLatin1String(recorded.id)));
 			if (!part)
 				continue;
-			TEST_ASSERT_M(exact ? part->revision == recorded.revision : part->revision >= recorded.revision,
+			// T-224 gave every driver part one more revision for its contact mirror place; a part of batch A may be
+			// one above its batch revision when that is the T-224 one.
+			bool mirrorRevision = false;
+			for (const ChangeNote& note : part->changeNotes)
+				mirrorRevision = mirrorRevision || (note.revision == part->revision && note.text.count("en") &&
+													note.text.at("en").startsWith(QStringLiteral("The contact mirror sits below and left of the terminals")));
+			TEST_ASSERT_M(exact ? part->revision == recorded.revision || (mirrorRevision && part->revision == recorded.revision + 1)
+								: part->revision >= recorded.revision,
 						  std::string(recorded.id) + " revision " + std::to_string(part->revision));
 			bool noted = false;
 			for (const ChangeNote& note : part->changeNotes)
@@ -418,6 +429,131 @@ private:
 		for (const SymbolText& field : symbol->texts)
 			tag = field.key == QStringLiteral("tag") ? &field : tag;
 		TEST_ASSERT(tag && tag->anchor == TextAnchor::Left && tag->position.x() >= symbol->bounds.right());
+	}
+
+	// The logic library (T-198, D-065 Q5): every pin on the integer grid and inside the bounds; logic inputs (IN*, EN) at
+	// x < 0, logic outputs (OUT) at x > 0, so signals flow left to right. Gates: a box from x -2 to 2, 2 x max(inputs, 2)
+	// high from y -2, inputs on the pitch of 2 from y -1 (top-aligned, 1 grid unit lead each), OUT at (3, 0); the
+	// qualifier text (&, >=1, =1, 1) inside the box; a negation circle at the output of NOT, NAND and NOR; the tag above.
+	// Bridges (T-200): an I/O module box from (-2, -2) to (2, 2), the electrical terminals at the top and the bottom
+	// (y -3 and 3), the logic pin at the side (3, 0) or (-3, 0); the tag beside the box. Constants: the tag above the box,
+	// clear of the output wire and the value (I-057). IEC function blocks (T-199): an FBD box from (-2, -2) to (2, 2), the
+	// block name inside at the top, every pin named inside the box, pins at x -3 or 3 on rows -1, 0 or 1, the tag above.
+	TEST_FUNCTION(logicSymbols)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace LibraryTestHelpers;
+
+		const Project library = loadOrEmpty(QStringLiteral(":/library/logic-basics.csim"));
+		TEST_ASSERT(!library.definitions().empty());
+		std::string problems;
+		for (const auto& [id, part] : library.definitions())
+		{
+			const std::string name = localized(part.name, "en").toStdString();
+			const Symbol* symbol = symbolOf(part);
+			if (!symbol)
+			{
+				problems += "\nno IEC symbol: " + name;
+				continue;
+			}
+			for (const PinDecl& pin : part.pins())
+			{
+				if (!symbol->bounds.contains(QPointF(pin.position)))
+					problems += "\npin " + pin.name.toStdString() + " outside the bounds of " + name;
+				if (pin.domain != Keys::kLogic)
+				{
+					if (std::abs(pin.position.y()) != 3)
+						problems += "\nelectrical pin " + pin.name.toStdString() + " not at the top or the bottom of " + name;
+					continue;
+				}
+				const bool output = behaviourLogicOutputs(part.behaviour).contains(pin.name);
+				if (output ? pin.position.x() <= 0 : pin.position.x() >= 0)
+					problems += "\npin " + pin.name.toStdString() + " on the wrong side of " + name;
+			}
+			const SymbolText* tag = nullptr;
+			for (const SymbolText& field : symbol->texts)
+				tag = field.key == QStringLiteral("tag") ? &field : tag;
+			if (part.behaviour == Keys::kConstant && (!tag || tag->anchor != TextAnchor::Bottom || tag->position.x() != 0 || tag->position.y() >= -1))
+				problems += "\ntag of " + name;
+			if (part.behaviour == Keys::kBridge)
+			{
+				const SymbolShape* box = nullptr;
+				for (const SymbolShape& shape : symbol->shapes)
+					if (shape.type == SymbolShape::Type::Rect && !box)
+						box = &shape;
+				if (!box || box->points.size() != 2 || box->points[0] != QPointF(-2, -2) || box->points[1] != QPointF(2, 2))
+					problems += "\nbox of " + name;
+				const QPoint logic = part.pins().back().position;
+				if (logic != QPoint(3, 0) && logic != QPoint(-3, 0))
+					problems += "\nlogic pin of " + name;
+				// The tag on the side away from the logic pin, clear of the box.
+				const bool left = logic.x() > 0;
+				if (!tag || tag->anchor != (left ? TextAnchor::Right : TextAnchor::Left) || std::abs(tag->position.x()) <= 2 || (tag->position.x() < 0) != left)
+					problems += "\ntag of " + name;
+			}
+			const QStringList blocks = { Keys::kTimer, Keys::kCounter, Keys::kFlipFlop, Keys::kEdge, Keys::kCompare, Keys::kArithmetic, Keys::kConvert };
+			if (blocks.contains(part.behaviour))
+			{
+				const SymbolShape* box = nullptr;
+				QStringList texts;
+				for (const SymbolShape& shape : symbol->shapes)
+				{
+					if (shape.type == SymbolShape::Type::Rect && !box)
+						box = &shape;
+					if (shape.type == SymbolShape::Type::Text)
+						texts.append(shape.text);
+				}
+				if (!box || box->points.size() != 2 || box->points[0] != QPointF(-2, -2) || box->points[1] != QPointF(2, 2))
+					problems += "\nbox of " + name;
+				for (const PinDecl& pin : part.pins())
+				{
+					if (std::abs(pin.position.x()) != 3 || std::abs(pin.position.y()) > 1)
+						problems += "\nposition of " + pin.name.toStdString() + " of " + name;
+					if (!texts.contains(pin.name))
+						problems += "\nno name of " + pin.name.toStdString() + " in " + name;
+				}
+				if (!tag || tag->anchor != TextAnchor::Bottom || tag->position.y() >= -2)
+					problems += "\ntag of " + name;
+			}
+			if (part.behaviour != Keys::kGate)
+				continue;
+			const int inputs = int(part.pins().size()) - 1;
+			const double height = 2.0 * std::max(inputs, 2);
+			const SymbolShape* box = nullptr;
+			QString qualifier;
+			bool negated = false;
+			for (const SymbolShape& shape : symbol->shapes)
+			{
+				if (shape.type == SymbolShape::Type::Rect && !box)
+					box = &shape;
+				if (shape.type == SymbolShape::Type::Text)
+					qualifier = shape.text;
+				if (shape.type == SymbolShape::Type::Circle && std::abs(shape.position.x() - 2.25) < 1e-9 && std::abs(shape.position.y()) < 1e-9)
+					negated = true;
+			}
+			if (!box || box->points.size() != 2 || box->points[0] != QPointF(-2, -2) || box->points[1] != QPointF(2, -2 + height))
+				problems += "\nbox of " + name;
+			const QString kind = std::get<QString>(part.parameter(Keys::kKind)->defaultValue);
+			const QString want = kind == Keys::kAnd || kind == Keys::kNand ? QStringLiteral("&")
+								 : kind == Keys::kOr || kind == Keys::kNor ? QString::fromUtf8("\xe2\x89\xa5" "1")
+								 : kind == Keys::kXor ? QStringLiteral("=1") : QStringLiteral("1");
+			if (qualifier != want)
+				problems += "\nqualifier of " + name;
+			if (negated != (kind == Keys::kNot || kind == Keys::kNand || kind == Keys::kNor))
+				problems += "\nnegation circle of " + name;
+			for (const PinDecl& pin : part.pins())
+			{
+				const bool output = pin.name == QStringLiteral("OUT");
+				const int k = output ? 0 : pin.name.mid(2).toInt();
+				const QPoint at = output ? QPoint(3, 0) : QPoint(-3, inputs == 1 ? 0 : 2 * k - 3);
+				if (pin.position != at)
+					problems += "\nposition of " + pin.name.toStdString() + " of " + name;
+			}
+			if (!tag || tag->anchor != TextAnchor::Bottom || tag->position.y() >= -2)
+				problems += "\ntag of " + name;
+		}
+		TEST_ASSERT_M(problems.empty(), "logic symbols:" + problems);
 	}
 };
 

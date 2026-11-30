@@ -1,11 +1,13 @@
 // @file BenchGenerators.h
 // @brief Generated circuits of the CLI benchmarks: the flat relay ladder (T-021), the same ladder inside a block placed
-// twice for a per-instance view, a nested block hierarchy with one rung per leaf and a bus section (T-089).
+// twice for a per-instance view, a nested block hierarchy with one rung per leaf and a bus section (T-089), and gate
+// chains driven by a clock (T-197).
 // Header-only, so CoreTests can check that they compile and run (TST_benchGenerators).
 #pragma once
 
 #include "CircuitSimulator.h"
 #include <map>
+#include <tuple>
 
 namespace CircuitSimulator::Bench
 {
@@ -425,5 +427,106 @@ namespace CircuitSimulator::Bench
 			wires.push_back(block.addWire(generated.sheet, { {}, { QPoint(x - 2, 30), QPoint(x - 2, 44) } }));
 		}
 		return wires;
+	}
+
+	// Logic gate chains (T-197, --generate-logic): `chains` chains of `kGatesPerChain` gates on the root, all fed by one
+	// clock C1 (period `period` s, duty 0.5). Own part definitions (no logic library yet): a gate (behaviour Gate, text
+	// parameter kind; logic pins IN1 (-2, -1), IN2 (-2, 1), OUT (2, 0)) and a clock (behaviour Clock, tunable period and
+	// duty; OUT (2, 0)). C1 at (2, 10) drives a vertical rail at x 6; chain k runs along y = 10 + 4 k, gate j at
+	// x = 10 + 6 j; the kinds cycle and, or, xor, not, nand, nor. and/or/nand/nor take the previous output on both
+	// inputs, xor and not on IN1 only (IN2 open reads 0), so every gate passes each clock edge on (inverted or not).
+	// The chain ends drive nothing. `generated.rungs` = the number of gates.
+	inline constexpr int kGatesPerChain = 10;
+
+	inline Definition logicGateDefinition()
+	{
+		Definition part(Definition::Kind::Part, stableId("bench:gate"));
+		part.behaviour = Keys::kGate;
+		part.name = { { "en", "Gate" } };
+		for (const auto& [name, x, y] : { std::tuple{ "IN1", -2, -1 }, std::tuple{ "IN2", -2, 1 }, std::tuple{ "OUT", 2, 0 } })
+		{
+			PinDecl pin;
+			pin.name = QString::fromLatin1(name);
+			pin.designation = pin.name;
+			pin.position = QPoint(x, y);
+			pin.domain = Keys::kLogic;
+			pin.signalType = Keys::kBit;
+			part.addPin(pin);
+		}
+		ParameterDecl kind;
+		kind.key = Keys::kKind;
+		kind.defaultValue = Keys::kAnd;
+		part.parameters.push_back(kind);
+		return part;
+	}
+
+	inline Definition logicClockDefinition()
+	{
+		Definition part(Definition::Kind::Part, stableId("bench:clock"));
+		part.behaviour = Keys::kClock;
+		part.name = { { "en", "Clock" } };
+		PinDecl out;
+		out.name = QStringLiteral("OUT");
+		out.designation = out.name;
+		out.position = QPoint(2, 0);
+		out.domain = Keys::kLogic;
+		out.signalType = Keys::kBit;
+		part.addPin(out);
+		for (const auto& [key, value] : { std::pair{ Keys::kPeriod, 1.0 }, std::pair{ Keys::kDuty, 0.5 } })
+		{
+			ParameterDecl parameter;
+			parameter.key = key;
+			parameter.defaultValue = value;
+			parameter.tunable = true;
+			part.parameters.push_back(parameter);
+		}
+		return part;
+	}
+
+	inline void generateLogic(int chains, double period, Project& project, Generated* generated = nullptr)
+	{
+		static const QString kinds[] = { Keys::kAnd, Keys::kOr, Keys::kXor, Keys::kNot, Keys::kNand, Keys::kNor };
+		const Definition gatePart = logicGateDefinition();
+		const Definition clockPart = logicClockDefinition();
+		project.addDefinition(gatePart);
+		project.addDefinition(clockPart);
+		Definition root(Definition::Kind::Block, stableId("bench:logic"));
+		root.name = { { "en", "Logic" } };
+		const Id sheet = root.addSheet("Main");
+		const auto place = [&](const QUuid& type, int x, int y, const QString& tag)
+		{
+			Instance instance;
+			instance.definition = type;
+			instance.position = QPoint(x, y);
+			const Id id = root.addInstance(sheet, instance);
+			root.setDevice(id, root.addDevice(tag));
+			return id;
+		};
+		const auto wire = [&](std::vector<QPoint> points) { root.addWire(sheet, { {}, std::move(points) }); };
+
+		const Id clock = place(clockPart.id(), 2, 10, QStringLiteral("C1"));
+		root.instance(clock)->parameters[Keys::kPeriod] = period;
+		wire({ QPoint(4, 10), QPoint(6, 10) });
+		int gates = 0;
+		for (int k = 0; k < chains; ++k)
+		{
+			const int y = 10 + 4 * k;
+			if (k > 0)
+				wire({ QPoint(6, y - 4), QPoint(6, y) });
+			for (int j = 0; j < kGatesPerChain; ++j)
+			{
+				const QString& kind = kinds[j % 6];
+				const Id gate = place(gatePart.id(), 10 + 6 * j, y, QStringLiteral("U%1").arg(++gates));
+				root.instance(gate)->parameters[Keys::kKind] = kind;
+				const int from = 6 + 6 * j;	// the previous output (the rail for j = 0)
+				wire({ QPoint(from, y), QPoint(from + 1, y), QPoint(from + 1, y - 1), QPoint(from + 2, y - 1) });
+				if (kind != Keys::kXor && kind != Keys::kNot)
+					wire({ QPoint(from + 1, y), QPoint(from + 1, y + 1), QPoint(from + 2, y + 1) });
+			}
+		}
+		project.root = root.id();
+		project.addDefinition(root);
+		if (generated)
+			*generated = { root.id(), sheet, {}, {}, gates };
 	}
 }

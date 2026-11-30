@@ -33,7 +33,7 @@ include(cmake/utility.cmake)
 set(LIBRARY_NAME CircuitSimulator)                   # <AUTO_REPLACED>
 
 # Library version (used for CMake package version file)
-set(LIBRARY_VERSION "0.5.1")                    # <AUTO_REPLACED>
+set(LIBRARY_VERSION "0.6.0")                    # <AUTO_REPLACED>
 
 # Define is only active if the library is built
 set(LIB_DEFINE CIRCUITSIMULATOR_LIB)                # <AUTO_REPLACED>
@@ -54,6 +54,7 @@ set(QT_MODULES
   Widgets
   Svg
   PrintSupport
+  Qml
 )
 
 # Library file name settings
@@ -66,7 +67,8 @@ set(CMAKE_CXX_STANDARD 17)                      # <AUTO_REPLACED>
 set(CMAKE_CXX_STANDARD_REQUIRED ON)             # <AUTO_REPLACED> 
 
 ## USER_SECTION_START 2
-
+## T-223: the update check (GitHub Releases over HTTPS) needs Qt Network; the apps and tests take QT_MODULES from here.
+list(APPEND QT_MODULES Network)
 ## USER_SECTION_END
 
 # --------------------------------------------------------------------------------

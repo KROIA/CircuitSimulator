@@ -3,6 +3,7 @@
 // Insert tab.
 #include "ui/PlaceTool.h"
 #include "ui/AppSettingsStore.h"
+#include "model/Keys.h"
 #include "model/SheetFormat.h"
 #include "render/HitTest.h"
 #include "render/SheetRenderer.h"
@@ -86,6 +87,68 @@ namespace CircuitSimulator
 			{ "75885b43-7c2e-5de9-8c1a-b42fdb998a84", "" },		// Ammeter
 			{ "ef90b1da-375f-5c10-8fcf-45a2b5781162", "" },		// Wattmeter 1~
 			{ "30336352-4a77-5c17-a913-b0b2915d0a02", "" },		// Multimeter
+			// The logic library (logic-basics.csim, T-198): gates, then the operating and display parts.
+			{ "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462", "" },		// AND (2 inputs)
+			{ "7b84d453-2292-5033-a6ec-7fcaf70cacdd", "" },		// AND (3 inputs)
+			{ "328a770c-7e33-53ca-bbb2-20281f3e77fd", "" },		// AND (4 inputs)
+			{ "46dd1f3e-7de6-5b51-9554-40a59dc5daf3", "" },		// OR (2 inputs)
+			{ "8d7a993b-4684-5ba8-9b89-816e43130c60", "" },		// OR (3 inputs)
+			{ "395683ff-4cb3-52c0-aabe-81f3bc8e6012", "" },		// OR (4 inputs)
+			{ "f4744d1e-60f4-5733-867c-121ae3c0b565", "" },		// XOR
+			{ "82f9f04a-2b17-5ed7-b6bd-4638659787ac", "" },		// NOT
+			{ "6f6f12e7-8c60-5b8b-9d84-4da93008186a", "" },		// NAND (2 inputs)
+			{ "aa381ff0-e3ea-5678-bf43-f51a15d63fd1", "" },		// NAND (3 inputs)
+			{ "762cff4a-9fd9-5b21-868c-de5efc80b35d", "" },		// NAND (4 inputs)
+			{ "41820f90-96d7-5661-8c08-95b09234df51", "" },		// NOR (2 inputs)
+			{ "8675a67b-50f7-5cc8-a1dc-72f84d76afb8", "" },		// NOR (3 inputs)
+			{ "fe2a679e-e289-5a94-9ef4-9b21dc560d48", "" },		// NOR (4 inputs)
+			{ "ff0191ab-5d91-5938-84e3-b69575d01dce", "" },		// Logic switch
+			{ "1b0c0a37-f190-5d18-990a-7c9ead700f5f", "" },		// Logic button
+			{ "7a2f8fec-e5a3-5a44-ab39-e919075cac80", "" },		// Constant
+			{ "f757a88b-f2bb-54cf-9f21-087a0823167e", "" },		// Constant (integer)
+			{ "ce1b3fbd-ccc9-5a37-bc8f-76bf4167bb6b", "" },		// Constant (real)
+			{ "e0af91b9-a046-5fdb-8b90-1bcec2f01542", "" },		// Clock generator
+			{ "4f7a1623-3025-5076-819c-59993b1ed5f3", "" },		// Clock generator with enable
+			{ "e830ec5c-857b-5c97-9599-3bb8ec78a181", "" },		// Indicator
+			{ "33a168bb-06ec-5a82-a3a2-b9506252e348", "" },		// Numeric display
+			{ "d32d8c6e-2655-55f3-984b-ac7d7227c13a", "" },		// Numeric display (real)
+			{ "145d2189-94b2-5749-95ed-772365a482f5", "" },		// Digital input 24 V DC (T-200)
+			{ "00d17b70-e403-5a18-b98b-858bcaaf5c2b", "" },		// Digital output 24 V DC
+			{ "5e40d9b6-0ce5-5b62-93c2-4b1fecb95295", "" },		// Relay output
+			{ "decd5cfa-3da7-55bd-a103-1b463e7da4dd", "" },		// Analog input 0-10 V
+			{ "5dec8307-372b-5b92-ac57-8cd54e8a1dd1", "" },		// Analog output 0-10 V
+			{ "1c9da950-42f8-5824-b856-f3ee799424a7", "" },		// TON on-delay timer (T-199)
+			{ "e73e7268-51a4-5448-8344-6f8fb3db4238", "" },		// TOF off-delay timer
+			{ "ae8cf5c6-f1fa-5cfa-a5df-ad3ce7c7ee48", "" },		// TP pulse timer
+			{ "222769d2-5576-5ca5-8a5d-e3a152d87528", "" },		// CTU up counter
+			{ "07a8f36e-5296-505a-a93c-efba9709c7bf", "" },		// CTD down counter
+			{ "25e20495-f250-5490-a6d2-a7b274106e62", "" },		// SR flip-flop (set-dominant)
+			{ "07a34285-cc02-5e5e-b50b-1603831837b7", "" },		// RS flip-flop (reset-dominant)
+			{ "87b362f7-c30a-55c9-846f-1e2cc203e56e", "" },		// R_TRIG rising edge
+			{ "c41c1280-411c-5a69-8ade-82c74b7d1b84", "" },		// F_TRIG falling edge
+			{ "6cf04733-5fbf-5f34-b0d9-c14c414a1537", "" },		// GT greater than (integer)
+			{ "f73d8a58-2fe9-5d2d-9f5c-e66856ad5d6f", "" },		// GE greater or equal (integer)
+			{ "1011bd0d-19b4-500c-b37c-ade466744af9", "" },		// EQ equal (integer)
+			{ "07fa4209-bee0-561f-8935-a6f935a60acc", "" },		// NE not equal (integer)
+			{ "53e435d1-1c8e-5bec-8861-620ad28d821d", "" },		// LE less or equal (integer)
+			{ "e0c1c909-8c64-59f2-ab2c-d284dfd7c0ea", "" },		// LT less than (integer)
+			{ "60bba30a-4b29-5cc8-805e-4d35f1a9e47a", "" },		// GT greater than (real)
+			{ "510c1bb7-a242-568f-adc8-ce8c4e6d8515", "" },		// GE greater or equal (real)
+			{ "a37a38c1-e07e-54bc-a86f-62134acea7a9", "" },		// EQ equal (real)
+			{ "98647563-a012-57ce-ba9a-dd4964150b19", "" },		// NE not equal (real)
+			{ "c819da00-6098-5580-9d1c-c120b08712b8", "" },		// LE less or equal (real)
+			{ "ddd962b2-045b-5d43-b4c0-fdaceb6657b3", "" },		// LT less than (real)
+			{ "e306d30f-22f8-598d-9d16-5e0a362b0514", "" },		// ADD addition (integer)
+			{ "3f89a595-63e5-59e6-abaf-78305ba3f0cf", "" },		// SUB subtraction (integer)
+			{ "0915dab7-43c1-5fce-9d08-6a08b4091d5a", "" },		// MUL multiplication (integer)
+			{ "dd1f9643-9565-5ee5-8cb5-0cf266eb5704", "" },		// DIV division (integer)
+			{ "873ec27e-5426-5256-97af-fc5625e89606", "" },		// ADD addition (real)
+			{ "c41a2422-1d21-5ce3-826b-b95fbd33b70a", "" },		// SUB subtraction (real)
+			{ "98d1c33e-b92e-5bcd-9ae7-af563097a6eb", "" },		// MUL multiplication (real)
+			{ "92ea57e1-8b65-51ba-8f2d-698723de7f8d", "" },		// DIV division (real)
+			{ "da4ec46c-9cae-5e0f-a243-041778e93757", "" },		// BOOL_TO_INT bit to integer
+			{ "de39feea-2f41-5803-8621-c51024b3ff06", "" },		// INT_TO_REAL integer to real
+			{ "b056edf1-7b4f-50ba-ae96-acba2b3396fc", "" },		// REAL_TO_INT real to integer
 		};
 		// The standard categories in browser and Insert-tab order (D-058) with their fixed names: English, German (the
 		// library's languages, so the names do not depend on a loaded translator), other languages via the translator.
@@ -105,6 +168,10 @@ namespace CircuitSimulator
 			{ "protection", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Protection"), "Schutzgeräte" },	// T-165
 			{ "passive", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Passive components"), "Passive Bauelemente" },	// T-175
 			{ "measuring", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Measuring instruments"), "Messgeräte" },	// T-178
+			{ "logic.gates", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Gates"), "Gatter" },	// T-198
+			{ "logic.operate", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Operating and display"), "Bedienen und Anzeigen" },
+			{ "logic.io", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Inputs and outputs"), "Ein-/Ausgänge" },	// T-200
+			{ "logic.blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Function blocks"), "Funktionsbausteine" },	// T-199
 			{ "blocks", QT_TRANSLATE_NOOP("CircuitSimulator::PlaceTool", "Blocks"), "Blöcke" },
 		};
 
@@ -353,8 +420,14 @@ namespace CircuitSimulator
 	std::vector<const Definition*> PlaceTool::sortedParts(const Project& project)
 	{
 		std::vector<const Definition*> parts;
+		// Contact and setting-range variants are reached through their part's Properties row; a logic variant (a gate with
+		// more inputs, a clock with enable, T-198) has no such row, so it is listed as a part of its own.
+		const auto logic = [&project](const Definition& part) {
+			const std::vector<PinDecl> pins = pinsOf(project, part);
+			return std::any_of(pins.begin(), pins.end(), [](const PinDecl& pin) { return pin.domain == Keys::kLogic; });
+		};
 		for (const auto& entry : project.definitions())
-			if (entry.second.kind() == Definition::Kind::Part && entry.second.variantOf.isNull())
+			if (entry.second.kind() == Definition::Kind::Part && (entry.second.variantOf.isNull() || logic(entry.second)))
 				parts.push_back(&entry.second);
 		const QString shown = uiLanguage();
 		std::stable_sort(parts.begin(), parts.end(), [&shown](const Definition* a, const Definition* b) {

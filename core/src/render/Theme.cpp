@@ -40,6 +40,9 @@ namespace CircuitSimulator
 			t.flow = QColor(0xffe066);
 			t.panel = QColor(0x1d2026);
 			t.border = QColor(0x2f343d);
+			t.logicHigh = QColor(0x69db7c);
+			t.logicLow = QColor(0x1098ad);
+			t.logicData = QColor(0xda77f2);
 			t.busWidth = 6.0 / 20;	// 6 px at 20 px per grid, three wires wide
 			return t;
 		}
@@ -70,6 +73,9 @@ namespace CircuitSimulator
 			t.flow = QColor(0xf08c00);
 			t.panel = QColor(0xffffff);
 			t.border = QColor(0xd8dce2);
+			t.logicHigh = QColor(0x2b8a3e);
+			t.logicLow = QColor(0x1864ab);
+			t.logicData = QColor(0x9c36b5);
 			t.busWidth = 6.0 / 20;
 			return t;
 		}
@@ -134,7 +140,9 @@ namespace CircuitSimulator
 																			{ "peG", &Theme::peG },	   { "peY", &Theme::peY },
 																			{ "on", &Theme::on },	   { "lamp", &Theme::lamp },
 																			{ "warn", &Theme::warn },  { "flow", &Theme::flow },
-																			{ "panel", &Theme::panel }, { "border", &Theme::border } };
+																			{ "panel", &Theme::panel }, { "border", &Theme::border },
+																			{ "logicHigh", &Theme::logicHigh }, { "logicLow", &Theme::logicLow },
+																			{ "logicData", &Theme::logicData } };
 		for (const auto& [key, member] : kTokens)
 			if (name == QLatin1String(key))
 				return this->*member;

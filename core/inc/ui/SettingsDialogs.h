@@ -10,6 +10,7 @@
 #include <QPointer>
 #include <QVariantMap>
 #include <functional>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -25,8 +26,16 @@ namespace AppSettings::UI
 	class UI_AppSettingsEditor;
 }
 
+namespace ScriptHost
+{
+	class ScriptEngine;
+	class ScriptsWidget;
+}
+
 namespace CircuitSimulator
 {
+	class UpdateNotice;
+
 	// The AppSettings editor in a modal dialog "settingsDialog" (editor "settingsDialog.editor"): the groups of
 	// AppSettingsStore. Save validates (a shortcut clash shows a message box and nothing is saved), applies and writes
 	// the values, then closes the dialog; Cancel closes it. The library's buttons are "save_pushButton",
@@ -37,6 +46,11 @@ namespace CircuitSimulator
 	// it; other keys and pasting do nothing.
 	// Group General (T-147): the data folder field "settings.dataFolder" (empty = the default, shown as its placeholder;
 	// AppFolders::userDataDirectory) with a Browse button "settings.dataFolder.browse".
+	// Group Updates (T-223): the checkbox "settings.updates.enabled" (check once a day), the repository field
+	// "settings.updates.repository", and on the checkbox's row the button "settings.updates.checkNow" with the result
+	// label "settings.updates.status" (checking, up to date, version X available, the check failed). Check now runs
+	// UpdateNotice::checkNow with the repository in the field, whether the checkbox is on or not, and needs
+	// setUpdates(); without it the button is not there.
 	// Key rows (T-153): the rows with a key field (Navigation, Shortcuts, Part shortcuts) and the mouse-button rows form
 	// a grid: the labels share one left-aligned column as wide as the widest of these labels, every key field is
 	// keyFieldWidth() wide (the mouse-button fields mouseFieldWidth()), followed by its clear and reset buttons; spare
@@ -49,9 +63,15 @@ namespace CircuitSimulator
 		// The sample a key field is wide enough for: about seven characters of a typical key combination.
 		static constexpr const char* kKeyFieldSample = "Ctrl+Sh";
 
-		explicit SettingsDialog(QWidget* parent = nullptr);
+		// With `scripting` (T-206) the dialog has a Scripts page: the root group "Scripts" (AppSettingsStore::
+		// scriptsGroupName) shows ScriptHost's ScriptsWidget ("settings.scripts") instead of the rows: may scripts run,
+		// which methods they may call (pending until Save), the runs of this session. Save applies it and stores the
+		// engine's user settings (AppSettingsStore::setScriptSettings); Cancel drops it.
+		explicit SettingsDialog(QWidget* parent = nullptr, ScriptHost::ScriptEngine* scripting = nullptr);
 
 		AppSettings::UI::UI_AppSettingsEditor& editor() const { return *m_editor; }
+		// The update check of the window (T-223): the Updates group gets its Check now button.
+		void setUpdates(UpdateNotice* updates) { m_updates = updates; }
 		// The width of a key field: kKeyFieldSample in `field`'s font, plus the line edit's frame and margins.
 		static int keyFieldWidth(const QWidget& field);
 		// The width of a mouse-button capture field: the longest readable button name plus frame and clear button.
@@ -69,13 +89,23 @@ namespace CircuitSimulator
 		// The data folder row (T-147): a Browse button; the field's placeholder is the default folder.
 		void makeDataFolderRow(QWidget* row);
 		void makeDataFolderField(QObject* field);
+		// The Updates rows (T-223): object names, and Check now with its result label on the checkbox row.
+		void makeUpdateRow(QWidget* row, bool checkbox);
+		void nameUpdateField(QWidget* input);
 		bool captureEvent(QObject* field, QEvent* event);
 		// Key rows (T-153): the row joins the grid (label column, fixed field width, spare width at the end).
 		void makeKeyRow(QWidget* row, QWidget* input);
 		// The key field (or capture field) inside `input` gets its fixed width, also after a reset replaced it.
 		void sizeKeyField(QWidget* input);
+		// The Scripts page (T-206): the widget in the editor's settings column, shown for the Scripts group.
+		void addScriptsPage();
+		void showScriptsPage(bool shown);
 
 		AppSettings::UI::UI_AppSettingsEditor* m_editor = nullptr;
+		ScriptHost::ScriptEngine* m_scripting = nullptr;
+		ScriptHost::ScriptsWidget* m_scripts = nullptr;
+		UpdateNotice* m_updates = nullptr;
+		QPointer<QWidget> m_repositoryRow;	// T-223: the field Check now reads
 		QWidget* m_rows = nullptr;	// the editor's scroll area content: the rows of the shown group
 		std::vector<QPointer<QLabel>> m_keyLabels;	// the labels of the key rows: one column
 		int m_keyLabelWidth = 0;
@@ -141,6 +171,12 @@ namespace CircuitSimulator
 	// "projectProperties.date" (QLabel), "projectProperties.fields" (QTableWidget, columns key and text),
 	// "projectProperties.fields.add", "projectProperties.fields.remove", "projectProperties.error",
 	// "projectProperties.buttons".
+	// T-218: the title block layout ("projectProperties.titleBlock", QComboBox with the data none, compact, iso), the
+	// header strip ("projectProperties.headerStrip", QCheckBox; compact only), the revision table of the compact layout
+	// ("projectProperties.revisions", QTableWidget of 3 rows, columns index, date, name) and the logo
+	// ("projectProperties.logo" QLabel preview, "projectProperties.logo.choose" opens a file dialog,
+	// "projectProperties.logo.remove"); they go to project.setProperties as titleBlock, headerStrip, revisions (all 3
+	// rows) and logo (the chosen file; empty removes it).
 	class CIRCUIT_SIMULATOR_API ProjectPropertiesDialog : public QDialog
 	{
 		Q_OBJECT
@@ -162,20 +198,35 @@ namespace CircuitSimulator
 		// The value of a titleBlockProperties() key in `properties`; empty for another key.
 		static QString propertyText(const ProjectProperties& properties, const QString& key);
 
+		// Fills `combo` with the title block layouts (T-218), data the file names none, compact, iso, and selects
+		// `current`.
+		static void fillTitleBlockStyles(QComboBox* combo, TitleBlockStyle current);
+		// The translated name of a layout: "None", "Compact (strips)", "ISO 7200 (block)".
+		static QString titleBlockStyleCaption(TitleBlockStyle style);
+
 		// Registers dialog.projectProperties (edit mode, enabled with a project): opens this dialog modeless over
 		// `window`; OK runs project.setProperties through `session`. An open one is closed first.
 		static void addCommand(ProjectSession& session, QWidget* window);
+
+		// The logo file to take on OK (test hook for the file dialog); empty removes the logo.
+		void setLogoFile(const QString& file);
 
 	public slots:
 		void accept() override;
 
 	private:
 		void addField(const QString& key, const QString& text);
+		void showLogo();
 
 		ProjectProperties m_properties;
 		Apply m_apply;
 		std::vector<std::pair<QString, QLineEdit*>> m_lines;	// argument key -> its line edit
 		QTableWidget* m_fields = nullptr;
+		QComboBox* m_titleBlock = nullptr;
+		QCheckBox* m_headerStrip = nullptr;
+		QTableWidget* m_revisions = nullptr;
+		QLabel* m_logo = nullptr;
+		std::optional<QString> m_logoFile;	// set: the logo changes to this file (empty: removed)
 		QLabel* m_error = nullptr;
 	};
 }

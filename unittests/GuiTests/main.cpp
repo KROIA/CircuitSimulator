@@ -11,6 +11,7 @@ int main(int argc, char* argv[])
 {
 	QApplication app(argc, argv);
 	CircuitSimulator::initResources();
+	CircuitSimulator::AppTheme::useAppIcon();	// as CircuitSim's main() (T-217)
 	CircuitSimulator::LibraryInfo::printInfo();
 	// Opened files go to the recent files, autosaves to the app data: keep both out of the user's folders.
 	QTemporaryDir settings;

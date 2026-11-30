@@ -255,7 +255,18 @@ namespace CircuitSimulator
 		QString designation;	// default terminal designation; empty = numbered from the device
 		QString domain = QStringLiteral("electrical");	// Keys::kElectrical, logic, pneumatic, ... (01)
 		QString busType;		// id of a bus type of the project; empty = a single conductor
+		// Signal type of a logic pin (T-196, D-065 Q2): Keys::kBit, kInt or kReal; ignored on the other domains
+		// (signalTypeOf()).
+		QString signalType = QStringLiteral("bit");
 	};
+
+	// The signal type a pin carries: its signalType on a logic pin (bit when empty), empty on the other domains.
+	inline QString signalTypeOf(const PinDecl& pin)
+	{
+		if (pin.domain != QLatin1String("logic"))
+			return QString();
+		return pin.signalType.isEmpty() ? QStringLiteral("bit") : pin.signalType;
+	}
 
 	// Side of the block symbol an outer pin sits on.
 	enum class PinSide
@@ -384,6 +395,9 @@ namespace CircuitSimulator
 		std::map<QString, ActionBinding> actions;	// replace the definition's default bindings
 		std::map<QString, InstanceText> texts;		// symbol text field key -> moved or hidden (B4)
 		std::map<QString, double> analogValues;		// starting value of an analog action (C3, T-180); absent: its minimum
+		// T-221: the contacts of a pushbutton, switch or position switch (takesContactList()) in this one symbol, left to
+		// right, true = normally open; empty = the definition's own. Project::definitionOf() gives the part these make.
+		std::vector<bool> contacts;
 
 		Id device() const { return m_device; }
 		const std::map<Id, QString>& terminalOverrides() const { return m_terminalOverrides; }	// pin id -> designation
@@ -407,6 +421,15 @@ namespace CircuitSimulator
 		std::map<Id, QString> m_terminalOverrides;
 	};
 
+	// The title block layout of a sheet with paper (T-218): fixed layouts, chosen per project with an override per
+	// sheet. File texts: "none", "compact", "iso".
+	enum class TitleBlockStyle
+	{
+		None,		// no title block; the frame stays
+		Compact,	// a full-width strip at the bottom (20 mm), optionally a header strip at the top (10 mm)
+		Iso			// the ISO 7200-like 180 x 40 mm block in the bottom-right corner (the default of older files)
+	};
+
 	class Sheet : public Element
 	{
 	public:
@@ -423,6 +446,8 @@ namespace CircuitSimulator
 		QString function;					// IEC 81346 aspects of the sheet without their sign (`=`, `+`); its devices
 		QString location;					// inherit them
 		std::map<QString, QString> fields;	// custom title-block fields of the sheet: key -> text
+		std::optional<TitleBlockStyle> titleBlock;	// T-218: overrides the project's layout; nullopt = the project's
+		QString circuit;					// T-218: the circuit (current paths) the sheet shows, compact title block
 
 		// The `kind` text of an unknown sheet, as in the file; empty for a schematic.
 		QString unknownKind() const { return kind == Kind::Unknown ? raw.value(QStringLiteral("kind")).toString() : QString(); }
@@ -618,7 +643,11 @@ namespace CircuitSimulator
 		// Terminal designations (02 section 6) of the pins of every instance bound to `device`.
 		// Override, else the pin's default, else for Contact parts numbered from the device: contact ordinal
 		// (in instance id order) plus NO 3-4 / NC 1-2, or NO 7-8 / NC 5-6 when a timer coil drives the device.
-		// Ordinals that would collide with an override or default are skipped. Pins without a designation are left out.
+		// A device whose drivers are all manual (isManualDriver: pushbutton, switch, position switch) numbers its
+		// contact poles in order instead, NO and NC alike: 1-2, 3-4, 5-6 ...; its bound contacts continue the sequence
+		// (T-216). A device with a coil keeps the ordinal scheme; fixed designations (main contacts 1-6, protection
+		// devices, selector 1-4) are pin defaults and stay as they are.
+		// Numbers that would collide with an override or default are skipped. Pins without a designation are left out.
 		std::map<PinRef, QString> terminals(const Project& project, Id device) const;
 		// Designation of one pin; empty when it has none.
 		QString terminal(const Project& project, PinRef pin) const;
@@ -645,7 +674,7 @@ namespace CircuitSimulator
 	//   - Part: its declared pins().
 	//   - Block (01 rule 5): one pin per Port instance on its sheets, in instance id order. Id = the port instance id;
 	//     name = its `name` parameter (empty: IN<n>, OUT<n> or IO<n> by direction, the lowest n no other port of the
-	//     block shows); domain and bus type from its parameters. The position comes from the appearance placement. A
+	//     block shows); domain, bus type and signal type (T-196) from its parameters. The position comes from the appearance placement. A
 	//     port without one is placed automatically: inputs left, outputs right, bidirectional ones at the bottom; evenly
 	//     spaced on a side without placed pins, else on the first free grid offsets. A side of the body that is 0 in the
 	//     appearance is sized from the ports: 2 grid per pin plus 2, at least 4, and beyond the farthest placed offset.
@@ -653,6 +682,26 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API std::vector<PinDecl> pinsOf(const Project& project, const Definition& definition);
 	// The pin `pin` of pinsOf(); nullopt when there is none.
 	CIRCUIT_SIMULATOR_API std::optional<PinDecl> pinOf(const Project& project, const Definition& definition, Id pin);
+
+	// Contact lists (T-221, Review 3 item 12): a pushbutton, switch or position switch whose instance lists its own
+	// contacts (Instance::contacts) in the one symbol, 1 to kMaxContacts of them, each NO or NC; they all switch together.
+	constexpr int kMaxContacts = 8;
+	// A part that takes a contact list: a Contact part driven by hand (isManualDriver) whose pins are poles side by side,
+	// pin 2k+1 at (2k, -2) and 2k+2 at (2k, 2) without designations, and that has a symbol. The main switch does not.
+	CIRCUIT_SIMULATOR_API bool takesContactList(const Definition& part);
+	// The contacts the part `part` has of its own: one per pole, each its normallyOpen default.
+	CIRCUIT_SIMULATOR_API std::vector<bool> ownContacts(const Definition& part);
+	// The contacts `instance` shows: its list, else those of its definition (`part`, the definition it names).
+	CIRCUIT_SIMULATOR_API std::vector<bool> contactsOf(const Definition& part, const Instance& instance);
+	// The part `part` with the contacts `contacts` (takesContactList(), 1..kMaxContacts): the same id, pins 1..2N in
+	// poles 2 grid apart, the normallyOpen default of the first contact, a hidden text parameter contactTypes
+	// ("no,nc,...") the Contact behaviour switches by, and every symbol redrawn: its operator and texts kept, a NO or NC
+	// blade per contact (08 section 3.1), the dashed linkage to the last blade, the bounds grown by 2 per added pole.
+	// Its blades and linkage move with the first contact's `closed` signal, so all of them show "operated" together.
+	CIRCUIT_SIMULATOR_API Definition withContacts(const Definition& part, const std::vector<bool>& contacts);
+	// The file and script texts of one contact: "no", "nc"; and back (nullopt for any other text).
+	CIRCUIT_SIMULATOR_API QString contactTypeName(bool normallyOpen);
+	CIRCUIT_SIMULATOR_API std::optional<bool> contactTypeOf(const QString& name);
 	// The body size of a block as pinsOf() lays it out: the appearance size, a side of 0 sized from the ports.
 	CIRCUIT_SIMULATOR_API QSize blockSize(const Project& project, const Definition& block);
 	// The placement of every port's outer pin as pinsOf() lays it out, the automatic ones included (stored ones keep
@@ -672,6 +721,9 @@ namespace CircuitSimulator
 
 	// A paper format name of a sheet (D-045 Q3): `none`, or A0 to A4 with `-portrait` or `-landscape`, e.g. "A3-landscape".
 	CIRCUIT_SIMULATOR_API bool isSheetFormat(const QString& name);
+	// The file text of a title block layout ("none", "compact", "iso") and back; nullopt for an unknown text.
+	CIRCUIT_SIMULATOR_API QString titleBlockStyleName(TitleBlockStyle style);
+	CIRCUIT_SIMULATOR_API std::optional<TitleBlockStyle> titleBlockStyleOf(const QString& name);
 
 	// Field-wise equality of the model entities, all in one place (a transaction drops definitions it did not change).
 	// Every field counts, the id counter and the order of the lists included.
@@ -696,8 +748,8 @@ namespace CircuitSimulator
 	inline bool operator==(const PinDecl& a, const PinDecl& b)
 	{
 		return a.id() == b.id()
-			&& std::tie(a.name, a.position, a.designation, a.domain, a.busType, a.extra)
-				   == std::tie(b.name, b.position, b.designation, b.domain, b.busType, b.extra);
+			&& std::tie(a.name, a.position, a.designation, a.domain, a.busType, a.signalType, a.extra)
+				   == std::tie(b.name, b.position, b.designation, b.domain, b.busType, b.signalType, b.extra);
 	}
 	inline bool operator==(const PinPlacement& a, const PinPlacement& b)
 	{
@@ -731,8 +783,8 @@ namespace CircuitSimulator
 	inline bool operator==(const Instance& a, const Instance& b)
 	{
 		return a.id() == b.id() && a.device() == b.device() && a.terminalOverrides() == b.terminalOverrides()
-			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra, a.analogValues)
-				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra, b.analogValues);
+			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra, a.analogValues, a.contacts)
+				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra, b.analogValues, b.contacts);
 	}
 	inline bool operator==(const Label& a, const Label& b)
 	{
@@ -746,7 +798,8 @@ namespace CircuitSimulator
 	{
 		return a.id() == b.id() && a.name == b.name && a.kind == b.kind && a.raw == b.raw && a.instances() == b.instances() && a.wires() == b.wires()
 			&& a.labels() == b.labels() && a.graphics() == b.graphics()
-			&& std::tie(a.format, a.function, a.location, a.fields, a.extra) == std::tie(b.format, b.function, b.location, b.fields, b.extra);
+			&& std::tie(a.format, a.function, a.location, a.fields, a.titleBlock, a.circuit, a.extra)
+				   == std::tie(b.format, b.function, b.location, b.fields, b.titleBlock, b.circuit, b.extra);
 	}
 	inline bool operator==(const ChangeNote& a, const ChangeNote& b)
 	{

@@ -8,6 +8,7 @@
 #include "SymbolPainter.h"
 #include <algorithm>
 #include <mutex>
+#include <optional>
 #include <set>
 
 namespace CircuitSimulator
@@ -24,11 +25,17 @@ namespace CircuitSimulator
 			constexpr double kColumnPad = 0.2;			// inside a column, left and right
 			constexpr double kTextGap = 6 * kPixel;		// a follower's or page reference's text from its box
 			constexpr double kPartnerGap = 0.3;			// between the partners of a page reference
+			constexpr double kStackGap = kPixel;		// a follower's text under its tag (T-216)
 			constexpr std::size_t kCacheSize = 8;		// as the cross-reference engine: a few open sheets
 
 			double textWidth(const QString& text)
 			{
 				return uprightTextBox(QPointF(), text, TextAnchor::Left, kCrossReferenceTextSize, QFont::Normal).width();
+			}
+
+			double textHeight(const QString& text)
+			{
+				return uprightTextBox(QPointF(), text, TextAnchor::Left, kCrossReferenceTextSize, QFont::Normal).height();
 			}
 
 			CrossReferenceText makeText(CrossReferenceText::Kind kind, Id source, const QPointF& at, TextAnchor anchor, const QString& text,
@@ -171,7 +178,7 @@ namespace CircuitSimulator
 			// moved); null otherwise.
 			QRectF defaultTagBox(const Project& project, const Instance& instance, const QString& designation, const QString& standard)
 			{
-				const Definition* definition = project.definition(instance.definition);
+				const Definition* definition = project.definitionOf(instance);
 				const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 				if (!symbol || designation.isEmpty())
 					return QRectF();
@@ -185,6 +192,42 @@ namespace CircuitSimulator
 											  fieldTextSize(field), QFont::DemiBold);
 					}
 				return QRectF();
+			}
+
+			// Where a follower's `text` ("/1.3") goes when its symbol has the tag on the left (tagLeftOfContact(), T-216):
+			// under the tag where its symbol puts it and aligned with it, or over it when the tag sits above the part (a
+			// turned contact). Nullopt for any other symbol and while the tag is hidden or moved: the text then keeps its
+			// place left of the drawing.
+			std::optional<std::pair<QPointF, TextAnchor>> underTag(const Project& project, const Instance& instance, const QString& designation,
+																	const QString& standard, const QString& text)
+			{
+				const Definition* definition = project.definitionOf(instance);
+				const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+				if (!symbol || !tagLeftOfContact(*definition, *symbol))
+					return std::nullopt;
+				const QRectF tag = defaultTagBox(project, instance, designation, standard);
+				if (tag.isNull())
+					return std::nullopt;
+				const int turns = ((instance.rotation / 90) % 4 + 4) % 4;
+				TextAnchor anchor = TextAnchor::Center;
+				for (const SymbolText& field : symbol->texts)
+					if (field.text.contains(QLatin1String("{tag}")))
+					{
+						anchor = orientAnchor(field.anchor, turns, instance.mirrored);
+						break;
+					}
+				const double below = tag.bottom() + kStackGap + textHeight(text) / 2;
+				switch (anchor)
+				{
+				case TextAnchor::Bottom:
+					return std::make_pair(QPointF(tag.center().x(), tag.top() - kStackGap - textHeight(text) / 2), TextAnchor::Center);
+				case TextAnchor::Left:
+					return std::make_pair(QPointF(tag.left(), below), TextAnchor::Left);
+				case TextAnchor::Right:
+					return std::make_pair(QPointF(tag.right(), below), TextAnchor::Right);
+				default:
+					return std::make_pair(QPointF(tag.center().x(), below), TextAnchor::Center);
+				}
 			}
 
 			std::shared_ptr<const CrossReferenceLayout> compute(const Project& project, const Definition& block, const Sheet& sheet,
@@ -204,43 +247,60 @@ namespace CircuitSimulator
 							layout->designations.emplace(instance.id(), designation);
 					}
 					const DeviceCrossReference* device = references.deviceOfInstance(instance.id());
-					if (!device || labelHidden(instance, crossReferenceTextKey()))
+					if (!device)
+						continue;
+					const bool drives = std::any_of(device->drivers.begin(), device->drivers.end(),
+													[&instance](const CrossReferenceDriver& driver) { return driver.instance == instance.id(); });
+					// A driver's mirror: its symbol's default and the instance's override (T-220); a follower's text: hidden.
+					if (drives ? !contactMirrorShown(project, instance, standard) : labelHidden(instance, crossReferenceTextKey()))
 						continue;
 					// The offset is in the part's frame (D-055): it turns and mirrors with the part. The default place keeps
 					// its gap to what the symbol draws, not to its (larger) bounds (T-134).
 					const QPointF offset = Geometry::toSheetVector(instance, labelOffset(instance, crossReferenceTextKey()));
 					QRectF box = drawingBounds(project, instance, standard);
-					const bool drives = std::any_of(device->drivers.begin(), device->drivers.end(),
-													[&instance](const CrossReferenceDriver& driver) { return driver.instance == instance.id(); });
 					if (drives)
 					{
+						// The symbol's placeholder (T-220): its anchor turns and mirrors with the part; else centred below.
+						const Definition* definition = project.definitionOf(instance);
+						const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+						const bool placed = symbol && symbol->mirror && symbol->mirror->at;
 						const std::size_t mirrors = layout->mirrors.size();
 						const std::size_t firstText = layout->texts.size();
-						layMirror(*device, instance.id(), QPointF(box.center().x(), box.bottom() + kDrawingGap), *layout);
+						layMirror(*device, instance.id(), placed ? Geometry::toSheet(instance, *symbol->mirror->at) : QPointF(box.center().x(), box.bottom() + kDrawingGap),
+								  *layout);
 						if (layout->mirrors.size() == mirrors)
 							continue;
-						// A tag below the drawing (a coil turned by 90 degrees) keeps the mirror under it.
+						// A tag below the drawing (a coil turned by 90 degrees) keeps the mirror under it; a placed mirror stays
+						// where its symbol puts it.
 						QPointF by = offset;
-						if (const QRectF tag = defaultTagBox(project, instance, designation, standard); !tag.isNull() && tag.intersects(layout->mirrors.back().bounds))
+						if (const QRectF tag = placed ? QRectF() : defaultTagBox(project, instance, designation, standard); !tag.isNull() && tag.intersects(layout->mirrors.back().bounds))
 							by.ry() += tag.bottom() + kDrawingGap / 2 - layout->mirrors.back().bounds.top();
 						if (!by.isNull())
 							shiftLastMirror(*layout, firstText, by);
 					}
 					else if (!device->drivers.empty() && followers.insert(instance.id()).second)
 					{
+						const CrossReferenceDriver& driver = device->drivers.front();
+						const QString text = QLatin1Char('/') + driver.place.location;
+						// A contact with its tag on the left (T-216): "/1.3" under the tag.
+						if (const auto at = underTag(project, instance, designation, standard, text))
+						{
+							layout->texts.push_back(makeText(CrossReferenceText::Kind::Driver, instance.id(), at->first + offset, at->second, text,
+															 driver.instance, driver.place));
+							continue;
+						}
 						// A timer's contact draws the delay mark left of its blade (T-190): "/1.3" keeps its gap to it.
 						if (const ContactDelay delay = contactDelay(project, block, instance); delay != ContactDelay::None)
 						{
-							const Definition* definition = project.definition(instance.definition);
+							const Definition* definition = project.definitionOf(instance);
 							const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 							const QRectF local = symbol ? symbolDrawingBounds(delayedContactSymbol(*symbol, delay)) : QRectF();
 							if (!local.isNull())
 								box = QRectF(Geometry::toSheet(instance, local.topLeft()), Geometry::toSheet(instance, local.bottomRight())).normalized();
 						}
-						const CrossReferenceDriver& driver = device->drivers.front();
 						layout->texts.push_back(makeText(CrossReferenceText::Kind::Driver, instance.id(),
-														 QPointF(box.left() - kDrawingGap, box.center().y()) + offset, TextAnchor::Right,
-														 QLatin1Char('/') + driver.place.location, driver.instance, driver.place));
+														 QPointF(box.left() - kDrawingGap, box.center().y()) + offset, TextAnchor::Right, text,
+														 driver.instance, driver.place));
 					}
 				}
 				for (const Label& label : sheet.labels())
@@ -296,5 +356,27 @@ namespace CircuitSimulator
 				cache.pop_back();
 			return layout;
 		}
+	}
+
+	QPointF contactMirrorAnchor(const Symbol& symbol)
+	{
+		if (symbol.mirror && symbol.mirror->at)
+			return *symbol.mirror->at;
+		QRectF box = symbolDrawingBounds(symbol);
+		if (box.isNull())
+			box = symbol.bounds.normalized();
+		return QPointF(box.center().x(), box.bottom() + Painting::kDrawingGap);
+	}
+
+	bool contactMirrorShown(const Project& project, const Instance& instance, const QString& standard)
+	{
+		const auto found = instance.texts.find(Painting::crossReferenceTextKey());
+		if (found != instance.texts.end() && found->second.hidden)
+			return false;
+		if (found != instance.texts.end() && found->second.shown)
+			return true;
+		const Definition* definition = project.definitionOf(instance);
+		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
+		return !symbol || !symbol->mirror || symbol->mirror->shown;
 	}
 }

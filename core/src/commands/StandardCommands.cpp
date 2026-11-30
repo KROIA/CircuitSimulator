@@ -17,9 +17,11 @@
 #include "ReportCommands.h"
 #include "PartCommands.h"
 #include "SheetContentCommands.h"
+#include "TestCommands.h"
 #include "TraceCommands.h"
 #include "WireCommands.h"
 #include "commands/CommandRegistry.h"
+#include "commands/StimulusFile.h"
 #include "edit/Operations.h"
 #include "file/Fragment.h"
 #include "file/ProjectFile.h"
@@ -40,6 +42,7 @@
 #include <QStringList>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 
 namespace CircuitSimulator
@@ -108,10 +111,10 @@ namespace CircuitSimulator
 			for (Id step : path)
 			{
 				const Instance* inside = block ? block->instance(step) : nullptr;
-				block = inside ? project.definition(inside->definition) : nullptr;
+				block = inside ? project.definitionOf(*inside) : nullptr;
 			}
 			const Instance* part = block ? block->instance(instance) : nullptr;
-			return part ? project.definition(part->definition) : nullptr;
+			return part ? project.definitionOf(*part) : nullptr;
 		}
 
 		// A definition by id text, else by English name.
@@ -299,6 +302,8 @@ namespace CircuitSimulator
 		{
 			context.runner.reset();
 			context.simulationRoot = QUuid();
+			context.simulationStep = 0;
+			context.replay.reset();
 			context.findings.clear();
 			context.pauseWhen.clear();
 			context.selection.clear();
@@ -409,6 +414,7 @@ namespace CircuitSimulator
 						 {}, [](CommandContext& context, const Args&) {
 							 Project project;
 							 project.id = QUuid::createUuid();
+							 project.properties.titleBlock = TitleBlockStyle::Compact;	// T-218; files without the key stay ISO
 							 Definition root(Definition::Kind::Block);
 							 const Id sheet = root.addSheet(QStringLiteral("Main"));
 							 root.sheet(sheet)->format = project.settings.defaultSheetFormat;	// D-046
@@ -642,7 +648,7 @@ namespace CircuitSimulator
 								 id = context.selection.front();
 							 const Definition* block = context.project.definition(context.block);
 							 const Instance* source = block ? block->instance(id) : nullptr;
-							 const Definition* part = source ? context.project.definition(source->definition) : nullptr;
+							 const Definition* part = source ? context.project.definitionOf(*source) : nullptr;
 							 std::vector<Id> linked;
 							 if (part && isManualDriver(*part) && source->device() != 0)
 								 linked = linkedInstances(context.project, *block, id);
@@ -708,6 +714,83 @@ namespace CircuitSimulator
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContacts"), QStringLiteral("contacts") });
 							 return commitEdit(context, QStringLiteral("edit.setContacts"), [&](Transaction& t) {
 								 return done(setContactCount(t, context.block, *ids, int(requested), context.libraries));
+							 });
+						 }));
+
+			// Contact lists (T-221, Review 3 item 12): contacts added, removed and typed in the one symbol of a pushbutton,
+			// switch or position switch. Without `instance` they act on the selected parts that take a contact list, so the
+			// + and - keys work on a mixed selection.
+			const auto contactInstances = [](CommandContext& context, const Args& args) -> std::optional<std::vector<Id>> {
+				std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+				if (!ids || args.contains(QStringLiteral("instance")))
+					return ids;
+				const Definition* block = context.project.definition(context.block);
+				std::vector<Id> listed;
+				for (const Id id : *ids)
+				{
+					const Instance* instance = block ? block->instance(id) : nullptr;
+					const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+					if (part && takesContactList(*part))
+						listed.push_back(id);
+				}
+				return listed;
+			};
+			const ArgumentInfo contactInstance{ QStringLiteral("instance"), Type::Elements, false,
+												QStringLiteral("one or a list (id or notation S1, #17); default: the selected pushbuttons and switches") };
+			registry.add({ QStringLiteral("edit.addContact"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).")),
+						   { contactInstance }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Add Contact")), QKeySequence(Qt::Key_Plus), {} },
+						 {}, resolvingElements(QStringLiteral("edit.addContact"), [contactInstances](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = contactInstances(context, args);
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.addContact"), QStringLiteral("instance") });
+							 return commitEdit(context, QStringLiteral("edit.addContact"), [&](Transaction& t) {
+								 return done(addContact(t, context.block, *ids));
+							 });
+						 }));
+			registry.add({ QStringLiteral("edit.removeContact"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.")),
+						   { contactInstance }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Remove Contact")), QKeySequence(Qt::Key_Minus), {} },
+						 {}, resolvingElements(QStringLiteral("edit.removeContact"), [contactInstances](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = contactInstances(context, args);
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.removeContact"), QStringLiteral("instance") });
+							 return commitEdit(context, QStringLiteral("edit.removeContact"), [&](Transaction& t) {
+								 return done(removeContact(t, context.block, *ids));
+							 });
+						 }));
+			registry.add({ QStringLiteral("edit.setContactTypes"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the contacts of pushbuttons and switches in one step: NO or NC each, 1 to 8; a wired contact that would go refuses it.")),
+						   { contactInstance, { QStringLiteral("contacts"), Type::Text, true, QStringLiteral("no or nc per contact, left to right, e.g. \"no,nc,nc\"") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Contact Types")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setContactTypes"), [contactInstances](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = contactInstances(context, args);
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContactTypes"), QStringLiteral("instance") });
+							 std::vector<bool> contacts;
+							 for (const QString& text : args.value(QStringLiteral("contacts")).toString().split(QLatin1Char(',')))
+							 {
+								 const std::optional<bool> type = contactTypeOf(text.trimmed().toLower());
+								 if (!type)
+									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContactTypes"), QStringLiteral("contacts") });
+								 contacts.push_back(*type);
+							 }
+							 return commitEdit(context, QStringLiteral("edit.setContactTypes"), [&](Transaction& t) {
+								 return done(setContactTypes(t, context.block, *ids, contacts));
+							 });
+						 }));
+
+			// Gate inputs (T-201, D-065 Q4): the instances place the member of their gate family with that many inputs.
+			registry.add({ QStringLiteral("edit.setInputs"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.")),
+						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation K1, #17); default: the selection") },
+							 { QStringLiteral("inputs"), Type::Number, true, QStringLiteral("2 to the largest variant, e.g. 3") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Inputs")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setInputs"), [](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+							 const double requested = args.value(QStringLiteral("inputs")).toDouble();
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setInputs"), QStringLiteral("instance") });
+							 if (requested < 1 || requested != std::floor(requested))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setInputs"), QStringLiteral("inputs") });
+							 return commitEdit(context, QStringLiteral("edit.setInputs"), [&](Transaction& t) {
+								 return done(setInputCount(t, context.block, *ids, int(requested), context.libraries));
 							 });
 						 }));
 
@@ -886,7 +969,9 @@ namespace CircuitSimulator
 			{ "title", &ProjectProperties::title }, { "author", &ProjectProperties::author }, { "company", &ProjectProperties::company },
 			{ "customer", &ProjectProperties::customer }, { "drawingNumber", &ProjectProperties::drawingNumber },
 			{ "documentRevision", &ProjectProperties::documentRevision }, { "plant", &ProjectProperties::plant },
-			{ "location", &ProjectProperties::location }, { "checkedBy", &ProjectProperties::checkedBy } };
+			{ "location", &ProjectProperties::location }, { "checkedBy", &ProjectProperties::checkedBy },
+			{ "address", &ProjectProperties::address }, { "plantSection", &ProjectProperties::plantSection }, { "project", &ProjectProperties::project },
+			{ "topic", &ProjectProperties::topic }, { "subject", &ProjectProperties::subject } };
 
 		const std::pair<const char*, TagAspects> kTagAspectNames[] = {
 			{ "auto", TagAspects::Auto }, { "always", TagAspects::Always }, { "never", TagAspects::Never } };
@@ -917,7 +1002,11 @@ namespace CircuitSimulator
 			for (const auto& property : kPropertyTexts)
 				propertyArguments.push_back({ QString::fromLatin1(property.first), Type::Text, false, QStringLiteral("one line") });
 			propertyArguments.push_back({ QStringLiteral("fields"), Type::Records, false, QStringLiteral("custom title-block fields {key, text}; replace all; key not empty, both one line") });
-			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the project's title, author and title-block fields; arguments not given stay.")),
+			propertyArguments.push_back({ QStringLiteral("titleBlock"), Type::Text, false, QStringLiteral("title block layout of the sheets: none, compact or iso") });
+			propertyArguments.push_back({ QStringLiteral("headerStrip"), Type::Bool, false, QStringLiteral("compact layout: the header strip at the top (logo, topic, subject, page)") });
+			propertyArguments.push_back({ QStringLiteral("revisions"), Type::Records, false, QStringLiteral("revision table of the compact layout {index, date, name}, top row first; replace all; at most 3, one line each") });
+			propertyArguments.push_back({ QStringLiteral("logo"), Type::Text, false, QStringLiteral("path of a PNG, JPEG, GIF, ... image: the logo of the header strip; empty removes it") });
+			registry.add({ QStringLiteral("project.setProperties"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the project's title, author, title-block fields and title block layout; arguments not given stay.")),
 						   propertyArguments, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Properties")), {}, iconOf("project.setProperties") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString id = QStringLiteral("project.setProperties");
@@ -941,6 +1030,40 @@ namespace CircuitSimulator
 										 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("fields") });
 									 properties.fields[key] = text;
 								 }
+							 }
+							 if (args.contains(QStringLiteral("titleBlock")))
+							 {
+								 const std::optional<TitleBlockStyle> style = titleBlockStyleOf(args.value(QStringLiteral("titleBlock")).toString());
+								 if (!style)
+									 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("titleBlock") });
+								 properties.titleBlock = *style;
+							 }
+							 properties.headerStrip = args.value(QStringLiteral("headerStrip"), properties.headerStrip).toBool();
+							 if (args.contains(QStringLiteral("revisions")))
+							 {
+								 const QVariantList records = args.value(QStringLiteral("revisions")).toList();
+								 if (records.size() > ProjectProperties::kRevisionRows)
+									 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("revisions") });
+								 properties.revisions = {};
+								 for (qsizetype row = 0; row < records.size(); ++row)
+								 {
+									 const QVariantMap record = records.at(row).toMap();
+									 ProjectProperties::Revision& revision = properties.revisions[std::size_t(row)];
+									 revision.index = record.value(QStringLiteral("index")).toString();
+									 revision.date = record.value(QStringLiteral("date")).toString();
+									 revision.name = record.value(QStringLiteral("name")).toString();
+									 if (!isPlainLine(revision.index) || !isPlainLine(revision.date) || !isPlainLine(revision.name))
+										 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("revisions") });
+								 }
+							 }
+							 if (args.contains(QStringLiteral("logo")))
+							 {
+								 const QString path = args.value(QStringLiteral("logo")).toString();
+								 Resource logo;
+								 CommandResult refused;
+								 if (!path.isEmpty() && !readImageFile(path, logo, refused))
+									 return refused;
+								 properties.logo = logo;
 							 }
 							 return commitEdit(context, id, [&](Transaction& t) {
 								 t.editProperties() = properties;
@@ -1072,7 +1195,7 @@ namespace CircuitSimulator
 				std::vector<const Instance*> blocks;
 				for (const Instance* instance : scope ? named(*scope, level) : std::vector<const Instance*>())
 				{
-					const Definition* definition = project.definition(instance->definition);
+					const Definition* definition = project.definitionOf(*instance);
 					if (definition && definition->kind() == Definition::Kind::Block)
 						blocks.push_back(instance);
 				}
@@ -1083,7 +1206,7 @@ namespace CircuitSimulator
 			}
 			std::vector<std::pair<const Instance*, const ParameterDecl*>> parts;
 			for (const Instance* instance : scope ? named(*scope, owner) : std::vector<const Instance*>())
-				if (const Definition* definition = project.definition(instance->definition); definition && definition->kind() == Definition::Kind::Part)
+				if (const Definition* definition = project.definitionOf(*instance); definition && definition->kind() == Definition::Kind::Part)
 					for (const ParameterDecl& decl : definition->parameters)
 						if (decl.key == key)
 							parts.emplace_back(instance, &decl);
@@ -1127,6 +1250,248 @@ namespace CircuitSimulator
 			return {};
 		}
 
+		// ---- the run, its stimuli and the replay (T-204) ----
+
+		// The stimulus sim.input {target, kind, value, steps, time} posts, resolved in the block `root`; on failure the
+		// result to return (nothing is posted).
+		CommandResult inputStimulus(const Project& project, const QUuid& root, const Args& args, Stimulus& stimulus)
+		{
+			const QString id = QStringLiteral("sim.input");
+			const QString target = args.value(QStringLiteral("target")).toString();
+			const QString kind = args.value(QStringLiteral("kind"), QStringLiteral("set")).toString();
+			const std::pair<const char*, Stimulus::Kind> kinds[] = { { "set", Stimulus::Kind::SetInput },
+																	  { "toggle", Stimulus::Kind::ToggleInput },
+																	  { "analog", Stimulus::Kind::SetAnalog },
+																	  { "adjust", Stimulus::Kind::Adjust } };
+			const std::optional<Stimulus::Kind> stimulusKind = enumOf(kinds, kind);
+			if (!stimulusKind)
+				return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("kind") });
+			const QString amountKey = *stimulusKind == Stimulus::Kind::Adjust ? QStringLiteral("steps") : QStringLiteral("value");
+			if (*stimulusKind != Stimulus::Kind::ToggleInput && !args.contains(amountKey))
+				return failure(QStringLiteral("command.missingArgument"), { id, amountKey });
+			const QVariant amount = args.value(amountKey);
+			const bool isBool = amount.typeId() == QMetaType::Bool;
+			const bool isNumber = !isBool && amount.typeId() != QMetaType::QString && amount.canConvert<double>();
+			if ((*stimulusKind == Stimulus::Kind::SetInput && !isBool) || (*stimulusKind == Stimulus::Kind::SetAnalog && !isNumber))
+				return failure(QStringLiteral("command.badArgument"), { id, amountKey });
+			const SignalLookup lookup = signalFromText(project, root, target);
+			if (!lookup.ok())
+				return failure(lookup.diagnostics);
+			const Definition* part = lookup.ref.kind == SignalRef::Kind::Signal ? definitionOf(project, lookup.ref.path, lookup.ref.instance) : nullptr;
+			const ActionDecl* action = nullptr;
+			if (part)
+				for (const ActionDecl& decl : part->actions)
+					if (decl.key == lookup.ref.name)
+						action = &decl;
+			if (!action)
+				return failure(QStringLiteral("sim.notAnAction"), { target });
+			const bool analogKind = *stimulusKind == Stimulus::Kind::SetAnalog || *stimulusKind == Stimulus::Kind::Adjust;
+			if (analogKind != (action->type == ActionType::Analog))
+				return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("kind") });
+			stimulus = Stimulus();
+			stimulus.time = args.value(QStringLiteral("time"), 0.0).toDouble();
+			stimulus.target = lookup.ref.path;
+			stimulus.target.push_back(lookup.ref.instance);
+			stimulus.action = lookup.ref.name;
+			stimulus.kind = *stimulusKind;
+			stimulus.value = *stimulusKind == Stimulus::Kind::SetInput && args.value(QStringLiteral("value")).toBool();
+			stimulus.amount = analogKind ? args.value(amountKey).toDouble() : 0.0;
+			return success();
+		}
+
+		// The stimulus sim.setParameter {target, key, value, time} posts, resolved in the block `root`.
+		CommandResult parameterStimulus(const Project& project, const QUuid& root, const Args& args, Stimulus& stimulus)
+		{
+			const QString target = args.value(QStringLiteral("target")).toString();
+			const QString key = args.value(QStringLiteral("key")).toString();
+			const double value = args.value(QStringLiteral("value")).toDouble();
+			const ParameterTarget part = parameterTarget(project, root, target, key);
+			if (!part.diagnostics.empty())
+				return failure(part.diagnostics);
+			if (!part.parameter->tunable)
+				return failure(QStringLiteral("sim.notTunable"), { target + QLatin1Char('.') + key });
+			if (parameterType(*part.parameter) != ParameterType::Number || !std::isfinite(value)
+				|| (part.parameter->minimum && value < *part.parameter->minimum) || (part.parameter->maximum && value > *part.parameter->maximum))
+				return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.setParameter"), QStringLiteral("value") });
+			stimulus = Stimulus();
+			stimulus.time = args.value(QStringLiteral("time"), 0.0).toDouble();
+			stimulus.target = part.path;
+			stimulus.action = key;
+			stimulus.kind = Stimulus::Kind::SetParameter;
+			stimulus.amount = value;
+			return success();
+		}
+
+		// The block sim.start {root} simulates: the project's root, or the block definition `root` names.
+		CommandResult simulationRootOf(const CommandContext& context, const Args& args, QUuid& root)
+		{
+			root = context.project.root;
+			if (!args.contains(QStringLiteral("root")))
+				return success();
+			const QString text = args.value(QStringLiteral("root")).toString();
+			root = QUuid(text);
+			const Definition* block = root.isNull() ? nullptr : context.project.definition(root);
+			if (!block)
+				return failure(QStringLiteral("edit.unknownDefinition"), { text });
+			if (block->kind() != Definition::Kind::Block)
+				return failure(QStringLiteral("edit.notBlock"), { text });
+			return success();
+		}
+
+		// Called with a new runner before a threaded one starts (sim.replay posts its stimuli there).
+		using PrepareRun = std::function<void(SimulationRunner&)>;
+
+		// sim.start's work: compiles `root` and enters simulation mode with a new runner (threaded, speed, stepMs of
+		// `args`); `prepare` runs on the runner before a threaded run starts.
+		CommandResult startRun(CommandContext& context, const Args& args, const QUuid& root, const PrepareRun& prepare)
+		{
+			const double stepMs = args.value(QStringLiteral("stepMs"), context.project.settings.simulationStepMs).toDouble();
+			if (!ProjectSettings::validSimulationStepMs(stepMs))
+				return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.start"), QStringLiteral("stepMs") });
+			CompileResult compiled = compileChecked(context.project, root);
+			if (!compiled.model)
+				return failure(std::move(compiled.diagnostics));
+			const bool threaded = args.value(QStringLiteral("threaded"), false).toBool();
+			context.runner = std::make_unique<SimulationRunner>(compiled.model, threaded, stepMs / 1000.0);
+			++context.runId;
+			context.simulationRoot = root;
+			context.simulationStep = stepMs / 1000.0;
+			context.findings = std::move(compiled.diagnostics);
+			context.replay.reset();
+			applyPauseWhen(context);
+			if (prepare)
+				prepare(*context.runner);
+			if (threaded)
+			{
+				context.runner->setSpeed(args.value(QStringLiteral("speed"), 1.0).toDouble());
+				context.runner->start();
+			}
+			return success();
+		}
+
+		// sim.replay's restart: a new runner of the same model, step and threading from time 0 (snapshots and the
+		// recording of the old run go); a threaded one runs at `speed` after `prepare`.
+		void restartRun(CommandContext& context, double speed, const PrepareRun& prepare)
+		{
+			const std::shared_ptr<const RuntimeModel> model = context.runner->frame()->model;
+			const bool threaded = context.runner->threaded();
+			context.runner.reset();	// joins the worker first
+			context.runner = std::make_unique<SimulationRunner>(model, threaded, context.simulationStep);
+			++context.runId;
+			context.replay.reset();
+			applyPauseWhen(context);
+			prepare(*context.runner);
+			if (threaded)
+			{
+				context.runner->setSpeed(speed);
+				context.runner->start();
+			}
+		}
+
+		// A number for a generated script: up to 12 significant digits, so k x step reads as written ("0.05").
+		QString scriptNumber(double value)
+		{
+			return QString::number(std::abs(value) < 1e-12 ? 0.0 : value, 'g', 12);
+		}
+
+		// A JavaScript string literal in single quotes.
+		QString scriptText(const QString& text)
+		{
+			QString escaped = text;
+			escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+			escaped.replace(QLatin1Char('\''), QStringLiteral("\\'"));
+			escaped.replace(QLatin1Char('\n'), QStringLiteral("\\n"));
+			return QLatin1Char('\'') + escaped + QLatin1Char('\'');
+		}
+
+		// The recording as a scenario test (D-065 Q10): `stimuli` are the stimulus file's entries (notation targets), in
+		// the order applied. The first line names the test after the file; wait(d) moves to the next stimulus; a set
+		// true directly followed by the set false of the same action later becomes press(target, held); the others are
+		// set (boolean and analog), sim.input (toggle, adjust) and sim.setParameter. The script then waits to the end
+		// time and expects the value of every Scope lane there (numbers within 1e-6 relative).
+		QString testScript(const CommandContext& context, const QJsonArray& stimuli, const QString& path)
+		{
+			const std::shared_ptr<const Frame> frame = context.runner->frame();
+			QString script = QStringLiteral("// Scenario test saved from a recording (sim.saveRecording, format script).\n");
+			script += QStringLiteral("test.name(%1);\n").arg(scriptText(QFileInfo(path).baseName()));
+			if (context.simulationRoot != context.project.root)
+				script += QStringLiteral("sim.start({root: %1});\n").arg(scriptText(context.simulationRoot.toString(QUuid::WithoutBraces)));
+			double now = 0.0;
+			const auto waitTo = [&script, &now](double time) {
+				if (time > now + 1e-9)
+					script += QStringLiteral("wait(%1);\n").arg(scriptNumber(time - now));
+				now = std::max(now, time);
+			};
+			for (qsizetype k = 0; k < stimuli.size(); ++k)
+			{
+				const QJsonObject entry = stimuli[k].toObject();
+				const double time = entry.value(QStringLiteral("time")).toDouble();
+				const QString kind = entry.value(QStringLiteral("kind")).toString();
+				const QString target = scriptText(entry.value(QStringLiteral("target")).toString());
+				waitTo(time);
+				if (kind == QLatin1String("set"))
+				{
+					const bool value = entry.value(QStringLiteral("value")).toBool();
+					const QJsonObject next = k + 1 < stimuli.size() ? stimuli[k + 1].toObject() : QJsonObject();
+					const double released = next.value(QStringLiteral("time")).toDouble();
+					if (value && next.value(QStringLiteral("kind")).toString() == QLatin1String("set") && !next.value(QStringLiteral("value")).toBool()
+						&& next.value(QStringLiteral("target")) == entry.value(QStringLiteral("target")) && released > time + 1e-9)
+					{
+						script += QStringLiteral("press(%1, %2);\n").arg(target, scriptNumber(released - time));
+						now = released;
+						++k;
+						continue;
+					}
+					script += QStringLiteral("set(%1, %2);\n").arg(target, value ? QStringLiteral("true") : QStringLiteral("false"));
+				}
+				else if (kind == QLatin1String("analog"))
+					script += QStringLiteral("set(%1, %2);\n").arg(target, scriptNumber(entry.value(QStringLiteral("value")).toDouble()));
+				else if (kind == QLatin1String("toggle"))
+					script += QStringLiteral("sim.input({target: %1, kind: 'toggle'});\n").arg(target);
+				else if (kind == QLatin1String("adjust"))
+					script += QStringLiteral("sim.input({target: %1, kind: 'adjust', steps: %2});\n").arg(target, scriptNumber(entry.value(QStringLiteral("steps")).toDouble()));
+				else if (kind == QLatin1String("parameter"))
+					script += QStringLiteral("sim.setParameter({target: %1, key: %2, value: %3});\n")
+								  .arg(target, scriptText(entry.value(QStringLiteral("key")).toString()), scriptNumber(entry.value(QStringLiteral("value")).toDouble()));
+			}
+			waitTo(frame->time);
+			const std::pair<ScopeTrace::Kind, SignalRef::Kind> kinds[] = { { ScopeTrace::Kind::Signal, SignalRef::Kind::Signal },
+																			{ ScopeTrace::Kind::Command, SignalRef::Kind::Command },
+																			{ ScopeTrace::Kind::Potential, SignalRef::Kind::Potential },
+																			{ ScopeTrace::Kind::Current, SignalRef::Kind::Current },
+																			{ ScopeTrace::Kind::Measure, SignalRef::Kind::Measure } };
+			int expected = 0;
+			for (const ScopeTrace& lane : context.project.scope.traces)
+			{
+				SignalRef ref;
+				ref.path = lane.path;
+				for (const auto& [laneKind, refKind] : kinds)
+					if (laneKind == lane.kind)
+						ref.kind = refKind;
+				ref.device = lane.device;
+				ref.instance = lane.instance;
+				ref.pin = lane.pin;
+				ref.name = lane.name;
+				const QString notation = signalToText(context.project, context.simulationRoot, ref);
+				const std::optional<SignalValue> value = frame->value(ref);
+				if (notation.isEmpty() || !value)
+					continue;
+				QString line;
+				if (const bool* flag = std::get_if<bool>(&*value))
+					line = QStringLiteral("test.expect(%1, %2);\n").arg(scriptText(notation), *flag ? QStringLiteral("true") : QStringLiteral("false"));
+				else if (const double* number = std::get_if<double>(&*value))
+					line = QStringLiteral("test.expect(%1, %2, {tolerance: %3});\n")
+							   .arg(scriptText(notation), scriptNumber(*number), QString::number(std::max(std::abs(*number) * 1e-6, 1e-9), 'g', 3));
+				else
+					line = QStringLiteral("test.expect(%1, %2);\n").arg(scriptText(notation), scriptText(std::get<QString>(*value)));
+				script += line;
+				++expected;
+			}
+			if (expected == 0)
+				script += QStringLiteral("// No Scope lanes: add test.expect lines for the signals to check here.\n");
+			return script;
+		}
+
 		void addSimulationCommands(CommandRegistry& registry)
 		{
 			registry.add({ QStringLiteral("erc.run"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Checks the current block, or the whole project: ERC findings and compile errors, one line each.")),
@@ -1153,42 +1518,146 @@ namespace CircuitSimulator
 							 { QStringLiteral("root"), Type::Text, false, QStringLiteral("block definition id to simulate standalone; default: the project root") } },
 						   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Start Simulation")), QKeySequence(Qt::Key_Space), iconOf("sim.start") },
 						 {}, [](CommandContext& context, const Args& args) {
-							 const double stepMs = args.value(QStringLiteral("stepMs"), context.project.settings.simulationStepMs).toDouble();
-							 if (!ProjectSettings::validSimulationStepMs(stepMs))
-								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.start"), QStringLiteral("stepMs") });
-							 QUuid root = context.project.root;
-							 if (args.contains(QStringLiteral("root")))
-							 {
-								 const QString text = args.value(QStringLiteral("root")).toString();
-								 root = QUuid(text);
-								 const Definition* block = root.isNull() ? nullptr : context.project.definition(root);
-								 if (!block)
-									 return failure(QStringLiteral("edit.unknownDefinition"), { text });
-								 if (block->kind() != Definition::Kind::Block)
-									 return failure(QStringLiteral("edit.notBlock"), { text });
-							 }
-							 CompileResult compiled = compileChecked(context.project, root);
-							 if (!compiled.model)
-								 return failure(std::move(compiled.diagnostics));
-							 const bool threaded = args.value(QStringLiteral("threaded"), false).toBool();
-							 context.runner = std::make_unique<SimulationRunner>(compiled.model, threaded, stepMs / 1000.0);
-							 context.simulationRoot = root;
-							 context.findings = std::move(compiled.diagnostics);
-							 applyPauseWhen(context);
-							 if (threaded)
-							 {
-								 context.runner->setSpeed(args.value(QStringLiteral("speed"), 1.0).toDouble());
-								 context.runner->start();
-							 }
-							 return success();
+							 QUuid root;
+							 const CommandResult rooted = simulationRootOf(context, args, root);
+							 if (!rooted.ok)
+								 return rooted;
+							 return startRun(context, args, root, {});
 						 });
 
 			registry.add({ QStringLiteral("sim.stop"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Leaves simulation mode.")), {}, CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Stop Simulation")), QKeySequence(Qt::Key_Space), iconOf("sim.stop") },
 						 {}, [](CommandContext& context, const Args&) {
 							 context.runner.reset();
 							 context.simulationRoot = QUuid();
+							 context.simulationStep = 0;
 							 context.findings.clear();
+							 context.replay.reset();
 							 return success();
+						 });
+
+			// T-204 (D-065 Q10/Q11): a stimulus file replayed in the user's run, its expectations checked at their times.
+			registry.add({ QStringLiteral("sim.replay"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Replays a stimulus file from time 0 and checks its expectations at their times (Messages, query.replay). Starts the simulation when editing; while simulating only at t = 0 unless `restart`.")),
+						   { { QStringLiteral("path"), Type::Text, true, QStringLiteral("a stimulus file (*.stim.json)") },
+							 { QStringLiteral("restart"), Type::Bool, false, QStringLiteral("while simulating: start the run again from 0 (default false: refused after t > 0)") },
+							 { QStringLiteral("threaded"), Type::Bool, false, QStringLiteral("when editing: as sim.start") },
+							 { QStringLiteral("speed"), Type::Number, false, QStringLiteral("real-time factor of a threaded run") },
+							 { QStringLiteral("stepMs"), Type::Number, false, QStringLiteral("when editing: as sim.start") },
+							 { QStringLiteral("root"), Type::Text, false, QStringLiteral("when editing: as sim.start") } },
+						   kAnyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Replay")), {}, iconOf("sim.replay") },
+						 {}, [](CommandContext& context, const Args& args) {
+							 const QString path = args.value(QStringLiteral("path")).toString();
+							 StimulusFile file;
+							 bool unreadable = false;
+							 const QString problem = readStimulusFile(path, file, &unreadable);
+							 if (!problem.isEmpty())
+								 return unreadable ? failure({ error(Diagnostic::Source::File, QStringLiteral("file.readFailed"), { path, problem }) })
+												   : failure(QStringLiteral("sim.badStimulusFile"), { path, problem });
+							 const bool simulating = context.simulating();
+							 const bool restart = simulating && args.value(QStringLiteral("restart"), false).toBool();
+							 QUuid root = context.simulationRoot;
+							 if (!simulating)
+							 {
+								 const CommandResult rooted = simulationRootOf(context, args, root);
+								 if (!rooted.ok)
+									 return rooted;
+							 }
+							 else if (const double now = context.runner->frame()->time; now > 1e-9 && !restart)
+								 return failure(QStringLiteral("sim.replayAfterStart"), { QString::number(now, 'f', 3) });
+
+							 // Every stimulus resolves before anything is posted.
+							 std::vector<Stimulus> stimuli;
+							 for (const QVariantMap& entry : file.stimuli)
+							 {
+								 Args arguments = entry;
+								 const bool parameter = arguments.value(QStringLiteral("kind")).toString() == QLatin1String("parameter");
+								 if (parameter)
+									 arguments.remove(QStringLiteral("kind"));
+								 Stimulus stimulus;
+								 const CommandResult made = parameter ? parameterStimulus(context.project, root, arguments, stimulus)
+																	  : inputStimulus(context.project, root, arguments, stimulus);
+								 if (!made.ok)
+									 return made;
+								 stimuli.push_back(stimulus);
+							 }
+							 auto replay = std::make_shared<ReplayState>();
+							 replay->path = path;
+							 for (const Stimulus& stimulus : stimuli)
+								 replay->stimulusTimes.push_back(stimulus.time);
+							 std::sort(replay->stimulusTimes.begin(), replay->stimulusTimes.end());
+							 for (const StimulusExpectation& expectation : file.expectations)
+							 {
+								 ReplayState::Expectation entry;
+								 entry.expected = expectation;
+								 const SignalLookup lookup = signalFromText(context.project, root, expectation.signal);
+								 entry.found = lookup.ok();
+								 entry.ref = lookup.ref;
+								 replay->expectations.push_back(entry);
+							 }
+							 // A sampled signal (potential, pin current, measurement) is recorded only as an added trace: from 0 on.
+							 const PrepareRun prepare = [&replay, &stimuli](SimulationRunner& runner) {
+								 for (const ReplayState::Expectation& entry : replay->expectations)
+									 if (entry.found && entry.ref.sampled() && !runner.frame()->trace(entry.ref))
+										 runner.addTrace(entry.ref);
+								 for (const Stimulus& stimulus : stimuli)
+									 runner.post(stimulus);
+							 };
+							 if (!simulating)
+							 {
+								 const CommandResult started = startRun(context, args, root, prepare);
+								 if (!started.ok)
+									 return started;
+							 }
+							 else if (restart)
+								 restartRun(context, args.value(QStringLiteral("speed"), context.runner->speed()).toDouble(), prepare);
+							 else
+							 {
+								 prepare(*context.runner);
+								 if (args.contains(QStringLiteral("speed")))
+									 context.runner->setSpeed(args.value(QStringLiteral("speed")).toDouble());
+							 }
+							 // The time the CLI reads an expectation at: sim.advance {to} ends on the nearest step.
+							 const double step = context.simulationStep;
+							 for (ReplayState::Expectation& entry : replay->expectations)
+								 entry.checkTime = step > 0 ? std::round(entry.expected.time / step) * step : entry.expected.time;
+							 context.replay = replay;
+							 checkReplay(context);
+							 return success(QVariantMap{ { QStringLiteral("stimuli"), int(stimuli.size()) }, { QStringLiteral("expectations"), int(file.expectations.size()) } });
+						 });
+
+			registry.add({ QStringLiteral("query.replay"),
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "The progress and the expectation results of the replay in the current run (sim.replay).")),
+						   {},
+						   kAnyMode | CommandFlag::Query, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Replay Results")), {}, {} },
+						 {}, [](CommandContext& context, const Args&) {
+							 checkReplay(context);
+							 if (!context.replay || !context.runner)
+								 return success(QVariantMap{ { QStringLiteral("active"), false } });
+							 const ReplayState& replay = *context.replay;
+							 const double now = context.runner->frame()->time;
+							 CommandResult result;
+							 QVariantList results;
+							 for (const TestResult& entry : replay.results)
+							 {
+								 results.append(QVariantMap{ { QStringLiteral("time"), entry.time }, { QStringLiteral("signal"), entry.signal },
+															 { QStringLiteral("expected"), entry.expected }, { QStringLiteral("actual"), entry.actual },
+															 { QStringLiteral("pass"), entry.pass }, { QStringLiteral("line"), entry.line() } });
+								 if (!entry.pass)
+									 result.diagnostics.push_back(entry.diagnostic());
+							 }
+							 const int done = replay.done(now);
+							 result.data = QVariantMap{ { QStringLiteral("path"), replay.path },
+														{ QStringLiteral("active"), done < replay.total() },
+														{ QStringLiteral("total"), replay.total() },
+														{ QStringLiteral("done"), done },
+														{ QStringLiteral("stimuli"), int(replay.stimulusTimes.size()) },
+														{ QStringLiteral("applied"), done - int(replay.results.size()) },
+														{ QStringLiteral("expectations"), int(replay.expectations.size()) },
+														{ QStringLiteral("checked"), int(replay.results.size()) },
+														{ QStringLiteral("passed"), replay.passed() },
+														{ QStringLiteral("failed"), int(replay.results.size()) - replay.passed() },
+														{ QStringLiteral("results"), results } };
+							 return result;
 						 });
 
 			registry.add({ QStringLiteral("sim.advance"),
@@ -1281,11 +1750,15 @@ namespace CircuitSimulator
 						 });
 
 			registry.add({ QStringLiteral("sim.saveRecording"),
-						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Saves the applied stimuli as a stimulus file (CliOptions) that replays the run; returns their number.")),
-						   { { QStringLiteral("path"), Type::Text, true, {} } },
+						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Saves the applied stimuli as a stimulus file (CliOptions) that replays the run, or as a scenario test script; returns their number.")),
+						   { { QStringLiteral("path"), Type::Text, true, {} },
+							 { QStringLiteral("format"), Type::Text, false, QStringLiteral("stim (default): a stimulus file; script: a .test.js scenario test with test.expect lines for the Scope lanes") } },
 						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Save Recording")), {}, iconOf("sim.saveRecording") },
 						 {}, [](CommandContext& context, const Args& args) {
 							 const QString path = args.value(QStringLiteral("path")).toString();
+							 const QString format = args.value(QStringLiteral("format"), QStringLiteral("stim")).toString();
+							 if (format != QLatin1String("stim") && format != QLatin1String("script"))
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.saveRecording"), QStringLiteral("format") });
 							 QJsonArray stimuli;
 							 for (const Stimulus& stimulus : context.runner->stimulusLog())
 							 {
@@ -1331,9 +1804,10 @@ namespace CircuitSimulator
 								 }
 								 stimuli.append(entry);
 							 }
+							 const QByteArray content = format == QLatin1String("script") ? testScript(context, stimuli, path).toUtf8()
+																						  : QJsonDocument(QJsonObject{ { QStringLiteral("stimuli"), stimuli } }).toJson();
 							 QSaveFile file(path);
-							 if (!file.open(QIODevice::WriteOnly)
-								 || file.write(QJsonDocument(QJsonObject{ { QStringLiteral("stimuli"), stimuli } }).toJson()) < 0 || !file.commit())
+							 if (!file.open(QIODevice::WriteOnly) || file.write(content) < 0 || !file.commit())
 								 return failure({ error(Diagnostic::Source::File, QStringLiteral("file.writeFailed"), { path, file.errorString() }) });
 							 return success(int(stimuli.size()));
 						 });
@@ -1348,46 +1822,10 @@ namespace CircuitSimulator
 							 { QStringLiteral("time"), Type::Number, false, QStringLiteral("default: the next step") } },
 						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Operate Action")), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
-							 const QString id = QStringLiteral("sim.input");
-							 const QString target = args.value(QStringLiteral("target")).toString();
-							 const QString kind = args.value(QStringLiteral("kind"), QStringLiteral("set")).toString();
-							 const std::pair<const char*, Stimulus::Kind> kinds[] = { { "set", Stimulus::Kind::SetInput },
-																					  { "toggle", Stimulus::Kind::ToggleInput },
-																					  { "analog", Stimulus::Kind::SetAnalog },
-																					  { "adjust", Stimulus::Kind::Adjust } };
-							 const std::optional<Stimulus::Kind> stimulusKind = enumOf(kinds, kind);
-							 if (!stimulusKind)
-								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("kind") });
-							 const QString amountKey = *stimulusKind == Stimulus::Kind::Adjust ? QStringLiteral("steps") : QStringLiteral("value");
-							 if (*stimulusKind != Stimulus::Kind::ToggleInput && !args.contains(amountKey))
-								 return failure(QStringLiteral("command.missingArgument"), { id, amountKey });
-							 const QVariant amount = args.value(amountKey);
-							 const bool isBool = amount.typeId() == QMetaType::Bool;
-							 const bool isNumber = !isBool && amount.typeId() != QMetaType::QString && amount.canConvert<double>();
-							 if ((*stimulusKind == Stimulus::Kind::SetInput && !isBool) || (*stimulusKind == Stimulus::Kind::SetAnalog && !isNumber))
-								 return failure(QStringLiteral("command.badArgument"), { id, amountKey });
-							 const SignalLookup lookup = signalFromText(context.project, context.simulationRoot, target);
-							 if (!lookup.ok())
-								 return failure(lookup.diagnostics);
-							 const Definition* part = lookup.ref.kind == SignalRef::Kind::Signal ? definitionOf(context.project, lookup.ref.path, lookup.ref.instance) : nullptr;
-							 const ActionDecl* action = nullptr;
-							 if (part)
-								 for (const ActionDecl& decl : part->actions)
-									 if (decl.key == lookup.ref.name)
-										 action = &decl;
-							 if (!action)
-								 return failure(QStringLiteral("sim.notAnAction"), { target });
-							 const bool analogKind = *stimulusKind == Stimulus::Kind::SetAnalog || *stimulusKind == Stimulus::Kind::Adjust;
-							 if (analogKind != (action->type == ActionType::Analog))
-								 return failure(QStringLiteral("command.badArgument"), { id, QStringLiteral("kind") });
 							 Stimulus stimulus;
-							 stimulus.time = args.value(QStringLiteral("time"), 0.0).toDouble();
-							 stimulus.target = lookup.ref.path;
-							 stimulus.target.push_back(lookup.ref.instance);
-							 stimulus.action = lookup.ref.name;
-							 stimulus.kind = *stimulusKind;
-							 stimulus.value = *stimulusKind == Stimulus::Kind::SetInput && args.value(QStringLiteral("value")).toBool();
-							 stimulus.amount = analogKind ? args.value(amountKey).toDouble() : 0.0;
+							 const CommandResult made = inputStimulus(context.project, context.simulationRoot, args, stimulus);
+							 if (!made.ok)
+								 return made;
 							 context.runner->post(stimulus);
 							 return success();
 						 });
@@ -1401,23 +1839,10 @@ namespace CircuitSimulator
 							 { QStringLiteral("time"), Type::Number, false, QStringLiteral("default: the next step") } },
 						   CommandFlag::SimulationMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Change Parameter While Running")), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
-							 const QString target = args.value(QStringLiteral("target")).toString();
-							 const QString key = args.value(QStringLiteral("key")).toString();
-							 const double value = args.value(QStringLiteral("value")).toDouble();
-							 const ParameterTarget part = parameterTarget(context.project, context.simulationRoot, target, key);
-							 if (!part.diagnostics.empty())
-								 return failure(part.diagnostics);
-							 if (!part.parameter->tunable)
-								 return failure(QStringLiteral("sim.notTunable"), { target + QLatin1Char('.') + key });
-							 if (parameterType(*part.parameter) != ParameterType::Number || !std::isfinite(value)
-								 || (part.parameter->minimum && value < *part.parameter->minimum) || (part.parameter->maximum && value > *part.parameter->maximum))
-								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("sim.setParameter"), QStringLiteral("value") });
 							 Stimulus stimulus;
-							 stimulus.time = args.value(QStringLiteral("time"), 0.0).toDouble();
-							 stimulus.target = part.path;
-							 stimulus.action = key;
-							 stimulus.kind = Stimulus::Kind::SetParameter;
-							 stimulus.amount = value;
+							 const CommandResult made = parameterStimulus(context.project, context.simulationRoot, args, stimulus);
+							 if (!made.ok)
+								 return made;
 							 context.runner->post(stimulus);
 							 return success();
 						 });
@@ -1531,6 +1956,7 @@ namespace CircuitSimulator
 								 return failure(QStringLiteral("sim.unknownSnapshot"), { name });
 							 if (!runner.restoreSnapshot(name))
 								 return failure(QStringLiteral("sim.running"), { QStringLiteral("sim.restore") });
+							 context.replay.reset();	// its stimuli not yet applied were dropped (T-204)
 							 return success(runner.frame()->time);
 						 });
 		}
@@ -1546,7 +1972,7 @@ namespace CircuitSimulator
 							 for (const Sheet& sheet : block ? block->sheets() : std::vector<Sheet>())
 								 for (const Instance& instance : sheet.instances())
 								 {
-									 const Definition* definition = context.project.definition(instance.definition);
+									 const Definition* definition = context.project.definitionOf(instance);
 									 const Device* device = block->device(instance.device());
 									 parts.append(QVariantMap{ { QStringLiteral("id"), qulonglong(instance.id()) },
 															   { QStringLiteral("sheet"), qulonglong(sheet.id()) },
@@ -1773,5 +2199,6 @@ namespace CircuitSimulator
 		addCrossReferenceCommands(registry);
 		addExportCommands(registry);
 		addTraceCommands(registry);
+		addTestCommands(registry);
 	}
 }

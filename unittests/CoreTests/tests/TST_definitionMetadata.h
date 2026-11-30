@@ -7,6 +7,7 @@
 #include "UnitTest.h"
 #include "tests/TST_file.h"
 #include "tests/TST_library.h"
+#include <QDir>
 #include <cmath>
 
 class TST_definitionMetadata : public UnitTest::Test
@@ -150,10 +151,10 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(118));	// 50 parts (Motor 1~: T-189), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
+		TEST_COMPARE(library.definitions().size(), std::size_t(119));	// 51 parts (Motor 1~: T-189; signal source: T-219), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
 		auto bothLanguages = [](const LocalizedText& text) { return !localized(text, "en").isEmpty() && text.count("de") && !text.at("de").isEmpty(); };
 		const std::map<QString, std::vector<const char*>> categories = {
-			{ "sources", { "grid3", "grid1", "supply", "earth", "psu" } },	// psu: T-179
+			{ "sources", { "grid3", "grid1", "supply", "earth", "psu", "signal_source" } },	// psu: T-179, signal_source: T-219
 			{ "transformers", { "tr1", "tr3" } },
 			{ "manualControls", { "pb_no", "pb_nc", "sw_no", "sw_nc", "sw3", "pb_no_2", "pb_no_3", "pb_no_4", "pb_nc_2", "pb_nc_3", "pb_nc_4",
 								   "sw_no_2", "sw_no_3", "sw_no_4", "sw_nc_2", "sw_nc_3", "sw_nc_4", "ps_no", "ps_nc", "ps_no_2", "ps_no_3",
@@ -209,7 +210,7 @@ private:
 						problems += std::string("\n  label of ") + type + "." + action.key.toStdString();
 			}
 		}
-		TEST_COMPARE(parts, std::size_t(118));
+		TEST_COMPARE(parts, std::size_t(119));
 		// The category names of T-161 (D-058).
 		TEST_COMPARE(localized(library.definition(stableId("pb_no"))->categoryName, "en"), QString("Switches and pushbuttons"));
 		TEST_COMPARE(localized(library.definition(stableId("coil"))->categoryName, "de"), QString("Schütze und Relais"));
@@ -270,47 +271,55 @@ private:
 		TEST_ASSERT(!missing.ok && !missing.diagnostics.empty() && missing.diagnostics.front().code == "file.readFailed");
 	}
 
-	// The examples embed copies of library parts (they were synced with file.updateDefinitions, last in T-187): each copy
-	// equals the library's; a part the library has at a newer revision later is one file.updateDefinitions replaces.
+	// The examples embed copies of library parts. Since their re-sync in T-224 every copy is the library's, at its
+	// revision (an embedded copy with an origin differs only by it, and the origin names that revision), so no example
+	// offers "a newer version in the library" when it is opened, and file.updateDefinitions has nothing to replace.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace LibraryTestHelpers;
 
-		const Project library = loadOrEmpty(kLibraryPath);
-		const Project embedded = asInExamples(library);
+		const QString logicPath = QStringLiteral(":/library/logic-basics.csim");
+		const Project electrical = loadOrEmpty(kLibraryPath);
+		const Project logic = loadOrEmpty(logicPath);
 		CommandRegistry registry;
 		addStandardCommands(registry);
-		for (const QString& path : { kLatchPath, kStarDeltaPath })
+		const QStringList examples = QDir(QStringLiteral(":/examples")).entryList({ QStringLiteral("*.csim") }, QDir::Files, QDir::Name);
+		TEST_COMPARE(examples.size(), qsizetype(12));
+		for (const QString& name : examples)
 		{
+			const QString path = QStringLiteral(":/examples/") + name;
 			const Project example = loadOrEmpty(path);
 			std::size_t parts = 0;
-			QStringList newer;
+			bool withOrigin = false;
 			for (const auto& [id, definition] : example.definitions())
 			{
 				if (definition.kind() != Definition::Kind::Part)
 					continue;
 				++parts;
-				const Definition* original = embedded.definition(id);
-				TEST_ASSERT_M(original && *original == definition, path.toStdString() + ": part " + id.toString().toStdString());
-				if (library.definition(id) && library.definition(id)->revision > definition.revision)
-					newer << id.toString(QUuid::WithoutBraces);
+				const Definition* original = electrical.definition(id) ? electrical.definition(id) : logic.definition(id);
+				TEST_ASSERT_M(original != nullptr, path.toStdString() + ": part " + id.toString().toStdString());
+				if (!original)
+					continue;
+				Definition own = definition;
+				withOrigin = withOrigin || !own.origin.empty();
+				TEST_ASSERT_M(own.origin.empty() || own.origin.revision == original->revision,
+							  path.toStdString() + ": origin revision of " + id.toString().toStdString());
+				own.origin = DefinitionOrigin();
+				TEST_ASSERT_M(own == *original, path.toStdString() + ": part " + id.toString().toStdString() + " differs from the library's");
 			}
-			// None since the re-sync of T-187 (it brought the latch's supply, motor DC, coil, pushbuttons and timer and the
-			// star-delta's supply, mains, motor3yd, coil, pushbuttons, main contacts and timer to the library's revisions).
-			TEST_COMPARE(newer.size(), qsizetype(0));
 			TEST_ASSERT(parts > 0);
-
-			CommandContext context;
-			TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", path } }).ok);
-			const CommandResult update = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", kLibraryPath } });
-			QStringList replaced = update.data.toStringList();
-			for (QString& id : replaced)
-				id = QUuid::fromString(id).toString(QUuid::WithoutBraces);
-			replaced.sort();
-			newer.sort();
-			TEST_ASSERT_M(update.ok && replaced == newer, path.toStdString() + " not synced: " + replaced.join(' ').toStdString());
+			if (withOrigin)
+				continue;	// file.updateDefinitions would replace these copies only for their origin
+			for (const QString& library : { kLibraryPath, logicPath })
+			{
+				CommandContext context;
+				TEST_ASSERT(registry.run(QStringLiteral("file.open"), context, { { "path", path } }).ok);
+				const CommandResult update = registry.run(QStringLiteral("file.updateDefinitions"), context, { { "library", library } });
+				TEST_ASSERT_M(update.ok && update.data.toStringList().isEmpty(),
+							  path.toStdString() + " not synced: " + update.data.toStringList().join(' ').toStdString());
+			}
 		}
 	}
 };

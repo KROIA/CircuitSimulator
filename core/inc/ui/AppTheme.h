@@ -9,8 +9,10 @@
 #include <QList>
 #include <QObject>
 #include <QPalette>
+#include <optional>
 
 class QAction;
+class QWidget;
 
 namespace CircuitSimulator
 {
@@ -41,6 +43,17 @@ namespace CircuitSimulator
 		// The application palette of a sheet theme (Light or Dark; Print gives Light's).
 		static QPalette palette(Theme::Kind kind);
 
+		// Makes Fusion the application style (T-214), in light and dark: unlike the platform styles (the
+		// modern Windows style on Windows 10) it draws every widget from the palette. Nothing when Fusion is the
+		// style already; an explicitly set application palette is set again afterwards (setStyle resets it). Called
+		// by the constructor, so GuiTests get the style too, and by CircuitSim's main() right after the application.
+		static void useFusionStyle();
+
+		// Makes the app icon (T-217, tools/icon) the application's window icon, so the windows, the dialogs and the
+		// taskbar show it: the PNGs of 16 to 256 px built in from icons.qrc (":/icons/app"). Called by CircuitSim's
+		// main() and by the GuiTests' main().
+		static void useAppIcon();
+
 	signals:
 		void changed(Theme::Kind kind);
 		void modeChanged(ThemeMode mode);
@@ -54,6 +67,20 @@ namespace CircuitSimulator
 		Theme::Kind m_kind = Theme::Kind::Light;
 		bool m_applying = false;
 	};
+
+	// Text colours of messages in dialogs and panels (T-214): an error red and a warning orange, each readable (at
+	// least 4.5:1) on the Window and Base colours of the theme's palette.
+	enum class MessageTone
+	{
+		Error,
+		Warning
+	};
+	CIRCUIT_SIMULATOR_API QColor messageColour(MessageTone tone, Theme::Kind kind);
+	// The colour for the current application palette: Dark's when its Window colour is dark.
+	CIRCUIT_SIMULATOR_API QColor messageColour(MessageTone tone);
+	// Gives `widget` the style sheet "color: <tone>; <extraStyle>" (only `extraStyle` without a tone) and sets it
+	// again whenever AppTheme sets a new application palette, so the colour follows a theme switch.
+	CIRCUIT_SIMULATOR_API void setMessageStyle(QWidget* widget, std::optional<MessageTone> tone, const QString& extraStyle = QString());
 
 	// Adds view.theme to `registry` (edit and simulation mode; absent in the CLI):
 	//   view.theme {mode?: system|light|dark} -> the mode's name; without `mode` it steps system -> light -> dark.

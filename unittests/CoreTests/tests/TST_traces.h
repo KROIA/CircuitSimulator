@@ -412,7 +412,7 @@ private:
 		Simulation simulation(compiled(project));
 		click(simulation, project, "F1.tripped");
 		simulation.advance(0.05);
-		post(simulation, project, "S1.13", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		post(simulation, project, "S1.1", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 		simulation.advance(Simulation::defaultStep);
 		const double tripStep = simulation.time();
 		TEST_ASSERT(flag(simulation, project, "F1.tripped"));

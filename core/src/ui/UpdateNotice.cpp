@@ -1,0 +1,266 @@
+// @file UpdateNotice.cpp
+// @brief NetworkUpdateFetcher (Qt Network) and UpdateNotice: the status-bar notice and the update's download and
+// installer start (T-223).
+#include "ui/UpdateNotice.h"
+#include "ui/AppSettingsStore.h"
+#include "ui/FileWorkflow.h"
+#include "CircuitSimulator_info.h"
+#include <QApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QMainWindow>
+#include <QMessageBox>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProcess>
+#include <QProgressDialog>
+#include <QStatusBar>
+#include <QTimer>
+#include <QToolButton>
+#include <algorithm>
+
+namespace CircuitSimulator
+{
+	namespace
+	{
+		constexpr int kJsonTimeoutMs = 30000;
+		constexpr int kDownloadTimeoutMs = 60000;	// without data
+
+		QNetworkRequest makeRequest(const QUrl& url, int timeout, const QByteArray& accept)
+		{
+			QNetworkRequest request(url);
+			request.setHeader(QNetworkRequest::UserAgentHeader,
+							  QByteArray("CircuitSimulator/") + QByteArray::fromStdString(LibraryInfo::versionText()));
+			request.setRawHeader("Accept", accept);
+			request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+			request.setTransferTimeout(timeout);
+			return request;
+		}
+
+		// Empty when the reply succeeded, else why not.
+		QString replyError(QNetworkReply* reply)
+		{
+			if (reply->error() != QNetworkReply::NoError)
+				return reply->errorString();
+			const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+			if (status != 0 && (status < 200 || status >= 300))
+				return QStringLiteral("HTTP %1").arg(status);
+			return QString();
+		}
+	}
+
+	NetworkUpdateFetcher::NetworkUpdateFetcher(QObject* parent)
+		: QObject(parent)
+		, m_network(new QNetworkAccessManager(this))
+	{
+	}
+
+	NetworkUpdateFetcher::~NetworkUpdateFetcher()
+	{
+		// No callback after this point: the replies are cut loose first.
+		for (const QPointer<QNetworkReply>& reply : m_replies)
+			if (reply)
+			{
+				reply->disconnect(this);
+				reply->abort();
+				delete reply.data();
+			}
+	}
+
+	void NetworkUpdateFetcher::forget(QNetworkReply* reply)
+	{
+		m_replies.erase(std::remove_if(m_replies.begin(), m_replies.end(),
+									   [reply](const QPointer<QNetworkReply>& entry) { return !entry || entry == reply; }),
+						m_replies.end());
+		reply->deleteLater();
+	}
+
+	void NetworkUpdateFetcher::fetchJson(const QUrl& url, JsonDone done)
+	{
+		QNetworkReply* reply = m_network->get(makeRequest(url, kJsonTimeoutMs, "application/vnd.github+json"));
+		m_replies.emplace_back(reply);
+		connect(reply, &QNetworkReply::finished, this, [this, reply, done = std::move(done)]() {
+			const QString error = replyError(reply);
+			const QByteArray body = error.isEmpty() ? reply->readAll() : QByteArray();
+			forget(reply);
+			done(error.isEmpty(), body, error);
+		});
+	}
+
+	void NetworkUpdateFetcher::download(const QUrl& url, const QString& path, Progress progress, DownloadDone done)
+	{
+		QFile* file = new QFile(path);
+		if (!file->open(QIODevice::WriteOnly | QIODevice::Truncate))
+		{
+			const QString error = file->errorString();
+			delete file;
+			done(false, error);
+			return;
+		}
+		QNetworkReply* reply = m_network->get(makeRequest(url, kDownloadTimeoutMs, "application/octet-stream"));
+		file->setParent(reply);
+		m_replies.emplace_back(reply);
+		connect(reply, &QNetworkReply::readyRead, this, [reply, file]() { file->write(reply->readAll()); });
+		if (progress)
+			connect(reply, &QNetworkReply::downloadProgress, this, [progress](qint64 received, qint64 total) { progress(received, total); });
+		connect(reply, &QNetworkReply::finished, this, [this, reply, file, done = std::move(done)]() {
+			QString error = replyError(reply);
+			if (error.isEmpty())
+			{
+				const QByteArray rest = reply->readAll();
+				if (file->write(rest) != rest.size() || !file->flush())
+					error = file->errorString();
+			}
+			file->close();
+			forget(reply);
+			done(error.isEmpty(), error);
+		});
+	}
+
+	void NetworkUpdateFetcher::cancel()
+	{
+		const std::vector<QPointer<QNetworkReply>> running = m_replies;
+		for (const QPointer<QNetworkReply>& reply : running)
+			if (reply && reply->isRunning())
+				reply->abort();	// finished: done(false)
+	}
+
+	UpdateNotice::UpdateNotice(QMainWindow& window, FileWorkflow& files)
+		: QObject(&window)
+		, m_window(window)
+		, m_files(files)
+		, m_checker(new UpdateChecker(this))
+	{
+		m_checker->setFetcher(std::make_unique<NetworkUpdateFetcher>());
+
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		m_checker->setEnabled(settings.updateCheckEnabled());
+		m_checker->setRepository(settings.updateRepository());
+		m_checker->setLastCheck(settings.updateLastCheck());
+		connect(&settings, &AppSettingsStore::updateCheckChanged, this, [this](bool enabled) { m_checker->setEnabled(enabled); });
+		connect(&settings, &AppSettingsStore::updateRepositoryChanged, this, [this](const QString& repository) { m_checker->setRepository(repository); });
+		connect(m_checker, &UpdateChecker::lastCheckChanged, this, [](const QDateTime& when) { AppSettingsStore::instance().setUpdateLastCheck(when); });
+
+		m_button = new QToolButton(window.statusBar());
+		m_button->setObjectName("statusBar.update");
+		m_button->setAutoRaise(true);
+		m_button->setStyleSheet(QStringLiteral("QToolButton { font-weight: bold; }"));
+		m_button->hide();
+		window.statusBar()->insertPermanentWidget(0, m_button);
+		connect(m_button, &QToolButton::clicked, this, &UpdateNotice::takeUpdate);
+
+		connect(m_checker, &UpdateChecker::updateAvailable, this, &UpdateNotice::showAvailable);
+		connect(m_checker, &UpdateChecker::checkFinished, this, [this](UpdateChecker::Result result) {
+			if (result == UpdateChecker::Result::UpToDate)
+				m_button->hide();
+		});
+		connect(m_checker, &UpdateChecker::openPage, this, [this](const QUrl& url) {
+			if (m_urlOpener)
+				m_urlOpener(url);
+			else
+				QDesktopServices::openUrl(url);
+		});
+		connect(m_checker, &UpdateChecker::downloadProgress, this, [this](qint64 received, qint64 total) {
+			if (!m_progress)
+				return;
+			if (total > 0)
+			{
+				m_progress->setMaximum(1000);
+				m_progress->setValue(int(std::clamp<qint64>(received * 1000 / total, 0, 1000)));
+			}
+			else
+				m_progress->setMaximum(0);	// busy indicator while the size is unknown
+		});
+		connect(m_checker, &UpdateChecker::installerReady, this, &UpdateNotice::runInstaller);
+		connect(m_checker, &UpdateChecker::installFailed, this, &UpdateNotice::showFailure);
+		connect(m_checker, &UpdateChecker::installCancelled, this, &UpdateNotice::closeProgress);
+	}
+
+	UpdateNotice::~UpdateNotice() = default;
+
+	QString UpdateNotice::downloadFolder()
+	{
+		return QDir(QDir::tempPath()).filePath(QStringLiteral("CircuitSimulator-update"));
+	}
+
+	void UpdateNotice::checkIfDue()
+	{
+		m_checker->checkIfDue();
+	}
+
+	void UpdateNotice::checkNow(const QString& repository)
+	{
+		m_checker->checkNow(repository);
+	}
+
+	void UpdateNotice::showAvailable(const QString& version)
+	{
+		m_button->setText(tr("Version %1 available").arg(version));
+		m_button->setToolTip(m_checker->isPortable() ? tr("Opens the release page of version %1 in the browser.").arg(version)
+													 : tr("Downloads and installs version %1. Circuit Simulator closes for the installation; "
+														  "you are asked to save your changes first.")
+														   .arg(version));
+		m_button->show();
+	}
+
+	void UpdateNotice::takeUpdate()
+	{
+		if (!m_checker->available() || m_checker->isDownloading())
+			return;
+		if (m_checker->isPortable())
+		{
+			m_checker->apply(QString());	// openPage
+			return;
+		}
+		if (!m_files.maySave())
+			return;
+		const QString version = m_checker->available()->version;
+		m_progress = new QProgressDialog(tr("Downloading Circuit Simulator %1...").arg(version), tr("Cancel"), 0, 0, &m_window);
+		m_progress->setObjectName("dialog.updateDownload");
+		m_progress->setWindowTitle(tr("Update"));
+		m_progress->setWindowModality(Qt::WindowModal);
+		m_progress->setAutoClose(false);
+		m_progress->setAutoReset(false);
+		m_progress->setMinimumDuration(0);
+		m_progress->setAttribute(Qt::WA_DeleteOnClose);
+		connect(m_progress, &QProgressDialog::canceled, m_checker, &UpdateChecker::cancelDownload);
+		m_progress->show();
+		m_checker->apply(downloadFolder());
+	}
+
+	void UpdateNotice::closeProgress()
+	{
+		if (m_progress)
+		{
+			m_progress->disconnect(m_checker);
+			m_progress->close();
+		}
+	}
+
+	void UpdateNotice::showFailure(const QString& message)
+	{
+		closeProgress();
+		QMessageBox box(QMessageBox::Warning, tr("Update"), tr("The update could not be installed."), QMessageBox::Ok, &m_window);
+		box.setObjectName("dialog.updateFailed");
+		box.setInformativeText(message);
+		box.exec();
+	}
+
+	void UpdateNotice::runInstaller(const QString& path)
+	{
+		closeProgress();
+		const QString program = QDir::toNativeSeparators(path);
+		const bool started = m_launcher ? m_launcher(program, installerArguments()) : QProcess::startDetached(program, installerArguments());
+		if (!started)
+		{
+			showFailure(tr("The installer %1 could not be started.").arg(program));
+			return;
+		}
+		// Quit at once: the installer's AppMutex check must find the app gone (T-222). The save prompt was answered.
+		m_files.skipClosePrompt();
+		if (m_window.close())
+			QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+	}
+}

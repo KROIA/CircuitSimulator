@@ -300,7 +300,7 @@ private:
 	}
 
 	// Position switches are momentary: NO closes while actuated, NC opens; the 2-contact variant switches both poles
-	// (13-14, 23-24); an aux contact linked to the position switch follows it.
+	// (1-2, 3-4: operated by hand only, numbered in order, T-216); an aux contact linked to the position switch follows it.
 	TEST_FUNCTION(positionSwitches)
 	{
 		TEST_START;
@@ -316,7 +316,7 @@ private:
 			const Project circuit = buildCircuit(library, { { "supply", 2, 10, "G1" }, { "ps_no", 8, 4, "B1" }, { "lamp", 8, 10, "H1" } },
 												 { { 2, 8, 2, 2 }, { 2, 2, 8, 2 }, { 8, 6, 8, 8 }, { 2, 12, 8, 12 } });
 			TEST_ASSERT(BlockFromSelectionTestHelpers::openProject(session, circuit, dir, QStringLiteral("no.csim")));
-			TEST_COMPARE(terminalsOf(session, "B1"), (QStringList{ "13", "14" }));
+			TEST_COMPARE(terminalsOf(session, "B1"), (QStringList{ "1", "2" }));
 			TEST_ASSERT(start(session));
 			TEST_ASSERT(!flag(session, "H1.on"));
 			TEST_ASSERT(hold(session, "B1.switchManual", true));
@@ -331,7 +331,7 @@ private:
 			const Project circuit = buildCircuit(library, { { "supply", 2, 10, "G1" }, { "ps_nc", 8, 4, "B1" }, { "lamp", 8, 10, "H1" } },
 												 { { 2, 8, 2, 2 }, { 2, 2, 8, 2 }, { 8, 6, 8, 8 }, { 2, 12, 8, 12 } });
 			TEST_ASSERT(BlockFromSelectionTestHelpers::openProject(session, circuit, dir, QStringLiteral("nc.csim")));
-			TEST_COMPARE(terminalsOf(session, "B1"), (QStringList{ "11", "12" }));
+			TEST_COMPARE(terminalsOf(session, "B1"), (QStringList{ "1", "2" }));
 			TEST_ASSERT(start(session));
 			TEST_ASSERT(flag(session, "H1.on"));
 			TEST_ASSERT(hold(session, "B1.switchManual", true));
@@ -352,7 +352,7 @@ private:
 			TEST_ASSERT_M(set.ok, firstCode(set).toStdString());
 			const Definition* part = PushbuttonContactsTestHelpers::partOf(session, "B1");
 			TEST_ASSERT(part && part->id() == stableId("ps_no_2"));
-			TEST_COMPARE(terminalsOf(session, "B1"), (QStringList{ "13", "14", "23", "24" }));
+			TEST_COMPARE(terminalsOf(session, "B1"), (QStringList{ "1", "2", "3", "4" }));
 			const Id aux = PushbuttonContactsTestHelpers::instanceAt(session, { 20, 4 });
 			TEST_ASSERT(session.run(QStringLiteral("edit.bindDevice"), { { "instance", qulonglong(aux) }, { "device", "B1" } }).ok);
 			TEST_ASSERT(start(session));
@@ -365,7 +365,7 @@ private:
 		}
 	}
 
-	// The selector S1 (13-14 to H1, 23-24 to H2) starts in 0; each click steps 0 -> I -> II -> 0 and latches;
+	// The selector S1 (1-2 to H1, 3-4 to H2; revision 3, T-216) starts in 0; each click steps 0 -> I -> II -> 0 and latches;
 	// select2 / select0 choose a position directly.
 	TEST_FUNCTION(selectorPositions)
 	{
@@ -378,7 +378,7 @@ private:
 		ProjectSession session;
 		TEST_ASSERT(BlockFromSelectionTestHelpers::openProject(session, PushbuttonContactsTestHelpers::twoLamps(loadOrEmpty(kLibraryPath), "selector"), dir,
 															   QStringLiteral("selector.csim")));
-		TEST_COMPARE(PushbuttonContactsTestHelpers::terminalsOf(session, "S1"), (QStringList{ "13", "14", "23", "24" }));
+		TEST_COMPARE(PushbuttonContactsTestHelpers::terminalsOf(session, "S1"), (QStringList{ "1", "2", "3", "4" }));
 		TEST_ASSERT(start(session));
 		TEST_COMPARE(number(session, "S1.position"), 0.0);
 		TEST_ASSERT(!flag(session, "H1.on") && !flag(session, "H2.on"));

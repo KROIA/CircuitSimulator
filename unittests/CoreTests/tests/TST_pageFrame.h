@@ -14,7 +14,7 @@ namespace PageFrameTestHelpers
 {
 	using namespace CircuitSimulator;
 
-	// The latch example on an A3-landscape sheet: at 2.5 mm the frame runs from (8, 4) to (164, 114.8). The latch's
+	// The latch example on an A3-landscape sheet: at 2.5 mm the frame runs from (4, 4) to (164, 114.8) (T-218; from x = 8 before). The latch's
 	// own content lies at x <= 30; the tests work at x >= 60.
 	inline bool openOnA3(ProjectSession& session)
 	{
@@ -90,24 +90,24 @@ private:
 		TEST_ASSERT(area.has_value());
 		if (!area)
 			return;
-		TEST_ASSERT(std::abs(area->left() - 8) < 1e-9 && std::abs(area->top() - 4) < 1e-9);
+		TEST_ASSERT(std::abs(area->left() - 4) < 1e-9 && std::abs(area->top() - 4) < 1e-9);
 		TEST_ASSERT(std::abs(area->right() - 164) < 1e-9 && std::abs(area->bottom() - 114.8) < 1e-9);
 
 		TEST_COMPARE(clampToArea(*area, QPoint(50, 50)), QPoint(50, 50));
-		TEST_COMPARE(clampToArea(*area, QPoint(-10, 200)), QPoint(8, 114));
+		TEST_COMPARE(clampToArea(*area, QPoint(-10, 200)), QPoint(4, 114));
 		TEST_COMPARE(clampToArea(*area, QPoint(500, -3)), QPoint(164, 4));
 
 		const QRectF box(QPointF(100, 50), QPointF(110, 60));
 		TEST_COMPARE(clampOffset(*area, box, QPoint(5, -5)), QPoint(5, -5));
 		TEST_COMPARE(clampOffset(*area, box, QPoint(100, 100)), QPoint(54, 54));
-		TEST_COMPARE(clampOffset(*area, box, QPoint(-200, -200)), QPoint(-92, -46));
+		TEST_COMPARE(clampOffset(*area, box, QPoint(-200, -200)), QPoint(-96, -46));
 		// Beyond the left edge: may stay or move right, not left; pushInside moves it in.
 		const QRectF outside(QPointF(0, 50), QPointF(2, 52));
 		TEST_COMPARE(clampOffset(*area, outside, QPoint(-5, 0)), QPoint(0, 0));
 		TEST_COMPARE(clampOffset(*area, outside, QPoint(3, 0)), QPoint(3, 0));
-		TEST_COMPARE(clampOffset(*area, outside, QPoint(0, 0), true), QPoint(8, 0));
+		TEST_COMPARE(clampOffset(*area, outside, QPoint(0, 0), true), QPoint(4, 0));
 
-		const std::vector<QPointF> inside = { QPointF(8, 4), QPointF(164, 114.8) };
+		const std::vector<QPointF> inside = { QPointF(4, 4), QPointF(164, 114.8) };
 		TEST_COMPARE(overshoot(*area, inside), 0.0);
 		TEST_COMPARE(overshoot(*area, { QPointF(170, 50), QPointF(5, 50) }), 6.0);
 	}
@@ -215,13 +215,14 @@ private:
 		using namespace ProjectSessionTestHelpers;
 		ProjectSession session;
 		TEST_ASSERT(openOnA3(session));
-		const Id lamp = placeLamp(session, 9, 60);
+		// T-218: the frame's left edge is at x = 4 (8 before), so the lamp and the wire start at x = 5 (9 before).
+		const Id lamp = placeLamp(session, 5, 60);
 		TEST_ASSERT(lamp != 0);
-		TEST_ASSERT(session.run(QStringLiteral("edit.addWire"), { { "points", points({ QPoint(9, 90), QPoint(13, 90) }) } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.addWire"), { { "points", points({ QPoint(5, 90), QPoint(9, 90) }) } }).ok);
 		const Definition& root = rootOf(session);
 		Id wire = 0;
 		for (const Wire& candidate : root.sheet(session.context().sheet)->wires())
-			if (candidate.points.front() == QPoint(9, 90) || candidate.points.back() == QPoint(9, 90))
+			if (candidate.points.front() == QPoint(5, 90) || candidate.points.back() == QPoint(5, 90))
 				wire = candidate.id();
 		TEST_ASSERT(wire != 0);
 		const QByteArray before = bytesOf(session);

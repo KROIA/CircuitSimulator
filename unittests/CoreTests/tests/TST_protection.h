@@ -206,7 +206,7 @@ private:
 			Simulation simulation(compiled(test.project));
 			click(simulation, test.project, test.device);
 			TEST_ASSERT_M(!flag(simulation, test.project, test.device), test.device);
-			post(simulation, test.project, "S1.13", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+			post(simulation, test.project, "S1.1", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 			simulation.advance(Simulation::defaultStep);
 			TEST_ASSERT_M(flag(simulation, test.project, test.device), test.device);	// in the step of the short
 			simulation.advance(0.1);
@@ -303,7 +303,7 @@ private:
 		simulation.advance(0.01);
 		TEST_ASSERT(flag(simulation, project, "F1.13.closed"));
 		TEST_ASSERT(flag(simulation, project, "H2.on"));
-		post(simulation, project, "S1.13", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
+		post(simulation, project, "S1.1", Keys::kSwitchManual, Stimulus::Kind::SetInput, true);
 		simulation.advance(0.01);
 		TEST_ASSERT(flag(simulation, project, "F1.tripped"));
 		TEST_ASSERT(!flag(simulation, project, "F1.13.closed"));

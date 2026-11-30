@@ -3,9 +3,12 @@
 #include "ui/SettingsDialogs.h"
 #include "ui/AppSettingsStore.h"
 #include "file/AppFolders.h"
+#include "ui/UpdateNotice.h"
 #include "AppSettings.h"
 #include "ui/DynamicInputWidget.h"
 #include "ui/SettingsWidget.h"
+#include "ScriptEngine.h"
+#include "ScriptsWidget.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -20,6 +23,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QKeySequenceEdit>
 #include <QScrollArea>
 #include <QStyle>
@@ -27,6 +31,7 @@
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QToolButton>
+#include <QTreeWidget>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <set>
@@ -41,6 +46,8 @@ namespace CircuitSimulator
 		const char* const kDataFolderProperty = "dataFolderInput";
 		// On a key row's input widget (T-153): its field keeps the grid's width after a reset.
 		const char* const kKeyFieldProperty = "keyFieldInput";
+		// On an Updates row's input widget (T-223): "enabled" or "repository", its field's object name after a reset.
+		const char* const kUpdateFieldProperty = "updateFieldInput";
 
 		// A line edit's own width around `text` pixels of text: frame, the text margins and the cursor.
 		int lineEditWidth(const QWidget& field, int text)
@@ -70,8 +77,9 @@ namespace CircuitSimulator
 		}
 	}
 
-	SettingsDialog::SettingsDialog(QWidget* parent)
+	SettingsDialog::SettingsDialog(QWidget* parent, ScriptHost::ScriptEngine* scripting)
 		: QDialog(parent)
+		, m_scripting(scripting)
 	{
 		setObjectName("settingsDialog");
 		setWindowTitle(tr("Settings"));
@@ -87,7 +95,48 @@ namespace CircuitSimulator
 			m_rows = area->widget();
 		if (m_rows)
 			m_rows->installEventFilter(this);
+		if (m_scripting)
+			addScriptsPage();
 		resize(760, 520);
+	}
+
+	void SettingsDialog::addScriptsPage()
+	{
+		QVBoxLayout* rows = m_editor->findChild<QVBoxLayout*>(QStringLiteral("settingsLayout"));
+		QTreeWidget* groups = m_editor->findChild<QTreeWidget*>(QStringLiteral("group_treeWidget"));
+		QPushButton* save = m_editor->findChild<QPushButton*>(QStringLiteral("save_pushButton"));
+		if (!rows || !groups || !save)
+			return;
+		m_scripts = new ScriptHost::ScriptsWidget(m_editor);
+		m_scripts->setObjectName(QStringLiteral("settings.scripts"));
+		m_scripts->setApplyImmediately(false);
+		m_scripts->setLockedVisible(false);
+		m_scripts->setScripting(m_scripting);
+		m_scripts->hide();
+		rows->addWidget(m_scripts, 1);
+		// The editor rebuilds its tree on every show; the Scripts group has no rows of its own.
+		connect(groups, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* current) {
+			showScriptsPage(current && !current->parent() && current->text(0) == AppSettingsStore::scriptsGroupName());
+		});
+		// After the editor's own Save (connected first): it hid itself when the values were valid.
+		connect(save, &QPushButton::clicked, this, [this]() {
+			if (m_editor->isVisible() || !m_scripting)
+				return;
+			m_scripts->apply();
+			AppSettingsStore::instance().setScriptSettings(m_scripting->userSettings());
+		});
+	}
+
+	void SettingsDialog::showScriptsPage(bool shown)
+	{
+		if (!m_scripts)
+			return;
+		for (const char* name : { "scrollArea", "filter_lineEdit" })
+			if (QWidget* widget = m_editor->findChild<QWidget*>(QString::fromLatin1(name)))
+				widget->setVisible(!shown);
+		if (shown)
+			m_scripts->refresh();
+		m_scripts->setVisible(shown);
 	}
 
 	bool SettingsDialog::eventFilter(QObject* watched, QEvent* event)
@@ -105,6 +154,8 @@ namespace CircuitSimulator
 			else if (captureEvent(watched, event))
 				return true;
 		}
+		if (watched->property(kUpdateFieldProperty).isValid() && event->type() == QEvent::ChildPolished)
+			nameUpdateField(static_cast<QWidget*>(watched));	// a reset replaced the field
 		if (watched->property(kKeyFieldProperty).isValid() && event->type() == QEvent::ChildPolished)
 			sizeKeyField(static_cast<QWidget*>(watched));	// a reset replaced the field
 		return QDialog::eventFilter(watched, event);
@@ -173,6 +224,12 @@ namespace CircuitSimulator
 			makeDataFolderRow(setting);
 			return;
 		}
+		if (setting && (AppSettingsStore::instance().isUpdateCheckSetting(setting->getSetting())
+						|| AppSettingsStore::instance().isUpdateRepositorySetting(setting->getSetting())))
+		{
+			makeUpdateRow(setting, AppSettingsStore::instance().isUpdateCheckSetting(setting->getSetting()));
+			return;
+		}
 		AppSettings::UI::DynamicInputWidget* input = setting ? setting->findChild<AppSettings::UI::DynamicInputWidget*>() : nullptr;
 		if (!input)
 			return;
@@ -210,6 +267,84 @@ namespace CircuitSimulator
 			if (!folder.isEmpty())
 				field->setText(QDir::toNativeSeparators(folder));
 		});
+	}
+
+	void SettingsDialog::makeUpdateRow(QWidget* row, bool checkbox)
+	{
+		AppSettings::UI::DynamicInputWidget* input = row->findChild<AppSettings::UI::DynamicInputWidget*>();
+		QHBoxLayout* layout = qobject_cast<QHBoxLayout*>(row->layout());
+		if (!input || !layout || input->property(kUpdateFieldProperty).isValid())
+			return;
+		input->setProperty(kUpdateFieldProperty, checkbox ? QStringLiteral("enabled") : QStringLiteral("repository"));
+		input->installEventFilter(this);
+		nameUpdateField(input);
+		if (!checkbox)
+		{
+			m_repositoryRow = row;
+			return;
+		}
+		if (!m_updates)
+			return;
+		QToolButton* check = new QToolButton(row);
+		check->setObjectName("settings.updates.checkNow");
+		check->setText(tr("Check now"));
+		check->setToolTip(tr("Looks for a newer version now, also when the daily check is off or ran today."));
+		QLabel* status = new QLabel(row);
+		status->setObjectName("settings.updates.status");
+		layout->insertWidget(layout->indexOf(input) + 1, check);
+		layout->insertWidget(layout->indexOf(check) + 1, status, 1);
+		UpdateChecker* checker = &m_updates->checker();
+		const auto showResult = [status, checker](UpdateChecker::Result result) {
+			switch (result)
+			{
+			case UpdateChecker::Result::Available:
+				status->setText(tr("Version %1 is available.").arg(checker->available() ? checker->available()->version : QString()));
+				break;
+			case UpdateChecker::Result::UpToDate:
+				status->setText(tr("You have the latest version (%1).").arg(checker->currentVersion()));
+				break;
+			case UpdateChecker::Result::Failed:
+				status->setText(tr("The check failed: no connection, or no release found."));
+				break;
+			case UpdateChecker::Result::Busy:
+				status->setText(tr("Checking..."));
+				break;
+			case UpdateChecker::Result::Disabled:
+			case UpdateChecker::Result::NotDue:
+				break;
+			}
+		};
+		connect(checker, &UpdateChecker::checkFinished, status, showResult);
+		connect(check, &QToolButton::clicked, this, [this, showResult]() {
+			QLineEdit* field = m_repositoryRow ? m_repositoryRow->findChild<QLineEdit*>() : nullptr;
+			const QString repository = field ? field->text().trimmed() : QString();
+			if (!repository.isEmpty() && UpdateCheck::normalizeRepository(repository).isEmpty())
+			{
+				showResult(UpdateChecker::Result::Failed);
+				return;
+			}
+			if (m_updates->checker().isChecking())
+				return;
+			showResult(UpdateChecker::Result::Busy);
+			m_updates->checkNow(repository);	// checkFinished shows the result (at once with a fetcher that answers at once)
+		});
+	}
+
+	void SettingsDialog::nameUpdateField(QWidget* input)
+	{
+		const QString which = input->property(kUpdateFieldProperty).toString();
+		if (which == QLatin1String("enabled"))
+		{
+			if (QCheckBox* box = input->findChild<QCheckBox*>())
+				box->setObjectName("settings.updates.enabled");
+		}
+		else if (QLineEdit* field = input->findChild<QLineEdit*>())
+		{
+			field->setObjectName("settings.updates.repository");
+			field->setPlaceholderText(UpdateCheck::defaultRepository());
+			field->setToolTip(tr("The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.")
+								  .arg(UpdateCheck::defaultRepository()));
+		}
 	}
 
 	void SettingsDialog::makeDataFolderField(QObject* object)
@@ -437,6 +572,7 @@ namespace CircuitSimulator
 			{ "erc.unconnectedPin", QT_TR_NOOP("Unconnected pin"), ErcSeverity::Warning },
 			{ "erc.danglingWireEnd", QT_TR_NOOP("Dangling wire end"), ErcSeverity::Warning },
 			{ "erc.requiredActionWithoutSource", QT_TR_NOOP("Action without a source"), ErcSeverity::Error },
+			{ "erc.deviceSourceNotLinked", QT_TR_NOOP("Device source without a linked device"), ErcSeverity::Warning },	// T-215
 			{ "erc.deviceWithoutDriver", QT_TR_NOOP("Device without a driver"), ErcSeverity::Warning },
 			{ "erc.duplicateTag", QT_TR_NOOP("Duplicate tag"), ErcSeverity::Error },
 			{ "erc.multipleDrivers", QT_TR_NOOP("Device with several drivers"), ErcSeverity::Error },
@@ -449,6 +585,10 @@ namespace CircuitSimulator
 			{ "erc.unpairedPageReference", QT_TR_NOOP("Page reference without a partner"), ErcSeverity::Warning },
 			{ "erc.namedNetsJoined", QT_TR_NOOP("Differently named nets joined"), ErcSeverity::Warning },
 			{ "erc.outsideFrame", QT_TR_NOOP("Element outside the frame"), ErcSeverity::Warning },
+			{ "erc.signalSourceWithSupply", QT_TR_NOOP("Signal source on a supplied net"), ErcSeverity::Warning },	// T-219
+			{ "erc.signalSourcesConflict", QT_TR_NOOP("Signal sources of different potentials joined"), ErcSeverity::Warning },
+			{ "erc.logicMultipleDrivers", QT_TR_NOOP("Logic net with several outputs"), ErcSeverity::Error },	// T-196
+			{ "erc.logicUndriven", QT_TR_NOOP("Logic net without an output"), ErcSeverity::Warning },
 			{ "erc.orphanedParameterValue", QT_TR_NOOP("Orphaned parameter value"), ErcSeverity::Warning },
 			{ "erc.parameterOutOfRange", QT_TR_NOOP("Parameter value outside its range"), ErcSeverity::Warning },	// I-040
 		};

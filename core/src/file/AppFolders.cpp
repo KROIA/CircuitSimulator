@@ -55,29 +55,47 @@ namespace CircuitSimulator
 		}
 
 		// SHA-256 of every example version a release copied into the Examples folders (the resource bytes, LF line
-		// ends; the installer copies the same files). provideExamples() first shipped in v0.4.0, so a folder without a
+		// ends; the installers up to v0.5.1 copied the same files, since T-222 only the app copies them). provideExamples() first shipped in v0.4.0, so a folder without a
 		// manifest holds these versions unless the user changed them. Add a release's hashes when its examples change.
 		QStringList knownExampleHashes(const QString& name)
 		{
 			static const QHash<QString, QStringList> known{
 				{ QStringLiteral("latch.csim"),
 				  { QStringLiteral("65fe79586ff985b2888624884d876ea87d9bd010765e2439045001ffa57b9c66"),		// v0.4.0
-					QStringLiteral("c801ccfd4548ed9018e96413c05f1deff2d0a825b9448a1464105aa2ba89a550") } },	// v0.5.0
+					QStringLiteral("c801ccfd4548ed9018e96413c05f1deff2d0a825b9448a1464105aa2ba89a550"),		// v0.5.0
+					QStringLiteral("a2ce31e05e0e28362fd6e699cb1c2f006f992d7b435d2859610baff2caaae4de") } },	// v0.6.0
 				{ QStringLiteral("nested.csim"),
 				  { QStringLiteral("3acccb7ccb7062d32df166e8cdc62239e22335b671b21ad7fb66b5c317a88e57"),		// v0.4.0
-					QStringLiteral("1cad74b12f6594c736061f55a0a075a0cbbffd415bb2bb627523746e9392527c") } },	// v0.5.0
+					QStringLiteral("1cad74b12f6594c736061f55a0a075a0cbbffd415bb2bb627523746e9392527c"),		// v0.5.0
+					QStringLiteral("04f2cd8100c4b8c9e0740a11a6774e8127360439ce81400ccc2c2b61afc11c5f") } },	// v0.6.0
 				{ QStringLiteral("stardelta.csim"),
 				  { QStringLiteral("f6ccf06cacc084701b1606cc50a4991503d5d124245b6427dcc0bf8e50872727"),		// v0.4.0
-					QStringLiteral("872112fbd55a4792037a700ea558e3fbec51af529e873a2f6fa23f39daee171c") } },	// v0.5.0
+					QStringLiteral("872112fbd55a4792037a700ea558e3fbec51af529e873a2f6fa23f39daee171c"),		// v0.5.0
+					QStringLiteral("3fde1ff881159deec9aed4f700919ddc6238e9b6583c8b3aafc61412018c6281") } },	// v0.6.0
 				{ QStringLiteral("stardelta-doc.csim"),
 				  { QStringLiteral("76b59e3affb0a15bb098154ef87f8ae1e35e07430f49c1178b0ee420e12ee59a"),		// v0.4.0
-					QStringLiteral("833c920fd8c183e9226cd9c88dfe48cdf684ece18d3edf1a8c2265c1743ab620") } },	// v0.5.0
+					QStringLiteral("833c920fd8c183e9226cd9c88dfe48cdf684ece18d3edf1a8c2265c1743ab620"),		// v0.5.0
+					QStringLiteral("14ff619452bce37a8c5bd1a8211e85bb70b4b9d127bf06d5e10fa1cc4c9acccc") } },	// v0.6.0
 				{ QStringLiteral("protection.csim"),
-				  { QStringLiteral("0596baebf12cdac26531ae4668df18edf96ae8242df0b61f2b6f8bc51d7ef989") } },	// v0.5.0
+				  { QStringLiteral("0596baebf12cdac26531ae4668df18edf96ae8242df0b61f2b6f8bc51d7ef989"),		// v0.5.0
+					QStringLiteral("dc3f76508ca7f0c41f2e077f8edba0429041bfd45d5427423ccf47ee33b84b2c") } },	// v0.6.0
 				{ QStringLiteral("measurement.csim"),
-				  { QStringLiteral("e3743cd920f57395b3bffa777b0954ba22e6668f6a881dfaede62d4d06f5971f") } },	// v0.5.0
+				  { QStringLiteral("e3743cd920f57395b3bffa777b0954ba22e6668f6a881dfaede62d4d06f5971f"),		// v0.5.0
+					QStringLiteral("5bd460aa053cbacb618197b92c3bcfe0da745187fd863d16a4b2c05b0a01f7f6") } },	// v0.6.0
 				{ QStringLiteral("timing.csim"),
-				  { QStringLiteral("ca7cd1a66feb14653bd67e8374eed4378d2d51f7eef21251da78684ecf09dbc8") } },	// v0.5.0
+				  { QStringLiteral("ca7cd1a66feb14653bd67e8374eed4378d2d51f7eef21251da78684ecf09dbc8"),		// v0.5.0
+					QStringLiteral("bd98953e113229b77c9215b35e6f5d3778d6b2d3a9215b23337b22b574d643c0"),		// v0.5.1
+					QStringLiteral("461fe6478c71c40c21efe3f37ee046e38ce3895f4a7acfdcfe74da3e03da254a") } },	// v0.6.0
+				{ QStringLiteral("logic-contactor.csim"),
+				  { QStringLiteral("4159b2987c5533569755d031569d1590c477f6bba99fc3e5815cfc6140bcefcf") } },	// v0.6.0
+				{ QStringLiteral("logic-counter.csim"),
+				  { QStringLiteral("8783f64934361a2be3856457f8ec9b7e3bd715a4edcbf302d7b866f1bafdd72d") } },	// v0.6.0
+				{ QStringLiteral("logic-gates.csim"),
+				  { QStringLiteral("5e8c2afc4d4fed5b43cb36801d83412f8e75d3966f45d89759372e9cab8decbd") } },	// v0.6.0
+				{ QStringLiteral("logic-stardelta.csim"),
+				  { QStringLiteral("bdfd44ccecc21a0e7846e132138b4bfccc59e1457beeb4ae70a3e7fdb15958b9") } },	// v0.6.0
+				{ QStringLiteral("logic-traffic.csim"),
+				  { QStringLiteral("ff9998171e8f1e4fcd6253c383303fcd5e1e04b738382f61da8a903a7dc098d5") } },	// v0.6.0
 			};
 			return known.value(name);
 		}

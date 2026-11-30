@@ -1,5 +1,12 @@
 <RCC>
     <qresource prefix="/">
         <file>icons/accept.png</file>
+        <file>icons/app/AppIcon_16.png</file>
+        <file>icons/app/AppIcon_24.png</file>
+        <file>icons/app/AppIcon_32.png</file>
+        <file>icons/app/AppIcon_48.png</file>
+        <file>icons/app/AppIcon_64.png</file>
+        <file>icons/app/AppIcon_128.png</file>
+        <file>icons/app/AppIcon_256.png</file>
     </qresource>
 </RCC>

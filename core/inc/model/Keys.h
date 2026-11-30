@@ -26,20 +26,57 @@ namespace CircuitSimulator
 		inline const QString kPassive = QStringLiteral("Passive");	// resistor, inductor, capacitor, potentiometer, rheostat (T-175)
 		inline const QString kInstrument = QStringLiteral("Instrument");	// voltmeter, ammeter, wattmeter, multimeter (T-178)
 		inline const QString kPowerSupply = QStringLiteral("PowerSupply");	// behavioural power supply, AC in, DC out (T-179)
+		// Logic gate (M6, T-196/T-197): kind kAnd, kOr, kXor, kNot, kNand or kNor over its inputs; output pin OUT.
+		inline const QString kGate = QStringLiteral("Gate");
+		// Clock generator (T-197): output OUT high for `duty` of every `period` while its input EN (when it has one) is 1.
+		inline const QString kClock = QStringLiteral("Clock");
+		// Operating and display parts of the logic domain (T-198, D-065 Q4): a constant value (kDataType, kValue), a logic
+		// switch or button (switchManual, kInitialState), an indicator (signal kOn) and a numeric display (signal kValue).
+		inline const QString kConstant = QStringLiteral("Constant");
+		inline const QString kLogicSwitch = QStringLiteral("LogicSwitch");
+		inline const QString kIndicator = QStringLiteral("Indicator");
+		inline const QString kDisplay = QStringLiteral("Display");
+		// Electrical <-> logic bridge (T-200, D-065 Q8): kind kDi, kDo, kRelay, kAi or kAo; its electrical pins first, its
+		// logic pin last (OUT of an input, IN of an output).
+		inline const QString kBridge = QStringLiteral("Bridge");
+		// IEC 61131-3 function blocks (T-199, D-065 Q2/Q4): timer (kind kTon, kTof, kTp; IN -> Q, ET), counter (kCtu: CU, R;
+		// kCtd: CD, LD -> Q, CV), flip-flop (kSr: S1, R; kRs: S, R1 -> Q1), edge detector (kRising, kFalling; CLK -> Q),
+		// comparison (kGt ... kLt; IN1, IN2 -> OUT), arithmetic (kAdd ... kDiv; IN1, IN2 -> OUT) and type conversion
+		// (kBoolToInt, kIntToReal, kRealToInt; IN -> OUT). Inputs first, outputs in this order.
+		inline const QString kTimer = QStringLiteral("Timer");
+		inline const QString kCounter = QStringLiteral("Counter");
+		inline const QString kFlipFlop = QStringLiteral("FlipFlop");
+		inline const QString kEdge = QStringLiteral("Edge");
+		inline const QString kCompare = QStringLiteral("Compare");
+		inline const QString kArithmetic = QStringLiteral("Arithmetic");
+		inline const QString kConvert = QStringLiteral("Convert");
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
-		inline const QString kKind = QStringLiteral("kind");	// Source: kDc, kAc1, kAc3
+		inline const QString kKind = QStringLiteral("kind");	// Source: kDc, kAc1, kAc3, kPoint
 		inline const QString kDc = QStringLiteral("dc");
 		inline const QString kAc1 = QStringLiteral("ac1");
 		inline const QString kAc3 = QStringLiteral("ac3");
-		inline const QString kVoltage = QStringLiteral("voltage");
-		inline const QString kFrequency = QStringLiteral("frequency");	// Source kAc1, kAc3: Hz (T-175)
+		// Source kind of the signal source (T-219): one pin that carries `potential`, one of the kPotential... values.
+		inline const QString kPoint = QStringLiteral("point");
+		inline const QString kPotential = QStringLiteral("potential");
+		inline const QString kPotentialL1 = QStringLiteral("L1");
+		inline const QString kPotentialL2 = QStringLiteral("L2");
+		inline const QString kPotentialL3 = QStringLiteral("L3");
+		inline const QString kPotentialN = QStringLiteral("N");
+		inline const QString kPotentialPE = QStringLiteral("PE");
+		inline const QString kPotentialLPlus = QStringLiteral("L+");
+		inline const QString kPotentialM = QStringLiteral("M");
+		inline const QString kDcVoltage = QStringLiteral("dcVoltage");	// Source kPoint: V of L+ (T-219)
+		inline const QString kVoltage = QStringLiteral("voltage");	// Source kPoint: the phase voltage to N of L1..L3
+		inline const QString kFrequency = QStringLiteral("frequency");	// Source kAc1, kAc3, kPoint: Hz (T-175)
 		inline const QString kShortCircuitLimit = QStringLiteral("shortCircuitLimit");
 		inline const QString kTripDelay = QStringLiteral("tripDelay");	// s an over-current lasts before the source trips
 		inline const QString kPrimaryVoltage = QStringLiteral("primaryVoltage");
 		inline const QString kSecondaryVoltage = QStringLiteral("secondaryVoltage");
 		inline const QString kNormallyOpen = QStringLiteral("normallyOpen");
+		// Contact (T-221): the contacts of a contact list, "no,nc,...", one per pole; a hidden parameter of withContacts()
+		inline const QString kContactTypes = QStringLiteral("contactTypes");
 		inline const QString kRatedVoltage = QStringLiteral("ratedVoltage");
 		inline const QString kPower = QStringLiteral("power");
 		inline const QString kTiming = QStringLiteral("timing");	// Coil: kNoTiming, kOnDelay, kOffDelay
@@ -102,9 +139,68 @@ namespace CircuitSimulator
 		inline const QString kBidir = QStringLiteral("bidir");
 		inline const QString kDomain = QStringLiteral("domain");
 		inline const QString kBusType = QStringLiteral("busType");
+		// Signal type of a logic pin or port (T-196, D-065 Q2): kBit (default), kInt (32-bit signed) or kReal (double).
+		inline const QString kSignalType = QStringLiteral("signalType");
+		inline const QString kBit = QStringLiteral("bit");
+		inline const QString kInt = QStringLiteral("int");
+		inline const QString kReal = QStringLiteral("real");
+		// Gate kinds (T-197, D-065 Q2): AND, OR, XOR over all inputs, NOT of its input (more inputs: NOR), NAND, NOR.
+		inline const QString kAnd = QStringLiteral("and");
+		inline const QString kOr = QStringLiteral("or");
+		inline const QString kXor = QStringLiteral("xor");
+		inline const QString kNot = QStringLiteral("not");
+		inline const QString kNand = QStringLiteral("nand");
+		inline const QString kNor = QStringLiteral("nor");
+		// Clock (T-197): period (s) and duty (share of the period the output is high, 0..1), counted in whole steps.
+		inline const QString kPeriod = QStringLiteral("period");
+		inline const QString kDuty = QStringLiteral("duty");
+		// Constant (T-198): the type of its output (kBit, kInt, kReal) and its value (kValue, tunable; a bit is 1 when not 0).
+		// LogicSwitch: the output with switchManual off. Display: digits after the decimal point and the unit (kUnit).
+		inline const QString kDataType = QStringLiteral("dataType");
+		inline const QString kInitialState = QStringLiteral("initialState");
+		inline const QString kDecimals = QStringLiteral("decimals");
+		// Bridge (T-200): kinds digital input, digital output (high-side), relay output, analog input and output 0-10 V. A
+		// digital input is 1 from kHighThreshold (V) and 0 at kLowThreshold, holding in between, through its kResistance
+		// (ohm, also the analog input's); a digital output switches off above kRatedCurrent; a relay output closes its
+		// contact after kPullInDelay and opens it after kDropOutDelay; the analog parts map 0..10 V to kScaleMin..kScaleMax.
+		inline const QString kDi = QStringLiteral("di");
+		inline const QString kDo = QStringLiteral("do");
+		inline const QString kRelay = QStringLiteral("relay");
+		inline const QString kAi = QStringLiteral("ai");
+		inline const QString kAo = QStringLiteral("ao");
+		inline const QString kHighThreshold = QStringLiteral("highThreshold");
+		inline const QString kLowThreshold = QStringLiteral("lowThreshold");
+		inline const QString kScaleMin = QStringLiteral("scaleMin");
+		inline const QString kScaleMax = QStringLiteral("scaleMax");
+		// IEC blocks (T-199): their kinds; the timer's PT (s) and the counter's PV are kPreset (tunable); a real EQ or NE
+		// comparison counts a difference up to kTolerance as equal; a flip-flop starts with Q1 = kInitialState.
+		inline const QString kTon = QStringLiteral("ton");
+		inline const QString kTof = QStringLiteral("tof");
+		inline const QString kTp = QStringLiteral("tp");
+		inline const QString kCtu = QStringLiteral("ctu");
+		inline const QString kCtd = QStringLiteral("ctd");
+		inline const QString kSr = QStringLiteral("sr");
+		inline const QString kRs = QStringLiteral("rs");
+		inline const QString kRising = QStringLiteral("rising");
+		inline const QString kFalling = QStringLiteral("falling");
+		inline const QString kGt = QStringLiteral("gt");
+		inline const QString kGe = QStringLiteral("ge");
+		inline const QString kEq = QStringLiteral("eq");
+		inline const QString kNe = QStringLiteral("ne");
+		inline const QString kLe = QStringLiteral("le");
+		inline const QString kLt = QStringLiteral("lt");
+		inline const QString kAdd = QStringLiteral("add");
+		inline const QString kSub = QStringLiteral("sub");
+		inline const QString kMul = QStringLiteral("mul");
+		inline const QString kDiv = QStringLiteral("div");
+		inline const QString kBoolToInt = QStringLiteral("boolToInt");
+		inline const QString kIntToReal = QStringLiteral("intToReal");
+		inline const QString kRealToInt = QStringLiteral("realToInt");
+		inline const QString kTolerance = QStringLiteral("tolerance");
 
 		// Domains of pins (01): electrical is the default.
 		inline const QString kElectrical = QStringLiteral("electrical");
+		inline const QString kLogic = QStringLiteral("logic");
 
 		// Actions (02 section 4).
 		inline const QString kReset = QStringLiteral("reset");	// also Protection kOverload: resets the relay after a trip

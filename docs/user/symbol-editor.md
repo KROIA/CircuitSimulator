@@ -85,7 +85,18 @@ With **Select**: click or drag a box to select; drag to move; drag a corner to r
 - **Standard:** IEC or ANSI. **Copy IEC** starts the ANSI symbol as a copy of the IEC one. Sheets draw the IEC symbol for now.
 - **Bounds:** X, Y, Width and Height of the box used to select the part on a sheet. **Fit to Drawing** sets it around all shapes and pins.
 - **Selection:** the look of the selected shapes: **Stroke**, **Fill**, **Line width**, **Text size**, **Bold**, the **Text**, and for a pin its **Pin name** and **Terminal designation**. Colours are theme colours, so the symbol looks right in the dark, light and print themes.
+- **Contact mirror** (only for a part that drives a device, such as a coil, a switch or an RCD): **Show contact mirror by default** and **Default Position**. See below.
 - **Preview:** the symbol in the Dark, Light and Print themes.
+
+### Contact mirror
+
+A part that drives a device (a coil, a pushbutton, a switch, a protective device) gets a contact mirror on the sheet: the table of the contacts of its device. In the symbol editor a dashed box with the sample text `13-14` shows where the mirror goes. Without a place of its own it is centred just below the drawing. The parts of the library put it below and left of their terminals, so the wires that leave the terminals never cross it; a new part of your own starts centred below.
+
+- **Move it:** drag the box with **Select**. Use this when wires run through the part from top to bottom, for example on a 4-pole RCD: put the mirror beside the poles so that no wire crosses it. The top centre of the mirror goes where the top centre of the box is.
+- **Back to the default place:** **Default Position** on the Symbol page.
+- **Hidden by default:** clear **Show contact mirror by default**, or select the box and press **Delete**. The box stays, greyed out, so you still see where the mirror would go. Placed parts then draw no mirror. For one placed part you can show it anyway: select the part and tick **Show contact mirror** in its Properties.
+
+Each change is one undo step. On every sheet the mirrors of the placed parts follow the new place. A mirror that was dragged on a sheet keeps its offset from the new place.
 
 ### Pins
 

@@ -164,6 +164,25 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool setContactCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count,
 											   const std::vector<Project>& libraries);
 
+	// Contact lists (T-221, Review 3 item 12): a pushbutton, switch or position switch (takesContactList()) lists its own
+	// contacts in its one symbol (Instance::contacts, Project::definitionOf()); its definition stays.
+	// edit.setContactTypes: each instance gets the contacts `contacts` (true = NO), 1 to kMaxContacts. Poles are added
+	// and removed at the right end; the poles that stay keep their pins, wires and terminal overrides; a wire that a new
+	// pin lands inside is split there; a list equal to the part's own contacts is stored as none (old files keep their
+	// bytes). An instance that already shows `contacts` is left alone. Refused:
+	//   edit.noElements: an empty list;
+	//   edit.noContactList (tag or English part name): the part takes no contact list;
+	//   edit.contactCount (tag or part name, kMaxContacts): none or more than kMaxContacts contacts;
+	//   edit.contactWired (tag or part name, terminal): a pole that would go is connected.
+	CIRCUIT_SIMULATOR_API bool setContactTypes(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances,
+											   const std::vector<bool>& contacts);
+	// edit.addContact: each instance gets one more contact at the right end, of the type of its last one. Refused as
+	// setContactTypes(); at kMaxContacts with edit.contactCount.
+	CIRCUIT_SIMULATOR_API bool addContact(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances);
+	// edit.removeContact: each instance loses its last contact. Refused as setContactTypes(); with one contact left with
+	// edit.lastContact (tag or part name).
+	CIRCUIT_SIMULATOR_API bool removeContact(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances);
+
 	// Setting-range variants (I-040; 02 section 7d): a family as for contacts (a base part and the parts whose variantOf
 	// names it, same behaviour, same pins), whose members differ in the range (min..max) of the current setting Ir
 	// (Keys::kCurrentSetting), e.g. the motor protection switch in the ranges of a real series. A member is known by its
@@ -187,6 +206,30 @@ namespace CircuitSimulator
 	//   edit.noSettingRange (English part name, maximum): the family has no member with that maximum.
 	CIRCUIT_SIMULATOR_API bool setSettingRange(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, double maximum,
 											   const std::vector<Project>& libraries);
+
+	// Input variants (T-201; D-065 Q4, 08 section 3.8): a gate family is a base Gate part and the Gate parts whose
+	// variantOf names it (AND with 2, 3 and 4 inputs); each member has its own number of inputs (inputCount()). The
+	// members put IN1, IN2 and OUT in the same place. One member per count: the project's definition first, then each
+	// library in order.
+	struct InputVariant
+	{
+		int inputs = 0;
+		const Definition* definition = nullptr;
+		const Project* source = nullptr;		// the project or the library it is listed from
+	};
+	// The inputs of a gate: its logic pins but the one output (pinsOf).
+	CIRCUIT_SIMULATOR_API int inputCount(const Project& project, const Definition& part);
+	// The gate family of `part`, by count ascending; empty when `part` is no Gate part or is alone in its family.
+	CIRCUIT_SIMULATOR_API std::vector<InputVariant> inputVariants(const Project& project, const std::vector<Project>& libraries,
+																  const Definition& part);
+	// edit.setInputs: each instance places the member of its gate family with `count` inputs instead of its own, as
+	// setContactCount() does for contacts (id, place, device, values, texts kept; the shared pins keep their wires).
+	// Refused:
+	//   edit.noElements: an empty list;
+	//   edit.noInputVariant (English part name, count): the family has no member with that count;
+	//   edit.inputWired (device tag or part name, pin): an input that would go is connected.
+	CIRCUIT_SIMULATOR_API bool setInputCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count,
+											 const std::vector<Project>& libraries);
 
 	// Whether `value` fits the type of `parameter` as setParameter checks it: a formula only on a number or integer
 	// parameter; a literal of the default's literal type (a number for a formula default); an integer a whole number.

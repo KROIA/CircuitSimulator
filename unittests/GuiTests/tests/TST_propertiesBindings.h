@@ -1,7 +1,8 @@
 // @file TST_propertiesBindings.h
 // @brief The Properties panel (T-046): the action binding editor (a key bound to S1, a clash with a command
 // shortcut that follows the shortcut settings, the same key on another instance, reset) and several selected parts
-// (shared fields, mixed values, one edit and one undo step for all). Unthreaded; no sleeps.
+// (shared fields, mixed values, one edit and one undo step for all), and the Device source's label, help line and
+// disabled state (T-215). Unthreaded; no sleeps.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -16,6 +17,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QStandardItemModel>
 
 namespace PropertiesBindingsTestHelpers
 {
@@ -79,6 +81,7 @@ public:
 		ADD_TEST(TST_propertiesBindings::shortcutClashAndSharedKey);
 		ADD_TEST(TST_propertiesBindings::ratedVoltageOfThreeLamps);
 		ADD_TEST(TST_propertiesBindings::mixedBindings);
+		ADD_TEST(TST_propertiesBindings::deviceSourceLabels);
 	}
 
 private:
@@ -268,6 +271,79 @@ private:
 		TEST_ASSERT(waitGone(QStringLiteral("properties.action.switchManual.mixed")));
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
 		TEST_ASSERT(ownBinding(window, s1, QStringLiteral("switchManual")) && ownBinding(window, s2, QStringLiteral("switchManual")));
+	}
+
+	// T-215: the Device source is named after the linked device ("Linked device (K1)", "Device (not linked)") with a
+	// help line, and is disabled on a pushbutton, whose own action would follow its own drive and latch.
+	TEST_FUNCTION(deviceSourceLabels)
+	{
+		TEST_START;
+		using namespace PropertiesBindingsTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		ProjectSession& session = window.session();
+		const auto deviceItem = [](QComboBox* kind) -> QStandardItem* {
+			QStandardItemModel* items = kind ? qobject_cast<QStandardItemModel*>(kind->model()) : nullptr;
+			return items && kind->count() == 3 ? items->item(2) : nullptr;
+		};
+
+		// The pushbutton S1 drives its device: Device is shown but disabled, the tooltip says why.
+		const Id s1 = partTagged(window, QStringLiteral("S1"));
+		TEST_ASSERT(s1 != 0);
+		QComboBox* kind = selectAndFind<QComboBox>(window, s1, QStringLiteral("properties.action.switchManual.0.kind"));
+		QStandardItem* item = deviceItem(kind);
+		TEST_ASSERT(item != nullptr);
+		if (!item)
+			return;
+		TEST_ASSERT(!item->isEnabled());
+		TEST_ASSERT(!item->toolTip().isEmpty());
+
+		// A contact bound to a device: its operate action set to Device names the device and shows the help line.
+		const Definition* block = rootBlock(window);
+		Id contact = 0;
+		QString tag;
+		for (const Sheet& sheet : block->sheets())
+			for (const Instance& instance : sheet.instances())
+			{
+				const Definition* part = session.context().project.definition(instance.definition);
+				const Device* device = block->device(instance.device());
+				if (contact == 0 && part && isFollower(*part) && device)
+				{
+					contact = instance.id();
+					tag = device->tag;
+				}
+			}
+		TEST_ASSERT(contact != 0 && !tag.isEmpty());
+		if (contact == 0)
+			return;
+		TEST_ASSERT(session.run(QStringLiteral("edit.setActionBinding"),
+								{ { "instance", qulonglong(contact) }, { "key", "switchManual" },
+								  { "binding", QVariantList{ QVariantMap{ { "kind", "device" } } } } }).ok);
+		kind = selectAndFind<QComboBox>(window, contact, QStringLiteral("properties.action.switchManual.0.kind"));
+		item = deviceItem(kind);
+		TEST_ASSERT(item != nullptr);
+		if (!item)
+			return;
+		TEST_COMPARE(kind->currentData().toString(), QStringLiteral("device"));
+		TEST_COMPARE(item->text(), PropertiesPanel::tr("Linked device (%1)").arg(tag));
+		TEST_ASSERT(item->isEnabled());
+		QLabel* help = waitFind<QLabel>(QStringLiteral("properties.action.switchManual.deviceHelp"));
+		TEST_ASSERT(help && help->text().contains(tag));
+		const QString linkedHelp = help ? help->text() : QString();
+
+		// Unbound, the same source is "not linked"; the help line tells how to link it.
+		TEST_ASSERT(session.run(QStringLiteral("edit.unbind"), { { "elements", QVariantList{ qulonglong(contact) } } }).ok);
+		const QString notLinked = PropertiesPanel::tr("Device (not linked)");
+		TEST_ASSERT(UnitTest::Gui::waitFor([&]() {
+			QApplication::processEvents();
+			QComboBox* now = UnitTest::Gui::find<QComboBox>("properties.action.switchManual.0.kind");
+			return now && now->isVisible() && now->count() == 3 && now->itemText(2) == notLinked;
+		}));
+		help = waitFind<QLabel>(QStringLiteral("properties.action.switchManual.deviceHelp"));
+		TEST_ASSERT(help && !help->text().isEmpty() && help->text() != linkedHelp);
 	}
 };
 

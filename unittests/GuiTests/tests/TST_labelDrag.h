@@ -1,7 +1,8 @@
 // @file TST_labelDrag.h
 // @brief Movable part texts in the sheet view (T-134, T-133): dragging K1's tag moves only the tag in one undo step, a
 // click on it selects K1, moving K1 keeps the tag's offset, the context menu resets it, and a selected relay links its
-// contact mirror (labelLinks(), what the renderer draws); a movable text's frame is drawn on screen only (T-155).
+// contact mirror (labelLinks(), what the renderer draws); a movable text's frame is drawn on screen only (T-155); a
+// selected contact mirror hides with Delete, the part stays, and Properties shows it again (T-220).
 // MainWindow with the latch example, unthreaded; synthetic input inside ForeignInputGuard, no sleeps; menus are built and
 // deleted, never shown.
 #pragma once
@@ -12,6 +13,8 @@
 #include "ForeignInputGuard.h"
 #include "TST_selectTool.h"
 #include <QAction>
+#include <QApplication>
+#include <QCheckBox>
 #include <QMenu>
 #include <cmath>
 #include <memory>
@@ -40,6 +43,19 @@ namespace LabelDragTestHelpers
 		const auto found = placed ? placed->texts.find(key) : std::map<QString, InstanceText>::const_iterator();
 		return placed && found != placed->texts.end() ? found->second.offset : QPointF();
 	}
+
+	// The visible Properties field `name` once the form is rebuilt.
+	template<typename T>
+	T* waitField(const QString& name)
+	{
+		T* found = nullptr;
+		UnitTest::Gui::waitFor([&]() {
+			QApplication::processEvents();
+			found = UnitTest::Gui::find<T>(name);
+			return found != nullptr && found->isVisible();
+		});
+		return found;
+	}
 }
 
 class TST_labelDrag : public UnitTest::Test
@@ -55,6 +71,7 @@ public:
 		ADD_TEST(TST_labelDrag::selectedRelayLinksItsMirror);
 		ADD_TEST(TST_labelDrag::dragMirrorAndReset);
 		ADD_TEST(TST_labelDrag::textFrameOnScreenOnly);
+		ADD_TEST(TST_labelDrag::deleteHidesOnlyMirror);
 	}
 
 private:
@@ -240,7 +257,7 @@ private:
 		dragWith(view, from, from + QPointF(0, 3) * view.pixelsPerGrid(), Qt::NoModifier);
 		TEST_COMPARE(window.session().undoStack().count(), 1);
 		TEST_COMPARE(window.session().undoStack().text(0), QString("edit.setInstanceText"));
-		TEST_ASSERT(offsetOf(window, k1, QStringLiteral("xref")) == QPointF(0, 3));
+		TEST_ASSERT(offsetOf(window, k1, QStringLiteral("xref")) == QPointF(3, 3.75));	// the example's (3, 0.75) since T-224, 3 down
 		TEST_COMPARE(instancePosition(window, k1), position);
 		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
 		const std::optional<InstanceLabel> moved = labelOf(window, k1, QStringLiteral("xref"));
@@ -348,6 +365,92 @@ private:
 			movedFrame = tool->draggingLabel() && frames.size() == 1 && frames.front() == tag->box.translated(2, 1);
 		});
 		TEST_ASSERT(movedFrame);
+	}
+
+	// T-220: a click on K1's contact mirror selects the mirror itself; Delete hides only the mirror (one
+	// edit.setInstanceText), K1 stays; undo shows it again. Properties "Show contact mirror" hides and shows it.
+	TEST_FUNCTION(deleteHidesOnlyMirror)
+	{
+		TEST_START;
+		using namespace SelectToolTestHelpers;
+		using namespace LabelDragTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		SheetView& view = window.sheetView();
+		SelectTool* tool = selectTool(window);
+		const Id k1 = elementOf(window, QStringLiteral("K1"));
+		TEST_ASSERT(tool && k1 != 0);
+		const std::optional<InstanceLabel> mirror = labelOf(window, k1, QStringLiteral("xref"));
+		TEST_ASSERT(mirror && mirror->kind == InstanceLabel::Kind::ContactMirror);
+		if (!tool || !mirror)
+			return;
+		const auto xrefOf = [&]() -> const InstanceText* {
+			const Instance* placed = root(window) ? root(window)->instance(k1) : nullptr;
+			return placed && placed->texts.count(QStringLiteral("xref")) ? &placed->texts.at(QStringLiteral("xref")) : nullptr;
+		};
+
+		// A click on K1 itself selects no mirror: Delete would delete K1.
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("K1")).toPoint()));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+		TEST_ASSERT(!tool->selectedMirror(view).has_value());
+
+		// A click on the mirror: K1 selected and the mirror with it.
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, view.toViewport(mirror->box.center()).toPoint()));
+		TEST_ASSERT(window.session().context().selection == std::vector<Id>{ k1 });
+		const std::optional<InstanceLabel> selected = tool->selectedMirror(view);
+		TEST_ASSERT(selected && selected->instance == k1 && selected->box == mirror->box);
+		TEST_COMPARE(window.session().undoStack().count(), 0);
+
+		// Delete: only the mirror goes, in one step.
+		TEST_ASSERT(UnitTest::Gui::keyClick(&view, Qt::Key_Delete));
+		TEST_ASSERT(root(window)->instance(k1) != nullptr);
+		TEST_ASSERT(!labelOf(window, k1, QStringLiteral("xref")).has_value());
+		TEST_ASSERT(xrefOf() && xrefOf()->hidden);
+		TEST_COMPARE(window.session().undoStack().count(), 1);
+		TEST_COMPARE(window.session().undoStack().text(0), QString("edit.setInstanceText"));
+		TEST_ASSERT(!tool->selectedMirror(view).has_value());
+
+		// Undo: the mirror is back, where it was.
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("edit.undo"))));
+		const std::optional<InstanceLabel> back = labelOf(window, k1, QStringLiteral("xref"));
+		TEST_ASSERT(back && back->box == mirror->box);
+		TEST_ASSERT(root(window)->instance(k1) != nullptr);
+
+		// Properties: "Show contact mirror" off hides it, on shows it again (the entry goes).
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.properties"), { { "visible", true } }).ok);
+		QApplication::processEvents();
+		TEST_ASSERT(UnitTest::Gui::clickAt(&view, positionOf(window, QStringLiteral("K1")).toPoint()));
+		for (int k = 0; k < 10; ++k)	// the form is rebuilt once the posted events run: not the old one's checkbox
+		{
+			QApplication::processEvents();
+			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+		}
+		QCheckBox* shown = waitField<QCheckBox>(QStringLiteral("properties.xref.shown"));
+		TEST_ASSERT(shown && shown->isChecked());
+		if (!shown)
+			return;
+		TEST_COMPARE(shown->text(), QCoreApplication::translate("CircuitSimulator::PropertiesPanel", "Show contact mirror"));
+		TEST_ASSERT(UnitTest::Gui::setChecked(shown, false));
+		QApplication::processEvents();
+		TEST_ASSERT(xrefOf() && xrefOf()->hidden);
+		TEST_ASSERT(!labelOf(window, k1, QStringLiteral("xref")).has_value());
+		for (int k = 0; k < 10; ++k)
+		{
+			QApplication::processEvents();
+			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+		}
+		shown = waitField<QCheckBox>(QStringLiteral("properties.xref.shown"));
+		TEST_ASSERT(shown && !shown->isChecked());
+		if (!shown)
+			return;
+		TEST_ASSERT(UnitTest::Gui::setChecked(shown, true));
+		QApplication::processEvents();
+		// Only `hidden` goes; the example's offset (T-224) stays.
+		TEST_ASSERT(xrefOf() && !xrefOf()->hidden && xrefOf()->offset == QPointF(3, 0.75));
+		TEST_ASSERT(labelOf(window, k1, QStringLiteral("xref")).has_value());
 	}
 };
 

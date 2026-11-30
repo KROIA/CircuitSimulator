@@ -35,6 +35,7 @@ namespace CircuitSimulator
 	class AppearanceEditor;
 	class AppTheme;
 	class CentreArea;
+	class CommandPalette;
 	class FileWorkflow;
 	class FindBar;
 	class FocusFrame;
@@ -45,12 +46,15 @@ namespace CircuitSimulator
 	class PropertiesPanel;
 	class PhasorPanel;
 	class ScopePanel;
+	class ScriptsPanel;
 	class ReportPageView;
 	class SheetFormatBox;
 	class SheetView;
 	class SimulationControls;
+	class TestsPanel;
 	class StatusBar;
 	class SymbolEditors;
+	class UpdateNotice;
 
 	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
@@ -98,8 +102,9 @@ namespace CircuitSimulator
 	// dialog.projectSettings (ProjectSettingsDialog; OK runs project.setSettings with the changed values, one undo
 	// step), help.about.
 	// The undo limit follows the application settings (AppSettingsStore::undoLimitChanged). The window loads the
-	// standard library (:/library/electrical-basics.csim) as the session's library: edit.place embeds from it.
-	// Each part of the standard library has a window action (PlaceTool::createPartActions) "tool.place.<definition id
+	// standard libraries (:/library/electrical-basics.csim, then :/library/logic-basics.csim, T-198) as the session's
+	// first libraries: edit.place embeds from them.
+	// Each part of the standard libraries has a window action (PlaceTool::createPartActions) "tool.place.<definition id
 	// without braces>"; the part shortcuts (1-0, G, E, T, Q, K, L, M, D) are window shortcuts of these actions. The
 	// parts have no ribbon buttons (T-127) except the three Port parts in the Insert tab's group "Block".
 	// Component browser (T-127, replaces the Library panel of T-044): "dock.library" (title "Component Browser")
@@ -119,7 +124,8 @@ namespace CircuitSimulator
 	// App theme (T-050): view.theme and the View tab's group "Theme" with the buttons "ribbon.view.theme.<system|
 	// light|dark>"; a switch repaints the view and the panels (application palette) and re-colours the ribbon tabs.
 	// The Simulation tab's Run group also has the speed menu button "ribbon.sim.speed" and a Recording group with
-	// "ribbon.sim.saveRecording" (SimulationControls).
+	// "ribbon.sim.saveRecording", "ribbon.sim.replay" (Replay...) and "ribbon.dialog.saveTestScript" (Save as Test
+	// Script..., T-204; SimulationControls).
 	// Keyboard-only operation (T-056, I9): the panes are, in this order, the ribbon, the component browser, the Project panel, the sheet view,
 	// the Properties panel and the Messages panel (hidden panels are left out). view.nextPanel (F6) and
 	// view.previousPanel (Shift+F6) move the focus to the next or previous pane: to the widget there that had it last,
@@ -146,6 +152,9 @@ namespace CircuitSimulator
 	// Find (T-087): view.find (Ctrl+F; Home tab, group "Find") opens the FindBar "findBar" above the sheet tabs; its
 	// jumps go through showLocation, a refused one (locked block) through the same path as a refused view.open, and
 	// closing it gives the focus back to the current view.
+	// Command palette (T-207): view.commandPalette (Ctrl+Shift+P, rebindable; Home tab, group "Find") opens the
+	// CommandPalette "dialog.commandPalette" over the centre area; its device jumps go through showLocation, a refused
+	// one as the find bar's, and closing it gives the focus back to the current view.
 	// Pages (T-157): the Pages panel "dock.pages" (PagesPanel; view.panel.pages, View tab group Panels) lists the
 	// document's pages; it is docked on the left below the component browser and shows in the default layout and in a
 	// layout saved before it existed. showDocumentPage() opens a page: a sheet in the view that shows it already, else
@@ -191,6 +200,8 @@ namespace CircuitSimulator
 		StatusBar& status() { return *m_status; }
 		SimulationControls& simulationControls() { return *m_simulation; }
 		FileWorkflow& files() { return *m_files; }
+		// The update check and its status-bar notice (T-223); the app starts the daily check, the window does not.
+		UpdateNotice& updates() { return *m_updates; }
 		AppTheme& appTheme() { return *m_theme; }
 		ComponentBrowser& componentBrowser() { return *m_library; }
 		SheetFormatBox& sheetFormatBox() { return *m_sheetFormat; }
@@ -233,12 +244,17 @@ namespace CircuitSimulator
 		PagesPanel& pagesPanel() { return *m_pages; }
 		// The Scope panel (dock.scope, T-173).
 		ScopePanel& scopePanel() { return *m_scope; }
+		// The Scripts panel (dock.scripts, T-206): the macro editor.
+		ScriptsPanel& scriptsPanel() { return *m_scripts; }
+		// The Tests panel (dock.tests, T-206): the scenario tests and their results.
+		TestsPanel& testsPanel() { return *m_tests; }
 		// The Phasors panel (dock.phasor, T-177).
 		PhasorPanel& phasorPanel() { return *m_phasor; }
 		ReportPageView* reportView() const;
 		// Opens page `index` (0-based) of the document (PagesPanel::pages()), see above; false for no such page.
 		bool showDocumentPage(int index);
 		FindBar& findBar() { return *m_findBar; }
+		CommandPalette& commandPalette() { return *m_palette; }
 		// The symbol editor tabs (T-118).
 		SymbolEditors& symbolEditors() { return *m_symbolEditors; }
 		// The Properties dock follows the active centre tab (T-143). The active tab is the page made current by a tab
@@ -348,6 +364,8 @@ namespace CircuitSimulator
 		ProjectNavigator* m_navigator = nullptr;
 		PagesPanel* m_pages = nullptr;
 		ScopePanel* m_scope = nullptr;
+		ScriptsPanel* m_scripts = nullptr;
+		TestsPanel* m_tests = nullptr;
 		PhasorPanel* m_phasor = nullptr;
 		bool m_phasorPlaced = false;	// T-177: tabbed with Properties on its first show, or placed by a saved layout
 		bool m_pageNumbersPending = false;
@@ -355,10 +373,12 @@ namespace CircuitSimulator
 		bool m_destroying = false;	// set first in the destructor
 		QPointer<ReportPageView> m_reportView;
 		FindBar* m_findBar = nullptr;
+		CommandPalette* m_palette = nullptr;
 		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
 		MessagesPanel* m_messages = nullptr;
 		StatusBar* m_status = nullptr;
+		UpdateNotice* m_updates = nullptr;
 		AppTheme* m_theme = nullptr;
 		bool m_saveLayout = false;
 		bool m_defaultSizesPending = false;

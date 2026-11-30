@@ -2,6 +2,7 @@
 // @brief The behaviours (02 section 1): Source, Earth, Transformer, Contact, Selector, Terminal, Coil; the behaviour table
 // and the factory. Thresholds and constants follow the web app's step().
 #include "BehaviourSupport.h"
+#include <QStringList>
 
 namespace CircuitSimulator
 {
@@ -9,15 +10,23 @@ namespace CircuitSimulator
 	{
 		using namespace BehaviourSupport;
 
-		// DC supply (L+ M), mains 1~ (L N PE) or mains 3~ (L1 L2 L3 N PE). The phasors carry no frequency: an AC source's
-		// `frequency` (default 50 Hz) is read by compile as the model's (RuntimeModel::frequency, T-175), which the
-		// impedances of the AC pass use.
+		// DC supply (L+ M), mains 1~ (L N PE), mains 3~ (L1 L2 L3 N PE) or signal source (kind point, one pin; T-219).
+		// The phasors carry no frequency: an AC source's `frequency` (default 50 Hz) is read by compile as the model's
+		// (RuntimeModel::frequency, T-175), which the impedances of the AC pass use.
+		// Reference model: every source refers to the solver's ground, the one earthed 0 V. The N of the mains, the M of a
+		// DC supply and an earth (PE) are tied to it, and each phase source sits between its line and that N. A signal
+		// source therefore stamps L1, L2 and L3 as phase sources of `voltage` (to N; at 0, -120 and +120 degrees) from its
+		// pin to ground, L+ as a DC source of `dcVoltage` to ground, and N, PE and M as a tie to ground. So its L1 is the L1
+		// of a mains 3/N/PE with the same phase voltage (there 400 V / sqrt 3 = 230.9 V, here 230 V by default), and its M
+		// is the M of a DC supply.
 		class Source : public BehaviourOf<Source>, public ElectricalPart
 		{
 		public:
 			explicit Source(const RuntimeModel::Component& component)
 				: m_kind(text(component, Keys::kKind, Keys::kDc))
+				, m_potential(text(component, Keys::kPotential, Keys::kPotentialN))
 				, m_voltage(number(component, Keys::kVoltage, 0))
+				, m_dcVoltage(number(component, Keys::kDcVoltage, 24))
 				, m_breaker(component)
 			{}
 
@@ -26,13 +35,13 @@ namespace CircuitSimulator
 				m_breaker.applyReset(ctx);
 			}
 
-			// `voltage` is tunable (T-180): the next solve stamps the new value.
+			// `voltage` is tunable (T-180), and a signal source's `dcVoltage` (T-219): the next solve stamps the new value.
 			bool setParameter(const QString& key, const LiteralValue& value) override
 			{
 				const double* volts = std::get_if<double>(&value);
-				if (key != Keys::kVoltage || !volts)
+				if (!volts || (key != Keys::kVoltage && key != Keys::kDcVoltage))
 					return false;
-				m_voltage = *volts;
+				(key == Keys::kVoltage ? m_voltage : m_dcVoltage) = *volts;
 				return true;
 			}
 
@@ -55,6 +64,8 @@ namespace CircuitSimulator
 					net.label(3, kLabelN);
 					net.label(4, kLabelPE);
 				}
+				else if (m_kind == Keys::kPoint)
+					stampPoint(net, on);
 				else if (m_kind == Keys::kAc1)
 				{
 					if (on)
@@ -83,8 +94,34 @@ namespace CircuitSimulator
 			}
 
 		private:
+			// The signal source (see the reference model above). An unknown potential is a tie without a name.
+			void stampPoint(ElectricalNetwork& net, bool on)
+			{
+				const QString phases[] = { Keys::kPotentialL1, Keys::kPotentialL2, Keys::kPotentialL3 };
+				const double angles[] = { 0, -120, 120 };
+				for (int k = 0; k < 3; ++k)
+					if (m_potential == phases[k])
+					{
+						if (on)
+							m_elements.push_back(net.voltageSource(0, ElectricalNetwork::ground, 0, std::polar(m_voltage, angles[k] * kPi / 180)));
+						net.label(0, phases[k]);
+						return;
+					}
+				if (m_potential == Keys::kPotentialLPlus)
+				{
+					if (on)
+						m_elements.push_back(net.voltageSource(0, ElectricalNetwork::ground, m_dcVoltage));
+					return;
+				}
+				net.tie(0);
+				if (m_potential == Keys::kPotentialN || m_potential == Keys::kPotentialPE || m_potential == Keys::kPotentialM)
+					net.label(0, m_potential);
+			}
+
 			QString m_kind;
+			QString m_potential;
 			double m_voltage;
+			double m_dcVoltage;
 			Breaker m_breaker;
 			std::vector<int> m_elements;
 		};
@@ -160,43 +197,46 @@ namespace CircuitSimulator
 			std::vector<int> m_elements;
 		};
 
-		// Pins pairwise, one pole per pair. Operated while `switch` or `switchManual` is on.
+		// Pins pairwise, one pole per pair. Operated while `switch` or `switchManual` is on. Every pole is normallyOpen,
+		// unless the part lists its contacts (T-221, contactTypes "no,nc,..."): then pole k is NO or NC as listed, and
+		// all of them switch together. `closed` is the state of the first pole.
 		class Contact : public BehaviourOf<Contact>, public ElectricalPart
 		{
 		public:
 			explicit Contact(const RuntimeModel::Component& component)
-				: m_normallyOpen(flag(component, Keys::kNormallyOpen, true))
-				, m_poles(int(component.pins.size() / 2))
-				, m_closed(!m_normallyOpen)
-			{}
+				: m_normallyOpen(std::size_t(component.pins.size() / 2), flag(component, Keys::kNormallyOpen, true))
+			{
+				const QStringList types = text(component, Keys::kContactTypes, QString()).split(QLatin1Char(','), Qt::SkipEmptyParts);
+				for (qsizetype pole = 0; pole < types.size() && std::size_t(pole) < m_normallyOpen.size(); ++pole)
+					m_normallyOpen[std::size_t(pole)] = types[pole].trimmed() != QLatin1String("nc");
+			}
 
 			void applyActions(StepContext& ctx) override
 			{
 				const bool operated = ctx.action(Keys::kSwitch) || ctx.action(Keys::kSwitchManual);
-				const bool closed = operated == m_normallyOpen;
-				if (closed != m_closed)
+				if (operated != m_operated)
 				{
-					m_closed = closed;
+					m_operated = operated;
 					ctx.markDirty();
 				}
 			}
 
 			void stamp(ElectricalNetwork& net) override
 			{
-				if (m_closed)
-					for (int pole = 0; pole < m_poles; ++pole)
-						net.connection(2 * pole, 2 * pole + 1);
+				for (std::size_t pole = 0; pole < m_normallyOpen.size(); ++pole)
+					if (m_operated == m_normallyOpen[pole])
+						net.connection(int(2 * pole), int(2 * pole + 1));
 			}
 
 			void update(StepContext& ctx) override
 			{
-				ctx.setSignal(Keys::kClosed, m_closed);
+				const bool first = m_normallyOpen.empty() || m_normallyOpen.front();
+				ctx.setSignal(Keys::kClosed, m_operated == first);
 			}
 
 		private:
-			bool m_normallyOpen;
-			int m_poles;
-			bool m_closed;
+			std::vector<bool> m_normallyOpen;	// per pole
+			bool m_operated = false;
 		};
 
 		// Selector switch 0-I-II (T-164): pins pairwise, one pole per pair (two poles); positions 0 (all open), 1 (pole 1
@@ -360,11 +400,12 @@ namespace CircuitSimulator
 			return std::make_unique<Type>(component);
 		}
 
-		// The signals a behaviour declares and how it is created.
+		// The signals a behaviour declares, how it is created and the names of its logic output pins (T-196).
 		struct BehaviourType
 		{
 			QStringList signalNames;
 			std::unique_ptr<Behaviour> (*create)(const RuntimeModel::Component&);
+			QStringList logicOutputs = {};
 		};
 
 		const std::map<QString, BehaviourType>& behaviourTypes()
@@ -387,6 +428,24 @@ namespace CircuitSimulator
 				{ Keys::kPort, { {}, nullptr } },
 				// A fan-out neither: compile merges its member pins with the bus net's member nodes (T-080).
 				{ Keys::kFanOut, { {}, nullptr } },
+				// Logic parts (M6): the output pins are declared for compile (logic nets, drivers, T-196); the behaviours
+				// run in the logic engine (T-197, LogicBehaviours.cpp).
+				{ Keys::kGate, { {}, &createGate, { QStringLiteral("OUT") } } },
+				{ Keys::kClock, { {}, &createClock, { QStringLiteral("OUT") } } },
+				{ Keys::kConstant, { {}, &createConstant, { QStringLiteral("OUT") } } },
+				{ Keys::kLogicSwitch, { { Keys::kOn }, &createLogicSwitch, { QStringLiteral("OUT") } } },
+				{ Keys::kIndicator, { { Keys::kOn }, &createIndicator } },
+				{ Keys::kDisplay, { { Keys::kValue }, &createDisplay } },
+				// Electrical <-> logic bridges (T-200, BridgeBehaviours.cpp): an input drives OUT, an output reads IN.
+				{ Keys::kBridge, { { Keys::kOn }, &createBridge, { QStringLiteral("OUT") } } },
+				// IEC 61131-3 function blocks (T-199, LogicBlockBehaviours.cpp): the outputs in the order the blocks drive them.
+				{ Keys::kTimer, { {}, &createTimer, { QStringLiteral("Q"), QStringLiteral("ET") } } },
+				{ Keys::kCounter, { {}, &createCounter, { QStringLiteral("Q"), QStringLiteral("CV") } } },
+				{ Keys::kFlipFlop, { {}, &createFlipFlop, { QStringLiteral("Q1") } } },
+				{ Keys::kEdge, { {}, &createEdge, { QStringLiteral("Q") } } },
+				{ Keys::kCompare, { {}, &createCompare, { QStringLiteral("OUT") } } },
+				{ Keys::kArithmetic, { {}, &createArithmetic, { QStringLiteral("OUT") } } },
+				{ Keys::kConvert, { {}, &createConvert, { QStringLiteral("OUT") } } },
 			};
 			return types;
 		}
@@ -396,6 +455,12 @@ namespace CircuitSimulator
 	{
 		const auto it = behaviourTypes().find(behaviour);
 		return it == behaviourTypes().end() ? nullptr : &it->second.signalNames;
+	}
+
+	QStringList behaviourLogicOutputs(const QString& behaviour)
+	{
+		const auto it = behaviourTypes().find(behaviour);
+		return it == behaviourTypes().end() ? QStringList() : it->second.logicOutputs;
 	}
 
 	QStringList implementedBehaviours()

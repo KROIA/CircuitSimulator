@@ -105,7 +105,7 @@ namespace CircuitSimulator
 			{
 				path.push_back(instance->id());
 				visit(path, block, sheet, *instance);
-				const Definition* inner = project.definition(instance->definition);
+				const Definition* inner = project.definitionOf(*instance);
 				if (inner && inner->kind() == Definition::Kind::Block && std::find(open.begin(), open.end(), inner->id()) == open.end())
 					walk(project, *inner, path, open, visit);
 				path.pop_back();
@@ -195,7 +195,7 @@ namespace CircuitSimulator
 			{
 				const Definition* block = project.definition(current);
 				const Instance* instance = block ? stepOf(*block, step) : nullptr;
-				const Definition* inner = instance ? project.definition(instance->definition) : nullptr;
+				const Definition* inner = instance ? project.definitionOf(*instance) : nullptr;
 				if (!inner || inner->kind() != Definition::Kind::Block)
 					return std::nullopt;
 				path.push_back(instance->id());
@@ -631,7 +631,7 @@ namespace CircuitSimulator
 
 		void addStructureQueries(CommandRegistry& registry)
 		{
-			registry.add({ QStringLiteral("query.sheets"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sheets of a block (default: the current one): id, name, format, function, location, fields.")),
+			registry.add({ QStringLiteral("query.sheets"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sheets of a block (default: the current one): id, name, format, function, location, circuit, titleBlock (project when it follows the project), fields.")),
 						   { { QStringLiteral("definition"), Type::Text, false, QStringLiteral("block definition id or English name; default: the current block") } }, kQuery,
 						   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "List Sheets")), {}, {} },
 						 {}, [](CommandContext& context, const Args& args) {
@@ -651,6 +651,8 @@ namespace CircuitSimulator
 															{ QStringLiteral("format"), sheet.format },
 															{ QStringLiteral("function"), sheet.function },
 															{ QStringLiteral("location"), sheet.location },
+															{ QStringLiteral("circuit"), sheet.circuit },
+															{ QStringLiteral("titleBlock"), sheet.titleBlock ? titleBlockStyleName(*sheet.titleBlock) : QStringLiteral("project") },
 															{ QStringLiteral("fields"), fields } });
 							 }
 							 return success(sheets);

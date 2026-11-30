@@ -70,6 +70,14 @@ namespace CircuitSimulator
 	// value text (a text shape with a text rule) is left out: it is a data line under the tag (I-044).
 	// Unlike `bounds` (hit testing), it is the drawing's own extent: tags and cross-reference texts keep their gap to it.
 	CIRCUIT_SIMULATOR_API QRectF symbolDrawingBounds(const Symbol& symbol);
+	// Where a driver's contact mirror goes in symbol coordinates (T-220): the top centre of its table. The symbol's
+	// `mirror.at` when set, else centred 0.4 below what the symbol draws (symbolDrawingBounds(), its `bounds` when it
+	// draws nothing) — the place the sheet uses for a part that is not turned.
+	CIRCUIT_SIMULATOR_API QPointF contactMirrorAnchor(const Symbol& symbol);
+	// Whether the contact mirror of `instance` (a driver) is drawn (T-220): its instance text "xref" hidden: no; shown
+	// (InstanceText::shown): yes; else the default of its symbol in `standard` (SymbolMirror::shown, true without one).
+	CIRCUIT_SIMULATOR_API bool contactMirrorShown(const Project& project, const Instance& instance,
+												  const QString& standard = QStringLiteral("IEC"));
 	// The same for an instance on the sheet (turned and mirrored with it); instanceBounds() for a part without a symbol
 	// in `standard` (and IEC) or one that draws nothing, and for a block (its body).
 	CIRCUIT_SIMULATOR_API QRectF drawingBounds(const Project& project, const Instance& instance,

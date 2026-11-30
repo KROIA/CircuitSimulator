@@ -19,30 +19,65 @@ namespace CircuitSimulator
 		return format.endsWith(QLatin1String("-landscape")) ? QSizeF(longSide, shortSide) : QSizeF(shortSide, longSide);
 	}
 
-	SheetLayout sheetLayout(const QString& format, double gridMm)
+	SheetLayout sheetLayout(const QString& format, double gridMm, TitleBlockStyle style, bool headerStrip)
 	{
 		SheetLayout layout;
 		layout.format = format;
 		layout.gridMm = gridMm;
+		layout.style = style;
 		const std::optional<QSizeF> paper = paperSizeMm(format);
 		if (!paper || !ProjectSettings::validGridMm(gridMm))
 			return layout;
 		using namespace SheetFormatMm;
 		const auto grid = [gridMm](double mm) { return mm / gridMm; };
 		layout.paper = QRectF(0, 0, grid(paper->width()), grid(paper->height()));
-		layout.frame = QRectF(QPointF(grid(kFilingMargin), grid(kMargin)),
-							  QPointF(grid(paper->width() - kMargin), grid(paper->height() - kMargin)));
-		const double width = std::min(grid(kTitleBlockWidth), layout.frame.width());
-		const double height = grid(kTitleBlockHeight);
-		layout.titleBlock = QRectF(layout.frame.right() - width, layout.frame.bottom() - height, width, height);
+		layout.frame = QRectF(QPointF(grid(kMargin), grid(kMargin)), QPointF(grid(paper->width() - kMargin), grid(paper->height() - kMargin)));
+		layout.drawing = layout.frame;
+		const QRectF& frame = layout.frame;
+		switch (style)
+		{
+		case TitleBlockStyle::None:
+			break;
+		case TitleBlockStyle::Compact:
+		{
+			// The strips take at most a third of the frame's height each, so a drawing area always remains.
+			const double strip = std::min(grid(kStripHeight), frame.height() / 3);
+			layout.titleBlock = QRectF(frame.left(), frame.bottom() - strip, frame.width(), strip);
+			layout.drawing.setBottom(layout.titleBlock.top());
+			if (headerStrip)
+			{
+				const double header = std::min(grid(kHeaderStripHeight), frame.height() / 3);
+				layout.headerStrip = QRectF(frame.left(), frame.top(), frame.width(), header);
+				layout.drawing.setTop(layout.headerStrip.bottom());
+			}
+			break;
+		}
+		case TitleBlockStyle::Iso:
+		{
+			const double width = std::min(grid(kTitleBlockWidth), frame.width());
+			const double height = grid(kTitleBlockHeight);
+			layout.titleBlock = QRectF(frame.right() - width, frame.bottom() - height, width, height);
+			break;
+		}
+		}
 		return layout;
+	}
+
+	TitleBlockStyle titleBlockStyle(const Project& project, const Sheet& sheet)
+	{
+		return sheet.titleBlock.value_or(project.properties.titleBlock);
+	}
+
+	SheetLayout sheetLayout(const Project& project, const Sheet& sheet)
+	{
+		return sheetLayout(sheet.format, project.settings.gridMm, titleBlockStyle(project, sheet), project.properties.headerStrip);
 	}
 
 	SheetLayout sheetLayout(const Project& project, const QUuid& block, Id sheet)
 	{
 		const Definition* definition = project.definition(block);
 		const Sheet* found = definition ? definition->sheet(sheet) : nullptr;
-		return sheetLayout(found ? found->format : QStringLiteral("none"), project.settings.gridMm);
+		return found ? sheetLayout(project, *found) : sheetLayout(QStringLiteral("none"), project.settings.gridMm);
 	}
 
 	Zone zoneOf(const SheetLayout& layout, const QPointF& point)
@@ -54,12 +89,12 @@ namespace CircuitSimulator
 			zone.row = std::clamp(int(std::floor(point.y() / kNoneZoneSize)), 0, kZoneRows - 1);
 			return zone;
 		}
-		const QRectF& frame = layout.frame;
-		const double column = std::floor((point.x() - frame.left()) / (frame.width() / kZoneColumns));
-		const double row = std::floor((point.y() - frame.top()) / (frame.height() / kZoneRows));
+		const QRectF& area = layout.drawing;
+		const double column = std::floor((point.x() - area.left()) / (area.width() / kZoneColumns));
+		const double row = std::floor((point.y() - area.top()) / (area.height() / kZoneRows));
 		zone.column = int(std::clamp(column, 0.0, double(kZoneColumns - 1))) + 1;
 		zone.row = int(std::clamp(row, 0.0, double(kZoneRows - 1)));
-		zone.inside = frame.contains(point);
+		zone.inside = area.contains(point);
 		return zone;
 	}
 
@@ -67,7 +102,7 @@ namespace CircuitSimulator
 	{
 		if (!layout.hasPaper())
 			return std::nullopt;
-		return layout.frame;
+		return layout.drawing;
 	}
 
 	std::optional<QRectF> drawingArea(const Project& project, const QUuid& block, Id sheet)
@@ -76,15 +111,16 @@ namespace CircuitSimulator
 		const Sheet* found = definition ? definition->sheet(sheet) : nullptr;
 		if (!found || found->kind != Sheet::Kind::Schematic)
 			return std::nullopt;
-		return drawingArea(sheetLayout(found->format, project.settings.gridMm));
+		return drawingArea(sheetLayout(project, *found));
 	}
 
 	std::optional<QRectF> areaAboveTitleBlock(const SheetLayout& layout)
 	{
 		if (!layout.hasPaper())
 			return std::nullopt;
-		QRectF area = layout.frame;
-		area.setBottom(std::max(area.top(), layout.titleBlock.top()));
+		QRectF area = layout.drawing;
+		if (!layout.titleBlock.isEmpty())
+			area.setBottom(std::clamp(layout.titleBlock.top(), area.top(), area.bottom()));
 		return area;
 	}
 
@@ -116,7 +152,7 @@ namespace CircuitSimulator
 			if (instance.id() == element)
 			{
 				points.push_back(QPointF(instance.position));
-				if (const Definition* part = project.definition(instance.definition))
+				if (const Definition* part = project.definitionOf(instance))
 					for (const PinDecl& pin : pinsOf(project, *part))
 						points.push_back(QPointF(instance.pinPosition(pin)));
 				return points;
@@ -185,10 +221,10 @@ namespace CircuitSimulator
 	{
 		if (!layout.hasPaper())
 			return QRectF((column - 1) * kNoneZoneSize, row * kNoneZoneSize, kNoneZoneSize, kNoneZoneSize);
-		const QRectF& frame = layout.frame;
-		const double width = frame.width() / kZoneColumns;
-		const double height = frame.height() / kZoneRows;
-		return QRectF(frame.left() + (column - 1) * width, frame.top() + row * height, width, height);
+		const QRectF& area = layout.drawing;
+		const double width = area.width() / kZoneColumns;
+		const double height = area.height() / kZoneRows;
+		return QRectF(area.left() + (column - 1) * width, area.top() + row * height, width, height);
 	}
 
 	QString referenceText(int sheetNumber, const Zone& zone)
@@ -220,6 +256,19 @@ namespace CircuitSimulator
 		fields[QStringLiteral("plant")] = properties.plant;
 		fields[QStringLiteral("location")] = properties.location;
 		fields[QStringLiteral("checkedBy")] = properties.checkedBy;
+		fields[QStringLiteral("address")] = properties.address;
+		fields[QStringLiteral("plantSection")] = properties.plantSection;
+		fields[QStringLiteral("project")] = properties.project;
+		fields[QStringLiteral("topic")] = properties.topic;
+		fields[QStringLiteral("subject")] = properties.subject;
+		for (int row = 0; row < ProjectProperties::kRevisionRows; ++row)
+		{
+			const ProjectProperties::Revision& revision = properties.revisions[std::size_t(row)];
+			const QString prefix = QStringLiteral("revision%1.").arg(row + 1);
+			fields[prefix + QStringLiteral("index")] = revision.index;
+			fields[prefix + QStringLiteral("date")] = revision.date;
+			fields[prefix + QStringLiteral("name")] = revision.name;
+		}
 		fields[QStringLiteral("date")] = properties.modified.isValid() ? properties.modified.toLocalTime().date().toString(Qt::ISODate) : QString();
 		fields[QStringLiteral("definition")] = localized(definition->name, language);
 		const QString number = QString::number(sheetNumberOf(*definition, sheet));
@@ -230,6 +279,7 @@ namespace CircuitSimulator
 		fields[QStringLiteral("sheet")] = number + QStringLiteral(" / ") + count;
 		fields[QStringLiteral("sheetFunction")] = found->function;
 		fields[QStringLiteral("sheetLocation")] = found->location;
+		fields[QStringLiteral("circuit")] = found->circuit;
 		for (const auto& [key, text] : properties.fields)
 			fields[QStringLiteral("field.") + key] = text;
 		for (const auto& [key, text] : found->fields)

@@ -20,6 +20,9 @@
 // `appearance` (only when not empty; each key only when set) and a definition's `resources` (only when there are any,
 // sorted by id, data as base64) are optional when read, so files without them keep their bytes. A resource above the I6
 // caps refuses the file with file.tooLarge.
+// Logic signal types (T-196, D-065 Q2/Q15, still version 2): a pin's `signalType` is optional when read (bit by default;
+// an empty text is file.invalid) and written only on a logic pin whose type is not bit, so files without logic pins keep
+// their bytes; a locked block's readable `ports` list carries it the same way. A Port's signal type is its parameter.
 // Definition identity (T-069): `revision` (written only when not 1), `changeNotes` (only when there are any, sorted by
 // revision) and `origin` (only when not empty; each key only when set) are optional when read, and so is a sheet's
 // `kind` (written only for a kind other than schematic). A sheet of an unknown kind is kept as its raw JSON object (id
@@ -66,6 +69,11 @@
 // A trace without the ids its kind needs, or a negative window, is file.invalid; an unknown kind file.unsupported.
 // The kind `measure` (I-043: a measured quantity, instance and name like a signal) came after T-174 without a version
 // step: no released version reads `scope` (0.4.0 keeps it as an unknown top-level key).
+// Contact lists (T-221, additive in version 2): an instance's `contacts` ["no", "nc", ...] (1 to kMaxContacts entries)
+// lists the contacts of a pushbutton, switch or position switch in its one symbol; written only when the instance has a
+// list of its own (the edit commands drop a list equal to the part's own contacts), so files without it keep their
+// bytes. Another count is file.invalid, another text file.unsupported. A part that takes no list keeps it unused.
+// Older readers keep it as an unknown key and show the part's own contacts.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -350,6 +358,17 @@ namespace CircuitSimulator
 			return format;
 		}
 
+		void readResourceData(const Node& item, Resource& resource);
+
+		// A title block layout name (T-218); a name the app does not know is file.unsupported.
+		TitleBlockStyle readTitleBlockStyle(const Node& node)
+		{
+			const std::optional<TitleBlockStyle> style = titleBlockStyleOf(node.string());
+			if (!style)
+				refuse("file.unsupported", node.path);
+			return *style;
+		}
+
 		ProjectProperties readProperties(const Node& node)
 		{
 			ProjectProperties properties;
@@ -377,6 +396,36 @@ namespace CircuitSimulator
 			properties.location = readOptionalString(node["location"]);
 			properties.checkedBy = readOptionalString(node["checkedBy"]);
 			properties.fields = readTextMap(node["fields"]);
+			// T-218: the title block layout and the compact layout's fields.
+			if (node["titleBlock"].present())
+				properties.titleBlock = readTitleBlockStyle(node["titleBlock"]);
+			if (node["headerStrip"].present())
+				properties.headerStrip = node["headerStrip"].boolean();
+			properties.address = readOptionalString(node["address"]);
+			properties.plantSection = readOptionalString(node["plantSection"]);
+			properties.project = readOptionalString(node["project"]);
+			properties.topic = readOptionalString(node["topic"]);
+			properties.subject = readOptionalString(node["subject"]);
+			if (const Node revisions = node["revisions"]; revisions.present())
+			{
+				if (revisions.size() > ProjectProperties::kRevisionRows)
+					refuse("file.invalid", revisions.path);
+				for (qsizetype k = 0; k < revisions.size(); ++k)
+				{
+					const Node row = revisions[k];
+					row.object();
+					ProjectProperties::Revision& revision = properties.revisions[std::size_t(k)];
+					revision.index = readOptionalString(row["index"]);
+					revision.date = readOptionalString(row["date"]);
+					revision.name = readOptionalString(row["name"]);
+				}
+			}
+			if (const Node logo = node["logo"]; logo.present())
+			{
+				logo.object();
+				readResourceData(logo, properties.logo);
+				properties.logo.extra = extrasOf(logo);
+			}
 			properties.extra = extrasOf(node);
 			return properties;
 		}
@@ -475,6 +524,30 @@ namespace CircuitSimulator
 				busTypes.push_back(bus);
 			}
 			return busTypes;
+		}
+
+		// The embedded scenario tests (T-203, optional key `tests`): objects with a non-empty `name` (unique,
+		// case-insensitive) and the `code` text; unknown keys kept. Any other shape is file.invalid.
+		std::vector<ProjectTest> readTests(const Node& node)
+		{
+			std::vector<ProjectTest> tests;
+			if (!node.present())
+				return tests;
+			QSet<QString> names;
+			for (qsizetype k = 0; k < node.size(); ++k)
+			{
+				const Node item = node[k];
+				item.object();
+				ProjectTest test;
+				test.name = item["name"].string();
+				if (test.name.trimmed().isEmpty() || names.contains(test.name.toCaseFolded()))
+					refuse("file.invalid", item["name"].path);
+				names.insert(test.name.toCaseFolded());
+				test.code = item["code"].string();
+				test.extra = extrasOf(item);
+				tests.push_back(test);
+			}
+			return tests;
 		}
 
 		// The saved Scope (T-174): `traces` (lanes by ids: kind signal (default) and measure need instance and name,
@@ -844,6 +917,18 @@ namespace CircuitSimulator
 				text.extra = extrasOf(item);
 				symbol.texts.push_back(text);
 			}
+			// T-220: where the contact mirror goes and whether it shows by default (optional; older files have none).
+			if (const Node mirror = node["mirror"]; mirror.present())
+			{
+				SymbolMirror read;
+				mirror.object();	// refuses anything but an object
+				if (mirror["at"].present())
+					read.at = readPointF(mirror["at"]);
+				if (mirror["shown"].present())
+					read.shown = mirror["shown"].boolean();
+				read.extra = extrasOf(mirror);
+				symbol.mirror = read;
+			}
 			symbol.extra = extrasOf(node);
 			return symbol;
 		}
@@ -882,7 +967,22 @@ namespace CircuitSimulator
 				if (texts[key]["offset"].present())
 					text.offset = readPointF(texts[key]["offset"]);
 				text.hidden = texts[key]["hidden"].present() && texts[key]["hidden"].boolean();
+				text.shown = texts[key]["shown"].present() && texts[key]["shown"].boolean();	// T-220
 				text.extra = extrasOf(texts[key]);
+			}
+			// T-221: the contact list of a pushbutton or switch, "no" / "nc" per contact (optional).
+			if (const Node contacts = node["contacts"]; contacts.present())
+			{
+				const qsizetype count = contacts.size();
+				if (count < 1 || count > kMaxContacts)
+					refuse("file.invalid", contacts.path);
+				for (qsizetype k = 0; k < count; ++k)
+				{
+					const std::optional<bool> type = contactTypeOf(contacts[k].string());
+					if (!type)
+						refuse("file.unsupported", contacts[k].path);
+					instance.contacts.push_back(*type);
+				}
 			}
 			return instance;	// the caller reads id and device, then the extras
 		}
@@ -921,6 +1021,26 @@ namespace CircuitSimulator
 			return std::nullopt;
 		}
 
+		// The `type` and base64 `data` of a resource (a definition's resources, the project's logo, T-218), within the
+		// I6 caps.
+		void readResourceData(const Node& item, Resource& resource)
+		{
+			resource.type = item["type"].string();
+			const Node data = item["data"];
+			const QByteArray encoded = data.string().toLatin1();
+			if (encoded.size() / 4 * 3 > kMaxResourceBytes + 3)	// refused before decoding
+				refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
+			const QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+			if (!decoded)
+				refuse("file.invalid", data.path);
+			resource.data = decoded.decoded;
+			if (resource.data.size() > kMaxResourceBytes)
+				refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
+			const std::optional<std::pair<qint64, qint64>> pixels = imagePixels(resource.data);
+			if (pixels && (pixels->first > kMaxImagePixels || pixels->second > kMaxImagePixels))
+				refuse("file.tooLarge", data.path, { QString::number(kMaxImagePixels) });
+		}
+
 		std::vector<Resource> readResources(const Node& node)
 		{
 			std::vector<Resource> resources;
@@ -932,20 +1052,7 @@ namespace CircuitSimulator
 				if (resource.id.isEmpty()
 					|| std::any_of(resources.begin(), resources.end(), [&resource](const Resource& other) { return other.id == resource.id; }))
 					refuse("file.invalid", item["id"].path);
-				resource.type = item["type"].string();
-				const Node data = item["data"];
-				const QByteArray encoded = data.string().toLatin1();
-				if (encoded.size() / 4 * 3 > kMaxResourceBytes + 3)	// refused before decoding
-					refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
-				const QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
-				if (!decoded)
-					refuse("file.invalid", data.path);
-				resource.data = decoded.decoded;
-				if (resource.data.size() > kMaxResourceBytes)
-					refuse("file.tooLarge", data.path, { QString::number(kMaxResourceBytes) });
-				const std::optional<std::pair<qint64, qint64>> pixels = imagePixels(resource.data);
-				if (pixels && (pixels->first > kMaxImagePixels || pixels->second > kMaxImagePixels))
-					refuse("file.tooLarge", data.path, { QString::number(kMaxImagePixels) });
+				readResourceData(item, resource);
 				resource.extra = extrasOf(item);
 				resources.push_back(resource);
 			}
@@ -1196,6 +1303,12 @@ namespace CircuitSimulator
 							refuse("file.invalid", item["domain"].path);
 					}
 					pin.busType = readOptionalString(item["busType"]);
+					if (item["signalType"].present())
+					{
+						pin.signalType = item["signalType"].string();
+						if (pin.signalType.isEmpty())
+							refuse("file.invalid", item["signalType"].path);
+					}
 					const Id pinId = item["id"].id();
 					pin.extra = extrasOf(item);
 					require(definition.addPin(pin, pinId), item["id"]);
@@ -1233,6 +1346,9 @@ namespace CircuitSimulator
 					added->function = readOptionalString(sheet["function"]);
 					added->location = readOptionalString(sheet["location"]);
 					added->fields = readTextMap(sheet["fields"]);
+					if (sheet["titleBlock"].present())
+						added->titleBlock = readTitleBlockStyle(sheet["titleBlock"]);
+					added->circuit = readOptionalString(sheet["circuit"]);
 					const Node instances = sheet["instances"];
 					for (qsizetype k = 0; k < instances.size(); ++k)
 					{
@@ -1552,10 +1668,18 @@ namespace CircuitSimulator
 				texts.append(withExtras(item, text.extra));
 			}
 			const QRectF& b = symbol.bounds;
-			return withExtras({ { "bounds", withExtras({ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } }, symbol.boundsExtra) },
-								{ "shapes", shapes },
-								{ "texts", texts } },
-							  symbol.extra);
+			QJsonObject object = withExtras({ { "bounds", withExtras({ { "x", b.x() }, { "y", b.y() }, { "width", b.width() }, { "height", b.height() } }, symbol.boundsExtra) },
+											  { "shapes", shapes },
+											  { "texts", texts } },
+											symbol.extra);
+			if (symbol.mirror)	// T-220: only when set, so older files keep their bytes
+			{
+				QJsonObject mirror{ { "shown", symbol.mirror->shown } };
+				if (symbol.mirror->at)
+					mirror["at"] = writePointF(*symbol.mirror->at);
+				object["mirror"] = withExtras(mirror, symbol.mirror->extra);
+			}
+			return object;
 		}
 
 		QJsonObject writeSymbols(const Symbols& symbols)
@@ -1599,8 +1723,20 @@ namespace CircuitSimulator
 			{
 				QJsonObject texts;
 				for (const auto& [key, text] : instance.texts)
-					texts[key] = withExtras({ { "offset", writePointF(text.offset) }, { "hidden", text.hidden } }, text.extra);
+				{
+					QJsonObject item{ { "offset", writePointF(text.offset) }, { "hidden", text.hidden } };
+					if (text.shown)	// T-220: only when set, so older files keep their bytes
+						item["shown"] = true;
+					texts[key] = withExtras(item, text.extra);
+				}
 				object["texts"] = texts;
+			}
+			if (!instance.contacts.empty())	// T-221: only an instance with its own contact list, so older files keep their bytes
+			{
+				QJsonArray contacts;
+				for (const bool normallyOpen : instance.contacts)
+					contacts.append(contactTypeName(normallyOpen));
+				object["contacts"] = contacts;
 			}
 			return withExtras(object, instance.extra);
 		}
@@ -1807,6 +1943,8 @@ namespace CircuitSimulator
 						item["domain"] = pin->domain;
 					if (!pin->busType.isEmpty())
 						item["busType"] = pin->busType;
+					if (!signalTypeOf(*pin).isEmpty() && signalTypeOf(*pin) != Keys::kBit)
+						item["signalType"] = pin->signalType;
 					pins.append(withExtras(item, pin->extra));
 				}
 				object["pins"] = pins;
@@ -1860,6 +1998,10 @@ namespace CircuitSimulator
 						item["location"] = sheet->location;
 					if (!sheet->fields.empty())
 						item["fields"] = writeTextMap(sheet->fields);
+					if (sheet->titleBlock)
+						item["titleBlock"] = titleBlockStyleName(*sheet->titleBlock);
+					if (!sheet->circuit.isEmpty())
+						item["circuit"] = sheet->circuit;
 					sheets.append(withExtras(item, sheet->extra));
 				}
 				object["sheets"] = sheets;
@@ -1879,6 +2021,8 @@ namespace CircuitSimulator
 							item["domain"] = pin.domain;
 						if (!pin.busType.isEmpty())
 							item["busType"] = pin.busType;
+						if (!signalTypeOf(pin).isEmpty() && signalTypeOf(pin) != Keys::kBit)
+							item["signalType"] = pin.signalType;
 						ports.append(item);
 					}
 					object["ports"] = ports;
@@ -1969,6 +2113,7 @@ namespace CircuitSimulator
 			loaded.settings = readSettings(root["settings"]);
 			loaded.busTypes = readBusTypes(root["busTypes"]);
 			loaded.scope = readScope(root["scope"]);
+			loaded.tests = readTests(root["tests"]);
 			const Node definitions = root["definitions"];
 			for (qsizetype k = 0; k < definitions.size(); ++k)
 				if (!loaded.addDefinition(readDefinition(definitions[k])))
@@ -2019,6 +2164,40 @@ namespace CircuitSimulator
 				properties[QLatin1String(key)] = *text;
 		if (!project.properties.fields.empty())
 			properties["fields"] = writeTextMap(project.properties.fields);
+		// T-218: each key only when not at its default, so files without them keep their bytes.
+		if (project.properties.titleBlock != ProjectProperties().titleBlock)
+			properties["titleBlock"] = titleBlockStyleName(project.properties.titleBlock);
+		if (project.properties.headerStrip)
+			properties["headerStrip"] = true;
+		const std::pair<const char*, const QString*> compactTexts[] = {
+			{ "address", &project.properties.address }, { "plantSection", &project.properties.plantSection }, { "project", &project.properties.project },
+			{ "topic", &project.properties.topic }, { "subject", &project.properties.subject } };
+		for (const auto& [key, text] : compactTexts)
+			if (!text->isEmpty())
+				properties[QLatin1String(key)] = *text;
+		int revisionRows = ProjectProperties::kRevisionRows;
+		while (revisionRows > 0 && project.properties.revisions[std::size_t(revisionRows - 1)].empty())
+			--revisionRows;
+		if (revisionRows > 0)
+		{
+			QJsonArray revisions;
+			for (int k = 0; k < revisionRows; ++k)
+			{
+				const ProjectProperties::Revision& revision = project.properties.revisions[std::size_t(k)];
+				QJsonObject row;
+				if (!revision.index.isEmpty())
+					row["index"] = revision.index;
+				if (!revision.date.isEmpty())
+					row["date"] = revision.date;
+				if (!revision.name.isEmpty())
+					row["name"] = revision.name;
+				revisions.append(row);
+			}
+			properties["revisions"] = revisions;
+		}
+		if (!project.properties.logo.data.isEmpty())
+			properties["logo"] = withExtras({ { "type", project.properties.logo.type }, { "data", QString::fromLatin1(project.properties.logo.data.toBase64()) } },
+											project.properties.logo.extra);
 		properties = withExtras(properties, project.properties.extra);
 		if (!properties.isEmpty())
 			root["properties"] = properties;
@@ -2108,6 +2287,21 @@ namespace CircuitSimulator
 		if (!scope.isEmpty())
 			root["scope"] = scope;
 
+		std::vector<const ProjectTest*> sortedTests;
+		for (const ProjectTest& test : project.tests)
+			sortedTests.push_back(&test);
+		std::sort(sortedTests.begin(), sortedTests.end(), [](const ProjectTest* a, const ProjectTest* b) { return a->name < b->name; });
+		QJsonArray tests;
+		for (const ProjectTest* test : sortedTests)
+		{
+			QJsonObject item;
+			item["name"] = test->name;
+			item["code"] = test->code;
+			tests.append(withExtras(item, test->extra));
+		}
+		if (!tests.isEmpty())
+			root["tests"] = tests;
+
 		QJsonArray definitions;
 		for (const auto& entry : project.definitions())	// std::map: sorted by id
 			definitions.append(writeDefinition(project, entry.second));
@@ -2115,6 +2309,8 @@ namespace CircuitSimulator
 		root = withExtras(root, project.extra);
 		if (busTypes.isEmpty())	// a known key omitted at its default wins over an extra of that name
 			root.remove(QStringLiteral("busTypes"));
+		if (tests.isEmpty())
+			root.remove(QStringLiteral("tests"));
 		return QJsonDocument(root).toJson(QJsonDocument::Indented);
 	}
 
@@ -2156,6 +2352,24 @@ namespace CircuitSimulator
 		if (library.properties.title.isEmpty())
 			library.properties.title = QFileInfo(path).completeBaseName();
 		return true;
+	}
+
+	QStringList standardLibraryPaths()
+	{
+		return { QStringLiteral(":/library/electrical-basics.csim"), QStringLiteral(":/library/logic-basics.csim") };
+	}
+
+	std::vector<Project> loadStandardLibraries()
+	{
+		std::vector<Project> libraries;
+		for (const QString& path : standardLibraryPaths())
+		{
+			Project library;
+			Diagnostic problem;
+			if (loadLibrary(path, library, problem))
+				libraries.push_back(std::move(library));
+		}
+		return libraries;
 	}
 
 	namespace

@@ -23,15 +23,12 @@ Each change is one undo step.
 
 ### Paper, frame and title block
 
-A sheet with a format is drawn on its paper. The area around the paper is the desk, in a darker colour. The grid is shown only on the paper.
+A sheet with a format is drawn on its paper. The area around the paper is the desk, in a darker colour. The frame has a margin of 10 mm on every side. The grid is shown only inside the drawing area, so the margin looks the same all round.
 
 - **Frame:** the drawing area is split into 10 columns (1 to 10) and 6 rows (A to F). The numbers and letters are written in the margin around the frame. The columns are used in cross-references (see [Page references and cross-references](#page-references-and-cross-references)).
-- **Title block:** in the bottom right corner of the frame. It is filled in automatically:
-  - left: company, customer, plant and location;
-  - middle: the title, the block, the sheet name and the sheet's function and mounting location;
-  - right: drawing number, revision, date, author, checked by, and the sheet number as "n / m".
+- **Title block:** filled in automatically. Its layout is chosen per project, see [Title block layouts](#title-block-layouts).
 
-**Everything stays inside the frame.** On a sheet with a format, parts, wires, labels and graphics can only be placed or moved inside the frame:
+**Everything stays inside the drawing area.** On a sheet with a format, parts, wires, labels and graphics can only be placed or moved inside the frame, and not on the strips of the compact layout:
 
 - Moving with the mouse (dragging, **M**, pasting and duplicating with Ctrl+V and Ctrl+D) stops at the frame. The status bar then says "Stopped at the frame".
 - Wire corners, labels and shapes snap to the nearest point inside the frame.
@@ -52,6 +49,8 @@ Click an empty part of the sheet so that nothing is selected. The **Properties**
 | Name | the sheet name, also shown in the title block and on the sheet tab |
 | Sheet format | the paper size, see above |
 | Frame | the frame that goes with the format (read-only) |
+| Circuit | the circuit the sheet shows, for example `0 - 9`; shown in the compact title block |
+| Title block | **As the project** (the default), or a layout of its own for this sheet |
 | Function (=) | the function aspect of the sheet, for example `SD1` |
 | Mounting location (+) | the location aspect of the sheet, for example `CAB1` |
 | Custom field | adds your own field to the sheet |
@@ -62,7 +61,23 @@ Below the sheet, the section **Project** shows the title block fields of the who
 
 ### Project properties
 
-**File → Settings → Project Properties** opens the fields that fill the title block on every sheet: Title, Drawing number, Revision, Company, Customer, Plant, Location, Author and Checked by. The date is the date the project was last saved. Under **Custom title-block fields**, **Add Field** and **Remove Field** edit your own fields. Custom fields are saved with the project, but the title block does not show them yet.
+**File → Settings → Project Properties** opens the fields that fill the title block on every sheet: Title, Drawing number, Revision, Company, Address, Customer, Plant, Plant section, Project, Location, Topic, Subject, Author and Checked by. The date is the date the project was last saved. The same dialog holds the **Title block** layout, the **Header strip** checkbox, the **Logo** (**Choose...** and **Remove**) and the **Revisions** table with three rows (index, date, name). Under **Custom title-block fields**, **Add Field** and **Remove Field** edit your own fields. Custom fields are saved with the project, but the title block does not show them yet.
+
+### Title block layouts
+
+The layout of the title block is set for the whole project: in **Project Properties**, or in the **Properties** panel under **Project → Title block**. A single sheet can use another layout: **Title block** in its sheet properties. Each change is one undo step. The layouts are:
+
+| Layout | What it draws |
+|---|---|
+| **Compact** | a strip 20 mm high across the full width of the frame, at the bottom: company and address; title and sheet name; the revision table (index, date, name; three rows); plant, plant section and project; drawing number and circuit; the page |
+| **ISO 7200** | the block of 180 × 40 mm in the bottom right corner, as in earlier versions |
+| **None** | no title block; the frame and the zones stay |
+
+With the compact layout you can also switch on the **Header strip**: a strip 10 mm high across the top of the frame with the logo, the topic, the subject and the page. The logo is an image file chosen in Project Properties; it is saved in the project file.
+
+The strips are not part of the drawing area: the zones (columns and rows) divide only the area between them, and nothing can be placed on them. With ISO and None the drawing area is the whole frame.
+
+New projects start with the compact layout. Projects saved before this version open with the ISO 7200 layout, as before, and stay unchanged when saved. Printing and the PDF, SVG and PNG export draw the same layout as the screen. Report pages (BOM, wire list) use the project's layout.
 
 ### Drawing on a sheet
 
@@ -109,7 +124,7 @@ Use a pair of page references with the same name where a wire leaves one sheet a
 
 ### Contact mirror
 
-Under every coil that switches contacts, CircuitSim draws a **contact mirror**: a small table of all contacts of that device.
+Below every coil that switches contacts, CircuitSim draws a **contact mirror**: a small table of all contacts of that device. Pushbuttons, switches and protective devices whose device has contacts elsewhere draw it in the same way. The mirror sits below and left of the part's terminals, so the wires that leave the terminals do not cross it; drag it elsewhere if your wiring needs it (see **Moving the texts of a part**).
 - There is one column per contact kind: main contacts, normally open (NO) and normally closed (NC). A contact symbol heads each column.
 - There is one row per contact: its location and its terminals, for example `1.5 13-14` (sheet 1, column 5, terminals 13 and 14).
 
@@ -124,10 +139,14 @@ In the **Project** panel, **Devices** lists each device with all its parts and t
 ### Hiding or moving a cross-reference
 
 Select a coil or a contact. The Properties panel has a section **Contact mirror** (for a coil) or **Cross-reference** (for a contact):
-- **Hidden** hides the mirror or the text.
+- **Show contact mirror** (for a coil) or **Show cross-reference** (for a contact): clear it to hide the mirror or the text, tick it to show it again.
 - **Offset (grid)** moves it away from the symbol.
 
 You can also drag the mirror or the text, see **Moving the texts of a part** below.
+
+To hide one contact mirror straight on the sheet, click the mirror itself: the part is selected and the mirror gets a frame. Press **Delete**: only the mirror is hidden, the part stays. This is one undo step. **Show contact mirror** in the Properties panel brings it back. The **Delete** button of the ribbon still deletes the selected part.
+
+Some symbols hide their contact mirror unless you ask for it (see **Contact mirror** in [Drawing your own parts](symbol-editor.md)). For such a part, tick **Show contact mirror** to draw its mirror anyway.
 
 When you select a coil, its contact mirror gets a highlight and a dashed line to the coil. A selected contact shows the same for its `/1.3` text. This also happens when you click the mirror or the text.
 
@@ -166,6 +185,20 @@ Select a part that belongs to a device. The **Device** section of the Properties
 - **Contacts used**: how many are drawn, for example "2 NO of 3". When more are drawn than the article offers, the count turns to the warning colour and the circuit check reports it.
 
 **Contacts offered** and **Contacts used** show only for a device that has contacts: a contactor or relay coil, a timer, a pushbutton, a switch or a main switch, and the contacts bound to it. A supply, transformer, lamp or motor has no contacts, so these rows are not shown there. The same goes for **Linked**, the list of the contacts bound to a coil or a pushbutton. A port has no terminal designations.
+
+The contacts of a device are numbered by themselves, in the order they were placed. A contactor, relay or timer gives its auxiliary contacts two-digit numbers: the first digit counts the contacts, the second shows the kind (NO `13-14`, `23-24`, NC `21-22`; a timer NO `17-18`, NC `25-26`). A pushbutton, switch or position switch, and the contacts bound to it, are numbered in order, NO and NC alike: `1-2`, `3-4`, and so on. Main contacts are `1-6`. To use another number, type it in the terminal row of the Properties panel.
+
+On the sheet, a contact or switch shows its tag left of the symbol, with the `/1.3` reference to its coil or pushbutton below it, and its terminal numbers right of the symbol. A mirrored contact has them the other way round.
+
+### Contacts of a switch
+
+A pushbutton, switch or position switch can have **1 to 8 contacts** side by side in one symbol, under one tag. All contacts switch together, so pressing the button opens every NC contact and closes every NO contact at once.
+- Select the switch on the sheet and press **+** to add a contact or **-** to remove the last one. A new contact copies the type of the last contact.
+- In the Properties panel, **Contacts** sets the number, and one row per contact (**Contact 1**, **Contact 2**, …) sets its type: **NO** (normally open) or **NC** (normally closed).
+- The symbol grows to the right by one grid step pair per contact, and the new terminals are numbered on: `1-2`, `3-4`, `5-6`, and so on.
+- A contact that is still wired can't be removed. Delete its wires first; the Messages panel names the terminal.
+
+Each change is one undo step. In scripts the commands are `edit.addContact({instance: id})`, `edit.removeContact({instance: id})` and `edit.setContactTypes({instance: id, contacts: 'no,nc,no'})`. The project file stores the list only for a switch whose contacts differ from the library part.
 
 ### Renumbering
 
@@ -282,6 +315,12 @@ Which folder it is:
 
 The folder is created when it is missing. Choosing another folder does not move any files: copy your projects yourself if you want them in the new place.
 
-**File → Open Example** lists the projects in the subfolder **Examples** of the data folder, sorted by file name, each with its project name (hover over an entry to see the file). Put your own `.csim` files there to have them in the list too; the list is read again each time you open it. When the folder has no projects, the menu offers the four examples built into the program. The portable version ships them in **Data\\Examples**.
+**File → Open Example** lists the projects in the subfolder **Examples** of the data folder, sorted by file name, each with its project name (hover over an entry to see the file). Put your own `.csim` files there to have them in the list too; the list is read again each time you open it. When the folder has no projects, the menu offers the twelve examples built into the program. The portable version ships them in **Data\\Examples**.
 
 An example always opens as an untitled copy: **Save** asks for a new file name (starting in the data folder), so the example file itself is never changed.
+
+When a newer version of CircuitSim ships newer examples, the copies in **Examples** that you did not change are replaced by the new ones at the next start. A copy you changed is kept as it is, and an example you deleted does not come back.
+
+### Installing a newer version
+
+Run the Setup of the newer version (or click **Version X available** in the status bar, see [Updates](updates.md)). The Setup finds the installed CircuitSim and upgrades it in place: the program folder, the shortcuts and the install mode stay, and it does not ask for the data folder again. Your settings, your data folder and your projects are kept. If CircuitSim is still running, the Setup asks you to close it first.

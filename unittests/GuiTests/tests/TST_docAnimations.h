@@ -407,6 +407,7 @@ public:
 		ADD_TEST(TST_docAnimations::blocks);
 		ADD_TEST(TST_docAnimations::labels);
 		ADD_TEST(TST_docAnimations::symbol);
+		ADD_TEST(TST_docAnimations::logic);
 	}
 
 private:
@@ -1100,6 +1101,47 @@ private:
 		recorder.moveTo(rest, 9, movesOn(window, canvas));
 		recorder.frames(16);
 		DOC_ANIM_END(recorder);
+	}
+	// logic (T-210): the logic gates example running: S1 clicked on, then S2, then S1 off again; the wires and the
+	// indicators follow (1 green, 0 blue).
+	TEST_FUNCTION(logic)
+	{
+		DOC_ANIM_START;
+		MainWindow window;
+		TEST_ASSERT(showWindow(window, kAnimWindowSize));
+		TEST_ASSERT(ExampleTestHelpers::openExample(window, QStringLiteral("logic-gates")));
+		TEST_ASSERT(showPanels(window, {}));
+		SheetView& view = window.sheetView();
+		fitView(view);
+		TEST_ASSERT(startCommand(window));
+		view.setLegendEnabled(true);
+		TEST_ASSERT(advance(window, 0.1));
+		prepare(window);
+		const Id s1 = anyTagged(window, QStringLiteral("S1"));
+		const Id s2 = anyTagged(window, QStringLiteral("S2"));
+		TEST_ASSERT(s1 && s2);
+		if (!s1 || !s2)
+			return;
+		const auto onInstance = [&](Id instance) { return view.mapTo(&window, view.viewportPosition(instance).value_or(QPointF()).toPoint()); };
+		Recorder recorder(window, QStringLiteral("logic"), window.rect());
+		recorder.setPointer(onInstance(s1) + QPoint(80, 40));
+		TEST_ASSERT(simFrames(window, recorder, 6));
+		recorder.moveTo(onInstance(s1), 10, simulating(window));
+		clickAt(recorder, window, view);
+		TEST_ASSERT(simFrames(window, recorder, 14));
+		TEST_ASSERT_M(!flag(window, QStringLiteral("P6.on")), "S1 on: NOT A is 0");
+		recorder.moveTo(onInstance(s2), 10, simulating(window));
+		clickAt(recorder, window, view);
+		TEST_ASSERT(simFrames(window, recorder, 14));
+		TEST_ASSERT_M(flag(window, QStringLiteral("P1.on")), "S1 and S2 on: AND is 1");
+		recorder.moveTo(onInstance(s1), 10, simulating(window));
+		clickAt(recorder, window, view);
+		TEST_ASSERT(simFrames(window, recorder, 14));
+		TEST_ASSERT_M(flag(window, QStringLiteral("P5.on")), "only S2 on: XOR is 1");
+		recorder.moveTo(onInstance(s1) + QPoint(80, 40), 8, simulating(window));
+		TEST_ASSERT(simFrames(window, recorder, 6));
+		DOC_ANIM_END(recorder);
+		window.session().run(QStringLiteral("sim.stop"));
 	}
 #undef DOC_ANIM_END
 #undef DOC_ANIM_START

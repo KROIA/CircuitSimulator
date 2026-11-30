@@ -44,22 +44,19 @@ namespace LibraryTestHelpers
 		return project;
 	}
 
-	// The library as the examples embed it: a part an example holds at an older revision (motor3yd before its rated
-	// data, T-165; the parts made tunable, T-180) replaced by the example's copy, so latch(), starDelta() and nested()
-	// build the example files.
-	inline Project asInExamples(Project library)
+	// The library as the file at `path` embeds it: a part the file holds at an older revision replaced by the file's
+	// copy, so latch(), starDelta() and nested() build their files. The examples are at the library's revisions since
+	// their re-sync in T-224; the web app's star-delta fixture (kStarDeltaPath) keeps the revisions of T-187.
+	inline Project asInExamples(Project library, const QString& path)
 	{
-		for (const QString& path : { kLatchPath, kStarDeltaPath, kNestedPath })
+		const Project example = loadOrEmpty(path);
+		for (const auto& [id, embedded] : example.definitions())
 		{
-			const Project example = loadOrEmpty(path);
-			for (const auto& [id, embedded] : example.definitions())
+			const Definition* current = library.definition(id);
+			if (current && current->revision > embedded.revision)
 			{
-				const Definition* current = library.definition(id);
-				if (current && current->revision > embedded.revision)
-				{
-					library.removeDefinition(id);
-					library.addDefinition(embedded);
-				}
+				library.removeDefinition(id);
+				library.addDefinition(embedded);
 			}
 		}
 		return library;
@@ -141,6 +138,15 @@ namespace LibraryTestHelpers
 			  { 8, 14, 8, 15 }, { 8, 14, 12, 14 }, { 8, 19, 8, 20 }, { 18, 4, 18, 6 }, { 18, 10, 18, 13 }, { 18, 17, 18, 20 },
 			  { 24, 4, 24, 6 }, { 24, 10, 24, 13 }, { 24, 17, 24, 20 }, { 30, 4, 30, 6 }, { 30, 10, 30, 13 }, { 30, 17, 30, 20 } },
 			stableId("example:latch"));
+		// T-224: the contact mirrors of K1 and T1 sit below the M rail, clear of the wires.
+		Definition& root = *project.definition(project.root);
+		std::vector<std::pair<Id, QPointF>> mirrorOffsets;
+		for (const Sheet& sheet : root.sheets())
+			for (const Instance& instance : sheet.instances())
+				if (instance.definition == stableId("coil") || instance.definition == stableId("ton"))
+					mirrorOffsets.emplace_back(instance.id(), instance.definition == stableId("coil") ? QPointF(3, 0.75) : QPointF(3, 2.75));
+		for (const auto& [id, offset] : mirrorOffsets)
+			root.instance(id)->texts[QStringLiteral("xref")].offset = offset;
 		if (asLoaded)
 			project = segmented(std::move(project));	// in segment form, as the loader gives it (T-129)
 		project.definition(project.root)->name = { { "en", "24 V DC self-holding circuit" }, { "de", "Selbsthaltung 24 V DC" } };
@@ -414,7 +420,7 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(118));	// 50 parts (Motor 1~: T-189), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
+		TEST_COMPARE(library.definitions().size(), std::size_t(119));	// 51 parts (Motor 1~: T-189; signal source: T-219), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
 		const QStringList behaviours = { Keys::kSource, Keys::kEarth, Keys::kTransformer, Keys::kContact, Keys::kCoil, Keys::kLoad, Keys::kMotor3, Keys::kPort,
 									 Keys::kSelector, Keys::kTerminal, Keys::kProtection, Keys::kPassive, Keys::kInstrument, Keys::kPowerSupply };
 		for (const auto& entry : library.definitions())
@@ -535,6 +541,7 @@ private:
 			{ "wattmeter", "P" },
 			{ "multimeter", "P" },
 			{ "psu", "T" },			// T-179: a power supply unit converts: T in 81346-2
+			{ "signal_source", "" },	// T-219: a potential, not a device
 			{ "port_in", "" },		// block ports have no device
 			{ "port_out", "" },
 			{ "port_bidir", "" },
@@ -571,9 +578,10 @@ private:
 		using namespace FileTestHelpers;
 		using namespace LibraryTestHelpers;
 
-		const Project library = asInExamples(loadOrEmpty(kLibraryPath));
-		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(library) }, { kStarDeltaPath, starDelta(library) },
-																		  { kNestedPath, nested(library) } };
+		const Project library = loadOrEmpty(kLibraryPath);
+		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(asInExamples(library, kLatchPath)) },
+																	{ kStarDeltaPath, starDelta(asInExamples(library, kStarDeltaPath)) },
+																	{ kNestedPath, nested(asInExamples(library, kNestedPath)) } };
 		for (const auto& [path, built] : examples)
 		{
 			Project example;
@@ -587,7 +595,9 @@ private:
 		}
 	}
 
-	// The web app's pinNames() for every part of EXAMPLES.latch, in part order.
+	// The web app's pinNames() for every part of EXAMPLES.latch, in part order. Deliberate exception (T-216, Review 3
+	// item 6): the pushbuttons, devices operated only by hand, number their contacts in order (1-2) where the web app
+	// shows 11-12 / 13-14; the coil's contacts keep the web app's numbers.
 	TEST_FUNCTION(latchTerminalsMatchWebApp)
 	{
 		TEST_START;
@@ -596,8 +606,8 @@ private:
 
 		const std::vector<QStringList> webApp = {
 			{ "L+", "M" },		// supply G1
-			{ "11", "12" },		// pb_nc S1
-			{ "13", "14" },		// pb_no S2
+			{ "1", "2" },		// pb_nc S1 (web app: 11-12)
+			{ "1", "2" },		// pb_no S2 (web app: 13-14)
 			{ "A1", "A2" },		// coil K1
 			{ "13", "14" },		// no K1
 			{ "23", "24" },		// no K1
@@ -632,7 +642,7 @@ private:
 		using namespace LibraryTestHelpers;
 
 		const Project library = loadOrEmpty(kLibraryPath);
-		TEST_COMPARE(library.definitions().size(), std::size_t(118));	// 50 parts (Motor 1~: T-189), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
+		TEST_COMPARE(library.definitions().size(), std::size_t(119));	// 51 parts (Motor 1~: T-189; signal source: T-219), 18 contact variants (T-162, T-164, T-165, T-171, T-175, T-178, T-179) and 23 + 27 setting-range variants (I-040, I-049)
 		std::string problems;
 		std::size_t rules = 0;
 		for (const auto& [id, part] : library.definitions())

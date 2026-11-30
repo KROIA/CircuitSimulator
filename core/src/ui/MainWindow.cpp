@@ -9,6 +9,7 @@
 #include "ui/BlockParametersDialog.h"
 #include "ui/CentreArea.h"
 #include "ui/Clipboard.h"
+#include "ui/CommandPalette.h"
 #include "ui/FileWorkflow.h"
 #include "ui/FindBar.h"
 #include "ui/ComponentBrowser.h"
@@ -21,6 +22,7 @@
 #include "ui/PagesPanel.h"
 #include "ui/PhasorPanel.h"
 #include "ui/ScopePanel.h"
+#include "ui/ScriptsPanel.h"
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/RenumberDialog.h"
@@ -30,7 +32,9 @@
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
 #include "ui/SymbolEditors.h"
+#include "ui/TestsPanel.h"
 #include "ui/Translations.h"
+#include "ui/UpdateNotice.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
@@ -62,7 +66,16 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
-		const char* const kStandardLibrary = ":/library/electrical-basics.csim";
+		// The standard libraries of the session: its first libraries (the window adds them before any user library).
+		std::vector<const Project*> standardLibraries(const ProjectSession& session)
+		{
+			const std::vector<Project>& libraries = session.context().libraries;
+			const std::size_t count = std::size_t(standardLibraryPaths().size());
+			std::vector<const Project*> standard;
+			for (std::size_t k = 0; k < libraries.size() && k < count; ++k)
+				standard.push_back(&libraries[k]);
+			return standard;
+		}
 
 		using Type = ArgumentInfo::Type;
 
@@ -188,9 +201,7 @@ namespace CircuitSimulator
 		m_session->setUndoLimit(settings.undoLimit());
 		connect(&settings, &AppSettingsStore::undoLimitChanged, m_session, &ProjectSession::setUndoLimit);
 		m_operateTool = std::make_unique<OperateTool>(*m_session);
-		Project library;
-		Diagnostic problem;
-		if (loadProject(QString::fromLatin1(kStandardLibrary), library, problem))
+		for (const Project& library : loadStandardLibraries())	// in browser order (T-198)
 			m_session->addLibrary(library);
 
 		// The find bar (T-087) sits above the sheet tabs.
@@ -238,6 +249,14 @@ namespace CircuitSimulator
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
 		m_properties->setActionHub(m_hub);	// action keys clashing with command shortcuts
+		// The command palette (T-207) floats over the centre area.
+		m_palette = new CommandPalette(*m_hub, centre);
+		m_palette->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
+		connect(m_palette, &CommandPalette::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });
+		connect(m_palette, &CommandPalette::closed, this, [this]() {
+			if (!m_destroying)
+				m_view->setFocus(Qt::OtherFocusReason);
+		});
 		new MouseNavigation(*this, *m_hub);	// mouse buttons of view.back, view.forward, ... (T-094)
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
 		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() {	// fits the new sheets
@@ -299,6 +318,29 @@ namespace CircuitSimulator
 			scopeDock->show();
 			scopeDock->raise();
 		});
+		// Scripts and Tests (T-206, Tools > Automation): the macro editor and the scenario tests, tabs of the Messages
+		// panel's dock area; hidden at start. The macro methods are installed on first use (I-058).
+		QDockWidget* scriptsDock = new QDockWidget(tr("Scripts"), this);
+		scriptsDock->setObjectName(QStringLiteral("dock.scripts"));
+		m_scripts = new ScriptsPanel(*m_session, scriptsDock);
+		scriptsDock->setWidget(m_scripts);
+		addDockWidget(Qt::BottomDockWidgetArea, scriptsDock);
+		tabifyDockWidget(messagesDock, scriptsDock);
+		scriptsDock->hide();
+		m_panels.emplace(QStringLiteral("scripts"), scriptsDock);
+		addPanelCommand("scripts", QT_TRANSLATE_NOOP("Commands", "Scripts"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Scripts panel, the editor of macros that run on the open project; without `visible` it toggles."));
+		QDockWidget* testsDock = new QDockWidget(tr("Tests"), this);
+		testsDock->setObjectName(QStringLiteral("dock.tests"));
+		m_tests = new TestsPanel(*m_session, testsDock);
+		m_tests->setJumper([this](const Diagnostic& diagnostic) { return m_messages->jumpTo(diagnostic); });
+		m_tests->setReporter([this](const CommandResult& failures) { m_messages->addFailure(QStringLiteral("test.run"), failures); });
+		m_tests->setReplayer([this](const QString& path) { return m_simulation->replay(path); });
+		testsDock->setWidget(m_tests);
+		addDockWidget(Qt::BottomDockWidgetArea, testsDock);
+		tabifyDockWidget(messagesDock, testsDock);
+		testsDock->hide();
+		m_panels.emplace(QStringLiteral("tests"), testsDock);
+		addPanelCommand("tests", QT_TRANSLATE_NOOP("Commands", "Tests"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Tests panel, the project's scenario tests and their results; without `visible` it toggles."));
 		// Phasors (T-177): the phasor diagram of the selected part or wire while simulating, a tab of the Properties
 		// panel's dock area; hidden at start. It joins the Properties panel on its first show (unless a saved layout
 		// placed it): a tab group holding only hidden docks would give the Properties panel a narrower first width.
@@ -336,6 +378,14 @@ namespace CircuitSimulator
 		}
 		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
 		setUpActions();
+		// test.runAll from the ribbon or the palette runs in the Tests panel, on its worker (T-206).
+		m_hub->setHandler(QStringLiteral("test.runAll"), [this, testsDock](bool) {
+			testsDock->show();
+			testsDock->raise();
+			m_tests->runAll();
+		});
+		m_hub->setEnabledCondition(QStringLiteral("test.runAll"), [this]() { return !m_tests->isBusy() && m_tests->testCount() > 0; });
+		connect(m_tests, &TestsPanel::busyChanged, m_hub, [this]() { m_hub->refresh(); });
 		createRibbon();
 		m_focusFrame = new FocusFrame(this);
 		setUpThemes();
@@ -346,6 +396,7 @@ namespace CircuitSimulator
 		setStatusBar(m_status);
 		connect(m_messages, &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
 		connect(m_status, &StatusBar::messagesRequested, this, [this]() { showMessages(); });
+		m_updates = new UpdateNotice(*this, *m_files);	// T-223: its notice in the status bar
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
 		connect(m_session, &ProjectSession::commandFinished, this, [this](const QString& id) {
@@ -416,6 +467,8 @@ namespace CircuitSimulator
 		m_sheetFormat = nullptr;
 		delete m_files;
 		m_files = nullptr;
+		delete m_palette;	// reads the hub
+		m_palette = nullptr;
 		delete m_hub;
 		m_hub = nullptr;
 	}
@@ -461,6 +514,14 @@ namespace CircuitSimulator
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Find")), QKeySequence(Qt::CTRL | Qt::Key_F), iconPath("view.find") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_findBar->open();
+						 return success();
+					 });
+		// Command palette (T-207).
+		registry.add({ QStringLiteral("view.commandPalette"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the command palette: runs a command by its name; @ jumps to a device tag, + places a library part.")), {},
+					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Command Palette")), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P), iconPath("view.commandPalette") },
+					 {}, [this](CommandContext&, const QVariantMap&) {
+						 m_palette->open();
 						 return success();
 					 });
 		// Sheet tabs (T-065).
@@ -648,7 +709,7 @@ namespace CircuitSimulator
 							 instance = context.selection.front();
 						 const Definition* block = context.project.definition(context.block);
 						 const Instance* source = block ? block->instance(instance) : nullptr;
-						 const Definition* part = source ? context.project.definition(source->definition) : nullptr;
+						 const Definition* part = source ? context.project.definitionOf(*source) : nullptr;
 						 if (!part || !isManualDriver(*part) || !m_bindTool->setSource(instance))
 						 {
 							 CommandResult refused;
@@ -665,7 +726,9 @@ namespace CircuitSimulator
 		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the application settings: general, appearance, language and shortcuts.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Settings")), {}, iconPath("dialog.settings") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
-						 SettingsDialog dialog(this);
+						 m_scripts->installMethods();	// I-058: installed on first use
+						 SettingsDialog dialog(this, &m_scripts->engine());	// T-206: the Scripts page
+						 dialog.setUpdates(m_updates);	// T-223: Check now
 						 dialog.exec();
 						 return success();
 					 });
@@ -892,10 +955,22 @@ namespace CircuitSimulator
 			const CommandContext& context = m_session->context();
 			const Definition* block = context.project.definition(context.block);
 			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
-			const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+			const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
 			return part && isManualDriver(*part) && instance->device() != 0 ? instance : nullptr;
 		};
 		m_hub->setEnabledCondition(QStringLiteral("tool.linkContacts"), [manualDriver]() { return manualDriver() != nullptr; });
+		// + and - (T-221): a selected pushbutton, switch or position switch gets a contact more or less.
+		const auto contactListSelected = [this]() {
+			const CommandContext& context = m_session->context();
+			const Definition* block = context.project.definition(context.block);
+			return block && std::any_of(context.selection.begin(), context.selection.end(), [&context, block](Id id) {
+				const Instance* instance = block->instance(id);
+				const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+				return part && takesContactList(*part);
+			});
+		};
+		m_hub->setEnabledCondition(QStringLiteral("edit.addContact"), contactListSelected);
+		m_hub->setEnabledCondition(QStringLiteral("edit.removeContact"), contactListSelected);
 		m_hub->setEnabledCondition(QStringLiteral("edit.unlinkContacts"), [this, manualDriver]() {
 			const Instance* instance = manualDriver();
 			const CommandContext& context = m_session->context();
@@ -975,8 +1050,11 @@ namespace CircuitSimulator
 				for (SheetView* view : m_views)
 					view->addAction(action);
 			}
-		if (!m_session->context().libraries.empty())
-			m_partActions = PlaceTool::createPartActions(*m_hub, m_session->context().libraries.front(), this);
+		for (const Project* library : standardLibraries(*m_session))
+		{
+			std::vector<PlaceTool::PartAction> actions = PlaceTool::createPartActions(*m_hub, *library, this);
+			m_partActions.insert(m_partActions.end(), actions.begin(), actions.end());
+		}
 		for (const PlaceTool::PartAction& part : m_partActions)
 			addAction(part.action);
 		m_library->setPartActions(m_partActions);
@@ -1020,7 +1098,7 @@ namespace CircuitSimulator
 		addButtons(new RibbonButtonGroup(tr("Selection"), m_homeTab), { "edit.selectAll" });	// T-194
 		addButtons(new RibbonButtonGroup(tr("Tools"), m_homeTab), { "tool.select", "tool.wire", "tool.bind" });
 		addButtons(new RibbonButtonGroup(tr("Arrange"), m_homeTab), { "edit.rotate", "edit.mirror" });
-		addButtons(new RibbonButtonGroup(tr("Find"), m_homeTab), { "view.find" });
+		addButtons(new RibbonButtonGroup(tr("Find"), m_homeTab), { "view.find", "view.commandPalette" });
 
 		// The parts are in the component browser (T-127); the Insert tab keeps the recently used ones and the Port parts.
 		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));
@@ -1074,7 +1152,7 @@ namespace CircuitSimulator
 		for (const char* menu : { "ribbon.sim.speed", "ribbon.sim.pauseWhen" })
 			if (QToolButton* button = run->findChild<QToolButton*>(QString::fromLatin1(menu)))
 				button->setPopupMode(QToolButton::InstantPopup);
-		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording" });
+		addButtons(new RibbonButtonGroup(tr("Recording"), m_simulationTab), { "sim.saveRecording", "sim.replay", "dialog.saveTestScript" });	// T-204
 		// T-183: take a snapshot (named after the time), restore one from the list.
 		RibbonButtonGroup* snapshots = new RibbonButtonGroup(tr("Snapshots"), m_simulationTab);
 		addButtons(snapshots, { "sim.snapshot", "sim.restore" });
@@ -1103,6 +1181,9 @@ namespace CircuitSimulator
 		new LibraryTools(*m_hub, this);
 		addButtons(libraryGroup, { "library.open", "library.export", "library.update" });
 		RenumberDialog::install(*m_hub, this, tools);	// T-117: Devices group, Renumber (dialog.renumber)
+		// Automation (T-206): the Scripts and Tests panels and Run All Tests (test.runAll, in the Tests panel).
+		RibbonButtonGroup* automation = new RibbonButtonGroup(tr("Automation"), tools);
+		addButtons(automation, { "view.panel.scripts", "view.panel.tests", "test.runAll" });
 
 		// Block (T-077): only while a block below the root is shown (updateBlockTab): Appearance, Parameters (T-078) and
 		// the Lock toggle (T-085).
@@ -1150,16 +1231,21 @@ namespace CircuitSimulator
 			m_symbolEditors->setTheme(kind);
 			m_scope->setTheme(kind);
 			m_phasor->setTheme(kind);
-			if (!m_session->context().libraries.empty())
-				PlaceTool::setPartIcons(m_partActions, m_session->context().libraries.front(), kind);
+			for (const Project* library : standardLibraries(*m_session))
+				PlaceTool::setPartIcons(m_partActions, *library, kind);
 			const QPalette colours = AppTheme::palette(kind);
 			tabs->setStyleSheet(libraryStyle
-				+ QStringLiteral("QTabWidget::pane { border-top: 1px solid %3; }"
+				// T-214: the tab widget's own background too; the library gives it a white Window colour, which a
+				// style sheet rule replaces (a palette set next to the style sheet does not survive its repolish).
+				+ QStringLiteral("QTabWidget { background-color: %1; }"
+								 " QTabWidget::pane { border-top: 1px solid %3; }"
+								 " QTabBar::tab { color: %4; }"
 								 " QTabBar::tab:!selected { background-color: %1; border-bottom: 1px solid %3; }"
-								 " QTabBar::tab:!selected:hover { background-color: %2; }"
+								 " QTabBar::tab:!selected:hover { background-color: %2; color: %5; }"
 								 " QTabBar::tab:selected, QTabBar::tab:selected:hover { background-color: %1; border-top: 1px solid %3;"
-								 " border-right: 1px solid %3; border-left: 1px solid %3; border-bottom: 1px solid %1; }")
-					  .arg(colours.color(QPalette::Window).name(), colours.color(QPalette::Highlight).name(), colours.color(QPalette::Mid).name()));
+								 " border-right: 1px solid %3; border-left: 1px solid %3; border-bottom: 1px solid %1; color: %4; }")
+					  .arg(colours.color(QPalette::Window).name(), colours.color(QPalette::Highlight).name(), colours.color(QPalette::Mid).name(),
+						   colours.color(QPalette::WindowText).name(), colours.color(QPalette::HighlightedText).name()));
 		};
 		connect(m_theme, &AppTheme::changed, this, apply);
 		apply(m_theme->kind());
@@ -1256,7 +1342,7 @@ namespace CircuitSimulator
 	{
 		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_panels.at(QStringLiteral("pages")), m_view,
 				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("phasor")), m_panels.at(QStringLiteral("messages")),
-				 m_panels.at(QStringLiteral("scope")) };
+				 m_panels.at(QStringLiteral("scope")), m_panels.at(QStringLiteral("scripts")), m_panels.at(QStringLiteral("tests")) };
 	}
 
 	QWidget* MainWindow::paneOf(const QWidget* widget) const

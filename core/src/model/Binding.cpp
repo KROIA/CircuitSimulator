@@ -29,7 +29,7 @@ namespace CircuitSimulator
 
 	BindRole bindRole(const Project& project, const Instance& instance)
 	{
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		if (!definition)
 			return BindRole::None;
 		if (isFollower(*definition))
@@ -72,7 +72,7 @@ namespace CircuitSimulator
 
 	ContactDelay driverDelay(const Project& project, const Instance& instance)
 	{
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		if (!definition || !isDriver(*definition) || definition->behaviour != Keys::kCoil)
 			return ContactDelay::None;
 		const ParameterValue* timing = nullptr;

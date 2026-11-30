@@ -98,6 +98,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Undo steps (0 = unlimited)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -126,6 +130,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Check for updates once a day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GitHub repository of the releases (owner/name)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The number of undo steps must be between 0 and %1.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -135,6 +147,10 @@
     </message>
     <message>
         <source>The data folder must be a full path, such as %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The repository must be given as owner/name, such as %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -171,6 +187,10 @@
     </message>
     <message>
         <source>The mouse button %1 is used twice: %2 and %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scripts</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -457,6 +477,25 @@
     </message>
     <message>
         <source>Move to Other Group</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::CommandPalette</name>
+    <message>
+        <source>Command; @ device tag; + library part</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command palette</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In a locked block; it cannot be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -768,6 +807,46 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Logic-controlled contactor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: a motor contactor controlled by logic (digital inputs and outputs, an RS flip-flop and an on-delay timer) with its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic gates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: two logic switches drive every gate kind (AND, OR, NAND, NOR, XOR, NOT) with indicators, a truth-table board with its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Counter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: a position switch counts pulses through a digital input into an up counter (CTU, preset 5) that lights a lamp, with a reset button and its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Star-delta with logic timers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: the star-delta starter controlled by logic (an RS flip-flop and an on-delay timer instead of a timer relay) with its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Traffic light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the example: a traffic light from a clock, on-delay and pulse timers and indicators, with its test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 is open on %2 by %3, so it cannot be overwritten.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -908,6 +987,65 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::Grading</name>
+    <message>
+        <source>Summary</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checks passed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checks total</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Max points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Score %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulated time (s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wall ms</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checks</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::InsertTools</name>
     <message>
         <source>Insert Image</source>
@@ -980,6 +1118,14 @@
     </message>
     <message>
         <source>Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tests</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1131,6 +1277,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Automation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Symbol</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1177,6 +1327,18 @@
 <context>
     <name>CircuitSimulator::MessagesPanel</name>
     <message>
+        <source>Test failed: %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The test %1 stopped with an error: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project has no test named &quot;%1&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Pin %1 is not connected.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1186,6 +1348,10 @@
     </message>
     <message>
         <source>Action &quot;%1&quot; has no source: bind the part to a device or give it a source.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Action &quot;%1&quot; follows a linked device, but the part is not linked to one: bind it to a device or choose another source.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1345,6 +1511,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 has no contacts to add or remove; only pushbuttons, switches and position switches do.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 can have 1 to %2 contacts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 keeps at least one contact.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1382,6 +1560,34 @@
     </message>
     <message>
         <source>Mixed domains on one net: %1 (%2) and %3 (%4).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Different signal types on one logic net: %1 (%2) and %3 (%4).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A logic net is driven by more than one output: %1 and %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic input %1: no output drives its net.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic conflict: the outputs drive %1 and %2; the net is undefined (X).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic oscillation: the nets still change after %1 delta cycles; the last values are kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Digital output overload: %1 A at a rated current of %2 A. The output has switched off; it switches on again after its logic input has returned to 0.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Division by zero: %1 / 0. The output of the DIV block is undefined (X) while the divisor is 0.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1430,6 +1636,14 @@
     </message>
     <message>
         <source>Lies outside the frame of sheet %1 (at %2, %3).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal source %1 shares a net with a supply: two sources feed the same net.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal sources of different potentials (%1 and %2) are connected.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1709,6 +1923,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A replay starts at time 0, but the simulation is at %1 s; restart it to replay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not a valid stimulus file (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test passed: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Compile</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1853,6 +2079,14 @@
         <source>wire #%1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 is not available with %2 inputs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Input %1:%2 is wired; remove its wires before removing the input.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::NewPartDialog</name>
@@ -1965,6 +2199,10 @@
     </message>
     <message>
         <source>All Signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic (%1): %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2103,6 +2341,22 @@
     </message>
     <message>
         <source>Measuring instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Operating and display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs and outputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Function blocks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2259,7 +2513,39 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Title block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Header strip (logo, topic, subject, page)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>not saved yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.gif *.bmp *.svg)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revisions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2280,6 +2566,22 @@
     </message>
     <message>
         <source>Custom title-block fields</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None (frame only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compact (strips across the page)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ISO 7200 (block bottom right)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2386,6 +2688,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Device source without a linked device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Device without a driver</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2431,6 +2737,22 @@
     </message>
     <message>
         <source>Element outside the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal source on a supplied net</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal sources of different potentials joined</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic net with several outputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic net without an output</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2496,6 +2818,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Frame with zones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Project</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2544,6 +2870,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Show contact mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show cross-reference</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws the contact mirror under the part. Select the mirror on the sheet and press Delete to hide it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws the reference to the coil (/sheet.column) beside the contact.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>mixed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2565,10 +2907,6 @@
     </message>
     <message>
         <source>Device</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Mouse: left button on the symbol. Key: a keyboard key. Device: follows the part&apos;s device.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2624,11 +2962,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>ISO 5457 frame with ISO 7200 title block</source>
+        <source>Frame</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Frame</source>
+        <source>As the project: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Header strip (logo, topic, subject, page)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2784,6 +3130,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Contacts of this switch, side by side in its symbol; they switch together. + and - add or remove one on the sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NO (normally open)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NC (normally closed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contact %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 to %2 A</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2860,10 +3222,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Hidden</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Offset (grid)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2908,6 +3266,34 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Linked device (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device (not linked)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device: not available, because this part drives its own device; the action would follow itself and latch.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device: not available for a value, because a device has no value to follow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device: follows the coil or drive of %1. The action is on while %1 is switched on; for example, a contact switches when the coil of %1 picks up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linked device: follows the coil or drive of the device the part is linked to; for example, a contact switches when the coil of K1 picks up. Link the part to a device under &quot;Bound to&quot; or by giving it the device&apos;s tag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mouse wheel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2916,7 +3302,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it. Device: a value of the part&apos;s device.</source>
+        <source>Mouse wheel: over the symbol, one step per notch. Key pair: one key raises the value by a step, the other lowers it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse: left button on the symbol. Key: a keyboard key.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3097,6 +3487,18 @@
     </message>
     <message>
         <source>The formula %1 is not valid: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs of this gate</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3436,6 +3838,69 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ScriptsPanel</name>
+    <message>
+        <source>Open...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens a script file (.js).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the script to its file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save As...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the script to a new file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot read %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scripts (*.js);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scripts (*.js)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsaved script</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::SelectTool</name>
     <message>
         <source>Stopped at the frame: nothing goes outside it. %1</source>
@@ -3482,6 +3947,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Contact mirror: drag to move it, Del hides it (Properties: Show contact mirror brings it back)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Wire: drag an end to move it, drag the wire to move it with its connections, Alt+drag to move it alone; double-click selects the connection, U the whole net</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3518,6 +3987,34 @@
     </message>
     <message>
         <source>Data Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Looks for a newer version now, also when the daily check is off or ran today.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Version %1 is available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You have the latest version (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The check failed: no connection, or no release found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3669,6 +4166,38 @@
         <source>Page</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plant section</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circuit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Topic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subject</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CircuitSimulator::SheetTool</name>
@@ -3736,6 +4265,18 @@
     </message>
     <message>
         <source>As fast as possible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as Test Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test scripts (*.test.js);;JavaScript files (*.js)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3842,6 +4383,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Progress of the replayed stimulus file: stimuli applied and expectations checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A source tripped because of a short circuit</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3873,6 +4418,10 @@
     </message>
     <message>
         <source>Click to open the Messages panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>replaying (%1 of %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4098,6 +4647,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Real</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal type of a logic pin: all pins on one logic net must have the same type.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stroke</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4123,6 +4688,30 @@
     </message>
     <message>
         <source>Terminal designation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contact mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show contact mirror by default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off: placed parts draw no contact mirror unless Properties shows it for one part. The dashed box on the canvas marks where the mirror goes; drag it to move it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default Position</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Puts the contact mirror back centred below the drawing.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4612,6 +5201,232 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::TestsPanel</name>
+    <message>
+        <source>Run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs the selected tests privately: your document and simulation stay as they are.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs every test in the list privately.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stops after the running test.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Visibly</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs the selected test and replays it in your simulation, so you can watch it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add from Recording...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Embeds the stimuli of the running simulation as a new test.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a test script file (.test.js) to the list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the selected embedded test from the project, or the file from the list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double click a result to go to its part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Embedded in the project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (file)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot read %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot create a temporary folder for the recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stopping after the running test...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No test to run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running %1 (1 of %2)...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running %1 (%2 of %3)...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>passed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FAILED</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 s simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>pass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FAIL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double click to go to the part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 passed, %2 failed (%3 points)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>; stopped, %1 not run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The test applied no stimuli to replay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot write the recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The replay could not start.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaying %1 in your simulation: the results appear in Messages.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The recording could not be saved as a test.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The test could not be added.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Added test %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Test from Recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recording %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Test Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test scripts (*.test.js *.js);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::UpdateChecker</name>
+    <message>
+        <source>The release %1 has no installer (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The release %1 has no checksum of its installer (%2), so the installer cannot be verified.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The checksum could not be downloaded: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The checksum file of %1 holds no checksum for it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The release has no installer (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The installer could not be downloaded: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The downloaded installer does not match its checksum. It was deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateFromLibraryDialog</name>
     <message>
         <source>Update from Library</source>
@@ -4659,6 +5474,41 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::UpdateNotice</name>
+    <message>
+        <source>Version %1 available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the release page of version %1 in the browser.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloads and installs version %1. Circuit Simulator closes for the installation; you are asked to save your changes first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading Circuit Simulator %1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update could not be installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The installer %1 could not be started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::WireTool</name>
     <message>
         <source>Wire from %1, %2: click to add a corner; a click on a pin, wire or label ends it; double-click or right-click finishes, Esc discards, / switches the corner</source>
@@ -4671,6 +5521,46 @@
 </context>
 <context>
     <name>Commands</name>
+    <message>
+        <source>Adds a scenario test to the project, or replaces the script of the test with that name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes a scenario test from the project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scenario tests of the project (name, code), sorted by name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List Tests</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs one scenario test on a private copy of the project (an embedded test by `name`, script `code` or a .test.js `file`); returns its results.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Runs every scenario test of the project, each on a private copy; returns their results.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run All Tests</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Undoes the last edit; its block and sheet become current.</source>
         <translation type="unfinished"></translation>
@@ -4880,11 +5770,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets the project&apos;s title, author and title-block fields; arguments not given stay.</source>
+        <source>Checks the current block, or the whole project: ERC findings and compile errors, one line each.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Checks the current block, or the whole project: ERC findings and compile errors, one line each.</source>
+        <source>Replays a stimulus file from time 0 and checks its expectations at their times (Messages, query.replay). Starts the simulation when editing; while simulating only at t = 0 unless `restart`.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The progress and the expectation results of the replay in the current run (sim.replay).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replay Results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run, or as a scenario test script; returns their number.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5000,6 +5906,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sets the project&apos;s title, author, title-block fields and title block layout; arguments not given stay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Sets project settings (A16); arguments not given stay.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5057,10 +5967,6 @@
     </message>
     <message>
         <source>Simulation Speed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Saves the applied stimuli as a stimulus file (CliOptions) that replays the run; returns their number.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5240,11 +6146,35 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scripts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Scripts panel, the editor of macros that run on the open project; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows or hides the Tests panel, the project&apos;s scenario tests and their results; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Phasors</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the command palette: runs a command by its name; @ jumps to a device tag, + places a library part.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command Palette</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5520,7 +6450,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sheets of a block (default: the current one): id, name, format, function, location, fields.</source>
+        <source>Sheets of a block (default: the current one): id, name, format, function, location, circuit, titleBlock (project when it follows the project), fields.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5776,7 +6706,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets the function (=) and location (+) aspects and the custom title-block fields of a sheet; arguments not given stay.</source>
+        <source>Sets the function (=) and location (+) aspects, the circuit, the title block layout and the custom title-block fields of a sheet; arguments not given stay.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6000,10 +6930,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Opens the project properties: title, drawing number, company, customer, plant, location, author, checked by, revision and custom title-block fields; OK runs project.setProperties (one undo step).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Writes the sheets as a PDF file at 1:1 on paper, with frame and title block: all sheets of the document, then the BOM and wire list pages, or the shown sheet.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6216,6 +7142,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Saves the recording as a scenario test script (.test.js) with checks of the Scope lanes at the current time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as Test Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Runs at the set speed until a time or until a signal matches a value, then pauses.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6307,6 +7241,42 @@
         <source>Export Phasors</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Contact</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Contact</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the contacts of pushbuttons and switches in one step: NO or NC each, 1 to 8; a wired contact that would go refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Contact Types</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the project properties: title block layout, title, drawing number, company, customer, plant, location, author, checked by, revision, the compact layout&apos;s fields, logo and custom title-block fields; OK runs project.setProperties (one undo step).</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Legend</name>
@@ -6336,6 +7306,30 @@
     </message>
     <message>
         <source>DC 0 V (M)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>0</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>int/real</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Z</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

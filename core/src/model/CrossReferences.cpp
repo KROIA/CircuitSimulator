@@ -89,14 +89,14 @@ namespace CircuitSimulator
 			result.block = block.id();
 			std::map<Id, SheetLayout> layouts;
 			for (const Sheet& sheet : block.sheets())
-				layouts[sheet.id()] = sheetLayout(sheet.format, project.settings.gridMm);
+				layouts[sheet.id()] = sheetLayout(project, sheet);
 
 			// Bound part instances per device, in instance id order.
 			std::map<Id, std::vector<std::tuple<Id, const Instance*, const Sheet*, const Definition*>>> bound;
 			for (const Sheet& sheet : block.sheets())
 				for (const Instance& instance : sheet.instances())
 				{
-					const Definition* part = project.definition(instance.definition);
+					const Definition* part = project.definitionOf(instance);
 					if (instance.device() != 0 && part && part->kind() == Definition::Kind::Part)
 						bound[instance.device()].emplace_back(instance.id(), &instance, &sheet, part);
 				}
@@ -172,6 +172,8 @@ namespace CircuitSimulator
 		{
 			QUuid block;
 			double gridMm = 0;
+			TitleBlockStyle titleBlock = TitleBlockStyle::Iso;	// T-218: the project's layout moves the zone rows
+			bool headerStrip = false;
 			std::vector<quint64> stamps;	// `block`, then every definition of the project in map order
 			std::shared_ptr<const CrossReferences> references;
 		};
@@ -265,12 +267,17 @@ namespace CircuitSimulator
 		for (const auto& entry : project.definitions())
 			stamps.push_back(entry.second.stamp());
 		const double gridMm = project.settings.gridMm;
+		const TitleBlockStyle titleBlock = project.properties.titleBlock;
+		const bool headerStrip = project.properties.headerStrip;
 
 		static std::mutex mutex;
 		static std::vector<CacheEntry> cache;	// most recently used first
 		const std::lock_guard<std::mutex> lock(mutex);
 		const auto hit = std::find_if(cache.begin(), cache.end(), [&](const CacheEntry& entry)
-									  { return entry.block == block.id() && entry.gridMm == gridMm && entry.stamps == stamps; });
+									  {
+										  return entry.block == block.id() && entry.gridMm == gridMm && entry.titleBlock == titleBlock
+											  && entry.headerStrip == headerStrip && entry.stamps == stamps;
+									  });
 		if (hit != cache.end())
 		{
 			std::rotate(cache.begin(), hit, hit + 1);
@@ -281,7 +288,7 @@ namespace CircuitSimulator
 		auto references = std::make_shared<const CrossReferences>(block.kind() == Definition::Kind::Block ? compute(project, block) : CrossReferences());
 		// A block keeps one entry: the stale one goes.
 		cache.erase(std::remove_if(cache.begin(), cache.end(), [&](const CacheEntry& entry) { return entry.block == block.id(); }), cache.end());
-		cache.insert(cache.begin(), CacheEntry{ block.id(), gridMm, std::move(stamps), references });
+		cache.insert(cache.begin(), CacheEntry{ block.id(), gridMm, titleBlock, headerStrip, std::move(stamps), references });
 		if (cache.size() > kCacheSize)
 			cache.pop_back();
 		return references;

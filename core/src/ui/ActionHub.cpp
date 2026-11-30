@@ -80,6 +80,12 @@ namespace CircuitSimulator
 		m_handlers[id] = std::move(handler);
 	}
 
+	bool ActionHub::hasHandler(const QString& id) const
+	{
+		const auto handler = m_handlers.find(id);
+		return handler != m_handlers.end() && handler->second;
+	}
+
 	void ActionHub::setEnabledCondition(const QString& id, Condition condition)
 	{
 		m_conditions[id] = std::move(condition);
@@ -177,6 +183,13 @@ namespace CircuitSimulator
 
 	void ActionHub::trigger(const QString& id, bool checked)
 	{
+		if (id != QLatin1String("view.commandPalette"))
+		{
+			m_recent.removeAll(id);
+			m_recent.prepend(id);
+			while (m_recent.size() > kMaxRecentCommands)
+				m_recent.removeLast();
+		}
 		const auto handler = m_handlers.find(id);
 		if (handler != m_handlers.end() && handler->second)
 			handler->second(checked);

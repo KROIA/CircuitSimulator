@@ -1,0 +1,64 @@
+{
+  "url": "https://api.github.com/repos/KROIA/CircuitSimulator/releases/190000001",
+  "assets_url": "https://api.github.com/repos/KROIA/CircuitSimulator/releases/190000001/assets",
+  "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.6.0",
+  "id": 190000001,
+  "author": {
+    "login": "github-actions[bot]",
+    "id": 41898282,
+    "type": "Bot"
+  },
+  "node_id": "RE_kwDOExample",
+  "tag_name": "v0.6.0",
+  "target_commitish": "main",
+  "name": "Circuit Simulator 0.6.0",
+  "draft": false,
+  "immutable": false,
+  "prerelease": false,
+  "created_at": "2026-12-05T10:12:44Z",
+  "published_at": "2026-12-05T10:31:02Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/KROIA/CircuitSimulator/releases/assets/270000001",
+      "id": 270000001,
+      "name": "CircuitSim-Setup-0.6.0.exe",
+      "label": "",
+      "content_type": "application/x-msdownload",
+      "state": "uploaded",
+      "size": 31457280,
+      "download_count": 0,
+      "created_at": "2026-12-05T10:30:41Z",
+      "updated_at": "2026-12-05T10:30:52Z",
+      "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.0/CircuitSim-Setup-0.6.0.exe"
+    },
+    {
+      "url": "https://api.github.com/repos/KROIA/CircuitSimulator/releases/assets/270000002",
+      "id": 270000002,
+      "name": "CircuitSim-Setup-0.6.0.exe.sha256",
+      "label": "",
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 93,
+      "download_count": 0,
+      "created_at": "2026-12-05T10:30:53Z",
+      "updated_at": "2026-12-05T10:30:53Z",
+      "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.0/CircuitSim-Setup-0.6.0.exe.sha256"
+    },
+    {
+      "url": "https://api.github.com/repos/KROIA/CircuitSimulator/releases/assets/270000003",
+      "id": 270000003,
+      "name": "CircuitSim-0.6.0.zip",
+      "label": "",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 41943040,
+      "download_count": 0,
+      "created_at": "2026-12-05T10:30:54Z",
+      "updated_at": "2026-12-05T10:31:00Z",
+      "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.0/CircuitSim-0.6.0.zip"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/KROIA/CircuitSimulator/tarball/v0.6.0",
+  "zipball_url": "https://api.github.com/repos/KROIA/CircuitSimulator/zipball/v0.6.0",
+  "body": "Release notes of 0.6.0."
+}

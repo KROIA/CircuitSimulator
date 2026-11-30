@@ -2,3 +2,4 @@
 *.csim text eol=lf
 # Report goldens are compared byte for byte by CoreTests (TST_reports): CSV has CRLF line ends by design, never converted.
 unittests/fixtures/reports/*.csv -text
+unittests/fixtures/grading/*.csv -text

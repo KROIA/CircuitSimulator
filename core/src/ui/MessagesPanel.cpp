@@ -1,6 +1,7 @@
 // @file MessagesPanel.cpp
 // @brief MessagesPanel: diagnostics table, message texts, location texts, source filter and jump to the location.
 #include "ui/MessagesPanel.h"
+#include "commands/StimulusFile.h"
 #include "edit/PartOperations.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
@@ -39,6 +40,8 @@ namespace CircuitSimulator
 			{ "erc.danglingWireEnd", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A wire end of net %3 is not connected.") },
 			{ "erc.requiredActionWithoutSource",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Action \"%1\" has no source: bind the part to a device or give it a source.") },
+			{ "erc.deviceSourceNotLinked",	// T-215
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Action \"%1\" follows a linked device, but the part is not linked to one: bind it to a device or choose another source.") },
 			{ "erc.deviceWithoutDriver", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Nothing drives device %1 (no coil or drive).") },
 			{ "erc.duplicateTag", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Tag %1 is used by more than one device.") },
 			{ "erc.multipleDrivers", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Device %1 is driven by more than one part.") },
@@ -81,6 +84,11 @@ namespace CircuitSimulator
 			{ "edit.noContactVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 contacts.") },
 			{ "edit.noSettingRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with a setting range up to %2 A.") },	// I-040
 			{ "edit.contactWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Contact %1:%2 is wired; remove its wires before removing the contact.") },
+			{ "edit.noContactList", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no contacts to add or remove; only pushbuttons, switches and position switches do.") },	// T-221
+			{ "edit.contactCount", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 can have 1 to %2 contacts.") },
+			{ "edit.lastContact", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 keeps at least one contact.") },
+			{ "edit.noInputVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 inputs.") },
+			{ "edit.inputWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Input %1:%2 is wired; remove its wires before removing the input.") },
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },
 			{ "edit.badParameterValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "This value does not fit the parameter %1.") },
@@ -94,7 +102,18 @@ namespace CircuitSimulator
 			{ "compile.notInteger", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Parameter %2 must be a whole number, not %3.") },
 			{ "compile.busMismatch", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Bus mismatch: %1 carries the bus type %2, %3 carries %4.") },
 			{ "compile.mixedDomains", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Mixed domains on one net: %1 (%2) and %3 (%4).") },
-			{ "compile.unknownBusType", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
+			// Logic domain (T-196).
+			{ "compile.logicTypeMismatch", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Different signal types on one logic net: %1 (%2) and %3 (%4).") },
+			{ "erc.logicMultipleDrivers", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A logic net is driven by more than one output: %1 and %2.") },
+			{ "erc.logicUndriven", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic input %1: no output drives its net.") },
+			// Logic engine (T-197).
+			{ "runtime.logicConflict", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic conflict: the outputs drive %1 and %2; the net is undefined (X).") },
+			{ "runtime.logicOscillation", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Logic oscillation: the nets still change after %1 delta cycles; the last values are kept.") },
+			// Bridges (T-200).
+			{ "runtime.outputOverload", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Digital output overload: %1 A at a rated current of %2 A. The output has switched off; it switches on again after its logic input has returned to 0.") },
+			// IEC blocks (T-199).
+			{ "runtime.logicDivisionByZero", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Division by zero: %1 / 0. The output of the DIV block is undefined (X) while the divisor is 0.") },
+			{ "compile.unknownBusType",QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The bus type %2 of %1 does not exist.") },
 			{ "compile.mixedFrequencies", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "AC sources with different frequencies: %1 Hz and %2 Hz. All AC sources must have the same frequency.") },	// T-175
 			// I-040: messageText() picks the text by the bounds; this is the one with both.
 			{ "erc.parameterOutOfRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1: the parameter %2 is %3, outside its range %4 to %5.") },
@@ -109,6 +128,10 @@ namespace CircuitSimulator
 			{ "erc.unpairedPageReference", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Page reference %1 has no partner with the same name.") },
 			{ "erc.namedNetsJoined", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The nets %1 and %2 are connected.") },
 			{ "erc.outsideFrame", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Lies outside the frame of sheet %1 (at %2, %3).") },
+			{ "erc.signalSourceWithSupply",	// T-219
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Signal source %1 shares a net with a supply: two sources feed the same net.") },
+			{ "erc.signalSourcesConflict",
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Signal sources of different potentials (%1 and %2) are connected.") },
 			{ "edit.badFormula", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The formula %2 for %1 has a syntax error at position %3.") },
 			{ "edit.badParameterKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a valid parameter key: start with a letter, then letters, digits or _.") },
 			{ "edit.duplicateParameterKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The parameter key %1 is used twice.") },
@@ -179,6 +202,12 @@ namespace CircuitSimulator
 			{ "sim.unknownSnapshot", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "There is no snapshot named \"%1\".") },	// T-183
 			{ "sim.traceTruncated", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The signal recording reached its limit of %1 points; from now on its oldest points are dropped.") },	// T-172
 			{ "sim.unnamedTarget", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The action %1 has no name a recording can use.") },
+			{ "sim.replayAfterStart", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "A replay starts at time 0, but the simulation is at %1 s; restart it to replay.") },	// T-204
+			{ "sim.badStimulusFile", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a valid stimulus file (%2).") },	// T-204
+			{ "test.passed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Test passed: %1.") },	// T-204
+			{ "test.failed", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Test failed: %1 (%2).") },	// T-203
+			{ "test.scriptError", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The test %1 stopped with an error: %2") },	// T-203
+			{ "test.unknownTest", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The project has no test named \"%1\".") },	// T-203
 		};
 
 		// Fills %1, %2, ... from `arguments`; placeholders without an argument stay as they are.
@@ -213,7 +242,7 @@ namespace CircuitSimulator
 			{
 				const Instance* instance = block ? block->instance(id) : nullptr;
 				steps.append(instance && instance->device() != 0 ? deviceText(*block, instance->device()) : QStringLiteral("#%1").arg(id));
-				block = instance ? project.definition(instance->definition) : nullptr;
+				block = instance ? project.definitionOf(*instance) : nullptr;
 			}
 			return steps.join(QLatin1Char('/'));
 		}
@@ -282,6 +311,8 @@ namespace CircuitSimulator
 				m_check.push_back({ diagnostic, {}, m_session.context().simulationRoot });
 			m_runtime.clear();
 			m_logRead = 0;
+			m_replay.reset();	// a replay that started the run is read again from its first result
+			m_replayRead = 0;
 			rebuild();
 		});
 		connect(&m_session, &ProjectSession::framePublished, this, [this](const std::shared_ptr<const Frame>& frame) { readFrame(frame); });
@@ -345,6 +376,11 @@ namespace CircuitSimulator
 		if (const SimulationRunner* runner = m_session.context().runner.get())
 			if (const std::shared_ptr<const Frame> frame = runner->frame())
 				m_logRead = std::max(m_logRead, frame->log.size());
+		if (const std::shared_ptr<ReplayState>& replay = m_session.context().replay)
+		{
+			m_replay = replay;
+			m_replayRead = replay->results.size();
+		}
 		rebuild();
 	}
 
@@ -385,7 +421,17 @@ namespace CircuitSimulator
 	{
 		if (row < 0 || std::size_t(row) >= m_shown.size())
 			return false;
-		const std::optional<Jump> jump = jumpOf(*m_shown[std::size_t(row)]);
+		return go(*m_shown[std::size_t(row)]);
+	}
+
+	bool MessagesPanel::jumpTo(const Diagnostic& diagnostic, const QUuid& root)
+	{
+		return go(Row{ diagnostic, {}, root });
+	}
+
+	bool MessagesPanel::go(const Row& row)
+	{
+		const std::optional<Jump> jump = jumpOf(row);
 		if (!jump)
 			return false;
 		SheetView* view = m_view;
@@ -520,15 +566,34 @@ namespace CircuitSimulator
 
 	void MessagesPanel::readFrame(const std::shared_ptr<const Frame>& frame)
 	{
-		if (!frame || frame->log.size() <= m_logRead)
-			return;
-		for (std::size_t i = m_logRead; i < frame->log.size(); ++i)
+		bool changed = false;
+		if (frame && frame->log.size() > m_logRead)
 		{
-			const LogEntry& entry = frame->log[i];
-			if (entry.kind != LogEntry::Kind::Cleared)
-				m_runtime.push_back({ entry.diagnostic, {}, m_session.context().simulationRoot });
+			for (std::size_t i = m_logRead; i < frame->log.size(); ++i)
+			{
+				const LogEntry& entry = frame->log[i];
+				if (entry.kind != LogEntry::Kind::Cleared)
+					m_runtime.push_back({ entry.diagnostic, {}, m_session.context().simulationRoot });
+			}
+			m_logRead = frame->log.size();
+			changed = true;
 		}
-		m_logRead = frame->log.size();
+		// T-204: the replay's checked expectations, pass and fail, as they come.
+		const std::shared_ptr<ReplayState>& replay = m_session.context().replay;
+		if (replay && m_replay.lock() != replay)
+		{
+			m_replay = replay;
+			m_replayRead = 0;
+		}
+		if (replay && replay->results.size() > m_replayRead)
+		{
+			for (std::size_t i = m_replayRead; i < replay->results.size(); ++i)
+				m_runtime.push_back({ replayDiagnostic(replay->results[i]), {}, m_session.context().simulationRoot });
+			m_replayRead = replay->results.size();
+			changed = true;
+		}
+		if (!changed)
+			return;
 		if (m_runtime.size() > std::size_t(kMaxRuntimeRows))
 			m_runtime.erase(m_runtime.begin(), m_runtime.end() - kMaxRuntimeRows);
 		rebuild();

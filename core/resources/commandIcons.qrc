@@ -10,6 +10,7 @@
         <file>icons/commands/dialog.projectSettings.svg</file>
         <file>icons/commands/dialog.renumber.svg</file>
         <file>icons/commands/dialog.runUntil.svg</file>
+        <file>icons/commands/dialog.saveTestScript.svg</file>
         <file>icons/commands/dialog.settings.svg</file>
         <file>icons/commands/edit.addWire.svg</file>
         <file>icons/commands/edit.copy.svg</file>
@@ -51,6 +52,7 @@
         <file>icons/commands/sheet.add.svg</file>
         <file>icons/commands/sim.pause.svg</file>
         <file>icons/commands/sim.pauseWhen.svg</file>
+        <file>icons/commands/sim.replay.svg</file>
         <file>icons/commands/sim.restore.svg</file>
         <file>icons/commands/sim.saveRecording.svg</file>
         <file>icons/commands/sim.snapshot.svg</file>
@@ -58,6 +60,7 @@
         <file>icons/commands/sim.start.svg</file>
         <file>icons/commands/sim.step.svg</file>
         <file>icons/commands/sim.stop.svg</file>
+        <file>icons/commands/test.runAll.svg</file>
         <file>icons/commands/tool.bind.svg</file>
         <file>icons/commands/tool.select.svg</file>
         <file>icons/commands/tool.wire.svg</file>
@@ -73,6 +76,7 @@
         <file>icons/commands/tool.image.svg</file>
         <file>icons/commands/view.fit.svg</file>
         <file>icons/commands/view.fitPage.svg</file>
+        <file>icons/commands/view.commandPalette.svg</file>
         <file>icons/commands/view.find.svg</file>
         <file>icons/commands/view.split.svg</file>
         <file>icons/commands/view.splitDown.svg</file>
@@ -88,6 +92,8 @@
         <file>icons/commands/view.panel.properties.svg</file>
         <file>icons/commands/view.panel.phasor.svg</file>
         <file>icons/commands/view.panel.scope.svg</file>
+        <file>icons/commands/view.panel.scripts.svg</file>
+        <file>icons/commands/view.panel.tests.svg</file>
         <file>icons/commands/view.toggleFlow.svg</file>
         <file>icons/commands/view.theme.dark.svg</file>
         <file>icons/commands/view.theme.light.svg</file>

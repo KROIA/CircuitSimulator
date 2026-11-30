@@ -4,6 +4,7 @@
 #include "ui/AppSettingsStore.h"
 #include "commands/CommandRegistry.h"
 #include "file/AppFolders.h"
+#include "file/UpdateCheck.h"
 #include "AppSettings.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -234,11 +235,17 @@ namespace CircuitSimulator
 			settings.add(shortcuts);
 			settings.add(parts);
 			settings.add(libraries);
+			settings.add(scripts);
+			settings.add(updates);
 			settings.add(window);
+			settings.add(scriptHost);
+			settings.add(updateState);
 			recent.add(files);
 			{
 				Detacher hide;
 				hide.take(window);
+				hide.take(scriptHost);
+				hide.take(updateState);
 				hide.take(files);
 			}
 			general.add(undoLimit);
@@ -251,6 +258,10 @@ namespace CircuitSimulator
 			window.add(geometry);
 			window.add(state);
 			window.add(browserCollapsed);
+			scriptHost.add(scriptUserSettings);
+			updates.add(updateCheck);
+			updates.add(updateRepository);
+			updateState.add(updateLastCheck);
 			files.add(recentList);
 
 			name(general, QStringLiteral("general"));
@@ -260,6 +271,10 @@ namespace CircuitSimulator
 			name(shortcuts, QStringLiteral("shortcuts"));
 			name(parts, QStringLiteral("partShortcuts"));
 			name(libraries, QStringLiteral("libraries"));
+			name(scripts, QStringLiteral("scripts"));
+			name(updates, QStringLiteral("updates"));
+			name(updateCheck, QStringLiteral("checkForUpdates"));
+			name(updateRepository, QStringLiteral("repository"));
 			name(libraryFolders, QStringLiteral("libraryFolders"));
 			name(undoLimit, QStringLiteral("undoLimit"));
 			name(autosave, QStringLiteral("autosaveMinutes"));
@@ -315,7 +330,12 @@ namespace CircuitSimulator
 		Group shortcuts{ AppSettingsStore::tr("Shortcuts") };
 		Group parts{ AppSettingsStore::tr("Part shortcuts") };
 		Group libraries{ AppSettingsStore::tr("Libraries") };
+		// T-206: the settings dialog's page of the script settings (ScriptHost's ScriptsWidget); no rows of its own.
+		Group scripts{ AppSettingsStore::scriptsGroupName() };
+		Group updates{ AppSettingsStore::tr("Updates") };	// T-223
 		Group window{ QStringLiteral("window") };
+		Group scriptHost{ QStringLiteral("scriptHost") };	// T-206: the ScriptHost user settings (not shown in the dialog)
+		Group updateState{ QStringLiteral("updateState") };	// T-223: the time of the last update check (not shown in the dialog)
 		Group files{ QStringLiteral("Files") };	// the key of recentFiles.json since T-053
 
 		AS::Setting undoLimit{ AppSettingsStore::tr("Undo steps (0 = unlimited)"), AppSettingsStore::kDefaultUndoLimit };
@@ -329,7 +349,12 @@ namespace CircuitSimulator
 		AS::Setting geometry{ QStringLiteral("geometry"), QString() };
 		AS::Setting state{ QStringLiteral("state"), QString() };
 		AS::Setting browserCollapsed{ QStringLiteral("componentBrowserCollapsed"), QString() };	// section keys, one per line (T-127)
+		AS::Setting scriptUserSettings{ QStringLiteral("userSettings"), QString() };	// ScriptEngine::userSettings as compact JSON (T-206)
 		AS::ListSetting recentList{ QStringLiteral("Recent files") };	// the key since T-053
+		// T-223: the update check through GitHub Releases.
+		AS::Setting updateCheck{ AppSettingsStore::tr("Check for updates once a day"), true };
+		AS::Setting updateRepository{ AppSettingsStore::tr("GitHub repository of the releases (owner/name)"), UpdateCheck::defaultRepository() };
+		AS::Setting updateLastCheck{ QStringLiteral("lastCheck"), QString() };	// ISO 8601, UTC; empty = never
 
 		std::vector<Named> named;
 		std::vector<Choice> choices;
@@ -374,7 +399,9 @@ namespace CircuitSimulator
 										   static_cast<AS::SettingsGroup*>(&store->m->language), static_cast<AS::SettingsGroup*>(&store->m->navigation),
 										   static_cast<AS::SettingsGroup*>(&store->m->shortcuts),
 										   static_cast<AS::SettingsGroup*>(&store->m->parts), static_cast<AS::SettingsGroup*>(&store->m->libraries),
-										   static_cast<AS::SettingsGroup*>(&store->m->window),
+										   static_cast<AS::SettingsGroup*>(&store->m->scripts), static_cast<AS::SettingsGroup*>(&store->m->window),
+										   static_cast<AS::SettingsGroup*>(&store->m->scriptHost), static_cast<AS::SettingsGroup*>(&store->m->updates),
+										   static_cast<AS::SettingsGroup*>(&store->m->updateState),
 										   static_cast<AS::SettingsGroup*>(&store->m->files) })
 			group->resetToDefault();
 		store->m_busy = false;
@@ -414,6 +441,12 @@ namespace CircuitSimulator
 				return tr("The data folder must be a full path, such as %1.").arg(QDir::toNativeSeparators(AppFolders::defaultUserDataDirectory()));
 			return QString();
 		});
+		m->updates.setValidator([this](const AS::SettingsGroup&) -> QString {
+			const QString repository = m->updateRepository.getValue().toString().trimmed();
+			if (!repository.isEmpty() && UpdateCheck::normalizeRepository(repository).isEmpty())
+				return tr("The repository must be given as owner/name, such as %1.").arg(UpdateCheck::defaultRepository());
+			return QString();
+		});
 		m->shortcuts.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
 		m->navigation.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
 		addNavigation();
@@ -422,6 +455,8 @@ namespace CircuitSimulator
 		watch(&m->autosave, [this]() { emit autosaveMinutesChanged(autosaveMinutes()); });
 		watch(&m->theme, [this]() { emit themeChanged(theme()); });
 		watch(&m->libraryFolders, [this]() { emit libraryFoldersChanged(libraryFolders()); });
+		watch(&m->updateCheck, [this]() { emit updateCheckChanged(updateCheckEnabled()); });
+		watch(&m->updateRepository, [this]() { emit updateRepositoryChanged(updateRepository()); });
 		watch(&m->dataFolder, [this]() {
 			AppFolders::setUserDataChoice(dataFolder());
 			emit dataFolderChanged(dataFolder());
@@ -544,6 +579,8 @@ namespace CircuitSimulator
 		emit libraryFoldersChanged(libraryFolders());
 		AppFolders::setUserDataChoice(dataFolder());
 		emit dataFolderChanged(dataFolder());
+		emit updateCheckChanged(updateCheckEnabled());
+		emit updateRepositoryChanged(updateRepository());
 	}
 
 	bool AppSettingsStore::save()
@@ -914,6 +951,76 @@ namespace CircuitSimulator
 	void AppSettingsStore::setComponentBrowserCollapsed(const QStringList& sections)
 	{
 		m->browserCollapsed.setValue(sections.join(QLatin1Char(';')));
+		save();
+	}
+
+	bool AppSettingsStore::updateCheckEnabled() const
+	{
+		return m->updateCheck.getValue().toBool();
+	}
+
+	void AppSettingsStore::setUpdateCheckEnabled(bool enabled)
+	{
+		if (enabled == updateCheckEnabled())
+			return;
+		m->updateCheck.setValue(enabled);	// emits updateCheckChanged
+		save();
+	}
+
+	QString AppSettingsStore::updateRepository() const
+	{
+		const QString repository = UpdateCheck::normalizeRepository(m->updateRepository.getValue().toString());
+		return repository.isEmpty() ? UpdateCheck::defaultRepository() : repository;
+	}
+
+	void AppSettingsStore::setUpdateRepository(const QString& repository)
+	{
+		if (repository.trimmed() == m->updateRepository.getValue().toString().trimmed())
+			return;
+		m->updateRepository.setValue(repository.trimmed());	// emits updateRepositoryChanged
+		save();
+	}
+
+	QDateTime AppSettingsStore::updateLastCheck() const
+	{
+		return QDateTime::fromString(m->updateLastCheck.getValue().toString(), Qt::ISODate);
+	}
+
+	void AppSettingsStore::setUpdateLastCheck(const QDateTime& when)
+	{
+		const QString text = when.isValid() ? when.toUTC().toString(Qt::ISODate) : QString();
+		if (text == m->updateLastCheck.getValue().toString())
+			return;
+		m->updateLastCheck.setValue(text);
+		save();
+	}
+
+	bool AppSettingsStore::isUpdateCheckSetting(const QObject* setting) const
+	{
+		return setting == &m->updateCheck;
+	}
+
+	bool AppSettingsStore::isUpdateRepositorySetting(const QObject* setting) const
+	{
+		return setting == &m->updateRepository;
+	}
+
+	QString AppSettingsStore::scriptsGroupName()
+	{
+		return tr("Scripts");
+	}
+
+	QJsonObject AppSettingsStore::scriptSettings() const
+	{
+		return QJsonDocument::fromJson(m->scriptUserSettings.getValue().toString().toUtf8()).object();
+	}
+
+	void AppSettingsStore::setScriptSettings(const QJsonObject& settings)
+	{
+		const QString text = settings.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+		if (text == m->scriptUserSettings.getValue().toString())
+			return;
+		m->scriptUserSettings.setValue(text);
 		save();
 	}
 

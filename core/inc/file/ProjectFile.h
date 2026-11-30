@@ -7,6 +7,8 @@
 #include "model/Project.h"
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
+#include <vector>
 
 namespace CircuitSimulator
 {
@@ -65,6 +67,12 @@ namespace CircuitSimulator
 	// The id of a library file that has none: UUID v5 of its complete base name (case-folded) under a fixed namespace,
 	// e.g. "electrical-basics" for ":/library/electrical-basics.csim".
 	CIRCUIT_SIMULATOR_API QUuid libraryIdOf(const QString& path);
+	// The standard libraries built into the program, in Component Browser order (T-198): electrical, then logic.
+	CIRCUIT_SIMULATOR_API QStringList standardLibraryPaths();
+	// loadLibrary of each standard library, in that order; one that does not load is left out. The window's first
+	// session libraries, and the libraries of the CLI script and test runs (I-060), so that edit.place finds every
+	// standard part by id or English name there too.
+	CIRCUIT_SIMULATOR_API std::vector<Project> loadStandardLibraries();
 	// Atomic (QSaveFile); with `backup` the previous file is kept as `path`.bak (one generation). Autosave writes
 	// without a backup.
 	CIRCUIT_SIMULATOR_API bool saveProject(const QString& path, const Project& project, Diagnostic& error, bool backup = true);

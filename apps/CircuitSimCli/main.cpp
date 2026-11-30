@@ -2,13 +2,20 @@
 // @brief CircuitSimCli: command-line front end of the library (runs without a window). Parses the arguments and
 // hands them to runCli, which works through registry commands only (`--export-report <kind> <file>` writes the BOM or
 // wire list instead of simulating, T-105). `--bench` measures compile, solve and step
-// times instead (T-021; `--generate-nested` a block hierarchy against the flat ladder, T-089), `--bench-render` frame
-// times of the sheet renderer (T-030; `--instance` the view of a block instance, T-089), `--bench-edit` the cost of
+// times instead (T-021; `--generate-nested` a block hierarchy against the flat ladder, T-089; `--generate-logic` gate
+// chains with a clock, T-197), `--bench-render` frame
+// times of the sheet renderer (T-030; `--instance` the view of a block instance, T-089; `--generate-logic` the gate
+// chains animating, T-201), `--bench-edit` the cost of
 // busNets() and block.fromSelection (T-089); `--profile` writes an easy_profiler capture of any run (profile build only).
 // `--doc` generates the ladder as an M4 document (T-122: A3 sheets with frame, title block, labels, cross-references
 // and graphics) for --bench, --bench-render and `--bench-doc`, which times crossReferences, query.bom and PDF export.
 // The generated circuits are in BenchGenerators.h. `--trace <file.csv>` writes the recorded traces of the `--signals` (T-172),
 // `--export-timing <file.svg|png>` their timing diagram (T-173; `--scope <lanes>` adds one to the --bench-render frames);
+// `--script <file.js>` runs a JavaScript macro against a private copy of the project (T-202: ScenarioRunner; file-writing
+// commands only with `--allow-files`, wall time `--timeout <s>`, default 60 s). `--test <file.test.js | name | all>` runs
+// scenario tests, each against a private copy (T-203: a test file, a test embedded in the project, or all of them).
+// `--grade <test.js> --submissions <folder | pattern> --report <file>` grades student solutions into an XLSX or CSV
+// report (T-205: commands/Grading.h; `--isolate` a child process per submission, `--grade-child` is that child).
 // `--help` prints the usage.
 #include "BenchGenerators.h"
 #include "CircuitSimulator.h"
@@ -55,11 +62,17 @@ namespace
 		"                     [--export-timing <file.svg | file.png>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --project <file> --export-report (bom | wireList | all) <file.csv | file.xlsx>\n"
 		"       CircuitSimCli --project <file> [--export-pdf <file.pdf>] [--export-svg <file.svg>] [--export-png <file.png>] [--reports | --no-reports]\n"
-		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout>) [--steps <n>] [--profile <out.prof>]\n"
-		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc]) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
+		"       CircuitSimCli [--project <file>] --script <file.js> [--allow-files] [--timeout <s>]\n"
+		"       CircuitSimCli [--project <file>] --test (<file.test.js> | <embedded test name> | all) [--timeout <s>]\n"
+		"       CircuitSimCli --grade <test.js> --submissions (<folder> | <pattern>) --report <file.xlsx | file.csv> [--report-checks <file.csv>]\n"
+		"                     [--timeout <s>] [--isolate]\n"
+		"       CircuitSimCli --bench (--project <file> | --generate <rungs> | --generate-nested <depth>x<fanout> | --generate-logic <chains>) [--steps <n>] [--profile <out.prof>]\n"
+		"       CircuitSimCli --bench-render (--project <file> | --generate <rungs> [--instance | --doc] | --generate-logic <chains>) [--frames <n>] [--image <png>] [--no-layer-cache] [--plain-paint] [--scope <lanes>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-edit --generate <rungs> [--repeat <n>] [--profile <out.prof>]\n"
 		"       CircuitSimCli --bench-doc (--project <file> | --generate <rungs>) [--repeat <n>] [--profile <out.prof>]\n"
 		"       (--bench --generate <rungs> --doc: the ladder as a documented project)\n"
+		"       (--bench --generate-logic <chains>: that many chains of 10 logic gates fed by one clock, idle and toggling;\n"
+		"        --bench-render --generate-logic <chains>: the sheet of them with the clock toggling every 2 ms, T-201)\n"
 		"       CircuitSimCli --version | --help\n"
 		"  --trace <file.csv>: the recorded values of the --signals over the whole run, a row at every change (time column,\n"
 		"  one column per signal, decimal point); potentials (Q1.13) and pin currents (Q1.13.i) are recorded on request.\n"
@@ -67,7 +80,21 @@ namespace
 		"  (booleans and choices as bars, numbers as lines), written after the run.\n"
 		"  --scope <lanes> (--bench-render): the animated frames also draw a timing diagram of that many lanes, as the Scope\n"
 		"  panel does (follow-live, 10 s window), and their frame times include it.\n"
-		"  --plain-paint (--bench-render): grid dots filled one by one and texts laid out on every draw, as before I-039.\n";
+		"  --plain-paint (--bench-render): grid dots filled one by one and texts laid out on every draw, as before I-039.\n"
+		"  --script <file.js>: runs the script against a private copy of the project (the project file is never changed;\n"
+		"  without --project a new empty project); edit.place also takes parts of the standard library by name or id;\n"
+		"  every command is a method named by its id with one object argument, e.g.\n"
+		"  sim.input({target: \"S1.switchManual\", value: true}). Prints the script's log and `result pass | fail`.\n"
+		"  --allow-files: the script may write files (file.save*, file.export*, report.export, trace.export*,\n"
+		"  sim.saveRecording, library.export). --timeout <s>: wall time limit of the script, default 60, 0 = none.\n"
+		"  --test: runs a scenario test against a private copy of the project, with test.expect, test.check, press, wait,\n"
+		"  waitUntil, ... (files group off): a .test.js file, a test embedded in the project by name, or all embedded tests.\n"
+		"  Prints one line per result (expect ...: pass | FAIL got ...), `points <got>/<max>` and `result pass | fail`.\n"
+		"  --grade: runs the test script against every submission (the .csim files of a folder, or a pattern such as\n"
+		"  hand-in/*.csim), each on its own, and writes the report: .xlsx with the sheets Summary and Checks, .csv the\n"
+		"  summary (--report-checks <file.csv>: the checks table). A file that does not open, a script error or the\n"
+		"  --timeout scores 0 with the reason. Prints `grade <file> <points>/<max> <pass | fail | error>` per submission\n"
+		"  and `graded <n> submissions <report>`. --isolate: each submission in a child process (a crash scores 0).\n";
 
 	// Median, min and max of `values` (sorted in place) as "median (min - max)" with two decimals.
 	QString spread(std::vector<double>& values)
@@ -152,6 +179,67 @@ namespace
 			<< "  first step     " << firstStepMs << " ms (cold solve)\n"
 			<< "  idle step      " << idleUs << " us avg over " << steps << " steps, " << idleSolves << " solves\n"
 			<< "  toggle step    " << toggleMs << " ms avg over " << steps << " steps, " << toggleSolves << " solves\n";
+		out.flush();
+		return 0;
+	}
+
+	// Logic engine cost (T-197): `chains` gate chains (Bench::generateLogic). Idle: the clock's period is far beyond the
+	// run, so only the clock is evaluated and no net changes; toggling: a 2 ms period at the 1 ms step, so every step
+	// flips the clock and the edge runs through every chain (kGatesPerChain delta cycles). Check: the end of chain 1
+	// (U10.OUT) follows the clock, so it differs between two consecutive toggling steps.
+	int benchLogic(int chains, int steps, QTextStream& out)
+	{
+		Project idle;
+		Project toggling;
+		generateLogic(chains, 1e6, idle);
+		generateLogic(chains, 0.002, toggling);
+
+		Clock::time_point start = Clock::now();
+		const CompileResult compiled = compile(idle, idle.root);
+		const double compileMs = msSince(start);
+		const CompileResult compiledToggling = compile(toggling, toggling.root);
+		if (!compiled.model || !compiledToggling.model)
+		{
+			for (const Diagnostic& diagnostic : compiled.diagnostics)
+				out << diagnosticLine(diagnostic) << '\n';
+			return 1;
+		}
+		start = Clock::now();
+		Simulation simulation(compiled.model);
+		const double constructMs = msSince(start);
+		start = Clock::now();
+		simulation.step();	// every logic part evaluated once: the first settle
+		const double firstStepMs = msSince(start);
+		simulation.step();
+		start = Clock::now();
+		for (int k = 0; k < steps; ++k)
+			simulation.step();
+		const double idleUs = 1000 * msSince(start) / steps;
+
+		Simulation flipping(compiledToggling.model);
+		flipping.step();
+		flipping.step();
+		start = Clock::now();
+		for (int k = 0; k < steps; ++k)
+			flipping.step();
+		const double toggleUs = 1000 * msSince(start) / steps;
+		const QString end = QStringLiteral("U%1.OUT").arg(kGatesPerChain);
+		flipping.advance(0);	// publishes the frame
+		const std::optional<SignalValue> before = flipping.frame()->value(toggling, toggling.root, end);
+		flipping.advance(0.001);
+		const std::optional<SignalValue> after = flipping.frame()->value(toggling, toggling.root, end);
+
+		const RuntimeModel& model = *compiled.model;
+		out << "circuit logic " << chains << " chains x " << kGatesPerChain << " gates\n"
+			<< "  components " << model.components.size() << ", logic nets " << model.logicNets.size() << ", compile findings "
+			<< compiled.diagnostics.size() << ", runtime conditions " << flipping.frame()->active.size() << '\n'
+			<< "  check          " << end << " " << (before ? valueText(*before) : QStringLiteral("nothing")) << " then "
+			<< (after ? valueText(*after) : QStringLiteral("nothing")) << (before && after && *before != *after ? " (follows the clock)" : " (STUCK)") << '\n'
+			<< "  compile        " << compileMs << " ms\n"
+			<< "  construct      " << constructMs << " ms\n"
+			<< "  first step     " << firstStepMs << " ms (first settle)\n"
+			<< "  idle step      " << idleUs << " us avg over " << steps << " steps\n"
+			<< "  toggling step  " << toggleUs << " us avg over " << steps << " steps\n";
 		out.flush();
 		return 0;
 	}
@@ -607,7 +695,8 @@ int main(int argc, char* argv[])
 	const bool renderRun = arguments.hasArgument("bench-render");
 	const bool docRun = arguments.hasArgument("bench-doc");	// exports a PDF
 	const bool pageExportRun = arguments.hasArgument("export-pdf") || arguments.hasArgument("export-svg") || arguments.hasArgument("export-png")
-							   || arguments.hasArgument("export-timing");
+							   || arguments.hasArgument("export-timing")
+							   || (arguments.hasArgument("script") && arguments.hasArgument("allow-files"));	// a script may export pages
 	const std::unique_ptr<QCoreApplication> app = renderRun || docRun || pageExportRun ? std::make_unique<QGuiApplication>(argc, argv)
 																			 : std::make_unique<QCoreApplication>(argc, argv);
 	CircuitSimulator::initResources();
@@ -650,12 +739,29 @@ int main(int argc, char* argv[])
 	options.exportSvg = value(arguments, "export-svg");
 	options.exportPng = value(arguments, "export-png");
 	options.reports = !arguments.hasArgument("no-reports");	// T-112: the BOM and wire list pages by default (--reports states it)
+	options.script = value(arguments, "script");	// T-202
+	options.allowFiles = arguments.hasArgument("allow-files");
+	options.test = value(arguments, "test");	// T-203
+	if (arguments.hasArgument("timeout"))
+		options.timeoutMs = int(std::max(0.0, value(arguments, "timeout").toDouble()) * 1000.0);
+	options.grade = value(arguments, "grade");	// T-205
+	options.submissions = value(arguments, "submissions");
+	options.report = value(arguments, "report");
+	options.reportChecks = value(arguments, "report-checks");
+	options.isolate = arguments.hasArgument("isolate");
+	options.gradeChild = value(arguments, "grade-child");	// internal: the child of --isolate
+	if (!options.grade.isEmpty() && options.gradeChild.isEmpty() && (options.submissions.isEmpty() || options.report.isEmpty()))
+	{
+		std::cerr << kUsage;
+		return 1;
+	}
 	const int rungs = value(arguments, "generate").toInt();
 	const auto [depth, fanout] = depthAndFanout(value(arguments, "generate-nested"));
 	const bool benchRun = arguments.hasArgument("bench");
 	const bool editRun = arguments.hasArgument("bench-edit");
-	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0)) || ((renderRun || editRun || docRun) && rungs > 0);
-	if (options.project.isEmpty() && !generatedRun)
+	const int logicChains = value(arguments, "generate-logic").toInt();	// T-197
+	const bool generatedRun = (benchRun && (rungs > 0 || depth > 0 || logicChains > 0)) || ((renderRun || editRun || docRun) && rungs > 0) || (renderRun && logicChains > 0);
+	if (options.project.isEmpty() && !generatedRun && options.script.isEmpty() && options.test.isEmpty() && options.grade.isEmpty())
 	{
 		std::cerr << kUsage;
 		return 1;
@@ -675,7 +781,12 @@ int main(int argc, char* argv[])
 		const int stepCount = steps.isEmpty() ? 1000 : std::max(1, steps.toInt());
 		bool loaded = false;
 		QString name = options.project;
-		if (benchRun && depth > 0)
+		if (benchRun && logicChains > 0)
+		{
+			loaded = true;
+			exitCode = benchLogic(logicChains, stepCount, out);
+		}
+		else if (benchRun && depth > 0)
 		{
 			// The hierarchy, then the flat ladder of as many rungs (T-089).
 			loaded = CircuitSimulator::Bench::generateNested(depth, fanout, project, error, &generated);
@@ -690,7 +801,13 @@ int main(int argc, char* argv[])
 		}
 		else
 		{
-			if (rungs > 0 && (docRun || arguments.hasArgument("doc")))
+			if (renderRun && logicChains > 0)	// T-201: the logic visuals animating
+			{
+				CircuitSimulator::Bench::generateLogic(logicChains, 0.002, project, &generated);
+				loaded = true;
+				name = QStringLiteral("logic %1 gates").arg(generated.rungs);
+			}
+			else if (rungs > 0 && (docRun || arguments.hasArgument("doc")))
 			{
 				loaded = CircuitSimulator::Bench::generateDocLadder(rungs, project, error, &generated);
 				name = QStringLiteral("documented ladder %1").arg(rungs);

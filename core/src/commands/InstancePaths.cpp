@@ -27,7 +27,7 @@ namespace CircuitSimulator
 				path.push_back(instance->id());
 				if (instance->definition == definition)
 					found.push_back(path);
-				const Definition* inner = project.definition(instance->definition);
+				const Definition* inner = project.definitionOf(*instance);
 				if (inner && inner->kind() == Definition::Kind::Block && std::find(open.begin(), open.end(), inner->id()) == open.end())
 					collectPaths(project, *inner, definition, path, open, found);
 				path.pop_back();

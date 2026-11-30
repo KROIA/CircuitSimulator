@@ -1,8 +1,8 @@
 // @file TST_fullErc.h
 // @brief Tests of the full ERC (T-108): one test per new code (terminal collision, too many contacts, coil without
 // contacts, unused device, unconnected label, single net label, unpaired page reference, named nets joined, outside
-// the frame), the settings.erc severity overrides (off drops, an ERC error never blocks) and erc.run {scope}: the
-// project scope lists a finding of a block placed twice and nested once. Every device gets an explicit tag, so no test
+// the frame, a Device action source without a linked device), the settings.erc severity overrides (off drops, an ERC
+// error never blocks) and erc.run {scope}: the project scope lists a finding of a block placed twice and nested once. Every device gets an explicit tag, so no test
 // depends on the library's tag letters.
 #pragma once
 
@@ -84,6 +84,7 @@ public:
 		ADD_TEST(TST_fullErc::terminalCollision);
 		ADD_TEST(TST_fullErc::tooManyContacts);
 		ADD_TEST(TST_fullErc::coilWithoutContacts);
+		ADD_TEST(TST_fullErc::deviceSourceNotLinked);
 		ADD_TEST(TST_fullErc::unusedDevice);
 		ADD_TEST(TST_fullErc::unconnectedLabel);
 		ADD_TEST(TST_fullErc::singleNetLabel);
@@ -193,6 +194,50 @@ private:
 
 		const Project withContact = relay(library);
 		TEST_COMPARE(withCode(compile(withContact, withContact.root).diagnostics, "erc.coilWithoutContacts").size(), std::size_t(0));
+	}
+
+	// T-215: an editable action with a Device source on a part linked to no device: a warning at the instance. The
+	// same source on a linked contact is fine; an unlinked contact's required "switch" keeps its own error only.
+	TEST_FUNCTION(deviceSourceNotLinked)
+	{
+		TEST_START;
+		using namespace FullErcTestHelpers;
+
+		const Project library = loadOrEmpty(kLibraryPath);
+		ActionSource device;
+		device.kind = ActionSource::Kind::Device;
+
+		// Linked: K1's contact following K1 by its operate action too gives no finding.
+		Project linked = relay(library);
+		const Id contact = instanceOf(rootOf(linked), "no", "K1");
+		TEST_ASSERT(contact != 0);
+		if (contact == 0)
+			return;
+		rootOf(linked).instance(contact)->actions[Keys::kSwitchManual] = ActionBinding{ device };
+		const CompileResult clean = compile(linked, linked.root);
+		TEST_ASSERT_M(clean.model && clean.diagnostics.empty(), CompileTestHelpers::codes(clean));
+
+		// Unlinked: an untagged contact. Without the Device source only the required action's error.
+		Project unlinked = buildCircuit(library, { { "supply", 2, 10, "G1" }, { "no", 8, 10, "" } }, { { 2, 8, 8, 8 }, { 2, 12, 8, 12 } });
+		CompileResult result = compile(unlinked, unlinked.root);
+		TEST_ASSERT_M(withCode(result.diagnostics, "erc.requiredActionWithoutSource").size() == 1 && result.diagnostics.size() == 1,
+					  CompileTestHelpers::codes(result));
+		const Instance& loose = rootOf(unlinked).sheets().front().instances()[1];
+		const Id looseId = loose.id();
+		TEST_ASSERT(loose.device() == 0);
+		rootOf(unlinked).instance(looseId)->actions[Keys::kSwitchManual] = ActionBinding{ device };
+		result = compile(unlinked, unlinked.root);
+		const std::vector<Diagnostic> found = withCode(result.diagnostics, "erc.deviceSourceNotLinked");
+		TEST_ASSERT_M(result.model && found.size() == 1 && result.diagnostics.size() == 2, CompileTestHelpers::codes(result));
+		if (found.size() != 1)
+			return;
+		TEST_ASSERT(found.front().source == Diagnostic::Source::Erc && found.front().severity == Diagnostic::Severity::Warning);
+		TEST_COMPARE(found.front().arguments, QStringList{ Keys::kSwitchManual });
+		TEST_ASSERT(found.front().locations.size() == 1 && found.front().locations[0].element == looseId);
+
+		// The severity setting applies: off drops it.
+		unlinked.settings.erc[QStringLiteral("erc.deviceSourceNotLinked")] = ErcSeverity::Off;
+		TEST_COMPARE(withCode(compile(unlinked, unlinked.root).diagnostics, "erc.deviceSourceNotLinked").size(), std::size_t(0));
 	}
 
 	// A device no instance is bound to: info at the device.
@@ -320,7 +365,7 @@ private:
 		TEST_ASSERT(found.front().locations.size() == 2 && found.front().locations[1].element == gnd);
 	}
 
-	// On an A3-landscape sheet (frame (8, 4) to (164, 114.8) at 2.5 mm) the part at (200, 40) and a wire reaching
+	// On an A3-landscape sheet (frame (4, 4) to (164, 114.8) at 2.5 mm) the part at (200, 40) and a wire reaching
 	// x = 170 lie outside; a `none` sheet has no frame.
 	TEST_FUNCTION(outsideFrame)
 	{
