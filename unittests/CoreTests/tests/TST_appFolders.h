@@ -6,6 +6,8 @@
 // missing `<data>/Examples` is filled from the shared templates, else from the built-in examples; portable mode is not
 // touched. I-053: the folder is synced on every start through its manifest (new and updated examples copied, the
 // user's edits kept, deleted examples not restored; a v0.4.0 folder without a manifest is adopted and updated).
+// T-222: an upgrade keeps a changed example and updates the unchanged ones; the installer script upgrades in place
+// (fixed AppId, AppMutex, stale folders removed, no example copy of its own).
 // Temporary folders only: never the real ProgramData or Documents.
 #pragma once
 
@@ -158,6 +160,8 @@ public:
 		ADD_TEST(TST_appFolders::examplesSyncKeepsUserChanges);
 		ADD_TEST(TST_appFolders::examplesAdoptedWithoutManifest);
 		ADD_TEST(TST_appFolders::examplesPortableUnchanged);
+		ADD_TEST(TST_appFolders::examplesUpgradeKeepsChangedExample);
+		ADD_TEST(TST_appFolders::installerUpgradesInPlace);
 	}
 
 private:
@@ -588,6 +592,95 @@ private:
 		TEST_ASSERT(AppFolders::isPortable());
 		TEST_COMPARE(AppFolders::provideExamples(), 0);
 		TEST_ASSERT(!QFileInfo::exists(AppFolders::examplesDirectory()));
+	}
+
+	// T-222, an upgrade over an older release (built-in examples; the installer no longer copies them): the example the
+	// user changed is kept, an unchanged old copy is updated (recorded in the manifest, or not recorded but a version a
+	// release shipped), a new example is added; the user's own project stays. The next start changes nothing.
+	TEST_FUNCTION(examplesUpgradeKeepsChangedExample)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		if (AppFolders::isPortable())
+			return;
+		const QStringList builtIn = csimFiles(QStringLiteral(":/examples"));
+		TEST_ASSERT(builtIn.contains(QStringLiteral("logic-gates.csim")));
+		const QString fixtures = QStringLiteral(CS_FIXTURES_DIR "/examples-v0.4.0");
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString data = QDir(temp.path()).filePath(QStringLiteral("data"));
+		const QString examples = QDir(data).filePath(QStringLiteral("Examples"));
+		const auto copy = [&](const QString& name) { return QDir(examples).filePath(name); };
+		const auto builtInFile = [](const QString& name) { return readFile(QStringLiteral(":/examples/") + name); };
+		TEST_ASSERT(QDir().mkpath(examples));
+
+		// The folder as an older release left it: every example at its current version and recorded, except these.
+		QJsonObject files;
+		for (const QString& name : builtIn)
+		{
+			TEST_ASSERT(writeFile(copy(name), builtInFile(name)));
+			files.insert(name, sha256(builtInFile(name)));
+		}
+		const QByteArray oldLatch = readFile(QDir(fixtures).filePath(QStringLiteral("latch.csim")));
+		const QByteArray oldStardelta = readFile(QDir(fixtures).filePath(QStringLiteral("stardelta.csim")));
+		const QByteArray oldNested = readFile(QDir(fixtures).filePath(QStringLiteral("nested.csim")));
+		TEST_ASSERT(!oldLatch.isEmpty() && !oldStardelta.isEmpty() && !oldNested.isEmpty());
+		const QByteArray changedLatch = oldLatch + QByteArrayLiteral("\n");	// the user changed the old copy
+		TEST_ASSERT(writeFile(copy(QStringLiteral("latch.csim")), changedLatch));
+		files.insert(QStringLiteral("latch.csim"), sha256(oldLatch));
+		TEST_ASSERT(writeFile(copy(QStringLiteral("stardelta.csim")), oldStardelta));	// unchanged, recorded
+		files.insert(QStringLiteral("stardelta.csim"), sha256(oldStardelta));
+		TEST_ASSERT(writeFile(copy(QStringLiteral("nested.csim")), oldNested));	// unchanged, not recorded
+		files.remove(QStringLiteral("nested.csim"));
+		TEST_ASSERT(QFile::remove(copy(QStringLiteral("logic-gates.csim"))));	// new in this release
+		files.remove(QStringLiteral("logic-gates.csim"));
+		TEST_ASSERT(writeFile(copy(QStringLiteral("mine.csim")), "the user's project"));
+		QJsonObject root;
+		root.insert(QStringLiteral("version"), 1);
+		root.insert(QStringLiteral("files"), files);
+		TEST_ASSERT(writeFile(copy(AppFolders::examplesManifest()), QJsonDocument(root).toJson()));
+		ExamplesState state(data, QDir(temp.path()).filePath(QStringLiteral("missing")));
+
+		TEST_COMPARE(AppFolders::provideExamples(), 3);	// stardelta and nested updated, logic-gates added
+		TEST_COMPARE(readFile(copy(QStringLiteral("latch.csim"))), changedLatch);
+		TEST_ASSERT(readFile(copy(QStringLiteral("stardelta.csim"))) == builtInFile(QStringLiteral("stardelta.csim")));
+		TEST_ASSERT(readFile(copy(QStringLiteral("nested.csim"))) == builtInFile(QStringLiteral("nested.csim")));
+		TEST_ASSERT(readFile(copy(QStringLiteral("logic-gates.csim"))) == builtInFile(QStringLiteral("logic-gates.csim")));
+		TEST_COMPARE(readFile(copy(QStringLiteral("mine.csim"))), QByteArray("the user's project"));
+		const QJsonObject manifest = manifestFiles(examples);
+		TEST_COMPARE(manifest.value(QStringLiteral("latch.csim")).toString(), sha256(oldLatch));	// still the copied version
+		TEST_COMPARE(manifest.value(QStringLiteral("nested.csim")).toString(), sha256(builtInFile(QStringLiteral("nested.csim"))));
+		TEST_COMPARE(AppFolders::provideExamples(), 0);	// the next start
+		TEST_COMPARE(readFile(copy(QStringLiteral("latch.csim"))), changedLatch);
+	}
+
+	// T-222: the installer script upgrades in place. A text check of tools/installer/CircuitSimulator.iss: the AppId of
+	// every release so far (a new one would install a second copy), the reused folder, the AppMutex with the name the
+	// app holds, the stale styles folder removed, and no example copy into the data folder (the app's hash-checked sync
+	// does it; the installer's copy overwrote the user's changes).
+	TEST_FUNCTION(installerUpgradesInPlace)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace AppFoldersTestHelpers;
+
+		const QString path = QStringLiteral(CS_CORE_DIR "/../tools/installer/CircuitSimulator.iss");
+		const QString script = QString::fromUtf8(readFile(path)).remove(QLatin1Char('\r'));
+		TEST_ASSERT_M(!script.isEmpty(), path.toStdString());
+		const QStringList lines = script.split(QLatin1Char('\n'));
+		const auto hasLine = [&](const QString& line) { return lines.contains(line); };
+		TEST_ASSERT(hasLine(QStringLiteral("AppId={{A6F29F5E-FE14-4EB3-8505-8D894BB58D7C}")));
+		TEST_ASSERT(hasLine(QStringLiteral("DefaultDirName={autopf}\\CircuitSimulator")));
+		TEST_ASSERT(hasLine(QStringLiteral("UsePreviousAppDir=yes")));
+		const QString mutex = AppFolders::appMutexName();
+		TEST_ASSERT(hasLine(QStringLiteral("AppMutex=") + mutex + QStringLiteral(",Global\\") + mutex));
+		TEST_ASSERT(hasLine(QStringLiteral("CloseApplications=yes")));
+		const qsizetype installDelete = lines.indexOf(QStringLiteral("[InstallDelete]"));
+		TEST_ASSERT(installDelete >= 0);
+		TEST_ASSERT(lines.indexOf(QStringLiteral("Type: filesandordirs; Name: \"{app}\\styles\""), installDelete) > installDelete);
+		TEST_ASSERT(!script.contains(QStringLiteral("{code:GetDataFolder}\\Examples")));
 	}
 };
 

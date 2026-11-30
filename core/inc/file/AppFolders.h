@@ -93,6 +93,11 @@ namespace CircuitSimulator
 		static QString registryValueName() { return QStringLiteral("DataFolder"); }
 		// Tests: reads another key instead (a test-only key); empty restores the default.
 		static void setRegistryKey(const QString& key);
+
+		// The named mutex the window app holds while it runs (T-222): the installer's AppMutex
+		// (tools/installer/CircuitSimulator.iss) checks it, and its `Global\` twin, so Setup asks to close the app
+		// before an upgrade. Only CircuitSim holds it, not the CLI. Never change it: older installers check this name.
+		static QString appMutexName() { return QStringLiteral("CircuitSimulatorAppMutex"); }
 		// The registry value `DataFolder` of registryKey(); empty when it is missing or not on Windows. Reading never
 		// creates the key.
 		static QString registryDataFolder();

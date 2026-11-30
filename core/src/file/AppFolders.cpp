@@ -55,7 +55,7 @@ namespace CircuitSimulator
 		}
 
 		// SHA-256 of every example version a release copied into the Examples folders (the resource bytes, LF line
-		// ends; the installer copies the same files). provideExamples() first shipped in v0.4.0, so a folder without a
+		// ends; the installers up to v0.5.1 copied the same files, since T-222 only the app copies them). provideExamples() first shipped in v0.4.0, so a folder without a
 		// manifest holds these versions unless the user changed them. Add a release's hashes when its examples change.
 		QStringList knownExampleHashes(const QString& name)
 		{
@@ -77,7 +77,8 @@ namespace CircuitSimulator
 				{ QStringLiteral("measurement.csim"),
 				  { QStringLiteral("e3743cd920f57395b3bffa777b0954ba22e6668f6a881dfaede62d4d06f5971f") } },	// v0.5.0
 				{ QStringLiteral("timing.csim"),
-				  { QStringLiteral("ca7cd1a66feb14653bd67e8374eed4378d2d51f7eef21251da78684ecf09dbc8") } },	// v0.5.0
+				  { QStringLiteral("ca7cd1a66feb14653bd67e8374eed4378d2d51f7eef21251da78684ecf09dbc8"),		// v0.5.0
+					QStringLiteral("bd98953e113229b77c9215b35e6f5d3778d6b2d3a9215b23337b22b574d643c0") } },	// v0.5.1
 			};
 			return known.value(name);
 		}
