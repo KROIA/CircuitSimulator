@@ -100,6 +100,9 @@ namespace CircuitSimulator
 		bool close();
 		// The save prompt: true when the caller may replace the project (clean, saved, or discarded).
 		bool maySave();
+		// The next close of the window does not ask again (T-223: the update asked maySave before its download; the
+		// window then closes for the installer). The lock and the autosave go as on every close.
+		void skipClosePrompt() { m_skipClosePrompt = true; }
 		// Opens `entry`'s autosave in place of its original file (see above).
 		bool restore(const AutosaveEntry& entry);
 		// Writes the autosave now (the timer calls it); false when nothing was written (no project, clean, failed).
@@ -181,6 +184,7 @@ namespace CircuitSimulator
 		ActionHub& m_hub;
 		std::unique_ptr<ProjectLock> m_lock;
 		bool m_readOnly = false;
+		bool m_skipClosePrompt = false;	// T-223
 		QAction* m_recentAction = nullptr;
 		QMenu* m_recentMenu = nullptr;
 		QAction* m_exampleAction = nullptr;

@@ -5,6 +5,8 @@ REM ----------------------------------------------------------------
 REM make_installer.bat [<preset>]      (default preset: x64-Release)
 REM
 REM Builds the Windows installer (T-148, D-057):  build\installer\CircuitSim-Setup-<version>.exe
+REM and its checksum (T-223):                     build\installer\CircuitSim-Setup-<version>.exe.sha256
+REM ("<sha256 hex>  CircuitSim-Setup-<version>.exe"; the release attaches both, the app's update check needs both)
 REM 1. tools\make_portable.bat <preset> builds the apps and the portable folder build\portable\<preset>\CircuitSim-<version>\
 REM 2. the version is LIBRARY_VERSION of CMakeLists.txt
 REM 3. Inno Setup 6 (ISCC.exe) compiles tools\installer\CircuitSimulator.iss from the portable folder.
@@ -66,7 +68,18 @@ if not exist "%outputDir%\CircuitSim-Setup-%version%.exe" (
     echo ERROR: "%outputDir%\CircuitSim-Setup-%version%.exe" was not written.
     goto :fail
 )
-echo Done: %outputDir%\CircuitSim-Setup-%version%.exe
+REM ---- checksum (T-223): the app's update check verifies the downloaded Setup against this file ----
+set "setupFile=%outputDir%\CircuitSim-Setup-%version%.exe"
+set "hash="
+for /f "skip=1 delims=" %%h in ('certutil -hashfile "%setupFile%" SHA256') do if not defined hash set "hash=%%h"
+if not defined hash (
+    echo ERROR: certutil could not hash "%setupFile%".
+    goto :fail
+)
+set "hash=%hash: =%"
+> "%setupFile%.sha256" echo %hash%  CircuitSim-Setup-%version%.exe
+echo Done: %setupFile%
+echo       %setupFile%.sha256
 exit /b 0
 
 :fail

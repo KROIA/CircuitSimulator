@@ -34,6 +34,8 @@ namespace ScriptHost
 
 namespace CircuitSimulator
 {
+	class UpdateNotice;
+
 	// The AppSettings editor in a modal dialog "settingsDialog" (editor "settingsDialog.editor"): the groups of
 	// AppSettingsStore. Save validates (a shortcut clash shows a message box and nothing is saved), applies and writes
 	// the values, then closes the dialog; Cancel closes it. The library's buttons are "save_pushButton",
@@ -44,6 +46,11 @@ namespace CircuitSimulator
 	// it; other keys and pasting do nothing.
 	// Group General (T-147): the data folder field "settings.dataFolder" (empty = the default, shown as its placeholder;
 	// AppFolders::userDataDirectory) with a Browse button "settings.dataFolder.browse".
+	// Group Updates (T-223): the checkbox "settings.updates.enabled" (check once a day), the repository field
+	// "settings.updates.repository", and on the checkbox's row the button "settings.updates.checkNow" with the result
+	// label "settings.updates.status" (checking, up to date, version X available, the check failed). Check now runs
+	// UpdateNotice::checkNow with the repository in the field, whether the checkbox is on or not, and needs
+	// setUpdates(); without it the button is not there.
 	// Key rows (T-153): the rows with a key field (Navigation, Shortcuts, Part shortcuts) and the mouse-button rows form
 	// a grid: the labels share one left-aligned column as wide as the widest of these labels, every key field is
 	// keyFieldWidth() wide (the mouse-button fields mouseFieldWidth()), followed by its clear and reset buttons; spare
@@ -63,6 +70,8 @@ namespace CircuitSimulator
 		explicit SettingsDialog(QWidget* parent = nullptr, ScriptHost::ScriptEngine* scripting = nullptr);
 
 		AppSettings::UI::UI_AppSettingsEditor& editor() const { return *m_editor; }
+		// The update check of the window (T-223): the Updates group gets its Check now button.
+		void setUpdates(UpdateNotice* updates) { m_updates = updates; }
 		// The width of a key field: kKeyFieldSample in `field`'s font, plus the line edit's frame and margins.
 		static int keyFieldWidth(const QWidget& field);
 		// The width of a mouse-button capture field: the longest readable button name plus frame and clear button.
@@ -80,6 +89,9 @@ namespace CircuitSimulator
 		// The data folder row (T-147): a Browse button; the field's placeholder is the default folder.
 		void makeDataFolderRow(QWidget* row);
 		void makeDataFolderField(QObject* field);
+		// The Updates rows (T-223): object names, and Check now with its result label on the checkbox row.
+		void makeUpdateRow(QWidget* row, bool checkbox);
+		void nameUpdateField(QWidget* input);
 		bool captureEvent(QObject* field, QEvent* event);
 		// Key rows (T-153): the row joins the grid (label column, fixed field width, spare width at the end).
 		void makeKeyRow(QWidget* row, QWidget* input);
@@ -92,6 +104,8 @@ namespace CircuitSimulator
 		AppSettings::UI::UI_AppSettingsEditor* m_editor = nullptr;
 		ScriptHost::ScriptEngine* m_scripting = nullptr;
 		ScriptHost::ScriptsWidget* m_scripts = nullptr;
+		UpdateNotice* m_updates = nullptr;
+		QPointer<QWidget> m_repositoryRow;	// T-223: the field Check now reads
 		QWidget* m_rows = nullptr;	// the editor's scroll area content: the rows of the shown group
 		std::vector<QPointer<QLabel>> m_keyLabels;	// the labels of the key rows: one column
 		int m_keyLabelWidth = 0;

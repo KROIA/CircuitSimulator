@@ -54,6 +54,7 @@ namespace CircuitSimulator
 	class TestsPanel;
 	class StatusBar;
 	class SymbolEditors;
+	class UpdateNotice;
 
 	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
@@ -199,6 +200,8 @@ namespace CircuitSimulator
 		StatusBar& status() { return *m_status; }
 		SimulationControls& simulationControls() { return *m_simulation; }
 		FileWorkflow& files() { return *m_files; }
+		// The update check and its status-bar notice (T-223); the app starts the daily check, the window does not.
+		UpdateNotice& updates() { return *m_updates; }
 		AppTheme& appTheme() { return *m_theme; }
 		ComponentBrowser& componentBrowser() { return *m_library; }
 		SheetFormatBox& sheetFormatBox() { return *m_sheetFormat; }
@@ -375,6 +378,7 @@ namespace CircuitSimulator
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
 		MessagesPanel* m_messages = nullptr;
 		StatusBar* m_status = nullptr;
+		UpdateNotice* m_updates = nullptr;
 		AppTheme* m_theme = nullptr;
 		bool m_saveLayout = false;
 		bool m_defaultSizesPending = false;

@@ -3,6 +3,7 @@
 #include "ui/SettingsDialogs.h"
 #include "ui/AppSettingsStore.h"
 #include "file/AppFolders.h"
+#include "ui/UpdateNotice.h"
 #include "AppSettings.h"
 #include "ui/DynamicInputWidget.h"
 #include "ui/SettingsWidget.h"
@@ -45,6 +46,8 @@ namespace CircuitSimulator
 		const char* const kDataFolderProperty = "dataFolderInput";
 		// On a key row's input widget (T-153): its field keeps the grid's width after a reset.
 		const char* const kKeyFieldProperty = "keyFieldInput";
+		// On an Updates row's input widget (T-223): "enabled" or "repository", its field's object name after a reset.
+		const char* const kUpdateFieldProperty = "updateFieldInput";
 
 		// A line edit's own width around `text` pixels of text: frame, the text margins and the cursor.
 		int lineEditWidth(const QWidget& field, int text)
@@ -151,6 +154,8 @@ namespace CircuitSimulator
 			else if (captureEvent(watched, event))
 				return true;
 		}
+		if (watched->property(kUpdateFieldProperty).isValid() && event->type() == QEvent::ChildPolished)
+			nameUpdateField(static_cast<QWidget*>(watched));	// a reset replaced the field
 		if (watched->property(kKeyFieldProperty).isValid() && event->type() == QEvent::ChildPolished)
 			sizeKeyField(static_cast<QWidget*>(watched));	// a reset replaced the field
 		return QDialog::eventFilter(watched, event);
@@ -219,6 +224,12 @@ namespace CircuitSimulator
 			makeDataFolderRow(setting);
 			return;
 		}
+		if (setting && (AppSettingsStore::instance().isUpdateCheckSetting(setting->getSetting())
+						|| AppSettingsStore::instance().isUpdateRepositorySetting(setting->getSetting())))
+		{
+			makeUpdateRow(setting, AppSettingsStore::instance().isUpdateCheckSetting(setting->getSetting()));
+			return;
+		}
 		AppSettings::UI::DynamicInputWidget* input = setting ? setting->findChild<AppSettings::UI::DynamicInputWidget*>() : nullptr;
 		if (!input)
 			return;
@@ -256,6 +267,84 @@ namespace CircuitSimulator
 			if (!folder.isEmpty())
 				field->setText(QDir::toNativeSeparators(folder));
 		});
+	}
+
+	void SettingsDialog::makeUpdateRow(QWidget* row, bool checkbox)
+	{
+		AppSettings::UI::DynamicInputWidget* input = row->findChild<AppSettings::UI::DynamicInputWidget*>();
+		QHBoxLayout* layout = qobject_cast<QHBoxLayout*>(row->layout());
+		if (!input || !layout || input->property(kUpdateFieldProperty).isValid())
+			return;
+		input->setProperty(kUpdateFieldProperty, checkbox ? QStringLiteral("enabled") : QStringLiteral("repository"));
+		input->installEventFilter(this);
+		nameUpdateField(input);
+		if (!checkbox)
+		{
+			m_repositoryRow = row;
+			return;
+		}
+		if (!m_updates)
+			return;
+		QToolButton* check = new QToolButton(row);
+		check->setObjectName("settings.updates.checkNow");
+		check->setText(tr("Check now"));
+		check->setToolTip(tr("Looks for a newer version now, also when the daily check is off or ran today."));
+		QLabel* status = new QLabel(row);
+		status->setObjectName("settings.updates.status");
+		layout->insertWidget(layout->indexOf(input) + 1, check);
+		layout->insertWidget(layout->indexOf(check) + 1, status, 1);
+		UpdateChecker* checker = &m_updates->checker();
+		const auto showResult = [status, checker](UpdateChecker::Result result) {
+			switch (result)
+			{
+			case UpdateChecker::Result::Available:
+				status->setText(tr("Version %1 is available.").arg(checker->available() ? checker->available()->version : QString()));
+				break;
+			case UpdateChecker::Result::UpToDate:
+				status->setText(tr("You have the latest version (%1).").arg(checker->currentVersion()));
+				break;
+			case UpdateChecker::Result::Failed:
+				status->setText(tr("The check failed: no connection, or no release found."));
+				break;
+			case UpdateChecker::Result::Busy:
+				status->setText(tr("Checking..."));
+				break;
+			case UpdateChecker::Result::Disabled:
+			case UpdateChecker::Result::NotDue:
+				break;
+			}
+		};
+		connect(checker, &UpdateChecker::checkFinished, status, showResult);
+		connect(check, &QToolButton::clicked, this, [this, showResult]() {
+			QLineEdit* field = m_repositoryRow ? m_repositoryRow->findChild<QLineEdit*>() : nullptr;
+			const QString repository = field ? field->text().trimmed() : QString();
+			if (!repository.isEmpty() && UpdateCheck::normalizeRepository(repository).isEmpty())
+			{
+				showResult(UpdateChecker::Result::Failed);
+				return;
+			}
+			if (m_updates->checker().isChecking())
+				return;
+			showResult(UpdateChecker::Result::Busy);
+			m_updates->checkNow(repository);	// checkFinished shows the result (at once with a fetcher that answers at once)
+		});
+	}
+
+	void SettingsDialog::nameUpdateField(QWidget* input)
+	{
+		const QString which = input->property(kUpdateFieldProperty).toString();
+		if (which == QLatin1String("enabled"))
+		{
+			if (QCheckBox* box = input->findChild<QCheckBox*>())
+				box->setObjectName("settings.updates.enabled");
+		}
+		else if (QLineEdit* field = input->findChild<QLineEdit*>())
+		{
+			field->setObjectName("settings.updates.repository");
+			field->setPlaceholderText(UpdateCheck::defaultRepository());
+			field->setToolTip(tr("The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.")
+								  .arg(UpdateCheck::defaultRepository()));
+		}
 	}
 
 	void SettingsDialog::makeDataFolderField(QObject* object)

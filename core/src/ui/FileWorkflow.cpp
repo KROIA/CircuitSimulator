@@ -594,11 +594,12 @@ namespace CircuitSimulator
 	{
 		if (watched == &m_window && event->type() == QEvent::Close)
 		{
-			if (!maySave())
+			if (!m_skipClosePrompt && !maySave())
 			{
 				event->ignore();
 				return true;
 			}
+			m_skipClosePrompt = false;
 			m_lock->release();
 			discardAutosave();	// saved, discarded or clean
 		}

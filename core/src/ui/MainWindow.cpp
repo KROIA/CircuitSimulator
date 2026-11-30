@@ -34,6 +34,7 @@
 #include "ui/SymbolEditors.h"
 #include "ui/TestsPanel.h"
 #include "ui/Translations.h"
+#include "ui/UpdateNotice.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
@@ -395,6 +396,7 @@ namespace CircuitSimulator
 		setStatusBar(m_status);
 		connect(m_messages, &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
 		connect(m_status, &StatusBar::messagesRequested, this, [this]() { showMessages(); });
+		m_updates = new UpdateNotice(*this, *m_files);	// T-223: its notice in the status bar
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
 		connect(m_session, &ProjectSession::commandFinished, this, [this](const QString& id) {
@@ -726,6 +728,7 @@ namespace CircuitSimulator
 					 {}, [this](CommandContext&, const QVariantMap&) {
 						 m_scripts->installMethods();	// I-058: installed on first use
 						 SettingsDialog dialog(this, &m_scripts->engine());	// T-206: the Scripts page
+						 dialog.setUpdates(m_updates);	// T-223: Check now
 						 dialog.exec();
 						 return success();
 					 });

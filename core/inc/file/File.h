@@ -12,3 +12,5 @@
 #include "file/ReportWriter.h"
 #include "file/Resources.h"
 #include "file/SafeWrite.h"
+#include "file/UpdateCheck.h"
+#include "file/UpdateChecker.h"

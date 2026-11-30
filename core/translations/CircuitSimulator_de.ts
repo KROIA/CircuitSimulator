@@ -98,6 +98,10 @@
         <translation>Bibliotheken</translation>
     </message>
     <message>
+        <source>Updates</source>
+        <translation>Aktualisierungen</translation>
+    </message>
+    <message>
         <source>Undo steps (0 = unlimited)</source>
         <translation>Rückgängig-Schritte (0 = unbegrenzt)</translation>
     </message>
@@ -126,6 +130,14 @@
         <translation>Bibliotheksordner</translation>
     </message>
     <message>
+        <source>Check for updates once a day</source>
+        <translation>Einmal täglich nach Aktualisierungen suchen</translation>
+    </message>
+    <message>
+        <source>GitHub repository of the releases (owner/name)</source>
+        <translation>GitHub-Repository der Releases (Besitzer/Name)</translation>
+    </message>
+    <message>
         <source>The number of undo steps must be between 0 and %1.</source>
         <translation>Die Anzahl der Rückgängig-Schritte muss zwischen 0 und %1 liegen.</translation>
     </message>
@@ -136,6 +148,10 @@
     <message>
         <source>The data folder must be a full path, such as %1.</source>
         <translation>Der Datenordner muss ein vollständiger Pfad sein, zum Beispiel %1.</translation>
+    </message>
+    <message>
+        <source>The repository must be given as owner/name, such as %1.</source>
+        <translation>Das Repository muss als Besitzer/Name angegeben werden, zum Beispiel %1.</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
@@ -3974,6 +3990,34 @@
         <translation>Datenordner</translation>
     </message>
     <message>
+        <source>Check now</source>
+        <translation>Jetzt prüfen</translation>
+    </message>
+    <message>
+        <source>Looks for a newer version now, also when the daily check is off or ran today.</source>
+        <translation>Sucht jetzt nach einer neueren Version, auch wenn die tägliche Prüfung aus ist oder heute schon lief.</translation>
+    </message>
+    <message>
+        <source>Version %1 is available.</source>
+        <translation>Version %1 ist verfügbar.</translation>
+    </message>
+    <message>
+        <source>You have the latest version (%1).</source>
+        <translation>Sie haben die neueste Version (%1).</translation>
+    </message>
+    <message>
+        <source>The check failed: no connection, or no release found.</source>
+        <translation>Die Prüfung ist fehlgeschlagen: keine Verbindung oder kein Release gefunden.</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Prüfe...</translation>
+    </message>
+    <message>
+        <source>The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.</source>
+        <translation>Das GitHub-Repository, dessen neuestes Release die Prüfung ansieht, als Besitzer/Name. Leer: %1.</translation>
+    </message>
+    <message>
         <source>The folder of your projects: the Open and Save dialogs start there while no project file is open, and File &gt; Open Example lists the projects in its Examples subfolder. Empty: the default shown in grey. Changing it does not move any file.</source>
         <translation>Der Ordner Ihrer Projekte: Die Dialoge Öffnen und Speichern beginnen dort, solange keine Projektdatei geöffnet ist, und Datei &gt; Beispiel öffnen listet die Projekte in seinem Unterordner Examples. Leer: der grau angezeigte Standard. Eine Änderung verschiebt keine Dateien.</translation>
     </message>
@@ -5352,6 +5396,37 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::UpdateChecker</name>
+    <message>
+        <source>The release %1 has no installer (%2).</source>
+        <translation>Das Release %1 hat kein Setup (%2).</translation>
+    </message>
+    <message>
+        <source>The release %1 has no checksum of its installer (%2), so the installer cannot be verified.</source>
+        <translation>Das Release %1 hat keine Prüfsumme seines Setups (%2), daher kann das Setup nicht geprüft werden.</translation>
+    </message>
+    <message>
+        <source>The checksum could not be downloaded: %1</source>
+        <translation>Die Prüfsumme konnte nicht heruntergeladen werden: %1</translation>
+    </message>
+    <message>
+        <source>The checksum file of %1 holds no checksum for it.</source>
+        <translation>Die Prüfsummendatei von %1 enthält keine Prüfsumme dafür.</translation>
+    </message>
+    <message>
+        <source>The release has no installer (%1).</source>
+        <translation>Das Release hat kein Setup (%1).</translation>
+    </message>
+    <message>
+        <source>The installer could not be downloaded: %1</source>
+        <translation>Das Setup konnte nicht heruntergeladen werden: %1</translation>
+    </message>
+    <message>
+        <source>The downloaded installer does not match its checksum. It was deleted.</source>
+        <translation>Das heruntergeladene Setup stimmt nicht mit seiner Prüfsumme überein. Es wurde gelöscht.</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateFromLibraryDialog</name>
     <message>
         <source>Update from Library</source>
@@ -5396,6 +5471,41 @@
     <message>
         <source>The update was refused.</source>
         <translation>Die Aktualisierung wurde abgelehnt.</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::UpdateNotice</name>
+    <message>
+        <source>Version %1 available</source>
+        <translation>Version %1 verfügbar</translation>
+    </message>
+    <message>
+        <source>Opens the release page of version %1 in the browser.</source>
+        <translation>Öffnet die Release-Seite von Version %1 im Browser.</translation>
+    </message>
+    <message>
+        <source>Downloads and installs version %1. Circuit Simulator closes for the installation; you are asked to save your changes first.</source>
+        <translation>Lädt Version %1 herunter und installiert sie. Circuit Simulator wird für die Installation geschlossen; vorher werden Sie gefragt, ob Sie Ihre Änderungen speichern möchten.</translation>
+    </message>
+    <message>
+        <source>Downloading Circuit Simulator %1...</source>
+        <translation>Circuit Simulator %1 wird heruntergeladen...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Aktualisierung</translation>
+    </message>
+    <message>
+        <source>The update could not be installed.</source>
+        <translation>Die Aktualisierung konnte nicht installiert werden.</translation>
+    </message>
+    <message>
+        <source>The installer %1 could not be started.</source>
+        <translation>Das Setup %1 konnte nicht gestartet werden.</translation>
     </message>
 </context>
 <context>

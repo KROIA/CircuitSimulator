@@ -32,6 +32,10 @@
 ; upgrade); a running CLI is found by the Restart Manager (CloseApplications), as its exe is in {app}.
 ; Manual upgrade test: tools\installer\UPGRADE_TEST.md.
 ;
+; Update check (T-223): the installed app downloads CircuitSim-Setup-<version>.exe of the latest GitHub release, checks
+; it against CircuitSim-Setup-<version>.exe.sha256 (make_installer.bat writes it next to the Setup) and runs it with
+; /SILENT /CLOSEAPPLICATIONS, then quits. The TLS backend tls\qschannelbackend.dll comes with the portable folder.
+;
 ; Silent install: /VERYSILENT /SUPPRESSMSGBOXES [/CURRENTUSER | /ALLUSERS] [/DIR="<program folder>"]
 ;   [/TASKS="desktopicon,assoc"] [/NOICONS] [/DATAFOLDER="<data folder>"]. /DATAFOLDER overrides the default of the
 ;   data folder page; /NOICONS leaves out the Start menu shortcut.
@@ -47,6 +51,9 @@
 #endif
 #if !FileExists(SourceDir + "\CircuitSim.exe")
   #error The portable folder is missing or incomplete (no CircuitSim.exe). Run tools\make_portable.bat first.
+#endif
+#if !FileExists(SourceDir + "\tls\qschannelbackend.dll")
+  #error The portable folder has no tls\qschannelbackend.dll (HTTPS of the update check, T-223). Run tools\make_portable.bat again.
 #endif
 #if !FileExists(SourceDir + "\LICENSE.txt")
   #error The portable folder has no LICENSE.txt (the licence page). Check that LICENSE exists and run tools\make_portable.bat again.

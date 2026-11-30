@@ -55,4 +55,5 @@
 #include "ui/TestsPanel.h"
 #include "ui/Translations.h"
 #include "ui/UpdateFromLibraryDialog.h"
+#include "ui/UpdateNotice.h"
 #include "ui/WireTool.h"

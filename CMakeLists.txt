@@ -67,7 +67,8 @@ set(CMAKE_CXX_STANDARD 17)                      # <AUTO_REPLACED>
 set(CMAKE_CXX_STANDARD_REQUIRED ON)             # <AUTO_REPLACED> 
 
 ## USER_SECTION_START 2
-
+## T-223: the update check (GitHub Releases over HTTPS) needs Qt Network; the apps and tests take QT_MODULES from here.
+list(APPEND QT_MODULES Network)
 ## USER_SECTION_END
 
 # --------------------------------------------------------------------------------

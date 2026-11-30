@@ -27,6 +27,8 @@ namespace CircuitSimulator
 	//   statusBar.warning   while simulating and a runtime warning is active (I-006, the web app's status line):
 	//                       "<warning sign> M1: <message>" of the first active one, elided to kWarningChars characters;
 	//                       the tooltip lists all active ones. Hidden when none is active and when the simulation stops.
+	//   statusBar.update    (left of the counts; added by UpdateNotice, T-223) "Version X available" once an update
+	//                       check found a newer version; a click takes the update. Hidden otherwise.
 	//   statusBar.counts    warnings and errors of the Messages panel (setCounts); a click emits messagesRequested
 	// A value message (showValue, T-181) is a temporary message for kValueMessageMs: "R1 Wiper position: 45 %" after the
 	// operate tool adjusted an analog action (wheel, key pair).
