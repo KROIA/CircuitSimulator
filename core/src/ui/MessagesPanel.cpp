@@ -125,6 +125,10 @@ namespace CircuitSimulator
 			{ "erc.unpairedPageReference", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Page reference %1 has no partner with the same name.") },
 			{ "erc.namedNetsJoined", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The nets %1 and %2 are connected.") },
 			{ "erc.outsideFrame", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Lies outside the frame of sheet %1 (at %2, %3).") },
+			{ "erc.signalSourceWithSupply",	// T-219
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Signal source %1 shares a net with a supply: two sources feed the same net.") },
+			{ "erc.signalSourcesConflict",
+			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Signal sources of different potentials (%1 and %2) are connected.") },
 			{ "edit.badFormula", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The formula %2 for %1 has a syntax error at position %3.") },
 			{ "edit.badParameterKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not a valid parameter key: start with a letter, then letters, digits or _.") },
 			{ "edit.duplicateParameterKey", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The parameter key %1 is used twice.") },

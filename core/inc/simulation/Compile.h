@@ -235,6 +235,15 @@ namespace CircuitSimulator
 	//                                                         reference of the same name in the block (D-045 Q9)
 	//     erc.namedNetsJoined           name, name            warning, once per net carrying labels of two or more
 	//                                                         names, at the first label of each name (first two named)
+	//     erc.signalSourceWithSupply    potential             warning, at a signal source (Source kind point, T-219) and
+	//                                                         the first part feeding its net: a supply Source, a
+	//                                                         transformer secondary or a power supply output; once per
+	//                                                         signal source. Nets of the block (wires and labels).
+	//                                                         Two sources on one net fight: a mains 3/N/PE 400 V gives
+	//                                                         230.9 V per phase, a signal source 230 V, so current
+	//                                                         circulates between them
+	//     erc.signalSourcesConflict     potential, potential  warning, once per net with signal sources of two or more
+	//                                                         potentials (N and PE count as different), at each of them
 	//     erc.outsideFrame              sheet, x, y           warning, at an instance (origin or pin), wire, label or
 	//                                                         graphic with a point outside the frame of a sheet with
 	//                                                         paper (zoneOf().inside false); once per element, at its

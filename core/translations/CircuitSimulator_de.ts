@@ -1611,6 +1611,14 @@
         <translation>Liegt außerhalb des Rahmens von Blatt %1 (bei %2, %3).</translation>
     </message>
     <message>
+        <source>Signal source %1 shares a net with a supply: two sources feed the same net.</source>
+        <translation>Signalquelle %1 liegt an einem Netz mit einer Einspeisung: zwei Quellen speisen dasselbe Netz.</translation>
+    </message>
+    <message>
+        <source>Signal sources of different potentials (%1 and %2) are connected.</source>
+        <translation>Signalquellen verschiedener Potentiale (%1 und %2) sind verbunden.</translation>
+    </message>
+    <message>
         <source>The formula %2 for %1 has a syntax error at position %3.</source>
         <translation>Die Formel %2 für %1 hat an Position %3 einen Syntaxfehler.</translation>
     </message>
@@ -2702,6 +2710,14 @@
     <message>
         <source>Element outside the frame</source>
         <translation>Element außerhalb des Rahmens</translation>
+    </message>
+    <message>
+        <source>Signal source on a supplied net</source>
+        <translation>Signalquelle an einem gespeisten Netz</translation>
+    </message>
+    <message>
+        <source>Signal sources of different potentials joined</source>
+        <translation>Signalquellen verschiedener Potentiale verbunden</translation>
     </message>
     <message>
         <source>Logic net with several outputs</source>

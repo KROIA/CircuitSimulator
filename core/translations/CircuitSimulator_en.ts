@@ -1611,6 +1611,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Signal source %1 shares a net with a supply: two sources feed the same net.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal sources of different potentials (%1 and %2) are connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The formula %2 for %1 has a syntax error at position %3.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2701,6 +2709,14 @@
     </message>
     <message>
         <source>Element outside the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal source on a supplied net</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal sources of different potentials joined</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

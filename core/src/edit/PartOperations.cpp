@@ -124,8 +124,12 @@ namespace CircuitSimulator
 			BehaviourInfo source{ Keys::kSource, texts(u"Source", u"Quelle"), {}, {}, {}, QStringLiteral("G"), QString(), true };
 			source.parameters = { parameter(Keys::kKind, Keys::kDc, Exposure::ReadOnly, texts(u"Kind", u"Art"), QString(), std::nullopt, std::nullopt,
 											{ choice(Keys::kDc, texts(u"DC", u"Gleichspannung")), choice(Keys::kAc1, texts(u"AC single-phase", u"Wechselspannung")),
-											  choice(Keys::kAc3, texts(u"AC three-phase", u"Drehstrom")) }),
-								  parameter(Keys::kVoltage, 24.0, Exposure::Editable, texts(u"Voltage", u"Spannung"), QStringLiteral("V"), 0.1) };
+											  choice(Keys::kAc3, texts(u"AC three-phase", u"Drehstrom")),
+											  choice(Keys::kPoint, texts(u"Signal source (one potential)", u"Signalquelle (ein Potential)")) }),
+								  parameter(Keys::kVoltage, 24.0, Exposure::Editable, texts(u"Voltage", u"Spannung"), QStringLiteral("V"), 0.1),
+								  // Read by the point kind only (T-219), so hidden on a new part of the default kind dc.
+								  parameter(Keys::kPotential, Keys::kPotentialL1, Exposure::Hidden, texts(u"Potential", u"Potential")),
+								  parameter(Keys::kDcVoltage, 24.0, Exposure::Hidden, texts(u"DC voltage (L+)", u"Gleichspannung (L+)"), QStringLiteral("V"), 0.1) };
 			for (ParameterDecl& decl : protection())
 				source.parameters.push_back(std::move(decl));
 			source.actions = { resetAction() };
@@ -747,6 +751,8 @@ namespace CircuitSimulator
 				return PinRule{ { 3 }, 0 };
 			if (value == Keys::kDc)
 				return PinRule{ { 2 }, 0 };
+			if (value == Keys::kPoint)
+				return PinRule{ { 1 }, 0 };	// signal source (T-219)
 		}
 		return std::nullopt;
 	}

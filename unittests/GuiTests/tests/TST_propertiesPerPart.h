@@ -191,7 +191,7 @@ private:
 			const bool rangeRow = name.rfind("Motor protection switch", 0) == 0 || name.rfind("Thermal overload relay", 0) == 0;
 			TEST_ASSERT_M((form(panel).findChild<QComboBox*>(QStringLiteral("properties.settingRange")) != nullptr) == rangeRow, name);
 		}
-		TEST_COMPARE(parts, 118);	// 50 parts, the 18 contact variants of T-162 and T-164 (T-165, T-171: protective devices; T-175: passive; T-178: instruments; T-179: power supply; T-189: motor 1~) and the 23 + 27 setting-range variants (I-040, I-049)
+		TEST_COMPARE(parts, 119);	// 51 parts (signal source: T-219), the 18 contact variants of T-162 and T-164 (T-165, T-171: protective devices; T-175: passive; T-178: instruments; T-179: power supply; T-189: motor 1~) and the 23 + 27 setting-range variants (I-040, I-049)
 
 		const Definition* supply = partNamed(library, QStringLiteral("DC supply"));
 		const Definition* coil = partNamed(library, QStringLiteral("Contactor / relay coil"));

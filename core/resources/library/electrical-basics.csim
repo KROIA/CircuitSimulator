@@ -37282,6 +37282,232 @@
                     "exposure": "editable",
                     "key": "reset",
                     "label": {
+                        "de": "Zurücksetzen",
+                        "en": "Reset"
+                    },
+                    "required": false
+                }
+            ],
+            "behaviour": "Source",
+            "category": "sources",
+            "categoryName": {
+                "de": "Quellen",
+                "en": "Sources"
+            },
+            "description": {
+                "de": "Speist ein Potential in sein Netz ein, ohne Einspeisung: L1, L2 oder L3 (Drehstromnetz, 230 V gegen N, 400 V zwischen den Aussenleitern, 50 Hz; L1 0°, L2 -120°, L3 +120°), N, PE, L+ (24 V DC) oder M (0 V). Spannungen und Frequenz sind Eigenschaften. Alle Potentiale haben denselben Bezug: N, PE und M sind die geerdeten 0 V, wie der N des Netzes und der M der Gleichspannungsquelle, also ist L1 einer Signalquelle der L1 eines Netzes 3/N/PE. Ohne Betriebsmittelkennzeichen; das Symbol zeigt das Potential. Löst bei Kurzschluss aus wie eine Einspeisung.",
+                "en": "Feeds one potential into its net, with no supply part needed: L1, L2 or L3 (three-phase mains, 230 V to N, 400 V between phases, 50 Hz; L1 0°, L2 -120°, L3 +120°), N, PE, L+ (24 V DC) or M (0 V). The voltages and the frequency are properties. All potentials share one reference: N, PE and M are the earthed 0 V, the same as the N of the mains and the M of the DC supply, so a signal source L1 is the L1 of a mains 3/N/PE. No device tag; the symbol shows the potential. Trips on a short circuit like a supply."
+            },
+            "drives": "",
+            "id": "ccafe56d-14d3-57a3-9186-c074345a82c1",
+            "kind": "part",
+            "name": {
+                "de": "Signalquelle",
+                "en": "Signal source"
+            },
+            "nextId": 2,
+            "parameters": [
+                {
+                    "choices": [
+                    ],
+                    "default": "point",
+                    "exposure": "hidden",
+                    "key": "kind",
+                    "label": {
+                        "de": "Art",
+                        "en": "Kind"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                                "de": "L1 (Aussenleiter 1)",
+                                "en": "L1 (phase 1)"
+                            },
+                            "value": "L1"
+                        },
+                        {
+                            "label": {
+                                "de": "L2 (Aussenleiter 2)",
+                                "en": "L2 (phase 2)"
+                            },
+                            "value": "L2"
+                        },
+                        {
+                            "label": {
+                                "de": "L3 (Aussenleiter 3)",
+                                "en": "L3 (phase 3)"
+                            },
+                            "value": "L3"
+                        },
+                        {
+                            "label": {
+                                "de": "N (Neutralleiter)",
+                                "en": "N (neutral)"
+                            },
+                            "value": "N"
+                        },
+                        {
+                            "label": {
+                                "de": "PE (Schutzleiter)",
+                                "en": "PE (protective earth)"
+                            },
+                            "value": "PE"
+                        },
+                        {
+                            "label": {
+                                "de": "L+ (Gleichspannung plus)",
+                                "en": "L+ (DC plus)"
+                            },
+                            "value": "L+"
+                        },
+                        {
+                            "label": {
+                                "de": "M (Gleichspannung 0 V)",
+                                "en": "M (DC 0 V)"
+                            },
+                            "value": "M"
+                        }
+                    ],
+                    "default": "L1",
+                    "exposure": "editable",
+                    "key": "potential",
+                    "label": {
+                        "de": "Potential",
+                        "en": "Potential"
+                    },
+                    "unit": ""
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 230,
+                    "exposure": "editable",
+                    "key": "voltage",
+                    "label": {
+                        "de": "Spannung gegen N (L1, L2, L3)",
+                        "en": "Phase voltage to N (L1, L2, L3)"
+                    },
+                    "min": 0.1,
+                    "tunable": true,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                        {
+                            "label": {
+                            },
+                            "value": 50
+                        },
+                        {
+                            "label": {
+                            },
+                            "value": 60
+                        }
+                    ],
+                    "default": 50,
+                    "exposure": "editable",
+                    "key": "frequency",
+                    "label": {
+                        "de": "Frequenz",
+                        "en": "Frequency"
+                    },
+                    "min": 1,
+                    "unit": "Hz"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 24,
+                    "exposure": "editable",
+                    "key": "dcVoltage",
+                    "label": {
+                        "de": "Gleichspannung (L+)",
+                        "en": "DC voltage (L+)"
+                    },
+                    "min": 0.1,
+                    "tunable": true,
+                    "unit": "V"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 50,
+                    "exposure": "readOnly",
+                    "key": "shortCircuitLimit",
+                    "label": {
+                        "de": "Kurzschlussstromgrenze",
+                        "en": "Short-circuit current limit"
+                    },
+                    "min": 0,
+                    "unit": "A"
+                },
+                {
+                    "choices": [
+                    ],
+                    "default": 0.01,
+                    "exposure": "readOnly",
+                    "key": "tripDelay",
+                    "label": {
+                        "de": "Auslöseverzögerung",
+                        "en": "Trip delay"
+                    },
+                    "min": 0,
+                    "unit": "s"
+                }
+            ],
+            "pins": [
+                {
+                    "designation": "",
+                    "id": 1,
+                    "name": "1",
+                    "x": 0,
+                    "y": 2
+                }
+            ],
+            "symbols": {
+                "IEC": {
+                    "bounds": {
+                        "height": 2.8,
+                        "width": 1.4,
+                        "x": -0.7,
+                        "y": -0.6
+                    },
+                    "shapes": [
+                        {
+                            "points": "0,2 0,0.5",
+                            "type": "line"
+                        },
+                        {
+                            "closed": true,
+                            "fill": "ink",
+                            "points": "-0.5,-0.4 0.5,-0.4 0,0.5",
+                            "type": "polyline"
+                        }
+                    ],
+                    "texts": [
+                        {
+                            "anchor": "bottom",
+                            "at": "0,-0.7",
+                            "key": "potential",
+                            "size": 1,
+                            "text": "{potential}"
+                        }
+                    ]
+                }
+            },
+            "tagLetter": ""
+        },
+        {
+            "actions": [
+                {
+                    "default": [
+                    ],
+                    "exposure": "editable",
+                    "key": "reset",
+                    "label": {
                         "de": "Nach dem Auslösen zurücksetzen",
                         "en": "Reset after a trip"
                     },

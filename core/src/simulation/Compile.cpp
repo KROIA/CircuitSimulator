@@ -312,6 +312,39 @@ namespace CircuitSimulator
 			return !value || !std::holds_alternative<bool>(*value) || std::get<bool>(*value);
 		}
 
+		// A text parameter of an instance: its own value, else the default; empty when not a text.
+		QString textParameter(const Definition& part, const Instance& instance, const QString& key)
+		{
+			const auto own = instance.parameters.find(key);
+			const ParameterDecl* decl = part.parameter(key);
+			const ParameterValue* value = own != instance.parameters.end() ? &own->second : decl ? &decl->defaultValue : nullptr;
+			const QString* text = value ? std::get_if<QString>(value) : nullptr;
+			return text ? *text : QString();
+		}
+
+		// A signal source (T-219): a Source part of kind point.
+		bool isSignalSource(const Definition& part)
+		{
+			if (part.behaviour != Keys::kSource)
+				return false;
+			const ParameterDecl* kind = part.parameter(Keys::kKind);
+			const QString* text = kind ? std::get_if<QString>(&kind->defaultValue) : nullptr;
+			return text && *text == Keys::kPoint;
+		}
+
+		// Whether the pin at `index` of a part feeds its net: every pin of a supply Source, a transformer's secondary, the
+		// output L+ / M of a power supply (T-219: what a signal source must not share a net with).
+		bool suppliesNet(const Definition& part, std::size_t index, std::size_t pins)
+		{
+			if (part.behaviour == Keys::kSource)
+				return !isSignalSource(part);
+			if (part.behaviour == Keys::kTransformer)
+				return index >= (pins >= 7 ? 3u : 2u);
+			if (part.behaviour == Keys::kPowerSupply)
+				return index == 3 || index == 4;
+			return false;
+		}
+
 		// The points that place a sheet graphic: its points, the position of a circle, arc or text, and a group's
 		// shapes' points.
 		std::vector<QPointF> shapePoints(const SymbolShape& shape)
@@ -999,7 +1032,57 @@ namespace CircuitSimulator
 
 				checkDevices(block, instances);
 				checkLabels(block, topology, netOf, partPinsAt, segmentsAt);
+				checkSignalSources(block, topology, netOf);
 				checkFrame(block);
+			}
+
+			// Signal sources (T-219), per block definition, on the nets of the block (wires and same-name labels): a signal
+			// source on a net a supply feeds (erc.signalSourceWithSupply, at both instances, once per signal source), and
+			// signal sources of two potentials on one net (erc.signalSourcesConflict, once per net, at every signal source).
+			void checkSignalSources(const Definition& block, const Topology& topology, const std::vector<std::size_t>& netOf)
+			{
+				using Severity = Diagnostic::Severity;
+				using Source = Diagnostic::Source;
+				struct Signal
+				{
+					Id instance;
+					QString potential;
+				};
+				std::map<std::size_t, std::vector<Signal>> signalSources;	// net root -> its signal sources, in pin order
+				std::map<std::size_t, Id> supplies;					// net root -> the first instance feeding it
+				for (const auto& [pin, node] : topology.pinNodes)
+				{
+					const Instance* instance = block.instance(pin.instance);
+					const Definition* part = instance ? m_project.definition(instance->definition) : nullptr;
+					if (!part || part->kind() != Definition::Kind::Part)
+						continue;
+					const std::size_t net = netOf[std::size_t(node)];
+					if (isSignalSource(*part))
+					{
+						signalSources[net].push_back({ instance->id(), textParameter(*part, *instance, Keys::kPotential) });
+						continue;
+					}
+					const std::vector<PinDecl> pins = pinsOf(m_project, *part);
+					for (std::size_t k = 0; k < pins.size(); ++k)
+						if (pins[k].id() == pin.pin && suppliesNet(*part, k, pins.size()))
+							supplies.emplace(net, instance->id());
+				}
+				for (const auto& [net, list] : signalSources)
+				{
+					const auto supply = supplies.find(net);
+					if (supply != supplies.end())
+						for (const Signal& signal : list)
+							m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.signalSourceWithSupply"), { signal.potential },
+															{ { block.id(), signal.instance, {} }, { block.id(), supply->second, {} } }));
+					const auto other = std::find_if(list.begin(), list.end(), [&list](const Signal& s) { return s.potential != list.front().potential; });
+					if (other == list.end())
+						continue;
+					std::vector<Diagnostic::Location> where;
+					for (const Signal& signal : list)
+						where.push_back({ block.id(), signal.instance, {} });
+					m_diagnostics.push_back(finding(Source::Erc, Severity::Warning, QStringLiteral("erc.signalSourcesConflict"),
+													{ list.front().potential, other->potential }, std::move(where)));
+				}
 			}
 
 			// Device rules (T-108; 02 sections 5 and 6, C1), per block definition.
@@ -1566,8 +1649,16 @@ namespace CircuitSimulator
 				continue;
 			const auto kind = component.parameters.find(Keys::kKind);
 			const QString* kindText = kind == component.parameters.end() ? nullptr : std::get_if<QString>(&kind->second);
-			if (!kindText || (*kindText != Keys::kAc1 && *kindText != Keys::kAc3))
+			if (!kindText || (*kindText != Keys::kAc1 && *kindText != Keys::kAc3 && *kindText != Keys::kPoint))
 				continue;
+			if (*kindText == Keys::kPoint)
+			{
+				// A signal source is an AC source only as L1, L2 or L3 (T-219).
+				const auto potential = component.parameters.find(Keys::kPotential);
+				const QString* name = potential == component.parameters.end() ? nullptr : std::get_if<QString>(&potential->second);
+				if (!name || (*name != Keys::kPotentialL1 && *name != Keys::kPotentialL2 && *name != Keys::kPotentialL3))
+					continue;
+			}
 			const auto frequency = component.parameters.find(Keys::kFrequency);
 			const double* hertz = frequency == component.parameters.end() ? nullptr : std::get_if<double>(&frequency->second);
 			const double hz = hertz ? *hertz : RuntimeModel::kDefaultFrequency;

@@ -9,15 +9,23 @@ namespace CircuitSimulator
 	{
 		using namespace BehaviourSupport;
 
-		// DC supply (L+ M), mains 1~ (L N PE) or mains 3~ (L1 L2 L3 N PE). The phasors carry no frequency: an AC source's
-		// `frequency` (default 50 Hz) is read by compile as the model's (RuntimeModel::frequency, T-175), which the
-		// impedances of the AC pass use.
+		// DC supply (L+ M), mains 1~ (L N PE), mains 3~ (L1 L2 L3 N PE) or signal source (kind point, one pin; T-219).
+		// The phasors carry no frequency: an AC source's `frequency` (default 50 Hz) is read by compile as the model's
+		// (RuntimeModel::frequency, T-175), which the impedances of the AC pass use.
+		// Reference model: every source refers to the solver's ground, the one earthed 0 V. The N of the mains, the M of a
+		// DC supply and an earth (PE) are tied to it, and each phase source sits between its line and that N. A signal
+		// source therefore stamps L1, L2 and L3 as phase sources of `voltage` (to N; at 0, -120 and +120 degrees) from its
+		// pin to ground, L+ as a DC source of `dcVoltage` to ground, and N, PE and M as a tie to ground. So its L1 is the L1
+		// of a mains 3/N/PE with the same phase voltage (there 400 V / sqrt 3 = 230.9 V, here 230 V by default), and its M
+		// is the M of a DC supply.
 		class Source : public BehaviourOf<Source>, public ElectricalPart
 		{
 		public:
 			explicit Source(const RuntimeModel::Component& component)
 				: m_kind(text(component, Keys::kKind, Keys::kDc))
+				, m_potential(text(component, Keys::kPotential, Keys::kPotentialN))
 				, m_voltage(number(component, Keys::kVoltage, 0))
+				, m_dcVoltage(number(component, Keys::kDcVoltage, 24))
 				, m_breaker(component)
 			{}
 
@@ -26,13 +34,13 @@ namespace CircuitSimulator
 				m_breaker.applyReset(ctx);
 			}
 
-			// `voltage` is tunable (T-180): the next solve stamps the new value.
+			// `voltage` is tunable (T-180), and a signal source's `dcVoltage` (T-219): the next solve stamps the new value.
 			bool setParameter(const QString& key, const LiteralValue& value) override
 			{
 				const double* volts = std::get_if<double>(&value);
-				if (key != Keys::kVoltage || !volts)
+				if (!volts || (key != Keys::kVoltage && key != Keys::kDcVoltage))
 					return false;
-				m_voltage = *volts;
+				(key == Keys::kVoltage ? m_voltage : m_dcVoltage) = *volts;
 				return true;
 			}
 
@@ -55,6 +63,8 @@ namespace CircuitSimulator
 					net.label(3, kLabelN);
 					net.label(4, kLabelPE);
 				}
+				else if (m_kind == Keys::kPoint)
+					stampPoint(net, on);
 				else if (m_kind == Keys::kAc1)
 				{
 					if (on)
@@ -83,8 +93,34 @@ namespace CircuitSimulator
 			}
 
 		private:
+			// The signal source (see the reference model above). An unknown potential is a tie without a name.
+			void stampPoint(ElectricalNetwork& net, bool on)
+			{
+				const QString phases[] = { Keys::kPotentialL1, Keys::kPotentialL2, Keys::kPotentialL3 };
+				const double angles[] = { 0, -120, 120 };
+				for (int k = 0; k < 3; ++k)
+					if (m_potential == phases[k])
+					{
+						if (on)
+							m_elements.push_back(net.voltageSource(0, ElectricalNetwork::ground, 0, std::polar(m_voltage, angles[k] * kPi / 180)));
+						net.label(0, phases[k]);
+						return;
+					}
+				if (m_potential == Keys::kPotentialLPlus)
+				{
+					if (on)
+						m_elements.push_back(net.voltageSource(0, ElectricalNetwork::ground, m_dcVoltage));
+					return;
+				}
+				net.tie(0);
+				if (m_potential == Keys::kPotentialN || m_potential == Keys::kPotentialPE || m_potential == Keys::kPotentialM)
+					net.label(0, m_potential);
+			}
+
 			QString m_kind;
+			QString m_potential;
 			double m_voltage;
+			double m_dcVoltage;
 			Breaker m_breaker;
 			std::vector<int> m_elements;
 		};

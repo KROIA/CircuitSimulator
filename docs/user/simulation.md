@@ -40,6 +40,12 @@ Resistors, inductors and capacitors are computed with complex impedance in stead
 
 Docs site: *Tutorials → AC measurement, power and phasors*; *Reference → Signals and measurements*.
 
+## Supplies and signal sources
+
+The mains 3/N/PE and 1/N/PE, the DC supply, the transformers and the power supply feed a circuit. All of them share one reference: the N of the mains, the M of a DC supply and earth (PE) are the same earthed 0 V. A **Signal source** (category *Sources*) feeds a single potential into its net without a supply part: set *Potential* to L1, L2 or L3 (230 V to N at 0°, −120° and +120°, 50 Hz), N, PE, L+ (24 V DC) or M (0 V). The voltages and the frequency are properties of the part. It has no device tag; the symbol shows the potential. A lamp between a signal source L1 and a signal source N lights up, so a control circuit can be drawn without its feed.
+
+Do not wire a signal source to a net another source already feeds. The ERC warns about a signal source on the same net as a supply, a transformer secondary or a power supply output (*Signal source on a supplied net*), and about two signal sources with different potentials on one net (*Signal sources of different potentials joined*). Even a matching potential fights: a mains 3/N/PE at 400 V gives 230.9 V per phase, a signal source 230 V, so current circulates between them. Both warnings can be set to Off under the ERC settings.
+
 ## Protection devices
 
 MCBs (curve B/C), fuses, RCDs, motor protection switches (with setting ranges) and the thermal overload relay trip as real ones do: thermally on overload, magnetically on a short circuit, or on residual current. MCBs, motor protection switches and RCDs start switched off; click them to switch on. After a thermal trip a device switches on again only once it has cooled down. The Messages panel says which release tripped and at what current.

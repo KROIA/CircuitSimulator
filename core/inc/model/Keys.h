@@ -53,12 +53,23 @@ namespace CircuitSimulator
 
 		// Parameters and their choice values. Values are in the base unit (V, A, W, ohm, s); thresholds are
 		// fractions of the rated voltage.
-		inline const QString kKind = QStringLiteral("kind");	// Source: kDc, kAc1, kAc3
+		inline const QString kKind = QStringLiteral("kind");	// Source: kDc, kAc1, kAc3, kPoint
 		inline const QString kDc = QStringLiteral("dc");
 		inline const QString kAc1 = QStringLiteral("ac1");
 		inline const QString kAc3 = QStringLiteral("ac3");
-		inline const QString kVoltage = QStringLiteral("voltage");
-		inline const QString kFrequency = QStringLiteral("frequency");	// Source kAc1, kAc3: Hz (T-175)
+		// Source kind of the signal source (T-219): one pin that carries `potential`, one of the kPotential... values.
+		inline const QString kPoint = QStringLiteral("point");
+		inline const QString kPotential = QStringLiteral("potential");
+		inline const QString kPotentialL1 = QStringLiteral("L1");
+		inline const QString kPotentialL2 = QStringLiteral("L2");
+		inline const QString kPotentialL3 = QStringLiteral("L3");
+		inline const QString kPotentialN = QStringLiteral("N");
+		inline const QString kPotentialPE = QStringLiteral("PE");
+		inline const QString kPotentialLPlus = QStringLiteral("L+");
+		inline const QString kPotentialM = QStringLiteral("M");
+		inline const QString kDcVoltage = QStringLiteral("dcVoltage");	// Source kPoint: V of L+ (T-219)
+		inline const QString kVoltage = QStringLiteral("voltage");	// Source kPoint: the phase voltage to N of L1..L3
+		inline const QString kFrequency = QStringLiteral("frequency");	// Source kAc1, kAc3, kPoint: Hz (T-175)
 		inline const QString kShortCircuitLimit = QStringLiteral("shortCircuitLimit");
 		inline const QString kTripDelay = QStringLiteral("tripDelay");	// s an over-current lasts before the source trips
 		inline const QString kPrimaryVoltage = QStringLiteral("primaryVoltage");
