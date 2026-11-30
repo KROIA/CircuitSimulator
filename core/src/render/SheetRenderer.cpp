@@ -161,7 +161,7 @@ namespace CircuitSimulator
 						point.wired = true;
 					}
 			for (const Instance& instance : sheet.instances())
-				if (const Definition* definition = project.definition(instance.definition))
+				if (const Definition* definition = project.definitionOf(instance))
 					for (const PinDecl& pin : pinsOf(project, *definition))
 						++points[packed(instance.pinPosition(pin))].degree;
 			for (const Label& label : sheet.labels())
@@ -1396,7 +1396,7 @@ namespace CircuitSimulator
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
 			if (!margin.intersects(box.adjusted(-1, -1, 1, 1)))
 				continue;
-			const Definition* definition = m_project.definition(instance.definition);
+			const Definition* definition = m_project.definitionOf(instance);
 			if (const Symbol* symbol = drawnSymbol(m_project, definition, m_standard, m_language, m_theme.busWidth, generated))
 			{
 				placed.push_back({ &instance, definition, symbol });
@@ -1550,7 +1550,7 @@ namespace CircuitSimulator
 		const std::map<Id, ContactDelay> delays = deviceDelays(m_project, m_block);
 		for (const Instance& instance : sheet->instances())
 		{
-			const Definition* definition = m_project.definition(instance.definition);
+			const Definition* definition = m_project.definitionOf(instance);
 			const std::vector<PinDecl> pins = definition ? pinsOf(m_project, *definition) : std::vector<PinDecl>();
 			Symbol delayed;
 			if (const Symbol* symbol =
@@ -2072,7 +2072,7 @@ namespace CircuitSimulator
 		const std::map<Id, ContactDelay> delays = deviceDelays(m_project, m_block);	// timer-driven contacts (T-190)
 		for (const Instance& instance : sheet->instances())
 		{
-			const Definition* definition = m_project.definition(instance.definition);
+			const Definition* definition = m_project.definitionOf(instance);
 			const Symbol* symbol = definition ? symbolOf(*definition, m_standard) : nullptr;
 			const QRectF box = instanceBounds(m_project, instance, m_standard);
 			// A turning group may reach past the box (I-042): the swept reach only for a part near the edge.
@@ -2371,7 +2371,7 @@ namespace CircuitSimulator
 						continue;
 					const Sheet* holder = m_block.sheetOf(component.path.back());
 					const Instance* instance = holder && holder->id() == m_sheet ? m_block.instance(component.path.back()) : nullptr;
-					const Definition* part = instance ? m_project.definition(instance->definition) : nullptr;
+					const Definition* part = instance ? m_project.definitionOf(*instance) : nullptr;
 					if (!part || std::size_t(output.pin) >= component.pins.size())
 						continue;
 					const Id pinId = component.pins[std::size_t(output.pin)];
@@ -2791,7 +2791,7 @@ namespace CircuitSimulator
 	QString instanceText(const Project& project, const Definition& block, const Instance& instance, const QString& text, const Frame* frame,
 						 const InstancePath& blockPath, const QString* tag)
 	{
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		// A number parameter may carry an SI prefix (parameterNumberText, T-181).
 		const auto parameterText = [](const ParameterValue& value, QString& prefix)
 		{
@@ -2897,7 +2897,7 @@ namespace CircuitSimulator
 		if (source && definition.kind() == Definition::Kind::Block)
 			for (const Sheet& sheet : definition.sheets())
 				for (const Instance& inner : sheet.instances())
-					if (!project.definition(inner.definition))
+					if (!project.definitionOf(inner))
 						if (const Definition* used = source->definition(inner.definition))
 							project.addDefinition(*used);
 		Instance instance;

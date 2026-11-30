@@ -75,6 +75,8 @@ namespace CircuitSimulator
 		inline const QString kPrimaryVoltage = QStringLiteral("primaryVoltage");
 		inline const QString kSecondaryVoltage = QStringLiteral("secondaryVoltage");
 		inline const QString kNormallyOpen = QStringLiteral("normallyOpen");
+		// Contact (T-221): the contacts of a contact list, "no,nc,...", one per pole; a hidden parameter of withContacts()
+		inline const QString kContactTypes = QStringLiteral("contactTypes");
 		inline const QString kRatedVoltage = QStringLiteral("ratedVoltage");
 		inline const QString kPower = QStringLiteral("power");
 		inline const QString kTiming = QStringLiteral("timing");	// Coil: kNoTiming, kOnDelay, kOffDelay

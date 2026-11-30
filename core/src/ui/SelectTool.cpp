@@ -103,7 +103,7 @@ namespace CircuitSimulator
 			const CommandContext& context = hub.session().context();
 			const Definition* block = context.project.definition(context.block);
 			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
-			const Definition* placed = instance ? context.project.definition(instance->definition) : nullptr;
+			const Definition* placed = instance ? context.project.definitionOf(*instance) : nullptr;
 			return placed && placed->kind() == Definition::Kind::Block;
 		});
 		// A wire edit may merge a selected segment away (normalizeWires, T-129).
@@ -1357,7 +1357,7 @@ namespace CircuitSimulator
 	{
 		ProjectSession& session = m_hub.session();
 		const Instance* instance = block ? block->instance(hit) : nullptr;
-		const Definition* placed = instance ? session.context().project.definition(instance->definition) : nullptr;
+		const Definition* placed = instance ? session.context().project.definitionOf(*instance) : nullptr;
 		if (!placed || placed->kind() != Definition::Kind::Block)
 			return;
 		const bool unlock = placed->locked;

@@ -84,6 +84,9 @@ namespace CircuitSimulator
 			{ "edit.noContactVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 contacts.") },
 			{ "edit.noSettingRange", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with a setting range up to %2 A.") },	// I-040
 			{ "edit.contactWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Contact %1:%2 is wired; remove its wires before removing the contact.") },
+			{ "edit.noContactList", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no contacts to add or remove; only pushbuttons, switches and position switches do.") },	// T-221
+			{ "edit.contactCount", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 can have 1 to %2 contacts.") },
+			{ "edit.lastContact", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 keeps at least one contact.") },
 			{ "edit.noInputVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 inputs.") },
 			{ "edit.inputWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Input %1:%2 is wired; remove its wires before removing the input.") },
 			{ "edit.terminalCollision",
@@ -239,7 +242,7 @@ namespace CircuitSimulator
 			{
 				const Instance* instance = block ? block->instance(id) : nullptr;
 				steps.append(instance && instance->device() != 0 ? deviceText(*block, instance->device()) : QStringLiteral("#%1").arg(id));
-				block = instance ? project.definition(instance->definition) : nullptr;
+				block = instance ? project.definitionOf(*instance) : nullptr;
 			}
 			return steps.join(QLatin1Char('/'));
 		}

@@ -117,3 +117,4 @@
 #include "tests/TST_replay.h"
 #include "tests/TST_grading.h"
 #include "tests/TST_placeFromLibrary.h"
+#include "tests/TST_contactList.h"

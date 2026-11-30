@@ -50,7 +50,7 @@ namespace CircuitSimulator
 					if (placed == instances.end())
 						continue;
 					const Instance& instance = *placed->second.second;
-					const Definition* part = project.definition(instance.definition);
+					const Definition* part = project.definitionOf(instance);
 					if (!part)
 						continue;
 					auto known = pinsByPart.find(part->id());

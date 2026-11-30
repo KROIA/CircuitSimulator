@@ -53,7 +53,7 @@ namespace CircuitSimulator
 			if (only != 0 && instance.id() != only)
 				continue;
 			// The language only names a block's title, which is a shape, not a text field.
-			const Symbol* symbol = drawnSymbol(project, project.definition(instance.definition), standard, QStringLiteral("en"), 0.0, generated);
+			const Symbol* symbol = drawnSymbol(project, project.definitionOf(instance), standard, QStringLiteral("en"), 0.0, generated);
 			if (!symbol)
 				continue;	// a stand-in box: its texts stay where they are
 			const auto designationFound = layout->designations.find(instance.id());

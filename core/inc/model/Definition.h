@@ -395,6 +395,9 @@ namespace CircuitSimulator
 		std::map<QString, ActionBinding> actions;	// replace the definition's default bindings
 		std::map<QString, InstanceText> texts;		// symbol text field key -> moved or hidden (B4)
 		std::map<QString, double> analogValues;		// starting value of an analog action (C3, T-180); absent: its minimum
+		// T-221: the contacts of a pushbutton, switch or position switch (takesContactList()) in this one symbol, left to
+		// right, true = normally open; empty = the definition's own. Project::definitionOf() gives the part these make.
+		std::vector<bool> contacts;
 
 		Id device() const { return m_device; }
 		const std::map<Id, QString>& terminalOverrides() const { return m_terminalOverrides; }	// pin id -> designation
@@ -679,6 +682,26 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API std::vector<PinDecl> pinsOf(const Project& project, const Definition& definition);
 	// The pin `pin` of pinsOf(); nullopt when there is none.
 	CIRCUIT_SIMULATOR_API std::optional<PinDecl> pinOf(const Project& project, const Definition& definition, Id pin);
+
+	// Contact lists (T-221, Review 3 item 12): a pushbutton, switch or position switch whose instance lists its own
+	// contacts (Instance::contacts) in the one symbol, 1 to kMaxContacts of them, each NO or NC; they all switch together.
+	constexpr int kMaxContacts = 8;
+	// A part that takes a contact list: a Contact part driven by hand (isManualDriver) whose pins are poles side by side,
+	// pin 2k+1 at (2k, -2) and 2k+2 at (2k, 2) without designations, and that has a symbol. The main switch does not.
+	CIRCUIT_SIMULATOR_API bool takesContactList(const Definition& part);
+	// The contacts the part `part` has of its own: one per pole, each its normallyOpen default.
+	CIRCUIT_SIMULATOR_API std::vector<bool> ownContacts(const Definition& part);
+	// The contacts `instance` shows: its list, else those of its definition (`part`, the definition it names).
+	CIRCUIT_SIMULATOR_API std::vector<bool> contactsOf(const Definition& part, const Instance& instance);
+	// The part `part` with the contacts `contacts` (takesContactList(), 1..kMaxContacts): the same id, pins 1..2N in
+	// poles 2 grid apart, the normallyOpen default of the first contact, a hidden text parameter contactTypes
+	// ("no,nc,...") the Contact behaviour switches by, and every symbol redrawn: its operator and texts kept, a NO or NC
+	// blade per contact (08 section 3.1), the dashed linkage to the last blade, the bounds grown by 2 per added pole.
+	// Its blades and linkage move with the first contact's `closed` signal, so all of them show "operated" together.
+	CIRCUIT_SIMULATOR_API Definition withContacts(const Definition& part, const std::vector<bool>& contacts);
+	// The file and script texts of one contact: "no", "nc"; and back (nullopt for any other text).
+	CIRCUIT_SIMULATOR_API QString contactTypeName(bool normallyOpen);
+	CIRCUIT_SIMULATOR_API std::optional<bool> contactTypeOf(const QString& name);
 	// The body size of a block as pinsOf() lays it out: the appearance size, a side of 0 sized from the ports.
 	CIRCUIT_SIMULATOR_API QSize blockSize(const Project& project, const Definition& block);
 	// The placement of every port's outer pin as pinsOf() lays it out, the automatic ones included (stored ones keep
@@ -760,8 +783,8 @@ namespace CircuitSimulator
 	inline bool operator==(const Instance& a, const Instance& b)
 	{
 		return a.id() == b.id() && a.device() == b.device() && a.terminalOverrides() == b.terminalOverrides()
-			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra, a.analogValues)
-				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra, b.analogValues);
+			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra, a.analogValues, a.contacts)
+				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra, b.analogValues, b.contacts);
 	}
 	inline bool operator==(const Label& a, const Label& b)
 	{

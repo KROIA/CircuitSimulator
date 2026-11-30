@@ -64,7 +64,7 @@ namespace CircuitSimulator
 			{
 				// T-220: shown over the symbol's default; stored only where the symbol hides it by default.
 				const bool shown = args.value(QStringLiteral("shown")).toBool();
-				const Definition* definition = std::as_const(context.project).definition(instance->definition);
+				const Definition* definition = std::as_const(context.project).definitionOf(*instance);
 				const Symbol* symbol = definition ? symbolOf(*definition, context.project.settings.symbolStandard) : nullptr;
 				const bool byDefault = !symbol || !symbol->mirror || symbol->mirror->shown;
 				text.hidden = !shown;

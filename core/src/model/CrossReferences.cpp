@@ -96,7 +96,7 @@ namespace CircuitSimulator
 			for (const Sheet& sheet : block.sheets())
 				for (const Instance& instance : sheet.instances())
 				{
-					const Definition* part = project.definition(instance.definition);
+					const Definition* part = project.definitionOf(instance);
 					if (instance.device() != 0 && part && part->kind() == Definition::Kind::Part)
 						bound[instance.device()].emplace_back(instance.id(), &instance, &sheet, part);
 				}

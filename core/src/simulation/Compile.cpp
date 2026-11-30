@@ -189,7 +189,7 @@ namespace CircuitSimulator
 					const Instance* instance = block ? block->instance(id) : nullptr;
 					const Device* device = instance && instance->device() != 0 ? block->device(instance->device()) : nullptr;
 					parts << (device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(id));
-					block = instance ? m_project.definition(instance->definition) : nullptr;
+					block = instance ? m_project.definitionOf(*instance) : nullptr;
 				}
 				return parts.join(QLatin1Char('/'));
 			}
@@ -416,7 +416,7 @@ namespace CircuitSimulator
 				m_open.insert(block.id());
 				for (const Instance* instance : instancesById(block))
 				{
-					const Definition* definition = m_project.definition(instance->definition);
+					const Definition* definition = m_project.definitionOf(*instance);
 					if (!definition || definition->kind() == Definition::Kind::Unknown)
 						continue;	// reported by topologyOf()
 					InstancePath child = path;
@@ -615,7 +615,7 @@ namespace CircuitSimulator
 						if (label->kind != Label::Kind::Unknown)
 							labels.push_back(label);	// an unknown kind connects nothing
 					for (const Instance& instance : sheet->instances())
-						if (const Definition* part = m_project.definition(instance.definition))
+						if (const Definition* part = m_project.definitionOf(instance))
 							for (const PinDecl& pin : pinsOf(m_project, *part))
 								nodeAt.emplace(key(instance.pinPosition(pin)), -1);
 					for (const Wire* wire : wires)
@@ -629,7 +629,7 @@ namespace CircuitSimulator
 						topology.nodes.push_back({ {}, sheet->id(), QPoint(point.first, point.second) });
 					}
 					for (const Instance& instance : sheet->instances())
-						if (const Definition* part = m_project.definition(instance.definition))
+						if (const Definition* part = m_project.definitionOf(instance))
 							for (const PinDecl& pin : pinsOf(m_project, *part))
 								topology.pinNodes[{ instance.id(), pin.id() }] = nodeAt.at(key(instance.pinPosition(pin)));
 					for (const Label* label : labels)
@@ -720,7 +720,7 @@ namespace CircuitSimulator
 				for (const auto& [ref, node] : topology.pinNodes)
 				{
 					const Instance* instance = block.instance(ref.instance);
-					const Definition* part = instance ? m_project.definition(instance->definition) : nullptr;
+					const Definition* part = instance ? m_project.definitionOf(*instance) : nullptr;
 					if (!part)
 						continue;
 					auto known = pinsByPart.find(part->id());
@@ -787,7 +787,7 @@ namespace CircuitSimulator
 				// A fan-out member pin whose domain is not its member's (a part not regenerated since the bus changed).
 				for (const Instance* instance : instancesById(block))
 				{
-					const Definition* part = m_project.definition(instance->definition);
+					const Definition* part = m_project.definitionOf(*instance);
 					if (!part || part->kind() != Definition::Kind::Part || part->behaviour != Keys::kFanOut)
 						continue;
 					const std::vector<PinDecl> pins = pinsOf(m_project, *part);
@@ -905,7 +905,7 @@ namespace CircuitSimulator
 				std::map<Id, std::vector<Id>> drivers;	// device -> the instances driving it
 				for (const Instance* instance : instances)
 				{
-					const Definition* part = m_project.definition(instance->definition);
+					const Definition* part = m_project.definitionOf(*instance);
 					if (!part)
 					{
 						m_diagnostics.push_back(finding(Source::Compile, Severity::Error, QStringLiteral("compile.missingDefinition"),
@@ -967,7 +967,7 @@ namespace CircuitSimulator
 				for (const auto& [pin, node] : topology.pinNodes)
 				{
 					const Instance* instance = block.instance(pin.instance);
-					const Definition* part = instance ? m_project.definition(instance->definition) : nullptr;
+					const Definition* part = instance ? m_project.definitionOf(*instance) : nullptr;
 					if (!part)
 						continue;
 					const bool source = part->behaviour == Keys::kSource || part->behaviour == Keys::kTransformer || part->behaviour == Keys::kEarth;
@@ -1053,7 +1053,7 @@ namespace CircuitSimulator
 				for (const auto& [pin, node] : topology.pinNodes)
 				{
 					const Instance* instance = block.instance(pin.instance);
-					const Definition* part = instance ? m_project.definition(instance->definition) : nullptr;
+					const Definition* part = instance ? m_project.definitionOf(*instance) : nullptr;
 					if (!part || part->kind() != Definition::Kind::Part)
 						continue;
 					const std::size_t net = netOf[std::size_t(node)];
@@ -1116,7 +1116,7 @@ namespace CircuitSimulator
 					if (instance->device() == 0)
 						continue;
 					Bound& entry = bound[instance->device()];
-					const Definition* part = m_project.definition(instance->definition);
+					const Definition* part = m_project.definitionOf(*instance);
 					if (!part)
 						continue;
 					const std::vector<PinDecl> pins = pinsOf(m_project, *part);
@@ -1255,7 +1255,7 @@ namespace CircuitSimulator
 					for (const Instance* instance : byId(sheet->instances()))
 					{
 						std::vector<QPointF> points = { QPointF(instance->position) };
-						if (const Definition* part = m_project.definition(instance->definition))
+						if (const Definition* part = m_project.definitionOf(*instance))
 							for (const PinDecl& pin : pinsOf(m_project, *part))
 								points.push_back(QPointF(instance->pinPosition(pin)));
 						reportOutside(instance->id(), points);
@@ -1539,7 +1539,7 @@ namespace CircuitSimulator
 		for (const Id id : path)
 		{
 			const Instance* instance = block ? block->instance(id) : nullptr;
-			const Definition* definition = instance ? project.definition(instance->definition) : nullptr;
+			const Definition* definition = instance ? project.definitionOf(*instance) : nullptr;
 			if (!definition || definition->kind() == Definition::Kind::Unknown)
 				return {};
 			at.push_back(id);

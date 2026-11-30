@@ -2,6 +2,7 @@
 // @brief The behaviours (02 section 1): Source, Earth, Transformer, Contact, Selector, Terminal, Coil; the behaviour table
 // and the factory. Thresholds and constants follow the web app's step().
 #include "BehaviourSupport.h"
+#include <QStringList>
 
 namespace CircuitSimulator
 {
@@ -196,43 +197,46 @@ namespace CircuitSimulator
 			std::vector<int> m_elements;
 		};
 
-		// Pins pairwise, one pole per pair. Operated while `switch` or `switchManual` is on.
+		// Pins pairwise, one pole per pair. Operated while `switch` or `switchManual` is on. Every pole is normallyOpen,
+		// unless the part lists its contacts (T-221, contactTypes "no,nc,..."): then pole k is NO or NC as listed, and
+		// all of them switch together. `closed` is the state of the first pole.
 		class Contact : public BehaviourOf<Contact>, public ElectricalPart
 		{
 		public:
 			explicit Contact(const RuntimeModel::Component& component)
-				: m_normallyOpen(flag(component, Keys::kNormallyOpen, true))
-				, m_poles(int(component.pins.size() / 2))
-				, m_closed(!m_normallyOpen)
-			{}
+				: m_normallyOpen(std::size_t(component.pins.size() / 2), flag(component, Keys::kNormallyOpen, true))
+			{
+				const QStringList types = text(component, Keys::kContactTypes, QString()).split(QLatin1Char(','), Qt::SkipEmptyParts);
+				for (qsizetype pole = 0; pole < types.size() && std::size_t(pole) < m_normallyOpen.size(); ++pole)
+					m_normallyOpen[std::size_t(pole)] = types[pole].trimmed() != QLatin1String("nc");
+			}
 
 			void applyActions(StepContext& ctx) override
 			{
 				const bool operated = ctx.action(Keys::kSwitch) || ctx.action(Keys::kSwitchManual);
-				const bool closed = operated == m_normallyOpen;
-				if (closed != m_closed)
+				if (operated != m_operated)
 				{
-					m_closed = closed;
+					m_operated = operated;
 					ctx.markDirty();
 				}
 			}
 
 			void stamp(ElectricalNetwork& net) override
 			{
-				if (m_closed)
-					for (int pole = 0; pole < m_poles; ++pole)
-						net.connection(2 * pole, 2 * pole + 1);
+				for (std::size_t pole = 0; pole < m_normallyOpen.size(); ++pole)
+					if (m_operated == m_normallyOpen[pole])
+						net.connection(int(2 * pole), int(2 * pole + 1));
 			}
 
 			void update(StepContext& ctx) override
 			{
-				ctx.setSignal(Keys::kClosed, m_closed);
+				const bool first = m_normallyOpen.empty() || m_normallyOpen.front();
+				ctx.setSignal(Keys::kClosed, m_operated == first);
 			}
 
 		private:
-			bool m_normallyOpen;
-			int m_poles;
-			bool m_closed;
+			std::vector<bool> m_normallyOpen;	// per pole
+			bool m_operated = false;
 		};
 
 		// Selector switch 0-I-II (T-164): pins pairwise, one pole per pair (two poles); positions 0 (all open), 1 (pole 1

@@ -428,7 +428,7 @@ namespace CircuitSimulator
 		for (const Sheet& sheet : block.sheets())
 			for (const Instance& instance : sheet.instances())
 			{
-				const Definition* definition = project.definition(instance.definition);
+				const Definition* definition = project.definitionOf(instance);
 				const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 				if (!symbol || !hasRules(symbol->shapes))
 					continue;

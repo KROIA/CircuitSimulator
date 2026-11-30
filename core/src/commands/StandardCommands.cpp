@@ -111,10 +111,10 @@ namespace CircuitSimulator
 			for (Id step : path)
 			{
 				const Instance* inside = block ? block->instance(step) : nullptr;
-				block = inside ? project.definition(inside->definition) : nullptr;
+				block = inside ? project.definitionOf(*inside) : nullptr;
 			}
 			const Instance* part = block ? block->instance(instance) : nullptr;
-			return part ? project.definition(part->definition) : nullptr;
+			return part ? project.definitionOf(*part) : nullptr;
 		}
 
 		// A definition by id text, else by English name.
@@ -648,7 +648,7 @@ namespace CircuitSimulator
 								 id = context.selection.front();
 							 const Definition* block = context.project.definition(context.block);
 							 const Instance* source = block ? block->instance(id) : nullptr;
-							 const Definition* part = source ? context.project.definition(source->definition) : nullptr;
+							 const Definition* part = source ? context.project.definitionOf(*source) : nullptr;
 							 std::vector<Id> linked;
 							 if (part && isManualDriver(*part) && source->device() != 0)
 								 linked = linkedInstances(context.project, *block, id);
@@ -714,6 +714,66 @@ namespace CircuitSimulator
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContacts"), QStringLiteral("contacts") });
 							 return commitEdit(context, QStringLiteral("edit.setContacts"), [&](Transaction& t) {
 								 return done(setContactCount(t, context.block, *ids, int(requested), context.libraries));
+							 });
+						 }));
+
+			// Contact lists (T-221, Review 3 item 12): contacts added, removed and typed in the one symbol of a pushbutton,
+			// switch or position switch. Without `instance` they act on the selected parts that take a contact list, so the
+			// + and - keys work on a mixed selection.
+			const auto contactInstances = [](CommandContext& context, const Args& args) -> std::optional<std::vector<Id>> {
+				std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
+				if (!ids || args.contains(QStringLiteral("instance")))
+					return ids;
+				const Definition* block = context.project.definition(context.block);
+				std::vector<Id> listed;
+				for (const Id id : *ids)
+				{
+					const Instance* instance = block ? block->instance(id) : nullptr;
+					const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+					if (part && takesContactList(*part))
+						listed.push_back(id);
+				}
+				return listed;
+			};
+			const ArgumentInfo contactInstance{ QStringLiteral("instance"), Type::Elements, false,
+												QStringLiteral("one or a list (id or notation S1, #17); default: the selected pushbuttons and switches") };
+			registry.add({ QStringLiteral("edit.addContact"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).")),
+						   { contactInstance }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Add Contact")), QKeySequence(Qt::Key_Plus), {} },
+						 {}, resolvingElements(QStringLiteral("edit.addContact"), [contactInstances](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = contactInstances(context, args);
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.addContact"), QStringLiteral("instance") });
+							 return commitEdit(context, QStringLiteral("edit.addContact"), [&](Transaction& t) {
+								 return done(addContact(t, context.block, *ids));
+							 });
+						 }));
+			registry.add({ QStringLiteral("edit.removeContact"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.")),
+						   { contactInstance }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Remove Contact")), QKeySequence(Qt::Key_Minus), {} },
+						 {}, resolvingElements(QStringLiteral("edit.removeContact"), [contactInstances](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = contactInstances(context, args);
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.removeContact"), QStringLiteral("instance") });
+							 return commitEdit(context, QStringLiteral("edit.removeContact"), [&](Transaction& t) {
+								 return done(removeContact(t, context.block, *ids));
+							 });
+						 }));
+			registry.add({ QStringLiteral("edit.setContactTypes"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the contacts of pushbuttons and switches in one step: NO or NC each, 1 to 8; a wired contact that would go refuses it.")),
+						   { contactInstance, { QStringLiteral("contacts"), Type::Text, true, QStringLiteral("no or nc per contact, left to right, e.g. \"no,nc,nc\"") } },
+						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Contact Types")), {}, {} },
+						 {}, resolvingElements(QStringLiteral("edit.setContactTypes"), [contactInstances](CommandContext& context, const Args& args) {
+							 const std::optional<std::vector<Id>> ids = contactInstances(context, args);
+							 if (!ids)
+								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContactTypes"), QStringLiteral("instance") });
+							 std::vector<bool> contacts;
+							 for (const QString& text : args.value(QStringLiteral("contacts")).toString().split(QLatin1Char(',')))
+							 {
+								 const std::optional<bool> type = contactTypeOf(text.trimmed().toLower());
+								 if (!type)
+									 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setContactTypes"), QStringLiteral("contacts") });
+								 contacts.push_back(*type);
+							 }
+							 return commitEdit(context, QStringLiteral("edit.setContactTypes"), [&](Transaction& t) {
+								 return done(setContactTypes(t, context.block, *ids, contacts));
 							 });
 						 }));
 
@@ -1135,7 +1195,7 @@ namespace CircuitSimulator
 				std::vector<const Instance*> blocks;
 				for (const Instance* instance : scope ? named(*scope, level) : std::vector<const Instance*>())
 				{
-					const Definition* definition = project.definition(instance->definition);
+					const Definition* definition = project.definitionOf(*instance);
 					if (definition && definition->kind() == Definition::Kind::Block)
 						blocks.push_back(instance);
 				}
@@ -1146,7 +1206,7 @@ namespace CircuitSimulator
 			}
 			std::vector<std::pair<const Instance*, const ParameterDecl*>> parts;
 			for (const Instance* instance : scope ? named(*scope, owner) : std::vector<const Instance*>())
-				if (const Definition* definition = project.definition(instance->definition); definition && definition->kind() == Definition::Kind::Part)
+				if (const Definition* definition = project.definitionOf(*instance); definition && definition->kind() == Definition::Kind::Part)
 					for (const ParameterDecl& decl : definition->parameters)
 						if (decl.key == key)
 							parts.emplace_back(instance, &decl);
@@ -1912,7 +1972,7 @@ namespace CircuitSimulator
 							 for (const Sheet& sheet : block ? block->sheets() : std::vector<Sheet>())
 								 for (const Instance& instance : sheet.instances())
 								 {
-									 const Definition* definition = context.project.definition(instance.definition);
+									 const Definition* definition = context.project.definitionOf(instance);
 									 const Device* device = block->device(instance.device());
 									 parts.append(QVariantMap{ { QStringLiteral("id"), qulonglong(instance.id()) },
 															   { QStringLiteral("sheet"), qulonglong(sheet.id()) },

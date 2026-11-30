@@ -153,7 +153,7 @@ namespace CircuitSimulator
 		// The grid point of the pin of `instance` whose terminal designation or name is `pin` (case-insensitive).
 		std::optional<QPointF> pinOf(const Project& project, const Definition& block, const Instance& instance, const QString& pin)
 		{
-			const Definition* definition = project.definition(instance.definition);
+			const Definition* definition = project.definitionOf(instance);
 			if (!definition)
 				return std::nullopt;
 			for (const PinDecl& decl : pinsOf(project, *definition))
@@ -332,7 +332,7 @@ namespace CircuitSimulator
 		const Definition* definition = blockDefinition();
 		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
 		const Instance* placed = shown && instance != 0 ? instanceOn(*shown, instance) : nullptr;
-		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
+		const Definition* inner = placed ? m_project->definitionOf(*placed) : nullptr;
 		if (!inner || inner->kind() != Definition::Kind::Block || inner->sheets().empty())
 			return std::nullopt;
 		InstancePath path = instancePath();
@@ -425,7 +425,7 @@ namespace CircuitSimulator
 		const Definition* definition = blockDefinition();
 		const Sheet* shown = definition ? definition->sheet(sheet()) : nullptr;
 		const Instance* placed = shown && instance != 0 ? instanceOn(*shown, instance) : nullptr;
-		const Definition* inner = placed ? m_project->definition(placed->definition) : nullptr;
+		const Definition* inner = placed ? m_project->definitionOf(*placed) : nullptr;
 		return inner && inner->kind() == Definition::Kind::Block && !inner->sheets().empty() ? placed->id() : 0;
 	}
 
@@ -605,7 +605,7 @@ namespace CircuitSimulator
 		{
 			const Definition* holder = m_project->definition(at);
 			const Instance* instance = holder ? holder->instance(id) : nullptr;
-			const Definition* inner = instance ? m_project->definition(instance->definition) : nullptr;
+			const Definition* inner = instance ? m_project->definitionOf(*instance) : nullptr;
 			if (!inner)
 				break;
 			levels.append(QStringLiteral("%1 (%2)").arg(instanceTag(*holder, *instance), localized(inner->name, language)));

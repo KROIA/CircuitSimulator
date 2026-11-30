@@ -5,6 +5,7 @@
 #include "model/Definition.h"
 #include <QDateTime>
 #include <array>
+#include <memory>
 #include <tuple>
 
 namespace CircuitSimulator
@@ -249,7 +250,15 @@ namespace CircuitSimulator
 
 		const std::map<QUuid, Definition>& definitions() const { return m_definitions; }
 
+		// The definition `instance` places as it shows it: definition(instance.definition), or for an instance with a
+		// contact list (T-221, Instance::contacts) on a part that takes one, that part with those contacts (withContacts():
+		// the same id, its own pins and symbol). The latter is made on first use and kept until the part's content changes
+		// (its stamp); it is not in definitions() and never written. nullptr when the project has no such definition.
+		CIRCUIT_SIMULATOR_API const Definition* definitionOf(const Instance& instance) const;
+
 	private:
 		std::map<QUuid, Definition> m_definitions;
+		// definitionOf(): (part id, contacts) -> (stamp of the part it was made from, the part with those contacts).
+		mutable std::map<std::pair<QUuid, std::vector<bool>>, std::pair<quint64, std::shared_ptr<const Definition>>> m_withContacts;
 	};
 }

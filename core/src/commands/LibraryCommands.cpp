@@ -95,7 +95,7 @@ namespace CircuitSimulator
 				open.pop_back();
 				for (const Sheet& sheet : current->sheets())
 					for (const Instance& instance : sheet.instances())
-						if (project.definition(instance.definition) && reached.insert(instance.definition).second)
+						if (project.definitionOf(instance) && reached.insert(instance.definition).second)
 							open.push_back(instance.definition);
 			}
 			return reached;

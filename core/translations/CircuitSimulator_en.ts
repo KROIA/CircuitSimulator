@@ -1495,6 +1495,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 has no contacts to add or remove; only pushbuttons, switches and position switches do.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 can have 1 to %2 contacts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 keeps at least one contact.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3099,6 +3111,22 @@
     </message>
     <message>
         <source>Contacts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contacts of this switch, side by side in its symbol; they switch together. + and - add or remove one on the sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NO (normally open)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NC (normally closed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contact %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7109,6 +7137,30 @@
     </message>
     <message>
         <source>Set Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Contact</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Contact</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the contacts of pushbuttons and switches in one step: NO or NC each, 1 to 8; a wired contact that would go refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Contact Types</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

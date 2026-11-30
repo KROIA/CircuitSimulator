@@ -127,7 +127,7 @@ namespace CircuitSimulator
 			for (Id step : lookup.ref.path)
 			{
 				const Instance* inside = block ? block->instance(step) : nullptr;
-				block = inside ? context.project.definition(inside->definition) : nullptr;
+				block = inside ? context.project.definitionOf(*inside) : nullptr;
 			}
 			if (!block)
 				return {};

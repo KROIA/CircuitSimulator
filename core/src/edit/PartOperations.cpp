@@ -153,7 +153,10 @@ namespace CircuitSimulator
 
 			// A new contact starts as an auxiliary contact: it follows its device (02 section 4).
 			BehaviourInfo contact{ Keys::kContact, texts(u"Contact", u"Kontakt"), {}, {}, {}, QString(), QString(), true };
-			contact.parameters = { parameter(Keys::kNormallyOpen, true, Exposure::ReadOnly, texts(u"Normally open", u"Schliesser")) };
+			// contactTypes (T-221): NO or NC per pole ("no,nc,..."), empty = every pole as normallyOpen; a switch's contact
+			// list sets it.
+			contact.parameters = { parameter(Keys::kNormallyOpen, true, Exposure::ReadOnly, texts(u"Normally open", u"Schliesser")),
+								   parameter(Keys::kContactTypes, QString(), Exposure::Hidden, texts(u"Contact types", u"Kontaktarten")) };
 			ActionSource device;
 			device.kind = ActionSource::Kind::Device;
 			contact.actions = { action(Keys::kSwitch, { device }, true, Exposure::ReadOnly, texts(u"Switch (from the device)", u"Schalten (vom Betriebsmittel)")),

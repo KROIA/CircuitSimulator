@@ -190,6 +190,16 @@ The contacts of a device are numbered by themselves, in the order they were plac
 
 On the sheet, a contact or switch shows its tag left of the symbol, with the `/1.3` reference to its coil or pushbutton below it, and its terminal numbers right of the symbol. A mirrored contact has them the other way round.
 
+### Contacts of a switch
+
+A pushbutton, switch or position switch can have **1 to 8 contacts** side by side in one symbol, under one tag. All contacts switch together, so pressing the button opens every NC contact and closes every NO contact at once.
+- Select the switch on the sheet and press **+** to add a contact or **-** to remove the last one. A new contact copies the type of the last contact.
+- In the Properties panel, **Contacts** sets the number, and one row per contact (**Contact 1**, **Contact 2**, …) sets its type: **NO** (normally open) or **NC** (normally closed).
+- The symbol grows to the right by one grid step pair per contact, and the new terminals are numbered on: `1-2`, `3-4`, `5-6`, and so on.
+- A contact that is still wired can't be removed. Delete its wires first; the Messages panel names the terminal.
+
+Each change is one undo step. In scripts the commands are `edit.addContact({instance: id})`, `edit.removeContact({instance: id})` and `edit.setContactTypes({instance: id, contacts: 'no,nc,no'})`. The project file stores the list only for a switch whose contacts differ from the library part.
+
 ### Renumbering
 
 **Tools → Devices → Renumber** opens **Renumber Devices**:

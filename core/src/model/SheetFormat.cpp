@@ -152,7 +152,7 @@ namespace CircuitSimulator
 			if (instance.id() == element)
 			{
 				points.push_back(QPointF(instance.position));
-				if (const Definition* part = project.definition(instance.definition))
+				if (const Definition* part = project.definitionOf(instance))
 					for (const PinDecl& pin : pinsOf(project, *part))
 						points.push_back(QPointF(instance.pinPosition(pin)));
 				return points;

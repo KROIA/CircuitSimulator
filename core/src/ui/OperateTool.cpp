@@ -125,7 +125,7 @@ namespace CircuitSimulator
 
 		const Definition* block = context.project.definition(view.block());
 		const Instance* instance = block ? block->instance(view.elementAt(event->position())) : nullptr;
-		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+		const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
 
 		// The next press after a lock-press releases it; on a locked part that is all it does.
 		const QString prefix = instance ? partPrefix(*path, instance->id()) : QString();
@@ -493,7 +493,7 @@ namespace CircuitSimulator
 		{
 			QString terminal = instance ? block.terminal(project, PinRef{ probe.instance, probe.pin }) : QString();
 			if (terminal.isEmpty())
-				if (const Definition* part = instance ? project.definition(instance->definition) : nullptr)
+				if (const Definition* part = instance ? project.definitionOf(*instance) : nullptr)
 					for (const PinDecl& pin : pinsOf(project, *part))
 						if (pin.id() == probe.pin)
 							terminal = pin.name;
@@ -505,7 +505,7 @@ namespace CircuitSimulator
 			break;
 		case ProbeResult::Kind::Part:
 		{
-			const Definition* part = instance ? project.definition(instance->definition) : nullptr;
+			const Definition* part = instance ? project.definitionOf(*instance) : nullptr;
 			QString title = instance ? nameOf(block, *instance) : QString();
 			if (part)
 				title += QStringLiteral(" (") + localized(part->name, uiLanguage()) + QLatin1Char(')');
@@ -543,7 +543,7 @@ namespace CircuitSimulator
 		const std::optional<InstancePath> path = livePathOf(view);
 		const Definition* block = path ? context.project.definition(view.block()) : nullptr;
 		const Instance* instance = block ? block->instance(view.elementAt(viewport)) : nullptr;
-		const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+		const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
 		if (!part)
 			return nullptr;
 		const QStringList* signalNames = behaviourSignals(part->behaviour);

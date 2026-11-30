@@ -261,7 +261,7 @@ namespace CircuitSimulator
 		{
 			const Definition* block = project.definition(at);
 			const Instance* instance = block ? block->instance(id) : nullptr;
-			const Definition* inner = instance ? project.definition(instance->definition) : nullptr;
+			const Definition* inner = instance ? project.definitionOf(*instance) : nullptr;
 			if (!inner || inner->kind() != Definition::Kind::Block)
 				return QUuid();
 			at = inner->id();

@@ -105,7 +105,7 @@ namespace CircuitSimulator
 			{
 				path.push_back(instance->id());
 				visit(path, block, sheet, *instance);
-				const Definition* inner = project.definition(instance->definition);
+				const Definition* inner = project.definitionOf(*instance);
 				if (inner && inner->kind() == Definition::Kind::Block && std::find(open.begin(), open.end(), inner->id()) == open.end())
 					walk(project, *inner, path, open, visit);
 				path.pop_back();
@@ -195,7 +195,7 @@ namespace CircuitSimulator
 			{
 				const Definition* block = project.definition(current);
 				const Instance* instance = block ? stepOf(*block, step) : nullptr;
-				const Definition* inner = instance ? project.definition(instance->definition) : nullptr;
+				const Definition* inner = instance ? project.definitionOf(*instance) : nullptr;
 				if (!inner || inner->kind() != Definition::Kind::Block)
 					return std::nullopt;
 				path.push_back(instance->id());

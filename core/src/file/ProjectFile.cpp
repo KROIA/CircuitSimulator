@@ -69,6 +69,11 @@
 // A trace without the ids its kind needs, or a negative window, is file.invalid; an unknown kind file.unsupported.
 // The kind `measure` (I-043: a measured quantity, instance and name like a signal) came after T-174 without a version
 // step: no released version reads `scope` (0.4.0 keeps it as an unknown top-level key).
+// Contact lists (T-221, additive in version 2): an instance's `contacts` ["no", "nc", ...] (1 to kMaxContacts entries)
+// lists the contacts of a pushbutton, switch or position switch in its one symbol; written only when the instance has a
+// list of its own (the edit commands drop a list equal to the part's own contacts), so files without it keep their
+// bytes. Another count is file.invalid, another text file.unsupported. A part that takes no list keeps it unused.
+// Older readers keep it as an unknown key and show the part's own contacts.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -965,6 +970,20 @@ namespace CircuitSimulator
 				text.shown = texts[key]["shown"].present() && texts[key]["shown"].boolean();	// T-220
 				text.extra = extrasOf(texts[key]);
 			}
+			// T-221: the contact list of a pushbutton or switch, "no" / "nc" per contact (optional).
+			if (const Node contacts = node["contacts"]; contacts.present())
+			{
+				const qsizetype count = contacts.size();
+				if (count < 1 || count > kMaxContacts)
+					refuse("file.invalid", contacts.path);
+				for (qsizetype k = 0; k < count; ++k)
+				{
+					const std::optional<bool> type = contactTypeOf(contacts[k].string());
+					if (!type)
+						refuse("file.unsupported", contacts[k].path);
+					instance.contacts.push_back(*type);
+				}
+			}
 			return instance;	// the caller reads id and device, then the extras
 		}
 
@@ -1711,6 +1730,13 @@ namespace CircuitSimulator
 					texts[key] = withExtras(item, text.extra);
 				}
 				object["texts"] = texts;
+			}
+			if (!instance.contacts.empty())	// T-221: only an instance with its own contact list, so older files keep their bytes
+			{
+				QJsonArray contacts;
+				for (const bool normallyOpen : instance.contacts)
+					contacts.append(contactTypeName(normallyOpen));
+				object["contacts"] = contacts;
 			}
 			return withExtras(object, instance.extra);
 		}

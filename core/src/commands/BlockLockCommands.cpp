@@ -52,7 +52,7 @@ namespace CircuitSimulator
 		{
 			const Definition* shown = context.project.definition(context.block);
 			const Instance* instance = shown && context.selection.size() == 1 ? shown->instance(context.selection.front()) : nullptr;
-			const Definition* placed = instance ? context.project.definition(instance->definition) : nullptr;
+			const Definition* placed = instance ? context.project.definitionOf(*instance) : nullptr;
 			return placed && placed->kind() == Definition::Kind::Block ? placed->id() : context.block;
 		}
 
@@ -75,7 +75,7 @@ namespace CircuitSimulator
 				for (const Sheet& sheet : current->sheets())
 					for (const Instance& instance : sheet.instances())
 					{
-						const Definition* placed = project.definition(instance.definition);
+						const Definition* placed = project.definitionOf(instance);
 						if (!placed || !reached.insert(placed->id()).second)
 							continue;
 						open.push_back(placed->id());

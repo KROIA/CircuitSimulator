@@ -178,7 +178,7 @@ namespace CircuitSimulator
 			// moved); null otherwise.
 			QRectF defaultTagBox(const Project& project, const Instance& instance, const QString& designation, const QString& standard)
 			{
-				const Definition* definition = project.definition(instance.definition);
+				const Definition* definition = project.definitionOf(instance);
 				const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 				if (!symbol || designation.isEmpty())
 					return QRectF();
@@ -201,7 +201,7 @@ namespace CircuitSimulator
 			std::optional<std::pair<QPointF, TextAnchor>> underTag(const Project& project, const Instance& instance, const QString& designation,
 																	const QString& standard, const QString& text)
 			{
-				const Definition* definition = project.definition(instance.definition);
+				const Definition* definition = project.definitionOf(instance);
 				const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 				if (!symbol || !tagLeftOfContact(*definition, *symbol))
 					return std::nullopt;
@@ -261,7 +261,7 @@ namespace CircuitSimulator
 					if (drives)
 					{
 						// The symbol's placeholder (T-220): its anchor turns and mirrors with the part; else centred below.
-						const Definition* definition = project.definition(instance.definition);
+						const Definition* definition = project.definitionOf(instance);
 						const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 						const bool placed = symbol && symbol->mirror && symbol->mirror->at;
 						const std::size_t mirrors = layout->mirrors.size();
@@ -292,7 +292,7 @@ namespace CircuitSimulator
 						// A timer's contact draws the delay mark left of its blade (T-190): "/1.3" keeps its gap to it.
 						if (const ContactDelay delay = contactDelay(project, block, instance); delay != ContactDelay::None)
 						{
-							const Definition* definition = project.definition(instance.definition);
+							const Definition* definition = project.definitionOf(instance);
 							const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 							const QRectF local = symbol ? symbolDrawingBounds(delayedContactSymbol(*symbol, delay)) : QRectF();
 							if (!local.isNull())
@@ -375,7 +375,7 @@ namespace CircuitSimulator
 			return false;
 		if (found != instance.texts.end() && found->second.shown)
 			return true;
-		const Definition* definition = project.definition(instance.definition);
+		const Definition* definition = project.definitionOf(instance);
 		const Symbol* symbol = definition ? symbolOf(*definition, standard) : nullptr;
 		return !symbol || !symbol->mirror || symbol->mirror->shown;
 	}

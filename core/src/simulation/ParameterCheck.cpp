@@ -27,7 +27,7 @@ namespace CircuitSimulator
 				std::sort(instances.begin(), instances.end(), [](const Instance* a, const Instance* b) { return a->id() < b->id(); });
 				for (const Instance* instance : instances)
 				{
-					const Definition* definition = m_project.definition(instance->definition);
+					const Definition* definition = m_project.definitionOf(*instance);
 					if (!definition || definition->kind() == Definition::Kind::Unknown)
 						continue;
 					for (const auto& [key, value] : instance->parameters)

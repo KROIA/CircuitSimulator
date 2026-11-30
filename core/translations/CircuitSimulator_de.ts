@@ -1495,6 +1495,18 @@
         <translation>Kontakt %1:%2 ist verdrahtet; vor dem Entfernen des Kontakts seine Leitungen löschen.</translation>
     </message>
     <message>
+        <source>%1 has no contacts to add or remove; only pushbuttons, switches and position switches do.</source>
+        <translation>%1 hat keine Kontakte zum Hinzufügen oder Entfernen; das geht nur bei Tastern, Schaltern und Positionsschaltern.</translation>
+    </message>
+    <message>
+        <source>%1 can have 1 to %2 contacts.</source>
+        <translation>%1 kann 1 bis %2 Kontakte haben.</translation>
+    </message>
+    <message>
+        <source>%1 keeps at least one contact.</source>
+        <translation>%1 behält mindestens einen Kontakt.</translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation>Die Anschlussbezeichnung %1 wird bereits von einem anderen Anschluss von %2 verwendet.</translation>
     </message>
@@ -3100,6 +3112,22 @@
     <message>
         <source>Contacts</source>
         <translation>Kontakte</translation>
+    </message>
+    <message>
+        <source>Contacts of this switch, side by side in its symbol; they switch together. + and - add or remove one on the sheet.</source>
+        <translation>Kontakte dieses Schalters, nebeneinander in seinem Symbol; sie schalten gemeinsam. + und - fügen auf dem Blatt einen hinzu oder entfernen einen.</translation>
+    </message>
+    <message>
+        <source>NO (normally open)</source>
+        <translation>Schließer (NO)</translation>
+    </message>
+    <message>
+        <source>NC (normally closed)</source>
+        <translation>Öffner (NC)</translation>
+    </message>
+    <message>
+        <source>Contact %1</source>
+        <translation>Kontakt %1</translation>
     </message>
     <message>
         <source>%1 to %2 A</source>
@@ -7110,6 +7138,30 @@
     <message>
         <source>Set Inputs</source>
         <translation>Eingänge setzen</translation>
+    </message>
+    <message>
+        <source>Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).</source>
+        <translation>Fügt Tastern und Schaltern in einem Schritt einen Kontakt vom Typ ihres letzten hinzu (höchstens 8).</translation>
+    </message>
+    <message>
+        <source>Add Contact</source>
+        <translation>Kontakt hinzufügen</translation>
+    </message>
+    <message>
+        <source>Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.</source>
+        <translation>Entfernt den letzten Kontakt von Tastern und Schaltern in einem Schritt; einer bleibt, und ein verdrahteter Kontakt verhindert es.</translation>
+    </message>
+    <message>
+        <source>Remove Contact</source>
+        <translation>Kontakt entfernen</translation>
+    </message>
+    <message>
+        <source>Sets the contacts of pushbuttons and switches in one step: NO or NC each, 1 to 8; a wired contact that would go refuses it.</source>
+        <translation>Setzt die Kontakte von Tastern und Schaltern in einem Schritt: je Schließer oder Öffner, 1 bis 8; ein verdrahteter Kontakt, der wegfallen würde, verhindert es.</translation>
+    </message>
+    <message>
+        <source>Set Contact Types</source>
+        <translation>Kontaktarten setzen</translation>
     </message>
     <message>
         <source>Opens the project properties: title block layout, title, drawing number, company, customer, plant, location, author, checked by, revision, the compact layout&apos;s fields, logo and custom title-block fields; OK runs project.setProperties (one undo step).</source>

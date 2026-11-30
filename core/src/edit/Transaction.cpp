@@ -20,7 +20,7 @@ namespace CircuitSimulator
 						return true;
 					if (!visited.insert(i.definition).second)
 						continue;
-					const Definition* inner = project.definition(i.definition);
+					const Definition* inner = project.definitionOf(i);
 					if (inner && contains(project, *inner, target, visited))
 						return true;
 				}

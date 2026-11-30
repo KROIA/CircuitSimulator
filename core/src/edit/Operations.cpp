@@ -79,7 +79,7 @@ namespace CircuitSimulator
 				refuseUnknownElement(transaction, instance);
 				return {};
 			}
-			const Definition* definition = transaction.project().definition(i->definition);
+			const Definition* definition = transaction.project().definitionOf(*i);
 			if (!definition)
 			{
 				refuseUnknownDefinition(transaction, i->definition);	// a placeholder
@@ -146,7 +146,7 @@ namespace CircuitSimulator
 		std::vector<QPoint> pinPoints(const Project& project, const Instance& instance)
 		{
 			std::vector<QPoint> points;
-			if (const Definition* definition = project.definition(instance.definition))
+			if (const Definition* definition = project.definitionOf(instance))
 				for (const PinDecl& pin : pinsOf(project, *definition))
 					points.push_back(instance.pinPosition(pin));
 			return points;
@@ -662,7 +662,7 @@ namespace CircuitSimulator
 			transaction.refuse(QStringLiteral("edit.badRotation"), { QString::number(instance.rotation) });
 			return 0;
 		}
-		const Definition* placedDefinition = transaction.project().definition(instance.definition);
+		const Definition* placedDefinition = transaction.project().definitionOf(instance);
 		if (!placedDefinition)
 		{
 			refuseUnknownDefinition(transaction, instance.definition);
@@ -699,7 +699,7 @@ namespace CircuitSimulator
 			for (const Sheet& s : target->sheets())
 				for (const Instance& other : s.instances())
 				{
-					const Definition* otherDefinition = transaction.project().definition(other.definition);
+					const Definition* otherDefinition = transaction.project().definitionOf(other);
 					if (other.id() > newest && other.device() != 0 && otherDefinition && isStripTerminal(transaction.project(), *otherDefinition))
 					{
 						newest = other.id();
@@ -790,7 +790,7 @@ namespace CircuitSimulator
 			for (const Instance& instance : content.instances())
 				if (instance.device() == device.id())
 				{
-					const Definition* definition = project.definition(instance.definition);
+					const Definition* definition = project.definitionOf(instance);
 					used = true;
 					followers = followers && definition && definition->tagLetter.isEmpty();
 				}
@@ -1237,7 +1237,7 @@ namespace CircuitSimulator
 			for (const Sheet& s : target->sheets())
 				for (const Instance& other : s.instances())
 				{
-					const Definition* otherDefinition = project.definition(other.definition);
+					const Definition* otherDefinition = project.definitionOf(other);
 					if (other.device() == device && (!otherDefinition || !isStripTerminal(project, *otherDefinition)))
 					{
 						transaction.refuse(QStringLiteral("edit.stripTaken"), { same->tag });
@@ -1250,7 +1250,7 @@ namespace CircuitSimulator
 		for (const Id id : instances)
 		{
 			Instance* i = target->instance(id);
-			const Definition* definition = project.definition(i->definition);
+			const Definition* definition = project.definitionOf(*i);
 			if (i->device() == device)
 				continue;
 			const PinRef pin{ id, pinsOf(project, *definition).front().id() };
@@ -1351,7 +1351,7 @@ namespace CircuitSimulator
 					refuseUnknownElement(transaction, id);
 					return false;
 				}
-				const Definition* part = project.definition(instance->definition);
+				const Definition* part = project.definitionOf(*instance);
 				if (!part)
 				{
 					refuseUnknownDefinition(transaction, instance->definition);
@@ -1360,7 +1360,7 @@ namespace CircuitSimulator
 				const std::optional<FamilyMember> found = choose(*part);
 				if (!found)
 					return false;
-				if (found->definition->id() == part->id())
+				if (found->definition->id() == part->id() && instance->contacts.empty())
 					continue;
 				std::set<Id> kept;
 				for (const PinDecl& pin : pinsOf(*found->source, *found->definition))
@@ -1392,6 +1392,7 @@ namespace CircuitSimulator
 				Instance* instance = target->instance(swap.instance);
 				const std::vector<QPoint> before = pinPoints(project, *instance);
 				instance->definition = swap.to.definition->id();
+				instance->contacts.clear();	// T-221: the member's own contacts replace a contact list
 				std::map<Id, QString> overrides = instance->terminalOverrides();
 				for (auto it = overrides.begin(); it != overrides.end();)
 					it = swap.keptPins.count(it->first) ? std::next(it) : overrides.erase(it);
@@ -1426,6 +1427,139 @@ namespace CircuitSimulator
 			return FamilyMember{ found->definition, found->source };
 		};
 		return swapToFamilyMember(transaction, block, instances, choose, QStringLiteral("edit.contactWired"));
+	}
+
+	namespace
+	{
+		// Gives each instance the contact list `change` makes of its current one (nullopt: refused by `change`), as
+		// setContactTypes() describes. Every instance is checked first, so a refusal changes nothing.
+		bool changeContacts(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances,
+							const std::function<std::optional<std::vector<bool>>(const QString& name, const std::vector<bool>& current)>& change)
+		{
+			if (instances.empty())
+			{
+				transaction.refuse(QStringLiteral("edit.noElements"));
+				return false;
+			}
+			const Project& project = transaction.project();
+			const Definition* shown = project.definition(block);
+			if (!shown)
+			{
+				refuseUnknownDefinition(transaction, block);
+				return false;
+			}
+			std::vector<std::pair<Id, std::vector<bool>>> changes;
+			const std::vector<Net> nets = shown->nets(project);
+			for (const Id id : instances)
+			{
+				const Instance* instance = shown->instance(id);
+				if (!instance)
+				{
+					refuseUnknownElement(transaction, id);
+					return false;
+				}
+				const Definition* part = project.definition(instance->definition);
+				if (!part)
+				{
+					refuseUnknownDefinition(transaction, instance->definition);
+					return false;
+				}
+				const Device* device = shown->device(instance->device());
+				const QString name = device ? device->tag : localized(part->name, QStringLiteral("en"));
+				if (!takesContactList(*part))
+				{
+					transaction.refuse(QStringLiteral("edit.noContactList"), { name });
+					return false;
+				}
+				const std::vector<bool> current = contactsOf(*part, *instance);
+				const std::optional<std::vector<bool>> next = change(name, current);
+				if (!next)
+					return false;
+				if (next->empty() || int(next->size()) > kMaxContacts)
+				{
+					transaction.refuse(QStringLiteral("edit.contactCount"), { name, QString::number(kMaxContacts) });
+					return false;
+				}
+				if (*next == current)
+					continue;
+				// A pole that goes must not be connected: a wire, a label or another pin on it (D-058).
+				const Definition* now = project.definitionOf(*instance);
+				for (const PinDecl& pin : now ? pinsOf(project, *now) : std::vector<PinDecl>())
+				{
+					if (pin.id() <= Id(2 * next->size()))
+						continue;
+					const PinRef ref{ id, pin.id() };
+					const auto net = std::find_if(nets.begin(), nets.end(), [&ref](const Net& n) { return std::find(n.pins.begin(), n.pins.end(), ref) != n.pins.end(); });
+					if (net != nets.end() && (net->pins.size() > 1 || !net->wires.empty() || !net->labels.empty()))
+					{
+						const QString terminal = shown->terminal(project, ref);
+						transaction.refuse(QStringLiteral("edit.contactWired"), { name, terminal.isEmpty() ? pin.name : terminal });
+						return false;
+					}
+				}
+				changes.emplace_back(id, *next);
+			}
+			if (changes.empty())
+				return true;
+			Definition* target = edited(transaction, block);
+			if (!target)
+				return false;
+			for (const auto& [id, contacts] : changes)
+			{
+				Instance* instance = target->instance(id);
+				const Definition* part = project.definition(instance->definition);
+				const std::vector<QPoint> before = pinPoints(project, *instance);
+				// A list equal to the part's own is not kept, so the file stays as it was (T-221).
+				instance->contacts = part && contacts == ownContacts(*part) ? std::vector<bool>() : contacts;
+				std::map<Id, QString> overrides = instance->terminalOverrides();
+				for (auto it = overrides.begin(); it != overrides.end();)
+					it = it->first <= Id(2 * contacts.size()) ? std::next(it) : overrides.erase(it);
+				instance->restoreTerminalOverrides(overrides);
+				std::vector<QPoint> added;
+				for (const QPoint& point : pinPoints(project, *instance))
+					if (std::find(before.begin(), before.end(), point) == before.end())
+						added.push_back(point);
+				const Sheet* sheet = target->sheetOf(id);
+				if (sheet && !added.empty())
+				{
+					const Id sheetId = sheet->id();
+					splitAtPins(*target, sheetId, added, {});
+					normalizeWires(project, *target, sheetId);
+				}
+			}
+			return true;
+		}
+	}
+
+	bool setContactTypes(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, const std::vector<bool>& contacts)
+	{
+		return changeContacts(transaction, block, instances, [&contacts](const QString&, const std::vector<bool>&) { return std::optional<std::vector<bool>>(contacts); });
+	}
+
+	bool addContact(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances)
+	{
+		return changeContacts(transaction, block, instances, [&transaction](const QString& name, const std::vector<bool>& current) -> std::optional<std::vector<bool>> {
+			if (int(current.size()) >= kMaxContacts)
+			{
+				transaction.refuse(QStringLiteral("edit.contactCount"), { name, QString::number(kMaxContacts) });
+				return std::nullopt;
+			}
+			std::vector<bool> next = current;
+			next.push_back(current.empty() || current.back());	// a copy of the last contact's type
+			return next;
+		});
+	}
+
+	bool removeContact(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances)
+	{
+		return changeContacts(transaction, block, instances, [&transaction](const QString& name, const std::vector<bool>& current) -> std::optional<std::vector<bool>> {
+			if (current.size() <= 1)
+			{
+				transaction.refuse(QStringLiteral("edit.lastContact"), { name });
+				return std::nullopt;
+			}
+			return std::vector<bool>(current.begin(), current.end() - 1);
+		});
 	}
 
 	int inputCount(const Project& project, const Definition& part)
@@ -1539,7 +1673,7 @@ namespace CircuitSimulator
 				refuseUnknownElement(transaction, id);
 				return false;
 			}
-			const Definition* part = project.definition(instance->definition);
+			const Definition* part = project.definitionOf(*instance);
 			if (!part)
 			{
 				refuseUnknownDefinition(transaction, instance->definition);

@@ -53,7 +53,7 @@ namespace CircuitSimulator
 		{
 			std::set<Key> fixed;
 			for (const Instance& instance : sheet.instances())
-				if (const Definition* placed = project.definition(instance.definition))
+				if (const Definition* placed = project.definitionOf(instance))
 					for (const PinDecl& pin : pinsOf(project, *placed))
 						fixed.insert(keyOf(instance.pinPosition(pin)));
 			for (const Label& label : sheet.labels())

@@ -707,7 +707,7 @@ namespace CircuitSimulator
 							 instance = context.selection.front();
 						 const Definition* block = context.project.definition(context.block);
 						 const Instance* source = block ? block->instance(instance) : nullptr;
-						 const Definition* part = source ? context.project.definition(source->definition) : nullptr;
+						 const Definition* part = source ? context.project.definitionOf(*source) : nullptr;
 						 if (!part || !isManualDriver(*part) || !m_bindTool->setSource(instance))
 						 {
 							 CommandResult refused;
@@ -952,10 +952,22 @@ namespace CircuitSimulator
 			const CommandContext& context = m_session->context();
 			const Definition* block = context.project.definition(context.block);
 			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
-			const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+			const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
 			return part && isManualDriver(*part) && instance->device() != 0 ? instance : nullptr;
 		};
 		m_hub->setEnabledCondition(QStringLiteral("tool.linkContacts"), [manualDriver]() { return manualDriver() != nullptr; });
+		// + and - (T-221): a selected pushbutton, switch or position switch gets a contact more or less.
+		const auto contactListSelected = [this]() {
+			const CommandContext& context = m_session->context();
+			const Definition* block = context.project.definition(context.block);
+			return block && std::any_of(context.selection.begin(), context.selection.end(), [&context, block](Id id) {
+				const Instance* instance = block->instance(id);
+				const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
+				return part && takesContactList(*part);
+			});
+		};
+		m_hub->setEnabledCondition(QStringLiteral("edit.addContact"), contactListSelected);
+		m_hub->setEnabledCondition(QStringLiteral("edit.removeContact"), contactListSelected);
 		m_hub->setEnabledCondition(QStringLiteral("edit.unlinkContacts"), [this, manualDriver]() {
 			const Instance* instance = manualDriver();
 			const CommandContext& context = m_session->context();
