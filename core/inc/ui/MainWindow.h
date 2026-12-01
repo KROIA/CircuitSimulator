@@ -9,6 +9,7 @@
 #include "ui/BindTool.h"
 #include "ui/CentreViews.h"
 #include "ui/InsertTools.h"
+#include "ui/PageNavigator.h"
 #include "ui/PanelDocks.h"
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
@@ -301,23 +302,12 @@ namespace CircuitSimulator
 		void placeDropped(const QString& definition, const QPoint& grid);
 		// Keyboard-only operation: the panes in their order (FocusNavigator).
 		std::vector<QWidget*> panes() const;
-		// Pages (T-157): the panel's row follows the active centre tab; the report view follows a rebuild of the pages.
-		void updateShownPage();
-		void followPages();
-		// The title block's page (T-166): every sheet view gets its sheet's page in the document from the Pages panel
-		// (SheetView::setDocumentPage), when its sheet has a format with paper; schedulePageNumbers() does it once in
-		// the next event loop pass (document changes, moves, a rebuild of the pages).
-		void updatePageNumbers();
-		void schedulePageNumbers();
-		PagesPanel* pages() const;	// null while the panels are being made
-		// The page view.previousPage, view.nextPage, view.firstPage or view.lastPage (`step` -1, 1, -2, 2) opens; -1 none.
-		int pageTarget(int step);
-		void addPageCommands();
 
 		ProjectSession* m_session = nullptr;
 		ActionHub* m_hub = nullptr;
 		FileWorkflow* m_files = nullptr;
 		std::unique_ptr<CentreViews> m_centreViews;	// the sheet views and editor tabs of the centre (T-226)
+		std::unique_ptr<PageNavigator> m_pageNavigator;	// the document's pages, the report view (T-226)
 		std::unique_ptr<PanelDocks> m_docks;	// the panels, their layout and title bars (T-226)
 		std::unique_ptr<SheetToolSet> m_tools;	// the sheet tools and the part actions (T-226)
 		RibbonWidget::Ribbon* m_ribbon = nullptr;
@@ -325,9 +315,7 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_insertTab = nullptr;
 		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
 		RibbonWidget::RibbonTab* m_blockTab = nullptr;
-		bool m_pageNumbersPending = false;
 		bool m_destroying = false;	// set first in the destructor
-		QPointer<ReportPageView> m_reportView;
 		FindBar* m_findBar = nullptr;
 		CommandPalette* m_palette = nullptr;
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)

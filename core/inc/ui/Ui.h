@@ -34,6 +34,7 @@
 #include "ui/NewPartDialog.h"
 #include "ui/OperateTool.h"
 #include "ui/OutputTools.h"
+#include "ui/PageNavigator.h"
 #include "ui/PagesPanel.h"
 #include "ui/PanelDocks.h"
 #include "ui/PlaceTool.h"
