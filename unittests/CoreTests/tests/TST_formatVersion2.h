@@ -3,7 +3,8 @@
 // byte for byte; version 3 is refused; file.open loadOnly (the default, also of the CLI) never writes and a save over
 // the old file needs confirmOlder; migrateAndSave writes v2 with a backup; every documentation key round-trips and is
 // omitted at its default; bad values are refused with their JSON pointer; deviceDesignation; device.setArticle,
-// device.setAspects and the new project properties and settings; copy and paste keep article and aspects.
+// device.setAspects and the new project properties and settings; copy and paste keep article and aspects; a part
+// whose behaviour the build does not know loads and refuses to compile with compile.unknownBehaviour (I-059, M6 Q15).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -100,6 +101,7 @@ public:
 		ADD_TEST(TST_formatVersion2::designationTable);
 		ADD_TEST(TST_formatVersion2::deviceCommands);
 		ADD_TEST(TST_formatVersion2::projectCommands);
+		ADD_TEST(TST_formatVersion2::unknownBehaviourRefusesStart);
 		ADD_TEST(TST_formatVersion2::copyPasteKeepsArticle);
 	}
 
@@ -607,6 +609,74 @@ private:
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
 		TEST_ASSERT(bytesOf(session) == initial);
+	}
+
+	// I-059 (M6 plan Q15): the format stays at version 2, so a build that does not know a behaviour (0.5.x opening a 0.6.0
+	// file with logic parts) is not stopped by the version check; the behaviour is. Simulated here with the 0.6.0 logic
+	// example whose behaviours are renamed to ones this build does not know: the file reads (no file error), keeps the
+	// unknown keys on write, and compile refuses with compile.unknownBehaviour at every instance of such a part, with no
+	// model (the start is refused).
+	TEST_FUNCTION(unknownBehaviourRefusesStart)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		QFile example(QStringLiteral(":/examples/logic-gates.csim"));
+		TEST_ASSERT(example.open(QIODevice::ReadOnly));
+		QByteArray bytes = example.readAll();
+		TEST_ASSERT(bytes.contains("\"formatVersion\": 2"));
+		const QStringList logic{ QStringLiteral("Gate"), QStringLiteral("LogicSwitch"), QStringLiteral("Indicator") };
+		for (const QString& behaviour : logic)
+		{
+			const QByteArray known = "\"behaviour\": \"" + behaviour.toUtf8() + "\"";
+			TEST_ASSERT_M(bytes.contains(known), behaviour.toStdString());
+			bytes.replace(known, "\"behaviour\": \"Future" + behaviour.toUtf8() + "\"");
+		}
+
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT_M(readProject(bytes, project, error), (error.code + QLatin1Char(' ') + error.arguments.join(' ')).toStdString());
+		TEST_ASSERT(writeProject(project).contains("\"behaviour\": \"FutureGate\""));
+
+		// The instances of a part with an unknown behaviour, in every block.
+		std::size_t unknown = 0;
+		for (const auto& [id, definition] : project.definitions())
+			for (const Sheet& sheet : definition.sheets())
+				for (const Instance& instance : sheet.instances())
+					if (const Definition* part = project.definition(instance.definition))
+						unknown += part->kind() == Definition::Kind::Part && part->behaviour.startsWith(QLatin1String("Future")) ? 1 : 0;
+		TEST_ASSERT(unknown > 0);
+
+		const CompileResult result = compile(project, project.root);
+		TEST_ASSERT(result.model == nullptr);
+		std::size_t refused = 0;
+		QStringList other;
+		for (const Diagnostic& diagnostic : result.diagnostics)
+			if (diagnostic.code == QLatin1String("compile.unknownBehaviour"))
+			{
+				++refused;
+				TEST_ASSERT(diagnostic.severity == Diagnostic::Severity::Error && diagnostic.arguments.size() == 1
+							&& diagnostic.arguments.front().startsWith(QLatin1String("Future")) && !diagnostic.locations.empty());
+			}
+			else if (diagnostic.severity == Diagnostic::Severity::Error)
+				other.append(diagnostic.code);
+		TEST_COMPARE(refused, unknown);
+		TEST_ASSERT_M(other.isEmpty(), other.join(' ').toStdString());
+
+		// The session refuses the start the same way.
+		ProjectSession session;
+		QTemporaryDir dir;
+		TEST_ASSERT(dir.isValid());
+		const QString path = dir.filePath(QStringLiteral("future.csim"));
+		QFile file(path);
+		TEST_ASSERT(file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size());
+		file.close();
+		TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", path } }).ok);
+		const CommandResult start = session.run(QStringLiteral("sim.start"));
+		TEST_ASSERT(!start.ok && !session.context().simulating());
+		TEST_ASSERT(std::any_of(start.diagnostics.begin(), start.diagnostics.end(),
+								[](const Diagnostic& d) { return d.code == QLatin1String("compile.unknownBehaviour"); }));
+		TEST_ASSERT(session.run(QStringLiteral("file.close")).ok);
 	}
 
 	// Fragment (T-095): copy carries the device's aspects and article; paste gives the new device the same.

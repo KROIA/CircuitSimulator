@@ -1,7 +1,8 @@
 // @file TST_savedScope.h
 // @brief The saved Scope of a project (T-174, 04 "scope"): the optional v2 key { traces: [...], window } reads and
 // writes byte-identically (fixtures/scope/scope.csim, with every trace kind, a path, unknown keys kept); a measurement
-// lane (kind "measure", I-043) writes and reads back and needs instance and name; a project
+// lane (kind "measure", I-043) writes and reads back and needs instance and name; a lane on a logic pin (I-059) is a
+// "potential" trace that file.save writes and file.open restores; a project
 // without it writes no key and an empty Scope writes none; bad traces and windows are refused with file.invalid.
 #pragma once
 
@@ -9,6 +10,7 @@
 #include "UnitTest.h"
 #include "tests/TST_docSlice.h"
 #include <QFile>
+#include <QTemporaryDir>
 
 namespace SavedScopeTestHelpers
 {
@@ -53,6 +55,7 @@ public:
 		ADD_TEST(TST_savedScope::absentWritesNothing);
 		ADD_TEST(TST_savedScope::invalidRefused);
 		ADD_TEST(TST_savedScope::measureRoundTrip);
+		ADD_TEST(TST_savedScope::logicPinRoundTrip);
 	}
 
 private:
@@ -176,6 +179,76 @@ private:
 		TEST_COMPARE(refusal(withScope(golden, "{ \"traces\": [ { \"kind\": \"measure\", \"instance\": 12, \"name\": \"p\" } ] }")), QString("read"));
 		for (const char* scope : { "{ \"traces\": [ { \"kind\": \"measure\", \"name\": \"p\" } ] }", "{ \"traces\": [ { \"kind\": \"measure\", \"instance\": 12 } ] }" })
 			TEST_ASSERT_M(refusal(withScope(golden, scope)).startsWith(QLatin1String("file.invalid")), refusal(withScope(golden, scope)).toStdString());
+	}
+
+	// I-059 (M6): a Scope lane on a logic pin names the net value (kind Potential, like an electrical potential). Stored
+	// as the Scope panel stores a lane (ScopePanel::storeSaved: the ids of the lane's reference), file.save writes it as a
+	// "potential" trace; file.open in another session restores the same lanes, which name the same pins and have a logic
+	// value and a recorded trace while simulating.
+	TEST_FUNCTION(logicPinRoundTrip)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+
+		QTemporaryDir dir;
+		TEST_ASSERT(dir.isValid());
+		const QString path = dir.filePath(QStringLiteral("logic-scope.csim"));
+		const QStringList notations{ QStringLiteral("K1.OUT"), QStringLiteral("P1.IN") };
+		ProjectScope scope;
+		{
+			ProjectSession session;
+			TEST_ASSERT(session.run(QStringLiteral("file.open"), { { "path", ":/examples/logic-gates.csim" } }).ok);
+			const Project& project = session.context().project;
+			for (const QString& notation : notations)
+			{
+				const SignalLookup lookup = signalFromText(project, project.root, notation);
+				TEST_ASSERT_M(lookup.ok() && lookup.ref.kind == SignalRef::Kind::Potential, notation.toStdString());
+				ScopeTrace trace;
+				trace.path = lookup.ref.path;
+				trace.kind = ScopeTrace::Kind::Potential;
+				trace.device = lookup.ref.device;
+				trace.instance = lookup.ref.instance;
+				trace.pin = lookup.ref.pin;
+				trace.name = lookup.ref.name;
+				scope.traces.push_back(trace);
+			}
+			scope.window = 30.0;
+			session.setScope(scope);
+			TEST_ASSERT(!session.isClean());
+			TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", path } }).ok);
+			TEST_ASSERT(session.run(QStringLiteral("file.close")).ok);
+		}
+		const QByteArray written = SavedScopeTestHelpers::contentOf(path);
+		TEST_COMPARE(int(written.count("\"kind\": \"potential\"")), 2);
+
+		ProjectSession reopened;
+		TEST_ASSERT(reopened.run(QStringLiteral("file.open"), { { "path", path } }).ok);
+		const Project& project = reopened.context().project;
+		TEST_ASSERT(project.scope == scope);
+		TEST_COMPARE(project.scope.traces.size(), std::size_t(2));
+		if (project.scope.traces.size() != 2)
+			return;
+		TEST_ASSERT(reopened.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(reopened.run(QStringLiteral("sim.advance"), { { "seconds", 0.05 } }).ok);
+		for (std::size_t k = 0; k < project.scope.traces.size(); ++k)
+		{
+			const ScopeTrace& trace = project.scope.traces[k];
+			TEST_ASSERT(trace.kind == ScopeTrace::Kind::Potential);
+			SignalRef ref;
+			ref.kind = SignalRef::Kind::Potential;
+			ref.path = trace.path;
+			ref.device = trace.device;
+			ref.instance = trace.instance;
+			ref.pin = trace.pin;
+			ref.name = trace.name;
+			TEST_COMPARE(signalToText(project, project.root, ref), notations[int(k)]);
+			// The restored lane has a value and a recorded trace (a logic net is recorded from the start, T-197).
+			const CommandResult value = reopened.run(QStringLiteral("query.signal"), { { "signal", notations[int(k)] } });
+			TEST_ASSERT_M(value.ok && value.data.isValid(), notations[int(k)].toStdString());
+			const CommandResult points = reopened.run(QStringLiteral("query.trace"), { { "signal", notations[int(k)] } });
+			TEST_ASSERT_M(points.ok && !points.data.toList().isEmpty(), notations[int(k)].toStdString());
+		}
+		TEST_ASSERT(reopened.run(QStringLiteral("sim.stop")).ok);
 	}
 };
 
