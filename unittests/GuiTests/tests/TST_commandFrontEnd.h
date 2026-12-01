@@ -7,6 +7,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "ParityHelpers.h"
 #include <QAction>
 #include <QDockWidget>
 #include <QFile>
@@ -194,7 +195,7 @@ private:
 		TEST_COMPARE(window.actionHub().run(QStringLiteral("edit.duplicate")).ok, false);
 		TEST_ASSERT(!buttonEnabled("sim.pause"));	// unthreaded runs cannot run on
 
-		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.stop")));	// the Simulation tab is current
+		TEST_ASSERT(ParityTestHelpers::clickRibbonButton(QStringLiteral("ribbon.sim.stop")));	// the Simulation tab is current
 		TEST_ASSERT(!window.session().context().simulating());
 		TEST_ASSERT_M(window.actionHub().action(QStringLiteral("edit.rotate"))->isEnabled(),
 					  "edit.rotate disabled after the stop; selection size " + std::to_string(window.session().context().selection.size()));

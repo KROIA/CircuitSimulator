@@ -412,8 +412,7 @@ private:
 		ProjectSession& session = window.session();
 		SheetView& view = window.sheetView();
 		view.setFocus();
-		QApplication::processEvents();
-		TEST_ASSERT(view.hasFocus());
+		TEST_ASSERT(ForeignInputGuardTestHelpers::waitForFocus(&view));
 		TEST_ASSERT_M(view.keyboardCursorShown(), "shown in edit mode");
 
 		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);

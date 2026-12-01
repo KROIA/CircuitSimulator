@@ -364,7 +364,7 @@ private:
 
 		// A transition of 0.25 s.
 		QDoubleSpinBox* duration = UnitTest::Gui::find<QDoubleSpinBox>(name + QStringLiteral("duration"));
-		TEST_ASSERT(duration && UnitTest::Gui::setSpinValue(duration, 0.25));
+		TEST_ASSERT(duration && ForeignInputGuardTestHelpers::commitSpinValue(duration, 0.25));
 		TEST_COMPARE(steps(window), base + 5);
 		TEST_ASSERT(ruleOf() && ruleOf()->transition && qAbs(ruleOf()->transition->duration - 0.25) < 1e-9);
 

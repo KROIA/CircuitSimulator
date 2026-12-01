@@ -55,13 +55,11 @@ namespace M3TestHelpers
 		Id t1 = 0;	// in stage (the coil)
 	};
 
-	// Clicks the ribbon button of command `id` on the tab `tab` ("ribbon.tab.<name>"), making the tab current first.
+	// Clicks the ribbon button of command `id` on the tab `tab` ("ribbon.tab.<name>"), making the tab current first. Both
+	// wait for the tab and the button to become usable (I-056).
 	inline bool clickRibbon(const QString& tab, const QString& id)
 	{
-		if (!ParityTestHelpers::selectRibbonTab(tab))
-			return false;
-		QToolButton* button = UnitTest::Gui::find<QToolButton>(QStringLiteral("ribbon.") + id);
-		return button && button->isVisible() && button->isEnabled() && UnitTest::Gui::click(button);
+		return ParityTestHelpers::selectRibbonTab(tab) && ParityTestHelpers::clickRibbonButton(QStringLiteral("ribbon.") + id);
 	}
 
 	// Shows the panel `name` (dock "dock.<name>") in front through View > <panel>: the button toggles, so a hidden panel
