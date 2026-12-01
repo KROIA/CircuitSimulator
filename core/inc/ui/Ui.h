@@ -15,6 +15,7 @@
 #include "ui/BlockParametersDialog.h"
 #include "ui/BusTypeDialog.h"
 #include "ui/CentreArea.h"
+#include "ui/CentreViews.h"
 #include "ui/Clipboard.h"
 #include "ui/CommandPalette.h"
 #include "ui/ComponentBrowser.h"

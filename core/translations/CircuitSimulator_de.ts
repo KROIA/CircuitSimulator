@@ -481,6 +481,25 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::CentreViews</name>
+    <message>
+        <source>Sheet</source>
+        <translation>Blatt</translation>
+    </message>
+    <message>
+        <source>Sheet %1</source>
+        <translation>Blatt %1</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Appearance: %1</source>
+        <translation>Darstellung: %1</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::CommandPalette</name>
     <message>
         <source>Command; @ device tag; + library part</source>
@@ -1272,10 +1291,6 @@
         </translation>
     </message>
     <message>
-        <source>Appearance: %1</source>
-        <translation>Darstellung: %1</translation>
-    </message>
-    <message>
         <source>Sheet</source>
         <translation>Blatt</translation>
     </message>
@@ -1286,14 +1301,6 @@
     <message>
         <source>Output</source>
         <translation>Ausgabe</translation>
-    </message>
-    <message>
-        <source>Sheet %1</source>
-        <translation>Blatt %1</translation>
-    </message>
-    <message>
-        <source>%1 / %2</source>
-        <translation>%1 / %2</translation>
     </message>
 </context>
 <context>

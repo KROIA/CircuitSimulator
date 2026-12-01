@@ -7,6 +7,7 @@
 #include "commands/ProjectSession.h"
 #include "ui/ActionHub.h"
 #include "ui/BindTool.h"
+#include "ui/CentreViews.h"
 #include "ui/InsertTools.h"
 #include "ui/PanelDocks.h"
 #include "ui/OperateTool.h"
@@ -175,11 +176,11 @@ namespace CircuitSimulator
 
 		ProjectSession& session() { return *m_session; }
 		// The current sheet view: the focused one, else the one focused last.
-		SheetView& sheetView() { return *m_view; }
+		SheetView& sheetView() { return *m_centreViews->currentView(); }
 		// All sheet views, oldest first.
-		const std::vector<SheetView*>& sheetViews() const { return m_views; }
+		const std::vector<SheetView*>& sheetViews() const { return m_centreViews->views(); }
 		// The centre: the tab groups holding the sheet views and the editors (T-126).
-		CentreArea& centreArea() { return *m_centre; }
+		CentreArea& centreArea() { return m_centreViews->centre(); }
 		// Adds `widget` as a page in the centre: a tab of the current view's group, made current there (T-126; the
 		// appearance editor, in M4 the symbol editor). Its tab menu's Close removes and deletes it.
 		void addCentreTab(QWidget* widget, const QString& title);
@@ -266,7 +267,7 @@ namespace CircuitSimulator
 		// editor's panel kept with its state. The first time in a window that a symbol editor becomes active while the
 		// dock is hidden, the dock shows (so its pages are found); after that its visibility stays the user's.
 		void setActivePage(QWidget* page);
-		QWidget* activePage() const { return m_activePage; }
+		QWidget* activePage() const { return m_centreViews->activePage(); }
 		// What the Properties dock shows now: the PropertiesPanel or a symbol editor's panel.
 		QWidget* propertiesContent() const;
 
@@ -281,23 +282,12 @@ namespace CircuitSimulator
 		// Blocks (T-077): the name dialog's handlers, the Block tab's visibility, the editor tabs.
 		void setUpBlockActions();
 		void updateBlockTab();
-		void closeAppearanceEditors(bool all);
-		// The tab menu's close and split of `page` (CentreArea::closeRequested, splitRequested).
-		void closePage(QWidget* page);
-		void splitPage(QWidget* page, Qt::Orientation orientation);
-		// Sheet tabs: a new view (a tab of the current view's group, or in a new group beside `splitFrom`'s: right of
-		// it for Qt::Horizontal, below for Qt::Vertical); closing; the current view.
-		SheetView* addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path = {}, Qt::Orientation split = Qt::Horizontal);
-		bool closeView(SheetView* view);
-		void setCurrentView(SheetView* view);
-		// Titles and close buttons of the tabs, the enabled state of view.closeTab.
-		void updateTabs();
-		QString tabTitle(const SheetView& view) const;
-		// After a command: a replaced project resets the tabs; another location shows its tab.
-		void followSession(const QString& id);
-		void resetViews();
-		void saveTabs() const;
-		void restoreTabs();
+		// The current sheet view (null while the views are being made).
+		SheetView* currentView() const;
+		// The window follows the centre (CentreViews): a new view's connections, the current view, the active page.
+		void connectView(SheetView* view);
+		void followCurrentView(SheetView* view);
+		void followActivePage(QWidget* page);
 		void setUpActions();
 		void createRibbon();
 		void setUpThemes();
@@ -327,13 +317,8 @@ namespace CircuitSimulator
 		ProjectSession* m_session = nullptr;
 		ActionHub* m_hub = nullptr;
 		FileWorkflow* m_files = nullptr;
-		SheetView* m_view = nullptr;	// the current one of m_views
-		std::vector<SheetView*> m_views;
-		CentreArea* m_centre = nullptr;
-		int m_nextViewNumber = 1;
-		QUuid m_tabsProject;	// the project the open tabs belong to (saveTabs)
+		std::unique_ptr<CentreViews> m_centreViews;	// the sheet views and editor tabs of the centre (T-226)
 		std::unique_ptr<PanelDocks> m_docks;	// the panels, their layout and title bars (T-226)
-		QPointer<QWidget> m_activePage;
 		std::unique_ptr<SheetToolSet> m_tools;	// the sheet tools and the part actions (T-226)
 		RibbonWidget::Ribbon* m_ribbon = nullptr;
 		RibbonWidget::RibbonTab* m_homeTab = nullptr;
@@ -345,7 +330,6 @@ namespace CircuitSimulator
 		QPointer<ReportPageView> m_reportView;
 		FindBar* m_findBar = nullptr;
 		CommandPalette* m_palette = nullptr;
-		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
 		StatusBar* m_status = nullptr;
 		UpdateNotice* m_updates = nullptr;

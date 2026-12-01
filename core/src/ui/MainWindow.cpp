@@ -8,6 +8,7 @@
 #include "ui/BlockNameDialog.h"
 #include "ui/BlockParametersDialog.h"
 #include "ui/CentreArea.h"
+#include "ui/CentreViews.h"
 #include "ui/Clipboard.h"
 #include "ui/CommandPalette.h"
 #include "ui/FileWorkflow.h"
@@ -105,28 +106,39 @@ namespace CircuitSimulator
 		m_findBar = new FindBar(*m_session, centre);
 		m_findBar->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
 		connect(m_findBar, &FindBar::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });
-		connect(m_findBar, &FindBar::closed, this, [this]() { m_view->setFocus(Qt::OtherFocusReason); });
+		connect(m_findBar, &FindBar::closed, this, [this]() { currentView()->setFocus(Qt::OtherFocusReason); });
 		centreLayout->addWidget(m_findBar);
 		// Sheet tabs (T-065, T-126): plain document tabs in groups, no dock widgets.
-		m_centre = new CentreArea(centre);
-		centreLayout->addWidget(m_centre, 1);
+		CentreArea* centreArea = new CentreArea(centre);
+		centreLayout->addWidget(centreArea, 1);
 		setCentralWidget(centre);
-		connect(m_centre, &CentreArea::pageActivated, this, [this](QWidget* page) {
-			setActivePage(page);	// the Properties dock follows (T-143)
-			if (SheetView* view = qobject_cast<SheetView*>(page))
-				setCurrentView(view);
-			else if (SymbolEditor* editor = qobject_cast<SymbolEditor*>(page))
-				editor->canvas().setFocus(Qt::OtherFocusReason);	// shows the Symbol ribbon tab
+		// The sheet views and editor tabs (T-226); the window follows them, from the first view on.
+		m_centreViews = std::make_unique<CentreViews>(*m_session, *centreArea);
+		connect(m_centreViews.get(), &CentreViews::currentViewChanged, this, &MainWindow::followCurrentView);
+		connect(m_centreViews.get(), &CentreViews::activePageChanged, this, &MainWindow::followActivePage);
+		connect(m_centreViews.get(), &CentreViews::viewAdded, this, &MainWindow::connectView);
+		connect(m_centreViews.get(), &CentreViews::viewLocationMoved, this, [this]() {	// pushed into or out of a block (T-070)
+			updateBlockTab();
+			updateShownPage();	// T-157
+			schedulePageNumbers();	// T-166
 		});
-		connect(m_centre, &CentreArea::closeRequested, this, [this](QWidget* page) { closePage(page); });
-		connect(m_centre, &CentreArea::splitRequested, this, [this](QWidget* page, Qt::Orientation orientation) { splitPage(page, orientation); });
-		setCurrentView(addView({}, 0, nullptr));	// follows the session until a project opens
+		connect(m_centreViews.get(), &CentreViews::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });	// T-085
+		connect(m_centreViews.get(), &CentreViews::pageClosing, this, [this](QWidget* page) {
+			if (page == m_reportView)
+				m_reportView = nullptr;
+		});
+		connect(m_centreViews.get(), &CentreViews::resetting, this, [this]() {
+			if (m_reportView)
+				m_centreViews->closePage(m_reportView);	// T-157
+		});
+		m_centreViews->setCurrentView(m_centreViews->addView({}, 0, nullptr));	// follows the session until a project opens
 
 		m_docks = std::make_unique<PanelDocks>(*this, *m_session);	// the library, properties and messages docks
-		m_docks->messages().setView(m_view);
+		m_docks->messages().setView(currentView());
 		m_docks->messages().setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
+		m_centreViews->setActionHub(m_hub);
 		m_docks->propertiesPanel().setActionHub(m_hub);	// action keys clashing with command shortcuts
 		// The command palette (T-207) floats over the centre area.
 		m_palette = new CommandPalette(*m_hub, centre);
@@ -134,17 +146,16 @@ namespace CircuitSimulator
 		connect(m_palette, &CommandPalette::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });
 		connect(m_palette, &CommandPalette::closed, this, [this]() {
 			if (!m_destroying)
-				m_view->setFocus(Qt::OtherFocusReason);
+				currentView()->setFocus(Qt::OtherFocusReason);
 		});
 		new MouseNavigation(*this, *m_hub);	// mouse buttons of view.back, view.forward, ... (T-094)
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
-		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() {	// fits the new sheets
-			for (SheetView* view : m_views)
-				view->setLocation(view->block(), view->sheet(), true, view->instancePath());
-		});
+		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() { m_centreViews->refit(); });	// fits the new sheets
 		connect(m_files, &FileWorkflow::failed, this, &MainWindow::showFailure);
 		m_tools = std::make_unique<SheetToolSet>(*m_session, *m_hub);
+		m_centreViews->setToolChooser([this]() -> SheetTool* { return &m_tools->modeTool(m_session->context().simulating()); });
 		m_symbolEditors = new SymbolEditors(*this, *m_hub);	// T-118
+		m_centreViews->setSymbolEditors(m_symbolEditors);
 		m_files->setEditorPrompt([this]() { return m_symbolEditors->confirmCloseAll(); });	// T-144
 		m_docks->addHubPanels(*m_hub);	// the component browser, Pages, Scope, Scripts, Tests and Phasors
 		// Library files that fail to load (T-097): library.unreadable warnings in the Messages panel.
@@ -179,13 +190,13 @@ namespace CircuitSimulator
 		m_hub->setEnabledCondition(QStringLiteral("test.runAll"), [this]() { return !m_docks->testsPanel()->isBusy() && m_docks->testsPanel()->testCount() > 0; });
 		connect(m_docks->testsPanel(), &TestsPanel::busyChanged, m_hub, [this]() { m_hub->refresh(); });
 		createRibbon();
-		m_focus = std::make_unique<FocusNavigator>(*this, [this]() { return panes(); }, [this]() -> QWidget* { return m_view; });
+		m_focus = std::make_unique<FocusNavigator>(*this, [this]() { return panes(); }, [this]() -> QWidget* { return currentView(); });
 		m_focus->setRibbon(m_ribbonBar, m_ribbon);
 		setUpThemes();
-		for (SheetView* view : m_views)
+		for (SheetView* view : m_centreViews->views())
 			view->setTool(&m_tools->selectTool());
 
-		m_status = new StatusBar(*m_session, *m_view, this);
+		m_status = new StatusBar(*m_session, *currentView(), this);
 		setStatusBar(m_status);
 		connect(&m_docks->messages(), &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
 		connect(m_status, &StatusBar::messagesRequested, this, [this]() { m_docks->showMessages(); });
@@ -193,14 +204,14 @@ namespace CircuitSimulator
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
 		connect(m_session, &ProjectSession::commandFinished, this, [this](const QString& id) {
-			followSession(id);	// before the mode: a replaced project has its views again
+			m_centreViews->followSession(id);	// before the mode: a replaced project has its views again
 			updateMode();		// pause, open
 		});
 		connect(m_session, &ProjectSession::locationChanged, this,
 				[this](const QUuid& block, Id sheet, const InstancePath& path) { showLocation(block, sheet, path); });
 		connect(m_session, &ProjectSession::documentChanged, this, [this]() {
-			updateTabs();	// renamed blocks and sheets
-			closeAppearanceEditors(false);	// of deleted blocks
+			m_centreViews->updateTabs();	// renamed blocks and sheets
+			m_centreViews->closeAppearanceEditors(false);	// of deleted blocks
 			updateBlockTab();
 			schedulePageNumbers();	// T-166: also while the Pages panel is hidden (it rebuilds only when asked then)
 		});
@@ -216,15 +227,7 @@ namespace CircuitSimulator
 		// Keyboard-only operation: Tab leaves the panels' item views (F6 and Tab move between panes).
 		m_docks->leaveItemViewsOnTab();
 		connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget* now) {
-			for (SheetView* view : m_views)	// the focused view becomes current
-				if (now && (view == now || view->isAncestorOf(now)))
-					setCurrentView(view);
-			for (QWidget* widget = now; widget; widget = widget->parentWidget())	// a centre page is active (T-143)
-				if (m_centre->groupOf(widget))
-				{
-					setActivePage(widget);
-					break;
-				}
+			m_centreViews->followFocus(now);	// the focused view becomes current, a centre page active (T-143)
 			m_focus->noteFocus(now);
 			m_symbolEditors->focusChanged(now);	// the Symbol ribbon tab (T-118)
 			m_focus->update();
@@ -243,7 +246,7 @@ namespace CircuitSimulator
 		disconnect(m_session, nullptr, this, nullptr);
 		disconnect(m_session, nullptr, m_symbolEditors, nullptr);	// T-144: the session's undo stack still reports clean when it goes
 		m_focus.reset();
-		for (SheetView* view : m_views)
+		for (SheetView* view : m_centreViews->views())
 			view->setTool(nullptr);	// the tools go before the views
 		// The hub's conditions and the file workflow read the session, which as the first child is deleted first;
 		// panels hidden while being deleted must not refresh it then. The component browser and the sheet format
@@ -257,6 +260,7 @@ namespace CircuitSimulator
 		m_palette = nullptr;
 		delete m_hub;
 		m_hub = nullptr;
+		m_centreViews->setActionHub(nullptr);
 	}
 
 	void MainWindow::addWindowCommands()
@@ -267,19 +271,21 @@ namespace CircuitSimulator
 		registry.add({ QStringLiteral("view.fit"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Fits the sheet into the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Fit")),
 					   QKeySequence(Qt::Key_F), iconPath("view.fit") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_view->fit();
+						 currentView()->fit();
 						 return success();
 					 });
 		registry.add({ QStringLiteral("view.zoomIn"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zooms in around the centre of the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zoom In")),
 					   QKeySequence(QKeySequence::ZoomIn), iconPath("view.zoomIn") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_view->setZoom(m_view->zoom() * SheetView::kWheelFactor, QPointF(m_view->width(), m_view->height()) / 2);
+						 SheetView* view = currentView();
+						 view->setZoom(view->zoom() * SheetView::kWheelFactor, QPointF(view->width(), view->height()) / 2);
 						 return success();
 					 });
 		registry.add({ QStringLiteral("view.zoomOut"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zooms out around the centre of the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zoom Out")),
 					   QKeySequence(QKeySequence::ZoomOut), iconPath("view.zoomOut") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_view->setZoom(m_view->zoom() / SheetView::kWheelFactor, QPointF(m_view->width(), m_view->height()) / 2);
+						 SheetView* view = currentView();
+						 view->setZoom(view->zoom() / SheetView::kWheelFactor, QPointF(view->width(), view->height()) / 2);
 						 return success();
 					 });
 		registry.add({ QStringLiteral("view.find"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the find bar: tags, notations, definition and sheet names in all blocks.")), {},
@@ -296,65 +302,10 @@ namespace CircuitSimulator
 						 m_palette->open();
 						 return success();
 					 });
-		// Sheet tabs (T-065).
-		registry.add({ QStringLiteral("view.split"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the current sheet in a second view beside the current one.")), {},
-					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Split")), {}, iconPath("view.split") },
-					 [](const CommandContext& context) { return !context.project.root.isNull(); },
-					 [this](CommandContext&, const QVariantMap&) {
-						 splitPage(m_view, Qt::Horizontal);
-						 return success();
-					 });
-		registry.add({ QStringLiteral("view.splitDown"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the current sheet in a second view below the current one.")), {},
-					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Split Down")), {}, iconPath("view.splitDown") },
-					 [](const CommandContext& context) { return !context.project.root.isNull(); },
-					 [this](CommandContext&, const QVariantMap&) {
-						 splitPage(m_view, Qt::Vertical);
-						 return success();
-					 });
-		registry.add({ QStringLiteral("view.closeTab"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Closes the current sheet tab; the last one stays.")), {}, anyMode,
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Close Tab")), QKeySequence(Qt::CTRL | Qt::Key_F4), iconPath("view.closeTab") },
-					 [this](const CommandContext&) { return m_views.size() > 1; },
-					 [this](CommandContext&, const QVariantMap&) {
-						 closeView(m_view);
-						 return success();
-					 });
-		// Open in New Tab (T-145): edit mode only; while simulating a block is entered in the view itself.
-		registry.add({ QStringLiteral("view.openInNewTab"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the block of a block instance in a tab of its own, or shows the tab that shows that block already.")),
-					   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("block instance id on the current sheet; default: the only selected instance") } },
-					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Open in New Tab")), {}, {} },
-					 [](const CommandContext& context) { return !context.project.root.isNull(); },
-					 [this](CommandContext& context, const QVariantMap& args) {
-						 Id instance = Id(args.value(QStringLiteral("instance")).toULongLong());
-						 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
-							 instance = context.selection.front();
-						 const std::optional<SheetView::Place> place = m_view->instancePlace(instance);
-						 CommandResult refused;
-						 refused.ok = false;
-						 if (!place)
-						 {
-							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notBlock"), { QStringLiteral("#%1").arg(instance) }, {}, Diagnostic::Source::Command });
-							 return refused;
-						 }
-						 if (SheetView* shown = viewShowing(m_view, place->block, place->sheet, place->path, true))
-						 {
-							 activateView(*shown);
-							 return success();
-						 }
-						 const Definition* target = context.project.definition(place->block);
-						 if (target && target->locked)
-						 {
-							 refused.diagnostics.push_back(SheetView::lockedRefusal(*target));
-							 return refused;
-						 }
-						 SheetView* view = addView(place->block, place->sheet, nullptr, place->path);
-						 updateTabs();
-						 activateView(*view);
-						 return success();
-					 });
+		CentreViews::addCommands(registry, [this]() { return m_centreViews.get(); });	// view.split, view.splitDown, view.closeTab, view.openInNewTab
 		addPageCommands();	// T-157
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
-		addSheetViewCommands(registry, [this]() { return m_view; });
+		addSheetViewCommands(registry, [this]() { return currentView(); });
 		SymbolEditors::addCommands(registry, [this]() { return m_symbolEditors; });	// T-118
 
 		// Keyboard-only operation (T-056): the focus from pane to pane; the selection by one grid step.
@@ -408,7 +359,7 @@ namespace CircuitSimulator
 		for (const auto& [name, title, description] : panels)
 			m_docks->addPanelCommand(name, title, description);
 
-		SheetToolSet::addCommands(registry, [this]() { return m_tools.get(); }, [this]() { return m_view; });	// tool.*, insert.part, T-113
+		SheetToolSet::addCommands(registry, [this]() { return m_tools.get(); }, [this]() { return currentView(); });	// tool.*, insert.part, T-113
 
 		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the application settings: general, appearance, language and shortcuts.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Settings")), {}, iconPath("dialog.settings") },
@@ -517,74 +468,29 @@ namespace CircuitSimulator
 		// Lock (T-085): one toggle button for the shown block; checked while it is locked, unchecking runs block.unlock.
 		m_hub->setEnabledCondition(QStringLiteral("block.lock"), [this]() { return m_ribbon && m_blockTab && m_ribbon->isTabVisible(m_blockTab); });
 		m_hub->setCheckedState(QStringLiteral("block.lock"), [this]() {
-			const Definition* block = m_view ? m_session->context().project.definition(m_view->block()) : nullptr;
+			const SheetView* view = currentView();
+			const Definition* block = view ? m_session->context().project.definition(view->block()) : nullptr;
 			return block && block->locked;
 		});
 		m_hub->setHandler(QStringLiteral("block.lock"), [this](bool locked) {
-			const QString block = (m_view ? m_view->block() : m_session->context().block).toString(QUuid::WithoutBraces);	// not the selected instance's (T-096)
+			const SheetView* view = currentView();
+			const QString block = (view ? view->block() : m_session->context().block).toString(QUuid::WithoutBraces);	// not the selected instance's (T-096)
 			m_hub->run(locked ? QStringLiteral("block.lock") : QStringLiteral("block.unlock"), { { QStringLiteral("definition"), block } });
 		});
 	}
 
 	void MainWindow::updateBlockTab()
 	{
-		if (!m_blockTab || !m_view || !m_hub)
+		const SheetView* view = currentView();
+		if (!m_blockTab || !view || !m_hub)
 			return;
-		const Project* project = m_view->project();
-		const Definition* block = project ? project->definition(m_view->block()) : nullptr;
+		const Project* project = view->project();
+		const Definition* block = project ? project->definition(view->block()) : nullptr;
 		const bool visible = !m_session->context().simulating() && block && block->kind() == Definition::Kind::Block && block->id() != project->root;
 		if (m_ribbon->isTabVisible(m_blockTab) != visible)
 		{
 			m_ribbon->setTabVisible(m_blockTab, visible);
 			m_hub->refresh();
-		}
-	}
-
-	AppearanceEditor* MainWindow::appearanceEditor(const QUuid& definition) const
-	{
-		const auto found = m_appearanceTabs.find(definition);
-		return found != m_appearanceTabs.end() ? found->second.data() : nullptr;
-	}
-
-	AppearanceEditor* MainWindow::openAppearanceEditor(const QUuid& definition)
-	{
-		const Project& project = m_session->context().project;
-		const Definition* block = project.definition(definition);
-		if (!block || block->kind() != Definition::Kind::Block || definition == project.root)
-			return nullptr;
-		AppearanceEditor* editor = appearanceEditor(definition);
-		if (!editor)
-		{
-			// A centre tab beside the sheet tabs; its close button deletes it.
-			editor = new AppearanceEditor(*m_hub, definition, m_centre);
-			if (m_theme)
-				editor->setTheme(m_theme->kind());
-			m_appearanceTabs[definition] = editor;
-			addCentreTab(editor, QString());
-			updateTabs();	// its title
-		}
-		m_centre->showPage(editor);
-		return editor;
-	}
-
-	void MainWindow::closeAppearanceEditors(bool all)
-	{
-		const Project& project = m_session->context().project;
-		for (auto entry = m_appearanceTabs.begin(); entry != m_appearanceTabs.end();)
-		{
-			AppearanceEditor* editor = entry->second;
-			const Definition* block = project.definition(entry->first);
-			if (editor && !all && block && block->kind() == Definition::Kind::Block)
-			{
-				++entry;
-				continue;
-			}
-			if (editor)
-			{
-				m_centre->removePage(editor);
-				editor->deleteLater();
-			}
-			entry = m_appearanceTabs.erase(entry);
 		}
 	}
 
@@ -594,15 +500,12 @@ namespace CircuitSimulator
 		const auto hasSelection = [this]() { return !m_session->context().selection.empty(); };
 		const auto runner = [this]() { return m_session->context().runner.get(); };
 		setUpClipboard(*m_hub);	// edit.copyImage, and copy, cut and paste on the system clipboard
-		m_tools->installActions([this]() { return m_view; });	// move mode (T-137, T-138), the tool conditions
+		m_tools->installActions([this]() { return currentView(); });	// move mode (T-137, T-138), the tool conditions
 
 		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
 			m_hub->setEnabledCondition(QString::fromLatin1(id), hasSelection);
 		m_hub->setEnabledCondition(QStringLiteral("sim.start"), projectOpen);
-		m_hub->setEnabledCondition(QStringLiteral("view.openInNewTab"), [this]() {	// one block instance selected (T-145)
-			const CommandContext& context = m_session->context();
-			return m_view && context.selection.size() == 1 && m_view->instancePlace(context.selection.front()).has_value();
-		});
+		m_centreViews->installActions(*m_hub);	// view.openInNewTab: one block instance selected (T-145)
 		m_hub->setEnabledCondition(QStringLiteral("erc.run"), projectOpen);
 		setUpBlockActions();
 		m_hub->setHandler(QStringLiteral("erc.run"), [this](bool) { check(); });
@@ -639,8 +542,8 @@ namespace CircuitSimulator
 		m_simulation = new SimulationControls(*m_hub, this);	// speed (sim.start, sim.speed), Save Recording
 		m_docks->installActions(*m_hub);	// view.panel.*
 		// The overlay switches are checkable and follow the view.
-		m_hub->setCheckedState(QStringLiteral("view.toggleFlow"), [this]() { return m_view->flowVisible(); });
-		m_hub->setCheckedState(QStringLiteral("view.toggleLegend"), [this]() { return m_view->legendEnabled(); });
+		m_hub->setCheckedState(QStringLiteral("view.toggleFlow"), [this]() { return currentView()->flowVisible(); });
+		m_hub->setCheckedState(QStringLiteral("view.toggleLegend"), [this]() { return currentView()->legendEnabled(); });
 		for (const QString id : { QStringLiteral("view.toggleFlow"), QStringLiteral("view.toggleLegend") })
 			m_hub->setHandler(id, [this, id](bool on) { m_hub->run(id, { { "on", on } }); });
 
@@ -658,7 +561,7 @@ namespace CircuitSimulator
 				removeAction(action);
 				action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
 				m_docks->pagesPanel()->addAction(action);
-				for (SheetView* view : m_views)
+				for (SheetView* view : m_centreViews->views())
 					view->addAction(action);
 			}
 		m_docks->componentBrowser()->setPartActions(m_tools->createPartActions(*this));	// after the hub actions
@@ -824,14 +727,10 @@ namespace CircuitSimulator
 		const QString libraryStyle = tabs->styleSheet();
 		const auto apply = [this, tabs, libraryStyle](Theme::Kind kind)
 		{
-			for (SheetView* sheet : m_views)
-				sheet->setTheme(kind);
+			m_centreViews->setTheme(kind);	// the sheet views and the appearance editors
 			m_focus->setColour(Theme::get(kind).sel);
 			if (ComponentBrowser* browser = m_docks->componentBrowser())
 				browser->setTheme(kind);	// part thumbnails in the new theme
-			for (const auto& entry : m_appearanceTabs)
-				if (entry.second)
-					entry.second->setTheme(kind);
 			m_symbolEditors->setTheme(kind);
 			m_docks->scopePanel()->setTheme(kind);
 			m_docks->phasorPanel()->setTheme(kind);
@@ -871,6 +770,7 @@ namespace CircuitSimulator
 	void MainWindow::restoreLayout()
 	{
 		m_docks->restoreLayout();
+		m_centreViews->setTabsPersistent(m_docks->layoutRestored());	// the open tabs per project from now on
 	}
 
 	void MainWindow::showEvent(QShowEvent* event)
@@ -885,13 +785,13 @@ namespace CircuitSimulator
 		if (event->isAccepted() && m_docks->layoutRestored())
 		{
 			m_docks->saveLayout();
-			saveTabs();
+			m_centreViews->saveTabs();
 		}
 	}
 
 	std::vector<QWidget*> MainWindow::panes() const
 	{
-		return { m_ribbonBar, m_docks->dock(QStringLiteral("library")), m_docks->dock(QStringLiteral("project")), m_docks->dock(QStringLiteral("pages")), m_view,
+		return { m_ribbonBar, m_docks->dock(QStringLiteral("library")), m_docks->dock(QStringLiteral("project")), m_docks->dock(QStringLiteral("pages")), currentView(),
 				 m_docks->dock(QStringLiteral("properties")), m_docks->dock(QStringLiteral("phasor")), m_docks->dock(QStringLiteral("messages")),
 				 m_docks->dock(QStringLiteral("scope")), m_docks->dock(QStringLiteral("scripts")), m_docks->dock(QStringLiteral("tests")) };
 	}
@@ -952,7 +852,7 @@ namespace CircuitSimulator
 		const CommandContext& context = m_session->context();
 		const bool simulating = context.simulating();
 
-		m_tools->followMode(m_views, m_view, simulating);	// every view operates while simulating
+		m_tools->followMode(m_centreViews->views(), currentView(), simulating);	// every view operates while simulating
 		m_files->exampleAction()->setEnabled(m_session->isEnabled(QStringLiteral("file.open")));
 		m_ribbon->setTabVisible(m_homeTab, !simulating);
 		m_ribbon->setTabVisible(m_insertTab, !simulating);
@@ -980,7 +880,11 @@ namespace CircuitSimulator
 
 	void MainWindow::setActivePage(QWidget* page)
 	{
-		m_activePage = page;
+		m_centreViews->setActivePage(page);
+	}
+
+	void MainWindow::followActivePage(QWidget* page)
+	{
 		updateShownPage();	// T-157
 		if (!m_docks || !m_symbolEditors)
 			return;	// still building the window
@@ -1044,40 +948,20 @@ namespace CircuitSimulator
 		return m_docks ? m_docks->propertiesContent() : nullptr;
 	}
 
-	SheetView* MainWindow::addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path, Qt::Orientation split)
+	SheetView* MainWindow::currentView() const
 	{
-		const int number = m_nextViewNumber++;
-		SheetView* view = new SheetView(number, m_centre);
-		view->setCurrent(false);	// setCurrentView decides
-		view->setSession(m_session);
-		if (!block.isNull())
-			view->setLocation(block, sheet, true, path);
-		if (m_theme)
-			view->setTheme(m_theme->kind());
-		if (m_tools)
-			view->setTool(&m_tools->modeTool(m_session->context().simulating()));
-		view->refreshFrame();	// the frame at its instance path while simulating
+		return m_centreViews ? m_centreViews->currentView() : nullptr;
+	}
 
-		// A tab of the current view's group; a split goes into a new group beside the splitting view's.
-		if (splitFrom && m_centre->groupOf(splitFrom))
-			m_centre->splitPage(view, tabTitle(*view), m_centre->groupOf(splitFrom), split);
-		else
-			m_centre->addPage(view, tabTitle(*view), m_view ? m_centre->groupOf(m_view) : nullptr);
-		m_views.push_back(view);
-
+	void MainWindow::connectView(SheetView* view)
+	{
 		connect(view, &SheetView::definitionDropped, this, [this, view](const QString& definition, const QPoint& grid) {
-			setCurrentView(view);
+			m_centreViews->setCurrentView(view);
 			placeDropped(definition, grid);
 		});
 		connect(view, &SheetView::elementActivated, this, [this, view]() {
-			setCurrentView(view);
+			m_centreViews->setCurrentView(view);
 			m_docks->showProperties();
-		});
-		connect(view, &SheetView::locationMoved, this, [this]() {	// pushed into or out of a block (T-070)
-			updateTabs();
-			updateBlockTab();
-			updateShownPage();	// T-157
-			schedulePageNumbers();	// T-166
 		});
 		schedulePageNumbers();
 		if (m_hub)	// Home and End (T-157)
@@ -1085,65 +969,18 @@ namespace CircuitSimulator
 				if (QAction* action = m_hub->action(QString::fromLatin1(id)))
 					view->addAction(action);
 		connect(view, &SheetView::openRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });	// T-085
-		// Tab reuse (T-145): in edit mode a double click, view.down or a breadcrumb click shows the tab that shows the
-		// place already instead of moving this view; while simulating each view moves itself (its instance's state).
-		view->setRedirect([this](SheetView& from, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet) {
-			if (m_session->context().simulating())
-				return false;
-			SheetView* shown = viewShowing(&from, block, sheet, path, anySheet);
-			if (!shown)
-				return false;
-			activateView(*shown);
-			return true;
-		});
 		connect(view, &SheetView::hoveredBlockChanged, this, [this, view]() {	// view.down follows the mouse (I-013)
-			if (view == m_view && m_hub)
+			if (view == currentView() && m_hub)
 				m_hub->refresh();
 		});
 		connect(view, &SheetView::statusHintChanged, this, [this, view]() {
-			if (view == m_view && m_status)
+			if (view == currentView() && m_status)
 				m_status->setBindMode(m_tools->isBindTool(view->tool()));
 		});
-		return view;
 	}
 
-	bool MainWindow::closeView(SheetView* view)
+	void MainWindow::followCurrentView(SheetView* view)
 	{
-		if (std::find(m_views.begin(), m_views.end(), view) == m_views.end() || m_views.size() <= 1)
-			return false;
-		if (view == m_view)
-		{
-			// Another tab of its group, else the newest other view.
-			SheetView* next = nullptr;
-			for (QWidget* sibling : m_centre->pages(m_centre->groupOf(view)))
-				if (SheetView* other = qobject_cast<SheetView*>(sibling); other && other != view && !next)
-					next = other;
-			if (!next)
-				for (SheetView* other : m_views)
-					if (other != view)
-						next = other;
-			activateView(*next);
-		}
-		m_views.erase(std::find(m_views.begin(), m_views.end(), view));
-		// Deleted later: the close may come from its tab's button or from a key the view is handling.
-		view->setTool(nullptr);
-		view->setSession(nullptr);
-		view->setObjectName(QString());
-		m_centre->removePage(view);
-		view->deleteLater();
-		updateTabs();
-		return true;
-	}
-
-	void MainWindow::setCurrentView(SheetView* view)
-	{
-		if (!view || view == m_view)
-			return;
-		SheetView* previous = m_view;
-		m_view = view;
-		if (previous)
-			previous->setCurrent(false);
-		view->setCurrent(true);	// writes its location, selection and cursor into the session
 		if (m_status)
 		{
 			m_status->setView(*view);
@@ -1163,239 +1000,32 @@ namespace CircuitSimulator
 
 	void MainWindow::activateView(SheetView& view)
 	{
-		m_centre->showPage(&view);
-		setCurrentView(&view);
-		setActivePage(&view);
-		view.setFocus(Qt::OtherFocusReason);
+		m_centreViews->activateView(view);
 	}
 
 	SheetView* MainWindow::showLocation(const QUuid& block, Id sheet, const InstancePath& path)
 	{
-		// A view at the same instance path first; else one of the same sheet moves to the path. A block below the root
-		// without a path is any instance of it (a new view takes the first, SheetView's instance chooser).
-		const bool anyPath = path.empty() && block != m_session->context().project.root;
-		// A locked block (T-085) is not opened; a view that shows it already (locked while shown) may come forward.
-		const Definition* target = m_session->context().project.definition(block);
-		if (target && target->locked && std::none_of(m_views.begin(), m_views.end(), [&block](const SheetView* view) { return view->block() == block; }))
-		{
-			showLockRefusal(SheetView::lockedRefusal(*target));
-			return nullptr;
-		}
-		for (const bool samePath : { true, false })
-		{
-			const auto shows = [&block, sheet, &path, samePath, anyPath](const SheetView* view) {
-				return view->block() == block && view->sheet() == sheet && (!samePath || anyPath || view->instancePath() == path);
-			};
-			SheetView* found = m_view && shows(m_view) ? m_view : nullptr;
-			for (SheetView* view : m_views)
-				if (!found && shows(view))
-					found = view;
-			if (!found)
-				continue;
-			if (!anyPath && found->instancePath() != path)
-				found->setLocation(block, sheet, false, path);
-			if (found == m_view)
-				m_session->setLocation(block, sheet, found->instancePath());
-			if (found != m_view)
-				activateView(*found);
-			return found;
-		}
-		SheetView* view = addView(block, sheet, nullptr, path);
-		updateTabs();
-		activateView(*view);
-		return view;
+		return m_centreViews->showLocation(block, sheet, path);
 	}
 
 	SheetView* MainWindow::viewShowing(const SheetView* except, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet) const
 	{
-		// The same sheet at the same path first, then the same sheet, then (anySheet) another sheet; the oldest view wins a tie.
-		SheetView* best = nullptr;
-		int bestScore = 0;
-		for (SheetView* view : m_views)
-		{
-			if (view == except || view->block() != block)
-				continue;
-			const int score = view->sheet() == sheet ? (view->instancePath() == path ? 3 : 2) : anySheet ? 1 : 0;
-			if (score > bestScore)
-			{
-				best = view;
-				bestScore = score;
-			}
-		}
-		return best;
+		return m_centreViews->viewShowing(except, block, sheet, path, anySheet);
 	}
 
 	void MainWindow::addCentreTab(QWidget* widget, const QString& title)
 	{
-		m_centre->addPage(widget, title, m_view ? m_centre->groupOf(m_view) : nullptr);
-		m_centre->showPage(widget);
+		m_centreViews->addCentreTab(widget, title);
 	}
 
-	void MainWindow::closePage(QWidget* page)
+	AppearanceEditor* MainWindow::appearanceEditor(const QUuid& definition) const
 	{
-		if (SheetView* view = qobject_cast<SheetView*>(page))
-		{
-			closeView(view);
-			return;
-		}
-		for (auto entry = m_appearanceTabs.begin(); entry != m_appearanceTabs.end(); ++entry)
-			if (entry->second == page)
-			{
-				m_appearanceTabs.erase(entry);
-				break;
-			}
-		if (SymbolEditor* editor = qobject_cast<SymbolEditor*>(page))
-		{
-			QPointer<QWidget> alive(page);
-			if (!m_symbolEditors->confirmClose(editor) || !alive)	// T-144: Save / Discard / Cancel
-				return;
-		}
-		if (page == m_reportView)
-			m_reportView = nullptr;
-		m_symbolEditors->forget(page);
-		m_centre->removePage(page);
-		page->deleteLater();
+		return m_centreViews->appearanceEditor(definition);
 	}
 
-	void MainWindow::splitPage(QWidget* page, Qt::Orientation orientation)
+	AppearanceEditor* MainWindow::openAppearanceEditor(const QUuid& definition)
 	{
-		if (SheetView* from = qobject_cast<SheetView*>(page))
-		{
-			// A second view of the same place, in a new group beside the view's.
-			SheetView* view = addView(from->block(), from->sheet(), from, from->instancePath(), orientation);
-			updateTabs();
-			activateView(*view);
-			return;
-		}
-		// Another page (an editor) has one view: it moves into the new group.
-		QTabWidget* group = m_centre->groupOf(page);
-		const QString title = group ? plainText(group->tabText(group->indexOf(page))) : QString();
-		m_centre->splitPage(page, title, group, orientation);
-		m_centre->showPage(page);
-		updateTabs();
-	}
-
-	QString MainWindow::tabTitle(const SheetView& view) const
-	{
-		const Project* project = view.project();
-		const Definition* block = project ? project->definition(view.block()) : nullptr;
-		if (!block)
-			return tr("Sheet");
-		QString name;
-		int number = 0;
-		for (const Sheet& sheet : block->sheets())
-		{
-			++number;
-			if (sheet.id() == view.sheet())
-			{
-				name = sheet.name.isEmpty() ? tr("Sheet %1").arg(number) : sheet.name;
-				break;
-			}
-		}
-		if (block->id() == project->root)
-			return name;
-		// Below the root the short instance path goes first ("A1/A3 Stage / Sheet 1").
-		const QString path = instancePathText(*project, view.instancePath());
-		const QString blockName = localized(block->name, uiLanguage());
-		return tr("%1 / %2").arg(path.isEmpty() ? blockName : path + QLatin1Char(' ') + blockName, name);
-	}
-
-	void MainWindow::updateTabs()
-	{
-		const bool closable = m_views.size() > 1;	// the last tab stays
-		for (SheetView* view : m_views)
-		{
-			m_centre->setTitle(view, tabTitle(*view));
-			m_centre->setClosable(view, closable);
-		}
-		for (const auto& [definition, editor] : m_appearanceTabs)
-			if (const Definition* block = editor && m_hub ? m_session->context().project.definition(definition) : nullptr)	// no hub: closing
-				m_centre->setTitle(editor, tr("Appearance: %1").arg(localized(block->name, uiLanguage())));
-		if (m_hub)
-			m_hub->refresh();
-	}
-
-	void MainWindow::followSession(const QString& id)
-	{
-		if (!m_view)
-			return;
-		const CommandContext& context = m_session->context();
-		if (id == QLatin1String("file.open") || id == QLatin1String("file.new") || id == QLatin1String("file.close"))
-		{
-			resetViews();
-			return;
-		}
-		// Undo and redo (later also view.open) move the session: show the place they moved to.
-		if (!context.block.isNull() && context.project.definition(context.block)
-			&& (m_view->block() != context.block || m_view->sheet() != context.sheet || m_view->instancePath() != context.instancePath))
-			showLocation(context.block, context.sheet, context.instancePath);
-	}
-
-	void MainWindow::resetViews()
-	{
-		saveTabs();	// of the project before
-		closeAppearanceEditors(true);
-		if (m_reportView)
-			closePage(m_reportView);	// T-157
-		m_symbolEditors->closeAll();
-		const CommandContext& context = m_session->context();
-		m_tabsProject = context.project.id;
-		// The first view goes to the new project's location before it becomes current (and writes it back).
-		SheetView* first = m_views.front();
-		first->setLocation(context.block, context.sheet, false, context.instancePath);
-		setCurrentView(first);
-		while (m_views.size() > 1)
-			closeView(m_views.back());
-		restoreTabs();
-		for (SheetView* view : m_views)
-			view->clearHistory();	// places of the project before
-		updateTabs();
-	}
-
-	void MainWindow::saveTabs() const
-	{
-		if (!m_docks || !m_docks->layoutRestored() || m_tabsProject.isNull())
-			return;
-		AppSettingsStore::OpenTabs open;
-		for (const SheetView* view : m_views)
-			if (!view->block().isNull())
-			{
-				if (view == m_view)
-					open.current = int(open.tabs.size());
-				open.tabs.emplace_back(view->block(), view->sheet());
-			}
-		if (!open.tabs.empty())
-			AppSettingsStore::instance().setOpenTabs(m_tabsProject, open);
-	}
-
-	void MainWindow::restoreTabs()
-	{
-		const Project& project = m_session->context().project;
-		if (!m_docks || !m_docks->layoutRestored() || project.id.isNull())
-			return;
-		const AppSettingsStore::OpenTabs open = AppSettingsStore::instance().openTabs(project.id);
-		bool first = true;
-		SheetView* current = nullptr;
-		for (std::size_t index = 0; index < open.tabs.size(); ++index)
-		{
-			const auto& [block, sheet] = open.tabs[index];
-			const Definition* definition = project.definition(block);
-			if (!definition || !definition->sheet(sheet) || definition->locked)
-				continue;	// removed or locked since
-			SheetView* view = m_view;
-			if (first)
-			{
-				m_view->setLocation(block, sheet, true);
-				m_session->setLocation(block, sheet, m_view->instancePath());	// the current view's location
-				first = false;
-			}
-			else
-				view = addView(block, sheet, nullptr);
-			if (int(index) == open.current)
-				current = view;
-		}
-		if (current && current != m_view)
-			activateView(*current);
+		return m_centreViews->openAppearanceEditor(definition);
 	}
 
 	void MainWindow::addPageCommands()
@@ -1472,7 +1102,7 @@ namespace CircuitSimulator
 		{
 			if (!m_reportView)
 			{
-				m_reportView = new ReportPageView(*m_session, m_centre);
+				m_reportView = new ReportPageView(*m_session, &m_centreViews->centre());
 				m_reportView->addActions({ m_hub->action(QStringLiteral("view.firstPage")), m_hub->action(QStringLiteral("view.lastPage")) });
 				connect(m_reportView, &ReportPageView::pageStep, this, [this](int step) {
 					const int target = pageTarget(step);
@@ -1482,8 +1112,8 @@ namespace CircuitSimulator
 				addCentreTab(m_reportView, pages()->title(index));
 			}
 			m_reportView->setPage(page, index + 1, count);
-			m_centre->setTitle(m_reportView, pages()->title(index));
-			m_centre->showPage(m_reportView);
+			m_centreViews->centre().setTitle(m_reportView, pages()->title(index));
+			m_centreViews->centre().showPage(m_reportView);
 			setActivePage(m_reportView);
 			m_reportView->setFocus(Qt::OtherFocusReason);
 		}
@@ -1493,10 +1123,10 @@ namespace CircuitSimulator
 			SheetView* view = viewShowing(nullptr, page.block, page.sheet, {}, false);
 			if (!view)
 			{
-				view = m_view;
+				view = currentView();
 				view->setLocation(page.block, page.sheet, true);
 				m_session->setLocation(page.block, page.sheet, view->instancePath());	// the current view's location
-				updateTabs();
+				m_centreViews->updateTabs();
 			}
 			activateView(*view);
 		}
@@ -1511,12 +1141,12 @@ namespace CircuitSimulator
 		if (!pages())
 			return;
 		PagesPanel::Shown shown;
-		if (m_reportView && m_activePage == m_reportView)
+		if (m_reportView && m_centreViews->activePage() == m_reportView)
 		{
 			shown.report = m_reportView->reportName();
 			shown.reportPage = m_reportView->page().reportPage;
 		}
-		else if (SheetView* view = qobject_cast<SheetView*>(m_activePage.data()))
+		else if (SheetView* view = qobject_cast<SheetView*>(m_centreViews->activePage()))
 		{
 			shown.block = view->block();
 			shown.sheet = view->sheet();
@@ -1534,11 +1164,11 @@ namespace CircuitSimulator
 			shown.reportPage = m_reportView->page().reportPage;
 			const int index = pages()->indexOf(shown);
 			if (index < 0)
-				closePage(m_reportView);
+				m_centreViews->closePage(m_reportView);
 			else
 			{
 				m_reportView->setPage(pages()->pages()[std::size_t(index)], index + 1, pages()->pageCount());
-				m_centre->setTitle(m_reportView, pages()->title(index));
+				m_centreViews->centre().setTitle(m_reportView, pages()->title(index));
 			}
 		}
 		updateShownPage();
@@ -1579,7 +1209,7 @@ namespace CircuitSimulator
 		if (!pages() || !m_session || m_destroying)
 			return;
 		const Project& project = m_session->context().project;
-		for (SheetView* view : m_views)
+		for (SheetView* view : m_centreViews->views())
 		{
 			int number = 0;
 			int count = 0;
