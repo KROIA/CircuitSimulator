@@ -29,6 +29,7 @@
 #include "ui/RenumberDialog.h"
 #include "ui/SettingsDialogs.h"
 #include "ui/SheetFormatBox.h"
+#include "ui/SheetToolSet.h"
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
@@ -67,17 +68,6 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
-		// The standard libraries of the session: its first libraries (the window adds them before any user library).
-		std::vector<const Project*> standardLibraries(const ProjectSession& session)
-		{
-			const std::vector<Project>& libraries = session.context().libraries;
-			const std::size_t count = std::size_t(standardLibraryPaths().size());
-			std::vector<const Project*> standard;
-			for (std::size_t k = 0; k < libraries.size() && k < count; ++k)
-				standard.push_back(&libraries[k]);
-			return standard;
-		}
-
 		using Type = ArgumentInfo::Type;
 
 		QString iconPath(const char* id)
@@ -104,7 +94,6 @@ namespace CircuitSimulator
 		AppSettingsStore& settings = AppSettingsStore::instance();
 		m_session->setUndoLimit(settings.undoLimit());
 		connect(&settings, &AppSettingsStore::undoLimitChanged, m_session, &ProjectSession::setUndoLimit);
-		m_operateTool = std::make_unique<OperateTool>(*m_session);
 		for (const Project& library : loadStandardLibraries())	// in browser order (T-198)
 			m_session->addLibrary(library);
 
@@ -168,11 +157,7 @@ namespace CircuitSimulator
 				view->setLocation(view->block(), view->sheet(), true, view->instancePath());
 		});
 		connect(m_files, &FileWorkflow::failed, this, &MainWindow::showFailure);
-		m_selectTool = std::make_unique<SelectTool>(*m_hub);
-		m_wireTool = std::make_unique<WireTool>(*m_hub);
-		m_placeTool = std::make_unique<PlaceTool>(*m_hub);
-		m_bindTool = std::make_unique<BindTool>(*m_hub);
-		m_insertTools = std::make_unique<InsertTools>(*m_hub);
+		m_tools = std::make_unique<SheetToolSet>(*m_session, *m_hub);
 		m_symbolEditors = new SymbolEditors(*this, *m_hub);	// T-118
 		m_files->setEditorPrompt([this]() { return m_symbolEditors->confirmCloseAll(); });	// T-144
 		QDockWidget* libraryDock = m_panels.at(QStringLiteral("library"));
@@ -295,7 +280,7 @@ namespace CircuitSimulator
 		m_focus->setRibbon(m_ribbonBar, m_ribbon);
 		setUpThemes();
 		for (SheetView* view : m_views)
-			view->setTool(m_selectTool.get());
+			view->setTool(&m_tools->selectTool());
 
 		m_status = new StatusBar(*m_session, *m_view, this);
 		setStatusBar(m_status);
@@ -486,7 +471,6 @@ namespace CircuitSimulator
 		addPageCommands();	// T-157
 		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
 		addSheetViewCommands(registry, [this]() { return m_view; });
-		InsertTools::addCommands(registry, [this]() { return m_view; }, [this]() { return m_insertTools.get(); });	// T-113
 		SymbolEditors::addCommands(registry, [this]() { return m_symbolEditors; });	// T-118
 
 		// Keyboard-only operation (T-056): the focus from pane to pane; the selection by one grid step.
@@ -540,78 +524,7 @@ namespace CircuitSimulator
 		for (const auto& [name, title, description] : panels)
 			addPanelCommand(name, title, description);
 
-		registry.add({ QStringLiteral("tool.select"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Selects and moves parts and wires.")), {}, CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Select")),
-					   QKeySequence(Qt::Key_V), iconPath("tool.select") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_view->setTool(m_selectTool.get());
-						 return success();
-					 });
-		registry.add({ QStringLiteral("tool.wire"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Draws wires.")), {}, CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Wire")), QKeySequence(Qt::Key_W),
-					   iconPath("tool.wire") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_view->setTool(m_wireTool.get());
-						 return success();
-					 });
-		registry.add({ QStringLiteral("tool.place"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Places parts of a definition (id or English name) with the mouse.")),
-					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") } }, CommandFlag::EditMode,
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Place Part")), {}, iconPath("tool.place") },
-					 {}, [this](CommandContext&, const QVariantMap& args) {
-						 const QString definition = args.value(QStringLiteral("definition")).toString();
-						 if (!m_placeTool->setDefinition(definition))
-						 {
-							 CommandResult unknown;
-							 unknown.ok = false;
-							 unknown.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.unknownDefinition"), { definition }, {},
-															 Diagnostic::Source::Command });
-							 return unknown;
-						 }
-						 m_view->setTool(m_placeTool.get());
-						 return success();
-					 });
-		// Bind (T-043): the tool armed with the given instance, else the only selected one.
-		registry.add({ QStringLiteral("tool.bind"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Binds contacts to the device of a coil: armed with a coil or a contact.")),
-					   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("instance id; default: the only selected instance") } },
-					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Bind")), QKeySequence(Qt::Key_B), iconPath("tool.bind") },
-					 {}, [this](CommandContext& context, const QVariantMap& args) {
-						 Id instance = Id(args.value(QStringLiteral("instance")).toULongLong());
-						 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
-							 instance = context.selection.front();
-						 if (!m_bindTool->setSource(instance))
-						 {
-							 CommandResult refused;
-							 refused.ok = false;
-							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notBindable"), {}, {}, Diagnostic::Source::Command });
-							 return refused;
-						 }
-						 m_bindTool->setSticky(false);
-						 m_view->setTool(m_bindTool.get());
-						 return success();
-					 });
-
-		// Link Contacts... (T-162): the bind tool armed with the given pushbutton or switch, else the only selected one,
-		// staying armed so that several separate contacts are linked one click each.
-		registry.add({ QStringLiteral("tool.linkContacts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Links separate contacts to a pushbutton or switch: click each contact.")),
-					   { { QStringLiteral("instance"), Type::Element, false, QStringLiteral("instance id; default: the only selected instance") } },
-					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Link Contacts...")), {}, iconPath("tool.bind") },
-					 {}, [this](CommandContext& context, const QVariantMap& args) {
-						 Id instance = Id(args.value(QStringLiteral("instance")).toULongLong());
-						 if (!args.contains(QStringLiteral("instance")) && context.selection.size() == 1)
-							 instance = context.selection.front();
-						 const Definition* block = context.project.definition(context.block);
-						 const Instance* source = block ? block->instance(instance) : nullptr;
-						 const Definition* part = source ? context.project.definitionOf(*source) : nullptr;
-						 if (!part || !isManualDriver(*part) || !m_bindTool->setSource(instance))
-						 {
-							 CommandResult refused;
-							 refused.ok = false;
-							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notLinkable"), {}, {}, Diagnostic::Source::Command });
-							 return refused;
-						 }
-						 m_view->setTool(m_bindTool.get());
-						 m_bindTool->setSticky(true);
-						 m_view->toolStateChanged();
-						 return success();
-					 });
+		SheetToolSet::addCommands(registry, [this]() { return m_tools.get(); }, [this]() { return m_view; });	// tool.*, insert.part, T-113
 
 		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the application settings: general, appearance, language and shortcuts.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Settings")), {}, iconPath("dialog.settings") },
@@ -633,11 +546,6 @@ namespace CircuitSimulator
 						 return success();
 					 });
 
-		// The component browser's name for tool.place (T-044).
-		registry.add({ QStringLiteral("insert.part"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Places parts of a definition (id or English name) with the mouse; same as tool.place.")),
-					   { { QStringLiteral("definition"), Type::Text, true, QStringLiteral("definition id or English name") } }, CommandFlag::EditMode,
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Insert Part")), {}, iconPath("tool.place") },
-					 {}, [this](CommandContext& context, const QVariantMap& args) { return m_session->registry().run(QStringLiteral("tool.place"), context, args); });
 		registry.add({ QStringLiteral("view.searchParts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the component browser and focuses its filter field.")), {}, CommandFlag::EditMode,
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Search Parts")), QKeySequence(Qt::Key_Slash), iconPath("view.searchParts") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
@@ -818,62 +726,14 @@ namespace CircuitSimulator
 		const auto hasSelection = [this]() { return !m_session->context().selection.empty(); };
 		const auto runner = [this]() { return m_session->context().runner.get(); };
 		setUpClipboard(*m_hub);	// edit.copyImage, and copy, cut and paste on the system clipboard
-		addMoveModeCommands(*m_hub, *m_selectTool, [this]() { return m_view; });	// M; paste and duplicate follow the mouse (T-137, T-138)
+		m_tools->installActions([this]() { return m_view; });	// move mode (T-137, T-138), the tool conditions
 
 		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
 			m_hub->setEnabledCondition(QString::fromLatin1(id), hasSelection);
 		m_hub->setEnabledCondition(QStringLiteral("sim.start"), projectOpen);
-		m_hub->setEnabledCondition(QStringLiteral("tool.wire"), projectOpen);
-		m_hub->setEnabledCondition(QStringLiteral("tool.place"), projectOpen);
-		m_hub->setHandler(QStringLiteral("tool.place"), [this](bool) {	// without a part: the last one again
-			if (!m_placeTool->definition().isNull())
-				m_hub->run(QStringLiteral("tool.place"), { { "definition", m_placeTool->definition().toString(QUuid::WithoutBraces) } });
-		});
 		m_hub->setEnabledCondition(QStringLiteral("view.openInNewTab"), [this]() {	// one block instance selected (T-145)
 			const CommandContext& context = m_session->context();
 			return m_view && context.selection.size() == 1 && m_view->instancePlace(context.selection.front()).has_value();
-		});
-		// Bind and unbind follow the selection: one coil or contact; a bound contact among it.
-		m_hub->setEnabledCondition(QStringLiteral("tool.bind"), [this]() {
-			const CommandContext& context = m_session->context();
-			const Definition* block = context.project.definition(context.block);
-			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
-			return instance && bindRole(context.project, *instance) != BindRole::None;
-		});
-		// Link and unlink contacts (T-162): one pushbutton or switch with a device; unlink also needs a linked contact.
-		const auto manualDriver = [this]() -> const Instance* {
-			const CommandContext& context = m_session->context();
-			const Definition* block = context.project.definition(context.block);
-			const Instance* instance = block && context.selection.size() == 1 ? block->instance(context.selection.front()) : nullptr;
-			const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
-			return part && isManualDriver(*part) && instance->device() != 0 ? instance : nullptr;
-		};
-		m_hub->setEnabledCondition(QStringLiteral("tool.linkContacts"), [manualDriver]() { return manualDriver() != nullptr; });
-		// + and - (T-221): a selected pushbutton, switch or position switch gets a contact more or less.
-		const auto contactListSelected = [this]() {
-			const CommandContext& context = m_session->context();
-			const Definition* block = context.project.definition(context.block);
-			return block && std::any_of(context.selection.begin(), context.selection.end(), [&context, block](Id id) {
-				const Instance* instance = block->instance(id);
-				const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
-				return part && takesContactList(*part);
-			});
-		};
-		m_hub->setEnabledCondition(QStringLiteral("edit.addContact"), contactListSelected);
-		m_hub->setEnabledCondition(QStringLiteral("edit.removeContact"), contactListSelected);
-		m_hub->setEnabledCondition(QStringLiteral("edit.unlinkContacts"), [this, manualDriver]() {
-			const Instance* instance = manualDriver();
-			const CommandContext& context = m_session->context();
-			const Definition* block = context.project.definition(context.block);
-			return instance && block && !linkedInstances(context.project, *block, instance->id()).empty();
-		});
-		m_hub->setEnabledCondition(QStringLiteral("edit.unbind"), [this]() {
-			const CommandContext& context = m_session->context();
-			const Definition* block = context.project.definition(context.block);
-			return block && std::any_of(context.selection.begin(), context.selection.end(), [&context, block](Id id) {
-				const Instance* instance = block->instance(id);
-				return instance && instance->device() != 0 && bindRole(context.project, *instance) == BindRole::Follower;
-			});
 		});
 		m_hub->setEnabledCondition(QStringLiteral("erc.run"), projectOpen);
 		setUpBlockActions();
@@ -940,14 +800,7 @@ namespace CircuitSimulator
 				for (SheetView* view : m_views)
 					view->addAction(action);
 			}
-		for (const Project* library : standardLibraries(*m_session))
-		{
-			std::vector<PlaceTool::PartAction> actions = PlaceTool::createPartActions(*m_hub, *library, this);
-			m_partActions.insert(m_partActions.end(), actions.begin(), actions.end());
-		}
-		for (const PlaceTool::PartAction& part : m_partActions)
-			addAction(part.action);
-		m_library->setPartActions(m_partActions);
+		m_library->setPartActions(m_tools->createPartActions(*this));	// after the hub actions
 	}
 
 	void MainWindow::createRibbon()
@@ -1003,7 +856,7 @@ namespace CircuitSimulator
 		// The Port parts go to the group "Block": in, out, bidirectional (T-077).
 		std::vector<std::pair<int, QAction*>> ports;
 		const Project* library = m_session->context().libraries.empty() ? nullptr : &m_session->context().libraries.front();
-		for (const PlaceTool::PartAction& part : m_partActions)
+		for (const PlaceTool::PartAction& part : m_tools->partActions())
 		{
 			const Definition* definition = library ? library->definition(QUuid::fromString(part.action->objectName().mid(int(qstrlen("tool.place."))))) : nullptr;
 			if (!definition || definition->behaviour != Keys::kPort)
@@ -1121,8 +974,7 @@ namespace CircuitSimulator
 			m_symbolEditors->setTheme(kind);
 			m_scope->setTheme(kind);
 			m_phasor->setTheme(kind);
-			for (const Project* library : standardLibraries(*m_session))
-				PlaceTool::setPartIcons(m_partActions, *library, kind);
+			m_tools->setTheme(kind);	// the part icons
 			const QPalette colours = AppTheme::palette(kind);
 			tabs->setStyleSheet(libraryStyle
 				// T-214: the tab widget's own background too; the library gives it a white Window colour, which a
@@ -1291,14 +1143,7 @@ namespace CircuitSimulator
 		const CommandContext& context = m_session->context();
 		const bool simulating = context.simulating();
 
-		// Every view operates while simulating; the current one last, as a tool may take the focus.
-		std::vector<SheetView*> views = m_views;
-		std::stable_partition(views.begin(), views.end(), [this](const SheetView* view) { return view != m_view; });
-		for (SheetView* view : views)
-			if (simulating)
-				view->setTool(m_operateTool.get());
-			else if (&view->tool() == m_operateTool.get())
-				view->setTool(m_selectTool.get());
+		m_tools->followMode(m_views, m_view, simulating);	// every view operates while simulating
 		m_files->exampleAction()->setEnabled(m_session->isEnabled(QStringLiteral("file.open")));
 		m_ribbon->setTabVisible(m_homeTab, !simulating);
 		m_ribbon->setTabVisible(m_insertTab, !simulating);
@@ -1380,8 +1225,8 @@ namespace CircuitSimulator
 			view->setLocation(block, sheet, true, path);
 		if (m_theme)
 			view->setTheme(m_theme->kind());
-		if (m_selectTool)
-			view->setTool(m_session->context().simulating() ? static_cast<SheetTool*>(m_operateTool.get()) : m_selectTool.get());
+		if (m_tools)
+			view->setTool(&m_tools->modeTool(m_session->context().simulating()));
 		view->refreshFrame();	// the frame at its instance path while simulating
 
 		// A tab of the current view's group; a split goes into a new group beside the splitting view's.
@@ -1428,7 +1273,7 @@ namespace CircuitSimulator
 		});
 		connect(view, &SheetView::statusHintChanged, this, [this, view]() {
 			if (view == m_view && m_status)
-				m_status->setBindMode(&view->tool() == m_bindTool.get());
+				m_status->setBindMode(m_tools->isBindTool(view->tool()));
 		});
 		return view;
 	}
@@ -1473,7 +1318,7 @@ namespace CircuitSimulator
 		if (m_status)
 		{
 			m_status->setView(*view);
-			m_status->setBindMode(&view->tool() == m_bindTool.get());
+			m_status->setBindMode(m_tools->isBindTool(view->tool()));
 		}
 		if (m_messages)
 			m_messages->setView(view);

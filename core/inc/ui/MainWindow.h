@@ -49,6 +49,7 @@ namespace CircuitSimulator
 	class ScriptsPanel;
 	class ReportPageView;
 	class SheetFormatBox;
+	class SheetToolSet;
 	class SheetView;
 	class SimulationControls;
 	class TestsPanel;
@@ -343,13 +344,7 @@ namespace CircuitSimulator
 		QStackedWidget* m_propertiesStack = nullptr;	// T-143: the PropertiesPanel and the symbol editors' panels
 		QPointer<QWidget> m_activePage;
 		bool m_symbolPagesShown = false;	// T-143: the dock was shown for a symbol editor once
-		std::unique_ptr<OperateTool> m_operateTool;
-		std::unique_ptr<SelectTool> m_selectTool;
-		std::unique_ptr<WireTool> m_wireTool;
-		std::unique_ptr<PlaceTool> m_placeTool;
-		std::unique_ptr<BindTool> m_bindTool;
-		std::unique_ptr<InsertTools> m_insertTools;	// labels and drawing (T-113)
-		std::vector<PlaceTool::PartAction> m_partActions;
+		std::unique_ptr<SheetToolSet> m_tools;	// the sheet tools and the part actions (T-226)
 		std::map<QString, QDockWidget*> m_panels;	// by name: library, properties, messages
 		RibbonWidget::Ribbon* m_ribbon = nullptr;
 		RibbonWidget::RibbonTab* m_homeTab = nullptr;

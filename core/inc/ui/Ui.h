@@ -45,6 +45,7 @@
 #include "ui/ShapeTools.h"
 #include "ui/SheetFormatBox.h"
 #include "ui/SheetTool.h"
+#include "ui/SheetToolSet.h"
 #include "ui/SheetView.h"
 #include "ui/SimulationControls.h"
 #include "ui/StatusBar.h"
