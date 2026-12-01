@@ -21,6 +21,7 @@
 #include "ui/MouseNavigation.h"
 #include "ui/OutputTools.h"
 #include "ui/PagesPanel.h"
+#include "ui/PanelDocks.h"
 #include "ui/PhasorPanel.h"
 #include "ui/ScopePanel.h"
 #include "ui/ScriptsPanel.h"
@@ -80,7 +81,6 @@ namespace CircuitSimulator
 			return CommandResult();
 		}
 
-		constexpr int kDockTitleRetryMs = 100;	// a dock title bar update waits for the mouse buttons' release (T-167)
 	}
 
 	MainWindow::MainWindow(QWidget* parent)
@@ -122,26 +122,12 @@ namespace CircuitSimulator
 		connect(m_centre, &CentreArea::splitRequested, this, [this](QWidget* page, Qt::Orientation orientation) { splitPage(page, orientation); });
 		setCurrentView(addView({}, 0, nullptr));	// follows the session until a project opens
 
-		addPanel(QStringLiteral("library"), tr("Component Browser"), Qt::LeftDockWidgetArea);	// T-127: the component browser
-		addPanel(QStringLiteral("properties"), tr("Properties"), Qt::RightDockWidgetArea);
-		addPanel(QStringLiteral("messages"), tr("Messages"), Qt::BottomDockWidgetArea);
-		QDockWidget* properties = m_panels.at(QStringLiteral("properties"));
-		delete properties->widget();
-		// T-143: a stack, so the dock can show a symbol editor's pages instead (setActivePage).
-		m_propertiesStack = new QStackedWidget(properties);
-		m_propertiesStack->setObjectName(QStringLiteral("properties.stack"));
-		m_properties = new PropertiesPanel(*m_session, m_propertiesStack);
-		m_propertiesStack->addWidget(m_properties);
-		properties->setWidget(m_propertiesStack);
-		QDockWidget* messagesDock = m_panels.at(QStringLiteral("messages"));
-		delete messagesDock->widget();
-		m_messages = new MessagesPanel(*m_session, messagesDock);
-		m_messages->setView(m_view);
-		m_messages->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
-		messagesDock->setWidget(m_messages);
+		m_docks = std::make_unique<PanelDocks>(*this, *m_session);	// the library, properties and messages docks
+		m_docks->messages().setView(m_view);
+		m_docks->messages().setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
-		m_properties->setActionHub(m_hub);	// action keys clashing with command shortcuts
+		m_docks->propertiesPanel().setActionHub(m_hub);	// action keys clashing with command shortcuts
 		// The command palette (T-207) floats over the centre area.
 		m_palette = new CommandPalette(*m_hub, centre);
 		m_palette->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
@@ -160,10 +146,7 @@ namespace CircuitSimulator
 		m_tools = std::make_unique<SheetToolSet>(*m_session, *m_hub);
 		m_symbolEditors = new SymbolEditors(*this, *m_hub);	// T-118
 		m_files->setEditorPrompt([this]() { return m_symbolEditors->confirmCloseAll(); });	// T-144
-		QDockWidget* libraryDock = m_panels.at(QStringLiteral("library"));
-		delete libraryDock->widget();
-		m_library = new ComponentBrowser(*m_hub, libraryDock);
-		libraryDock->setWidget(m_library);
+		m_docks->addHubPanels(*m_hub);	// the component browser, Pages, Scope, Scripts, Tests and Phasors
 		// Library files that fail to load (T-097): library.unreadable warnings in the Messages panel.
 		const auto reportUnreadable = [this](const std::vector<Diagnostic>& diagnostics) {
 			if (diagnostics.empty())
@@ -171,110 +154,30 @@ namespace CircuitSimulator
 			CommandResult result;
 			result.ok = false;
 			result.diagnostics = diagnostics;
-			m_messages->addFailure(QString(), result);
+			m_docks->messages().addFailure(QString(), result);
 		};
-		reportUnreadable(m_library->unreadable());	// the load while the browser was made
-		connect(m_library, &ComponentBrowser::librariesUnreadable, this, reportUnreadable);
-		// Pages (T-157): the document's pages, a tab of the component browser's dock area (T-159), before the Project
-		// panel joins it: Component Browser, Pages, Project. Every dock area shows its tabs above the docks.
-		setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
-		// T-167: tabbed docks have no title bar, so a dock leaves its tab group by dragging its tab out, which takes
-		// GroupedDragging (without it a tab drag only reorders).
-		setDockOptions(dockOptions() | QMainWindow::GroupedDragging);
-		QDockWidget* pagesDock = new QDockWidget(tr("Pages"), this);
-		pagesDock->setObjectName(QStringLiteral("dock.pages"));
-		m_pages = new PagesPanel(*m_hub, pagesDock);
-		m_pages->setOpener([this](int index) { return showDocumentPage(index); });
-		pagesDock->setWidget(m_pages);
-		addDockWidget(Qt::LeftDockWidgetArea, pagesDock);
-		tabifyDockWidget(libraryDock, pagesDock);
-		pagesDock->hide();	// like the other panels at start; the default layout shows it
-		m_panels.emplace(QStringLiteral("pages"), pagesDock);
-		addPanelCommand("pages", QT_TRANSLATE_NOOP("Commands", "Pages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Pages panel, the list of the document's pages; without `visible` it toggles."));
-		connect(m_pages, &PagesPanel::refreshed, this, &MainWindow::followPages, Qt::QueuedConnection);
-		// Scope (T-173): the timing diagram of chosen signals, a tab of the Messages panel's dock area; hidden at start,
-		// it shows when a signal is added (scope.add).
-		QDockWidget* scopeDock = new QDockWidget(tr("Scope"), this);
-		scopeDock->setObjectName(QStringLiteral("dock.scope"));
-		m_scope = new ScopePanel(*m_hub, scopeDock);
-		scopeDock->setWidget(m_scope);
-		addDockWidget(Qt::BottomDockWidgetArea, scopeDock);
-		tabifyDockWidget(messagesDock, scopeDock);
-		scopeDock->hide();
-		m_panels.emplace(QStringLiteral("scope"), scopeDock);
-		addPanelCommand("scope", QT_TRANSLATE_NOOP("Commands", "Scope"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Scope panel, the timing diagram of chosen signals; without `visible` it toggles."));
-		connect(m_scope, &ScopePanel::signalAdded, this, [scopeDock]() {
-			scopeDock->show();
-			scopeDock->raise();
-		});
-		// Scripts and Tests (T-206, Tools > Automation): the macro editor and the scenario tests, tabs of the Messages
-		// panel's dock area; hidden at start. The macro methods are installed on first use (I-058).
-		QDockWidget* scriptsDock = new QDockWidget(tr("Scripts"), this);
-		scriptsDock->setObjectName(QStringLiteral("dock.scripts"));
-		m_scripts = new ScriptsPanel(*m_session, scriptsDock);
-		scriptsDock->setWidget(m_scripts);
-		addDockWidget(Qt::BottomDockWidgetArea, scriptsDock);
-		tabifyDockWidget(messagesDock, scriptsDock);
-		scriptsDock->hide();
-		m_panels.emplace(QStringLiteral("scripts"), scriptsDock);
-		addPanelCommand("scripts", QT_TRANSLATE_NOOP("Commands", "Scripts"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Scripts panel, the editor of macros that run on the open project; without `visible` it toggles."));
-		QDockWidget* testsDock = new QDockWidget(tr("Tests"), this);
-		testsDock->setObjectName(QStringLiteral("dock.tests"));
-		m_tests = new TestsPanel(*m_session, testsDock);
-		m_tests->setJumper([this](const Diagnostic& diagnostic) { return m_messages->jumpTo(diagnostic); });
-		m_tests->setReporter([this](const CommandResult& failures) { m_messages->addFailure(QStringLiteral("test.run"), failures); });
-		m_tests->setReplayer([this](const QString& path) { return m_simulation->replay(path); });
-		testsDock->setWidget(m_tests);
-		addDockWidget(Qt::BottomDockWidgetArea, testsDock);
-		tabifyDockWidget(messagesDock, testsDock);
-		testsDock->hide();
-		m_panels.emplace(QStringLiteral("tests"), testsDock);
-		addPanelCommand("tests", QT_TRANSLATE_NOOP("Commands", "Tests"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Tests panel, the project's scenario tests and their results; without `visible` it toggles."));
-		// Phasors (T-177): the phasor diagram of the selected part or wire while simulating, a tab of the Properties
-		// panel's dock area; hidden at start. It joins the Properties panel on its first show (unless a saved layout
-		// placed it): a tab group holding only hidden docks would give the Properties panel a narrower first width.
-		QDockWidget* phasorDock = new QDockWidget(tr("Phasors"), this);
-		phasorDock->setObjectName(QStringLiteral("dock.phasor"));
-		m_phasor = new PhasorPanel(*m_hub, phasorDock);
-		phasorDock->setWidget(m_phasor);
-		addDockWidget(Qt::RightDockWidgetArea, phasorDock);
-		phasorDock->hide();
-		connect(phasorDock, &QDockWidget::visibilityChanged, this, [this, properties, phasorDock](bool visible) {
-			if (!visible || m_phasorPlaced)
-				return;
-			m_phasorPlaced = true;
-			QTimer::singleShot(0, this, [this, properties, phasorDock]() {	// not inside the dock layout's show
-				if (phasorDock->isFloating() || properties->isFloating() || dockWidgetArea(properties) != dockWidgetArea(phasorDock))
-					return;
-				const bool shown = !phasorDock->isHidden();
-				tabifyDockWidget(properties, phasorDock);
-				if (shown)
-				{
-					phasorDock->show();
-					phasorDock->raise();
-				}
-			});
-		});
-		m_panels.emplace(QStringLiteral("phasor"), phasorDock);
-		addPanelCommand("phasor", QT_TRANSLATE_NOOP("Commands", "Phasors"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Phasors panel, the phasor diagram of the selected part or wire; without `visible` it toggles."));
-		m_navigator = ProjectNavigator::addDock(*this, *libraryDock);	// "dock.project", tabbed with the component browser (T-074)
-		m_panels.emplace(QStringLiteral("project"), qobject_cast<QDockWidget*>(m_navigator->parentWidget()));
-		for (const auto& [name, dock] : m_panels)	// T-167: the title bars follow tabbing, floating, moves and shows
-		{
-			connect(dock, &QDockWidget::topLevelChanged, this, &MainWindow::scheduleDockTitleBars);
-			connect(dock, &QDockWidget::dockLocationChanged, this, &MainWindow::scheduleDockTitleBars);
-			connect(dock, &QDockWidget::visibilityChanged, this, &MainWindow::scheduleDockTitleBars);
-		}
-		addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
+		ComponentBrowser* library = m_docks->componentBrowser();
+		reportUnreadable(library->unreadable());	// the load while the browser was made
+		connect(library, &ComponentBrowser::librariesUnreadable, this, reportUnreadable);
+		m_docks->pagesPanel()->setOpener([this](int index) { return showDocumentPage(index); });
+		connect(m_docks->pagesPanel(), &PagesPanel::refreshed, this, &MainWindow::followPages, Qt::QueuedConnection);
+		// The Scope panel shows when a signal is added (scope.add, T-173).
+		connect(m_docks->scopePanel(), &ScopePanel::signalAdded, this, [this]() { m_docks->showPanel(QStringLiteral("scope")); });
+		TestsPanel* tests = m_docks->testsPanel();
+		tests->setJumper([this](const Diagnostic& diagnostic) { return m_docks->messages().jumpTo(diagnostic); });
+		tests->setReporter([this](const CommandResult& failures) { m_docks->messages().addFailure(QStringLiteral("test.run"), failures); });
+		tests->setReplayer([this](const QString& path) { return m_simulation->replay(path); });
+		ProjectNavigator* navigator = ProjectNavigator::addDock(*this, *m_docks->dock(QStringLiteral("library")));	// "dock.project", tabbed with the component browser (T-074)
+		m_docks->adopt(QStringLiteral("project"), *qobject_cast<QDockWidget*>(navigator->parentWidget()));
+		m_docks->addPanelCommand("project", QT_TRANSLATE_NOOP("Commands", "Project"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Project panel; without `visible` it toggles."));
 		setUpActions();
 		// test.runAll from the ribbon or the palette runs in the Tests panel, on its worker (T-206).
-		m_hub->setHandler(QStringLiteral("test.runAll"), [this, testsDock](bool) {
-			testsDock->show();
-			testsDock->raise();
-			m_tests->runAll();
+		m_hub->setHandler(QStringLiteral("test.runAll"), [this](bool) {
+			m_docks->showPanel(QStringLiteral("tests"));
+			m_docks->testsPanel()->runAll();
 		});
-		m_hub->setEnabledCondition(QStringLiteral("test.runAll"), [this]() { return !m_tests->isBusy() && m_tests->testCount() > 0; });
-		connect(m_tests, &TestsPanel::busyChanged, m_hub, [this]() { m_hub->refresh(); });
+		m_hub->setEnabledCondition(QStringLiteral("test.runAll"), [this]() { return !m_docks->testsPanel()->isBusy() && m_docks->testsPanel()->testCount() > 0; });
+		connect(m_docks->testsPanel(), &TestsPanel::busyChanged, m_hub, [this]() { m_hub->refresh(); });
 		createRibbon();
 		m_focus = std::make_unique<FocusNavigator>(*this, [this]() { return panes(); }, [this]() -> QWidget* { return m_view; });
 		m_focus->setRibbon(m_ribbonBar, m_ribbon);
@@ -284,8 +187,8 @@ namespace CircuitSimulator
 
 		m_status = new StatusBar(*m_session, *m_view, this);
 		setStatusBar(m_status);
-		connect(m_messages, &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
-		connect(m_status, &StatusBar::messagesRequested, this, [this]() { showMessages(); });
+		connect(&m_docks->messages(), &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
+		connect(m_status, &StatusBar::messagesRequested, this, [this]() { m_docks->showMessages(); });
 		m_updates = new UpdateNotice(*this, *m_files);	// T-223: its notice in the status bar
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
@@ -305,15 +208,13 @@ namespace CircuitSimulator
 			QAction* failed = m_hub->action(id);
 			showFailure(tr("%1 failed").arg(failed ? failed->text() : id), id, result);
 			if (id == QLatin1String("sim.start"))
-				showMessages();	// compile errors keep the project in edit mode (D1)
+				m_docks->showMessages();	// compile errors keep the project in edit mode (D1)
 		});
 		updateMode();
 		statusBar()->showMessage(tr("Open a project, or an example through File > Open Example."), kMessageTimeout);
 
 		// Keyboard-only operation: Tab leaves the panels' item views (F6 and Tab move between panes).
-		for (const auto& [name, dock] : m_panels)
-			for (QAbstractItemView* items : dock->findChildren<QAbstractItemView*>())
-				items->setTabKeyNavigation(false);
+		m_docks->leaveItemViewsOnTab();
 		connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget* now) {
 			for (SheetView* view : m_views)	// the focused view becomes current
 				if (now && (view == now || view->isAncestorOf(now)))
@@ -332,12 +233,10 @@ namespace CircuitSimulator
 
 	MainWindow::~MainWindow()
 	{
-		m_destroying = true;	// T-166, T-167: the destruction may run queued calls (dock title bars, page numbers)
-		// The docks emit visibilityChanged while QWidget deletes them, when the window is no MainWindow any more.
-		for (const auto& [name, dock] : m_panels)
-			disconnect(dock, nullptr, this, nullptr);
-		if (m_pages)
-			disconnect(m_pages, nullptr, this, nullptr);
+		m_docks->shutDown();	// T-167: no dock title bar updates any more; the docks' signals disconnected
+		m_destroying = true;	// T-166: the destruction may run queued calls (page numbers)
+		if (PagesPanel* shownPages = m_docks->pagesPanel())
+			disconnect(shownPages, nullptr, this, nullptr);
 		disconnect(qApp, &QApplication::focusChanged, this, nullptr);
 		// A panel field losing the focus while its dock is deleted may still commit an edit (documentChanged); the
 		// window's views and tabs may be gone by then, so the window stops following the session here.
@@ -349,8 +248,7 @@ namespace CircuitSimulator
 		// The hub's conditions and the file workflow read the session, which as the first child is deleted first;
 		// panels hidden while being deleted must not refresh it then. The component browser and the sheet format
 		// dropdown read the hub.
-		delete m_library;
-		m_library = nullptr;
+		m_docks->deleteComponentBrowser();
 		delete m_sheetFormat;
 		m_sheetFormat = nullptr;
 		delete m_files;
@@ -359,20 +257,6 @@ namespace CircuitSimulator
 		m_palette = nullptr;
 		delete m_hub;
 		m_hub = nullptr;
-	}
-
-	void MainWindow::addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area)
-	{
-		// Placeholders until their content comes (Library T-044, Properties T-045, Messages T-047); hidden at start.
-		QDockWidget* dock = new QDockWidget(title, this);
-		dock->setObjectName(QStringLiteral("dock.") + name);
-		QLabel* placeholder = new QLabel(tr("This panel is not available yet."), dock);
-		placeholder->setAlignment(Qt::AlignCenter);
-		placeholder->setEnabled(false);
-		dock->setWidget(placeholder);
-		addDockWidget(area, dock);
-		dock->hide();
-		m_panels.emplace(name, dock);
 	}
 
 	void MainWindow::addWindowCommands()
@@ -522,15 +406,15 @@ namespace CircuitSimulator
 			{ "messages", QT_TRANSLATE_NOOP("Commands", "Messages"), QT_TRANSLATE_NOOP("Commands", "Shows or hides the Messages panel; without `visible` it toggles.") }
 		};
 		for (const auto& [name, title, description] : panels)
-			addPanelCommand(name, title, description);
+			m_docks->addPanelCommand(name, title, description);
 
 		SheetToolSet::addCommands(registry, [this]() { return m_tools.get(); }, [this]() { return m_view; });	// tool.*, insert.part, T-113
 
 		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the application settings: general, appearance, language and shortcuts.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Settings")), {}, iconPath("dialog.settings") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_scripts->installMethods();	// I-058: installed on first use
-						 SettingsDialog dialog(this, &m_scripts->engine());	// T-206: the Scripts page
+						 m_docks->scriptsPanel()->installMethods();	// I-058: installed on first use
+						 SettingsDialog dialog(this, &m_docks->scriptsPanel()->engine());	// T-206: the Scripts page
 						 dialog.setUpdates(m_updates);	// T-223: Check now
 						 dialog.exec();
 						 return success();
@@ -549,7 +433,7 @@ namespace CircuitSimulator
 		registry.add({ QStringLiteral("view.searchParts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the component browser and focuses its filter field.")), {}, CommandFlag::EditMode,
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Search Parts")), QKeySequence(Qt::Key_Slash), iconPath("view.searchParts") },
 					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_library->focusSearch();
+						 m_docks->componentBrowser()->focusSearch();
 						 return success();
 					 });
 
@@ -591,22 +475,6 @@ namespace CircuitSimulator
 						 about.exec();
 						 return success();
 					 });
-	}
-
-	void MainWindow::addPanelCommand(const char* name, const char* title, const char* description)
-	{
-		// English source texts, marked for translation by the caller (QT_TRANSLATE_NOOP "Commands").
-		QDockWidget* dock = m_panels.at(QString::fromLatin1(name));
-		const QString id = QStringLiteral("view.panel.") + QString::fromLatin1(name);
-		m_session->registry().add({ id, QString::fromLatin1(description),
-									{ { QStringLiteral("visible"), Type::Bool, false, QStringLiteral("default: the opposite of now") } },
-									CommandFlag::EditMode | CommandFlag::SimulationMode, QString::fromLatin1(title), {}, iconPath(qPrintable(id)) },
-								  {}, [dock](CommandContext&, const QVariantMap& args) {
-									  dock->setVisible(args.value(QStringLiteral("visible"), dock->isHidden()).toBool());
-									  if (dock->isVisible())
-										  dock->raise();	// a tabbed panel comes to the front
-									  return success();
-								  });
 	}
 
 	void MainWindow::setUpBlockActions()
@@ -769,14 +637,7 @@ namespace CircuitSimulator
 			}
 		});
 		m_simulation = new SimulationControls(*m_hub, this);	// speed (sim.start, sim.speed), Save Recording
-		for (const auto& [name, dock] : m_panels)
-		{
-			const QString id = QStringLiteral("view.panel.") + name;
-			QDockWidget* panel = dock;
-			m_hub->setCheckedState(id, [panel]() { return !panel->isHidden(); });
-			m_hub->setHandler(id, [this, id](bool visible) { m_hub->run(id, { { "visible", visible } }); });
-			connect(panel, &QDockWidget::visibilityChanged, m_hub, qOverload<>(&ActionHub::refresh));
-		}
+		m_docks->installActions(*m_hub);	// view.panel.*
 		// The overlay switches are checkable and follow the view.
 		m_hub->setCheckedState(QStringLiteral("view.toggleFlow"), [this]() { return m_view->flowVisible(); });
 		m_hub->setCheckedState(QStringLiteral("view.toggleLegend"), [this]() { return m_view->legendEnabled(); });
@@ -796,11 +657,11 @@ namespace CircuitSimulator
 			{
 				removeAction(action);
 				action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-				m_pages->addAction(action);
+				m_docks->pagesPanel()->addAction(action);
 				for (SheetView* view : m_views)
 					view->addAction(action);
 			}
-		m_library->setPartActions(m_tools->createPartActions(*this));	// after the hub actions
+		m_docks->componentBrowser()->setPartActions(m_tools->createPartActions(*this));	// after the hub actions
 	}
 
 	void MainWindow::createRibbon()
@@ -846,7 +707,7 @@ namespace CircuitSimulator
 		// The parts are in the component browser (T-127); the Insert tab keeps the recently used ones and the Port parts.
 		m_insertTab = addTab(QStringLiteral("insert"), tr("Insert"));
 		RibbonButtonGroup* recentParts = new RibbonButtonGroup(tr("Recently used"), m_insertTab);
-		for (QAction* action : m_library->recentActions())	// hidden while unused
+		for (QAction* action : m_docks->componentBrowser()->recentActions())	// hidden while unused
 		{
 			RibbonButton* button = new RibbonButton(action, recentParts);
 			button->setObjectName(QStringLiteral("ribbon.") + action->objectName());
@@ -966,14 +827,14 @@ namespace CircuitSimulator
 			for (SheetView* sheet : m_views)
 				sheet->setTheme(kind);
 			m_focus->setColour(Theme::get(kind).sel);
-			if (m_library)
-				m_library->setTheme(kind);	// part thumbnails in the new theme
+			if (ComponentBrowser* browser = m_docks->componentBrowser())
+				browser->setTheme(kind);	// part thumbnails in the new theme
 			for (const auto& entry : m_appearanceTabs)
 				if (entry.second)
 					entry.second->setTheme(kind);
 			m_symbolEditors->setTheme(kind);
-			m_scope->setTheme(kind);
-			m_phasor->setTheme(kind);
+			m_docks->scopePanel()->setTheme(kind);
+			m_docks->phasorPanel()->setTheme(kind);
 			m_tools->setTheme(kind);	// the part icons
 			const QPalette colours = AppTheme::palette(kind);
 			tabs->setStyleSheet(libraryStyle
@@ -1009,82 +870,30 @@ namespace CircuitSimulator
 
 	void MainWindow::restoreLayout()
 	{
-		const AppSettingsStore& settings = AppSettingsStore::instance();
-		if (!settings.windowGeometry().isEmpty())
-			restoreGeometry(settings.windowGeometry());
-		// A layout of an older version (before T-159 the Pages panel was split below the browser) does not restore;
-		// the default layout applies once and is saved with this version on close.
-		// A layout saved with the Phasors panel (T-177) places it; QDataStream writes the object name as UTF-16 BE.
-		const QString phasorName = QStringLiteral("dock.phasor");
-		QByteArray phasorKey;
-		for (const QChar c : phasorName)
-		{
-			phasorKey.append(char(c.unicode() >> 8));
-			phasorKey.append(char(c.unicode() & 0xff));
-		}
-		const bool hadPhasor = m_phasorPlaced;
-		m_phasorPlaced = m_phasorPlaced || settings.windowState().contains(phasorKey);
-		if (settings.windowState().isEmpty() || !restoreState(settings.windowState(), kLayoutVersion))
-		{
-			m_phasorPlaced = hadPhasor;
-			applyDefaultLayout();
-		}
-		m_library->setCollapsedSections(settings.componentBrowserCollapsed());
-		m_saveLayout = true;
-		scheduleDockTitleBars();	// T-167: the restored tab groups
-	}
-
-	void MainWindow::applyDefaultLayout()
-	{
-		// The component browser shows, in front of the Pages panel (T-157, T-159) and the Project panel tabbed with
-		// it, 3 readable tiles wide. The Properties panel stays hidden; its size hint gives its width when it first
-		// shows.
-		QDockWidget* library = m_panels.at(QStringLiteral("library"));
-		m_panels.at(QStringLiteral("pages"))->show();
-		library->show();
-		library->raise();
-		// Sized before the window shows, the dock column collapses; so the sizes follow the show.
-		m_defaultSizesPending = !isVisible();
-		if (!m_defaultSizesPending)
-			applyDefaultSizes();
-	}
-
-	void MainWindow::applyDefaultSizes()
-	{
-		QDockWidget* library = m_panels.at(QStringLiteral("library"));
-		// In front of the Pages panel. Only now does the dock tab bar exist; and QWidget::raise() of the widget that
-		// is the last child already does nothing, so the Pages panel is raised first.
-		m_panels.at(QStringLiteral("pages"))->raise();
-		library->raise();
-		resizeDocks({ library }, { library->sizeHint().width() }, Qt::Horizontal);
+		m_docks->restoreLayout();
 	}
 
 	void MainWindow::showEvent(QShowEvent* event)
 	{
 		QMainWindow::showEvent(event);
-		if (m_defaultSizesPending)
-		{
-			m_defaultSizesPending = false;
-			applyDefaultSizes();
-		}
+		m_docks->windowShown();
 	}
 
 	void MainWindow::closeEvent(QCloseEvent* event)
 	{
 		QMainWindow::closeEvent(event);
-		if (event->isAccepted() && m_saveLayout)
+		if (event->isAccepted() && m_docks->layoutRestored())
 		{
-			AppSettingsStore::instance().setWindowLayout(saveGeometry(), saveState(kLayoutVersion));
-			AppSettingsStore::instance().setComponentBrowserCollapsed(m_library->collapsedSections());
+			m_docks->saveLayout();
 			saveTabs();
 		}
 	}
 
 	std::vector<QWidget*> MainWindow::panes() const
 	{
-		return { m_ribbonBar, m_panels.at(QStringLiteral("library")), m_panels.at(QStringLiteral("project")), m_panels.at(QStringLiteral("pages")), m_view,
-				 m_panels.at(QStringLiteral("properties")), m_panels.at(QStringLiteral("phasor")), m_panels.at(QStringLiteral("messages")),
-				 m_panels.at(QStringLiteral("scope")), m_panels.at(QStringLiteral("scripts")), m_panels.at(QStringLiteral("tests")) };
+		return { m_ribbonBar, m_docks->dock(QStringLiteral("library")), m_docks->dock(QStringLiteral("project")), m_docks->dock(QStringLiteral("pages")), m_view,
+				 m_docks->dock(QStringLiteral("properties")), m_docks->dock(QStringLiteral("phasor")), m_docks->dock(QStringLiteral("messages")),
+				 m_docks->dock(QStringLiteral("scope")), m_docks->dock(QStringLiteral("scripts")), m_docks->dock(QStringLiteral("tests")) };
 	}
 
 	QWidget* MainWindow::focusedPane() const
@@ -1128,13 +937,13 @@ namespace CircuitSimulator
 		const CommandResult result = m_hub->run(QStringLiteral("erc.run"), { { QStringLiteral("scope"), QStringLiteral("project") } });
 		if (!result.ok)
 			return;
-		m_messages->setCheckResults(result.diagnostics, m_session->context().project.root);	// the whole project, from its root (T-108)
+		m_docks->messages().setCheckResults(result.diagnostics, m_session->context().project.root);	// the whole project, from its root (T-108)
 		if (result.diagnostics.empty())
 			statusBar()->showMessage(tr("Check: no problems found."), kMessageTimeout);
 		else
 		{
 			statusBar()->showMessage(tr("Check: %n problem(s).", nullptr, int(result.diagnostics.size())), kMessageTimeout);
-			showMessages();
+			m_docks->showMessages();
 		}
 	}
 
@@ -1154,7 +963,7 @@ namespace CircuitSimulator
 
 	void MainWindow::showFailure(const QString& what, const QString& command, const CommandResult& result)
 	{
-		m_messages->addFailure(command, result);
+		m_docks->messages().addFailure(command, result);
 		const QString first = result.diagnostics.empty() ? QString() : MessagesPanel::messageText(result.diagnostics.front());
 		statusBar()->showMessage(first.isEmpty() ? what : what + QStringLiteral(": ") + first, kMessageTimeout);
 	}
@@ -1169,50 +978,70 @@ namespace CircuitSimulator
 		showFailure(tr("%1 failed").arg(open ? open->text() : id), id, result);
 	}
 
-	void MainWindow::showProperties()
-	{
-		QDockWidget* dock = m_panels.at(QStringLiteral("properties"));
-		dock->show();
-		dock->raise();
-		m_properties->focusTag();
-	}
-
 	void MainWindow::setActivePage(QWidget* page)
 	{
 		m_activePage = page;
 		updateShownPage();	// T-157
-		if (!m_propertiesStack || !m_symbolEditors)
+		if (!m_docks || !m_symbolEditors)
 			return;	// still building the window
 		// A symbol editor shows its pages while it is open; any other page (and a closing editor) the PropertiesPanel.
 		SymbolEditor* editor = qobject_cast<SymbolEditor*>(page);
-		QWidget* panel = editor && m_symbolEditors->editor(editor->definition()) == editor ? editor->panel() : nullptr;
-		if (!panel)
-		{
-			m_propertiesStack->setCurrentWidget(m_properties);
-			return;
-		}
-		if (m_propertiesStack->indexOf(panel) < 0)
-			m_propertiesStack->addWidget(panel);
-		m_propertiesStack->setCurrentWidget(panel);
-		QDockWidget* dock = m_panels.at(QStringLiteral("properties"));
-		if (!m_symbolPagesShown && dock->isHidden())
-		{
-			dock->show();	// once, so the pages are found; after that the user decides
-			dock->raise();
-		}
-		m_symbolPagesShown = true;
+		m_docks->showPropertiesPage(editor && m_symbolEditors->editor(editor->definition()) == editor ? editor->panel() : nullptr);
+	}
+
+	PropertiesPanel& MainWindow::propertiesPanel()
+	{
+		return m_docks->propertiesPanel();
+	}
+
+	MessagesPanel& MainWindow::messages()
+	{
+		return m_docks->messages();
+	}
+
+	ComponentBrowser& MainWindow::componentBrowser()
+	{
+		return *m_docks->componentBrowser();
+	}
+
+	ProjectNavigator& MainWindow::projectNavigator()
+	{
+		return *m_docks->projectNavigator();
+	}
+
+	PagesPanel& MainWindow::pagesPanel()
+	{
+		return *m_docks->pagesPanel();
+	}
+
+	ScopePanel& MainWindow::scopePanel()
+	{
+		return *m_docks->scopePanel();
+	}
+
+	ScriptsPanel& MainWindow::scriptsPanel()
+	{
+		return *m_docks->scriptsPanel();
+	}
+
+	TestsPanel& MainWindow::testsPanel()
+	{
+		return *m_docks->testsPanel();
+	}
+
+	PhasorPanel& MainWindow::phasorPanel()
+	{
+		return *m_docks->phasorPanel();
+	}
+
+	PagesPanel* MainWindow::pages() const
+	{
+		return m_docks ? m_docks->pagesPanel() : nullptr;
 	}
 
 	QWidget* MainWindow::propertiesContent() const
 	{
-		return m_propertiesStack ? m_propertiesStack->currentWidget() : nullptr;
-	}
-
-	void MainWindow::showMessages()
-	{
-		QDockWidget* dock = m_panels.at(QStringLiteral("messages"));
-		dock->show();
-		dock->raise();
+		return m_docks ? m_docks->propertiesContent() : nullptr;
 	}
 
 	SheetView* MainWindow::addView(const QUuid& block, Id sheet, SheetView* splitFrom, const InstancePath& path, Qt::Orientation split)
@@ -1242,7 +1071,7 @@ namespace CircuitSimulator
 		});
 		connect(view, &SheetView::elementActivated, this, [this, view]() {
 			setCurrentView(view);
-			showProperties();
+			m_docks->showProperties();
 		});
 		connect(view, &SheetView::locationMoved, this, [this]() {	// pushed into or out of a block (T-070)
 			updateTabs();
@@ -1320,8 +1149,8 @@ namespace CircuitSimulator
 			m_status->setView(*view);
 			m_status->setBindMode(m_tools->isBindTool(view->tool()));
 		}
-		if (m_messages)
-			m_messages->setView(view);
+		if (m_docks)
+			m_docks->messages().setView(view);
 		setActivePage(view);
 		if (m_hub)
 			m_hub->refresh();
@@ -1525,7 +1354,7 @@ namespace CircuitSimulator
 
 	void MainWindow::saveTabs() const
 	{
-		if (!m_saveLayout || m_tabsProject.isNull())
+		if (!m_docks || !m_docks->layoutRestored() || m_tabsProject.isNull())
 			return;
 		AppSettingsStore::OpenTabs open;
 		for (const SheetView* view : m_views)
@@ -1542,7 +1371,7 @@ namespace CircuitSimulator
 	void MainWindow::restoreTabs()
 	{
 		const Project& project = m_session->context().project;
-		if (!m_saveLayout || project.id.isNull())
+		if (!m_docks || !m_docks->layoutRestored() || project.id.isNull())
 			return;
 		const AppSettingsStore::OpenTabs open = AppSettingsStore::instance().openTabs(project.id);
 		bool first = true;
@@ -1614,10 +1443,10 @@ namespace CircuitSimulator
 
 	int MainWindow::pageTarget(int step)
 	{
-		const int count = m_pages ? m_pages->pageCount() : 0;
+		const int count = pages() ? pages()->pageCount() : 0;
 		if (count == 0)
 			return -1;
-		const int current = m_pages->currentIndex();
+		const int current = pages()->currentIndex();
 		int target = 0;
 		if (step == -2)
 			target = 0;
@@ -1632,13 +1461,13 @@ namespace CircuitSimulator
 
 	bool MainWindow::showDocumentPage(int index)
 	{
-		if (!m_pages || index < 0 || index >= m_pages->pageCount())
+		if (!pages() || index < 0 || index >= pages()->pageCount())
 			return false;
-		const int count = m_pages->pageCount();
-		const DocumentPage page = m_pages->pages()[std::size_t(index)];
+		const int count = pages()->pageCount();
+		const DocumentPage page = pages()->pages()[std::size_t(index)];
 		// A row chosen in the Pages panel keeps the focus there, so the keyboard can walk on.
 		QPointer<QWidget> focus = QApplication::focusWidget();
-		const bool keepFocus = focus && m_pages->isAncestorOf(focus);
+		const bool keepFocus = focus && pages()->isAncestorOf(focus);
 		if (page.report)
 		{
 			if (!m_reportView)
@@ -1650,10 +1479,10 @@ namespace CircuitSimulator
 					if (target >= 0)
 						showDocumentPage(target);
 				});
-				addCentreTab(m_reportView, m_pages->title(index));
+				addCentreTab(m_reportView, pages()->title(index));
 			}
 			m_reportView->setPage(page, index + 1, count);
-			m_centre->setTitle(m_reportView, m_pages->title(index));
+			m_centre->setTitle(m_reportView, pages()->title(index));
 			m_centre->showPage(m_reportView);
 			setActivePage(m_reportView);
 			m_reportView->setFocus(Qt::OtherFocusReason);
@@ -1679,7 +1508,7 @@ namespace CircuitSimulator
 
 	void MainWindow::updateShownPage()
 	{
-		if (!m_pages)
+		if (!pages())
 			return;
 		PagesPanel::Shown shown;
 		if (m_reportView && m_activePage == m_reportView)
@@ -1692,7 +1521,7 @@ namespace CircuitSimulator
 			shown.block = view->block();
 			shown.sheet = view->sheet();
 		}
-		m_pages->setShown(shown);
+		pages()->setShown(shown);
 	}
 
 	void MainWindow::followPages()
@@ -1703,13 +1532,13 @@ namespace CircuitSimulator
 			PagesPanel::Shown shown;
 			shown.report = m_reportView->reportName();
 			shown.reportPage = m_reportView->page().reportPage;
-			const int index = m_pages->indexOf(shown);
+			const int index = pages()->indexOf(shown);
 			if (index < 0)
 				closePage(m_reportView);
 			else
 			{
-				m_reportView->setPage(m_pages->pages()[std::size_t(index)], index + 1, m_pages->pageCount());
-				m_centre->setTitle(m_reportView, m_pages->title(index));
+				m_reportView->setPage(pages()->pages()[std::size_t(index)], index + 1, pages()->pageCount());
+				m_centre->setTitle(m_reportView, pages()->title(index));
 			}
 		}
 		updateShownPage();
@@ -1718,76 +1547,20 @@ namespace CircuitSimulator
 
 	bool MainWindow::event(QEvent* event)
 	{
-		if (event->type() == QEvent::LayoutRequest)
-			scheduleDockTitleBars();	// docks tabbed, untabbed or moved
+		if (event->type() == QEvent::LayoutRequest && m_docks)
+			m_docks->scheduleTitleBars();	// docks tabbed, untabbed or moved
 		return QMainWindow::event(event);
-	}
-
-	void MainWindow::scheduleDockTitleBars()
-	{
-		if (m_dockTitleBarsPending || m_destroying)
-			return;
-		m_dockTitleBarsPending = true;
-		QTimer::singleShot(0, this, [this]() {
-			m_dockTitleBarsPending = false;
-			if (m_destroying)
-				return;
-			if (QApplication::mouseButtons() != Qt::NoButton)
-			{
-				// A drag may be running (a tab dragged out, a dock moved): a new title bar would end it. Later.
-				m_dockTitleBarsPending = true;
-				QTimer::singleShot(kDockTitleRetryMs, this, [this]() {
-					m_dockTitleBarsPending = false;
-					scheduleDockTitleBars();
-				});
-				return;
-			}
-			updateDockTitleBars();
-		});
 	}
 
 	bool MainWindow::dockTitleBarHidden(const QDockWidget& dock)
 	{
-		const QWidget* bar = dock.titleBarWidget();
-		return bar && bar->objectName() == dock.objectName() + QStringLiteral(".noTitle");
+		return PanelDocks::titleBarHidden(dock);
 	}
 
 	void MainWindow::updateDockTitleBars()
 	{
-		if (m_destroying)
-			return;
-		for (const auto& [name, dock] : m_panels)
-		{
-			// Tabbed: docked with another shown dock in its tab group (only then do tabs show), or in a floating tab
-			// group (GroupedDragging's group window, whose frame and tabs name it).
-			bool tabbed = false;
-			if (!dock->isFloating() && !dock->isHidden())
-			{
-				QWidget* group = dock->parentWidget();
-				if (group && group != this && group->inherits("QDockWidgetGroupWindow"))
-				{
-					const QList<QDockWidget*> docks = group->findChildren<QDockWidget*>(Qt::FindDirectChildrenOnly);
-					tabbed = std::count_if(docks.begin(), docks.end(), [](const QDockWidget* other) { return !other->isHidden(); }) > 1;
-				}
-				else
-				{
-					const QList<QDockWidget*> others = tabifiedDockWidgets(dock);
-					tabbed = std::any_of(others.begin(), others.end(), [](const QDockWidget* other) { return !other->isHidden() && !other->isFloating(); });
-				}
-			}
-			if (tabbed == dockTitleBarHidden(*dock))
-				continue;
-			QWidget* old = dock->titleBarWidget();
-			if (tabbed)
-			{
-				QWidget* none = new QWidget(dock);
-				none->setObjectName(dock->objectName() + QStringLiteral(".noTitle"));
-				dock->setTitleBarWidget(none);
-			}
-			else
-				dock->setTitleBarWidget(nullptr);	// the normal title bar
-			delete old;
-		}
+		if (m_docks)
+			m_docks->updateTitleBars();
 	}
 
 	void MainWindow::schedulePageNumbers()
@@ -1803,7 +1576,7 @@ namespace CircuitSimulator
 
 	void MainWindow::updatePageNumbers()
 	{
-		if (!m_pages || !m_session || m_destroying)
+		if (!pages() || !m_session || m_destroying)
 			return;
 		const Project& project = m_session->context().project;
 		for (SheetView* view : m_views)
@@ -1816,11 +1589,11 @@ namespace CircuitSimulator
 				PagesPanel::Shown shown;
 				shown.block = view->block();
 				shown.sheet = view->sheet();
-				const int index = m_pages->indexOf(shown);
+				const int index = pages()->indexOf(shown);
 				if (index >= 0)
 				{
 					number = index + 1;
-					count = m_pages->pageCount();
+					count = pages()->pageCount();
 				}
 			}
 			view->setDocumentPage(number, count);

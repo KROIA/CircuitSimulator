@@ -8,6 +8,7 @@
 #include "ui/ActionHub.h"
 #include "ui/BindTool.h"
 #include "ui/InsertTools.h"
+#include "ui/PanelDocks.h"
 #include "ui/OperateTool.h"
 #include "ui/PlaceTool.h"
 #include "ui/SelectTool.h"
@@ -195,16 +196,16 @@ namespace CircuitSimulator
 		// another sheet; the oldest view among equals. Null when none does.
 		SheetView* viewShowing(const SheetView* except, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet) const;
 		ActionHub& actionHub() { return *m_hub; }
-		PropertiesPanel& propertiesPanel() { return *m_properties; }
+		PropertiesPanel& propertiesPanel();
 		RibbonWidget::Ribbon& ribbon() { return *m_ribbon; }
-		MessagesPanel& messages() { return *m_messages; }
+		MessagesPanel& messages();
 		StatusBar& status() { return *m_status; }
 		SimulationControls& simulationControls() { return *m_simulation; }
 		FileWorkflow& files() { return *m_files; }
 		// The update check and its status-bar notice (T-223); the app starts the daily check, the window does not.
 		UpdateNotice& updates() { return *m_updates; }
 		AppTheme& appTheme() { return *m_theme; }
-		ComponentBrowser& componentBrowser() { return *m_library; }
+		ComponentBrowser& componentBrowser();
 		SheetFormatBox& sheetFormatBox() { return *m_sheetFormat; }
 
 		// Opens through the file workflow (save prompt, lock; a failure in a message box and the Messages panel); a
@@ -222,7 +223,7 @@ namespace CircuitSimulator
 		// dock tabs are above the docks. The window state is saved with kLayoutVersion: a state of another version
 		// (before T-159, with the Pages panel split below the browser) does not restore, so the default applies once.
 		void restoreLayout();
-		static constexpr int kLayoutVersion = 1;	// QMainWindow::saveState version; 0 before T-159
+		static constexpr int kLayoutVersion = PanelDocks::kLayoutVersion;	// QMainWindow::saveState version; 0 before T-159
 		// Dock title bars (T-167): a dock in a tab group with another shown dock (the tabs name it) has an empty title
 		// bar widget ("<dock name>.noTitle", it takes no room), so no second bar shows under the tabs; a dock alone in its
 		// place or floating has its normal title bar (drag, float, close). The window follows tabify and untabify,
@@ -240,17 +241,17 @@ namespace CircuitSimulator
 		AppearanceEditor* appearanceEditor(const QUuid& definition) const;
 		// Opens (or raises) the appearance editor of the block `definition`; null for no block or the root.
 		AppearanceEditor* openAppearanceEditor(const QUuid& definition);
-		ProjectNavigator& projectNavigator() { return *m_navigator; }
+		ProjectNavigator& projectNavigator();
 		// The Pages panel and the report view (T-157); null while no report page was opened.
-		PagesPanel& pagesPanel() { return *m_pages; }
+		PagesPanel& pagesPanel();
 		// The Scope panel (dock.scope, T-173).
-		ScopePanel& scopePanel() { return *m_scope; }
+		ScopePanel& scopePanel();
 		// The Scripts panel (dock.scripts, T-206): the macro editor.
-		ScriptsPanel& scriptsPanel() { return *m_scripts; }
+		ScriptsPanel& scriptsPanel();
 		// The Tests panel (dock.tests, T-206): the scenario tests and their results.
-		TestsPanel& testsPanel() { return *m_tests; }
+		TestsPanel& testsPanel();
 		// The Phasors panel (dock.phasor, T-177).
-		PhasorPanel& phasorPanel() { return *m_phasor; }
+		PhasorPanel& phasorPanel();
 		ReportPageView* reportView() const;
 		// Opens page `index` (0-based) of the document (PagesPanel::pages()), see above; false for no such page.
 		bool showDocumentPage(int index);
@@ -277,13 +278,6 @@ namespace CircuitSimulator
 
 	private:
 		void addWindowCommands();
-		void addPanel(const QString& name, const QString& title, Qt::DockWidgetArea area);
-		// The panels without a saved layout (restoreLayout); the dock sizes once the window is laid out
-		// (applyDefaultSizes, from showEvent when it is still hidden).
-		void applyDefaultLayout();
-		void applyDefaultSizes();
-		// view.panel.<name> {visible?} for the dock m_panels[name].
-		void addPanelCommand(const char* name, const char* title, const char* description);
 		// Blocks (T-077): the name dialog's handlers, the Block tab's visibility, the editor tabs.
 		void setUpBlockActions();
 		void updateBlockTab();
@@ -314,8 +308,6 @@ namespace CircuitSimulator
 		void showFailure(const QString& what, const QString& command, const CommandResult& result);
 		// A refused move into a locked block (T-085): status bar and Messages panel, as a failed view.open.
 		void showLockRefusal(const Diagnostic& diagnostic);
-		void showMessages();
-		void showProperties();
 		void placeDropped(const QString& definition, const QPoint& grid);
 		// Keyboard-only operation: the panes in their order (FocusNavigator).
 		std::vector<QWidget*> panes() const;
@@ -327,7 +319,7 @@ namespace CircuitSimulator
 		// the next event loop pass (document changes, moves, a rebuild of the pages).
 		void updatePageNumbers();
 		void schedulePageNumbers();
-		void scheduleDockTitleBars();
+		PagesPanel* pages() const;	// null while the panels are being made
 		// The page view.previousPage, view.nextPage, view.firstPage or view.lastPage (`step` -1, 1, -2, 2) opens; -1 none.
 		int pageTarget(int step);
 		void addPageCommands();
@@ -340,40 +332,25 @@ namespace CircuitSimulator
 		CentreArea* m_centre = nullptr;
 		int m_nextViewNumber = 1;
 		QUuid m_tabsProject;	// the project the open tabs belong to (saveTabs)
-		PropertiesPanel* m_properties = nullptr;
-		QStackedWidget* m_propertiesStack = nullptr;	// T-143: the PropertiesPanel and the symbol editors' panels
+		std::unique_ptr<PanelDocks> m_docks;	// the panels, their layout and title bars (T-226)
 		QPointer<QWidget> m_activePage;
-		bool m_symbolPagesShown = false;	// T-143: the dock was shown for a symbol editor once
 		std::unique_ptr<SheetToolSet> m_tools;	// the sheet tools and the part actions (T-226)
-		std::map<QString, QDockWidget*> m_panels;	// by name: library, properties, messages
 		RibbonWidget::Ribbon* m_ribbon = nullptr;
 		RibbonWidget::RibbonTab* m_homeTab = nullptr;
 		RibbonWidget::RibbonTab* m_insertTab = nullptr;
 		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
 		RibbonWidget::RibbonTab* m_blockTab = nullptr;
-		ProjectNavigator* m_navigator = nullptr;
-		PagesPanel* m_pages = nullptr;
-		ScopePanel* m_scope = nullptr;
-		ScriptsPanel* m_scripts = nullptr;
-		TestsPanel* m_tests = nullptr;
-		PhasorPanel* m_phasor = nullptr;
-		bool m_phasorPlaced = false;	// T-177: tabbed with Properties on its first show, or placed by a saved layout
 		bool m_pageNumbersPending = false;
-		bool m_dockTitleBarsPending = false;
 		bool m_destroying = false;	// set first in the destructor
 		QPointer<ReportPageView> m_reportView;
 		FindBar* m_findBar = nullptr;
 		CommandPalette* m_palette = nullptr;
 		std::map<QUuid, QPointer<AppearanceEditor>> m_appearanceTabs;	// by definition
 		SymbolEditors* m_symbolEditors = nullptr;	// symbol editor tabs and the Symbol ribbon tab (T-118)
-		MessagesPanel* m_messages = nullptr;
 		StatusBar* m_status = nullptr;
 		UpdateNotice* m_updates = nullptr;
 		AppTheme* m_theme = nullptr;
-		bool m_saveLayout = false;
-		bool m_defaultSizesPending = false;
 		SimulationControls* m_simulation = nullptr;
-		ComponentBrowser* m_library = nullptr;
 		SheetFormatBox* m_sheetFormat = nullptr;
 		QToolBar* m_ribbonBar = nullptr;
 		std::unique_ptr<FocusNavigator> m_focus;	// F6, Tab in pane order and the focus frame (T-226)

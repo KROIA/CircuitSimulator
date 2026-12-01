@@ -34,6 +34,7 @@
 #include "ui/OperateTool.h"
 #include "ui/OutputTools.h"
 #include "ui/PagesPanel.h"
+#include "ui/PanelDocks.h"
 #include "ui/PlaceTool.h"
 #include "ui/ProjectNavigator.h"
 #include "ui/PropertiesPanel.h"

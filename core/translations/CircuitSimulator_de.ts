@@ -1101,18 +1101,6 @@
         <translation>Bibliothek</translation>
     </message>
     <message>
-        <source>Properties</source>
-        <translation>Eigenschaften</translation>
-    </message>
-    <message>
-        <source>Component Browser</source>
-        <translation>Bauteilbrowser</translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation>Meldungen</translation>
-    </message>
-    <message>
         <source>Pages</source>
         <translation>Seiten</translation>
     </message>
@@ -1121,24 +1109,8 @@
         <translation>Oszilloskop</translation>
     </message>
     <message>
-        <source>Scripts</source>
-        <translation>Skripte</translation>
-    </message>
-    <message>
-        <source>Tests</source>
-        <translation>Tests</translation>
-    </message>
-    <message>
-        <source>Phasors</source>
-        <translation>Zeiger</translation>
-    </message>
-    <message>
         <source>%1 failed</source>
         <translation>%1 fehlgeschlagen</translation>
-    </message>
-    <message>
-        <source>This panel is not available yet.</source>
-        <translation>Dieser Bereich ist noch nicht verfügbar.</translation>
     </message>
     <message>
         <source>Create Block from Selection</source>
@@ -2265,6 +2237,45 @@
             <numerusform>%n Seite</numerusform>
             <numerusform>%n Seiten</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PanelDocks</name>
+    <message>
+        <source>Component Browser</source>
+        <translation>Bauteilbrowser</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Eigenschaften</translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation>Meldungen</translation>
+    </message>
+    <message>
+        <source>This panel is not available yet.</source>
+        <translation>Dieser Bereich ist noch nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Seiten</translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation>Oszilloskop</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation>Tests</translation>
+    </message>
+    <message>
+        <source>Phasors</source>
+        <translation>Zeiger</translation>
     </message>
 </context>
 <context>
